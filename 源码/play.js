@@ -160,10 +160,10 @@ let torch=new T.PointLight(0xffd69a,0,14,1.6);scene.add(torch);
 function lighting(t,dt){
  const inside=game.inside(),night=state.night+=(+state.dark-state.night)*min(1,dt*2.1);
  nightMix.value=night;waveTime.value=t;
- sun.color.setRGB(1,.89-.53*night,.73-.54*night);
- sun.intensity=2.29-night*1.14;hemi.intensity=1.96-night*.82;hemi.color.setRGB(1-.52*night,.974-.47*night,.91-.08*night);
+ sun.color.setRGB(1,.91-.50*night,.78-.57*night);
+ sun.intensity=2.84-night*.38;hemi.intensity=1.74-night*.49;hemi.color.setRGB(.92-.47*night,.968-.47*night,1.-.03*night);
  lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*4.4;torch.position.set(P.x,P.y+2.5,P.z);
- scene.fog.color.setRGB(.72-night*.38,.84-night*.64,.93-night*.66);
+ scene.fog.color.setRGB(.74-night*.15,.91-night*.55,.956-night*.64);scene.fog.density=game.inside()?.0007:cam.position.y>45?.00078:.00232;
  if(sound.ctx&&sound.enabled){
  let wave=.5+.2*sin(t*.84)+.2*sin(t*1.2),boost=clamp((30-hypot(P.x+143,P.z+34))/27,0,1),co=coast(P.x,P.z);
  sound.filter.frequency.value=inside?180:760+920*wave+boost*1510;
@@ -173,7 +173,8 @@ function lighting(t,dt){
 let lastTime=0,resFactor=1,measured=0,frameBudget=0;
 function resize(){
  let w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=w<h?78:67;cam.updateProjectionMatrix();
- ren.setPixelRatio(min(devicePixelRatio||1,1.65,Math.sqrt(2080000/(w*h)))*resFactor);
+ let high=fxPreference==='high',low=fxPreference==='light';
+ ren.setPixelRatio(min(devicePixelRatio||1,high?2:low?1.2:1.7,sqrt((high?4032000:low?990000:2060000)/(w*h)))*resFactor);
  ren.setSize(w,h,false)
 }
 function run(tm){
@@ -191,12 +192,15 @@ function run(tm){
  let bob=state.ride?0:state.boat?.055*sin(3.6*t):state.swim?.067*sin(2.33*t):sin(2*walkTime)*.029*tilt;
  cam.position.set(P.x,viewY+1.63+jump+bob,P.z);cam.rotation.set(P.pitch,-P.yaw,0,'YXZ');cam.updateMatrixWorld();
  actorsUpdate(t,dt);lighting(t,dt);discover();updateHUD(tm);
- if(!state.modal||ren.info.render.frame===0)ren.render(scene,cam);
+ if(!state.modal||state.modal==='camera'||ren.info.render.frame===0)optics.frame();
  if(elapsed>0&&elapsed<.65&&!state.modal){
   measured++;frameBudget+=elapsed;
   if(measured>=40){
    let avg=frameBudget/measured;
-   if(avg>.043&&resFactor>.62){resFactor=max(.62,resFactor*.84);resize()}
+   if(fxPreference==='auto'){
+    if(avg>.040&&resFactor>.65){resFactor=max(.65,resFactor*.84);resize()}
+    else if(avg<.019&&resFactor<1){resFactor=min(1,resFactor+.05);resize()}
+   }
    measured=0;frameBudget=0
   }
  }

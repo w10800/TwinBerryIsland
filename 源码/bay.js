@@ -3,6 +3,22 @@
   setFrame(); group=world;
   const cream='#fff6d8', tar='#1a4e52', seafoam='#50c3b2', mango='#ffc060', berry='#ea7252',
     blue='#407f99', woodA='#99633e', woodB='#dfb37b', deckY=.56, rope='#f6dfb4';
+  // Twined cords, clipped festoons and coconut-shell lamps.
+  const fxBay=furnishings;
+  function bunting(a,b,sag,n,lamps=false){
+   const pt=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t];
+   for(let i=0;i<n;i++){
+    const p=pt(i/n),q=pt((i+1)/n),u=pt((i+.22)/n),v=pt((i+.80)/n),m=pt((i+.5)/n);
+    bar(p,q,.012,woodA);
+    if(lamps){
+     fxBay.lathe(m[0],m[1]-.119,m[2],[[0,0],[.043,.024],[.043,.079],[.023,.101]],'#ffe5a3',5,8);
+     fxBay.cube(m[0],m[1]-.021,m[2],.038,.05,.038,tar)
+    }else{
+     m[1]-=.337-.055*cos(i);m[2]-=.055*cos(i);
+     tri(u,v,m,[seafoam,berry,cream,mango][i%4])
+    }
+   }
+  }
   const mix=(a,b,t)=>a+(b-a)*t, ease=t=>(t=clamp(t,0,1),t*t*(3-2*t));
   const yawMix=(y0,y1,t)=>y0+Math.atan2(sin(y1-y0),cos(y1-y0))*t;
   const fromP=()=>{let {x,y,z,yaw,pitch}=game.P;return{x,y,z,yaw,pitch}};
@@ -31,7 +47,7 @@
   function raft(x,z,w,d,y=deckY){
     game.floor(x,z,w,d,0,y);avoid(x,z,w,d);
     box(x,y-.38,z,w-.23,.54,d-.23,tar);
-    box(x,y-.12,z,w,.24,d,woodA);
+    box(x,y-.156,z,w,.241,d,woodA);
     let n=Math.ceil(d/.27);
     for(let j=0;j<n;j++)box(x,y-.025,z-d/2+(j+.5)*d/n,w,.05,d/n-.016,j%4===0?'#dcab73':woodB);
     for(let i of [-1,1]){
@@ -107,6 +123,12 @@
   raft(-22,44,7,7);dock(-22,47.5,-22,59.5,2.32);
   raft(-22,62,5,5);
   for(let x of [-25,-19.24])pennant(x,deckY,41.1,berry);
+  bunting([-25,4.0,41.1],[-19.24,4.0,41.1],.408,14);
+  lifeRing(-24.289,1.536,41.20,0,.405);
+  bar([-24.289,1.66,41.18],[-24.289,2.23,41.18],.026,rope);
+  for(let x of [-25,-19.24])pole(x,40.96,.09,1.24,.082);
+  pole(-22.96,49.8,.01,1.36,.077);
+  lifeRing(-22.861,1.024,49.8,PI/2,.397);
   // A rolling string of alternating pontoons. Each gate can be touched in sequence.
   const gates=[[-13.5,44,PI/2],[-8.5,48,PI*.86],[-9.6,54.2,PI*1.155],[-15.5,60,PI*1.35],[-22,62,-PI/2]];
   function mat(x,z,angle,w,l,y,c){
@@ -114,7 +136,16 @@
     box(0,y-.26,0,w-.16,.32,l-.16,c);box(0,y-.078,0,w-.49,.145,l-.11,cream);
     box(0,y-.05,0,w-.74,.10,l-.35,c);
     for(let s of [-1,1])bar([s*(w*.5-.14),y-.13,-l/2],[s*(w*.5-.14),y-.13,l/2],.165,cream);
-    for(let k of [-1,1])bar([k*.52,y+.025,-.11],[0,y+.025,.18],.049,tar,true);
+    for(let k of [-1,1]){
+     bar([k*.52,y+.025,-.11],[0,y+.025,.18],.049,tar,true);
+     for(let j of [-1,1]){
+      let q=k*(w*.5-.371),a=j*l*.202;
+      box(q,y+.023,a,.135,.044,.233,tar);
+      bar([q,y+.022,a-.086],[q,y+.106,a-.06],.024,rope);
+      bar([q,y+.106,a-.06],[q,y+.106,a+.06],.024,rope);
+      bar([q,y+.106,a+.06],[q,y+.024,a+.086],.024,rope)
+     }
+    }
     setFrame();
     game.floor(x,z,w,l+.03,angle,y); avoid(x,z,w,l,angle)
   }
@@ -248,6 +279,7 @@
     for(let s of [-1,1])bar([-32.72+s*.08,-.13,62+k*2.13],[-28.72+s*.08,4.24,62+k*2.13],.055,woodA)
   }
   awning(-30.72,62,7.49,4.46,4.54,'#fff3d8',4.49);
+  bunting([-32.95,7.046,64.27],[-28.49,7.876,64.27],.316,12);
   pennant(-29.37,7.54,62.51,berry,21);
   lifeRing(-30.55,5.26,64.28,0,.44);
   board(-30.57,3.51,64.32,3.02,1,0,'海湾滑梯','往东登梯　→');
@@ -318,6 +350,18 @@
   // Wide seamless white shade membrane, woven hammocks, low drinks counter and reef steps.
   awning(29.9,74.78,4.52,9.9,6.43,'#fff5d8',.75);
   for(let x of [24.95,34.85])for(let z of [71.565,77.995])game.block(x,z,.14,.14);
+  bunting([24.95,4.06,77.995],[34.85,4.89,77.995],.76,21,true);
+  bunting([24.95,4.89,71.565],[34.85,4.06,71.565],.77,18);
+  for(let x of [26.84,28.78,30.92,32.97])fxBay.pendant(x,3.372,73.04,.351,4.80,true);
+  for(let side of [-1,1]){
+    let x=29.8+side*2.977;
+    fxBay.lathe(x,1.869,73.32,[[.146,0],[.22,.124],[.223,.184],[.19,.184],[.12,.06],[0,.051]],'#976c49');
+    for(let i=0;i<5;i++){
+     const h=i*1.54;
+     puff(x+.105*cos(h),2.032+.049*(i===4),73.32+.11*sin(h),.083,.077,.089,[mango,berry,'#a8b841','#f5af46','#5d9f6d'][i])
+    }
+    fxBay.lamp(x,1.872,72.54,.165)
+  }
   for(let x of [28.05,31.85]){
     
     for(let j=1;j<20;j++){
@@ -326,7 +370,8 @@
     }
     for(let side of [-1,1])box(x+1.79*side,.78,82.72,.16,.24,3.68,woodA);
     box(x,.78,84.49,3.67,.24,.16,woodA);
-    box(x,.90,81.42,1.8,.19,.65,x>30?seafoam:berry);
+    fxBay.cube(x,.974,81.42,1.8,.279,.65,x>30?seafoam:berry,.111,1);
+    for(let side of [-1,1])fxBay.cube(x+side*.657,1.117,81.423,.077,.011,.466,cream,0,1);
     game.floor(x,82.72,3.8,3.64,0,.913);
   }
   avoid(29.95,82.72,7.5,3.82);
@@ -366,6 +411,7 @@
       move(p,a,b,min(f,1-f)/.18);
     },()=>{},'海风小憩')
   });
+  fxBay.finish();
   flush();setFrame();group=world
 })();
 

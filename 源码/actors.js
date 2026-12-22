@@ -10,13 +10,45 @@ function makeActor(type){
   coach:['#184c63','#ff9238','#15344b','#bc7754','#34261a','#ffdc62']
  })[type]||['#32746d','#eee1bd','#203e4a','#d7996f','#332819','#efad47'];
  const guide=type==='guide',host=type==='host',ranger=type==='ranger',coach=type==='coach',red=type==='red',blue=type==='blue',dark='#20232b',white='#fff6dd';
- const cloth=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ const cloth=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x242321,shininess:13});
+ cloth.customProgramCacheKey=()=> 'islanders';
+ cloth.onBeforeCompile=sh=>{
+  sh.uniforms.fiber={value:lut};
+  sh.vertexShader='varying vec3 wearer;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwearer=position;');
+  sh.fragmentShader='uniform sampler2D fiber;varying vec3 wearer;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+  #include <color_fragment>
+  vec2 coord=wearer.xy+vec2(.71,-.24)*wearer.z;
+  vec3 flecks=texture2D(fiber,coord*vec2(2.,3.2)).rgb;
+  float clothMix=smoothstep(.012,.10,abs(diffuseColor.g-diffuseColor.r));
+  diffuseColor.rgb*=1.+clothMix*(flecks.g-.53)*.21;
+  totalEmissiveRadiance+=.086*diffuseColor.rgb;
+  `).replace('#include <opaque_fragment>',`
+   float rim=pow(1.-max(.0,dot(normalize(vViewPosition),normal)),3.);
+   outgoingLight+=rim*vec3(.066,.044,.032)*smoothstep(.04,.94,diffuseColor.r);
+   #include <opaque_fragment>
+  `)
+ };
+ // Smooth curved seams while retaining the creases at collars, hats and shoe soles.
+ function roundNormals(geom){
+  const p=geom.attributes.position,n=geom.attributes.normal,groups=new Map(),old=n.array.slice();
+  for(let i=0;i<p.count;i++){
+   const key=[p.getX(i),p.getY(i),p.getZ(i)].map(f=>Math.round(f*10000)).join();
+   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(i)
+  }
+  const a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3();
+  for(const ids of groups.values())for(const i of ids){
+   a.fromArray(old,3*i);d.copy(a);
+   for(const j of ids){b.fromArray(old,j*3);if(b.dot(a)>.49)d.add(b)}
+   d.normalize();n.setXYZ(i,d.x,d.y,d.z)
+  }
+ }
+
  function joint(parent,x,y,z){const a=new T.Group();a.position.set(x,y,z);parent.add(a);return a}
  let xyz=[],rgb=[];
  function tri(c,...verts){let tint=new T.Color(c);for(let v of verts){xyz.push(...v);rgb.push(tint.r,tint.g,tint.b)}}
  function merge(bone){
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();
-  const m=new T.Mesh(geo,cloth);m.castShadow=true;m.receiveShadow=true;bone.add(m);xyz=[];rgb=[]
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();roundNormals(geo);
+  const m=new T.Mesh(geo,cloth);m.castShadow=false;m.receiveShadow=true;bone.add(m);xyz=[];rgb=[]
  }
  function loft(x,y,z,sections,c,n=12){
   let ring=null;
@@ -96,16 +128,28 @@ function makeActor(type){
   oval(-.161,.117,.151,.012,.012,.01,white)
  }
  if(host){stick([-.161,.457,.109],[0,.267,.148],.017,trim);stick([0,.267,.148],[.138,.104,.108],.017,trim);oval(.115,.322,.127,.035,.039,.019,accent)}
+ if(guide||blue||red||host){
+  for(let j of [-1,1])for(let k=0;k<6;k++){
+   let a=k*.4+1.9*j,x=j*(.097+.011*k),h=.189+.015*k,r=.145*Math.sqrt(max(.001,1.-Math.pow(x/.218,2.)));
+   tri(k%2?trim:white,[x,h,r],[x-.017*cos(a),h+.019,r+.004],[x+.01*j,h+.017,r-.003])
+  }
+ }
  merge(chest);
  // Faces look down the character's local +Z axis.
  loft(0,0,0,[[-.046,0],[-.03,.12,.121],[.004,.166,.154],[.132,.192,.181],[.236,.178,.163],[.30,.112,.096],[.314,0]],skin,16);
  for(let s of [-1,1]){
   oval(.17*s,.081,0,.035,.048,.039,skin,8);
-  oval(.072*s,.115,.165,.014,.023,.012,'#332926',8);
-  oval(.068*s,.122,.176,.004,.005,.004,white,6);
+  oval(.072*s,.115,.165,.016,.023,.012,'#332926',8);
+  oval(.068*s,.122,.176,.005,.005,.004,white,6);
   stick([.056*s,.163,.172],[.092*s,.165,.158],.006,hair);
   stick([0,.038,.164],[.033*s,.052,.161],.005,hair);
   if(guide||host)oval(.183*s,.041,.024,.012,.019,.012,accent)
+ }
+ if(guide||red||host){
+   for(let j of [-1,1]){
+    oval(.105*j,.076,.144,.027,.0108,.008,'#da8667',10);
+    for(let i=0;i<3;i++)oval((.089+.012*i)*j,.089+.004*sin(4*i),.157-.006*i,.002,.002,.002,'#915644',5);
+   }
  }
  oval(0,.083,.174,.018,.013,.015,skin,8);
  loft(0,0,0,[[.172,0],[.177,.194,.181,0,-.009],[.249,.198,.184,0,-.01],[.316,.153,.124],[.339,.073,.062],[.34,0]],hair,16);
@@ -132,6 +176,21 @@ function makeActor(type){
   for(let i=0;i<5;i++)oval(-.17+.032*cos(i*1.256),.23+.032*sin(i*1.256),.086,.025,.023,.022,white,8);
   oval(-.17,.23,.102,.023,.021,.024,'#ffc04f')
  }
+ if(guide||ranger||red){
+   let r=guide?.364:ranger?.301:.268;
+   for(let k=0;k<36;k++){
+    let a=2*PI*k/36,b=2*PI*(k+1)/36;
+    stick([r*cos(a),.245,r*.944*sin(a)],[r*cos(b),.245,r*.944*sin(b)],.006,'#ab7444');
+    if(k%2===0)stick([r*cos(a)*.978,.252,r*.925*sin(a)],[r*cos(b)*.978,.252,r*.925*sin(b)],.003,white)
+   }
+   for(let k=0;k<3;k++){
+    let a=1.34+k*.145;
+    for(let j=0;j<4;j++)oval(.222*cos(a)+cos(j*1.57)*.012,.279+.012*sin(j*1.57),.216*sin(a),.009,.009,.008,white,6)
+   }
+ }
+ if(guide||red||host)for(let j of [-1,1])for(let k=0;k<4;k++){
+   let off=k*.011;stick([j*(.162-off),.224,.035+off],[j*(.171-off),.15,.068+off],.009,k%2?hair:'#643e32')
+ }
  merge(head);
  for(let s of [-1,1]){
   const arm=joint(chest,s*.217,.398,0),elbow=joint(arm,0,-.292,0);
@@ -143,7 +202,10 @@ function makeActor(type){
   oval(0,-.277,.012,.052,.079,.062,skin,8);
   oval(-.038*s,-.246,.042,.024,.04,.021,skin,7);
   if(s===1)tube(0,-.225,0,.054,.025,.055,coach?trim:dark);
-  merge(elbow);arms.push({arm,elbow,s});
+  if(s===1&&(red||guide||host)){
+   for(let i=0;i<10;i++)oval(.054*sin(i*.628),-.20,.054*cos(i*.628),.008,.008,.008,i%2?trim:'#d79047',6)
+ }
+ merge(elbow);arms.push({arm,elbow,s});
   const thigh=joint(hip,.108*s,-.091,0),knee=joint(thigh,0,-.341,0);
   loft(0,0,0,[[-.36,0],[-.338,.072],[-.19,.083],[0,.09],[.04,0]],skin);
   loft(0,0,0,[[-.22,0],[-.22,.099],[0,.106],[.061,.079],[.068,0]],shorts);
@@ -153,6 +215,7 @@ function makeActor(type){
   oval(0,-.292,.04,.071,.062,.13,ranger?'#694635':white,9);
   oval(0,-.343,.041,.074,.029,.138,shorts,10);
   oval(0,-.275,.095,.069,.039,.04,shirt,8);
+  if(!ranger)for(let j=0;j<3;j++)stick([-.046,-.245-j*.005,.044+j*.026],[.046,-.245-j*.005,.044+j*.026],.004,trim);
   merge(knee);legs.push({thigh,knee,s})
  }
  const phase=['red','blue','guide','ranger','host','coach'].indexOf(type)*.77;

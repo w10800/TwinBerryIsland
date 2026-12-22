@@ -1,8 +1,8 @@
-# 双莓岛 · 第三版 · 一起度假 · v3.0.0
+# 双莓岛 · 第四版 · 实时渲染与拍照 · v4.0.0
 
-第一人称海岛探索和局域网双人房间。加入海底套房、皮艇、温泉、滑索、浮桥赛与岛民对话。
+加入分级画质与无界面拍照，细化海水反射、晴昼和落日、植被、家具与海底鱼群。
 
-[下载这个版本](https://github.com/w10800/TwinBerryIsland/releases/tag/v3.0.0)　·　[版本记录](CHANGELOG.md)
+[下载这个版本](https://github.com/w10800/TwinBerryIsland/releases/tag/v4.0.0)　·　[版本记录](CHANGELOG.md)
 
 解压后，用浏览器打开 `双莓岛_一起度假.html`。两人同游可在一台 Mac 上运行 `开双人房.command`，另一位从同一 Wi-Fi 下加入。
 
