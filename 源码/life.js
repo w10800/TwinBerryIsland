@@ -1,0 +1,158 @@
+// The companions and islanders live in the same coordinate system as the architecture.
+const boatDock={x:19.65,z:31},cameraV=new V(),scratchV=new V();
+game.poi('paddle','湾口皮艇',22,31,'从桨板船屋沿折桥到低平台，按 E 上艇，划出十米点亮岛印。',3);
+game.poi('tea','海上茶厅',181,26,'走过东侧水廊，在茶厅面海的长桌边喝一杯茶。',6);
+game.poi('float','瑜伽浮台',17,54,'从折桥下水，游泳或划艇前往，在帆篷下休息。');
+game.poi('A','草莓主宅',-90,21,'在起居厅看内湾，西廊尽头另有一座落日水院。');
+game.poi('E','水上客舍',188,-14,'沿东侧带顶水廊到达独立的水屋，露台可看日出。');
+game.poi('L','迎宾码头',11,-112,'沿餐厅北侧通廊走到海上，穿过亭子就是码头。');
+game.poi('D','落日水院',-190,1,'从主宅西侧出发，走到廊道尽头的小院。');
+game.poi('H','桨板船屋',57,15,'朝临海一侧走出船屋，下到水边就可以划艇。');
+game.poi('F','戏水会客厅',98,-31,'泳池西侧有木楼梯，走上二层，靠近白色滑梯使用。');
+game.poi('P','湾顶餐厅',0,-37,'餐厅南侧临海台阶旁是海底卧室的入口。');
+game.poi('cape','岬尖沙滩',2,91,'草莓岬的尽头。和同伴坐在这里看日落。');
+game.poi('G','水疗亭',-35,124,'南侧木廊接水疗亭，和温泉分处两个岛岸。');
+const bySpot=id=>spots.find(p=>p.id===id);
+const playerNames=['大草莓','大蓝莓'];
+const roleNow=()=>playerNames[state.seat],peerNow=()=>playerNames[1-state.seat];
+function bearing(x,z){return Math.atan2(x-P.x,P.z-z)}
+function rangeOf(p){return hypot(P.x-p.x,P.z-p.z)}
+function marker(cls){const div=document.createElement('div');div.className='label '+cls;div.hidden=true;$('floatTags').appendChild(div);return div}
+function showLabel(tag,x,y,z,active=true){
+ if(!active){tag.hidden=true;return}
+ const u=cameraV.set(x,y,z).project(cam);
+ if(u.z<0||u.z>1||abs(u.x)>.96||abs(u.y)>.93){tag.hidden=true;return}
+ tag.hidden=false;tag.style.left=((u.x+1)*50)+'%';tag.style.top=((1-u.y)*50)+'%'
+}
+let dialogueNPC=null;
+function closeTalk(){dialogueNPC=null;$('dialogue').classList.remove('show')}
+function speak(npc){
+ if(document.pointerLockElement)document.exitPointerLock();
+ clearKeys();dialogueNPC=npc;
+ npc.said=(npc.said+1)%npc.lines.length;const [msg,id]=npc.lines[npc.said];$('speech').textContent=msg;$('speaker').textContent=npc.name;$('dialogue').classList.add('show');
+ $('route').textContent='标记 '+bySpot(id).name;$('route').onclick=()=>{navigateTo(id);closeTalk()};
+ $('bye').onclick=closeTalk;chime()
+}
+function npc(type,name,x,z,yaw,len,lines){
+ const model=makeActor(type),tag=marker('guideLabel');
+ tag.textContent='◌　'+name;scene.add(model.root);
+ const n={type,name,model,tag,x,z,y:surfaceAt(x,z),yaw,len,lines,said:-1};
+ people.push(n);n.act=game.action(x,n.y,z,3.55,'和'+name.split(' · ')[0]+'说话',()=>speak(n))
+}
+npc('guide','小满 · 向导',5.62,-19.73,-2.15,.72,[
+ ['餐厅前的木亭里有向下的楼梯。走过地下影院，玻璃卧室就在前面，床边可以躺下来看看鱼。','suite'],
+ ['想找瀑布吗？先沿西廊走过书房，再到草莓岬北边的树林里。','falls'],
+ ['两个人去不同的地方，也能一起把六枚印章集齐。东边水屋之间的茶厅很适合会合。','tea']]);
+npc('ranger','阿杉 · 山林向导',-121,-31,1.08,1.2,[
+ ['沿瀑布东侧走，橙旗旁有上山的木梯。到顶后抓住滑索，落地就能看见秋千。','zip'],
+ ['两张木秋千都能坐。在林子里找找看，和朋友比比谁荡得远。','woodswing']]);
+npc('host','葵 · 汤屋主人',115,-31,2.35,.72,[
+ ['竹篱后面是露天汤池，走进水里可以坐下来。黄昏的时候，池面有一层金光。','spring'],
+ ['若想换个地方看海，可以去南边的水疗亭。','G']]);
+npc('coach','阿浪 · 皮艇教练',49.3,10,-.26,.7,[
+ ['沿木桥走到底，在贴着水面的平台上按互动键。划远十米就能得到皮艇印章，按同一个键下船。','paddle'],
+ ['看见西南边那两面旗子了吗？游到旗子中间，从第一道门开始计时挑战。','park']]);
+// Soft contact patches keep moving feet grounded without rebuilding the island shadow map.
+const footprintCanvas=document.createElement('canvas');footprintCanvas.width=footprintCanvas.height=64;
+const brush=footprintCanvas.getContext('2d'),feather=brush.createRadialGradient(32,32,0,32,32,32);
+feather.addColorStop(0,'#062420c7');feather.addColorStop(.5,'#092f2a66');feather.addColorStop(1,'#002a2000');
+brush.fillStyle=feather;brush.fillRect(0,0,64,64);
+const shadowMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(footprintCanvas),transparent:true,opacity:.55,depthWrite:false});
+function diskShadow(){
+ const sh=new T.Mesh(new T.PlaneGeometry(1.18,.87).rotateX(-PI/2),shadowMat);
+ scene.add(sh);return sh
+}
+people.forEach(n=>n.ground=diskShadow());
+const friendGround=diskShadow();
+const partnerModels=[makeActor('red'),makeActor('blue')];
+for(let a of partnerModels){scene.add(a.root);a.root.visible=false}
+const boats=[makeCanoe('#e46a41'),makeCanoe('#3b87cb')];
+for(let b of boats)scene.add(b.root);
+const peerTag=marker('friend'),buddy={x:0,y:0,z:0,yaw:0,fresh:true};
+const tagText=document.createElement('div'),bubble=document.createElement('span');
+bubble.className='talk';peerTag.append(bubble,tagText);
+let seenChat='',myBoat={x:boatDock.x,z:boatDock.z,yaw:-PI*.48},dockBoat={...myBoat};
+function setSeat(s){
+ if(s!==state.seat&&s===1&&!state.started&&rangeOf({x:3,z:-24.6})<1)place(2.42,-20.36,.17,-.048);
+ state.seat=s;$('myFruit').setAttribute('href',s?'#blue':'#red');$('name').textContent=roleNow();
+ dockBoat={x:boatDock.x,z:s?33.3:30,yaw:-1.36};if(!state.boat&&!state.paddled)myBoat={...dockBoat}
+}
+setSeat(0);
+function standDown(){
+ if(!state.boat)return;
+ state.boat=false;stopMotion();
+ const a=myBoat.yaw;
+ for(let i of [1,-1,0,2]){
+ const x=P.x+1.31*sin(a+PI*.5*i),z=P.z-1.31*cos(a+PI*.5*i);
+ if(!blocked(x,z,surfaceAt(x,z))){P.x=x;P.z=z;break}}
+ P.y=surfaceAt(P.x,P.z);toast('已下艇 · 靠近皮艇可以再次登艇',2.2)
+}
+function boardBoat(){
+ if(state.boat||game.inside())return;
+ stopMotion();state.boat=true;state.paddled=true;
+ P.x=myBoat.x;P.z=myBoat.z;P.y=-.65;P.yaw=myBoat.yaw;P.pitch=-.26;toast('沿视线划行，转动视角掌舵。互动键下艇。')
+}
+const rideBoat=game.action(myBoat.x,0,myBoat.z,3.35,'登上皮艇',boardBoat);
+game.action(22,.51,31,2.55,()=>rangeOf(myBoat)<4?'登上皮艇':'召回皮艇',()=>{
+ if(rangeOf(myBoat)<4)boardBoat();else{myBoat={...dockBoat};chime();toast('皮艇已停靠在下水台旁。')}
+});
+function boatCanGo(x,z){
+ if(coast(x,z)<1.48||x< -44||x>48||z<1||z>103||game.bayObstructed?.(x,z))return false;
+ if(abs(x-17)<5.9&&abs(z-54)<4.7)return false;
+ if(z<38&&x<-8)return false;
+ return surfaceAt(x,z)<.01
+}
+function actorsUpdate(t,dt){
+ let time=t+state.timeDiff||t;
+ for(let [i,n] of people.entries()){
+  const w=time*.47+i;
+  const x=n.x+n.len*sin(w),z=n.z+.22*cos(w),d=rangeOf({x,z}),y=surfaceAt(x,z);
+  n.act.x=x;n.act.z=z;n.act.y=y;n.model.root.position.set(x,y,z);
+  const facing=d<6?Math.atan2(P.x-x,P.z-z):n.yaw+.42*cos(w);
+  n.model.root.rotation.y+=shortAngle(facing-n.model.root.rotation.y)*(1-Math.exp(-9*dt));
+  n.model.root.visible=!game.inside()&&d<100;
+  n.ground.position.set(x,y+.043,z);n.ground.visible=n.model.root.visible;
+  if(n.model.root.visible)n.model.pose(time,abs(cos(w))*.7,d<7&&d>3.5,'');
+  showLabel(n.tag,x,y+2.24,z,d<12&&d>.7&&!game.inside()&&!dialogueNPC)
+ }
+ const peer=state.peer;
+ for(let i=0;i<2;i++){partnerModels[i].root.visible=false;boats[i].root.visible=false}
+ const my=boats[state.seat];my.root.visible=!game.inside();
+ my.root.position.set(myBoat.x,0,myBoat.z);my.root.rotation.y=PI-myBoat.yaw;my.pose(t,state.boat?state.speed:0,state.boat);
+ rideBoat.x=myBoat.x;rideBoat.z=myBoat.z;
+ friendGround.visible=false;
+ if(!peer){buddy.fresh=true;peerTag.hidden=true;return}
+ const avatar=partnerModels[1-state.seat],b=boats[1-state.seat],f=buddy.fresh||hypot(buddy.x-peer.x,buddy.z-peer.z)>8?1:1-Math.exp(-dt*17);buddy.fresh=false;
+ for(let key of ['x','y','z'])buddy[key]+=(peer[key]-buddy[key])*f;
+ buddy.yaw+=shortAngle(peer.yaw-buddy.yaw)*f;
+ const {x,y,z,yaw}=buddy,d=hypot(x-P.x,z-P.z,y-P.y),same=(P.y<-2.2)===(y<-2.2);
+ avatar.root.visible=same&&d>.68;avatar.root.position.set(x,y+(peer.boat?.58:0),z);avatar.root.rotation.y=PI-yaw;
+ avatar.pose(time,peer.speed,peer.wave,peer.mode);
+ if(avatar.root.visible&&!peer.mode){friendGround.position.set(x,y+.047,z);friendGround.visible=true}
+ if(peer.boat||peer.parked){
+ b.root.visible=same;b.root.position.set(peer.boat?x:peer.bx,0,peer.boat?z:peer.bz);b.root.rotation.y=PI-(peer.boat?yaw:peer.byaw);b.pose(time,peer.speed,peer.boat)
+ }
+ if(seenChat!==peer.seq&&peer.chat){seenChat=peer.seq;toast(peerNow()+'　'+peer.chat,3.5);tone(780)}
+ bubble.hidden=!peer.chat;bubble.textContent=peer.chat;
+ tagText.textContent=peerNow()+' · '+Math.round(d)+' m'+(peer.mode?'　'+peer.mode:'');
+ showLabel(peerTag,x,y+(peer.boat?2.7:2.2),z,same&&d>.6&&d<75)
+}
+
+
+// Three optional quiet activities with a shared sightline for two visitors.
+function relax(x,y,z,yaw,title,hint,span){
+ game.action(x,y,z,span,title,()=>{
+  const a={...P},side=state.seat?1:-1;
+  game.ride(7,(u,p)=>{
+   let q=clamp(min(1-u,u)*5,0,1);q=q*q*(3-2*q);
+   p.x=a.x+(x+.52*side*cos(yaw)-a.x)*q;
+   p.z=a.z+(z+.52*side*sin(yaw)-a.z)*q;
+   p.y=a.y+(y-.57+.041*cos(u*4*PI)-a.y)*q;
+   p.yaw=a.yaw+(shortAngle(yaw-a.yaw)+.14*sin(u*2*PI))*q;
+   p.pitch=a.pitch+(-.025+.078*sin(u*PI)-a.pitch)*q
+  },()=>tone(523,.51,.07),hint)
+ })
+}
+relax(18.57,.52,56.2,PI-.16,'坐下听浪','瑜伽浮台 · 听浪',3.3);
+relax(180.6,2,26.6,PI/2,'坐一会儿，喝杯茶','海上茶厅 · 小憩',3.9);
+relax(1.75,groundY(1.75,91),91,-1.02,'坐下看落日','草莓岬 · 海风',4.25);

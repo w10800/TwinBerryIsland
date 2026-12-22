@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""双莓岛本机双人房。只提供游戏和房间数据，状态驻留内存。"""
+import ipaddress, json, math, os, re, secrets, socket, subprocess, sys, threading, time, webbrowser
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT=Path(__file__).resolve().parent
+GAME=ROOT/'双莓岛_一起度假.html'
+TOKEN=secrets.token_urlsafe(11)
+SEATS=[None,None]
+shared={'stamps':set(),'dark':False,'screen':False,'start':time.monotonic()}
+lock=threading.Lock()
+def address():
+    for name in ('en0','en1','en2'):
+        try:
+            found=subprocess.check_output(['/usr/sbin/ipconfig','getifaddr',name],timeout=1,stderr=subprocess.DEVNULL).decode().strip()
+            if ipaddress.ip_address(found).is_private:return found
+        except Exception:pass
+    try:
+        for iface in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET):
+            ip=ipaddress.ip_address(iface[4][0])
+            if ip.is_private and not ip.is_loopback:return str(ip)
+    except OSError:pass
+    return '127.0.0.1'
+
+def qrcode(url):
+    try:
+        from reportlab.graphics.barcode import qrencoder as qt
+        q=qt.QRCode(None,qt.QRErrorCorrectLevel.M)
+        q.addData(url);q.make()
+        n=q.getModuleCount()
+        d=''.join('M%d,%dh1v1h-1z'%(x+4,y+4) for y in range(n) for x in range(n) if q.isDark(y,x))
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges"><rect width="100%%" height="100%%" fill="white"/><path d="%s" fill="#083d3c"/></svg>'%(n+8,n+8,d)).encode()
+    except Exception:return b''
+
+def number(data,key,limit):
+    x=float(data.get(key,0))
+    if not math.isfinite(x):return 0
+    return round(max(-limit,min(limit,x)),3)
+def sync(d):
+    now=time.monotonic()
+    ident=d.get('id')
+    if not isinstance(ident,str) or not re.fullmatch('[a-z0-9]{10,70}',ident):raise ValueError
+    for i,p in enumerate(SEATS):
+        if p and now-p['last']>12:SEATS[i]=None
+    seat=next((i for i,p in enumerate(SEATS) if p and p['id']==ident),None)
+    if d.get('leave'):
+        if seat!=None:SEATS[seat]=None
+        return {'bye':True}
+    if seat==None:
+        if None not in SEATS:return {'full':True}
+        seat=SEATS.index(None)
+    pos={k:number(d,k,lim) for k,lim in [('x',300),('y',60),('z',260),('yaw',100000),('pitch',2),('speed',16)]}
+    pos['boat']=bool(d.get('boat'));pos['wave']=bool(d.get('wave'))
+    pos['parked']=bool(d.get('parked'));pos['bx']=number(d,'bx',260);pos['bz']=number(d,'bz',260);pos['byaw']=number(d,'byaw',100000)
+    pos['chat']=str(d.get('chat') or '')[:46];pos['mode']=str(d.get('mode') or '')[:18]
+    pos['seq']=str(d.get('seq') or '')[:22]
+    SEATS[seat]={'id':ident,'last':now,'pos':pos}
+    for k in list(d.get('stamps',[]))[:32]:
+        if isinstance(k,str) and re.fullmatch('[a-z0-9_-]{1,18}',k) and len(shared['stamps'])<48:shared['stamps'].add(k)
+    for k in ('dark','screen'):
+        if type(d.get(k)) is bool:shared[k]=d[k]
+    partner=SEATS[1-seat]
+    return {'seat':seat,'peer':partner['pos'] if partner else None,'age':round(now-partner['last'],1) if partner else 0,
+            'dark':shared['dark'],'screen':shared['screen'],'time':round(now-shared['start'],2),'stamps':sorted(shared['stamps'])}
+class Handler(BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def log_message(self,*args):pass
+    def reply(self,body,ty='application/json',code=200):
+        self.send_response(code)
+        self.send_header('Content-Type',ty+'; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        try:self.wfile.write(body)
+        except OSError: pass
+    def ok(self):
+        return self.headers.get('Host','') in addresses and ipaddress.ip_address(self.client_address[0]).is_private
+    def do_GET(self):
+        if not self.ok():return self.reply(b'{}',code=403)
+        target=urlsplit(self.path).path
+        if target==entry:return self.reply(GAME.read_bytes().replace(b'<!--ROOM-->',config),'text/html')
+        if target==entry+'room.svg' and qr:return self.reply(qr,'image/svg+xml')
+        if target=='/' and self.client_address[0]=='127.0.0.1':
+            self.send_response(302);self.send_header('Location',entry);self.send_header('Content-Length','0');self.end_headers();return
+        self.reply(b'{}',code=404)
+    def do_POST(self):
+        if self.client_address[0]=='127.0.0.1' and self.path==entry+'stop' and self.headers.get('Origin')=='http://127.0.0.1:'+str(port) and self.headers.get('Content-Length')=='3' and self.rfile.read(3)==b'end':
+            self.reply(b'{}');self.close_connection=True
+            threading.Thread(target=server.shutdown,daemon=True).start();return
+        if not self.ok() or self.path!=entry+'sync' or self.headers.get('Origin') not in (None,'http://'+self.headers.get('Host','')):
+            self.close_connection=True;return self.reply(b'{}',code=403)
+        try:
+            n=int(self.headers.get('Content-Length','0'))
+            if not 0<n<4096:raise ValueError
+            payload=json.loads(self.rfile.read(n))
+            with lock:reply=sync(payload)
+            self.reply(json.dumps(reply,ensure_ascii=False).encode())
+        except (TypeError,ValueError,AttributeError,RecursionError):
+            self.close_connection=True;return self.reply(b'{}',code=400)
+
+if __name__=='__main__':
+    if not GAME.is_file():sys.exit('请将启动器和游戏 HTML 放在同一文件夹。')
+    ip=address()
+    for port in range(8796,8846):
+        try:
+            server=ThreadingHTTPServer(('0.0.0.0',port),Handler)
+            break
+        except OSError:continue
+    else:sys.exit('房间端口已被占用，请稍后再试。')
+    entry='/'+TOKEN+'/'
+    addresses={h+':'+str(port) for h in [ip,'localhost','127.0.0.1']}
+    url='http://'+ip+':'+str(port)+entry
+    qr=qrcode(url)
+    config=('<script>window.ROOM='+json.dumps(dict(url=url,qr=bool(qr)))+'</script>').encode()
+    print('双莓岛 · 两人房已开启\n同一 Wi-Fi 下的加入地址\n'+url+'\n\n游玩时请保留此窗口。按 Control + C 关闭房间。',flush=True)
+    if ip=='127.0.0.1':print('未识别局域网 IP，请接入 Wi-Fi 后重开。')
+    if '--open' in sys.argv:webbrowser.open('http://127.0.0.1:'+str(port)+entry)
+    try:server.serve_forever()
+    except KeyboardInterrupt:pass
+    finally:server.server_close()
+
