@@ -1,0 +1,23 @@
+# macOS and editors
+.DS_Store
+._*
+*.swp
+.idea/
+.vscode/
+
+# Local environments and generated checks
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.log
+
+# Generated game page, lighting cache and packages
+/双莓岛_一起度假.html
+/实机预览/
+/源码/光照工具/work/
+/dist/
+*.zip
+

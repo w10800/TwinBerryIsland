@@ -1,0 +1,17 @@
+# Preserve historical game data byte for byte on every platform.
+* -text
+*.png binary
+*.jpg binary
+*.webp binary
+*.pdf binary
+*.mp4 binary
+*.min.js -diff linguist-vendored
+源码/textures.js -diff linguist-generated
+源码/finishes.js -diff linguist-generated
+源码/flowers.js -diff linguist-generated
+源码/boulders.js -diff linguist-generated
+源码/people.js -diff linguist-generated
+源码/print.js -diff linguist-generated
+源码/horizon.js -diff linguist-generated
+源码/lightfield.js -diff linguist-generated
+
