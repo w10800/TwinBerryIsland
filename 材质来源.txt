@@ -1,0 +1,20 @@
+第五版 · 材质与环境光来源
+游戏使用下列 Poly Haven 公开 CC0 资产。原始页面与授权说明见下方链接。
+https://polyhaven.com/license
+
+游戏内贴图由素材库的颜色图、OpenGL 法线图和天空全景转码，已内嵌至 源码/textures.js。全景先经 RGBE 解码与色调映射，再用于天空、玻璃和水面采样。转换后的贴图仍可离线使用。
+
+木纹　wood_table_001　https://polyhaven.com/a/wood_table_001
+木甲板　brown_planks_03　https://polyhaven.com/a/brown_planks_03
+石砖　floor_tiles_02　https://polyhaven.com/a/floor_tiles_02
+岩面　rock_01　https://polyhaven.com/a/rock_01
+树皮细部　pine_bark　https://polyhaven.com/a/pine_bark
+屋面　clay_roof_tiles_02　https://polyhaven.com/a/clay_roof_tiles_02
+布料　terlenka　https://polyhaven.com/a/terlenka
+岸边砂粒　coast_sand_01　https://polyhaven.com/a/coast_sand_01
+水下砂纹　aerial_beach_01　https://polyhaven.com/a/aerial_beach_01
+草地细节　aerial_grass_rock　https://polyhaven.com/a/aerial_grass_rock
+日间天空　kloofendal_48d_partly_cloudy_puresky　https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+黄昏天空　kloppenheim_06_puresky　https://polyhaven.com/a/kloppenheim_06_puresky
+
+Three.js r160 许可见 源码/LICENSE.txt。角色、交互、几何和游戏内动态布景在源码目录。

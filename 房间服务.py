@@ -7,22 +7,37 @@ from urllib.parse import urlsplit
 
 ROOT=Path(__file__).resolve().parent
 GAME=ROOT/'双莓岛_一起度假.html'
-TOKEN=secrets.token_urlsafe(11)
+TOKEN=secrets.token_urlsafe(16)
 SEATS=[None,None]
 shared={'stamps':set(),'dark':False,'screen':False,'start':time.monotonic()}
 lock=threading.Lock()
 def address():
+    # Use only a directly attached interface. Some campus Wi-Fi subnets use
+    # globally numbered IPv4 addresses and are not classified as RFC1918.
     for name in ('en0','en1','en2'):
         try:
-            found=subprocess.check_output(['/usr/sbin/ipconfig','getifaddr',name],timeout=1,stderr=subprocess.DEVNULL).decode().strip()
-            if ipaddress.ip_address(found).is_private:return found
-        except Exception:pass
-    try:
-        for iface in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET):
-            ip=ipaddress.ip_address(iface[4][0])
-            if ip.is_private and not ip.is_loopback:return str(ip)
-    except OSError:pass
-    return '127.0.0.1'
+            def local_option(*opts):
+                return subprocess.check_output(['/usr/sbin/ipconfig',*opts],timeout=2,stderr=subprocess.DEVNULL,text=True).strip()
+            found=local_option('getifaddr',name)
+            addr=ipaddress.IPv4Address(found)
+            if addr.is_loopback or addr.is_unspecified or addr.is_multicast:continue
+            try:mask=local_option('getoption',name,'subnet_mask')
+            except (OSError,subprocess.SubprocessError):mask='255.255.255.0'
+            subnet=ipaddress.IPv4Network((found,mask or '255.255.255.0'),strict=False)
+            if subnet.prefixlen<16:subnet=ipaddress.IPv4Network((found,24),strict=False)
+            return found,subnet
+        except (OSError,subprocess.SubprocessError,ValueError):continue
+    return '127.0.0.1',ipaddress.IPv4Network('127.0.0.1/32')
+
+class LocalRoom(ThreadingHTTPServer):
+    def verify_request(self,request,client_address):
+        addr=ipaddress.IPv4Address(client_address[0])
+        if self.server_address[0]=='127.0.0.1':return addr.is_loopback
+        return addr in subnet
+    def get_request(self):
+        conn,addr=super().get_request()
+        conn.settimeout(10)
+        return conn,addr
 
 def qrcode(url):
     try:
@@ -78,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
         try:self.wfile.write(body)
         except OSError: pass
     def ok(self):
-        return self.headers.get('Host','') in addresses and ipaddress.ip_address(self.client_address[0]).is_private
+        return self.headers.get('Host','') in addresses and self.server.verify_request(self.connection,self.client_address)
     def do_GET(self):
         if not self.ok():return self.reply(b'{}',code=403)
         target=urlsplit(self.path).path
@@ -104,10 +119,13 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
     if not GAME.is_file():sys.exit('请将启动器和游戏 HTML 放在同一文件夹。')
-    ip=address()
+    ip,subnet=address()
     for port in range(8796,8846):
         try:
-            server=ThreadingHTTPServer(('0.0.0.0',port),Handler)
+            server=LocalRoom(('127.0.0.1',port),Handler)
+            try:lan=LocalRoom((ip,port),Handler) if ip!='127.0.0.1' else None
+            except OSError:
+                server.server_close();continue
             break
         except OSError:continue
     else:sys.exit('房间端口已被占用，请稍后再试。')
@@ -118,8 +136,11 @@ if __name__=='__main__':
     config=('<script>window.ROOM='+json.dumps(dict(url=url,qr=bool(qr)))+'</script>').encode()
     print('双莓岛 · 两人房已开启\n同一 Wi-Fi 下的加入地址\n'+url+'\n\n游玩时请保留此窗口。按 Control + C 关闭房间。',flush=True)
     if ip=='127.0.0.1':print('未识别局域网 IP，请接入 Wi-Fi 后重开。')
+    if lan:threading.Thread(target=lan.serve_forever,daemon=True).start()
     if '--open' in sys.argv:webbrowser.open('http://127.0.0.1:'+str(port)+entry)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
-    finally:server.server_close()
+    finally:
+        server.server_close()
+        if lan:lan.shutdown();lan.server_close()
 

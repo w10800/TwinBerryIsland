@@ -2,7 +2,7 @@
 function changeGraphics(pref,notify=true){
  if(!['auto','light','high'].includes(pref))pref='auto';
  fxPreference=pref;
- try{localStorage.setItem('isles.graphics.v4',pref)}catch(_){}
+ try{localStorage.setItem('isles.graphics.v5',pref)}catch(_){}
  resFactor=1;measured=0;frameBudget=0;optics.invalidate();resize();optics.frame();
  if(notify)toast(({light:'流畅模式 · 降低镜面与阴影开销',high:'精细模式 · 高清倒影与接触阴影',auto:'自动模式 · 根据设备调节画质'})[pref])
 }

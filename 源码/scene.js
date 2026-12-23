@@ -114,8 +114,13 @@ const lut=new T.DataTexture(noiseBytes,N,N);lut.wrapS=lut.wrapT=T.RepeatWrapping
 // The same sky function supplies the sky dome, the water reflection and the glazing.
 const liteDevice=matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency||8)<=4;
 let fxPreference='auto';
-try{fxPreference=localStorage.getItem('isles.graphics.v4')||'auto'}catch(_){}
+try{fxPreference=localStorage.getItem('isles.graphics.v5')||'auto'}catch(_){}
 const fx={quality:{value:liteDevice?.62:1},dir:{value:new V(-.57,.79,.3).normalize()},bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0},disturb:{value:new T.Vector4(0,0,0,0)},foot:{value:new V(0,0,0)}};
+// Panoramas are already band-limited at capture resolution. No anisotropic sampling
+// across +/-pi, so the longitude wrap does not produce a dark vertical seam.
+for(let m of [islandTextures.skyDay,islandTextures.skyGlow]){
+ m.anisotropy=1;m.generateMipmaps=false;m.minFilter=T.LinearFilter;
+}
 const skyCode=`
 uniform sampler2D islandNoise;
 uniform float sundown;
@@ -127,34 +132,50 @@ float islandFBM(vec2 p){
  vec3 v=texture2D(islandNoise,p).rgb;
  return .72*v.x+.26*v.y+.02*v.z;
 }
+// Turn the panoramas to the same azimuth as the direct light. Photo-based
+// cloud detail remains in world space when the viewer walks or turns.
+uniform sampler2D noonMap;
+uniform sampler2D amberMap;
 vec3 skyPaint(vec3 w,float detail) {
- float h=max(0.,w.y);
- float ca=clamp(dot(w,lightRay),0.,1.);
- float nearH=exp(-5.9*h);
- float az=dot(normalize(w.xz+vec2(.00001)),normalize(lightRay.xz));
- vec3 noon=mix(vec3(.125,.421,.7),vec3(.87,.945,.959),.92*nearH+.18*pow(1.-h,2.));
- noon+=vec3(.3,.22,.12)*(pow(ca,6.)*.57+pow(ca,42.));
- vec3 evening=mix(vec3(.126,.22,.412),vec3(.816,.515,.526),exp(-3.25*h));
- evening=mix(evening,vec3(1.,.71,.40),.77*nearH*(.64+.33*az));
- evening+=vec3(.42,.18,.024)*pow(ca,10.);
- vec3 color=mix(noon,evening,sundown);
- if(detail>.1&&w.y>0.){
-  vec2 p=w.xz/(h+.092)*.071+vec2(.029*islandClock/60.,.21);
-  float a=islandFBM(p),b=islandFBM(turnV*p*2.95+vec2(a*.055,.505));
-  float c=a*.70+b*.30;
-  float lump=c+.032*sin(8.*p.y+1.52)-.041*h;
-  float cl=smoothstep(.497,.652,lump)*smoothstep(.002,.07,h)*(1.-smoothstep(.77,1.,h));
-  float glow=clamp(1.9-2.5*c+pow(ca,4.)*.9,0.,1.);
-  vec3 clouds=mix(mix(vec3(.738,.814,.87),vec3(1.,.995,.966),glow+.39),mix(vec3(.49,.345,.471),vec3(1.,.66,.38),glow),sundown);
-  color=mix(color,clouds,cl*.89);
-  color+=vec3(1.,.84,.75)*pow(ca,19.)*cl*.13;
+ float h=clamp(w.y,0.,.999999);
+ float a=atan(w.z,w.x)/6.28318531;
+ // At longitude +/- pi the unwrapped coordinate jumps by an entire turn.
+
+ 
+ float y=asin(h)/3.14159265;
+ float timeDrift=.0027*sin(.041*islandClock);
+ vec2 uvNoon=vec2(a+.17615+timeDrift,.517+y*.93);
+ vec2 uvEven=vec2(a+.1529+timeDrift*.45,.505+y*.94);
+ float ca=max(.0,dot(normalize(w),lightRay));
+ float along=clamp(.5+.5*dot(normalize(w.xz+vec2(.00001)),normalize(lightRay.xz)),0.,1.);
+ float sunDown=smoothstep(.01,1.,sundown);
+ vec3 col=vec3(0.);
+ if(sunDown<.999){
+   vec3 d=texture2D(noonMap,uvNoon).rgb;
+   float horizon=exp(-13.*h);
+   float air=pow(1.-h,2.);
+   vec3 radiance=mix(vec3(.24,.47,.80),vec3(.80,.90,.98),air);
+   vec3 blue=pow(max(.001*vec3(1.),d),vec3(.49));
+   blue.r=max(.03,blue.r*1.50-.384);
+   blue.g=max(.1,blue.g*1.24-.130);
+   blue.b=min(1.,blue.b*1.11+.056);
+   col+=mix(mix(blue,radiance,.095+.15*horizon),vec3(.91,.93,.925),.24*horizon)*(1.-sunDown);
  }
- color+=mix(vec3(1.,.995,.81),vec3(1.,.61,.18),sundown)*(.22*pow(ca,192.)+.26*pow(ca,810.)+1.5*smoothstep(.99973,.99983,ca));
- return color;
+ if(sunDown>.001){
+   vec3 p=pow(max(vec3(.001),texture2D(amberMap,uvEven).rgb),vec3(.49));
+   vec3 cloud=mix(p*vec3(.78,.74,1.02),p*vec3(1.33,.894,.63),exp(-2.21*h));
+   vec3 twilight=mix(vec3(.245,.29,.456),vec3(.93,.526,.325),.87*exp(-4.4*h));
+   cloud+=vec3(.115,.021,.024)*along*(.4+h);
+   col+=sunDown*mix(cloud,twilight,.29);
+ }
+ float halo=.058*pow(ca,13.)+.097*pow(ca,145.)+.165*pow(ca,540.);
+ float sunCore=smoothstep(.999925,.999973,ca);
+ col+=mix(vec3(.96,.97,1.),vec3(1.,.67,.285),sundown)*halo+vec3(1.,.92,.68)*sunCore;
+ return min(col,vec3(1.));
 }
 `;
 function commonSky(sh){
- Object.assign(sh.uniforms,{islandNoise:{value:lut},islandClock:waveTime,sundown:nightMix,lightRay:fx.dir,fidelity:fx.quality});
+ Object.assign(sh.uniforms,{noonMap:{value:islandTextures.skyDay},amberMap:{value:islandTextures.skyGlow},islandNoise:{value:lut},islandClock:waveTime,sundown:nightMix,lightRay:fx.dir,fidelity:fx.quality});
 }
 commonSky(sky.material);
 sky.material.fragmentShader='varying vec3 w;\n'+skyCode+`
@@ -174,7 +195,7 @@ float horizonWave(vec2 p,float t){
         texture2D(islandNoise,turnV*p*1.42+vec2(.53,-.038*t)).g*.12;
 }
 vec2 swell(vec2 uv,float t,float farF){
- vec2 v=texture2D(seaTiles,uv*.103+vec2(.0058,.0138)*t).rg-.5;
+ uv+=.45*(texture2D(islandNoise,uv*.098+.022*t).gb-.5);vec2 v=texture2D(seaTiles,uv*.103+vec2(.0058,.0138)*t).rg-.5;
  vec2 r=texture2D(seaTiles,turnV*uv*.22+vec2(-.026,.006)*t).rg-.5;
  vec2 j=texture2D(seaTiles,mat2(.53,.848,-.848,.53)*uv*.39+vec2(.022,-.017)*t+v*.018).rg-.5;
  return v*.61+r*(.55-.40*farF)+j*(.40-.34*farF);
@@ -188,9 +209,9 @@ float causticNetwork(vec2 p,vec2 w, float t) {
 vec3 reflectionAt(vec3 pos,vec3 ray,vec2 n,vec3 skyTone,float height){
  if(mirrorWeight<.005||abs(waterline-height)>.8) return skyTone;
  vec4 p=mirrorProjection*vec4(pos,1.);
- vec2 uv=p.xy/p.w*.5+.5;
+ vec2 uv=p.xy/max(p.w,1e-6)*.5+.5;
  float ed=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
- vec2 ab=clamp(uv+vec2(.091,.22)*n.yx*(1.-ray.y*.60)*mix(1.,.42,smoothstep(14.,72.,length(cameraPosition-pos))),.001,.999);
+ vec2 ab=clamp(uv+vec2(.122,.255)*n.yx*(1.-ray.y*.60)*mix(1.,.42,smoothstep(14.,72.,length(cameraPosition-pos))),.001,.999);
  vec3 sampleCol=texture2D(mirrorLookup,ab).rgb;
  return mix(skyTone,sampleCol,smoothstep(.0,.048,ed)*mirrorWeight);
 }
@@ -227,6 +248,7 @@ function finish(mat,body,k){
  mat.customProgramCacheKey=()=>k;
  mat.onBeforeCompile=sh=>{
   commonSky(sh);
+  for(let [key,material] of Object.entries({sandD:'sand',sandN:'sandN',lawnD:'grass',lawnN:'grassN',shoalD:'sandfall',shoalN:'sandfallN'}))sh.uniforms[key]={value:islandTextures[material]};
   Object.assign(sh.uniforms,{moment:waveTime,turbulence:{value:lut},coastmap:{value:beachTex},seaTiles:{value:seaTiles},mirrorLookup:fx.reflection,mirrorProjection:fx.matrix,mirrorWeight:fx.bounce,waterline:fx.waterline,wake:fx.disturb});
   sh.vertexShader='varying vec3 wPos;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',`
    #include <worldpos_vertex>
@@ -250,11 +272,14 @@ function finish(mat,body,k){
     transformed.z+=sw*(1.-smoothstep(25.,68.,distance(cameraPosition,anchor)));
     `)
   }
-  sh.fragmentShader=skyCode+(wet?waterCode:'')+'varying vec3 wPos;uniform float moment;uniform sampler2D turbulence;uniform sampler2D coastmap;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+body);
+  sh.fragmentShader='uniform sampler2D sandD,sandN,lawnD,lawnN,shoalD,shoalN;\n'+skyCode+(wet?waterCode:'')+'varying vec3 wPos;uniform float moment;uniform sampler2D turbulence;uniform sampler2D coastmap;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+body);
+  if(k==='grass')sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   normal=normalize(normal+mat3(viewMatrix)*vec3(terrainNormal.x,0.,terrainNormal.z)*.98);
+   `);
   if(wet)sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
    float directWater=clamp(reflectedLight.directDiffuse.r/(diffuseColor.r+.001)*1.5,0.,1.);
-   float daylit=mix(.67,1.,directWater);
-   vec3 refraction=diffuseColor.rgb*(.59+.41*daylit)*mix(vec3(1.),vec3(.34,.32,.45),sundown);
+   float daylit=mix(.32,1.,directWater);
+   vec3 refraction=diffuseColor.rgb*(.34+.66*daylit)*mix(vec3(1.),vec3(.286,.28,.36),sundown);
    vec3 refl=reflectionAt(wPos,eyeRay,wn,skyHue,${poolMode?'2.174':'0.'});
    outgoingLight=mix(refraction,pow(max(refl,vec3(.001)),vec3(2.2)),glance);
    outgoingLight+=sunlight*mix(vec3(1.,.972,.85),vec3(1.,.59,.28),sundown)*daylit;
@@ -275,11 +300,11 @@ const facetWater=`
  float ripPhase=sin(radius*12.-moment*4.);
  float impulse=wake.z*(1.-smoothstep(.15,3.8,radius));
  wn+=normalize(uSea-wake.xy+vec2(.0001))*impulse*ripPhase*.10;
- float powerW=mix(.25,.115,farF);
+ float powerW=mix(.286,.142,farF);
  vec3 nrm=normalize(vec3(wn.x*powerW,1.,wn.y*powerW));
  vec3 reflRay=reflect(-eyeRay,nrm);
  float flatness=clamp(dot(eyeRay,nrm),.0,1.);
- float glance=.038+.77*pow(1.-flatness,4.);
+ float glance=.037+.817*pow(1.-flatness,4.68);
  vec3 skyHue=skyPaint(normalize(vec3(reflRay.x,max(reflRay.y,.014),reflRay.z)),.0);
  float sunDisc=max(dot(reflRay,lightRay),.0);
  float sunlight=.38*pow(sunDisc,96.)+2.7*pow(sunDisc,1136.);
@@ -293,13 +318,22 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
  float rough=(n.r-.5)*1.3+(n.g-.5)*.35;
  float depth=max(.0,d*(1.0+rough*.88)+.3*(g.g-.5));
  depth+=max(0.,max(abs(uSea.x),abs(uSea.y))-293.);
- vec3 c=mix(vec3(.81,.948,.853),vec3(.28,.894,.815),smoothstep(-.5,11.,depth));
- c=mix(c,vec3(.044,.755,.79),smoothstep(6.,42.,depth));
- c=mix(c,vec3(.014,.48,.67),smoothstep(28.,121.,depth));
- c=mix(c,vec3(.062,.29,.46),smoothstep(60.,212.,depth));
+ vec3 c=mix(vec3(.805,.917,.849),vec3(.281,.854,.811),smoothstep(-.5,12.,depth));
+ // The sand bed appears shifted at grazing angles by the refracted viewing ray.
+ vec3 under=refract(-eyeRay,nrm,.7502);
+ vec2 sandUV=uSea+under.xz*min(3.6,depth*.082)/max(.24,-under.y)+wn*.115;
+ vec3 trough=texture2D(shoalN,turnV*sandUV*.187).rgb;
+ vec3 bedLight=texture2D(shoalD,turnV*sandUV*.187).rgb;
+ vec3 quartz=texture2D(sandD,sandUV*.206).rgb;
+ float lith=smoothstep(.0,1.25,depth)*(1.-smoothstep(9.,31.,depth));
+ c*=1.+clamp((dot(quartz,vec3(.26,.47,.27))-.145)*.42+(bedLight.r-.33)*.83+(trough.g-.50)*.59,-.26,.18)*lith;
+ c+=lith*.053*vec3(.83,.68,.36);
+ c=mix(c,vec3(.046,.718,.745),smoothstep(6.,42.,depth));
+ c=mix(c,vec3(.016,.471,.588),smoothstep(28.,121.,depth));
+ c=mix(c,vec3(.044,.235,.40),smoothstep(60.,212.,depth));
  float coral=(1.-smoothstep(.29,.42,n.r+.132*(g.g-.5)+.06*wn.y))*smoothstep(17.,66.,depth);
  c=mix(c,vec3(.024,.41,.446),.73*coral);
- float caustic=causticNetwork(uSea,wn,moment);
+ float caustic=causticNetwork(sandUV,wn,moment);
  // Small shoals crossing the inner lagoon. Offset the apparent depth under water.
  vec2 bent=uSea-(eyeRay.xz/max(.43,eyeRay.y))*1.1+wn*.23;
  if(abs(bent.x)<41.&&bent.y<65.&&bent.y>-10.&&distW<36.){
@@ -325,10 +359,12 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
   c*=1.-shoals*.49*smoothstep(2.,6.,d)*(1.-smoothstep(12.,33.,distW));
  }
  float shallowView=(1.-smoothstep(12.,70.,depth))*(1.-smoothstep(17.,75.,distW));
- c+=(caustic-.23)*.275*shallowView*vec3(.82,1.,1.);
+ c+=(caustic-.23)*.238*shallowView*vec3(.82,1.,1.);
  c+=vec3(.66,.87,1.)*(.185*rough+.098*(g.b-.50)+.09*wn.x+.06*wn.y);
  float breaker=d+.35*sin(moment*1.29+sin(uSea.y*.56+uSea.x*.24)*.32)+.24*sin(uSea.x*1.6+moment+wn.y);
- float foam=(1.-smoothstep(.0,.76,abs(breaker-.25)))+(.4-.36*g.g)*(1.-smoothstep(.0,.48,abs(breaker-1.46)));
+ float foam=(1.-smoothstep(.0,.51,abs(breaker-.25)))+(.54-.36*g.g)*(1.-smoothstep(.0,.34,abs(breaker-1.54)));
+ float fizz=texture2D(sandN,uSea*.69+wn*.13).x;
+ foam*=clamp(.53+2.85*(fizz-.438)+.31*ripPhase,.15,1.4);
  surfGlow+=max(0.,foam*(.24+1.24*smoothstep(.32,.77,g.b+.30*wn.y)))+.42*smoothstep(.49,.64,wn.y)*shallowView;
  float glitter=pow(max(.0,wn.y*1.92+wn.x*.54),5.)*.39;
  sunlight+=min(glitter,.55)*(1.-farF)*(.05+.95*abs(dot(normalize(-eyeRay.xz+vec2(.001)),normalize(lightRay.xz))));
@@ -353,18 +389,34 @@ function tideGrid(){
 let sea=new T.Mesh(tideGrid(),seaMat);sea.rotation.x=-PI/2;sea.receiveShadow=true;scene.add(sea);
 const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  vec2 uv=wPos.xz;
- vec3 moss=texture2D(turbulence,uv/53.).rgb;
- vec3 grain=texture2D(turbulence,uv/4.).rgb;
- vec3 fleck=texture2D(turbulence,uv/1.37).rgb;
- float grass=smoothstep(.365,.602,vColor.g+(.54-moss.r)*.48+.32*(grain.g-.5)+.095*(fleck.b-.5));
- vec3 turf=mix(vec3(.21,.38,.18),vec3(.67,.76,.35),clamp(moss.r*1.12+(grain.r-.52)*.7,0.,1.));
- turf*=.91+.25*grain.g+.43*(fleck.b-.5);
- float ridge=sin(uv.x*6.14+uv.y*10.+5.6*grain.r+1.4*moss.y+moment*.035);
- float wet=smoothstep(.02,.43,wPos.y+.032*ridge+.086*sin(moment*1.23+grain.x*4.));
- vec3 pale=mix(vec3(.69,.628,.485),vec3(.942,.885,.795),wet);
- pale+=.052*(moss.r-.5)+.17*(grain.x-.5)+.09*(grain.z-.5)+.142*(fleck.b-.5)+.012*ridge;
- pale-=.19*pow(max(0.,1.-2.1*fleck.b),9.);
- diffuseColor.rgb=pow(max(vec3(.006),mix(pale,turf,grass)),vec3(2.16))*.818;
+ float distCam=distance(cameraPosition,wPos);
+ vec3 moss=texture2D(turbulence,uv/42.).rgb;
+ vec3 granule=texture2D(turbulence,uv/3.6).rgb;
+ float grass=smoothstep(.37,.56,vColor.g+(.54-moss.r)*.50+.37*(granule.g-.5)+.15*(granule.b-.50));
+ vec2 duneCoord=(uv+.11*(moss.rg-.5))/2.55;
+ vec2 duneDetail=turnV*uv*.284;
+ vec3 grains=texture2D(sandD,duneCoord).rgb;
+ vec3 micro=texture2D(sandD,duneDetail).rgb;
+ float meanSand=dot(grains,vec3(.32,.5,.18));
+ float glint=dot(micro,vec3(.36,.56,.08));
+ vec3 lawn=texture2D(lawnD,uv*.091).rgb;
+ vec3 lawn2=texture2D(lawnD,duneDetail*.95).rgb;
+ float irregularity=(.88+1.42*(meanSand-.16)+.66*(glint-.18));
+ float swash=.55*sin(.47*uv.y-.28*uv.x+moment*1.25)+.85*(granule.r-.5);
+ float wet=smoothstep(.022,.47,wPos.y+.074*swash+.08*(meanSand-.2));
+ float grainFall=1.-smoothstep(18.,55.,distCam);
+ vec3 sand=mix(vec3(.487,.397,.277),vec3(.814,.718,.602),wet)*clamp(irregularity,.36,1.27);
+ sand*=.98+.09*(moss.r-.47)+.125*(granule.y-.5);
+ float lawnDetail=clamp(1.+2.7*(lawn.g-.165)+1.4*(lawn2.r-.15),.48,1.35);
+ vec3 grassBase=mix(vec3(.044,.099,.024),vec3(.241,.325,.092),smoothstep(.31,.77,moss.r+.34*(granule.y-.5)));
+ vec3 turf=grassBase*lawnDetail;
+ vec3 bumps=mix(texture2D(sandN,duneCoord).rgb,texture2D(lawnN,duneDetail).rgb,grass)*2.-1.;
+ vec3 terrainNormal=normalize(vec3(bumps.x*grainFall*.84,1.,-bumps.y*grainFall*.84));
+ vec3 viewN=normalize(cameraPosition-wPos);
+ float roughGlint=pow(max(.0,dot(normalize(lightRay+viewN),terrainNormal)),39.)*(1.-wet);
+ diffuseColor.rgb=mix(sand,turf,grass)*(.90+grainFall*.074*granule.b);
+ totalEmissiveRadiance+=.087*roughGlint*mix(vec3(1.,.95,.91),vec3(1.,.51,.28),sundown);
+
 `,'grass');
 
 {
@@ -394,6 +446,8 @@ function withFinish(m,key){
  m.onBeforeCompile=shader=>{
   commonSky(shader);
   shader.uniforms.pattern={value:lut};
+  for(let [id,map] of Object.entries({woodGrain:'wood',woodRidges:'woodN',plankMap:'deck',plankRelief:'deckN'}))shader.uniforms[id]={value:islandTextures[map]};
+  
   shader.vertexShader='varying vec3 modelPoint; varying vec3 surfaceAxis;\n'+shader.vertexShader.replace('#include <worldpos_vertex>',`
    #include <worldpos_vertex>
    vec4 homeVertex=vec4(transformed,1.);
@@ -403,29 +457,36 @@ function withFinish(m,key){
    modelPoint=(modelMatrix*homeVertex).xyz;
    surfaceAxis=inverseTransformDirection(transformedNormal,viewMatrix);
   `);
-  shader.fragmentShader=skyCode+'varying vec3 modelPoint; varying vec3 surfaceAxis;uniform sampler2D pattern;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.fragmentShader=skyCode+'uniform sampler2D woodGrain,woodRidges,plankMap,plankRelief;varying vec3 modelPoint; varying vec3 surfaceAxis;uniform sampler2D pattern;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec3 normalAxis=normalize(surfaceAxis);
    vec3 axis=abs(normalAxis);
-   vec2 coords=axis.y>.72?modelPoint.xz:vec2(modelPoint.y,axis.z>axis.x?modelPoint.x:modelPoint.z);
-   vec3 fabric=texture2D(pattern,coords*.87).rgb;
-   float hueK=diffuseColor.r-diffuseColor.b;
-   float amberK=smoothstep(.013,.115,hueK)*smoothstep(.002,.18,diffuseColor.g);
-   float nearBlend=1.-smoothstep(19.,86.,distance(modelPoint,cameraPosition));
-   vec2 uvGrain=coords*vec2(.09,.66);
-   float longNoise=texture2D(pattern,uvGrain*.42).x;
-   float porosity=texture2D(pattern,uvGrain+longNoise*.087).g-.5;
-   float bands=coords.y*162.+longNoise*18.+sin(coords.x*2.4+coords.y)*1.67;
-   float fiber=sin(bands)*.051*(1.-smoothstep(.23,2.73,fwidth(bands)));
-   float grain=1.+.62*porosity+.53*(longNoise-.5)+fiber;
-   float fabricNoise=.945+.108*fabric.g+.09*(fabric.b-.5);
-   diffuseColor.rgb*=mix(1.,mix(fabricNoise,grain,amberK),nearBlend);
-   float lowCrease=.78+.22*smoothstep(.0,1.1,modelPoint.y);
-   diffuseColor.rgb*=mix(1.,lowCrease,smoothstep(-.4,.02,modelPoint.y));
+   float luminance=dot(diffuseColor.rgb,vec3(.299,.587,.114));
+   vec2 coords=axis.y>.72?modelPoint.xz:vec2(axis.z>axis.x?modelPoint.x:modelPoint.z,modelPoint.y);
+   float weight=smoothstep(.13,.28,diffuseColor.r-diffuseColor.b+.085);
+   float timberness=smoothstep(.06,.24,diffuseColor.r-diffuseColor.b)*(1.-smoothstep(.55,.92,luminance));
+   float nearBlend=1.-smoothstep(26.,87.,distance(modelPoint,cameraPosition));
+   vec2 tim=coords*vec2(.449,.342);
+   float planks=step(.77,axis.y)*step(.15,luminance)*smoothstep(.024,.26,diffuseColor.r-diffuseColor.b)*smoothstep(-.48,1.9,modelPoint.y);
+   vec2 course=vec2(coords.y*.38,coords.x*.19);
+   vec3 scanned=texture2D(woodGrain,tim).rgb;
+   vec3 drift=texture2D(plankMap,course).rgb;
+   float woody=clamp(.55+dot(scanned,vec3(2.32,4.03,1.21)),.42,1.53);
+   float deckValue=clamp(.37+dot(drift,vec3(1.21,1.76,1.20)),.26,1.55);
+   vec3 normalPlanks=mix(texture2D(woodRidges,tim).rgb,texture2D(plankRelief,course).rgb,planks);
+   vec3 surfacePaint=texture2D(pattern,coords*.762).rgb;
+   float panelNoise=clamp(1.+.33*(surfacePaint.y-.49)+.117*(surfacePaint.b-.5),.75,1.27);
+   float baseGrain=mix(panelNoise,woody,timberness);
+   float woodMod=mix(baseGrain,deckValue,planks*.88);
+   diffuseColor.rgb*=mix(.95,woodMod,nearBlend)*mix(vec3(1.),vec3(.95,.886,.806),timberness);
+   diffuseColor.rgb*=mix(.76,1.,smoothstep(.05,.96,abs(modelPoint.y)));
+   vec3 woodNormal=normalize(normalPlanks*2.-1.);
    vec3 viewVec=normalize(cameraPosition-modelPoint);
-   float glancing=pow(1.-abs(dot(normalAxis,viewVec)),4.);
+   float glancing=pow(max(.0,1.-abs(dot(normalAxis,viewVec))),4.);
    vec3 windowRay=reflect(-viewVec,normalAxis);
    float skyf=smoothstep(-.055,.35,windowRay.y);
+   float amberK=timberness;float hueK=diffuseColor.r-diffuseColor.b;
+
   `+(key==='reflections'?`
    // Glazed panels pick up the color of lagoon and sky at grazing angles.
    vec3 reflectedSky=skyPaint(vec3(windowRay.x,abs(windowRay.y),windowRay.z),.0);
@@ -434,11 +495,15 @@ function withFinish(m,key){
    diffuseColor.rgb=mix(diffuseColor.rgb,pow(col,vec3(2.2)),.52+.34*glancing);
    totalEmissiveRadiance+=col*(.045+.10*glancing)+vec3(.156,.05,.012)*sundown;
   `:`
-   totalEmissiveRadiance+=vec3(.085,.067,.044)*amberK*glancing*.58;
+   totalEmissiveRadiance+=vec3(.059,.049,.032)*amberK*glancing*.43;
    float honey=step(.65,diffuseColor.r)*step(.35,diffuseColor.g)*step(.22,hueK);
    totalEmissiveRadiance+=sundown*vec3(.165,.070,.023)*honey*step(2.8,modelPoint.y);
   `));
- }
+  if(key!=='reflections')shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   vec3 relief=axis.y>.72?vec3(woodNormal.y,0.,woodNormal.x):(axis.z>axis.x?vec3(woodNormal.x,woodNormal.y,0.):vec3(0.,woodNormal.y,woodNormal.x));
+   normal=normalize(normal+mat3(viewMatrix)*relief*min(1.,timberness+planks)*.52);
+  `);
+ } 
 }
 withFinish(wood,'trim');withFinish(instWood,'timber');withFinish(glass,'reflections');
 // Keep a single display curve for the main and offscreen buffers. The custom

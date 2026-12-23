@@ -68,24 +68,27 @@ const optics=(()=>{
      scatter+=p*smoothstep(.77,1.,lum(p));
      d=mat2(.527,.850,-.850,.527)*d;
     }
-    float ao=clamp(oc*.040,.0,.30)*(1.-smoothstep(27.,74.,z));
+    float ao=clamp(oc*.052,.0,.352)*(1.-smoothstep(27.,74.,z));
     col*=1.-ao*vec3(.95,.98,1.02);
     col+=scatter*(.012+.005*darkSky)*(1.-.80*l);
-    vec3 warm=vec3(1.02,.998,.971);
-    vec3 cool=vec3(.962,1.016,1.042);
+    vec3 warm=vec3(1.015,.999,.975);
+    vec3 cool=vec3(.965,1.001,1.033);
     col*=mix(cool,warm,smoothstep(.12,.85,l));
     // Shoulder and toe for tropical sunlight, keeping whites off hard clipping.
     col=clamp(col,0.,1.05);
-    col=mix(col,col*col*(3.-2.*col),.19);
-    col=mix(vec3(lum(col)),col,1.033);
+    col=mix(col,col*col*(3.-2.*col),.168);
+    col=col*(1.047-.081*col);
+    col=mix(vec3(lum(col)),col,.942);
     vec2 edge=(v-.5);
     float vignette=dot(edge,edge);
     col*=1.-.35*vignette*vignette;
-    col+=vec3(.008,.014,.017)+(salt-.5)*.0065*grainLevel;
+    col+=vec3(.006,.009,.012)+(salt-.5)*.0065*grainLevel;
     gl_FragColor=vec4(col,1.);
    }`});
  postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),postMat));
  function planeY(camera){
+  if(hypot(camera.position.x-132,camera.position.z+41)<23)return 1.98;
+  if(hypot(camera.position.x+145,camera.position.z+34.45)<24)return 1.84;
   // Prefer the adjacent pool while the player is looking down into it.
   let result=0;
   for(let p of recorded.pools){

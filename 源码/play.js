@@ -161,9 +161,9 @@ function lighting(t,dt){
  const inside=game.inside(),night=state.night+=(+state.dark-state.night)*min(1,dt*2.1);
  nightMix.value=night;waveTime.value=t;
  sun.color.setRGB(1,.91-.50*night,.78-.57*night);
- sun.intensity=2.84-night*.38;hemi.intensity=1.74-night*.49;hemi.color.setRGB(.92-.47*night,.968-.47*night,1.-.03*night);
+ sun.intensity=3.21-night*.61;hemi.intensity=1.55-night*.53;hemi.color.setRGB(.84-.38*night,.928-.43*night,1.-.09*night);
  lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*4.4;torch.position.set(P.x,P.y+2.5,P.z);
- scene.fog.color.setRGB(.74-night*.15,.91-night*.55,.956-night*.64);scene.fog.density=game.inside()?.0007:cam.position.y>45?.00078:.00232;
+ scene.fog.color.setRGB(.69-night*.19,.865-night*.50,.914-night*.595);scene.fog.density=game.inside()?.0007:cam.position.y>45?.00077:.00292;
  if(sound.ctx&&sound.enabled){
  let wave=.5+.2*sin(t*.84)+.2*sin(t*1.2),boost=clamp((30-hypot(P.x+143,P.z+34))/27,0,1),co=coast(P.x,P.z);
  sound.filter.frequency.value=inside?180:760+920*wave+boost*1510;
@@ -209,6 +209,7 @@ function run(tm){
 }
 window.addEventListener('resize',resize);
 resize();place(3,-24.6,PI-.12,-.075);
+Promise.all(mapLoad).then(()=>{
 $('loading').hidden=true;document.body.dataset.ready='true';network();
 requestAnimationFrame(run);
-
+});
