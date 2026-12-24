@@ -190,18 +190,22 @@ const optics=(()=>{
    const q=always?2:quality();
    fx.quality.value=q*.5;
    for(const refresh of detailCallbacks)refresh(cam,q,always);
+   sunLow.set(-.96,.121-.047*duskMix.value.x+.011*duskMix.value.y,.246).normalize();
    fx.dir.value.copy(sunBase).lerp(sunLow,night).normalize();
-   fx.disturb.value.set(P.x,P.z,game.inside()?0:clamp(state.speed*.27,0,1),t);
+   fx.disturb.value.set(P.x,P.z,game.inside()||P.y>2.38||state.travel==='wing'?0:clamp(state.speed*.27,0,state.travel==='foil'?.243:1),t);
    sea.position.set(Math.round(cam.position.x*2)/2,0,Math.round(cam.position.z*2)/2);cam.getWorldDirection(forward);
    // Snap the orthographic shadow camera to the neighbourhood of the player.
    // A smaller frustum greatly improves the visible timber and palm silhouettes.
-   const phase=night>.47?1:0;
+   // Follow the changing solar altitude through the whole fade. Quantise the
+   // shadow refresh, keeping static skies inexpensive on small screens.
+   const bins=q===2?28:q===1?18:10;
+   const phase=Math.round(night*bins)+64*Math.round(night*sunLow.y*bins*3)+q*4096;
    if(phase!==bakedPhase||bakedAt.distanceToSquared(cam.position)>12*12||force||always){
     const range=cam.position.y>42?223:q===0?73:cam.position.y>12?86:58;
     const goal=cam.position.clone();goal.x+=forward.x*10;goal.z+=forward.z*10;goal.y=0;
     sun.target.position.copy(goal);sun.target.updateMatrixWorld();
-    sun.position.copy(phase?sunLow:sunBase).multiplyScalar(278).add(goal);
-    if(phase)sun.position.y+=15;
+    sun.position.copy(fx.dir.value).multiplyScalar(278).add(goal);
+    sun.position.y+=15*night;
     Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range,near:22,far:610});sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias=.018;sun.shadow.bias=-.000038;
     bakedAt.copy(cam.position);bakedPhase=phase;ren.shadowMap.needsUpdate=true;

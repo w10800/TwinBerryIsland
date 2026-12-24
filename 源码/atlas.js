@@ -1,4 +1,3 @@
-const atlasOrder=[...village,'lounge','zip','woodswing','swing','reef','float','A','D','P','F','H','L','E','G','cape'];
 let miniTime=-1,selID='suite';
 const mapSource=document.createElement('canvas');mapSource.width=1840;mapSource.height=1280;
 const mctx=mapSource.getContext('2d');
@@ -25,14 +24,20 @@ function mapShape(){
  c.lineWidth=.56;c.setLineDash([1.6,1]);chain([[-39,-20],[-21,-10],[-14,5],[-12,22],[-32,37]]);c.strokeStyle='#faf4d0';c.stroke();c.restore()
 }
 mapShape();
+const mapOffsets={lookout:[14,1],A:[-3,-1],D:[4,-2],terrace:[-11,2],F:[4,3],flume:[5,-9],start:[6,-3],suite:[-4,-3],lounge:[-3,3],tower:[-3,2]};
+function pinAt(id){
+ const p=bySpot(id),[u,v]=mapOffsets[id]||[0,0];return [p.x+u,p.z+v]
+}
 function plotMap(canvas,big){
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,s=big?3:2.43;
  const project=(x,z)=>[w/2+(x-(big?0:P.x))*s,h/2+(z-(big?0:P.z))*s];
  const [mx,mz]=project(-230,-160);
+ const compact=big&&canvas.clientWidth<489;
+ const dotSize=compact?23:19;
  ctx.fillStyle='#48a3ac';ctx.fillRect(0,0,w,h);ctx.drawImage(mapSource,mx,mz,460*s,320*s);
  function pin(x,z,c,r,txt=''){
   ctx.save();ctx.beginPath();ctx.fillStyle=c;ctx.arc(x,z,r,0,TAU);ctx.fill();ctx.lineWidth=big?3:4;ctx.strokeStyle='#fff9e7';ctx.stroke();
-  if(txt){ctx.fillStyle='#fffef4';ctx.font='bold '+(big?20:16)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x,z+1)}
+  if(txt){ctx.fillStyle='#fffef4';ctx.font='bold '+(big?compact?28:23:16)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x,z+1)}
   ctx.restore()
  }
  if(big){
@@ -42,10 +47,14 @@ function plotMap(canvas,big){
  let dest=navTarget();
  for(let i=atlasOrder.length-1;i>=0;i--){
   let id=atlasOrder[i],p=bySpot(id);if(!p||id==='lounge'&&!big)continue;
-  let [x,y]=project(p.x,p.z);if(id==='lounge'&&big){x-=14;y+=13}
-  if(dest?.id===id){ctx.beginPath();ctx.arc(x,y,big?28:21,0,TAU);ctx.strokeStyle='#ffcc63';ctx.lineWidth=6;ctx.stroke()}
-  if(big||i<6||id===state.nav)pin(x,y,state.seen.has(id)?'#347657':i<6?'#ce674a':'#215554',big?18:i<6?11:8,big?String(i+1):'')
+  let [x,y]=big?project(...pinAt(id)):project(p.x,p.z);
+  if(big&&mapOffsets[id]){
+    const [dx,dy]=project(p.x,p.z);ctx.beginPath();ctx.moveTo(dx,dy);ctx.lineTo(x,y);ctx.strokeStyle='#11453f99';ctx.lineWidth=3;ctx.stroke()
+   }
+  if((big?selID:dest?.id)===id){ctx.beginPath();ctx.arc(x,y,big?dotSize+10:21,0,TAU);ctx.strokeStyle='#ffcc63';ctx.lineWidth=6;ctx.stroke()}
+  if(big||i<6||id===state.nav)pin(x,y,big&&selID===id?'#aa492e':state.seen.has(id)?'#347657':i<6?'#ce674a':'#215554',big?dotSize:i<6?11:8,big?String(i+1):'')
  }
+ if(customSpot&&(big?selID==='pin':state.nav==='pin'))pin(...project(customSpot.x,customSpot.z),'#ab4830',big?22:10,big?'★':'');
  if(dest&&!big){let [x,y]=project(dest.x,dest.z),a=Math.atan2(y-190,x-190);
  if(hypot(x-190,y-190)>160)pin(190+160*cos(a),190+160*sin(a),'#f6b238',11)}
  if(state.peer)pin(...project(state.peer.x,state.peer.z),state.seat?'#f1585c':'#436eff',big?15:10);
@@ -54,8 +63,12 @@ function plotMap(canvas,big){
 }
 function navTarget(){
  let dest=state.nav==='peer'&&state.peer?{...state.peer,id:'peer',name:peerNow()}:bySpot(state.nav);
+ if(state.nav==='pin')return customSpot;
+ if(state.travel==='wing')return dest;
+ let stair=stairTarget(state.nav);if(stair)return stair;
  if(dest&&['suite','lounge'].includes(dest.id)){
   if(!game.inside())return {...dest,x:-5,z:-24,name:'海底入口'};
+  if(P.z< -11.38)return {...dest,x:-5,z:-9.59,name:'沿楼梯下行'};
   if(dest.id==='suite')return {...dest,x:-5,z:3}
  }
  if(dest&&dest.id==='zip'&&P.y<4)return {...dest,x:-126,z:-36.5,name:'登山木阶'};
@@ -72,31 +85,64 @@ function sheet(id,title,body){
  $('heading').textContent=title;$('content').innerHTML=body;$('shade').hidden=false;$('sheet').scrollTop=0
 }
 function closeSheet(){state.modal='';$('shade').hidden=true;$('content').replaceChildren();canv.focus({preventScroll:true})}
-function showMap(){
+function showMap(given){
  if(state.modal==='map'){closeSheet();return}
- if(!state.nav)selID=village.find(k=>!state.seen.has(k))||'cape';else if(bySpot(state.nav))selID=state.nav;
- const tiles=atlasOrder.map((k,i)=>'<button data-place="'+k+'"><i>'+(state.seen.has(k)?'✓':(i+1))+'</i>'+bySpot(k).name+'</button>').join('');
- sheet('map','岛屿地图','<div class="mapbody"><div><canvas id="atlas" width="1350" height="900"></canvas><div id="goal"></div><div class="row"><button class="principal" id="targetGo">开始指引</button><button id="follow">找同伴</button><button id="removePin">取消指引</button></div></div><div class="targets">'+tiles+'</div></div><p class="note">1—6 是岛屿印章。点击图标或地名，跟着指引走过去。箭头是自己，红色或蓝色的圆点是同伴。</p>');
- const set=k=>{let p=bySpot(k);selID=k;$('goal').innerHTML='<b>'+p.name+'　·　'+Math.round(rangeOf(p))+' m</b><br>'+p.desc;
- document.querySelectorAll('[data-place]').forEach(b=>b.classList.toggle('focus',b.dataset.place===k));
- if(innerWidth<850)$('sheet').scrollTop=0;plotMap($('atlas'),true)};
- $('atlas').onclick=e=>{const b=$('atlas').getBoundingClientRect(),x=((e.clientX-b.left)/b.width-.5)*450,z=((e.clientY-b.top)/b.height-.5)*300;
- let q=spots.reduce((a,p)=>hypot(p.x-x,p.z-z)<hypot(a.x-x,a.z-z)?p:a);set(q.id)};
+ if(typeof given==='string'&&bySpot(given))selID=given;
+ else if(!state.nav)selID=state.dark?'terrace':state.travel==='wing'?'lookout':village.find(k=>!state.seen.has(k))||'cape';
+ else if(bySpot(state.nav)||state.nav==='pin'&&customSpot)selID=state.nav;
+ const tiles=atlasOrder.map((k,i)=>'<button data-place="'+k+'"><i>'+(i+1)+'</i><span>'+bySpot(k).name+'</span>'+(state.seen.has(k)?'<b>✓</b>':'')+'</button>').join('');
+ sheet('map','地图与传送',`<div class="mapbody">
+  <div id="plot"><canvas id="atlas" aria-label="选择目的地，点空白处自选落点" width="1350" height="900"></canvas>
+  <div id="goal"></div><p id="moveError" hidden></p>
+  <div id="goto" class="row"><button class="principal" id="warp"><svg class="ico"><use href="#flash"/></svg>立即传送</button><button id="targetGo">开始指引</button><button id="removePin">取消指引</button></div>
+  <div class="row" id="friends"><button id="joinPeer">传到同伴身边</button><button id="follow">跟随同伴</button></div>
+  </div>
+  <div class="targets">${tiles}</div>
+ </div><p class="note">点编号或地名选择目的地，也可以点地图空白处自选落点。前六站能收集岛印，皮艇印章需要亲自划出十米。</p>`);
+ const set=k=>{
+  let p=k==='pin'?customSpot:bySpot(k);
+  if(!p)return;
+  selID=k;$('moveError').hidden=true;
+  $('goal').innerHTML='<b>'+p.name+'</b><span>'+Math.round(rangeOf(p))+' m</span><div>'+p.desc+'</div>';
+  document.querySelectorAll('[data-place]').forEach(b=>{let yes=b.dataset.place===k;b.classList.toggle('focus',yes);b.setAttribute('aria-pressed',String(yes))});
+  if(innerWidth<850)$('sheet').scrollTop=0;plotMap($('atlas'),true)
+ };
+ $('atlas').onclick=e=>{
+  const b=$('atlas').getBoundingClientRect(),x=((e.clientX-b.left)/b.width-.5)*450,z=((e.clientY-b.top)/b.height-.5)*300;
+  let dist=Infinity,k='';
+  for(let id of atlasOrder){
+   const [u,v]=pinAt(id),r=hypot(x-u,z-v);
+   if(r<dist){dist=r;k=id}
+  }
+  if(dist<max(7.45,min(12.68,5080/b.width))){set(k);return}
+  if(!inLagoon(x,z)){
+   $('moveError').textContent='这里在海岛边界外，请靠近海岸选一个落点。';$('moveError').hidden=false;return
+  }
+  const level=surfaceAt(x,z,2.19),free=safeSite(x,z,level,false,5.28,state.peer);
+  if(!free){$('moveError').textContent='这里被建筑或岩石占了，请换一个落点。';$('moveError').hidden=false;return}
+  customSpot={x:free.x,z:free.z,id:'pin',name:'自选落点',level:free.y,r:2.49,desc:free.y<-.12?'这处落点在海上，到达后可以使用冲浪板。':'传送时会避开障碍物，落在选中位置附近。'};
+  set('pin')
+ };
  for(let b of document.querySelectorAll('[data-place]'))b.onclick=()=>set(b.dataset.place);
  $('targetGo').onclick=()=>navigateTo(selID);$('removePin').onclick=()=>navigateTo('');
- $('follow').onclick=()=>state.peer?navigateTo('peer'):showRoom();set(selID)
+ $('removePin').hidden=!state.nav;$('warp').onclick=()=>warpTo(selID);
+ $('follow').onclick=()=>state.peer?navigateTo('peer'):showRoom();
+ $('friends').hidden=!state.peer;
+ $('joinPeer').onclick=()=>warpTo('peer');set(selID);
+ const active=document.querySelector('#sheet .targets .focus');
+ if(active){const list=active.parentElement;list.scrollTop=max(0,active.offsetTop-list.offsetTop-list.clientHeight*.45)}
 }
 function showPass(){
  sheet('pass','两个人的海岛手记','<p>两人分头探索也能集齐六枚岛印。进入卧室、靠近飞瀑、走进汤池、登上双旗台、划艇十米、抵达茶厅。点击任意一站可指路。</p><div class="targets">'+village.map((k,i)=>'<button data-go="'+k+'" class="'+(state.seen.has(k)?'focus':'')+'">'+(state.seen.has(k)?'✓':(i+1))+'　'+bySpot(k).name+'</button>').join('')+'</div><p><b>'+(state.seen.has('pair')?'✓ ':'')+'双人纪念</b>　相距 6 米内同时按 G，手机用对话按钮互相打招呼。</p><div class="row"><button id="seeMap">打开地图</button><button id="friend" class="principal">双人房间</button></div>');
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.go));$('seeMap').onclick=showMap;$('friend').onclick=showRoom
 }
 function help(){
- sheet('help','一起度假','<p><b>电脑</b>　点击游戏环顾，按 Esc 释放鼠标。也能按住鼠标拖动或用方向键转向。</p><p><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 快跑　<kbd>空格</kbd> 跳跃<br><kbd>E</kbd> 互动或下艇　<kbd>M</kbd> 地图　<kbd>I</kbd> 邀请<br><kbd>G</kbd> 招手　<kbd>T</kbd> 说话　<kbd>N</kbd> 日落<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>?</kbd> 指引</p><p><b>手机</b>　左手摇杆移动，推到底快跑。右手划动环顾，靠近设施时轻点互动。点相机设置画质或保存照片。</p><p>朝海下水会自动游泳。回到平台或岸边就能上岸。出生点旁的小亭可通往海底卧室。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
- $('rescue').onclick=()=>{if(state.ride){state.ride.done?.();state.ride=null}place(state.seat?1:3,-24.6,PI-.12,-.075,1.61);state.nav='';closeSheet()};$('continue').onclick=closeSheet
+ sheet('help','一起度假','<p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 在开阔处起飞。按住空格上升，按住 <kbd>Q</kbd> 下降，再按 F 自动降落。飞行时松开方向就能悬停。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。再按一次收起。皮艇在湾口低平台。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>?</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
+ $('rescue').onclick=()=>warpTo('start');$('continue').onclick=closeSheet
 }
 $('close').onclick=closeSheet;$('shade').onclick=e=>{if(e.target===$('shade'))closeSheet()};
-$('passport').onclick=showPass;$('help').onclick=help;$('invite').onclick=showRoom;$('radar').onclick=showMap;
-$('say').onclick=showChat;$('night').onclick=()=>setDusk(!state.dark,true);$('audio').onclick=()=>{
+$('passport').onclick=showPass;$('help').onclick=help;$('invite').onclick=showRoom;$('radar').onclick=()=>showMap();
+$('say').onclick=showChat;$('night').onclick=skyMenu;$('audio').onclick=()=>{
  sound.enabled=!sound.enabled;unlock();if(sound.master)sound.master.gain.value=sound.enabled?.42:0;$('audio').classList.toggle('muted',!sound.enabled)
 };
 renderStamps();

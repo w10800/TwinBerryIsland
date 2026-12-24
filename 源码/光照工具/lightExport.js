@@ -11,7 +11,7 @@ window.exportSurfaces=async function(){
  pushBounds(132,-41,11,13);
  pushBounds(17,54,6,5,-18);
  pushBounds(1,-21,9,4);
- for(const p of lights)if(p[1]<8.)pushBounds(p[0],p[2],1.,1.);
+ for(const p of lights)if(p[1]<18.5)pushBounds(p[0],p[2],1.,1.);
  function addMesh(o){
   if(!o.isMesh||o.isSkinnedMesh||!o.geometry||o.material===matPool||o.material===seaMat||o.material.transparent||
       o.material.isShaderMaterial||o.material.isMeshBasicMaterial||o.material===glass||o.material===leaf||o.material===archipelagoPlants.shrub||o.material===archipelagoPlants.solidLeaf||o.name==='Distance timber'||o.material.name==='Coccoloba and frangipani'||o.name==='Beach grass')return;
@@ -42,7 +42,7 @@ window.exportSurfaces=async function(){
        if(o.bake)M.multiply(o.bake[k].worldMatrix);
        else {const t=new T.Matrix4();o.getMatrixAt(k,t);M.multiply(t)}
        if(o.instanceColor&&!o.bake)o.getColorAt(k,C);else C.setRGB(.3,.28,.23)
-       if(M.elements[13]<-.21||M.elements[13]>17.1)continue;
+       if(M.elements[13]<-.21||M.elements[13]>22.3)continue;
        if(max(abs(M.elements[0]),abs(M.elements[2]),abs(M.elements[8]),abs(M.elements[10]))<.028)continue
      }
      const rgb=a.getAttribute('color');

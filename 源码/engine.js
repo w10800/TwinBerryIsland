@@ -1,32 +1,98 @@
-// Spatial cells cover walls, boardwalks and decks. y is the player's feet, not the camera.
+// Horizontal broad phase. The narrow phase tests a circle against each oriented
+// rectangle, then checks the body's vertical interval. The grid is independent
+// of rendering detail, camera position, shadow passes and instance culling.
 const walls=new Map(),floors=new Map(),surfaces=[],ticks=[],acts=[],spots=[],people=[];
 const P={x:3,y:1.62,z:-24.6,yaw:Math.PI-.12,pitch:-.075};
 const village=['suite','falls','spring','park','paddle','tea'];
-const state={room:null,seat:0,peer:null,latest:0,ping:0,joined:false,look:false,pitchLock:false,ride:null,started:false,dark:false,chat:'',chatUntil:0,chatId:'',wave:0,time:0,netTime:0,speed:0,progress:false,boat:false,swim:false,stopping:false,clicked:false,nowSpot:'',nav:'',noticeUntil:0,seen:new Set(),modal:'',hud:true,keyboard:false,firstMove:0,toastQueue:[],night:0,reset:0,nearest:null,noLock:false,menuBefore:'',localPrevScreen:false};
-const locKey=(x,z)=>(Math.floor(x/10)+60)*150+Math.floor(z/10)+60;
-function addRect(table,x,z,w,d,angle,bottom,top){
- let a=angle*rad,c=cos(a),s=sin(a),r={x,z,w:w/2,d:d/2,c,s,bottom,top},rx=abs(w*c/2)+abs(d*s/2)+1.4,rz=abs(w*s/2)+abs(d*c/2)+1.4;
- for(let i=Math.floor((x-rx)/10);i<=Math.floor((x+rx)/10);i++)for(let j=Math.floor((z-rz)/10);j<=Math.floor((z+rz)/10);j++){
- const k=(i+60)*150+j+60;if(!table.has(k))table.set(k,[]);table.get(k).push(r)}
+const state={room:null,seat:0,peer:null,latest:0,ping:0,joined:false,look:false,pitchLock:false,ride:null,started:false,dark:false,chat:'',chatUntil:0,chatId:'',wave:0,time:0,netTime:0,speed:0,progress:false,boat:false,swim:false,stopping:false,clicked:false,nowSpot:'',nav:'',noticeUntil:0,seen:new Set(),modal:'',hud:true,keyboard:false,firstMove:0,toastQueue:[],night:0,reset:0,nearest:null,noLock:false,menuBefore:'',localPrevScreen:false,
+ travel:'',sky:1,third:false,localAvatar:false,airborne:false,warp:0,bank:0,autoLand:false,climbing:false};
+const bodyRadius=.266,bodyHeight=1.822,stepLimit=.428,blank=[],bounds=[];
+const locKey=(x,z)=>(Math.floor(x/5)+70)*160+Math.floor(z/5)+70;
+function addRect(table,x,z,w,d,angle,bottom,top,kind){
+ const a=angle*rad,c=cos(a),s=sin(a),r={x,z,w:w/2,d:d/2,c,s,bottom,top,kind};
+ const rx=abs(r.w*c)+abs(r.d*s)+1.29,rz=abs(r.w*s)+abs(r.d*c)+1.29;
+ if(table===walls)bounds.push(r);
+ for(let i=Math.floor((x-rx)/5);i<=Math.floor((x+rx)/5);i++)for(let j=Math.floor((z-rz)/5);j<=Math.floor((z+rz)/5);j++){
+  const k=(i+70)*160+j+70;if(!table.has(k))table.set(k,[]);table.get(k).push(r)
+ }
 }
-function hit(r,x,z,pad=0){const dx=x-r.x,dz=z-r.z;return abs(dx*r.c-dz*r.s)<=r.w+pad&&abs(dx*r.s+dz*r.c)<=r.d+pad}
-function block(x,z,w,d,angle=0,bottom=-100,top=100){addRect(walls,x,z,w,d,angle,bottom,top)}
-function floorArea(x,z,w,d,angle,y){addRect(floors,x,z,w,d,angle,y,y)}
-const blank=[];
-function surfaceAt(x,z){
- for(let i=surfaces.length-1;i>=0;i--){let h=surfaces[i](x,z);if(Number.isFinite(h))return h}
+function hit(r,x,z,pad=0){
+ const dx=x-r.x,dz=z-r.z,u=max(0,abs(dx*r.c-dz*r.s)-r.w),v=max(0,abs(dx*r.s+dz*r.c)-r.d);
+ return u*u+v*v<=pad*pad
+}
+function block(x,z,w,d,angle=0,bottom=-2,top=5.2,kind='wall'){addRect(walls,x,z,w,d,angle,bottom,top,kind)}
+function floorArea(x,z,w,d,angle,y){addRect(floors,x,z,w,d,angle,y,y,'floor')}
+const inLagoon=(x,z)=>(x/244)**2+(z/181)**2<1;
+function groundLevel(x,z,ref){
+ for(let i=surfaces.length-1;i>=0;i--){let h=surfaces[i](x,z,ref);if(Number.isFinite(h))return h}
  let y=max(-1.16,groundY(x,z));
- for(let r of floors.get(locKey(x,z))||blank)if(y<r.top&&hit(r,x,z,.045))y=r.top;
+ for(let r of floors.get(locKey(x,z))||blank)if(y<r.top&&hit(r,x,z,.041))y=r.top;
  return y
 }
-function blocked(x,z,feet,pad=.29){
- if((x/244)**2+(z/181)**2>=1)return true;
- for(let r of walls.get(locKey(x,z))||blank)if(feet<r.top-.035&&feet+1.61>r.bottom&&hit(r,x,z,pad))return true;
- return false
+// A slab contributes only below a player's step range. This keeps overlapping
+// rooms, pools and the basement on distinct floors at the same horizontal point.
+function surfaceAt(x,z,ref=P.y){
+ let y=groundLevel(x,z,ref);
+ for(let r of architecture.ramps){
+  const dx=x-r.x,dz=z-r.z,u=dx*r.c-dz*r.s,v=dx*r.s+dz*r.c;
+  if(abs(u)>r.r||v<-.035||v>r.l+.035)continue;
+  const h=r.lo+(r.hi-r.lo)*clamp((v+.145)/r.l,0,1);
+  if(h<=ref+stepLimit||h<.22&&ref<.4)y=h
+ }
+ for(let r of walls.get(locKey(x,z))||blank){
+  if(r.kind==='slab'&&r.top>y&&r.top<=ref+stepLimit&&hit(r,x,z,.062))y=r.top
+ }
+ return y
 }
-let jump=0,fall=0,viewY=P.y,velX=0,velZ=0,walkTime=0,tilt=0;
-function stopMotion(){jump=0;fall=0;velX=0;velZ=0}
-function place(x,z,yaw=PI,pitch=-.04,foot=null){stopMotion();P.x=x;P.z=z;P.y=foot??surfaceAt(x,z);P.yaw=yaw;P.pitch=pitch;viewY=P.y;state.boat=false;state.swim=false}
+function stoneTop(x,z,pad){
+ if(x> -119&&x<118||z> -21||z< -71)return -100;
+ return rockBed.at(x,z,pad)
+}
+function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true){
+ if(!inLagoon(x,z))return 'boundary';
+ for(let r of walls.get(locKey(x,z))||blank){
+  if(y>=r.top-.012||y+height<=r.bottom+.003||!hit(r,x,z,radius))continue;
+  if(r.kind==='stair'&&y+.268>=r.top)continue;
+  return r
+ }
+ if(stoneTop(x,z,min(.23,radius))>y+.055)return 'rock';
+ const other=state.peer;
+ if(checkPeople&&other&&abs(other.y-y)<1.74&&other.mode!=='飞行翼'&&other.mode!=='休息'&&
+    (other.x-x)**2+(other.z-z)**2<(radius+(other.boat?.43:.258))**2&&
+    (other.x-x)**2+(other.z-z)**2<=(other.x-P.x)**2+(other.z-P.z)**2)return 'companion';
+ if(checkPeople)for(let n of people){
+  if(!n.act||y>n.act.y+1.79||y+height<n.act.y)continue;
+  if((x-n.act.x)**2+(z-n.act.z)**2<(radius+.31)**2)return 'islander'
+ }
+ return null
+}
+function blocked(x,z,feet,pad=bodyRadius){return !!solidAtFoot(x,z,feet,pad)}
+function supportAt(x,z,feet,radius=bodyRadius){
+ let h=surfaceAt(x,z,feet),rock=stoneTop(x,z,min(.23,radius));
+ if(rock<=feet+stepLimit)h=max(h,rock);
+ for(let r of walls.get(locKey(x,z))||blank){
+  const allowance=r.kind==='slab'?stepLimit:r.kind==='stair'?.269:.021;
+  if(r.top<=h||r.top>feet+allowance||!hit(r,x,z,radius))continue;
+  h=r.top
+ }
+ return h
+}
+function headroom(x,z,feet=P.y,radius=bodyRadius){
+ let top=1000;
+ for(let r of walls.get(locKey(x,z))||blank)
+  if(r.bottom>=feet+bodyHeight-.011&&r.bottom<top&&hit(r,x,z,radius))top=r.bottom;
+ return top-bodyHeight
+}
+let accumulatedRise=0,fall=0,viewY=P.y,velX=0,velZ=0,walkTime=0,tilt=0,grounded=true,grace=.1,jumpQueue=0,landingDip=0;
+function stopMotion(){
+ accumulatedRise=0;fall=0;velX=0;velZ=0;jumpQueue=0;grace=0;grounded=true;
+ state.airborne=false;state.speed=0;landingDip=0;tilt=0
+}
+function place(x,z,yaw=PI,pitch=-.04,foot=null){
+ stopMotion();P.x=x;P.z=z;P.y=foot??surfaceAt(x,z,1.65);P.yaw=yaw;P.pitch=pitch;viewY=P.y;
+ state.travel='';forcedView=null;state.autoLand=state.climbing=false;state.bank=0;state.boat=false;
+ state.swim=P.y<-.12&&!game.inside();state.warp++;state.nearest=null
+}
 function toast(msg,secs=3){
  $('toast').textContent=msg;$('toast').classList.add('up');state.noticeUntil=performance.now()+1000*secs
 }
@@ -68,7 +134,7 @@ const game={P,seen:state.seen,floor:floorArea,block,surface:f=>surfaces.push(f),
  ride:(seconds,step,done,label)=>{if(state.ride)return;stopMotion();state.ride={seconds,step,done,label,t:0}},
  notice:toast,chime,stamp};
 recorded.floors.forEach(r=>floorArea(...r));recorded.walls.forEach(r=>block(...r));
-for(let [x,z] of trees)block(x,z,.21,.21,0,.7,7);
+
 for(let {segments,width,kind} of groundRoutes){
  for(let i=1;i<segments.length;i++){
   let a=segments[i-1],b=segments[i],x=(a.x+b.x)/2,z=(a.z+b.z)/2;
@@ -84,13 +150,15 @@ for(let [x,z,w,d,r] of recorded.pools){
  game.surface((px,pz)=>{let u=(px-x)*c-(pz-z)*s,v=(px-x)*s+(pz-z)*c;if(abs(u)>w/2||abs(v)>d/2)return null;
  return 2.17-.91*clamp(min(w/2-abs(u),d/2-abs(v)),0,1)})
 }
-block(2.2,-130.76,10.3,3.4);block(-63,-131.1,9.35,2.9);
+
 const beachS=byId.F;
-game.surface((x,z)=>{let [u,v]=project(beachS,x,z);if(u>13.33&&u<15.5&&v>8.6&&v<15.18)return 2.1+clamp((15.18-v)/6.14,0,1)*4.29;
- if(P.y>5.82&&abs(u)<17.28&&v<8.86&&v> -8.86)return 6.4;return null});
-game.action(108,6.4,-36.5,3.7,'滑进戏水池',()=>{
- const initial={...P},cv=new T.CatmullRomCurve3([[P.x,P.y,P.z],[107.85,6.42,-36.5],[108.3,6,-38.5],[110.85,4.82,-41.1],[110.7,3.52,-42.9],[109.3,2.75,-43.77],[106,1.74,-44.25],[103,1.24,-46]].map(v=>new V(...v)));
- game.ride(3.9,(u,p)=>{let k=u*u*(1.58-.58*u),v=cv.getPointAt(k),d=cv.getTangentAt(k);p.x=v.x;p.z=v.z;p.y=v.y-.54*sin(PI*k);p.yaw=initial.yaw+shortAngle(Math.atan2(d.x,-d.z)-initial.yaw)*min(1,u*4);p.pitch=-.16-.39*sin(k*PI)},()=>{chime();toast('落水！沿池边走回廊下。')},'滑水')
+// The view follows the centreline used to tessellate the curved flume.
+game.action(107.85,levels.slide,-38.74,3.5,'滑进戏水池',()=>{
+ const initial={...P},path=architecture.flume,cv=new T.CatmullRomCurve3([new V(P.x,P.y,P.z),...path,new V(103,1.26,-47.9)]);
+ game.ride(3.9,(u,p)=>{
+  let k=u*u*(1.58-.58*u),v=cv.getPointAt(k),d=cv.getTangentAt(k);p.x=v.x;p.z=v.z;p.y=v.y-.54*sin(PI*k);
+  p.yaw=initial.yaw+shortAngle(Math.atan2(d.x,-d.z)-initial.yaw)*min(1,u*4);p.pitch=-.16-.39*sin(k*PI)
+ },()=>{chime();toast('落水！沿池边走回廊下。')},'滑水')
 });
 const shortAngle=t=>Math.atan2(sin(t),cos(t));
 

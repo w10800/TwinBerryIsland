@@ -1,5 +1,5 @@
 // The companions and islanders live in the same coordinate system as the architecture.
-const boatDock={x:19.65,z:31},cameraV=new V(),scratchV=new V();
+const boatDock={x:18.787,z:31},cameraV=new V(),scratchV=new V();
 game.poi('paddle','湾口皮艇',22,31,'从桨板船屋沿折桥到低平台，按 E 上艇，划出十米点亮岛印。',3);
 game.poi('tea','海上茶厅',181,26,'走过东侧水廊，在茶厅面海的长桌边喝一杯茶。',6);
 game.poi('float','瑜伽浮台',17,54,'从折桥下水，游泳或划艇前往，在帆篷下休息。');
@@ -42,6 +42,8 @@ function npc(type,name,x,z,yaw,len,lines){
 npc('guide','小满 · 向导',5.62,-19.73,-2.15,.72,[
  ['餐厅前的木亭里有向下的楼梯。走过地下影院，玻璃卧室就在前面，床边可以躺下来看看鱼。','suite'],
  ['想找瀑布吗？先沿西廊走过书房，再到草莓岬北边的树林里。','falls'],
+ ['主宅的泳池边有楼梯，走到三层的罗盘上就可以起飞。想快一点，也能在地图里传送。','lookout'],
+ ['西边水院的二层露台最适合看晚霞。按 N 看日落，按 B 可以切换粉霞和紫霞。','terrace'],
  ['两个人去不同的地方，也能一起把六枚印章集齐。东边水屋之间的茶厅很适合会合。','tea']]);
 npc('ranger','阿杉 · 山林向导',-121,-31,1.08,1.2,[
  ['沿瀑布东侧走，橙旗旁有上山的木梯。到顶后抓住滑索，落地就能看见秋千。','zip'],
@@ -80,12 +82,14 @@ function setSeat(s){
 setSeat(0);
 function standDown(){
  if(!state.boat)return;
- state.boat=false;stopMotion();
+ state.boat=false;forcedView=null;stopMotion();
  const a=myBoat.yaw;
- for(let i of [1,-1,0,2]){
+ const pier=rangeOf(dockBoat)<1.43?warpSite('paddle'):null;
+ if(pier){P.x=pier.x;P.z=pier.z}
+ else for(let i of [1,-1,0,2]){
  const x=P.x+1.31*sin(a+PI*.5*i),z=P.z-1.31*cos(a+PI*.5*i);
  if(!blocked(x,z,surfaceAt(x,z))){P.x=x;P.z=z;break}}
- P.y=surfaceAt(P.x,P.z);toast('已下艇 · 靠近皮艇可以再次登艇',2.2)
+ P.y=surfaceAt(P.x,P.z);state.swim=P.y<-.12;toast('已下艇 · 靠近皮艇可以再次登艇',2.2)
 }
 function boardBoat(){
  if(state.boat||game.inside())return;
@@ -93,14 +97,21 @@ function boardBoat(){
  P.x=myBoat.x;P.z=myBoat.z;P.y=-.65;P.yaw=myBoat.yaw;P.pitch=-.26;toast('沿视线划行，转动视角掌舵。互动键下艇。')
 }
 const rideBoat=game.action(myBoat.x,0,myBoat.z,3.35,'登上皮艇',boardBoat);
-game.action(22,.51,31,2.55,()=>rangeOf(myBoat)<4?'登上皮艇':'召回皮艇',()=>{
- if(rangeOf(myBoat)<4)boardBoat();else{myBoat={...dockBoat};chime();toast('皮艇已停靠在下水台旁。')}
+game.action(22,.51,31,2.55,()=>rangeOf(myBoat)<4.52?'登上皮艇':'召回皮艇',()=>{
+ if(rangeOf(myBoat)<4.52)boardBoat();else{myBoat={...dockBoat};chime();toast('皮艇已停靠在下水台旁。')}
 });
 function boatCanGo(x,z){
  if(coast(x,z)<1.48||x< -44||x>48||z<1||z>103||game.bayObstructed?.(x,z))return false;
  if(abs(x-17)<5.9&&abs(z-54)<4.7)return false;
  if(z<38&&x<-8)return false;
- return surfaceAt(x,z)<.01
+ if(surfaceAt(x,z,.1)>=.01)return false;
+ // Both sides of the bow test the local post, hull and paddleboard shapes.
+ for(let l of [-1.18,0,1.247]){
+   const u=x+l*sin(myBoat.yaw),v=z-l*cos(myBoat.yaw);
+   if(solidAtFoot(u,v,-.324,l?.272:.436,1.082))return false;
+   if(surfaceAt(u,v,.12)>.09)return false
+ }
+ return true
 }
 function actorsUpdate(t,dt){
  let time=t+state.timeDiff||t;
@@ -113,7 +124,7 @@ function actorsUpdate(t,dt){
   const cruising=dialogueNPC===n?0:wander*wander*(3-2*wander);
   n.patrol+=dt*.47*cruising;
   const w=n.patrol;
-  const x=n.x+n.len*sin(w),z=n.z+.22*cos(w),d=rangeOf({x,z}),y=surfaceAt(x,z);
+  const x=n.x+n.len*sin(w),z=n.z+.22*cos(w),d=rangeOf({x,z}),y=surfaceAt(x,z,1.65);
   n.act.x=x;n.act.z=z;n.act.y=y;n.model.root.position.set(x,y,z);
   const moving=Math.atan2(n.len*cos(w),-.22*sin(w));
   const meet=Math.atan2(P.x-x,P.z-z);
@@ -130,18 +141,23 @@ function actorsUpdate(t,dt){
   showLabel(n.tag,x,y+2.24,z,d<12&&d>.7&&!game.inside()&&!dialogueNPC)
  }
  const peer=state.peer;
- for(let i=0;i<2;i++){partnerModels[i].root.visible=false;boats[i].root.visible=false}
+ for(let i=0;i<2;i++){
+  partnerModels[i].root.visible=false;boats[i].root.visible=false;
+  for(let a of Object.values(fleets[i]))a.root.visible=false
+ }
  const my=boats[state.seat];my.root.visible=!game.inside();
  my.root.position.set(myBoat.x,0,myBoat.z);my.root.rotation.y=PI-myBoat.yaw;my.pose(t,state.boat?state.speed:0,state.boat);
  rideBoat.x=myBoat.x;rideBoat.z=myBoat.z;
- friendGround.visible=false;
+ friendGround.visible=false;ownPose(time);
+ wakeFX[state.seat](t,state.travel==='foil',P.x,P.z,P.yaw,state.speed);
+ if(!peer)wakeFX[1-state.seat](t,false);
  if(!peer){buddy.fresh=true;peerTag.hidden=true;return}
- const avatar=partnerModels[1-state.seat],b=boats[1-state.seat],f=buddy.fresh||hypot(buddy.x-peer.x,buddy.z-peer.z)>8?1:1-Math.exp(-dt*17);buddy.fresh=false;
+ const avatar=partnerModels[1-state.seat],b=boats[1-state.seat],f=buddy.fresh||peer.warp!==buddy.warp||hypot(buddy.x-peer.x,buddy.z-peer.z)>8?1:1-Math.exp(-dt*17);buddy.fresh=false;buddy.warp=peer.warp;
  for(let key of ['x','y','z'])buddy[key]+=(peer[key]-buddy[key])*f;
  buddy.yaw+=shortAngle(peer.yaw-buddy.yaw)*f;
  const {x,y,z,yaw}=buddy,d=hypot(x-P.x,z-P.z,y-P.y),same=(P.y<-2.2)===(y<-2.2);
- avatar.root.visible=same&&d>.68;avatar.root.position.set(x,peer.boat?.304-.49*avatar.scale:y,z);avatar.root.rotation.y=PI-yaw;
- avatar.pose(time,peer.speed,peer.wave,peer.mode);
+ wakeFX[1-state.seat](t,same&&peer.mode==='电动冲浪板',x,z,yaw,peer.speed);
+ positionRider(1-state.seat,x,peer.boat?.304-.49*avatar.scale:y,z,yaw,peer.mode,peer.speed,time,peer.wave,same&&d>.68,peer.bank||0,peer.open??3,peer.vy||0);
  if(avatar.root.visible&&!peer.mode){friendGround.position.set(x,y+.047,z);friendGround.visible=true}
  if(peer.boat||peer.parked){
  b.root.visible=same;b.root.position.set(peer.boat?x:peer.bx,0,peer.boat?z:peer.bz);b.root.rotation.y=PI-(peer.boat?yaw:peer.byaw);b.pose(time,peer.speed,peer.boat);
@@ -154,7 +170,7 @@ function actorsUpdate(t,dt){
  if(seenChat!==peer.seq&&peer.chat){seenChat=peer.seq;toast(peerNow()+'　'+peer.chat,3.5);tone(780)}
  bubble.hidden=!peer.chat;bubble.textContent=peer.chat;
  tagText.textContent=peerNow()+' · '+Math.round(d)+' m'+(peer.mode?'　'+peer.mode:'');
- showLabel(peerTag,x,y+(peer.boat?2.7:2.2),z,same&&d>.6&&d<75)
+ showLabel(peerTag,x,y+(peer.boat?2.7:peer.mode==='飞行翼'?3.56:2.36),z,same&&d>.6&&d<75)
 }
 
 

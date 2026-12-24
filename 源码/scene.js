@@ -47,10 +47,13 @@ function flush(){
  }}store.clear()
 }
 function box(x,y,z,w,h,d,c,a=0,m=wood){
- if(capturing&&h>1.1&&y+h/2>2.55&&y-h/2<4.2&&(w<2||d<2))solidAt(x,z,w,d,a,y-h/2,y+h/2);
+ if(capturing&&h>.59&&y+h/2>2.32&&y-h/2<21.5&&(w<2||d<2))solidAt(x,z,w,d,a,y-h/2,y+h/2);
  put(boxG,c,[x,y,z],[w,h,d],a?new T.Quaternion().setFromAxisAngle(Y,a*rad):null,m)}
 function bar(p1,p2,w,c,rect=false,dep=w){
- if(capturing&&p1[1]<2.6&&p2[1]>4.3&&hypot(p1[0]-p2[0],p1[2]-p2[2])<.1)solidAt(p1[0],p1[2],max(.17,w),max(.17,w),0,p1[1],p2[1]);
+ if(capturing&&abs(p2[1]-p1[1])>.87&&hypot(p1[0]-p2[0],p1[2]-p2[2])<.1&&w>.04){
+   const thick=rect?w:2*w;
+   solidAt(p1[0],p1[2],max(.11,thick),max(.11,thick),0,min(p1[1],p2[1]),max(p1[1],p2[1]))
+ }
  let from=new V(...p1),to=new V(...p2),delta=to.clone().sub(from),mid=from.lerp(to,.5),n=delta.length();if(n<.001)return;
  put(rect?boxG:roundG,c,mid.toArray(),[w,n,dep],new T.Quaternion().setFromUnitVectors(Y,delta.normalize()))
 }
@@ -119,7 +122,7 @@ const lut=new T.DataTexture(noiseBytes,N,N);lut.wrapS=lut.wrapT=T.RepeatWrapping
 // The same sky function supplies the sky dome, the water reflection and the glazing.
 const liteDevice=matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency||8)<=4;
 let fxPreference='auto';
-try{fxPreference=localStorage.getItem('isles.graphics.v6')||'auto'}catch(_){}
+try{fxPreference=localStorage.getItem('isles.graphics.v7')||'auto'}catch(_){}
 const fx={quality:{value:liteDevice?.62:1},dir:{value:new V(-.57,.79,.3).normalize()},bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0},disturb:{value:new T.Vector4(0,0,0,0)},foot:{value:new V(0,0,0)}};
 // Pool and ocean have different reflecting planes and may both be in view.
 const offshore={bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0}};
@@ -129,6 +132,7 @@ const mirrorExcluded=[];
 for(let m of [islandTextures.skyDay,islandTextures.skyGlow]){
  m.anisotropy=1;m.generateMipmaps=false;m.minFilter=T.LinearFilter;
 }
+const duskMix={value:new V(1,0,0)},pinkLight={value:null},plumLight={value:null};
 const skyCode=`
 uniform sampler2D islandNoise;
 uniform float sundown;
@@ -144,6 +148,50 @@ float islandFBM(vec2 p){
 // cloud detail remains in world space when the viewer walks or turns.
 uniform sampler2D noonMap;
 uniform sampler2D amberMap;
+uniform sampler2D blushMap,violetMap;
+uniform vec3 sunsetWeight;
+// The peach band is low over the water. Recover warm edges and shaded cloud
+// faces separately so the sunlight breaks around actual cloud boundaries.
+vec3 pinkAtmosphere(vec3 p,float h,float along){
+ float Y=dot(p,vec3(.355,.465,.18));
+ float pale=exp(-8.9*h);
+ float edge=p.r-p.b;
+ float neutral=smoothstep(.327,.76,Y+.387*edge);
+ float high=smoothstep(.028,.675,h);
+ vec3 clear=mix(vec3(1.,.573,.664),vec3(.416,.457,.736),high);
+ clear=mix(clear,vec3(.261,.354,.577),smoothstep(.49,.98,h));
+ clear=mix(clear,vec3(.967,.57,.437),pale*along*.87);
+ vec3 dark=mix(vec3(.471,.288,.466),vec3(.309,.264,.503),high);
+ vec3 lit=mix(vec3(.998,.466,.549),vec3(1.,.625,.783),smoothstep(.035,.576,h));
+ vec3 cloud=mix(dark,lit,neutral);
+ cloud+=.124*(Y-.54)*vec3(1.,.81,.71);
+ float bright=smoothstep(.693,.982,Y);
+ cloud=mix(cloud,vec3(1.,.682,.472),bright*exp(-1.35*h));
+ float weight=clamp(.617+edge*2.22+(Y-.53)*.546,.23,.97);
+ vec3 rose=mix(clear,cloud,weight);
+ rose+=(Y-.526)*vec3(.292,.185,.19);
+ rose*=.82+.18*along;
+ rose=mix(rose,vec3(.995,.606,.426),pale*.517*(.45+.55*along));
+ return min(rose,vec3(.991,.711,.803));
+}
+vec3 violetAtmosphere(vec3 p,float h,float along){
+ float Y=dot(p,vec3(.327,.522,.151));
+ float clear=smoothstep(.024,.144,p.b-p.r);
+ float upper=smoothstep(.019,.441,h);
+ vec3 sky=mix(vec3(.682,.402,.694),vec3(.319,.298,.659),upper);
+ sky=mix(sky,vec3(.146,.146,.391),smoothstep(.36,1.,h));
+ sky+=.236*(Y-.456)*vec3(.855,.818,1.);
+ vec3 dark=mix(vec3(.277,.152,.379),vec3(.175,.149,.368),upper);
+ vec3 lit=mix(vec3(.974,.469,.616),vec3(.527,.432,.783),upper);
+ vec3 cloud=mix(dark,lit,smoothstep(.366,.823,Y));
+ cloud+=vec3(.18,.164,.289)*(Y-.557);
+ float gold=smoothstep(.808,.991,Y)*exp(-.93*h);
+ cloud=mix(cloud,vec3(1.,.722,.521),gold);
+ vec3 plum=mix(cloud,sky,clear*.854);
+ float horizon=exp(-13.*h);
+ plum=mix(plum,vec3(.967,.508,.406),horizon*(.13+.44*along));
+ return plum*(.66+.34*along);
+}
 vec3 skyPaint(vec3 w,float detail) {
  float h=clamp(w.y,0.,.999999);
  float a=atan(w.z,w.x)/6.28318531;
@@ -170,20 +218,34 @@ vec3 skyPaint(vec3 w,float detail) {
    col+=mix(mix(blue,radiance,.088+.17*horizon),vec3(1.,.963,.90),.35*horizon)*(1.-sunDown);
  }
  if(sunDown>.001){
-   vec3 p=pow(max(vec3(.001),texture2D(amberMap,uvEven).rgb),vec3(.49));
-   vec3 cloud=mix(p*vec3(.78,.74,1.02),p*vec3(1.33,.894,.63),exp(-2.21*h));
-   vec3 twilight=mix(vec3(.245,.29,.456),vec3(.93,.526,.325),.87*exp(-4.4*h));
-   cloud+=vec3(.115,.021,.024)*along*(.4+h);
-   col+=sunDown*mix(cloud,twilight,.29);
+   vec3 dusk=vec3(.0);
+   if(sunsetWeight.x>.001){
+    vec2 uvPink=vec2(a+.1432+.63*timeDrift,.502+.71*y+.56*y*y);
+    vec3 p=pow(max(vec3(.0001),texture2D(blushMap,uvPink).rgb),vec3(.455));
+    dusk+=pinkAtmosphere(p,h,along)*sunsetWeight.x;
+   }
+   if(sunsetWeight.y>.001){
+    vec2 uvPlum=vec2(a+.1393-.54*timeDrift,.509+.972*y);
+    vec3 p=pow(max(vec3(.0001),texture2D(violetMap,uvPlum).rgb),vec3(.455));
+    dusk+=violetAtmosphere(p,h,along)*sunsetWeight.y;
+   }
+   if(sunsetWeight.z>.001){
+    vec3 p=pow(max(vec3(.001),texture2D(amberMap,uvEven).rgb),vec3(.49));
+    vec3 cloud=mix(p*vec3(.78,.74,1.02),p*vec3(1.33,.894,.63),exp(-2.21*h));
+    vec3 twilight=mix(vec3(.245,.29,.456),vec3(.93,.526,.325),.87*exp(-4.4*h));
+    cloud+=vec3(.115,.021,.024)*along*(.4+h);
+    dusk+=mix(cloud,twilight,.29)*sunsetWeight.z;
+   }
+   col+=sunDown*dusk;
  }
- float halo=.089*pow(ca,9.)+.14*pow(ca,82.)+.265*pow(ca,560.);
- float sunCore=smoothstep(.999957,.999982,ca);
- col+=mix(vec3(.96,.97,1.),vec3(1.,.67,.285),sundown)*halo+vec3(1.,.92,.68)*sunCore;
+ float halo=.052*pow(ca,9.)+.069*pow(ca,82.)+.136*pow(ca,560.);
+ float sunCore=smoothstep(.999919,.999967,ca);
+ col+=mix(vec3(.96,.97,1.),vec3(1.,.726,.346),sundown)*halo+vec3(1.,.921,.777)*sunCore;
  return min(col,vec3(1.));
 }
 `;
 function commonSky(sh){
- Object.assign(sh.uniforms,{noonMap:{value:islandTextures.skyDay},amberMap:{value:islandTextures.skyGlow},islandNoise:{value:lut},islandClock:waveTime,sundown:nightMix,lightRay:fx.dir,fidelity:fx.quality});
+ Object.assign(sh.uniforms,{blushMap:pinkLight,violetMap:plumLight,sunsetWeight:duskMix,noonMap:{value:islandTextures.skyDay},amberMap:{value:islandTextures.skyGlow},islandNoise:{value:lut},islandClock:waveTime,sundown:nightMix,lightRay:fx.dir,fidelity:fx.quality});
 }
 commonSky(sky.material);
 sky.material.fragmentShader='varying vec3 w;\n'+skyCode+`
@@ -219,7 +281,11 @@ vec3 reflectionAt(vec3 pos,vec3 ray,vec2 n,vec3 skyTone,float height){
  vec4 p=mirrorProjection*vec4(pos,1.);
  vec2 uv=p.xy/max(p.w,1e-6)*.5+.5;
  float ed=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
- vec2 ab=clamp(uv+vec2(.075,.138)*n.yx*(1.-ray.y*.60)*mix(1.,.42,smoothstep(14.,72.,length(cameraPosition-pos))),.001,.999);
+ float openWater=1.-step(.65,height);
+ float smoothed=smoothstep(14.,79.,length(cameraPosition-pos));
+ vec2 delta=vec2(.078,.145)*n.yx*(1.-ray.y*.60)*mix(1.,.45,smoothed);
+ delta+=openWater*smoothed*vec2(.104,.297)*n.yx*(1.-.764*ray.y);
+ vec2 ab=clamp(uv+delta,.001,.999);
  vec3 sampleCol=texture2D(mirrorLookup,ab).rgb;
  return mix(skyTone,sampleCol,smoothstep(.0,.048,ed)*mirrorWeight);
 }
@@ -278,8 +344,8 @@ function finish(mat,body,k){
   if(k==='lagoon'){
    sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
    float distanceSea=smoothstep(92.,1160.,distW);
-   vec3 mistSea=mix(vec3(.431,.629,.731),vec3(.629,.399,.36),sundown);
-   gl_FragColor.rgb=mix(gl_FragColor.rgb,mistSea,distanceSea*.61);
+   vec3 mistSea=mix(vec3(.431,.629,.731),vec3(.739,.423,.54)*sunsetWeight.x+vec3(.433,.263,.457)*sunsetWeight.y+vec3(.629,.399,.36)*sunsetWeight.z,sundown);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,mistSea,distanceSea*.74);
    `);
    sh.vertexShader='uniform float moment;uniform sampler2D coastmap;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
@@ -301,10 +367,12 @@ function finish(mat,body,k){
   if(wet)sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
    float directWater=clamp(reflectedLight.directDiffuse.r/(diffuseColor.r+.001)*1.5,0.,1.);
    float daylit=mix(.151,1.,directWater);
-   vec3 refraction=diffuseColor.rgb*(.18+.82*daylit)*mix(vec3(1.),vec3(.21,.206,.317),sundown);
+   vec3 dim=vec3(.24,.182,.378)*sunsetWeight.x+vec3(.135,.104,.236)*sunsetWeight.y+vec3(.21,.206,.317)*sunsetWeight.z;
+   vec3 refraction=diffuseColor.rgb*(.18+.82*daylit)*mix(vec3(1.),dim,sundown);
+   refraction+=sundown*(vec3(.046,.012,.057)*sunsetWeight.x+vec3(.028,.008,.041)*sunsetWeight.y);
    vec3 refl=reflectionAt(wPos,eyeRay,wn,skyHue,${poolMode?'2.174':'0.'});
    outgoingLight=mix(refraction,pow(max(refl,vec3(.001)),vec3(2.2)),glance);
-   outgoingLight+=sunlight*mix(vec3(1.,.972,.85),vec3(1.,.59,.28),sundown)*daylit;
+   outgoingLight+=sunlight*mix(vec3(1.,.972,.85),vec3(1.,.59,.28)+vec3(.0,-.146,.17)*sunsetWeight.y+vec3(.0,-.073,.107)*sunsetWeight.x,sundown)*daylit;
    outgoingLight+=vec3(.6,.87,.90)*surfGlow*daylit*mix(1.,.45,sundown);
    #include <opaque_fragment>
   `)
@@ -318,11 +386,15 @@ const facetWater=`
  vec2 uSea=wPos.xz;
  float tSea=moment;
  vec2 wn=swell(uSea,tSea,farF);
+ vec2 longWaves=texture2D(seaTiles,uSea*.037+vec2(.005,.0038)*tSea).gr-.5;
+ vec2 ripples=texture2D(seaTiles,turnV*uSea*.067+vec2(-.008,.015)*tSea).rg-.5;
+ wn+=(longWaves*.785+ripples*.482)*smoothstep(7.,61.,distW);
+ 
  float radius=length(uSea-wake.xy);
  float ripPhase=sin(radius*12.-moment*4.);
  float impulse=wake.z*(1.-smoothstep(.15,3.8,radius));
  wn+=normalize(uSea-wake.xy+vec2(.0001))*impulse*ripPhase*.10;
- float powerW=mix(.218,.117,farF);
+ float powerW=mix(.235,.268,farF);
  vec3 nrm=normalize(vec3(wn.x*powerW,1.,wn.y*powerW));
  vec3 reflRay=reflect(-eyeRay,nrm);
  float flatness=clamp(dot(eyeRay,nrm),.0,1.);
@@ -400,7 +472,11 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
  sunlight+=offshoreAngle*pow(max(0.,dot(reflRay,lightRay)),95.)*(.29+.78*windMark);
  glance*=mix(.225,.984,smoothstep(.0,7.,depth));
  glance+=.041*smoothstep(5.,17.,depth);
- glance=clamp(mix(glance,min(.903,glance+.094),sundown),.015,.963);
+ glance=clamp(mix(glance,min(.903,glance+.081+.037*sunsetWeight.x+.039*sunsetWeight.y),sundown),.015,.963);
+ float ridge=clamp(.53+wn.x*.89+wn.y*.78,.0,1.);
+ glance*=1.-sundown*smoothstep(5.,26.,depth)*(.211+.265*ridge);
+ float flare=pow(max(.0,dot(reflRay,lightRay)),2800.);
+ sunlight+=sundown*flare*1.14;
  diffuseColor.rgb=pow(clamp(c,.005,1.),vec3(2.2));
 `,'lagoon');
 // Close mesh follows the eye on a half-metre grid, with a single continuous skirt.

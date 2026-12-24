@@ -37,7 +37,7 @@ const islandLight=(()=>{
   if(!mat||mat.userData.islandLight||mat.isShaderMaterial||!(mat.isMeshLambertMaterial||mat.isMeshPhongMaterial||mat.isMeshStandardMaterial))return;
   mat.userData.islandLight=true;
   const old=mat.onBeforeCompile,key=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>key+'∶ambient6';
+  mat.customProgramCacheKey=()=>key+'∶ambient7';
   mat.onBeforeCompile=function(sh,...args){
    old.call(this,sh,...args);
    Object.assign(sh.uniforms,characterShadows.uniforms,globalField.uniforms);

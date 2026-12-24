@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parent
 GAME=ROOT/'双莓岛_一起度假.html'
 TOKEN=secrets.token_urlsafe(16)
 SEATS=[None,None]
-shared={'stamps':set(),'dark':False,'screen':False,'start':time.monotonic()}
+shared={'stamps':set(),'dark':False,'sky':1,'screen':False,'start':time.monotonic()}
 lock=threading.Lock()
 def address():
     # Use only a directly attached interface. Some campus Wi-Fi subnets use
@@ -66,7 +66,7 @@ def sync(d):
     if seat==None:
         if None not in SEATS:return {'full':True}
         seat=SEATS.index(None)
-    pos={k:number(d,k,lim) for k,lim in [('x',300),('y',60),('z',260),('yaw',100000),('pitch',2),('speed',16)]}
+    pos={k:number(d,k,lim) for k,lim in [('x',300),('y',135),('z',260),('yaw',100000),('pitch',2),('speed',44),('bank',1),('vy',45),('open',3),('warp',1e8)]}
     pos['boat']=bool(d.get('boat'));pos['wave']=bool(d.get('wave'))
     pos['parked']=bool(d.get('parked'));pos['bx']=number(d,'bx',260);pos['bz']=number(d,'bz',260);pos['byaw']=number(d,'byaw',100000)
     pos['chat']=str(d.get('chat') or '')[:46];pos['mode']=str(d.get('mode') or '')[:18]
@@ -76,9 +76,10 @@ def sync(d):
         if isinstance(k,str) and re.fullmatch('[a-z0-9_-]{1,18}',k) and len(shared['stamps'])<48:shared['stamps'].add(k)
     for k in ('dark','screen'):
         if type(d.get(k)) is bool:shared[k]=d[k]
+    if type(d.get('sky')) is int and d['sky'] in (1,2,3):shared['sky']=d['sky']
     partner=SEATS[1-seat]
     return {'seat':seat,'peer':partner['pos'] if partner else None,'age':round(now-partner['last'],1) if partner else 0,
-            'dark':shared['dark'],'screen':shared['screen'],'time':round(now-shared['start'],2),'stamps':sorted(shared['stamps'])}
+            'dark':shared['dark'],'sky':shared['sky'],'screen':shared['screen'],'time':round(now-shared['start'],2),'stamps':sorted(shared['stamps'])}
 class Handler(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
     def log_message(self,*args):pass

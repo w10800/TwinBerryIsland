@@ -154,10 +154,11 @@ function makeActor(type){
  const garments=tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female,straw,shirt,accent,shorts,phase,type});
  root.scale.setScalar(scale);
  let gait=phase,last=-1,hand=0,interest=0,talking=0,attention=0;
- function pose(t,speed=0,wave=false,mode='',look=0,conversation=false){
+ function pose(t,speed=0,wave=false,mode='',look=0,conversation=false,vertical=0){
   let dt=last<0?.016:clamp(t-last,0,.13);last=t;
-  const swim=mode==='游泳',row=mode==='划艇',sit=mode==='休息'||mode==='泡汤',idle=swim||row||sit;
-  const run=clamp((speed-3.6)*.312,0,1),stride=idle?0:clamp(speed**.63*.633,0,1);
+  const sail=mode==='飞行翼',kick=mode==='电动滑板车',surf=mode==='电动冲浪板',leap=mode==='跳跃',sport=sail||kick||surf||leap;
+  const swim=mode==='游泳',row=mode==='划艇',sit=mode==='休息'||mode==='泡汤',idle=swim||row||sit||sport;
+  const run=idle?0:clamp((speed-3.6)*.312,0,1),stride=idle?0:clamp(speed**.63*.633,0,1);
   const relax=1-stride,breath=sin(t*1.696+phase),shift=sin(t*.967+phase);
   hand+=((wave?1:0)-hand)*(1-Math.exp(-6.5*dt));
   interest+=(look-interest)*(1-Math.exp(-8*dt));attention+=(+conversation-attention)*(1-Math.exp(-5*dt));
@@ -188,6 +189,7 @@ function makeActor(type){
    let swing=max(0,-s*pace),a=s*step;
    const thighAngle=stride*(a*(.395+.14*run)-.043-.201*swing)*(female?.83:1);
    thigh.rotation.set(swim?s*.31*sin(6*t):row?-1.88:sit?-1.48:thighAngle,s*.059,s*(sit?.17:.018)-.028*shift*relax);
+   knee.rotation.set(0,0,0);foot.rotation.set(0,0,0);
    knee.rotation.x=swim?.26:row?1.014:sit?1.49:.042+swing*stride*(.73+.36*run);
    foot.rotation.x=swim?.54:row?.165:sit?.049:-.037+stride*(.21*swing-.27*a);
    let k=i?hand:0;
@@ -197,23 +199,44 @@ function makeActor(type){
    elbow.rotation.set((row?-.66:swim?-.43:sit?-.79:-.255-.12*stride-.67*run-.029*shift-.983*gesture)*(1-k)-.211*k,s*.043,s*(k*(1.43+.159*sin(9*t))+(row?.42:-.061)));
    wrist.rotation.set(-.03+gesture*.17,s*(.11+.88*k+gesture*.43),s*(.033*breath+.30*k*sin(t*9.8)+.1*gesture));
   }
-  garments?.(t,step*stride,stride,row||sit,swim);
+  if(sport){
+   const glide=clamp(speed/20,0,1),hang=clamp(.5-vertical/16,0,1);
+   const crouch=leap?.49+.26*sin(hang*PI):sail?.68:kick?.209:.334+.063*glide+.055*breath;
+   hip.position.y=joints[0].y-(sail?.041:leap?.031:surf?.117+.017*breath:.047);
+   hip.rotation.set(sail?.071:kick?.012:surf?.026:.089,surf?-.176:.022*shift,0);
+   chest.rotation.set(sail?.127:kick?.048+.129*glide:surf?.141:.18,surf?-.167:-.037,.017*breath);
+   head.rotation.x-=.119;head.rotation.y-=surf?.32:0;
+   for(let i=0;i<2;i++){
+    let s=i?-1:1;
+    const [arm,elbow,wrist,thigh,knee,foot]=bones.slice(4+6*i,10+6*i);
+    const f=leap?-.428+s*.434+.187*hang:sail?.112+.054*s+.104*glide:kick?-.139+s*.224:-.376+s*.229;
+    thigh.rotation.set(f,s*(surf?.216:kick?.051:.109),s*(surf?.195:leap?.096:.045));
+    knee.rotation.x=crouch*(leap?(i?1.194:.835):surf?1.72:1);
+    foot.rotation.x=leap||sail?.278:-f-knee.rotation.x;
+    if(leap||surf){
+      arm.rotation.set(leap?-.237-s*.53:-.227+s*.305,-.064*s,s*(leap?.76+.32*sin(hang*PI):1.16+.155*shift));
+      elbow.rotation.set(leap?-.614:-.215,s*.06,s*.036)
+    }
+   }
+   person.morphTargetInfluences[3]=sail||kick?1:.156
+  }
+  garments?.(t,leap?.633:sail?-.22:kick?.288:surf?.531:step*stride,sport?.636:stride,row||sit,swim);
  }
  // Analytic two-link reach. The two grip points use the actual animated
  // paddle matrix, including the oscillation of the hull.
  const A=new V(),B=new V(),C=new V(),D=new V(),axis=new V(0,-1,0),Q=new T.Quaternion();
- function rowWith(paddle){
+ function rowWith(paddle,offset=.334){
    for(let i=0;i<2;i++){
     const side=i?-1:1,j=4+i*6;
     const shoulder=bones[j],elbow=bones[j+1],wrist=bones[j+2];
     const a=elbow.position.length(),b=wrist.position.length()+.067;
     shoulder.getWorldPosition(A);
-    paddle.localToWorld(B.set(.334*side,0,0));
+    paddle.localToWorld(B.set(offset*side,0,0));
     D.subVectors(B,A);
     const span=clamp(D.length()/scale,abs(a-b)+.001,a+b-.002);
     D.normalize();
     const along=(a*a-b*b+span*span)/(2*span);
-    C.set(side*.71,-.88,-.27);C.addScaledVector(D,-C.dot(D)).normalize().multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
+    C.set(side*.71,-.88,-.27).applyQuaternion(root.quaternion);C.addScaledVector(D,-C.dot(D)).normalize().multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
     C.addScaledVector(D,along);D.multiplyScalar(span).sub(C);
     shoulder.parent.getWorldQuaternion(Q).invert();C.normalize().applyQuaternion(Q);
     shoulder.quaternion.setFromUnitVectors(axis,C);
@@ -221,6 +244,34 @@ function makeActor(type){
     elbow.quaternion.setFromUnitVectors(axis,D);wrist.rotation.set(.016,side*.74,-.034*side)
    }
  }
+ // Keep both shoe soles on the moulded deck during bank and pitch. Solve
+ // against the frame after its animation so the wrists and soles agree.
+ const hoof=new V(),legDir=new V(),rotRider=new T.Quaternion(),rotShoe=new T.Quaternion();
+ function standOn(frame,isFoil){
+  for(let i=0;i<2;i++){
+   const s=i?-1:1,k=7+6*i,leg=bones[k],shin=bones[k+1],foot=bones[k+2];
+   const a=shin.position.length(),b=foot.position.length();
+   const targetX=isFoil?s*.048:s*.053, targetZ=isFoil?(i?.214:-.267):(i?.121:-.256);
+   const sole=isFoil?(i?.217:.208):.205;
+   frame.localToWorld(hoof.set(targetX,sole+joints[k+2].y*scale-.005,targetZ));
+   leg.getWorldPosition(A);D.subVectors(hoof,A);
+   const span=clamp(D.length()/scale,abs(a-b)+.002,a+b-.001);
+   D.normalize();
+   const along=(a*a-b*b+span*span)/(2*span);
+   legDir.set(s*(isFoil?.44:.234),0,1).applyQuaternion(root.quaternion);
+   legDir.addScaledVector(D,-legDir.dot(D)).normalize().multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
+   C.copy(D).multiplyScalar(along).add(legDir);
+   D.multiplyScalar(span).sub(C);
+   leg.parent.getWorldQuaternion(Q).invert();C.normalize().applyQuaternion(Q);
+   leg.quaternion.setFromUnitVectors(B.copy(shin.position).normalize(),C);
+   leg.getWorldQuaternion(Q).invert();D.normalize().applyQuaternion(Q);
+   shin.quaternion.setFromUnitVectors(B.copy(foot.position).normalize(),D);
+   shin.getWorldQuaternion(Q).invert();
+   frame.getWorldQuaternion(rotRider);
+   rotShoe.setFromEuler(new T.Euler(isFoil?(i?-.047:.017):0,isFoil?(i?.513:.903):s*.027,isFoil?(i?.021:-.143):0,'YXZ'));
+   foot.quaternion.copy(Q).multiply(rotRider).multiply(rotShoe)
+  }
+ }
  pose(0);
- return {root,pose,scale,rowWith,eyeHeight:asset.eyes[0][1]*scale,bones}
+ return {root,pose,scale,rowWith,standOn,eyeHeight:asset.eyes[0][1]*scale,bones}
 }

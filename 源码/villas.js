@@ -294,6 +294,7 @@ const furnishings=(()=>{
   lathe(x,y,z,profile.map(([s,t])=>[r*s,h*t]),c,19,26)
  }
  function pendant(x,y,z,r,top,ring=false){
+  bodyAt(x,z,r*1.69,r*1.69,y-.441*r,y+.91*r,'pendant');
   pointLamp(x,y-.276*r,z,3.95+r*2.9,.87+r*1.25);
   if(top>y){lathe(x,top-.047,z,[[.069,-.084],[.119,-.025],[.128,.033],[.064,.055]],'#77512e',13,17)}
 
@@ -455,6 +456,7 @@ function bridge({pts:route,width:w=2.6,kind},idx){
   let a=segments[i-1],b=segments[i],water=!a.land,wooden=water||roof||pier,post=i-lastPost>=4,st=roof?2:1;
   let y0=a.y-.30,y1=b.y-.30;
   if(a.under&&b.under){continue}
+  if(roof)railBody([a.x,a.z],[b.x,b.z],2*reach,roofEdge-.402,ridge+.155,'roof');
   let amber=wooden?color(roof&&!water?'#dfc094':'#c39870',rng(.94,1.045)):swatch;
   quad(a.q(-w/2),b.q(-w/2),b.q(w/2),a.q(w/2),amber);
   if(wooden){
@@ -485,6 +487,7 @@ function bridge({pts:route,width:w=2.6,kind},idx){
      quad(corner(a,.444),corner(a,.463),corner(b,.463),corner(b,.444),'#673c2b');
     }
     if(water&&(roof||!pier)&&hypot(b.x-177,b.z+14)>2.9&&hypot(b.x-168,b.z-13)>3.7&&hypot(b.x-175.1,b.z-25.4)>2.7){
+     railBody([a.q(postW)[0],a.q(postW)[2]],[b.q(postW)[0],b.q(postW)[2]],.086,min(a.y,b.y),max(a.y,b.y)+.989);
      bar(a.q(postW,a.y+.93),b.q(postW,b.y+.93),.043,pillar);
      for(let h of [.46,.71])bar(a.q(postW,a.y+h),b.q(postW,b.y+h),.016,'#d9c497')
     }
@@ -559,6 +562,7 @@ function pool(x,z,w,d,y=2){
  joinery.coping(x,z,y,w,d)
 }
 function lounge(x,z,ang=0,y=2){
+ bodyAt(x,z,.928,2.126,y,y+.454,'seat',ang);
  const {cube}=furnishings,hue=pick(['#c96a50','#447782','#879d74']);
  shifted(x,y,z,ang,()=>{
   furnishings.shadow(0,0,0,1.68,2.83);
@@ -577,9 +581,15 @@ function lounge(x,z,ang=0,y=2){
   }
  })
 }
-function parasol(x,z,r,y=2){furnishings.parasol(x,z,r,y)}
+function parasol(x,z,r,y=2){
+ bodyAt(x,z,.155,.155,y,y+2.801,'post');
+ ceilingAt(x,z,1.77*r,1.77*r,y+1.97,y+3.045);
+ furnishings.parasol(x,z,r,y)}
 function sofa(x,z,w=3,y=2){
- solidAt(x,z,w,1.02,0,y,y+1.06);
+ bodyAt(x,z,w,1.047,y,y+.544,'seat');
+ bodyAt(x,z-.363,w,.351,y+.45,y+1.048,'seat');
+ bodyAt(x,z+1.5,w*.62,.842,y,y+.46,'seat');
+ for(let dir of [-1,1])bodyAt(x+dir*(w*.5-.11),z,.227,1.031,y,y+.82,'seat');
  const {cube,glassware}=furnishings;
  furnishings.shadow(x,y,z,w*1.37,1.93);furnishings.shadow(x,y,z+1.5,w*.872,1.47);
  // timber slats and hand-sewn welting on the return side
@@ -612,6 +622,7 @@ function hip(x,y,z,w,d,h,shade='#b48154',openTruss=false){
  if(d>w+.025)return shifted(x,0,z,90,()=>hip(0,y,0,d,w,h,shade,openTruss));
  const thatch=thatcher.active;
  if(thatch)h*=1.32;
+ ceilingAt(x,z,w,d,y-.342,y+h+(thatch?.407:.138));
  let x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,r=max(.15,(w-d)*.5),a=[x0,y,z0],b=[x1,y,z0],c=[x1,y,z1],f=[x0,y,z1],u=[x-r,y+h,z],v=[x+r,y+h,z];
  if(openTruss)joinery.spanRoof(x,y,z,w,d,h);
  else{box(x,y-.135,z,w,.26,d,'#603d2c');box(x,y-.28,z,w-.25,.11,d-.24,teak)}
@@ -634,11 +645,16 @@ function hip(x,y,z,w,d,h,shade='#b48154',openTruss=false){
  }
 }
 function planter(x,z,r=.46,y=2){
+ bodyAt(x,z,r*1.71,r*1.71,y,y+r*1.92,'pot');
  furnishings.shadow(x,y,z,r*3.74,r*3.51);
  nursery.pot(x,y,z,r)
 }
 function bench(x,z,y,w){
- solidAt(x,z,w,2.79,0,y,y+1.04);
+ bodyAt(x,z,w,1.632,y,y+.79,'seat');
+ for(let j=0;j<4;j++)for(let k of [-1,1]){
+  bodyAt(x+w*(j-1.5)/4,z+k*1.132,.665,.645,y,y+.576,'seat');
+  bodyAt(x+w*(j-1.5)/4,z+k*1.409,.653,.118,y,y+1.085,'seat')
+ }
  const {cube,tableware}=furnishings;
  cube(x,y+.721,z,w,.111,1.6,'#a97448',.032);
  for(let j of [-1,1]){
@@ -676,6 +692,7 @@ villaGlass.onBeforeCompile=function(program){
 // The wicker surface is finished before inserting the frame. Every rib follows
 // its own elliptical arc and the hand rail wraps around the shoulder.
 function caneSeat(x,y,z,yaw,palette){
+ bodyAt(x,z,1.024,.915,y,y+.641,'seat',yaw);
  const {cube,vertices,shadow,cord,grid}=furnishings;
  shifted(x,y,z,yaw,()=>{
   function rim(a,v){
@@ -704,10 +721,12 @@ function caneSeat(x,y,z,yaw,palette){
  })
 }
 function houseFern(x,y,z,r){
+ bodyAt(x,z,r*1.77,r*1.77,y,y+r*1.86,'pot');
  furnishings.shadow(x,y,z,r*3.8,r*3.49);
  nursery.pot(x,y,z,r,'palm')
 }
 function ceilingFan(x,y,z,h,r){
+ bodyAt(x,z,1.61*r,1.61*r,y-.055,y+.126,'ceiling');
  // Thin, reversible five-blade resort fan and cylindrical rose.
  const {cube,lathe,vertices}=furnishings;
  lathe(x,y,z,[[.103,-.154],[.234,-.085],[.228,.032],[.108,.088],[.028,.139],[.028,h],[.133,h],[.139,h+.075]],'#635143',0,16);
@@ -721,6 +740,7 @@ function ceilingFan(x,y,z,h,r){
  }
 }
 function reedScreen(x,y,z,w,h,endColor){
+ bodyAt(x,z,w,.166,y,y+h+.069);
  const {cube}=furnishings;
  for(let i=0;i<14;i++)cube(x+w*((i+.5)/14-.5),y+h*.5,z,.075,h,.134,i%2?pillar:'#815734',0,0,0,.14);
  cube(x,y+.15,z,w,.188,.167,endColor);
@@ -770,6 +790,7 @@ function dressRoom(x,z,w,d,y,h,hasBeds,open,isThrough){
    cube(bx,base+1.81,cz+.095,2.46,1.68,.044,palette);
    // Paired wall wash lamps. An open console sits flush with the back wall.
    if(y<3&&d>=12){
+    bodyAt(bx,cz+.237,3.421,.512,base,base+.862,"seat");
     cube(bx,base+.81,cz+.237,3.41,.076,.51,pillar,.02);
     cube(bx,base+.18,cz+.232,3.05,.068,.50,teak);
     for(let k of [-1,1]){
@@ -854,7 +875,7 @@ function dressRoom(x,z,w,d,y,h,hasBeds,open,isThrough){
   rug(x,y+.211,z,w*.68,d*.74,'#d0b78e');
   sofa(x,z-.81,3.59,base)
  }
- if(isThrough&&h>5){
+ if(isThrough&&open&&h>5.29&&w<23){
   houseFern(x+8.557,base,z+5.631,.524);
   houseFern(x-8.545,base,z+4.3,.481);
   ceilingFan(x,y+h-1.23,z-2.51,.768,2.27);
@@ -872,6 +893,9 @@ function dressRoom(x,z,w,d,y,h,hasBeds,open,isThrough){
 
 
 function room(x,z,w,d,base=2,h=3.65,open=false,roofTone='#ad794e',roof=true,through=false){
+ if(base>3)bodyAt(x,z,w,d,base-.19,base+.2,'slab');
+ if(!roof)ceilingAt(x,z,w,d,base+h-.569,base+h-.02,'ceiling');
+ architecture.buildings.push([...getPose(x,z),w,d,base,base+h]);
  const top=base+h;
  if(base<3)stepAt(x,z,w,d,base+.2);box(x,base+.1,z,w,.20,d,'#dec4a2');
  if(!roof)box(x,top-.27,z,w,.48,d,eave);
@@ -897,7 +921,13 @@ function room(x,z,w,d,base=2,h=3.65,open=false,roofTone='#ad794e',roof=true,thro
  }
  let hasBed=base<=2.2&&(!through||!open);
  dressRoom(x,z,w,d,base,h,hasBed,open,through);
- if(hasBed)solidAt(x+w*.28,z,2.67,2.6,0,2,3.4);
+ if(hasBed){
+  bodyAt(x+w*.28,z+.073,2.74,2.722,base+.16,base+1.06,'seat');
+  bodyAt(x+w*.28,z-1.413,3.413,.417,base,base+2.363);
+  for(let j of [-1,1])bodyAt(x+w*.28+j*1.93,z-1.013,.616,.675,base+.149,base+.81,'seat');
+  if(d>11)bodyAt(x+w*.322,z-d/2+.67,3.42,.76,base,base+2.89);
+  if(w>14)bodyAt(x+w*.355,z+d*.268,.92,.92,base+.17,base+.755,'seat')
+ }
  if(!through)for(let dir of [-1,1]){
  let xx=x+dir*(w/2-.19);
  box(xx,base+h*.48,z-.4*d,.42,h*.96,d*.25,'#dcbd90');
@@ -944,7 +974,7 @@ function room(x,z,w,d,base=2,h=3.65,open=false,roofTone='#ad794e',roof=true,thro
    if(i===0||i===bays-1)furnishings.pendant(u,top-1.82,z+d*.36,.41,top-.45)
   }
  }
- if(through&&h>5)for(let j of [-1,1]){
+ if(through&&open&&h>5.29&&w<23)for(let j of [-1,1]){
   const ZZ=z+d*.5-.28;
   reedScreen(x+j*(w*.5-1.06),base+.21,ZZ,1.63,h-.764,eave)
  }
@@ -962,6 +992,8 @@ function room(x,z,w,d,base=2,h=3.65,open=false,roofTone='#ad794e',roof=true,thro
  if(roof)hip(x,top,z,w+3.1,d+3.95,min(h*.89,(d+3.95)*.194),roofTone,true)
 }
 function swimsteps(x,z,y=2){
+ recordSlope([x,-.02,z+2.536],[x,y,z],1.36);
+ for(let j=0;j<9;j++)for(let k of [-1,1])bodyAt(x+.701*k,z+.26*(j+.5),.108,.28,y-(j+1)*.205-.13,y-j*.201+.89,'rail');
  for(let i=0;i<9;i++){
  box(x,y-.204*(i+1),z+.26*(i+1),1.42,.15,.27,teak);
  }
@@ -973,30 +1005,84 @@ function swimsteps(x,z,y=2){
  }
 }
 function net(x,z,w,d){
+ stepAt(x,z,w,d,1.95);
  for(let i=-w/2;i<=w/2;i+=.16){bar([x+i,1.95,z-d/2],[x+i,1.95,z+d/2],.017,linen)}
  for(let i=-d/2;i<=d/2;i+=.16)bar([x-w/2,1.95,z+i],[x+w/2,1.95,z+i],.017,linen);
  for(let k of [-1,1]){
  box(x,1.89,z+k*d/2,w+.2,.22,.2,eave);box(x+k*w/2,1.89,z,.2,.22,d,eave)
  }
 }
-function tube(points,r,c){
- let g=new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new V(...p))),50,r,10,false);put(g,c,[0,0,0],[1,1,1])
+// A continuous moulded chute with rounded rolled lips. Its UVs follow distance
+// along the ride so rivulets travel through the bends without texture jumps.
+const flumeSkin=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:71,specular:0x686e69});
+flumeSkin.name='Glazed flume';
+flumeSkin.customProgramCacheKey=()=>'Water chute';
+flumeSkin.onBeforeCompile=sh=>{
+ sh.uniforms.flumeT=waveTime;sh.uniforms.droplet={value:lut};
+ sh.vertexShader='varying vec2 track;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n track=uv;');
+ sh.fragmentShader='uniform float flumeT;uniform sampler2D droplet;varying vec2 track;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 waterUV=vec2(track.x,track.y-flumeT*2.8);
+   float eddy=texture2D(droplet,waterUV*vec2(1.27,.164)).r;
+   float trail=abs(track.x)+.084*eddy;
+   float center=1.-smoothstep(.153,.293,trail);
+   float stream=.5+.5*sin((eddy+.22)*14.267+waterUV.y*4.77);
+   vec3 surf=vec3(.58,.869,.843)+.083*stream;
+   diffuseColor.rgb=mix(diffuseColor.rgb,surf,.78*center);
+   diffuseColor.rgb+=.11*smoothstep(.74,.873,eddy)*(1.-smoothstep(.061,.26,trail));
+  `);
+};
+function smoothChute(curve,r,trim,shell){
+ const g=new T.BufferGeometry(),xyz=[],uv=[],paint=[],index=[],sides=44,steps=134;
+ const arc=curve.getLength(),rails=[[],[]];
+ const white=color(shell),band=color(trim),edge=color('#92b8ad');
+ for(let face=0;face<2;face++){
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,p=curve.getPointAt(t),d=curve.getTangentAt(t);d.y=0;d.normalize();
+   for(let j=0;j<=sides;j++){
+    const s=j/sides-.5,u=PI*s,R=r+face*.069;
+    let pt=[p.x+d.z*R*sin(u),p.y+r-R*cos(u),p.z-d.x*R*sin(u)];
+    if(!face&&(j===0||j===sides))rails[j===0?0:1].push(pt);
+    xyz.push(...pt);uv.push(s*2,t*arc);
+    const c=abs(s)>.472?band:face&&abs(s)>.441?edge:white;
+    paint.push(c.r,c.g,c.b);
+    if(i&&j){
+      const k=xyz.length/3-1,a=k-sides-1;
+      if(face)index.push(a-1,k-1,k,a-1,k,a);
+      else index.push(a-1,k,k-1,a-1,a,k)
+    }
+   }
+  }
+ }
+ const n=(sides+1)*(steps+1);
+ for(let i of [0,steps])for(let j=0;j<sides;j++){
+  const k=i*(sides+1)+j;index.push(k,k+1,k+n+1,k,k+n+1,k+n)
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('color',new T.Float32BufferAttribute(paint,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setIndex(index);g.computeVertexNormals();
+ put(g,'#ffffff',[0,0,0],[1,1,1],null,flumeSkin);
+ for(let path of rails){
+  const rail=new T.TubeGeometry(new T.CatmullRomCurve3(path.map(p=>new V(...p))),133,.069*r+.011,14,false);
+  put(rail,trim,[0,0,0],[1,1,1]);
+  const cap=new T.SphereGeometry(.069*r+.011,20,13);
+  for(let end of [path[0],path[path.length-1]])put(cap,trim,end,[1,1,1])
+ }
 }
 function flume(){
  // Concave curved waterslide and two edge rolls.
  const points=[[-5,6.4,5.5],[-5,6.16,6.9],[-6.8,5.7,8.3],[-8,4.9,10],[-8.05,3.8,11.45],[-7.1,2.97,12.6],[-5.8,2.55,13.1],[-4.2,2.44,13.14]];
- const curve=new T.CatmullRomCurve3(points.map(p=>new V(...p))),rim=[[],[]],edges=[];
- for(let i=0;i<=44;i++){
-  let p=curve.getPointAt(i/44),d=curve.getTangentAt(i/44);d.y=0;d.normalize();
-  let strip=[];
-  for(let j=-6;j<=6;j++){let v=j*PI/12,x=.78*sin(v),y=.78*(1-cos(v));strip.push([p.x+d.z*x,p.y+y,p.z-d.x*x])}
-  for(let j=0;j<12;j++)if(i)quad(edges[i-1][j],edges[i-1][j+1],strip[j+1],strip[j],linen);
-  edges.push(strip);rim[0].push(strip[0]);rim[1].push(strip[12]);
-  if(i===11||i===24||i===32)bar([p.x,2,p.z],[p.x,p.y-.04,p.z],.14,teak)
+ for(let p of points)p[1]+=(levels.slide-6.4)*clamp((p[1]-2.44)/3.96,0,1);
+ points[0][1]+=.089;points[0][2]+=.058;
+ architecture.flume=points.map(p=>new V(...p).applyMatrix4(frame));
+ const curve=new T.CatmullRomCurve3(points.map(p=>new V(...p)));
+ smoothChute(curve,.78,'#69b7b0','#fff6e4');
+ for(let i=0;i<=58;i++){
+  const p=curve.getPointAt(i/58),d=curve.getTangentAt(i/58);
+  if(i%2===0&&i>=4)bodyAt(p.x,p.z,1.509,.617,p.y-.096,p.y+.781,'slide',Math.atan2(d.x,d.z)/rad);
+  if([14,30,43].includes(i))bar([p.x,2,p.z],[p.x,p.y-.04,p.z],.14,teak)
  }
- rim.forEach(path=>tube(path,.067,'#f9f3e5'))
 }
 function kayak(x,y,z,ang=0,col='#f2b24a',size=1){
+ bodyAt(x,z,.844*size,3.31*size,y-.182,y+.31,'seat',ang);
  const craft=makeCanoe(col);
  let [u,v,a]=getPose(x,z,ang);
  craft.root.position.set(u,y-.078,v);craft.root.rotation.y=a*rad;craft.root.scale.setScalar(size);
@@ -1008,6 +1094,7 @@ function shifted(x,y,z,a,fn,s=1){
  let save=frame.clone();frame.multiply(new T.Matrix4().makeTranslation(x,y,z)).multiply(new T.Matrix4().makeRotationY(a*rad)).multiply(new T.Matrix4().makeScale(s,1,s));fn();frame.copy(save)
 }
 function rail(x0,z0,x1,z1,y=2,h=.98){
+ railBody([x0,z0],[x1,z1],.11,y-.03,y+h+.05);
  let n=Math.ceil(hypot(x1-x0,z1-z0)/1.81);
  for(let i=0;i<=n;i++){let x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n;box(x,y+h/2,z,.091,h,.091,pillar)}
  for(let v of [.29,.63,1])bar([x0,y+h*v,z0],[x1,y+h*v,z1],v===1?.082:.048,v===1?pillar:teak,true)
@@ -1036,6 +1123,7 @@ function yoke(x,z,h,w,d,tint='#bd8757',airy=true){
  }
 }
 function awning(x,z,center,w,d,tint='#f7edce',stilts=2){
+ ceilingAt(x,z,w,d,center-.424,center+.51);
  const point=(u,v)=>{
    let side=abs(2*u),rim=abs(2*v);
    let U=u*w*(1.-.061*(1.-rim*rim)),V=v*d*(1.-.049*(1.-side*side));
@@ -1081,7 +1169,9 @@ function awning(x,z,center,w,d,tint='#f7edce',stilts=2){
 
 function sunpair(x,z,y=2){for(let i of [-1,1])lounge(x+i*.98,z,-i*5,y);parasol(x,z-1.31,1.66,y)}
 function wallJoin(x,y,z,w,d){box(x,y,z,w,.32,d,pillar);box(x,y+.18,z,w-.08,.08,d-.08,teak)}
-function stepFront(w,z){for(let j=0;j<3;j++)box(0,1.906-.105*j,z+.21+j*.405,w,.172,.43,cream)}
+function stepFront(w,z){
+ for(let j=0;j<3;j++){box(0,1.906-.105*j,z+.21+j*.405,w,.172,.43,cream);stepAt(0,z+.21+j*.405,w,.426,1.992-.105*j)}
+}
 function railedSideDeck(w,d){
  for(let k of [-1,1]){
  rail(w*k,-d+.3,w*k,d-1.9);
@@ -1092,16 +1182,15 @@ function rimGarden(w,z){for(let side of [-1,1]){planter(side*(w*.5-.91),z,.49);p
 function makeGuestDeck(s){
  const sea=['D','E1','E2','E3','G'].includes(s.id),l=halfDeck(s),rear=s.d*.5+2,front=frontEdge(s),[pw,pd]=s.pools[0],p=s.d/2+4,main=s.id==='D',spa=s.id==='G',offset=p+pd*.5;
  deck(l*2,front+rear,0,(front-rear)*.5,sea);
- if(sea)railedSideDeck(l-.10,rear);
+ if(sea&&!main)railedSideDeck(l-.10,rear);
+ if(main){rail(-l+.1,-rear+.3,-l+.1,rear-1.9);rail(l-.1,-rear+.3,l-.1,-6.56);rail(l-.1,-3.78,l-.1,rear-1.9);for(let k of [-1,1])rail((l-.1)*k,-rear+.3,2.35*k,-rear+.3)}
  if(main){
- room(.0,0,28,15,2,4.27,true,'#ab7046',false);
- box(0,6.27,0,30.7,.29,18.6,eave);
- hip(0,6.58,0,31,19.2,2.12,'#ae784a');
- room(0,-.54,10,4,8.34,2.77,false,'#bd8852')
+ room(0,0,28,15,2,5.392,true,'#ab7046',false);
+ sunsetLevel()
  }else if(spa){
- yoke(0,-.36,4.36,23.5,12.3,'#b88355',true);
+ yoke(0,-.36,5.282,23.5,12.3,'#b88355',true);
  for(let k of [-1,1]){box(k*7,4.08,-2.2,9.4,4.16,.22,cream);for(let j=-3;j<=3;j++)box(k*7+j*1.2,4.04,-1.94,.28,4.08,.3,pillar)}
- }else room(0,0,s.w,s.d,2,4.18,s.id!=='B',s.id.startsWith('E')?'#b0794d':'#ad7b4f');
+ }else room(0,0,s.w,s.d,2,5.24,s.id!=='B',s.id.startsWith('E')?'#b0794d':'#ad7b4f');
  pool(0,offset,pw,pd);sofa(0,p-2.55,main?5.6:4.92);
  let sx=(l+pw/2)/2;
  if(spa){
@@ -1124,20 +1213,13 @@ for(let s of data.sites){
  case 'A':{
  const l=halfDeck(s),front=frontEdge(s),rear=12.2;
  deck(2*l,rear+front,0,(front-rear)/2);
- // Two 12 × 15 m upper wings enclose the taller family hall.
- room(0,-.51,20.3,18.7,2,6.37,true,'#ad7448',false,true);
- hip(0,8.47,-.41,22.2,21.2,3.36,'#a8724b',true);box(0,10.98,-.55,12,1.73,7.42,'#5c5345');hip(0,11.87,-.55,14.44,9.64,1.53,'#b37c48');
+ // Continuous upper galleries, an open third storey and a sheltered launch platform.
+ room(0,-.51,20.3,18.7,2,5.59,true,'#ad7448',false,true);
  for(let k of [-1,1]){
- let x=k*18.43;
- room(x,-.25,15.1,19.5,2,4.33,false,'#b98754',false,true);
- box(x,6.32,-.25,16.39,.32,21.18,eave);box(x,6.53,-.25,16.2,.14,21.02,'#dec59b');
- room(x,-1,12,15,6.6,3.63,false,'#b67f4d');
- rail(x-8,10,x+8,10,6.61);rail(x+k*8,10,x+k*8,-10.42,6.61);
- sofa(x,8.1,3.13,6.61);planter(x-5.21,9.02,.43,6.61);
- planter(x+5.16,9.02,.43,6.61);
- wallJoin(k*10.56,6.07,0,2.4,20);
- for(let j of [-1,1])sofa(k*12.6+5.7*j,11.46,4.3)
+  room(k*18.43,-.25,15.1,19.5,2,5.574,false,'#b98754',false,true);
+  for(let j of [-1,1])sofa(k*12.6+5.7*j,11.46,4.3)
  }
+ highHouse();
  pool(-7,17,32,6);pool(16,16.5,10,5);
  lounge(-25.44,17.14,6);sunpair(24.55,16.77);planter(-25.8,14,.52);
  for(let x of [-12.2,.2,11.8]){planter(x,12,.39);planter(x+.86,12.12,.29)}
@@ -1147,19 +1229,15 @@ for(let s of data.sites){
  case 'F':{
  let front=frontEdge(s),p=s.d/2+4;
  deck(35.8,front+9.5,0,(front-9.5)/2);
- room(0,0,32,15,2,4.02,true,'#996941',false,true);
- box(0,6.217,-.05,34.6,.33,17.82,teak);
- for(let [x0,x1] of [[-17.2,-10.89],[-8.86,13.29],[15.62,17.2]])rail(x0,8.73,x1,8.73,6.39);
- for(let j of [-1,1])rail(17.17*j,8.75,17.17*j,-8.79,6.39);
- rail(-17.17,-8.79,17.17,-8.79,6.39);
- room(0,-1.42,20,12,6.4,3.86,true,'#b47a48');
- sofa(-13.5,-.26,3.7,6.4);planter(-11.81,4.75,.46,6.4);planter(11.8,4.75,.46,6.4);
- for(let i=0;i<19;i++)box(14.44,6.33-i*.216,8.75+i*.33,1.9,.23,.36,teak);
- for(let j of [-1,1]){
-  let xx=14.44+j*.9;
-  bar([xx,7.47,8.76],[xx,3.3,15.02],.055,eave);
-  for(let i=0;i<19;i+=3)bar([xx,6.3-i*.216,8.76+i*.33],[xx,7.42-i*.216,8.76+i*.33],.047,eave)
- }
+ const level=levels.slide;
+ room(0,0,32,15,2,5.182,true,'#996941',false,true);
+ terraceSlab(0,-.05,34.6,17.82,level);
+ for(let [x0,x1] of [[-17.2,-10.89],[-8.86,13.29],[15.62,17.2]])rail(x0,8.73,x1,8.73,level);
+ for(let j of [-1,1])rail(17.17*j,8.75,17.17*j,-8.79,level);
+ rail(-17.17,-8.79,17.17,-8.79,level);
+ room(0,-1.42,20,12,level,4.687,true,'#b47a48');
+ sofa(-13.5,-.26,3.7,level);planter(-11.81,4.75,.46,level);planter(11.8,4.75,.46,level);
+ stairsBetween([14.44,2.006,16.05],[14.44,level,8.73],2.007);
  pool(0,p+6,22,12);
  shifted(-4.85,0,3.26,0,flume);
  sofa(2.34,9.15,4.2);sofa(-4.05,9.15,3.66);
@@ -1167,7 +1245,7 @@ for(let s of data.sites){
  break
  }
  case 'J':
- deck(23,18,0,0);room(0,0,20,14,2,4.75,true,'#97663f',true,true);
+ deck(23,18,0,0);room(0,0,20,14,2,5.683,true,'#97663f',true,true);
  for(let i of [-1,1]){sofa(4.17*i,3,3.87);box(8*i,4,-4.65,3.8,4,.56,pillar);for(let t=0;t<=5;t++){
  let yh=2.30+.6*t;box(8*i,yh,-4.14,3.77,.076,.59,teak);
  if(t===5)continue;
@@ -1180,23 +1258,25 @@ for(let s of data.sites){
  }}
  break;
  case 'P':
- deck(38,21,0,.3);yoke(0,0,5.16,34,16,'#b68152',true);
+ deck(38,21,0,.3);yoke(0,0,6.26,34,16,'#b68152',true);
  for(let j of [-1,1]){
  bench(j*8.43,1.79,2,7.29);sofa(6*j,6.53,5);
  for(let k=-1;k<=1;k++){
  let x=j*8.43+1.9*k;
- furnishings.pendant(x,4.98+.21*abs(k),1.79,k===0?.624:.503,6.94,k===0)
+ furnishings.pendant(x,4.98+.21*abs(k),1.79,k===0?.624:.503,7.945,k===0)
  }
  }
- ceilingFan(-1,6.02,.807,.81,2.066);
+ ceilingFan(-1,6.773,.807,1.185,2.066);
  furnishings.floorboards(0,2.008,.3,37.98,20.96,'#f1ddbf');
  box(-1,3.55,-5.2,14,3.1,.66,teak);box(-1,2.59,-3.8,12.8,1.18,1.13,linen);
+ bodyAt(-1,-3.8,12.99,1.356,2,3.27,'seat');
+ for(let j=-4;j<=4;j++)bodyAt(1.13*j,-2.72,.566,.568,2,2.837,'seat');
  for(let k of [-1,1]){
   houseFern(k*14.36,2.0,4.976,.569);
   houseFern(k*11.81,2.0,-6.631,.553);
   furnishings.rug(8.43*k,2.024,1.79,8.0,4.41,'#d4ad76');
   furnishings.rug(6*k,2.024,7.145,5.845,3.32,'#c9b07d');
-  for(let j of [-1,1])furnishings.curtain(k*16.63,j*7.92,2,4.33,-k,1.47)
+  for(let j of [-1,1])furnishings.curtain(k*16.63,j*7.92,2,5.775,-k,1.47)
  }
  for(let j=0;j<3;j++){
   box(-1,3.62+.476*j,-4.373,12.7,.079,.548,pillar);
@@ -1218,7 +1298,7 @@ for(let s of data.sites){
  // Warm reflected light above the glass shelves and a slatted bar apron.
  for(let i=-2;i<=2;i++){
    pointLamp(-1+i*2.42,4.47,-3.91,2.85,.92);
-   furnishings.pendant(-1+i*2.45,4.907,-3.23,.327,6.72)
+   furnishings.pendant(-1+i*2.45,4.907,-3.23,.327,7.937)
  }
  for(let j of [3.558,4.034,4.51])furnishings.cube(-1,j,-4.141,12.63,.021,.049,'#ffecbe',0,5);
  for(let i=0;i<66;i++)furnishings.cube(-7.25+i*.193,2.546,-3.229,.116,.99,.039,i%2?'#81552f':'#976234',.014);
@@ -1232,21 +1312,21 @@ for(let s of data.sites){
 
  rimGarden(37,9.58);stepFront(8.4,10.8);break;
  case 'Q':
- deck(21.7,17.55,0,.05,true);yoke(0,0,4.04,18,12,'#b17a46',true);
+ deck(21.7,17.55,0,.05,true);yoke(0,0,5.14,18,12,'#b17a46',true);
  sofa(0,-2.6,4.1);for(let k of [-1,1]){
  shifted(k*5.78,0,.05,-k*90,()=>sofa(0,0,4.1));
  rail(10.66*k,-8.5,10.66*k,8.67);planter(8.7*k,7.4,.69);
  rail(10.66*k,-8.5,3.4*k,-8.5)
  }
  furnishings.rug(0,2.013,3.95,5.89,4.0,'#a9bcad');
- furnishings.pendant(0,4.56,3.965,.539,5.746);
+ furnishings.pendant(0,4.56,3.965,.539,6.931);
  for(let k of [-1,1]){furnishings.rug(k*5.37,2.017,0,3.86,5.46);furnishings.lamp(k*4.11,2.026,-4.67,.23)}
- ceilingFan(0,5.03,-2.742,.612,1.48);
+ ceilingFan(0,5.905,-2.742,.949,1.48);
  for(const j of [-1,1])houseFern(7.25*j,2.0,-4.35,.488);
  bench(0,3.96,2,4.46);swimsteps(5.97,8.78);net(-4.1,10.02,4,2.6);
  break;
  case 'K':
- deck(36,22,0,0);room(-8.74,0,15,17,2,3.62,false,'#94765a');room(8.55,-.37,14,16,2,3.28,false,'#8f7554');break;
+ deck(36,22,0,0);room(-8.74,0,15,17,2,4.866,false,'#94765a');room(8.55,-.37,14,16,2,4.44,false,'#8f7554');break;
  }
  furnishings.finish(false)
 }
@@ -1275,6 +1355,13 @@ function launch(x,z,a,guest=true){
  setFrame(x,z,a);
  // A tapered, flared hull with waterline stripe and a covered helm.
  let cross=[[-5.2,1.31],[-3.55,1.68],[1.68,1.69],[3.05,1.49],[4.3,1.04],[5.45,.28],[5.66,.01]];
+ const scale=guest?1:.84;
+ for(let i=1;i<cross.length;i++){
+  const [a,wa]=cross[i-1],[b,wb]=cross[i];
+  bodyAt(0,(a+b)*.5*scale,scale*(wa+wb),scale*(b-a),-1.3,1.14*scale,'craft')
+ }
+ bodyAt(0,-.69*scale,scale*2.86,scale*5.04,.88*scale,2.83*scale,'craft');
+ bodyAt(0,-2.04*scale,scale*.46,scale*.21,2.6*scale,3.46*scale,'craft');
  if(!guest)frame.multiply(new T.Matrix4().makeScale(.84,.84,.84));
  let water=(p,j,y)=>[j*p[1]*(y<.08?.77:.89+y*.082),y+max(0,p[0]-2.75)*.082,p[0]];
  for(let i=1;i<cross.length;i++){
@@ -1301,6 +1388,7 @@ function launch(x,z,a,guest=true){
 }
 function cleat(x,z,y=2){bar([x,y,z],[x,y+.22,z],.133,dark);bar([x,y+.22,z],[x,y+.275,z],.183,teak)}
 function board(x,y,z,a,hue){
+ bodyAt(x,z,.813,3.75,y-.077,y+.164,'seat',a);
  shifted(x,y,z,a,()=>{
  const line=[];
  const {grid,vertices,cube,cord}=furnishings;
@@ -1324,6 +1412,7 @@ function board(x,y,z,a,hue){
 }
 const clearHull=new T.MeshPhongMaterial({transparent:true,opacity:.32,color:0xd2f6fb,shininess:69,specular:0x6e858e,depthWrite:false,side:T.DoubleSide});
 function clearBoat(x,z,a){
+ bodyAt(x,z,1.02,3.57,-1.3,.4,'craft',a);
  shifted(x,.17,z,a,()=>{
  const p=(t,y=1)=>[.541*sin(t)*(.771+.229*y),-.186+.361*y+.068*pow(abs(cos(t)),5),2.08*cos(t)*(.964+.036*y)];
  const a=[],idx=[];
@@ -1346,11 +1435,12 @@ function clearBoat(x,z,a){
 {
  const h=byId.H;setFrame(h.x,h.z,h.rotation);
  deck(23.3,16,0,0);
- yoke(0,-.40,4.1,20,11.5,'#ad8051',false);
+ yoke(0,-.40,5.16,20,11.5,'#ad8051',false);
  for(let k of [-1,1]){
  box(k*6.15,3.74,-3.55,7.4,3.48,.32,cream);
  for(let j=0;j<5;j++){
  let xc=k*(3.58+j*1.38);
+ bodyAt(xc,-2.862,.82,.267,2.046,5.439);
  put(bushG,['#e3bd55','#419799','#bf714a','#6ca48a','#dd9563'][j],[xc,3.76,-2.86],[.434,1.73,.12]);
  box(xc,3.59,-2.77,.51,1.21,.109,linen)
  }
@@ -1370,8 +1460,8 @@ function clearBoat(x,z,a){
 {
  const s=byId.L;setFrame(s.x,s.z,s.rotation);
  deck(19.68,12.62,0,0,true);
- thatcher.choose(true);yoke(0,0,4.55,17,10.09,'#bb8353',true);thatcher.choose(false);
- ceilingFan(0,5.337,0,.828,1.72);
+ thatcher.choose(true);yoke(0,0,5.74,17,10.09,'#bb8353',true);thatcher.choose(false);
+ ceilingFan(0,6.314,0,1.084,1.72);
  furnishings.rug(0,2.027,0,3.4,10.763,'#a47952');
  for(let side of [-1,1]){
   houseFern(3.64*side,2,4,.463);

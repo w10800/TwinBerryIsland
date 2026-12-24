@@ -4,6 +4,7 @@
 
 | 版本 | 快照日期 | 内容 |
 | --- | --- | --- |
+| [v7.0.0](https://github.com/w10800/TwinBerryIsland/releases/tag/v7.0.0) | 2026-12-24 | 第七版 · 飞行翼与晚霞。主宅、水院与戏水会客厅增高。加入跳跃、地图传送、飞行翼、电动滑板车、冲浪板与三种晚霞。 |
 | [v6.0.0](https://github.com/w10800/TwinBerryIsland/releases/tag/v6.0.0) | 2026-12-24 | 第六版 · 岩岸与岛民。改进岩岸、人物服装与表情、植被、织物和室内间接光。支持镜头倍率与景深设置。 |
 | [v5.0.0](https://github.com/w10800/TwinBerryIsland/releases/tag/v5.0.0) | 2026-12-23 | 第五版 · 材质与海面。使用天空全景、木纹、织物和石材贴图，补充室内细节与水面倒影。 |
 | [v4.0.0](https://github.com/w10800/TwinBerryIsland/releases/tag/v4.0.0) | 2026-12-22 | 第四版 · 实时渲染与拍照。加入分级画质与无界面拍照，细化海水反射、晴昼和落日、植被、家具与海底鱼群。 |

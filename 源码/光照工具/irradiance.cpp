@@ -13,8 +13,8 @@
 #include <chrono>
 using namespace std;
 using U=uint8_t;
-constexpr int N=376, PL=N*N,NY=208,lo=148, span=22, levels=24;
-constexpr int nr=112,steps=133,cols=160;
+constexpr int N=376, PL=N*N,NY=240,lo=148, span=22, levels=40;
+constexpr int nr=176,steps=133,cols=160;
 struct V {
  float x,y,z;
  V operator+(V b)const{return {x+b.x,y+b.y,z+b.z};}
@@ -33,6 +33,7 @@ vector<Block> list;
 vector<U> atlas;
 atomic<int> nextBlock(0),completed(0);
 int indexOf[64][64],rows;
+vector<int> startSlice,sliceCount;
 Ray rays[nr];
 constexpr int sunSteps=157;
 int sun[sunSteps];
@@ -41,7 +42,7 @@ float seconds(){return chrono::duration<float>(chrono::steady_clock::now()-start
 float clamp01(float a){return max(0.f,min(1.f,a));}
 int addr(V p){return int(p.x+.5f)+N*int(p.z+.5f)+PL*int(p.y+.5f);}
 int offset(V p){return int(roundf(p.x))+N*int(roundf(p.z))+PL*int(roundf(p.y));}
-int heightAt(int j){return 11+2*j+2*max(0,j-8);}
+int heightAt(int j){return 11+2*j+2*max(0,j-8)+2*max(0,j-23);}
 void init(){
  for(int i=0;i<nr;i++){
   float v=1.f-2.f*(float(i)+.5f)/nr,h=sqrtf(1-v*v),angle=i*2.399963f;
@@ -67,7 +68,7 @@ void init(){
  if(list.empty()){fprintf(stderr,"No light volume bounds found.\n");exit(2);}
  while(fread(f,sizeof(f),1,fp)){
   V a={f[0]/128.f,f[1]/128.f,f[2]/128.f},b={f[3]/128.f,f[4]/128.f,f[5]/128.f},c={f[6]/128.f,f[7]/128.f,f[8]/128.f};
-  if(max({a.y,b.y,c.y})<.35||min({a.y,b.y,c.y})>16.6f)continue;
+  if(max({a.y,b.y,c.y})<.35||min({a.y,b.y,c.y})>22.45f)continue;
   V r=b-a,t=c-a;
   if(r.length2()*t.length2()-r.dot(t)*r.dot(t)<.000003f)continue;
   int n=tris.size();tris.push_back({a,b,c,int(f[9])});
@@ -84,7 +85,18 @@ void init(){
    if(abs(light.p.x-b.x-4)<4+light.reach&&abs(light.p.z-b.z-4)<4+light.reach)b.lights.push_back(light);
   }
  }
- rows=(list.size()*levels+cols-1)/cols;
+ // Upper galleries need denser sky transfer above the first storey.
+ // Keep single-storey tiles compact to fit common mobile texture limits.
+ int slices=0;
+ for(const auto &b:list){
+  int x=b.x+4,z=b.z+4;
+  const auto near=[=](int u,int v,int radius){return (x-u)*(x-u)+(z-v)*(z-v)<radius*radius;};
+  int n=near(-90,21,38)||near(-141,-48,22)?40:near(-190,1,29)||near(98,-31,32)?34:24;
+  startSlice.push_back(slices);sliceCount.push_back(n);slices+=n;
+ }
+ rows=(slices+cols-1)/cols;
+ if(rows*span>4096||slices>=65535){fprintf(stderr,"Light atlas exceeded mobile limits.\n");exit(3);}
+
  atlas.resize(rows*cols*span*span*3);fprintf(stderr,"%zu tiles, %zu facets, %d x %d\n",list.size(),tris.size(),cols*span,rows*span);
 }
 struct Local {
@@ -124,8 +136,8 @@ struct Local {
   V origin={(float)b.x-14.8f,0,(float)b.z-14.8f};
   fill(solid.begin(),solid.end(),0);fill(shade.begin(),shade.end(),0);
   for(int k:b.faces)insert(tris[k],origin);
-  for(int l=0;l<levels;l++){
-   int row=(id*levels+l)/cols,col=(id*levels+l)%cols;
+  for(int l=0;l<sliceCount[id];l++){
+   int row=(startSlice[id]+l)/cols,col=(startSlice[id]+l)%cols;
    for(int j=0;j<span;j++)for(int i=0;i<span;i++){
     V from={lo+4.f*(i-.5f),float(heightAt(l)),lo+4.f*(j-.5f)};
     const int source=addr(from);float sky=0,sunshine=0,power=0.0,web=0;
@@ -184,6 +196,8 @@ int main(){
  });
  for(auto &t:jobs)t.join();
  ofstream data("lightfield.bin",ios::binary);data.write((char*)atlas.data(),atlas.size());
- ofstream meta("lightfield.txt");meta<<cols*span<<' '<<rows*span<<'\n';for(auto &r:indexOf){for(int k:r)meta<<k<<' ';meta<<'\n';}
+ ofstream meta("lightfield.txt");meta<<cols*span<<' '<<rows*span<<'\n';for(auto &r:indexOf){for(int k:r)meta<<(k<0?-1:startSlice[k])<<' ';meta<<'\n';}
+ ofstream limits("lightfield.levels",ios::binary);
+ for(auto &r:indexOf)for(int k:r)limits.put(char(k<0?0:sliceCount[k]));
  fprintf(stderr,"finished %.2fs\n",seconds());
 }

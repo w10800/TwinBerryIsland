@@ -71,6 +71,7 @@ const outcrops=(()=>{
   const colorant=materials[id.replace(/[0-9]/g,'')];
   const matrix=new T.Matrix4().compose(new V(...pt),new T.Quaternion().setFromEuler(new T.Euler(...angles,'YXZ')),new V(...dims));
   const range=clamp(s*17+7,10,57);
+  if(s>.19)rockBed.add(sparse?distant:piece,matrix);
   if(!sparse)scatter.add(piece,colorant,matrix,tint,0,range);
   if(pt[0]<-127&&pt[2]<-33&&pt[2]>-54&&pt[1]>2.28&&s>.67){
     const proxy=new T.Mesh(piece,colorant);proxy.matrixWorld.copy(matrix);

@@ -65,12 +65,13 @@
     for(let i=0;i<count;i++)box(0,y-.047,-l/2+(i+.5)*l/count,w,.094,l/count-.012,i%4?'#c59665':'#d4a36c');
     for(let j=0;j<Math.ceil(l/3.4);j++)for(let k of [-1,1]){
       let at=-l/2+(j+.5)*l/Math.ceil(l/3.4);
+      bodyAt((w/2-.09)*k,at,.176,.176,-.25,y+.482,'post');
       pole((w/2-.09)*k,at,-.25,y+.43,.093);disc((w/2-.09)*k,y+.45,at,.086,.085,cream)
     }
     setFrame()
   }
   function pennant(x,y,z,c,heading=0){
-    setFrame(x,z,heading);pole(0,0,y-.15,y+3.71,.058,woodA);
+    setFrame(x,z,heading);bodyAt(0,0,.128,.128,y-.15,y+3.78,'post');pole(0,0,y-.15,y+3.71,.058,woodA);
     tri([0,y+3.62,0],[1.23,y+3.29,.05],[0,y+3,0],c);
     tri([0,y+3.06,0],[.86,y+2.79,-.05],[0,y+2.56,0],cream);
     puff(0,y+3.75,0,.089,.089,.089,mango);setFrame();
@@ -79,7 +80,7 @@
   avoid(-39,9.6,3.7,7.4);
   for(let z of [6.35,12.85])for(let k of [-1,1]){
     bar([-39+1.78*k,-.51,z],[-39,4.46,z],.15,woodA);
-    game.block(-39+k*1.28,z,.92,.33);
+    game.block(-39+k*1.28,z,1.24,.33,0,-1.5,2.45);game.block(-39+k*.44,z,1.03,.33,0,2.38,4.65);
     for(let j=0;j<4;j++)bar([-39+1.49*k-j*.031*k,.31+j*.084,z],[-39+1.458*k-j*.031*k,.395+j*.084,z],.163,rope)
   }
   bar([-39,4.46,5.83],[-39,4.46,13.37],.212,woodA);
@@ -236,6 +237,7 @@
   game.block(-24.32,47.1,2.1,.16);
   board(-24.32,1.83,47.32,2.07,.76,0,'←　滑道','右转可上岸');
   let next=0,elapsed=0,racing=false,record=Infinity,remain=0;
+  game.cancelRace=()=>{racing=false};
   function triggerRace(){
     next=0;elapsed=0;remain=30;racing=true;
     game.chime();game.notice('30 秒浮桥赛 · 向东出发，依次通过 1 至 5 号门！')
@@ -267,7 +269,7 @@
       remain=left;game.notice('还剩 '+left+' 秒 · 前往 '+(next+1)+' 号门')
     }
     const [x,z]=gates[next],p=game.P;
-    if(game.boating||p.y<.15||p.y>2.6||hypot(p.x-x,p.z-z)>(next===3?2.35:1.58))return;
+    if(game.boating||state.travel||p.y<.15||p.y>2.6||hypot(p.x-x,p.z-z)>(next===3?2.35:1.58))return;
     next++;game.chime();
     if(next===5){
       const best=elapsed<record;record=min(elapsed,record);racing=false;
@@ -281,7 +283,7 @@
     for(let s of [-1,1])pole(-30.72+s*2,62+k*2.13,-.26,7.68,.117);
     for(let h of [.32,.62,1])bar([-32.72,4.49+h,62+k*2.13],[-28.72,4.49+h,62+k*2.13],.044,woodA);
     game.block(-30.72,62+k*2.13,4.23,.12,0,3.18,6);
-    game.block(-28.61,62+k*1.76,.14,.82);
+    game.block(-28.61,62+k*1.76,.22,.86,0,-1.42,7.68);
     for(let s of [-1,1])bar([-32.72+s*.08,-.13,62+k*2.13],[-28.72+s*.08,4.24,62+k*2.13],.055,woodA)
   }
   awning(-30.72,62,7.49,4.46,4.54,'#fff3d8',4.49);
@@ -304,7 +306,7 @@
     game.block(-26.55,62+k*1.21,4.53,.13,0,-2,5.48)
   }
   const pipe=new T.CatmullRomCurve3([[-32.78,4.46,62],[-35.52,4.18,61.75],[-37.75,3.55,59.72],[-37.43,2.9,56.65],[-35.5,1.79,54.48],[-32.2,.73,53.05],[-29.28,.25,52.39]].map(q=>new V(...q)));
-  let prev;
+  smoothChute(pipe,1.08,seafoam,cream);
   function cross(u){
     let p=pipe.getPointAt(u),v=pipe.getTangentAt(u);v.y=0;v.normalize();
     let cut=(i,r=1.079)=>{let a=(i/14-.5)*PI;return [p.x+v.z*sin(a)*r,p.y+1.08-cos(a)*r,p.z-v.x*sin(a)*r]};
@@ -312,21 +314,19 @@
   }
   for(let j=0;j<=52;j++){
     let part=cross(j/52);
-    if(prev){
-      for(let k=0;k<14;k++)quad(part.cut(k),part.cut(k+1),prev.cut(k+1),prev.cut(k),k===6||k===7?'#89dcd4':k===0||k===13?seafoam:cream);
-      for(let k of [0,14])bar(part.cut(k),prev.cut(k),.091,seafoam)
-    }
     if(j%10===2){
       let {x,y,z}=part.p;
       bar([x,-.48,z],[x,y-.06,z],.16,woodA);
       for(let k=0;k<14;k++)bar(part.cut(k,1.16),part.cut(k+1,1.16),.059,woodB);
-      game.block(x,z,.36,.36);
+      game.block(x,z,.36,.36,0,-1.16,y+.037);
       avoid(x,z,3.68,3.68);
     }
     if(j%4===2&&part.p.y<1.88){
       game.block(part.p.x,part.p.z,2.12,1.4,Math.atan2(part.v.x,part.v.z)/rad,-1,part.p.y+1)
     }
-    prev=part;
+    if(j>1&&j%2===1&&part.p.y>=1.88){
+      game.block(part.p.x,part.p.z,2.08,.841,Math.atan2(part.v.x,part.v.z)/rad,part.p.y-.112,part.p.y+1.063,'slide')
+    }
   }
   game.block(-32.7,62,.19,4.27,0,3.17,6.2);
   game.action(-31.36,4.49,62,2.29,'沿弧形滑道入海',()=>{
@@ -399,14 +399,14 @@
    fxBay.lathe(xx,1.865,72.68,[[.035,.394],[.036,.436],[.031,.444],[0,.444]],'#bb8544',13,24);
    fxBay.cube(xx,2.008,72.599,.06,.054,.002,tone,0,14,0,0,.785)
   }
-  game.block(29.8,73,6.78,1.64);
+  game.block(29.8,73,6.78,1.64,0,.652,1.921,'seat');
   for(let k=0;k<5;k++){
     let x=27.2+1.24*k;
     disc(x,1.16,74.47,.085,.91,woodA);disc(x,1.53,74.47,.304,.11,woodA);disc(x,1.62,74.47,.305,.116,seafoam);
     fxBay.shadow(x,.733,74.47,1.06,1.04);
     fxBay.lathe(x,.736,74.47,[[.29,0],[.29,.046],[.125,.106],[.106,.164]],woodA,0,18);
     fxBay.lathe(x,1.079,74.47,[[.196,-.024],[.211,.006],[.201,.03],[.189,.017]],'#c3a16d',0,18);
-    game.block(x,74.47,.48,.48)
+    game.block(x,74.47,.48,.48,0,.652,1.239,'seat')
   }
   for(let k=0;k<4;k++){
     let x=27.35+k*1.65;

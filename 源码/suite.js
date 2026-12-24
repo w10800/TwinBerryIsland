@@ -201,10 +201,10 @@ const pearl=new T.MeshBasicMaterial({color:0xbefcee,toneMapped:false});
 const stairs=z=>S-clamp((z+23)/13,0,1)*8;
 const hidden=(x,z)=>x>-15&&x<5&&z>=-10&&z<0.1||x>-10.66&&x<.66&&z>=0&&z<10.45;
 const shaft=(x,z)=>Math.abs(x-X)<1.8&&z> -24&&z< -9.9;
-game.inside=()=>{let {x,y,z}=game.P;return y< -2.15&&hidden(x,z)||shaft(x,z)&&(z< -15.85||y< -2.15)};
-game.surface((x,z)=>{
- if(shaft(x,z)&&(z< -15.85||game.P.y< -2.15))return stairs(z);
- if(game.P.y< -2.15&&hidden(x,z))return B;
+game.inside=()=>{let {x,y,z}=game.P;return y< -2.15&&hidden(x,z)||shaft(x,z)&&(y< -2.15||z< -15.85&&y<2.2)&&!state.travel};
+game.surface((x,z,ref)=>{
+ if(shaft(x,z)&&(z< -15.85||ref< -2.15))return stairs(z);
+ if(ref< -2.15&&hidden(x,z))return B;
  return null
 });
 // Discard only within the stair enclosure. The rest of the bay remains swimmable.
@@ -257,7 +257,7 @@ sign(X,.16,-16.025,'月牙湾  ·  B1',2.37,PI);
 for(let k of [-1,1]){
  let x=X+1.88*k;
  box(x,2.11,-19.89,.25,5.58,8.04,cedar);
- game.block(x,-19.89,.25,8.04);
+ game.block(x,-19.89,.25,8.04,0,-3.38,4.91);
  for(let i=0;i<=12;i++){
   let z=-23.79+i*.644;
   box(x+k*.145,2.33,z,.126,4.87,.113,mahogany);
@@ -288,7 +288,7 @@ for(let i=0;i<40;i++){
   box(X+1.72*k,y+1.38,z,.06,3.18,.09,mahogany);
   if(i%3===0)lamp(X+1.675*k,y+.29,z,.058,.067,.23)
  }
- if(i>22)box(X,y+2.99,z,3.8,.2,.35,cedar)
+ if(i>22){box(X,y+2.99,z,3.8,.2,.35,cedar);ceilingAt(X,z,3.8,.35,y+2.89,y+3.1,"ceiling")}
 }
 for(let k of [-1,1]){
  game.block(X+k*1.82,-12.96,.29,6.54,0,-8,-1.43);
@@ -315,6 +315,9 @@ function pad(dx,dy,z,w,h,d,c,angle=0){put(cushG,c,[X+dx,B+dy,z],[w,h,d],new T.Qu
 // Main screening salon
 box(X,B-.12,-5,20.2,.24,10.2,cedar);
 box(X,B+3.62,-5,20.2,.18,10.12,ink);
+ceilingAt(X,-5,20.2,10.12,B+3.355,B+3.73,"ceiling");
+ceilingAt(X,5.15,11.34,10.36,B+3.596,B+3.774,"ceiling");
+ceilingAt(X,0,3.41,.22,B+2.945,B+3.67,"ceiling");
 for(let i=0;i<26;i++)box(X,B+.002,-10+i*.396,20,.006,.014,mahogany);
 for(let k of [-1,1]){
  let x=X+k*10;
@@ -342,7 +345,8 @@ for(let i=0;i<5;i++){
 
  for(let k of [-1,1])box(-10.68,B+.64,z+k*.555,1.18,.47,.093,brass)
 }
-block(-10.55,-5,1.48,6.1);
+game.block(-10.55,-5,1.48,6.1,0,B,B+1.053,"seat");
+block(-14.72,-5,.333,5.5);
 box(-14.74,B+1.72,-5,.29,2.94,5.45,mahogany);
 const screen=new T.Mesh(new T.PlaneGeometry(5.15,2.69),new T.ShaderMaterial({
  uniforms:{t:{value:0},show:{value:0}},
@@ -375,12 +379,12 @@ for(let j=0;j<4;j++){
  let z=-7.28+j*1.51;bar([.88,B+1.15,z],[.88,B+1.31,z],.078,seaGlass);
  bar([.88,B+1.138,z],[.88,B+1.147,z],.139,brass)
 }
-block(1.16,-5,1.46,6.21);
+game.block(1.16,-5,1.46,6.21,0,B,B+1.154,"seat");
 for(let i=0;i<4;i++){
  let z=-7.28+i*1.51;
  bar([-.21,B,z],[-.21,B+.67,z],.079,mahogany);
  bar([-.21,B+.67,z],[-.21,B+.84,z],.37,brass);
- block(-.21,z,.57,.55)
+ game.block(-.21,z,.67,.67,0,B,B+.84,"seat")
 }
 
 // Ocean suite: arched glazing, teak floor, fabric details and luminous perimeter.
@@ -494,7 +498,7 @@ box(X,B+1.093,3.996,3.51,.045,.044,brass);
   {vertexColors:true,defines:{FABRIC:1},vertexShader:'varying vec3 trim;attribute vec3 cut;\n'+reefVert.replace('void main(){','void main(){trim=cut;')});
  const soft=new T.Mesh(g,linen);soft.name='Suite textiles';sub.add(soft)
 }
-block(X,5.73,3.52,3.21);
+game.block(X,5.73,3.52,3.21,0,B,B+.758,"seat");
 for(let k of [-1,1]){
  let x=X+2.35*k;
  puck(x,B+.31,4.49,.422,.56,mahogany);

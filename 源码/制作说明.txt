@@ -1,4 +1,4 @@
-第六版源码说明
+第七版源码说明
 
 【直接重建】
 在源码目录运行 python3 build.py 即可把当前版本写回上一层的「双莓岛_一起度假.html」。脚本只用 Python 标准库。
@@ -7,16 +7,20 @@
 【改动位置】
 scene.js、optics.js、contact.js 管理渲染、天空、两种水位的反射、人物投影和屏幕空间环境遮蔽。
 bounce.js、irradiance.js 与 lightfield.js 提供天光可见度、日光反射和局部灯光分布。
-villas.js、textile.js、joinery.js、canopy.js 管理建筑、软装、木作、地板和苇草屋面。
+upper.js、villas.js、textile.js、joinery.js、canopy.js 管理楼层、台阶、建筑、软装、木作、地板和苇草屋面。
 actors.js、wardrobe.js、life.js 管理人物造型、关节、服装和对话。people.js 为已经裁切和打包的角色数据。
 botany.js、nursery.js、understory.js、geology.js、gardens.js、spring.js 管理椰林、庭院植物、岩岸与泉瀑。
 suite.js、bay.js、kayak.js 管理海底套房、海上设施和皮艇。density.js、mobile.js 管理距离切换与部分设备上的数据精度。
-engine.js、play.js、camera.js、atlas.js、network.js 分别处理空间碰撞、移动、镜头、地图与联机。
+volumes.js、engine.js 和 physics.js 处理定向碰撞体、岩石表面、分层地面、角色高度与跳跃。P.y 是脚部世界高度，viewY 只做镜头平滑。
+vehicles.js、travel.js 和 foam.js 负责三种载具、起飞、避障、降落、跟随视角和水花。移动速度在 physics.js 的 pace 中统一调整。
+destinations.js 和 atlas.js 管理 30 个传送点、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
+play.js 和 camera.js 处理按键、触控、光照过渡、相机与照片。network.js 与上级目录的「房间服务.py」同步位置、高度、动作、晚霞、岛印与影院开关。
+新增晚霞数据保存在 horizon.js。scene.js 对不同高度的云面与背光面分别着色。天空、海水、泳池和玻璃使用同一组天空参数。
 textures.js、finishes.js、flowers.js、boulders.js、people.js 是打包后的数据文件。素材列表见上级目录的「材质来源.txt」。
 
 【可选的间接光重算】
 如果调整了主要房屋、固定家具、崖壁或灯位，可使用「光照工具」刷新静态场景的间接光。仅改文字、角色衣物或镜头参数时，直接重建网页即可。
-工具会把场景投到局部体素网格，逐点估算天空遮挡、日光的一次反射和灯具的可见度，再将 24 个高度层写成贴图。人物、摇动的树冠、海水与屏幕图像都不固化在贴图里。直接日光、人物影子、倒影与视角相关的接触阴影在游戏中计算。
+工具会把场景投到局部体素网格，逐点估算天空遮挡、日光的一次反射和灯具的可见度，在普通区域保留 24 层采样，戏水楼和水院附近增加到 34 层，主宅与瀑布附近增加到 40 层，最后写成稀疏贴图。人物、摇动的树冠、海水与屏幕图像都不固化在贴图里。直接日光、人物影子、倒影与视角相关的接触阴影在游戏中计算。
 
 开发环境使用 Node.js、Playwright 1.62.1、Sharp 0.35.5、Chrome 和 C++17 编译器。以下命令从「源码/光照工具」目录执行。Mac 默认使用 /Applications 下的 Google Chrome，其他位置可通过 CHROME_BIN 指定。已安装相应模块时可跳过第一行。
 
@@ -32,3 +36,12 @@ cp work/lightfield.js ../lightfield.js
 python3 ../build.py
 
 work 目录是中间结果。发布游戏时不需要携带 work 和 node_modules。若改变采样密度或图集宽度，也请同步检查 bounce.js 里的坐标换算。
+
+
+【可选的移动与碰撞检查】
+检查工具使用 Playwright 在临时副本上运行，沿用上面说明中的浏览器路径和依赖。它会跑过上下楼路线、两位角色的传送点、跳跃和飞行、低屋檐、玻璃、栏杆、树干、岩石、皮艇和原有活动。不会连接房间，也不会改动游戏存档。
+在源码目录执行
+
+node 检查工具/check.cjs
+
+工具通过后，仍可在游戏内检查真实键盘、触控、画质、照片导出以及双人同步。碰撞体按角色活动范围近似，装饰物、薄布、柔软叶片和远景不逐片阻挡。

@@ -1,0 +1,43 @@
+// Optional headless checks on a disposable copy. Only the copy has a test entry.
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
+const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
+const game=path.resolve(__dirname,'../../双莓岛_一起度假.html');
+const source=fs.readFileSync(game,'utf8');
+const suites=['paths','arrivals','movement','collision','activities'];
+const runner=suites.map(s=>s+':()=>'+fs.readFileSync(path.join(__dirname,s+'.js'),'utf8')).join(',\n');
+const marker='})();</script></body>';
+assert.equal(source.split(marker).length,2);
+const doc=source.replaceAll('requestAnimationFrame(run);','').replace('network();','')
+ .replace(marker,()=>'\n;sound.enabled=false;window.suite={'+runner+'};\n'+marker);
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'berry-check-')),temp=path.join(dir,'test.html');
+(async()=>{
+ const errors=[];let browser;
+ try{
+  fs.writeFileSync(temp,doc);
+  browser=await chromium.launch({
+   headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),
+   args:['--disable-background-networking','--no-first-run']
+  });
+  const page=await browser.newPage({viewport:{width:1024,height:618}});
+  page.on('pageerror',e=>errors.push(e.stack));
+  page.on('console',m=>{if(m.type()==='error'||m.text().includes('解码失败'))errors.push(m.text().slice(-600))});
+  await page.goto(pathToFileURL(temp).href);
+  await page.waitForSelector('body[data-ready="true"]');
+  for(let test of suites){
+   const a=JSON.parse(await page.evaluate(s=>window.suite[s](),test));
+   const failed=a.failed??a.bad;
+   assert.deepEqual(failed,Array.isArray(failed)?[]:0,JSON.stringify({test,failed,ex:a.first?.slice(0,5)}));
+   if(test==='paths')assert.equal(a.cases,40);
+   if(test==='arrivals')assert.equal(a.total,60);
+   if(test==='collision'){assert.deepEqual(a.unsteady,[]);assert(a.swept>80000)}
+   if(test==='activities'){assert.equal(a.sites,30);assert(a.actions>=25)}
+   console.log('通过',test,a.cases??a.total??a.count)
+  }
+  assert.deepEqual(errors,[]);
+  console.log('路线、传送、出行、碰撞与活动已检查完毕。')
+ }finally{
+  if(browser)await browser.close();
+  if(fs.existsSync(temp))fs.unlinkSync(temp);fs.rmdirSync(dir)
+ }
+})().catch(e=>{console.error(e);process.exitCode=1})

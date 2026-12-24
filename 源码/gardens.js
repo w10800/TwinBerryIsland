@@ -159,11 +159,9 @@ for(let i=0;i<36;i++){
  rock(xx,2.1,zz,s,1.4*s,1.5*s);
  frond(xx+cos(a)*1.6,zz+sin(a)*1.9,2,rng(1.3,2.6),true);
 }
-game.block(-144,-49,20,17.4,0,-2,10.85);
-game.block(-144,-49,24,18,0,-2,6.5);
-game.block(-144,-59.8,19.9,3.5,0,-2,7.9);
-game.block(-151,-40,5,7,0,-2,9.4);
-game.block(-137.7,-40.1,4.1,6.6,0,-2,9.4);
+// The boulder silhouettes supply their own collision field. The core seals the
+// space behind the waterfall, beneath the zip platform.
+game.block(-144,-49,16.3,14.2,0,-2,9.46,'cliff');
 poolBasin(-145,-34.45,6.75,5.75,1.84,stream,t=>t<.74||t>4.7&&t<5.15);
 for(let j=0;j<9;j++){
  let x=-149+j*1.24,z=-41.1-.31*sin(j*5),y=11-.4*sin(j*3.2);
@@ -282,7 +280,7 @@ function flight(x,z,ux,uz,n,base,rise){
  for(let j of [-1,1]){
   let x1=x+j*ox,z1=z+j*oz,x2=x1+dx*n,z2=z1+dz*n;
   for(let k of [-.23,.53,1.02])bar([x1,base+k,z1],[x2,base+n*rise+k,z2],k<0?.24:.088,k<0?ebony:plank,true);
-  game.block((x1+x2)/2,(z1+z2)/2,ux?n*.4:.13,uz?n*.4:.13);
+  for(let m=0;m<n;m++)game.block(x1+dx*(m+.5),z1+dz*(m+.5),ux?.402:.13,uz?.402:.13,0,h-.12,base+(m+1)*rise+1.064,'rail');
  }
 }
 const step=.194,landing=h+44*step,summit=landing+22*step;
@@ -312,6 +310,7 @@ for(let i of [-1,1]){
  bar([-126,h+.3,-37.8],[-126+1.24*i,h+.3,-36.8],.098,'#d58944');
 }
 function flag(x,z,y,col){
+ bodyAt(x,z,.104,.104,y,y+4.212,'post');
  bar([x,y,z],[x,y+4.2,z],.056,ebony);
  for(let i=0;i<3;i++)tri([x,y+4.1-i*.51,z],[x,y+3.66-i*.51,z],[x+1.3-i*.15,y+3.73-i*.51,z+.2],i===1?linen:col);
 }
@@ -366,7 +365,7 @@ const swingX=-133,swingZ=-16;
 for(let x of [swingX-3.35,swingX+3.35]){
  for(let s of [-1,1]){
   bar([x,h,swingZ+s*1.58],[x,h+4.63,swingZ],.153,ebony);
-  game.block(x,swingZ+s*.88,.23,1.53);
+  game.block(x,swingZ+s*.88,.29,1.53,0,h-.16,h+4.71);
  }
  bar([x,h+1.73,swingZ-1.03],[x,h+1.73,swingZ+1.03],.085,plank);
 }
@@ -406,7 +405,7 @@ for(let side of [-1,1])for(let i=0;i<3;i++){
  let x=132+side*5.78,z=-35.45+i*1.44;
  box(x,2.19,z,1.54,.44,.58,'#bf8456');
  box(x,2.45,z,1.54,.12,.59,i===0?tile:i===1?'#79a8a4':'#c06c4b');
- game.block(x,z,1.54,.58);
+ game.block(x,z,1.54,.58,0,1.87,2.51,'seat');
 }
 for(let j of [-1,1])for(let k of [-1,1]){
  let x=132+j*7.1,z=-32.95+k*2.03;
@@ -415,6 +414,7 @@ for(let j of [-1,1])for(let k of [-1,1]){
 hip(132,5.37,-32.95,16.21,5.82,1.48,'#9e6940');
 for(let j of [-1,1])for(let i=0;i<2;i++){
  let x=132+j*(3.15+1.9*i),z=-32.91;
+ bodyAt(x,z,.64,.64,3.98,5.17,'pendant');
  bar([x,4.02,z],[x,5.34,z],.028,ebony);
  put(bushG,cream,[x,4.52,z],[.32,.53,.32],null,localLight);
  for(let q of [4.08,4.95])box(x,q,z,.39,.09,.39,pillar);
@@ -457,7 +457,7 @@ for(let i=0;i<11;i++){
 // Bamboo spout and a stone backdrop
 rock(125.89,2.38,-44.92,1.43,1.31,1.35);
 rock(124.51,2.51,-44.52,1.55,1.55,1.69);
-game.block(125.36,-44.54,2.9,2.02);
+game.block(125.36,-44.54,2.48,1.62,0,h,3.71);
 springSource();
 // Preserve the garden layout when the spout is retessellated.
 for(let i=0;i<30;i++)rng();
@@ -528,7 +528,7 @@ for(let j of [-1,1])for(let k=0;k<5;k++){
 for(let [x,z] of [[-157,-33],[-152,-29],[-141,-18],[-138,-11],[-117,-17],[-111,-26],[-129,-7],[-121,-24],[-154,-16],[-148,-10],[-126,-20],[119,-27],[125,-54],[137,-52],[142,-26],[128,-27]]){
  const ht=rng(6.2,10.5);
  put(pick(palms),color('#fcffff',.92),[x,h-.07,z],[ht,ht,ht],new T.Quaternion().setFromAxisAngle(Y,rng(0,TAU)),leaf);
- game.block(x,z,.24,.24,0,h,h+ht*.81);
+ 
  for(let i=0;i<6;i++)frond(x+rng(-1.4,1.4),z+rng(-1.1,1.1),h,rng(.65,1.63),i===0)
 }
 

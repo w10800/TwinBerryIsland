@@ -232,7 +232,7 @@ const archipelagoPlants=(()=>{
    const fruit=(i,n)=>[x+.013*cos(i*TAU/5)*sin(n*PI/3),h-.015-.033*n/3,z+.013*sin(i*TAU/5)*sin(n*PI/3),.23,.157];
    for(let i=0;i<5;i++)for(let n=0;n<3;n++)strip(fruit(i+1,n),fruit(i,n),fruit(i,n+1),fruit(i+1,n+1),color(j%2?'#a99c3a':'#87903e'))
   }
-  return finish()
+  const g=finish();g.userData.trunk={lean,h,sw};return g
  }
  for(let i=0;i<5;i++){
   let original=seed;palms.push(palmGeo());let next=seed;

@@ -1,8 +1,8 @@
-# 双莓岛 · 第六版 · 岩岸与岛民 · v6.0.0
+# 双莓岛 · 第七版 · 飞行翼与晚霞 · v7.0.0
 
-改进岩岸、人物服装与表情、植被、织物和室内间接光。支持镜头倍率与景深设置。
+主宅、水院与戏水会客厅增高。加入跳跃、地图传送、飞行翼、电动滑板车、冲浪板与三种晚霞。
 
-[下载这个版本](https://github.com/w10800/TwinBerryIsland/releases/tag/v6.0.0)　·　[版本记录](CHANGELOG.md)
+[下载这个版本](https://github.com/w10800/TwinBerryIsland/releases/tag/v7.0.0)　·　[版本记录](CHANGELOG.md)
 
 解压后，用浏览器打开 `双莓岛_一起度假.html`。两人同游可在一台 Mac 上运行 `开双人房.command`，另一位从同一 Wi-Fi 下加入。
 

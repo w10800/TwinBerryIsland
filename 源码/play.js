@@ -1,51 +1,16 @@
 const keys=new Set(),stick={x:0,y:0},touchMode=matchMedia('(pointer:coarse)').matches;
-let stickId=null,mouseId=null,oldX=0,oldY=0,hintTime=0,requestJump=false,highSpeed=false;
-function clearKeys(){keys.clear();stick.x=stick.y=0;stickId=null;mouseId=null;requestJump=false;$('knob').style.transform=''}
+let stickId=null,mouseId=null,oldX=0,oldY=0,hintTime=0,highSpeed=false;
+function clearKeys(){keys.clear();stick.x=stick.y=0;stickId=null;mouseId=null;jumpQueue=0;$('knob').style.transform=''}
 function introDone(){if(!state.started){state.started=true;hintTime=performance.now()+5000}unlock()}
 function interact(){
  introDone();
  if(dialogueNPC){closeTalk();return}
  if(state.modal||state.ride)return;
+ if(state.travel==='wing'){toggleWing();return}
+ if(state.travel)dismount(false);
  if(state.boat){standDown();return}
+ if(state.airborne)return;
  if(state.nearest)state.nearest.fn();else toast('靠近岛民或设施时，会出现互动提示。',1.6)
-}
-function seek(dt){
- if(state.ride||state.modal||dialogueNPC)return;
- const rot=(+keys.has('ArrowRight')-keys.has('ArrowLeft'))*dt*1.95,look=(+keys.has('ArrowUp')-keys.has('ArrowDown'))*dt*1.32;
- P.yaw+=rot;P.pitch=clamp(P.pitch+look,-1.41,1.41);
- const f=+keys.has('KeyW')-keys.has('KeyS')-stick.y,side=+keys.has('KeyD')-keys.has('KeyA')+stick.x,weight=max(1,hypot(f,side));
- highSpeed=keys.has('ShiftLeft')||keys.has('ShiftRight')||hypot(stick.x,stick.y)>.91;
- const run=state.boat?(highSpeed?9:6.8):state.swim?(highSpeed?6.2:3.55):highSpeed?8.75:4.65;
- const limit=run/weight,bearing=P.yaw;
- const dx=(sin(bearing)*f+cos(bearing)*side)*limit,dz=(-cos(bearing)*f+sin(bearing)*side)*limit;
- let smooth=1-Math.exp(-(state.boat?3.4:14)*dt);
- velX+=(dx-velX)*smooth;velZ+=(dz-velZ)*smooth;
- const oldX=P.x,oldZ=P.z;
- const slices=max(1,Math.ceil(hypot(velX,velZ)*dt/.105));
- function move(x,z){
-  if(state.boat){
-   if(!boatCanGo(x,z))return false;
-   myBoat.x=P.x=x;myBoat.z=P.z=z;P.y=-.65;return true
-  }
-  let y=surfaceAt(x,z);
-  if(!Number.isFinite(y)||blocked(x,z,y))return false;
-  if(y-P.y>1.13&&P.y>-.2&&!(y<=2.24&&P.y<1.15))return false;
-  P.x=x;P.z=z;P.y=y;return true
- }
- for(let i=0;i<slices;i++){
-  let x=P.x+velX*dt/slices,z=P.z+velZ*dt/slices;
-  if(!move(x,z)){if(abs(velX)>.0001)move(x,P.z);if(abs(velZ)>.0001)move(P.x,z)}
- }
- if(state.boat){myBoat.yaw+=shortAngle(P.yaw-myBoat.yaw)*(1-Math.exp(-6*dt));if(hypot(P.x-20,P.z-31)>10)stamp('paddle')}
- state.swim=P.y<-.12&&!game.inside()&&!state.boat;
- if(requestJump&&!game.inside()&&!state.boat&&!state.swim&&jump<=.005){fall=4.6;tone(216,.15,.036)}
- requestJump=false;jump=max(0,jump+fall*dt);fall=jump>0?fall-13.8*dt:0;
- state.speed=hypot(P.x-oldX,P.z-oldZ)/max(.001,dt);
- const t0=walkTime;walkTime+=state.speed*dt*1.91;
- if(!state.swim&&jump===0&&!state.boat&&Math.floor(t0/PI)!==Math.floor(walkTime/PI))tone(76,.105,.068);
- viewY+=(P.y-viewY)*(1-Math.exp(-dt*(P.y-viewY>1?18:13)));
- if(!game.inside())viewY=max(-1.19,viewY);
- tilt+=(clamp(state.speed/4.3,0,1)-tilt)*smooth;
 }
 function keyDown(e){
  let k=e.code;
@@ -54,13 +19,20 @@ function keyDown(e){
  if(k==='KeyM'&&!e.repeat&&!state.full){e.preventDefault();showMap();return}
  if(state.modal)return;
  if(k==='Tab'){e.preventDefault();if(!e.repeat)showPass();return}
- if(!/^(Key[WASDETINGH]|Arrow|Shift|Space|Slash)/.test(k))return;
+ if(!/^(Key[WASDETINGHFRQXCJB]|Arrow|Shift|Space|Slash)/.test(k))return;
  e.preventDefault();if(e.repeat)return;
  introDone();keys.add(k);
  switch(k){
   case 'KeyE':interact();break;
-  case 'Space':requestJump=true;break;
+  case 'KeyF':toggleWing();break;
+  case 'KeyR':toggleTravel();break;
+  case 'KeyC':switchView();break;
+  case 'Space': case 'KeyJ':
+   if(state.boat)standDown();
+   else if(state.travel!=='wing'&&!dialogueNPC&&!state.ride){if(state.travel)dismount(false);jumpQueue=.175}
+   break;
   case 'KeyN':setDusk(!state.dark,true);break;
+  case 'KeyB':switchSky(state.dark?state.sky%3+1:1);break;
   case 'KeyT':showChat();break;
   case 'KeyI':showRoom();break;
   case 'KeyG':broadcast('在这里！');break;
@@ -86,7 +58,7 @@ canv.onpointerdown=e=>{
  }
 };
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canv)spin(e.movementX,e.movementY)});
-document.addEventListener('pointerlockchange',()=>{clearKeys();if(document.pointerLockElement===canv)$('guide').innerHTML='<kbd>Esc</kbd> 释放鼠标　<kbd>M</kbd> 地图　<kbd>E</kbd> 互动　<kbd>I</kbd> 邀请同伴'});
+document.addEventListener('pointerlockchange',()=>{clearKeys();if(document.pointerLockElement===canv)$('guide').innerHTML='<kbd>Esc</kbd> 释放鼠标　<kbd>M</kbd> 传送　<kbd>C</kbd> 视角　<kbd>N</kbd> 日落'});
 document.addEventListener('pointerlockerror',()=>{state.noLock=true;toast('按住画面拖动环顾，也可用方向键。',2.3)});
 canv.onpointermove=e=>{
  if(mouseId!==e.pointerId||document.pointerLockElement)return;
@@ -101,20 +73,68 @@ pad.onpointermove=e=>{
  const x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,r=max(38,hypot(x,y));stick.x=x/r;stick.y=y/r;$('knob').style.transform='translate('+stick.x*33+'px,'+stick.y*33+'px)'
 };
 pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(stickId===e.pointerId){stickId=null;stick.x=stick.y=0;$('knob').style.transform=''}};
-$('jump').onpointerdown=e=>{introDone();requestJump=true};
+$('wings').onclick=toggleWing;$('vehicle').onclick=toggleTravel;$('perspective').onclick=switchView;
+function holdControl(button,key){
+ let active=null;
+ button.onpointerdown=e=>{
+  if(active!==null||state.modal||dialogueNPC||state.ride)return;
+  e.preventDefault();introDone();active=e.pointerId;button.setPointerCapture(active);
+  if(state.travel==='wing'){keys.add(key);return}
+  if(state.boat){standDown();return}
+  if(state.travel)dismount(false);
+  jumpQueue=.175
+ };
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+  if(active===e.pointerId){keys.delete(key);active=null}
+ };
+ button.onclick=e=>{if(e.detail===0&&active===null&&state.travel!=='wing'&&!state.boat)jumpQueue=.175}
+}
+holdControl($('jump'),'Space');holdControl($('descend'),'KeyQ');
+let priorMotion='';
+function mobilityHUD(){
+ const mode=state.travel,wing=mode==='wing',board=mode==='foil'||state.swim;
+ const signature=[mode,state.autoLand,board,state.boat,preferThird(),!!state.ride].join('/');
+ if(priorMotion!==signature){
+  priorMotion=signature;
+  const button=(id,label,key,icon)=>{
+   const b=$(id);b.querySelector('span').textContent=label;b.querySelector('kbd').textContent=key;
+   b.querySelector('use').setAttribute('href','#'+icon);b.title=label+' · '+key;
+   b.setAttribute('aria-label',label)
+  };
+  button('wings',state.autoLand?'取消':wing?'降落':'飞行翼','F','wingIcon');
+  button('vehicle',mode?'收起':board?'冲浪板':'滑板车','R',board?'surfer':'sko');
+  button('jump',wing?'上升':'跳跃','空格','upIcon');
+  $('mobility').hidden=!!state.ride;
+  $('wings').classList.toggle('chosen',wing);
+  $('vehicle').classList.toggle('chosen',!!mode);
+  $('vehicle').hidden=wing||state.boat;
+  $('jump').hidden=state.boat;
+  $('descend').hidden=!wing;
+  $('perspective').classList.toggle('on',preferThird());
+  $('perspective').setAttribute('aria-pressed',String(preferThird()));
+  $('speed').hidden=!(mode||state.boat);
+  $('crosshair').hidden=preferThird()||!!state.ride;
+ }
+ if(mode||state.boat){
+  const flag=wing?(state.autoLand?'降落中':state.climbing?'起飞中':flight.avoiding?'自动避障':'飞行翼'):(state.boat?'皮艇':transportNames[mode]);
+  const now=flag+'　'+(wing?'高度 '+max(0,Math.round(P.y))+' m　':'')+Math.round(state.speed)+' m/s';
+  if($('speed').textContent!==now)$('speed').textContent=now
+ }
+}
 $('action').onclick=interact;
 function discover(){
  let underground=game.inside();state.nearest=null;let score=Infinity;
- if(!state.ride&&!state.boat&&!dialogueNPC){
+ if(!state.ride&&!state.boat&&!dialogueNPC&&!state.airborne&&state.travel!=='wing'){
   for(let a of acts){
    let d=hypot(a.x-P.x,a.z-P.z,a.y-P.y);
    if(d<=a.range&&d<score){score=d;state.nearest=a}
   }
  }
- if(!state.ride&&!state.boat&&!underground){
+ if(!state.ride&&!state.boat&&!underground&&state.travel!=='wing'&&!state.airborne){
+  if(state.nav==='pin'&&customSpot&&rangeOf(customSpot)<2.5){state.nav='';toast('到达自选落点',1.8)}
   for(let p of spots){
    if(['lounge','suite','zip','paddle'].includes(p.id))continue;
-   if(rangeOf(p)<p.r){
+   if(rangeOf(p)<p.r&&(!p.level||abs(p.level-P.y)<1.16)&&(!['A','D','F'].includes(p.id)||P.y<3.6)){
     if(village.includes(p.id)&&!state.seen.has(p.id))stamp(p.id);
     if(state.nav===p.id){toast('到达'+p.name+' · '+p.desc,4);state.nav=''}
    }
@@ -131,15 +151,16 @@ function updateHUD(tm){
  if(state.modal==='map'&&$('atlas')&&tm-miniTime>300)plotMap($('atlas'),true);
  if(tm>state.noticeUntil)$('toast').classList.remove('up');
  if(!state.hud)return;
+ mobilityHUD();
  if(tm-miniTime>95){
   miniTime=tm;plotMap($('mini'),false);
-  if(hintTime&&tm>=hintTime){$('guide').hidden=$('touchguide').hidden=true}
-  const nr=spots.filter(p=>!['suite','lounge'].includes(p.id)).map(p=>[rangeOf(p),p]).sort((a,b)=>a[0]-b[0])[0];
-  const area=game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
+  if((state.boat||state.travel)||(hintTime&&tm>=hintTime)){$('guide').hidden=$('touchguide').hidden=true}
+  const nr=spots.filter(p=>!['suite','lounge'].includes(p.id)&&(!p.level||abs(P.y-p.level)<1.29)).map(p=>[rangeOf(p),p]).sort((a,b)=>a[0]-b[0])[0];
+  const area=state.travel==='wing'?'岛屿上空':game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
    (nr[0]<max(9,nr[1].r)?nr[1].name:abs(P.x)<53&&P.z>-32&&P.z<83?'月牙湾':coast(P.x,P.z)>5?'外潟湖':P.x<0?'草莓岬':'蓝莓岸');
   if($('region').textContent!==area)$('region').textContent=area;
   let angle=((Math.round(P.yaw/rad)%360)+360)%360;
-  $('compass').textContent=compassNames[Math.round(angle/45)%8]+'　'+angle+'°　'+(state.boat?'划艇':state.swim?'游泳':state.dark?'落日':'晴昼')
+  $('compass').textContent=compassNames[Math.round(angle/45)%8]+'　'+angle+'°　'+(state.boat?'划艇':state.swim?'游泳':skyNames[state.dark?state.sky:0])
  }
  const goal=navTarget(),el=$('navPoint');el.hidden=!goal;
  if(goal){
@@ -160,12 +181,18 @@ let torch=new T.PointLight(0xffd69a,0,14,1.6);scene.add(torch);
 function lighting(t,dt){
  const inside=game.inside(),night=state.night+=(+state.dark-state.night)*min(1,dt*2.1);
  nightMix.value=night;waveTime.value=t;
- sun.color.setRGB(1,.872-.517*night,.692-.56*night);
- sun.intensity=4.79-night*1.6;hemi.intensity=1.36-night*.57;
- hemi.color.setRGB(.784-.39*night,.901-.44*night,1.-.18*night);
- hemi.groundColor.setRGB(.741-.35*night,.628-.37*night,.484-.18*night);
+ const hue=duskMix.value,blend=night<.046?1:1.-Math.exp(-3.84*dt);
+ hue.x+=((state.sky===1?1:0)-hue.x)*blend;
+ hue.y+=((state.sky===2?1:0)-hue.y)*blend;
+ hue.z+=((state.sky===3?1:0)-hue.z)*blend;
+ const rose=night*hue.x,indigo=night*hue.y;
+ sun.color.setRGB(1,.872-.517*night-.063*rose-.116*indigo,.692-.56*night+.113*rose+.147*indigo);
+ sun.intensity=4.79-night*1.6-.27*rose-.68*indigo;hemi.intensity=1.36-night*.57+.088*rose+.017*indigo;
+ hemi.color.setRGB(.784-.39*night+.171*rose+.127*indigo,.901-.44*night-.037*rose-.102*indigo,1.-.18*night+.123*rose+.217*indigo);
+ hemi.groundColor.setRGB(.741-.35*night+.099*rose,.628-.37*night+.009*rose-.062*indigo,.484-.18*night+.094*rose+.185*indigo);
  lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*.28;torch.position.set(P.x,P.y+2.5,P.z);
- scene.fog.color.setRGB(.69-night*.19,.865-night*.50,.914-night*.595);scene.fog.density=game.inside()?.0007:cam.position.y>45?.00104:.00328;
+ scene.fog.color.setRGB(.69-night*.19+.19*rose-.023*indigo,.865-night*.50-.032*rose-.148*indigo,.914-night*.595+.179*rose+.189*indigo);
+ scene.fog.density=inside?.0007:.00328-.00224*clamp((cam.position.y-16)/31,0,1);
  if(sound.ctx&&sound.enabled){
  let wave=.5+.2*sin(t*.84)+.2*sin(t*1.2),boost=clamp((30-hypot(P.x+143,P.z+34))/27,0,1),co=coast(P.x,P.z);
  sound.filter.frequency.value=inside?180:760+920*wave+boost*1510;
@@ -191,8 +218,7 @@ function run(tm){
   ticks.forEach(f=>f(state.time,dt))
  }
  let t=state.time;
- let bob=state.ride?0:state.boat?.055*sin(3.6*t):state.swim?.067*sin(2.33*t):sin(2*walkTime)*.029*tilt;
- cam.position.set(P.x,viewY+1.63+jump+bob,P.z);glassLens.view(cam.position,P.yaw,P.pitch,dt);cam.updateMatrixWorld();
+ moveView(t,dt);
  actorsUpdate(t,dt);lighting(t,dt);discover();updateHUD(tm);
  if(!state.modal||state.modal==='camera'||ren.info.render.frame===0)optics.frame();
  if(elapsed>0&&elapsed<.65&&!state.modal){
