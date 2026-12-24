@@ -1,0 +1,34 @@
+第六版源码说明
+
+【直接重建】
+在源码目录运行 python3 build.py 即可把当前版本写回上一层的「双莓岛_一起度假.html」。脚本只用 Python 标准库。
+处理过的模型、贴图与静态光照都已随源码提供。正常游玩和重建网页无需安装建模软件或联网下载素材。
+
+【改动位置】
+scene.js、optics.js、contact.js 管理渲染、天空、两种水位的反射、人物投影和屏幕空间环境遮蔽。
+bounce.js、irradiance.js 与 lightfield.js 提供天光可见度、日光反射和局部灯光分布。
+villas.js、textile.js、joinery.js、canopy.js 管理建筑、软装、木作、地板和苇草屋面。
+actors.js、wardrobe.js、life.js 管理人物造型、关节、服装和对话。people.js 为已经裁切和打包的角色数据。
+botany.js、nursery.js、understory.js、geology.js、gardens.js、spring.js 管理椰林、庭院植物、岩岸与泉瀑。
+suite.js、bay.js、kayak.js 管理海底套房、海上设施和皮艇。density.js、mobile.js 管理距离切换与部分设备上的数据精度。
+engine.js、play.js、camera.js、atlas.js、network.js 分别处理空间碰撞、移动、镜头、地图与联机。
+textures.js、finishes.js、flowers.js、boulders.js、people.js 是打包后的数据文件。素材列表见上级目录的「材质来源.txt」。
+
+【可选的间接光重算】
+如果调整了主要房屋、固定家具、崖壁或灯位，可使用「光照工具」刷新静态场景的间接光。仅改文字、角色衣物或镜头参数时，直接重建网页即可。
+工具会把场景投到局部体素网格，逐点估算天空遮挡、日光的一次反射和灯具的可见度，再将 24 个高度层写成贴图。人物、摇动的树冠、海水与屏幕图像都不固化在贴图里。直接日光、人物影子、倒影与视角相关的接触阴影在游戏中计算。
+
+开发环境使用 Node.js、Playwright 1.62.1、Sharp 0.35.5、Chrome 和 C++17 编译器。以下命令从「源码/光照工具」目录执行。Mac 默认使用 /Applications 下的 Google Chrome，其他位置可通过 CHROME_BIN 指定。已安装相应模块时可跳过第一行。
+
+npm install --no-save playwright@1.62.1 sharp@0.35.5
+node export.cjs
+clang++ -std=c++17 -O3 -ffast-math -mcpu=native irradiance.cpp -o work/irradiance
+(cd work && ./irradiance)
+node packLight.cjs
+
+结果保存在 work/lightfield.js。检查后可以用它替换上层缓存，再打包网页。
+
+cp work/lightfield.js ../lightfield.js
+python3 ../build.py
+
+work 目录是中间结果。发布游戏时不需要携带 work 和 node_modules。若改变采样密度或图集宽度，也请同步检查 bounce.js 里的坐标换算。

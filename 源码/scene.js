@@ -2,7 +2,11 @@ const T=THREE,V=T.Vector3,$=id=>document.getElementById(id),{PI,sin,cos,min,max,
 let seed=4231;
 function rng(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
 const pick=l=>l[Math.floor(rng(0,l.length))],color=(s,f=1)=>new T.Color(s).multiplyScalar(f);
-const recorded={walls:[],floors:[],pools:[],lamps:[]};let capturing=true;
+const recorded={walls:[],floors:[],pools:[],lamps:[],accents:[]};let capturing=true;
+function pointLamp(x,y,z,range,power){
+ const p=new V(x,y,z).applyMatrix4(frame);
+ recorded.accents.push([p.x,p.y,p.z,range,power])
+}
 function getPose(x,z,ang=0){
  const v=new V(x,0,z).applyMatrix4(frame);
  return [v.x,v.z,ang+Math.atan2(frame.elements[8],frame.elements[10])/rad]
@@ -15,16 +19,17 @@ function stepAt(x,z,w,d,y){
  if(!capturing)return;let [xx,zz,a]=getPose(x,z);
  recorded.floors.push([xx,zz,w,d,a,y+frame.elements[13]])
 }
+const detailCallbacks=[];
 const waveTime={value:0},nightMix={value:0};
 const canv=document.querySelector('canvas'),ren=new T.WebGLRenderer({canvas:canv,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false}),scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.085,5000);
 ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;
 scene.background=color('#abdaeb');scene.fog=new T.FogExp2(0xd7eee9,.0008);
 const hemi=new T.HemisphereLight(0xfffbf3,0xbaced1,1.88),sun=new T.DirectionalLight(0xfff1d5,2.46);
-sun.position.set(-218,303,187);sun.castShadow=true;sun.shadow.mapSize.set(Math.min(ren.capabilities.maxTextureSize,3072),Math.min(ren.capabilities.maxTextureSize,3072));Object.assign(sun.shadow.camera,{left:-227,right:227,bottom:-218,top:218,near:120,far:720});sun.shadow.normalBias=.061;sun.shadow.bias=-.00012;sun.shadow.camera.updateProjectionMatrix();
+sun.position.set(-218,303,187);sun.castShadow=true;sun.shadow.mapSize.set(Math.min(ren.capabilities.maxTextureSize,matchMedia('(pointer:coarse)').matches?2048:4096),Math.min(ren.capabilities.maxTextureSize,matchMedia('(pointer:coarse)').matches?2048:4096));Object.assign(sun.shadow.camera,{left:-227,right:227,bottom:-218,top:218,near:120,far:720});sun.shadow.normalBias=.061;sun.shadow.bias=-.00012;sun.shadow.camera.updateProjectionMatrix();
 scene.add(hemi,sun,sun.target);
 const sky=new T.Mesh(new T.SphereGeometry(3700,32,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 w;void main(){float v=max(normalize(w).y,0.);gl_FragColor=vec4(mix(vec3(.91,.97,.98),vec3(.29,.68,.86),pow(smoothstep(0.,.58,v),.64)),1.);}'}));scene.add(sky);
-const wood=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),glass=new T.MeshPhongMaterial({vertexColors:true,shininess:50,specular:0xa7dad2,side:T.DoubleSide}),leaf=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),pathGroup=new T.Group();scene.add(pathGroup);
-const instWood=new T.MeshLambertMaterial({side:T.DoubleSide});glass.vertexColors=false;
+const wood=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,shininess:30,specular:0x29221b}),glass=new T.MeshPhongMaterial({vertexColors:true,shininess:50,specular:0xa7dad2,side:T.DoubleSide}),leaf=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),pathGroup=new T.Group();scene.add(pathGroup);
+const instWood=new T.MeshPhongMaterial({side:T.DoubleSide,shininess:32,specular:0x28221c});glass.vertexColors=false;
 const world=new T.Group();scene.add(world);
 const boxG=new T.BoxGeometry(),roundG=new T.CylinderGeometry(1,1,1,10),bushG=new T.IcosahedronGeometry(1,1),stoneG=new T.IcosahedronGeometry(1,0);
 let group=world,frame=new T.Matrix4(),store=new Map(),faces=[],inks=[],Y=new V(0,1,0);
@@ -38,7 +43,7 @@ function flush(){
   let geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(faces,3));geom.setAttribute('color',new T.Float32BufferAttribute(inks,3));geom.computeVertexNormals();let mesh=new T.Mesh(geom,wood);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);faces=[];inks=[]
  }
  for(let [g,a] of store){for(let [m,b] of a){
- let inst=new T.InstancedMesh(g,m,b.length);b.forEach(([mm,c],i)=>{inst.setMatrixAt(i,mm);inst.setColorAt(i,c)});inst.castShadow=inst.receiveShadow=true;group.add(inst)
+ let inst=new T.InstancedMesh(g,m,b.length);b.forEach(([mm,c],i)=>{inst.setMatrixAt(i,mm);inst.setColorAt(i,c)});inst.castShadow=!m.transparent&&m!==matPool;inst.receiveShadow=true;group.add(inst)
  }}store.clear()
 }
 function box(x,y,z,w,h,d,c,a=0,m=wood){
@@ -114,8 +119,11 @@ const lut=new T.DataTexture(noiseBytes,N,N);lut.wrapS=lut.wrapT=T.RepeatWrapping
 // The same sky function supplies the sky dome, the water reflection and the glazing.
 const liteDevice=matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency||8)<=4;
 let fxPreference='auto';
-try{fxPreference=localStorage.getItem('isles.graphics.v5')||'auto'}catch(_){}
+try{fxPreference=localStorage.getItem('isles.graphics.v6')||'auto'}catch(_){}
 const fx={quality:{value:liteDevice?.62:1},dir:{value:new V(-.57,.79,.3).normalize()},bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0},disturb:{value:new T.Vector4(0,0,0,0)},foot:{value:new V(0,0,0)}};
+// Pool and ocean have different reflecting planes and may both be in view.
+const offshore={bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0}};
+const mirrorExcluded=[];
 // Panoramas are already band-limited at capture resolution. No anisotropic sampling
 // across +/-pi, so the longitude wrap does not produce a dark vertical seam.
 for(let m of [islandTextures.skyDay,islandTextures.skyGlow]){
@@ -155,11 +163,11 @@ vec3 skyPaint(vec3 w,float detail) {
    float horizon=exp(-13.*h);
    float air=pow(1.-h,2.);
    vec3 radiance=mix(vec3(.24,.47,.80),vec3(.80,.90,.98),air);
-   vec3 blue=pow(max(.001*vec3(1.),d),vec3(.49));
-   blue.r=max(.03,blue.r*1.50-.384);
-   blue.g=max(.1,blue.g*1.24-.130);
-   blue.b=min(1.,blue.b*1.11+.056);
-   col+=mix(mix(blue,radiance,.095+.15*horizon),vec3(.91,.93,.925),.24*horizon)*(1.-sunDown);
+   vec3 blue=pow(max(.001*vec3(1.),d),vec3(.47));
+   blue.r=max(.03,blue.r*1.51-.402);
+   blue.g=max(.1,blue.g*1.30-.176);
+   blue.b=min(1.,blue.b*1.10+.04);
+   col+=mix(mix(blue,radiance,.088+.17*horizon),vec3(1.,.963,.90),.35*horizon)*(1.-sunDown);
  }
  if(sunDown>.001){
    vec3 p=pow(max(vec3(.001),texture2D(amberMap,uvEven).rgb),vec3(.49));
@@ -168,8 +176,8 @@ vec3 skyPaint(vec3 w,float detail) {
    cloud+=vec3(.115,.021,.024)*along*(.4+h);
    col+=sunDown*mix(cloud,twilight,.29);
  }
- float halo=.058*pow(ca,13.)+.097*pow(ca,145.)+.165*pow(ca,540.);
- float sunCore=smoothstep(.999925,.999973,ca);
+ float halo=.089*pow(ca,9.)+.14*pow(ca,82.)+.265*pow(ca,560.);
+ float sunCore=smoothstep(.999957,.999982,ca);
  col+=mix(vec3(.96,.97,1.),vec3(1.,.67,.285),sundown)*halo+vec3(1.,.92,.68)*sunCore;
  return min(col,vec3(1.));
 }
@@ -211,7 +219,7 @@ vec3 reflectionAt(vec3 pos,vec3 ray,vec2 n,vec3 skyTone,float height){
  vec4 p=mirrorProjection*vec4(pos,1.);
  vec2 uv=p.xy/max(p.w,1e-6)*.5+.5;
  float ed=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
- vec2 ab=clamp(uv+vec2(.122,.255)*n.yx*(1.-ray.y*.60)*mix(1.,.42,smoothstep(14.,72.,length(cameraPosition-pos))),.001,.999);
+ vec2 ab=clamp(uv+vec2(.075,.138)*n.yx*(1.-ray.y*.60)*mix(1.,.42,smoothstep(14.,72.,length(cameraPosition-pos))),.001,.999);
  vec3 sampleCol=texture2D(mirrorLookup,ab).rgb;
  return mix(skyTone,sampleCol,smoothstep(.0,.048,ed)*mirrorWeight);
 }
@@ -249,7 +257,8 @@ function finish(mat,body,k){
  mat.onBeforeCompile=sh=>{
   commonSky(sh);
   for(let [key,material] of Object.entries({sandD:'sand',sandN:'sandN',lawnD:'grass',lawnN:'grassN',shoalD:'sandfall',shoalN:'sandfallN'}))sh.uniforms[key]={value:islandTextures[material]};
-  Object.assign(sh.uniforms,{moment:waveTime,turbulence:{value:lut},coastmap:{value:beachTex},seaTiles:{value:seaTiles},mirrorLookup:fx.reflection,mirrorProjection:fx.matrix,mirrorWeight:fx.bounce,waterline:fx.waterline,wake:fx.disturb});
+  const view=k==='lagoon'?offshore:fx;
+  Object.assign(sh.uniforms,{moment:waveTime,turbulence:{value:lut},coastmap:{value:beachTex},seaTiles:{value:seaTiles},mirrorLookup:view.reflection,mirrorProjection:view.matrix,mirrorWeight:view.bounce,waterline:view.waterline,wake:fx.disturb});
   sh.vertexShader='varying vec3 wPos;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',`
    #include <worldpos_vertex>
    vec4 pIsland=vec4(transformed,1.);
@@ -258,7 +267,20 @@ function finish(mat,body,k){
    #endif
    wPos=(modelMatrix*pIsland).xyz;
   `);
+  if(poolMode){
+   const declarations='varying vec3 bathAxes;varying vec4 bathEdge;\n';
+   sh.vertexShader=declarations+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    vec2 bounds=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
+    bathAxes=normalize(instanceMatrix[0].xyz);
+    bathEdge=vec4(position.xz*bounds,.5*bounds);`);
+   sh.fragmentShader=declarations+sh.fragmentShader;
+  }
   if(k==='lagoon'){
+   sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
+   float distanceSea=smoothstep(92.,1160.,distW);
+   vec3 mistSea=mix(vec3(.431,.629,.731),vec3(.629,.399,.36),sundown);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,mistSea,distanceSea*.61);
+   `);
    sh.vertexShader='uniform float moment;uniform sampler2D coastmap;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     vec3 anchor=(modelMatrix*vec4(position,1.)).xyz;
@@ -278,8 +300,8 @@ function finish(mat,body,k){
    `);
   if(wet)sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
    float directWater=clamp(reflectedLight.directDiffuse.r/(diffuseColor.r+.001)*1.5,0.,1.);
-   float daylit=mix(.32,1.,directWater);
-   vec3 refraction=diffuseColor.rgb*(.34+.66*daylit)*mix(vec3(1.),vec3(.286,.28,.36),sundown);
+   float daylit=mix(.151,1.,directWater);
+   vec3 refraction=diffuseColor.rgb*(.18+.82*daylit)*mix(vec3(1.),vec3(.21,.206,.317),sundown);
    vec3 refl=reflectionAt(wPos,eyeRay,wn,skyHue,${poolMode?'2.174':'0.'});
    outgoingLight=mix(refraction,pow(max(refl,vec3(.001)),vec3(2.2)),glance);
    outgoingLight+=sunlight*mix(vec3(1.,.972,.85),vec3(1.,.59,.28),sundown)*daylit;
@@ -300,14 +322,14 @@ const facetWater=`
  float ripPhase=sin(radius*12.-moment*4.);
  float impulse=wake.z*(1.-smoothstep(.15,3.8,radius));
  wn+=normalize(uSea-wake.xy+vec2(.0001))*impulse*ripPhase*.10;
- float powerW=mix(.286,.142,farF);
+ float powerW=mix(.218,.117,farF);
  vec3 nrm=normalize(vec3(wn.x*powerW,1.,wn.y*powerW));
  vec3 reflRay=reflect(-eyeRay,nrm);
  float flatness=clamp(dot(eyeRay,nrm),.0,1.);
- float glance=.037+.817*pow(1.-flatness,4.68);
+ float glance=.029+.958*pow(1.-flatness,4.8);
  vec3 skyHue=skyPaint(normalize(vec3(reflRay.x,max(reflRay.y,.014),reflRay.z)),.0);
  float sunDisc=max(dot(reflRay,lightRay),.0);
- float sunlight=.38*pow(sunDisc,96.)+2.7*pow(sunDisc,1136.);
+ float sunlight=.33*pow(sunDisc,165.)+4.13*pow(sunDisc,1210.);
  float surfGlow=impulse*max(.0,ripPhase-.38)*.15;
 `;
 const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
@@ -318,7 +340,7 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
  float rough=(n.r-.5)*1.3+(n.g-.5)*.35;
  float depth=max(.0,d*(1.0+rough*.88)+.3*(g.g-.5));
  depth+=max(0.,max(abs(uSea.x),abs(uSea.y))-293.);
- vec3 c=mix(vec3(.805,.917,.849),vec3(.281,.854,.811),smoothstep(-.5,12.,depth));
+ vec3 c=mix(vec3(.827,.884,.765),vec3(.327,.786,.71),smoothstep(-.5,12.,depth));
  // The sand bed appears shifted at grazing angles by the refracted viewing ray.
  vec3 under=refract(-eyeRay,nrm,.7502);
  vec2 sandUV=uSea+under.xz*min(3.6,depth*.082)/max(.24,-under.y)+wn*.115;
@@ -328,9 +350,13 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
  float lith=smoothstep(.0,1.25,depth)*(1.-smoothstep(9.,31.,depth));
  c*=1.+clamp((dot(quartz,vec3(.26,.47,.27))-.145)*.42+(bedLight.r-.33)*.83+(trough.g-.50)*.59,-.26,.18)*lith;
  c+=lith*.053*vec3(.83,.68,.36);
- c=mix(c,vec3(.046,.718,.745),smoothstep(6.,42.,depth));
- c=mix(c,vec3(.016,.471,.588),smoothstep(28.,121.,depth));
+ c=mix(c,vec3(.034,.614,.639),smoothstep(6.,42.,depth));
+ c=mix(c,vec3(.009,.368,.457),smoothstep(28.,121.,depth));
  c=mix(c,vec3(.044,.235,.40),smoothstep(60.,212.,depth));
+ float patchiness=(texture2D(turbulence,sandUV*.016).r-.5)*.86+(texture2D(turbulence,sandUV*.042).g-.5)*.352;
+ float spot=smoothstep(.0,.22,patchiness)*smoothstep(7.,33.,depth);
+ c*=1.+.40*patchiness;
+ c=mix(c,c*vec3(.47,.55,.49),spot*(.87+.13*g.z));
  float coral=(1.-smoothstep(.29,.42,n.r+.132*(g.g-.5)+.06*wn.y))*smoothstep(17.,66.,depth);
  c=mix(c,vec3(.024,.41,.446),.73*coral);
  float caustic=causticNetwork(sandUV,wn,moment);
@@ -359,17 +385,22 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
   c*=1.-shoals*.49*smoothstep(2.,6.,d)*(1.-smoothstep(12.,33.,distW));
  }
  float shallowView=(1.-smoothstep(12.,70.,depth))*(1.-smoothstep(17.,75.,distW));
- c+=(caustic-.23)*.238*shallowView*vec3(.82,1.,1.);
+ c+=(caustic-.23)*.135*shallowView*vec3(.82,1.,1.);
  c+=vec3(.66,.87,1.)*(.185*rough+.098*(g.b-.50)+.09*wn.x+.06*wn.y);
  float breaker=d+.35*sin(moment*1.29+sin(uSea.y*.56+uSea.x*.24)*.32)+.24*sin(uSea.x*1.6+moment+wn.y);
  float foam=(1.-smoothstep(.0,.51,abs(breaker-.25)))+(.54-.36*g.g)*(1.-smoothstep(.0,.34,abs(breaker-1.54)));
  float fizz=texture2D(sandN,uSea*.69+wn*.13).x;
  foam*=clamp(.53+2.85*(fizz-.438)+.31*ripPhase,.15,1.4);
  surfGlow+=max(0.,foam*(.24+1.24*smoothstep(.32,.77,g.b+.30*wn.y)))+.42*smoothstep(.49,.64,wn.y)*shallowView;
- float glitter=pow(max(.0,wn.y*1.92+wn.x*.54),5.)*.39;
+ float glitter=pow(max(.0,wn.y*1.60+wn.x*.52),6.)*.14;
  sunlight+=min(glitter,.55)*(1.-farF)*(.05+.95*abs(dot(normalize(-eyeRay.xz+vec2(.001)),normalize(lightRay.xz))));
- glance*=mix(.21,1.,smoothstep(.0,5.,depth));
- glance=mix(glance,min(.76,glance+.10),sundown);
+ float offshoreAngle=smoothstep(29.,174.,distW);
+ float windMark=texture2D(islandNoise,vec2(uSea.x*.0117+moment*.002,uSea.y*.01)).r;
+ glance*=1.-.44*offshoreAngle*(.63+.81*windMark);
+ sunlight+=offshoreAngle*pow(max(0.,dot(reflRay,lightRay)),95.)*(.29+.78*windMark);
+ glance*=mix(.225,.984,smoothstep(.0,7.,depth));
+ glance+=.041*smoothstep(5.,17.,depth);
+ glance=clamp(mix(glance,min(.903,glance+.094),sundown),.015,.963);
  diffuseColor.rgb=pow(clamp(c,.005,1.),vec3(2.2));
 `,'lagoon');
 // Close mesh follows the eye on a half-metre grid, with a single continuous skirt.
@@ -408,7 +439,7 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  vec3 sand=mix(vec3(.487,.397,.277),vec3(.814,.718,.602),wet)*clamp(irregularity,.36,1.27);
  sand*=.98+.09*(moss.r-.47)+.125*(granule.y-.5);
  float lawnDetail=clamp(1.+2.7*(lawn.g-.165)+1.4*(lawn2.r-.15),.48,1.35);
- vec3 grassBase=mix(vec3(.044,.099,.024),vec3(.241,.325,.092),smoothstep(.31,.77,moss.r+.34*(granule.y-.5)));
+ vec3 grassBase=mix(vec3(.046,.085,.022),vec3(.195,.27,.076),smoothstep(.31,.77,moss.r+.34*(granule.y-.5)));
  vec3 turf=grassBase*lawnDetail;
  vec3 bumps=mix(texture2D(sandN,duneCoord).rgb,texture2D(lawnN,duneDetail).rgb,grass)*2.-1.;
  vec3 terrainNormal=normalize(vec3(bumps.x*grainFall*.84,1.,-bumps.y*grainFall*.84));
@@ -429,17 +460,51 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(ix);geo.computeVertexNormals();let island=new T.Mesh(geo,landMat);island.receiveShadow=true;scene.add(island)
 }
 
-const matPool=finish(new T.MeshLambertMaterial({side:T.DoubleSide}),facetWater+`
- vec2 poolUV=wPos.xz+.10*wn;
- vec2 cellUV=fract(poolUV*6.);
- vec2 fineness=fwidth(poolUV*6.);
- float line=clamp(max(fineness.x,fineness.y)*2.4,0.,1.);
- float tile=1.-smoothstep(.0,.018+line*.12,min(abs(cellUV.x-.5),abs(cellUV.y-.5)));
- float lightFringe=causticNetwork(poolUV*1.42,wn,tSea);
- vec3 tileBlue=mix(vec3(.067,.509,.605),vec3(.19,.816,.82),clamp(.43+.98*wn.x+.70*wn.y,0.,1.));
- tileBlue+=vec3(.36,.32,.28)*lightFringe-.048+tile*(1.-line)*.095;
- glance=mix(.076,.85,glance);
- diffuseColor.rgb=pow(max(tileBlue,vec3(.01)),vec3(2.16));
+// Trace the submerged floor, the tiled step shelf and all four walls in pool-local space.
+const matPool=finish(new T.MeshLambertMaterial({side:T.DoubleSide}),facetWater.replace('float radius=', 'wn*=.21;float radius=')+`
+ vec3 under=refract(-eyeRay,nrm,.75019);
+ vec2 U=bathAxes.xz,V=vec2(-U.y,U.x);
+ vec2 uv0=bathEdge.xy,side=bathEdge.zw;
+ vec2 dir=vec2(dot(U,under.xz),dot(V,under.xz));
+ vec2 reach=(side-sign(dir)*uv0)/max(abs(dir),vec2(.0001));
+ float wallDist=min(reach.x,reach.y);
+ float bottom=1.36;
+ for(int j=0;j<3;j++){
+  float testZ=.218+.298*float(j);
+  float at=uv0.x+dir.x*(testZ/-under.y)+side.x;
+  if(at<.39*(float(j)+1.))bottom=min(bottom,testZ);
+ }
+ float travel=min(bottom/-under.y,wallDist);
+ vec2 floorP=uv0+dir*travel;
+ float height=-under.y*travel;
+ bool rim=wallDist+.001<bottom/-under.y;
+ vec2 uvT=rim?vec2(reach.x<reach.y?floorP.y:floorP.x,height):floorP;
+ vec2 mosaics=uvT*9.5;
+ vec2 cell=fract(mosaics);
+ float f=max(fwidth(mosaics.x),fwidth(mosaics.y));
+ float aa=1.-smoothstep(.19,1.1,f);
+ vec2 gap=min(cell,1.-cell);
+ float grout=1.-smoothstep(.001,.021+.29*min(.16,f),min(gap.x,gap.y));
+ float fired=texture2D(islandNoise,floor(mosaics)*.031).b;
+ vec3 tile=mix(vec3(.033,.349,.336),vec3(.339,.692,.647),clamp(.22+.42*mix(.53,fired,aa)+.12*sin(uvT.y*2.7),0.,1.));
+ tile=mix(tile,vec3(.095,.214,.226),rim?.49:.0);
+ float border=rim?1.-smoothstep(.08,.165,height):0.;
+ tile=mix(tile,vec3(.027,.227,.284),border*.85);
+ tile+=.102*grout*aa;
+ vec3 flux=texture2D(turbulence,(wPos.xz+under.xz*travel)*.136).rgb;
+ float gloss=causticNetwork((wPos.xz+under.xz*travel)*1.35,wn*.44,tSea*.73);
+ float gradient=smoothstep(.0,1.,height);
+ float shoreline=min(side.x-abs(uv0.x),side.y-abs(uv0.y));
+ float topEdge=1.-smoothstep(.003,.056,shoreline);
+ vec3 poolColor=tile*(1.015+(.43*flux.g-.225)+.285*(gloss-.24));
+ poolColor=mix(poolColor,vec3(.017,.49,.499),.185+.385*gradient);
+ poolColor+=vec3(.17,.193,.157)*(1.-gradient)*(rim?.04:1.);
+ poolColor*=.81+.19*smoothstep(.005,.27,shoreline);
+ glance=.068+.903*pow(1.-flatness,3.37);
+ glance=mix(glance,.57,topEdge*.51);
+ sunlight*=.70;
+ diffuseColor.rgb=pow(max(poolColor,vec3(.006)),vec3(2.16));
+ diffuseColor.rgb+=sundown*vec3(.017,.178,.191)*(.35+.47*flux.r);
 `,'pool');
 function withFinish(m,key){
  m.customProgramCacheKey=()=>key;
@@ -508,5 +573,14 @@ function withFinish(m,key){
 withFinish(wood,'trim');withFinish(instWood,'timber');withFinish(glass,'reflections');
 // Keep a single display curve for the main and offscreen buffers. The custom
 // ocean/underwater sky shaders, canvas labels and particles are in display space.
-T.ShaderChunk.colorspace_fragment='gl_FragColor=sRGBTransferOETF(gl_FragColor);';
+// An energy-preserving highlight shoulder for bright timber, white cloth and sun glitter.
+T.ShaderChunk.colorspace_fragment=`
+vec3 linearHDR=max(vec3(0.),gl_FragColor.rgb);
+float photoMax=max(max(linearHDR.r,linearHDR.g),linearHDR.b);
+float hairline=max(.0,photoMax-.584);
+float ceiling=.584+.452*(1.-exp(-hairline*2.21));
+linearHDR*=min(1.,ceiling/max(.0001,photoMax));
+linearHDR=mix(linearHDR,vec3(max(max(linearHDR.r,linearHDR.g),linearHDR.b)),.21*smoothstep(1.05,2.05,photoMax));
+gl_FragColor=vec4(linearHDR,gl_FragColor.a);
+gl_FragColor=sRGBTransferOETF(gl_FragColor);`;
 

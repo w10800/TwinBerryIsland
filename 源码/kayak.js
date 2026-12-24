@@ -7,8 +7,8 @@ function makeCanoe(hue){
   function quad(a,b,c,d,col){triangle(a,b,c,col);triangle(c,d,a,col)}
   function ready(){
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();pos=[];rgb=[];
-    const obj=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
-    root.add(obj);return obj
+    const obj=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x343737,shininess:54}));
+    obj.receiveShadow=true;root.add(obj);return obj
   }
   function rod(a,b,r,c,n=7){
     const v=new V().fromArray(b).sub(new V().fromArray(a)).normalize(),u=new V().crossVectors(v,Math.abs(v.y)<.9?new V(0,1,0):new V(1,0,0)).normalize(),w=new V().crossVectors(u,v);
@@ -96,7 +96,7 @@ function makeCanoe(hue){
     body.rotation.z=.014*Math.cos(2.31*t)+.024*motion*Math.sin(phase);
     if(occupied){
       const f=Math.sin(phase);
-      paddle.position.set(.11*f*motion,.536+.027*Math.cos(phase*2)*motion+body.position.y,.626-.039*Math.sin(2*phase)*motion);
+      paddle.position.set(.063*f*motion,.615+.027*Math.cos(phase*2)*motion+body.position.y,.435-.033*Math.sin(2*phase)*motion);
       paddle.rotation.set(.14*motion,.044+.391*Math.cos(phase)*motion,.038+.557*f*motion,'YXZ');
     }else{
       paddle.position.set(.321,.30+body.position.y,-.04);
@@ -106,5 +106,5 @@ function makeCanoe(hue){
     foam.scale.x=1+.028*motion*Math.sin(9*t);foam.material.opacity=motion*(.43+.086*Math.sin(11*t))
   }
   pose(0,0,false);last=-1;
-  return{root,pose}
+  return{root,pose,paddle,body}
 }

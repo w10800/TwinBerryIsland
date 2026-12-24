@@ -37,9 +37,10 @@ const islandLight=(()=>{
   if(!mat||mat.userData.islandLight||mat.isShaderMaterial||!(mat.isMeshLambertMaterial||mat.isMeshPhongMaterial||mat.isMeshStandardMaterial))return;
   mat.userData.islandLight=true;
   const old=mat.onBeforeCompile,key=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>key+'∶ambient5';
+  mat.customProgramCacheKey=()=>key+'∶ambient6';
   mat.onBeforeCompile=function(sh,...args){
    old.call(this,sh,...args);
+   Object.assign(sh.uniforms,characterShadows.uniforms,globalField.uniforms);
    sh.uniforms.hotelAmbient={value:texture};sh.uniforms.hotelEvening=nightMix;
    sh.vertexShader='varying vec3 ambientSpot;\n'+sh.vertexShader.replace('#include <project_vertex>',`
    #include <project_vertex>
@@ -48,7 +49,7 @@ const islandLight=(()=>{
     spotTemp=instanceMatrix*spotTemp;
    #endif
    ambientSpot=(modelMatrix*spotTemp).xyz;`);
-   sh.fragmentShader='varying vec3 ambientSpot;uniform sampler2D hotelAmbient;uniform float hotelEvening;\n'+sh.fragmentShader.replace('#include <lights_fragment_end>',`
+   sh.fragmentShader=globalField.code+'\n'+characterShadows.shader+'\n'+'varying vec3 ambientSpot;uniform sampler2D hotelAmbient;uniform float hotelEvening;\n'+sh.fragmentShader.replace('#include <lights_fragment_end>',`
     #include <lights_fragment_end>
     vec3 shot=texture2D(hotelAmbient,vec2(.5)+ambientSpot.xz*vec2(.00217285156,.002897135)).rgb;
     float levelA=smoothstep(.6,1.76,ambientSpot.y)*(1.-smoothstep(4.25,7.4,ambientSpot.y));
@@ -56,8 +57,21 @@ const islandLight=(()=>{
     vec3 lightingA=mix(vec3(1.),vec3(.68,.67,.64),shot.g*levelA);
     lightingA*=1.-.61*shot.r*detailA;
     lightingA+=shot.b*levelA*vec3(1.51,.787,.32)*hotelEvening;
-    reflectedLight.indirectDiffuse*=lightingA;
-    reflectedLight.directDiffuse*=1.-.32*shot.r*detailA;
+    vec3 normalLit=inverseTransformDirection(normal,viewMatrix);
+    vec4 field=indirectAt(ambientSpot+normalLit*.172);
+    float lightLength=field.r;
+    float ember=field.b;
+    vec3 upperSky=vec3(.206,.191,.186)+vec3(.836,.91,.975)*lightLength;
+    vec3 fromWood=vec3(1.19,.856,.56)*field.g*(.378-hotelEvening*.274);
+    vec3 domestic=vec3(1.,.541,.204)*(.41+1.39*hotelEvening)*ember;
+    vec3 indirect=reflectedLight.indirectDiffuse*(upperSky+fromWood);
+    indirect+=diffuseColor.rgb*(domestic+vec3(.059,.035,.018)*(.4+hotelEvening)*(1.-lightLength));
+    indirect*=1.-.22*shot.r*detailA;
+    reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse*lightingA,indirect,field.a);
+
+    float personShade=avatarShade(ambientSpot,normalLit);
+    reflectedLight.directDiffuse*=(1.-.32*shot.r*detailA)*personShade;
+    reflectedLight.directSpecular*=personShade;
    `);
   };
  };

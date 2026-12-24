@@ -91,7 +91,7 @@ function showPass(){
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.go));$('seeMap').onclick=showMap;$('friend').onclick=showRoom
 }
 function help(){
- sheet('help','一起度假','<p><b>电脑</b>　点击游戏环顾，按 Esc 释放鼠标。也能按住鼠标拖动或用方向键转向。</p><p><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 快跑　<kbd>空格</kbd> 跳跃<br><kbd>E</kbd> 互动或下艇　<kbd>M</kbd> 地图　<kbd>I</kbd> 邀请<br><kbd>G</kbd> 招手　<kbd>T</kbd> 说话　<kbd>N</kbd> 日落<br><kbd>V</kbd> 画质　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>?</kbd> 指引</p><p><b>手机</b>　左手摇杆移动，推到底快跑。右手划动环顾，靠近设施时轻点互动。点相机设置画质或保存照片。</p><p>朝海下水会自动游泳。回到平台或岸边就能上岸。出生点旁的小亭可通往海底卧室。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
+ sheet('help','一起度假','<p><b>电脑</b>　点击游戏环顾，按 Esc 释放鼠标。也能按住鼠标拖动或用方向键转向。</p><p><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 快跑　<kbd>空格</kbd> 跳跃<br><kbd>E</kbd> 互动或下艇　<kbd>M</kbd> 地图　<kbd>I</kbd> 邀请<br><kbd>G</kbd> 招手　<kbd>T</kbd> 说话　<kbd>N</kbd> 日落<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>?</kbd> 指引</p><p><b>手机</b>　左手摇杆移动，推到底快跑。右手划动环顾，靠近设施时轻点互动。点相机设置画质或保存照片。</p><p>朝海下水会自动游泳。回到平台或岸边就能上岸。出生点旁的小亭可通往海底卧室。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
  $('rescue').onclick=()=>{if(state.ride){state.ride.done?.();state.ride=null}place(state.seat?1:3,-24.6,PI-.12,-.075,1.61);state.nav='';closeSheet()};$('continue').onclick=closeSheet
 }
 $('close').onclick=closeSheet;$('shade').onclick=e=>{if(e.target===$('shade'))closeSheet()};

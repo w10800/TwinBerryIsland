@@ -1,8 +1,8 @@
-第五版 · 材质与环境光来源
-游戏使用下列 Poly Haven 公开 CC0 资产。原始页面与授权说明见下方链接。
-https://polyhaven.com/license
+双莓岛 · 第六版   /   素材及制作记录
 
-游戏内贴图由素材库的颜色图、OpenGL 法线图和天空全景转码，已内嵌至 源码/textures.js。全景先经 RGBE 解码与色调映射，再用于天空、玻璃和水面采样。转换后的贴图仍可离线使用。
+【地表、建筑、植物与天空】
+Poly Haven 发布下列 CC0 资产。许可与各项来源可通过原始页面查看。
+https://polyhaven.com/license
 
 木纹　wood_table_001　https://polyhaven.com/a/wood_table_001
 木甲板　brown_planks_03　https://polyhaven.com/a/brown_planks_03
@@ -16,5 +16,31 @@ https://polyhaven.com/license
 草地细节　aerial_grass_rock　https://polyhaven.com/a/aerial_grass_rock
 日间天空　kloofendal_48d_partly_cloudy_puresky　https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 黄昏天空　kloppenheim_06_puresky　https://polyhaven.com/a/kloppenheim_06_puresky
+苇草屋面　thatch_roof_angled　https://polyhaven.com/a/thatch_roof_angled
+露台木板　weathered_brown_planks　https://polyhaven.com/a/weathered_brown_planks
+室内木地板　wood_floor_worn　https://polyhaven.com/a/wood_floor_worn
+长苔石块组　rock_moss_set_01　https://polyhaven.com/a/rock_moss_set_01
+岩壁一　rock_face_01　https://polyhaven.com/a/rock_face_01
+岩壁二　rock_face_02　https://polyhaven.com/a/rock_face_02
+苔石表层　mossy_rock　https://polyhaven.com/a/mossy_rock
+水下砾石　rock_ground_02　https://polyhaven.com/a/rock_ground_02
+蕨叶　fern_02　https://polyhaven.com/a/fern_02
+盆栽一　potted_plant_01　https://polyhaven.com/a/potted_plant_01
+盆栽二　potted_plant_02　https://polyhaven.com/a/potted_plant_02
+桌面多肉　potted_plant_04　https://polyhaven.com/a/potted_plant_04
 
-Three.js r160 许可见 源码/LICENSE.txt。角色、交互、几何和游戏内动态布景在源码目录。
+第六版将岩壁、石块和植物的 glTF 网格进行减面、量化和分级，保留原始纹理坐标。岩石的干湿、苔藓与细部由着色器混合。天空全景来自 RGBE 解码与色调映射后的两幅日暮环境图。贴图与处理后的模型保存在 源码/textures.js、finishes.js、boulders.js 和 flowers.js。
+
+【岛民和同伴】
+角色的基础人体网格、成人形态、表情形变、骨骼与权重使用 MakeHuman Community 的 MPFB 2 数据。皮肤、眼睛、睫毛、眉毛和发型使用官方 MakeHuman System Assets CC0 素材。只在游戏里保留穿衣后可见的身体区域与所需纹理。游戏脚本不依赖 MakeHuman 或 Blender。
+https://static.makehumancommunity.org/about/license.html
+https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+人体部分涵盖 base.obj、macrodetails 中的成人形态、expression/units 中的眉眼与口部表情，以及 game_engine 骨架和权重。显示用皮肤来自 young_asian_female、young_asian_male、middleage_asian_male、young_african_male。眼部选用 high-poly、brown、eyelashes03、eyebrow001、002、003、005、008 和 012，发型选用 ponytail01、bob02、braid01、short01 和 short04。
+人物的比例、造型、服装、饰品、骨骼绑定、动画与交互在本岛场景中重新组合与制作。处理后的美术数据保存在 源码/people.js，人物动作与服装见 actors.js、wardrobe.js 和 life.js。
+
+【程序与预览】
+Three.js r160 的 MIT 许可和版权记录见 源码/LICENSE.txt。离线处理多边形时使用 meshoptimizer，游戏运行时无需该工具。
+游戏的建筑、室内软装、室外设施、海岛布置、水体、动态投影、间接光数据与互动均由源码目录中的模型、材质和脚本生成。读入模型和贴图不需要联系外部服务。
+实机对照与视频来自本项目第五、六版的 WebGL 场景。对照图使用相同取景参数。短片在游戏场景内设置相机运镜，采用 1920 × 1080、30 帧每秒的 H.264 编码，不含音轨。

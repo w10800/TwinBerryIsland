@@ -1,8 +1,54 @@
+// Focal length affects the camera projection itself. Conversation framing
+// is temporary, and never changes the player's position or navigation angle.
+const glassLens=(()=>{
+ let scale=1,requested=1,focus='portrait',framing=0,target=null;
+ const subject=new V(),delta=new V();
+ let distance=0;
+ try{
+  let mode=localStorage.getItem('isles.lens.v6');
+  if(['off','portrait','center'].includes(mode))focus=mode
+ }catch(_){}
+ function ordinary(){return innerWidth<innerHeight?74:innerWidth/innerHeight>2?55:59}
+ function view(eye,yaw,pitch,dt){
+  let amount=1.-Math.exp(-dt*7.51);
+  if(dialogueNPC&&focus!=='off')target=dialogueNPC;
+  let lit=!!dialogueNPC&&focus!=='off'&&target&&target.model.root.visible;
+  scale+=(requested-scale)*amount;
+  let f=2*Math.atan(Math.tan(.5*ordinary()*rad)/scale)/rad;
+  if(target){
+   subject.copy(target.model.root.position);
+   subject.y+=target.model.eyeHeight;
+   delta.copy(subject).sub(eye);
+   distance=delta.length();
+   if(distance<.35||distance>4.3)lit=false
+  }
+  framing+=((lit?1:0)-framing)*amount;
+  if(framing>.002&&target){
+   const limit=innerWidth<innerHeight?1.356:1.022;
+   const wantedFOV=clamp(2.*Math.atan(.54*limit/max(.42,distance))/rad,15,ordinary());
+   // Position the eye line above the dialogue panel.
+   const gaze=Math.atan2(delta.y-limit*(innerWidth<innerHeight?.168:.21),hypot(delta.x,delta.z));
+   let angle=Math.atan2(delta.x,-delta.z);
+   yaw+=shortAngle(angle-yaw)*framing;
+   pitch+=(gaze-pitch)*framing;
+   f+=(wantedFOV-f)*framing;
+  }else if(!lit){target=null;framing=0}
+  if(abs(cam.fov-f)>.002){cam.fov=f;cam.updateProjectionMatrix()}
+  cam.rotation.set(pitch,-yaw,0,'YXZ');
+  const amountFocus=focus==='center'?1.:focus==='portrait'?framing:0.;
+  optics.focus(amountFocus,framing>.14?max(.44,distance-.074):0.)
+ }
+ return {view,ordinary,get mode(){return focus},get zoom(){return requested},
+   setMode(v){focus=v;try{localStorage.setItem('isles.lens.v6',v)}catch(_){}},
+   setZoom(v){requested=v;optics.invalidate()}
+ }
+})();
+
 // Local high-resolution capture and quality controls. No HUD or display art is baked into a photo.
 function changeGraphics(pref,notify=true){
  if(!['auto','light','high'].includes(pref))pref='auto';
  fxPreference=pref;
- try{localStorage.setItem('isles.graphics.v5',pref)}catch(_){}
+ try{localStorage.setItem('isles.graphics.v6',pref)}catch(_){}
  resFactor=1;measured=0;frameBudget=0;optics.invalidate();resize();optics.frame();
  if(notify)toast(({light:'流畅模式 · 降低镜面与阴影开销',high:'精细模式 · 高清倒影与接触阴影',auto:'自动模式 · 根据设备调节画质'})[pref])
 }
@@ -15,6 +61,7 @@ function photograph(){
  let setRatio=min((liteDevice?2224:3200)/max(innerWidth,innerHeight),sqrt(maxPixels/(innerWidth*innerHeight)),ren.capabilities.maxTextureSize/max(innerWidth,innerHeight));
  let label=$('region').textContent||'月牙湾';
  try{
+  glassLens.view(cam.position,P.yaw,P.pitch,2);cam.updateMatrixWorld();
   ren.setPixelRatio(setRatio);ren.setSize(innerWidth,innerHeight,false);optics.frame(true);
   let w=canv.width,h=canv.height;
   canv.toBlob(blob=>{
@@ -30,16 +77,45 @@ function photograph(){
  finally{ren.setPixelRatio(currentPixel);ren.setSize(innerWidth,innerHeight,false);optics.invalidate();optics.frame()}
 }
 function showCamera(){
- sheet('camera','画质与拍照','<div class="row" id="mode"><button data-fx="auto">自动</button><button data-fx="high">精细</button><button data-fx="light">流畅</button></div><p id="modehint"></p><p>照片只保留游戏场景与人物。按 <kbd>P</kbd> 可直接保存当前视角，<kbd>H</kbd> 隐藏或显示界面，<kbd>N</kbd> 切换晴昼与日落。</p><div class="row"><button id="viewBack">继续探索</button><button id="snap" class="principal">保存照片</button></div>');
- const select=k=>{document.querySelectorAll('[data-fx]').forEach(b=>b.classList.toggle('focus',b.dataset.fx===k));
- $('modehint').textContent=({auto:'按设备和帧率调节清晰度，保留动态水面、光影与倒影。',high:'细看近处纹理、海面倒影与叶影。适合图形性能较好的设备。',light:'减少实时反射和后期处理。若转身或划艇时卡顿，可先用此档。'})[k]};
- select(fxPreference);document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{changeGraphics(b.dataset.fx,false);select(fxPreference)});
- $('viewBack').onclick=closeSheet;$('snap').onclick=photograph;
+ sheet('camera','画质与拍照',`
+ <div id="cameraPrefs">
+  <h3>画面细节</h3>
+  <div class="row" id="mode"><button data-fx="auto">自动</button><button data-fx="high">精细</button><button data-fx="light">流畅</button></div>
+  <p id="modehint"></p>
+  <h3>镜头倍率</h3>
+  <div class="row" id="zoomMode"><button data-zoom="1">1×　漫游</button><button data-zoom="1.5">1.5×　标准</button><button data-zoom="2.5">2.5×　特写</button></div>
+  <h3>景深</h3>
+  <div class="row" id="focusMode"><button data-lens="portrait">对话特写</button><button data-lens="center">中心对焦</button><button data-lens="off">全景清晰</button></div>
+  <p id="focusHint"></p>
+  <p class="note"><kbd>Z</kbd> 切换倍率　<kbd>P</kbd> 保存无界面照片　<kbd>H</kbd> 隐藏界面</p>
+  <div class="row"><button id="viewBack">继续探索</button><button id="snap" class="principal">保存照片</button></div>
+ </div>`);
+ const mark=(k,v)=>{for(const b of document.querySelectorAll('[data-'+k+']')){
+   const on=b.dataset[k]===String(v);b.classList.toggle('focus',on);b.setAttribute('aria-pressed',String(on))
+ }};
+ const show=()=>{
+  mark('fx',fxPreference);mark('lens',glassLens.mode);mark('zoom',glassLens.zoom);
+  $('modehint').textContent=({auto:'根据帧率调整清晰度和远景细节。',high:'精细叶片、人物投影、池水和海面倒影。',light:'减少实时倒影和后期处理，保留角色、织物与建筑模型。'})[fxPreference];
+  $('focusHint').textContent=(fxPreference==='light'||!ren.capabilities.isWebGL2?'流畅模式或旧版 WebGL 下，漫游时不虚化背景。':'')+
+   ({portrait:'与岛民交谈时拉近镜头，结束后恢复原视角。',center:'随画面中心的远近调整焦点，适合拍花叶和室内摆件。',off:'保持前后景清晰，交谈时也保持当前视角。'})[glassLens.mode]
+ };
+ for(let b of document.querySelectorAll('#cameraPrefs button'))b.onclick=()=>{
+  if(b.dataset.fx)changeGraphics(b.dataset.fx,false);
+  if(b.dataset.zoom)glassLens.setZoom(Number(b.dataset.zoom));
+  if(b.dataset.lens)glassLens.setMode(b.dataset.lens);
+  show()
+ };
+ show();$('viewBack').onclick=closeSheet;$('snap').onclick=photograph
 }
 $('photo').onclick=showCamera;
 document.addEventListener('keydown',e=>{
- if(e.repeat||e.target.tagName==='INPUT'||state.modal||dialogueNPC)return;
+ if(e.repeat||e.target.tagName==='INPUT'||state.modal)return;
  if(e.code==='KeyP'){e.preventDefault();photograph()}
+ if(dialogueNPC)return;
+ if(e.code==='KeyZ'){
+  const v=glassLens.zoom===1?1.5:glassLens.zoom===1.5?2.5:1;
+  glassLens.setZoom(v);toast('镜头 '+v+'×',1.23)
+ }
  if(e.code==='KeyV'){e.preventDefault();showCamera()}
 });
 

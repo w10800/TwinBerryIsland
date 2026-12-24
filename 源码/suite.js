@@ -87,12 +87,12 @@ void main(){
  if(q.z>=0.) {
   vec3 lp=vec3(abs(q.x)-2.35,q.y-1.12,q.z-4.49);
   float inset=length(lp);
-  vec3 bounce=vec3(.17,.47,.56)*(.75+.75*edge);
+  vec3 bounce=vec3(.148,.408,.504)*(.64+.74*edge);
   float glint=refractLines(vec2(q.x*.86+q.y*.58,q.z-q.y*.27));
   rgb=(vec3(.23,.17,.12)+bounce*(.96+glint*.54)*expo)*base;
   rgb+=glint*vec3(.007,.04,.045)*expo;
   float bedside=cone(vec3(-5.+(q.x>0.?2.35:-2.35),-5.2,4.49),n,v);
-  rgb+=vec3(1.,.51,.18)*(base+.095)*bedside*2.20;
+  rgb+=vec3(1.,.522,.205)*(base+.066)*bedside*2.86;
   float e0=exp(-abs(q.y-.16)*2.);
   float aisle=exp(-abs(q.z-5.7)*.45)*exp(-abs(abs(q.x)-3.)*.86);
   rgb+=vec3(.03,.077,.072)*e0*aisle*expo;
@@ -162,7 +162,7 @@ const timberM=reefMat(loungeFrag);
 const timberC=reefMat(loungeFrag,{vertexColors:true});
 const clothM=reefMat(loungeFrag,{defines:{FABRIC:1}});
 const goldM=reefMat(loungeFrag,{defines:{BRASS:1}});
-const gball=new T.SphereGeometry(1,16,11), canG=new T.CylinderGeometry(1,1,1,24);
+const gball=new T.SphereGeometry(1,26,18), canG=new T.CylinderGeometry(1,1,1,48);
 const puck=(x,y,z,r,h,c,m=wood)=>put(canG,c,[x,y,z],[r,h,r],null,m);
 const cloudP=[];
 function aura(x,y,z,s){cloudP.push([x,y,z,s])}
@@ -170,10 +170,19 @@ function pend(x,y,z,r){
  puck(x,y+.91*r,z,r*.33,.18*r,mahogany);
  puck(x,y-.68*r,z,r*.75,.068*r,brass,goldM);
  put(gball,'#ffe0ae',[x,y,z],[r*.76,r*.77,r*.76],null,glow);
- for(let j=0;j<26;j++){
-  let a=TAU*j/26,p=(r0,y0)=>[x+r*r0*cos(a),y+y0*r,z+r*r0*sin(a)];
-  bar(p(.37,.82),p(1,.15),.010,cedar);
-  bar(p(1,.15),p(.73,-.68),.010,mahogany)
+ for(let j=0;j<31;j++){
+  const p=t=>{
+   let a=(j+.86*t)*TAU/31,b=t*1.978-.77,R=.19+.816*cos(b);
+   return [x+r*R*cos(a),y+r*(1.007*t*1.534-.707),z+r*R*sin(a)]
+  };
+  for(let i=0;i<7;i++)bar(p(i/7),p((i+1)/7),.0084,j%3===0?brass:cedar)
+ }
+ for(let d of [-.72,-.676,.812,.848]){
+  const size=r*(d>0?.457:.765);
+  for(let i=0;i<28;i++){
+   const p=t=>[x+size*cos(t*TAU/28),y+d*r,z+size*sin(t*TAU/28)];
+   bar(p(i),p(i+1),.012,d===-.72||d===.848?mahogany:brass)
+  }
  }
  aura(x,y,z,r*5.25);
 }
@@ -210,7 +219,7 @@ const block=(x,z,w,d)=>game.block(x,z,w,d,0,-9,-2.12);
 const lamp=(x,y,z,w,h,d,mat=glow)=>box(x,y,z,w,h,d,'#ffffff',0,mat);
 const orb=(x,y,z,r,c,m=wood)=>put(bushG,c,[x,y,z],[r,r,r],null,m);
 function ring(x,y,z,rx,ry,c,r=.05,arc=PI){
- for(let i=0;i<30;i++){let p=j=>[x+rx*cos(arc*j/30),y+ry*sin(arc*j/30),z];bar(p(i),p(i+1),r,c)}
+ for(let i=0;i<64;i++){let p=j=>[x+rx*cos(arc*j/64),y+ry*sin(arc*j/64),z];bar(p(i),p(i+1),r,c)}
 }
 function sign(x,y,z,words,size=3,a=0){
  let c=document.createElement('canvas');c.width=768;c.height=160;
@@ -223,6 +232,26 @@ box(X,1.49,-23.72,5.5,.32,1.46,quartz);
 game.floor(X,-23.72,5.5,1.46,0,1.65);
 hip(X,4.86,-19.98,6.5,10.5,1.41,cedar);
 box(X,4.72,-19.96,4.3,.31,8.4,mahogany);
+// The entrance is visible from the strand and the dining terrace.
+for(let k of [-1,1]){
+ const x=X+2.123*k;
+ for(let q of [1.874,4.156])box(x,q,-19.88,.107,.101,8.174,'#543321');
+ for(let q of [1.94,4.09])box(x+.023*k,q,-19.88,.095,.031,8.19,'#c89044');
+ for(let j=0;j<3;j++){
+  const z=-22.814+j*2.58;
+  if(k>0||j===1){
+    box(x,3.08,z,.174,1.51,.435,mahogany);
+    box(x+.127*k,3.125,z,.18,.709,.223,'#dcc9a8');
+    lamp(x+.198*k,3.107,z,.112,.631,.212);
+    pointLamp(x+.31*k,3.1,z,1.82,.71);
+    for(let t of [-1,1]){
+     box(x+.20*k,3.103,z+.11*t,.135,.711,.027,mahogany);
+     box(x+.18*k,3.104+.344*t,z,.228,.047,.284,mahogany)
+    }
+  }
+ }
+ for(let i=0;i<12;i++)box(x,4.389,-23.67+i*.707,1.557,.087,.091,'#94603c');
+}
 sign(X,4.23,-24.23,'月下眠   ·   海底套房',3.07,PI);
 sign(X,.16,-16.025,'月牙湾  ·  B1',2.37,PI);
 for(let k of [-1,1]){
@@ -310,8 +339,7 @@ for(let i=0;i<5;i++){
  let z=-7.41+i*1.22;
  box(-10.62,B+.24,z,1.19,.38,1.13,mahogany);
  box(-10.08,B+.78,z,.112,.52,.93,'#784432');
- pad(-5.74,.50,z,.99,.26,1.04,'#bb7c52');
- pad(-5.13,.789,z,.29,.84,1.02,'#9b4e2d');pad(-5.27,1.12,z,.22,.27,.71,'#de9e70');
+
  for(let k of [-1,1])box(-10.68,B+.64,z+k*.555,1.18,.47,.093,brass)
 }
 block(-10.55,-5,1.48,6.1);
@@ -410,22 +438,76 @@ for(let j=-16;j<=16;j++){
  let x=X+j*.108;box(x,B+.661,4.014,.061,.815,.03,j%2?cedar:mahogany)
 }
 box(X,B+1.093,3.996,3.51,.045,.044,brass);
-pad(0,.617,6.16,3.43,.32,2.22,'#fffdfa');
-pad(0,.792,6.613,3.48,.113,.84,seaGlass);
-for(let j of [-1,1])box(X,B+.854,6.613+j*.321,3.56,.011,.048,brass);
+// The soft furniture of the submerged suite is cut with the same patterns
+// as the stilt villas. Its textile shader receives the moving caustics and lamps.
+{
+ const coords=[],colour=[],idx=[],sew=[];
+ function points(x,y,z,tone,m,rx=0,ry=0,rz=0){
+  const mat=new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz,'YXZ'));mat.setPosition(x,y,z);
+  const first=coords.length/3,C=color(tone);
+  return {p(a,h,d,u,v,k=1){const q=new V(a,h,d).applyMatrix4(mat);
+    coords.push(...q.toArray());colour.push(C.r*k,C.g*k,C.b*k);sew.push(u,v,m)
+   },t(...v){for(let n of v)idx.push(first+n)}}
+ }
+ const {cushion,duvet,runner,cord}=createTextiles(points);
+ const pad=(x,y,z,w,h,d,col,angle=0,turn=0,lean=0,r=.085,kind=1)=>cushion(X+x,B+y,z,w,h,d,col,r,kind,angle,turn,lean);
+ // Ivory quilt and the double binding of the teal runner.
+ duvet(X,B+.748,6.15,3.573,2.438,.427,'#fff7eb');
+ runner(X,B+.816,6.721,3.703,.806,'#226a6c',.415);
+ for(let s of [-1,1]){
+   pad(s*.813,.926,4.532,1.49,.642,.317,'#fff5db',-.224,s*.089,.022*s,.138);
+   pad(s*.593,.949,4.796,1.137,.624,.291,'#fff8e7',-.348,-s*.046,.042*s,.155);
+   pad(s*.392,.986,4.991,.706,.526,.241,s===1?'#b4694b':'#227676',-.273,-s*.13,.069*s,.082,10);
+   pad(s*4,.473,7.62,1.056,.279,2.153,'#fcf2db');
+   pad(s*4,.871,6.747,.996,.714,.249,'#367878',-.374,.117*s);
+   pad(s*4,.804,7.072,.624,.446,.211,'#db9953',-.276,-.136*s,.163,.081,10);
+   runner(X+s*4,B+.631,8.144,1.12,.431,s<0?'#b95748':'#468181',.236);
+   // Horizontal piping on the headboard and the adjoining side panels.
+   for(let level of [.88,1.04])cord(X,B,4.236,[[0,level,0],[s*1.47,level,0],[s*1.761,level,-.013]],.012,'#bda16e');
+   for(let n=0;n<9;n++){
+    let x=s*(.089+n*.191);pad(x,.811,4.196,.212,.78,.109,'#255252',-.041,0,0,.035);
+   }
+ }
+ for(let j=0;j<5;j++){
+   const z=-7.41+j*1.22;
+   pad(-5.712,.532,z,.913,.206,1.045,'#ae593b');
+   pad(-5.144,.901,z,1.053,.857,.264,'#97432d',-.062,-1.571,.0);
+   pad(-5.304,1.147,z,.847,.311,.207,'#d39258',.12,-1.571);
+   for(let side of [-1,1])pad(-5.698,.829,z+.545*side,1.14,.101,.163,'#854632')
+ }
+ const g=new T.BufferGeometry();for(let [name,a] of [['position',coords],['color',colour],['cut',sew]])g.setAttribute(name,new T.Float32BufferAttribute(a,3));
+ g.setIndex(idx);g.computeVertexNormals();
+ const linen=reefMat('varying vec3 trim;\n'+loungeFrag.replace('vec3 base=paint;',`vec3 base=paint;
+  vec2 e=min(trim.xy,1.-trim.xy);
+  float edgeSq=min(e.x,e.y);
+  if(trim.z==15.){
+   float line=min(abs(e.y-.071),abs(e.y-.116));
+   float border=1.-smoothstep(.009,.017,line);
+   base=mix(base,vec3(.82,.534,.211),border);
+   base*=.85+.093*sin(trim.x*335.);
+  }
+  if(trim.z==10.){
+    float bead=abs(dot(abs(fract(trim.xy*6.)-.5),vec2(1.))-.43);
+    base=mix(base,vec3(.782,.531,.262),.276*(1.-smoothstep(.017,.033,bead)));
+  }
+  if(trim.z==1.||trim.z==10.)base*=.863+.194*smoothstep(.0,.096,edgeSq);`),
+  {vertexColors:true,defines:{FABRIC:1},vertexShader:'varying vec3 trim;attribute vec3 cut;\n'+reefVert.replace('void main(){','void main(){trim=cut;')});
+ const soft=new T.Mesh(g,linen);soft.name='Suite textiles';sub.add(soft)
+}
 block(X,5.73,3.52,3.21);
 for(let k of [-1,1]){
- pad(k*.86,1,4.52,1.51,.36,.86,quartz,.93);
- pad(k*.83,.88,4.83,.86,.33,.676,k>0?'#ce6b42':'#317480',.82);
  let x=X+2.35*k;
- bar([x,B+.03,4.49],[x,B+.586,4.49],.42,mahogany);
- bar([x,B+.585,4.49],[x,B+.646,4.49],.46,brass);
+ puck(x,B+.31,4.49,.422,.56,mahogany);
+ puck(x,B+.596,4.49,.465,.044,brass,goldM);
+ puck(x,B+.63,4.49,.459,.04,'#d7b481');
+ for(let i=0;i<42;i++){
+   let a=i*TAU/42,Xs=x+.426*cos(a),Zs=4.49+.426*sin(a);
+   bar([Xs,B+.107,Zs],[Xs,B+.498,Zs],.0112,i%3===0?cedar:'#925e3b');
+ }
  bar([x,B+.65,4.49],[x,B+1,4.49],.042,ink);
  pend(x,B+1.13,4.49,.313);
  block(x,4.49,.72,.72);
  pad(4*k,.21,7.61,1.03,.32,2.13,mahogany);
- pad(4*k,.46,7.61,1.04,.28,2.12,quartz);
- pad(4*k,.837,6.91,1,.21,1.18,seaGlass,1);
  block(X+4*k,7.61,.84,1.98);
 }
 for(let i of [-1,1])box(X+i*4.12,B+1.11,1.04,.38,2.22,.29,brass);
@@ -434,9 +516,6 @@ flush();
 for(let k of [-1,1]){
  let dx=k*4,x=X+dx;
  // Slatted reading daybeds and decorative cushions.
- pad(dx,.71,7.2,.74,.21,.52,'#e8aa73',.82);
- pad(dx,.63,8.17,1.061,.095,.44,k<0?'#c76047':'#41697e');
- for(let i=-3;i<=3;i++)box(x+.14*i,B+.69,8.17,.035,.018,.44,quartz);
  for(let d of [-1,1]) {
    box(x+k*.481,B+.44,7.65+d*.73,.06,.54,.06,brass);
  }
@@ -459,10 +538,6 @@ for(let k of [-1,1]){
  // Layered rug border and ottoman foot roll.
  box(X+3.35*k,B+.06,5.82,.043,.021,5.46,mahogany);
  for(let i=0;i<2;i++)box(X+(3.23-i*.081)*k,B+.061,5.82,.032,.022,5.38,seaGlass);
- for(let j=0;j<17;j++){
-  let x=X+1.68*k,z=6.20+.044*j;
-  box(x,B+.81,z,.16,.073,.018,brass)
- }
  // Light slats which graze the doorway from below.
  for(let i=0;i<3;i++){
   box(X+(2+i*.269)*k,B+1.68,.129,.145,3.27,.137,cedar);
@@ -622,14 +697,14 @@ void main(){
  tint=tint*(front+caustics*.27+grit*.3)*(.72+.60*exposure)+vec3(.01,.055,.079);
  gl_FragColor=vec4(hueFalloff(tint,d),1.);
 }`;
-const lamellaG=new T.CylinderGeometry(1,.88,1.3,12,1,false);
+const lamellaG=new T.CylinderGeometry(1,.88,1.3,32,2,false);
 const touch=lamellaG.attributes.position;
 for(let i=0;i<touch.count;i++){
- let x=touch.getX(i),z=touch.getZ(i),y=touch.getY(i),angle=Math.atan2(z,x),r=1+.154*sin(angle*5);
- touch.setXYZ(i,x*r,y+.48*sin(angle*3)-.78*(1.-Math.hypot(x,z)),z*r)
+ let x=touch.getX(i),z=touch.getZ(i),y=touch.getY(i),angle=Math.atan2(z,x),r=1+.104*sin(angle*5)+.079*cos(angle*7)+.035*sin(angle*13);
+ touch.setXYZ(i,x*r,y+.51*sin(angle*3)+.276*sin(angle*5)-.88*(1.-Math.hypot(x,z)),z*r)
 }
 lamellaG.computeVertexNormals();
-const staghornG=new T.CylinderGeometry(.61,1,1,5);
+const staghornG=new T.CylinderGeometry(.61,1,1,8);
 function stem(a,b,r,c){
  let v=new V().subVectors(b,a);
  put(staghornG,c,a.clone().lerp(b,.5).toArray(),[r,v.length()+.026,r],new T.Quaternion().setFromUnitVectors(Y,v.normalize()))
@@ -641,7 +716,7 @@ function fanOrigin(x,y,z,w,hue,angle){
   stem(p,q,r,hue);if(depth<=0)return;
   for(let k of [-1,1])stemBranch(q,dir*.69+k*(.24+.4*dice()),l*(.54+.34*dice()),r*.66,depth-1)
  };
- for(let j=-1;j<=1;j++)stemBranch(new V(x,y,z),j*.83,w*.42,w*.055,3);
+ for(let j=-1;j<=1;j++)stemBranch(new V(x,y,z),j*.83,w*.46,w*.04,4);
 }
 function rosette(x,y,z,w,hue){
  for(let n=0;n<4;n++){
@@ -654,7 +729,7 @@ for(let i=0;i<62;i++){
  const a=dice()*PI*2,d=8.6+dice()*16,x=X+d*cos(a),z=5+d*sin(a);
  if(z<.5||abs(x-X)<7.3&&z<12.6)continue;
  const sy=(.92+dice()*3.64)*(abs(x-X)<3?.65:1.);
- put(stoneG,['#457d72','#3c8b83','#3a7865','#316279'][i%4],[x,-8.62,z],[.87+dice()*2.8,sy,.85+dice()*2.75]);
+ put(boulders.geo['stone'+(i%6)+'L'],['#457d72','#3c8b83','#3a7865','#316279'][i%4],[x,-8.62,z],[.87+dice()*2.8,sy,.85+dice()*2.75]);
  const paint=corals[i%corals.length],by=-8.62+sy*.71;
  if(i%3===0)fanOrigin(x,by,z,.64+.79*dice(),paint,dice()*PI);
  for(let j=0;j<4;j++)rosette(x+(dice()-.5)*2,by-.37+dice()*.36,z+(dice()-.5)*2,.28+dice()*.68,corals[(i+j+3)%corals.length]);
@@ -663,7 +738,7 @@ for(let k of [-1,1])for(let i=0;i<14;i++){
  let along=i<6?i*1.79+1:11.93+dice()*2,x=X+(i<6?6.86+dice()*.86:i-6)*k,z=along;
  if(i===6&&k===1)continue;
  let y=-6.64+sin(i*3.42+k*3)*.66+abs(x-X)*.141+dice()*.74;
- put(stoneG,k===1?'#447575':'#477065',[x,-8.42,z],[1.41,8.5+y,1.48]);
+ put(boulders.geo['stone'+(i%6)],k===1?'#447575':'#477065',[x,-8.42,z],[1.41,8.5+y,1.48]);
  fanOrigin(x,y-.37,z,.79+dice()*.99,corals[(i*2+k+8)%7],i<6?1.08:.034);
  for(let j=0;j<4;j++)rosette(x+dice()-.5,y-.52+dice()*.34,z+dice()-.4,.31+dice()*.41,corals[(i+j+2)%corals.length]);
 }
@@ -694,7 +769,9 @@ void main(){
  float ca=refractLines(wp.xz-wp.y*.42);
  vec2 scaleUV=wp.xy+vec2(.27,.38)*wp.z;
  float pearls=texture2D(pattern,scaleUV*.87).g;
- pigment*=.88+.23*pearls;
+ pigment*=.819+.24*pearls;
+ float glint=.5+.5*cos(155.*wp.x+sin(wp.y*265.)*4.+.6*wp.z);
+ pigment*=.98+.044*glint;
  vec3 fresh=pigment*(lf+.24*ca);
  vec3 v=normalize(cameraPosition-wp);
  vec3 shimmer=normalize(vec3(-.29,.79,.45));
@@ -715,12 +792,12 @@ function school(count,type,width,phase,y,z,span){
  const face=(p,q,r,c)=>{let tint=color(c);pos.push(...p,...q,...r);for(let i=0;i<3;i++)rgb.push(tint.r,tint.g,tint.b)};
  const stripe=(x,h)=>type===0?(x>.17&&x<.27||x<-.11&&x>-.24?skin[1]:h<-.82?skin[2]:skin[0]):type===1?(h>.38&&x<.26||x<-.32?skin[1]:skin[0]):type===2?(x<-.08&&x>-.17||x>.14&&x<.22||x<-.31?skin[1]:skin[0]):h<.05&&h>-.23?skin[1]:h<-.75?skin[2]:skin[0];
  const level=[.30,.248,.188,.123][type];let p=(i,a)=>{
-  const k=i/16,g=a*PI/6;
+  const k=i/26,g=a*PI/11;
   const b=(.22+.78*smoothstepJS(k))*(1.-Math.pow(k,3.7));
   return [-.46+.92*k,sin(g)*level*(.049*(1.-k)+.52*pow(sin(PI*k),.63)+.51*b),cos(g)*(.015*(1.-k)+level*.414*pow(sin(k*PI),.88))]
  };
- for(let i=0;i<16;i++)for(let j=0;j<12;j++){
-  let c=stripe(p(i,0)[0]+.071*sin((j+.5)*PI/6),sin((j+.5)*PI/6));face(p(i,j),p(i,j+1),p(i+1,j),c);face(p(i+1,j),p(i,j+1),p(i+1,j+1),c)
+ for(let i=0;i<26;i++)for(let j=0;j<22;j++){
+  let c=stripe(p(i,0)[0]+.061*sin((j+.5)*PI/11),sin((j+.5)*PI/11));face(p(i,j),p(i,j+1),p(i+1,j),c);face(p(i+1,j),p(i,j+1),p(i+1,j+1),c)
  }
  for(let k of [-1,1]){
   face([-.388,0,0],[-.70,k*level*.74,0],[-.57,0,0],skin[3]);

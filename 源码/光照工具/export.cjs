@@ -1,0 +1,26 @@
+const fs=require("fs"),{chromium}=require("playwright"),{pathToFileURL}=require("url");
+const path=require('node:path');
+const read=f=>fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');
+const output=path.resolve(process.argv[2]||path.join(__dirname,'work'));
+fs.mkdirSync(output,{recursive:true});process.chdir(output);
+
+let parts=read('build.py').match(/parts=\[(.*?)\]/)[1].replaceAll("'","").split(",");
+let js=parts.filter(k=>k!=='density'&&k!=='understory'&&k!=='mobile').map(f=>read(f.trim()+'.js')).join('\n;\n');
+if(!js.includes('o.count=0;o.visible=false;scene.add(o);patches'))throw Error('请核对 models.js 的实例收集方式');
+js=js.replaceAll('requestAnimationFrame(run);','').replace('network();','').replace('o.count=0;o.visible=false;scene.add(o);patches','o.bake=entries;o.count=0;o.visible=false;scene.add(o);patches')+'\n;\n'+fs.readFileSync(path.join(__dirname,'lightExport.js'),'utf8');
+let doc=read('layout.html').replace('/*styles*/',()=>read('game.css')).replace('<!--LIB-->',()=>'<script>'+read('three.min.js')+'</script>').replace('/*data*/',()=>read('site.json')).replace('/*modules*/',()=>js);
+fs.writeFileSync('lightmap.html',doc);
+(async()=>{
+const b=await chromium.launch({executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),headless:true,args:['--disable-background-networking','--no-first-run']})
+try {
+ const page=await b.newPage({viewport:{width:720,height:460}});
+ const file=fs.openSync('lighting.geometry','w')
+ await page.exposeFunction('sendSurface',data=>{fs.writeSync(file,Buffer.from(data,'base64'))})
+ page.on('pageerror',v=>console.log(v.stack))
+ await page.goto(pathToFileURL(process.cwd()+'/lightmap.html').href)
+ let {sites,lights,total}=await page.evaluate(()=>window.exportSurfaces());
+ fs.closeSync(file);console.log('geometry',total,'fixtures',lights.length,'sites',sites.length);
+ const writeRows=(f,a)=>fs.writeFileSync(f,a.map(p=>p.join(' ')).join('\n')+'\n')
+ writeRows("lighting.bounds",sites);writeRows("lighting.lamps",lights)
+}finally{await b.close()}
+})().catch(e=>{console.error(e.stack);process.exit(1)})

@@ -2,21 +2,24 @@
 const optics=(()=>{
  const web2=ren.capabilities.isWebGL2;
  const plane=new T.Plane(new V(0,1,0),0),clipping=new T.Vector4(),q=new T.Vector4();
- const reflected=new T.PerspectiveCamera(),aim=new V(),sunBase=new V(-.57,.76,.32).normalize(),sunLow=new V(-.96,.126,.25).normalize();
+ const reflected=new T.PerspectiveCamera(),aim=new V(),sunBase=new V(-.667,.905,.573).normalize(),sunLow=new V(-.96,.121,.246).normalize();
  const prevCam=new V(9999,9999,9999),prevForward=new V(),forward=new V();
- let mirror=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+ const mirror=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+ const lagoonMirror=mirror.clone();
+ let seaTime=-1e4,lastLevel=-1000;
  const postScene=new T.Scene(),postCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const target=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
  let prevTime=-30,prevHeight=10000,prevNight=2,bakedPhase=-1,bakedAt=new V(9000,9000,9000),moving=0;
  let mode=0,force=false,cost=0;
  if(web2)target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
- const uniforms={picture:{value:target.texture},zBuffer:{value:target.depthTexture},pixel:{value:new T.Vector2(1,1)},darkSky:nightMix,cinema:{value:0},eyeFocus:{value:0},grainLevel:{value:1}};
+ const softContact=makeContactPass();
+ const uniforms={localOcclusion:{value:softContact.rt.texture},aoStep:{value:new T.Vector2()},picture:{value:target.texture},zBuffer:{value:target.depthTexture},pixel:{value:new T.Vector2(1,1)},darkSky:nightMix,cinema:{value:0},eyeFocus:{value:0},grainLevel:{value:1}};
  const postMat=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 posUV;void main(){posUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`
    varying vec2 posUV;
-   uniform sampler2D picture;
-   uniform sampler2D zBuffer;
+   uniform sampler2D picture,localOcclusion; uniform vec2 aoStep;
+   uniform highp sampler2D zBuffer;
    uniform vec2 pixel;
    uniform float darkSky;
    uniform float cinema;
@@ -26,16 +29,44 @@ const optics=(()=>{
     float depth=texture2D(zBuffer,v).r;
     return .085/max(.000017,1.-depth*.999983);
    }
-   float horizon(vec2 q,float centre,float rad){
-    float a=(centre-zDist(posUV+q))/rad;
-    float b=(centre-zDist(posUV-q))/rad;
-    // Opposite samples reject long planar surfaces. Limit influence at silhouettes.
-    float aa=smoothstep(.03,.8,abs(a)),bb=smoothstep(.03,.8,abs(b));
-    float wa=(1.-smoothstep(.6,2.25,abs(a)));
-    float wb=(1.-smoothstep(.6,2.25,abs(b)));
-    return clamp((a*wa+b*wb)*2.,0.,1.)*(1.-aa*bb*.7);
+   float localDarkening(vec2 v,float z){
+    if(z>61.)return 1.;
+    float w=.006,s=.006;
+    vec2 seed=floor(v/aoStep)+.5;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+     vec2 offset=vec2(float(i),float(j));
+     vec2 uv=(seed+offset)*aoStep;
+     vec3 data=texture2D(localOcclusion,uv).xyz;
+     float dist=exp2((data.y+data.z/255.)*6.25)-1.;
+     float delta=abs(dist-z);
+     vec2 diff=seed+offset-v/aoStep;
+     float weight=1./(1.+dot(diff,diff)*.72+pow(delta/(.015+z*.009),2.));
+     w+=weight;s+=weight*data.x;
+    }
+    return clamp(s/w,.25,1.);
    }
    float lum(vec3 c){return dot(c,vec3(.255,.641,.104));}
+   vec3 defocus(vec2 v,vec3 sharp,float z,float angle){
+    float plane=eyeFocus>.02?eyeFocus:zDist(vec2(.5));
+    float delta=abs(1.-plane/max(.03,z));
+    float coc=smoothstep(.13,.86,delta)*cinema;
+    if(coc<.026)return sharp;
+    float width=clamp(.0049+.0047/max(plane*.49,.75),.0039,.011);
+    vec2 shape=vec2(pixel.x/pixel.y,1.)*width*coc;
+    vec2 d=vec2(cos(angle),sin(angle));
+    vec3 total=sharp*1.31;float k=1.31;
+    for(int j=0;j<24;j++){
+     float q=(float(j)+.37)/24.;
+     vec2 coord=v+shape*d*sqrt(q);
+     float depth=zDist(coord);
+     float weight=smoothstep(.031,.48,abs(1.-plane/max(.021,depth)));
+     vec3 c=texture2D(picture,coord).rgb;
+     weight*=.54+smoothstep(.31,.94,lum(c))*.53;
+     total+=c*weight;k+=weight;
+     d=mat2(-.737369,.67549,-.67549,-.737369)*d;
+    }
+    return mix(sharp,total/k,min(1.,2.*coc));
+   }
    void main(){
     vec2 v=posUV;
     vec3 col=texture2D(picture,v).rgb;
@@ -52,37 +83,36 @@ const optics=(()=>{
      vec3 f=(texture2D(picture,v+sep).rgb+texture2D(picture,v-sep).rgb)*.5;
      col=mix(col,f,.42);
     }
-    col=col+.17*(col-soft);
+    col=col+.116*(col-soft);
     float salt=fract(52.982*(fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
     float a=salt*3.141593;
     vec2 d=vec2(cos(a),sin(a));
-    float gap=clamp(.20+.023*z,.15,1.23),oc=0.;
-    float reach=clamp(.53*gap/max(.3,z),.001,.067);
+    if(cinema>.02)col=defocus(v,col,z,a);
+    float occlusion=localDarkening(v,z);
     vec3 scatter=vec3(0.);
     vec2 aspect=vec2(pixel.x/pixel.y,1.);
     for(int i=0;i<8;i++){
      float f=(float(i)+.8)*.125;
      vec2 radius=d*aspect;
-     if(z<74.)oc+=horizon(radius*reach*(.15+.85*f),z,gap);
+
      vec3 p=texture2D(picture,v+radius*f*.018).rgb;
      scatter+=p*smoothstep(.77,1.,lum(p));
      d=mat2(.527,.850,-.850,.527)*d;
     }
-    float ao=clamp(oc*.052,.0,.352)*(1.-smoothstep(27.,74.,z));
-    col*=1.-ao*vec3(.95,.98,1.02);
+    col*=1.-vec3(.73,.794,.81)*(1.-occlusion)*(1.-.43*l);
     col+=scatter*(.012+.005*darkSky)*(1.-.80*l);
     vec3 warm=vec3(1.015,.999,.975);
     vec3 cool=vec3(.965,1.001,1.033);
     col*=mix(cool,warm,smoothstep(.12,.85,l));
     // Shoulder and toe for tropical sunlight, keeping whites off hard clipping.
     col=clamp(col,0.,1.05);
-    col=mix(col,col*col*(3.-2.*col),.168);
-    col=col*(1.047-.081*col);
-    col=mix(vec3(lum(col)),col,.942);
+    col=mix(col,col*col*(3.-2.*col),.226);
+    col=col*(1.084-.083*col);
+    col=mix(vec3(lum(col)),col,.948);
     vec2 edge=(v-.5);
     float vignette=dot(edge,edge);
-    col*=1.-.35*vignette*vignette;
-    col+=vec3(.006,.009,.012)+(salt-.5)*.0065*grainLevel;
+    col*=1.-.47*vignette*vignette;
+    col+=vec3(.003,.006,.009)+(salt-.5)*.004*grainLevel;
     gl_FragColor=vec4(col,1.);
    }`});
  postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),postMat));
@@ -94,19 +124,12 @@ const optics=(()=>{
   for(let p of recorded.pools){
     let x=p[0]-camera.position.x,z=p[1]-camera.position.z,c=cos(rad*p[4]),s=sin(rad*p[4]);
     let dx=max(0,abs(x*c-z*s)-p[2]/2),dz=max(0,abs(x*s+z*c)-p[3]/2);
-    if(dx*dx+dz*dz<86&&(x*forward.x+z*forward.z)>-2.4&&cam.position.y>2.26){result=2.174;break}
+    if(dx*dx+dz*dz<1420&&(x*forward.x+z*forward.z)>-2.4&&cam.position.y>2.26){result=2.174;break}
   }
   return result
  }
- function reflect(camera,yNow,t,quality,always=false){
+ function mirrorAt(camera,yNow,mirror,view,w){
   const eye=camera.position;
-  let show=quality>0&&!game.inside()&&eye.y>yNow+.075&&forward.y<.65;
-  if(!show){fx.bounce.value=0;return}
-  const hq=quality===2;
-  const still=prevCam.distanceToSquared(eye)<.002&&prevForward.dot(forward)>.99983;
-  const gap=still?(hq?.12:.21):(hq?.022:.067);
-  if(!always&&yNow===prevHeight&&fx.bounce.value>.1&&abs(nightMix.value-prevNight)<.075&&t-prevTime<gap)return;
-  const w=always?min(1536,canv.width):min(hq?1024:580,Math.floor(canv.width*(hq?.63:.45)));
   mirror.setSize(max(2,w),max(2,Math.round(w/camera.aspect)));
   reflected.copy(camera);
   reflected.aspect=camera.aspect;reflected.fov=camera.fov+6;
@@ -114,7 +137,7 @@ const optics=(()=>{
   aim.copy(forward);aim.y*=-1;aim.add(reflected.position);
   reflected.up.set(0,1,0).applyQuaternion(camera.quaternion);reflected.up.y*=-1;
   reflected.lookAt(aim);reflected.updateProjectionMatrix();reflected.updateMatrixWorld();
-  fx.matrix.value.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse);
+  view.matrix.value.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse);
   // Oblique near plane conceals geometry below this particular water level.
   plane.normal.set(0,1,0);plane.constant=-yNow-.008;plane.applyMatrix4(reflected.matrixWorldInverse);
   clipping.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
@@ -122,14 +145,42 @@ const optics=(()=>{
   q.set((Math.sign(clipping.x)+e[8])/e[0],(Math.sign(clipping.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
   clipping.multiplyScalar(2/clipping.dot(q));
   e[2]=clipping.x;e[6]=clipping.y;e[10]=clipping.z+1.;e[14]=clipping.w;
-  fx.bounce.value=0;fx.reflection.value=null;
+  view.bounce.value=0;view.reflection.value=null;
   const prev=ren.getRenderTarget(),shadows=ren.shadowMap.needsUpdate;
   ren.shadowMap.needsUpdate=false;
   sea.visible=false;matPool.visible=false;
-  ren.setRenderTarget(mirror);ren.clear();ren.render(scene,reflected);ren.setRenderTarget(prev);
-  sea.visible=true;matPool.visible=true;
-  ren.shadowMap.needsUpdate=shadows;fx.reflection.value=mirror.texture;fx.bounce.value=1;
-  fx.waterline.value=yNow;prevHeight=yNow;prevCam.copy(eye);prevForward.copy(forward);prevTime=t;prevNight=nightMix.value
+  for(let m of mirrorExcluded)m.visible=false;
+  try{
+   ren.setRenderTarget(mirror);ren.clear();ren.render(scene,reflected)
+  }finally{
+   ren.setRenderTarget(prev);sea.visible=true;matPool.visible=true;
+   for(let m of mirrorExcluded)m.visible=true;
+   ren.shadowMap.needsUpdate=shadows
+  }
+  view.reflection.value=mirror.texture;view.bounce.value=1;view.waterline.value=yNow
+ }
+ function reflect(camera,yNow,t,quality,always=false){
+  const eye=camera.position;
+  const hq=quality===2;
+  if(!quality||game.inside()||eye.y<.077||forward.y>.65){
+    fx.bounce.value=offshore.bounce.value=0;lastLevel=-1;return
+  }
+  const still=prevCam.distanceToSquared(eye)<.001&&prevForward.dot(forward)>.99989;
+  const gap=still?(hq?.096:.21):(hq?.02:.06);
+  const coastGap=coast(eye.x,eye.z);
+  const oceanVisible=yNow===0||yNow===2.174&&(coastGap> -24||eye.y>4.6);
+  const update=always||lastLevel!==yNow||abs(nightMix.value-prevNight)>.057;
+  if(!update&&t-prevTime<gap)return;
+  const w=always?min(1920,canv.width):min(hq?1280:672,Math.floor(canv.width*(hq?.704:.445)));
+  if(yNow>0&&eye.y>yNow+.055)mirrorAt(camera,yNow,mirror,fx,w);
+  else fx.bounce.value=0;
+  if(oceanVisible){
+    const secondary=yNow>0;
+    if(update||!secondary||!offshore.bounce.value||t-seaTime>(still?.175:hq?.058:.123)){
+     mirrorAt(camera,0,lagoonMirror,offshore,Math.round(w*(secondary&&!always?.68:1)));seaTime=t
+    }
+  }else offshore.bounce.value=0;
+  lastLevel=yNow;prevHeight=yNow;prevCam.copy(eye);prevForward.copy(forward);prevTime=t;prevNight=nightMix.value
  }
  function quality(){
   return fxPreference==='light'?0:fxPreference==='high'?2:liteDevice||resFactor<.8?1:2
@@ -138,23 +189,25 @@ const optics=(()=>{
    const t=state.time,night=nightMix.value;
    const q=always?2:quality();
    fx.quality.value=q*.5;
+   for(const refresh of detailCallbacks)refresh(cam,q,always);
    fx.dir.value.copy(sunBase).lerp(sunLow,night).normalize();
    fx.disturb.value.set(P.x,P.z,game.inside()?0:clamp(state.speed*.27,0,1),t);
    sea.position.set(Math.round(cam.position.x*2)/2,0,Math.round(cam.position.z*2)/2);cam.getWorldDirection(forward);
    // Snap the orthographic shadow camera to the neighbourhood of the player.
    // A smaller frustum greatly improves the visible timber and palm silhouettes.
    const phase=night>.47?1:0;
-   if(phase!==bakedPhase||bakedAt.distanceToSquared(cam.position)>22*22||force||always){
-    const range=cam.position.y>42?228:q===0?93:75;
+   if(phase!==bakedPhase||bakedAt.distanceToSquared(cam.position)>12*12||force||always){
+    const range=cam.position.y>42?223:q===0?73:cam.position.y>12?86:58;
     const goal=cam.position.clone();goal.x+=forward.x*10;goal.z+=forward.z*10;goal.y=0;
     sun.target.position.copy(goal);sun.target.updateMatrixWorld();
     sun.position.copy(phase?sunLow:sunBase).multiplyScalar(278).add(goal);
-    if(phase)sun.position.y+=68;
+    if(phase)sun.position.y+=15;
     Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range,near:22,far:610});sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias=.036;sun.shadow.bias=-.00019;
+    sun.shadow.normalBias=.018;sun.shadow.bias=-.000038;
     bakedAt.copy(cam.position);bakedPhase=phase;ren.shadowMap.needsUpdate=true;
    }
-   if(!game.inside()&&coast(P.x,P.z)<-23&&planeY(cam)===0&&cam.position.y<10&&forward.y<-.05)fx.bounce.value=0;
+   characterShadows.update(q,always);
+   if(!game.inside()&&coast(P.x,P.z)<-23&&planeY(cam)===0&&cam.position.y<10&&forward.y<-.05){offshore.bounce.value=fx.bounce.value=0;lastLevel=-1}
    else reflect(cam,planeY(cam),t,q,always||force);
    force=false;
    if(!web2||q===0){ren.setRenderTarget(null);ren.render(scene,cam);return}
@@ -164,8 +217,10 @@ const optics=(()=>{
     target.setSize(w,h);uniforms.pixel.value.set(1/w,1/h);
    }
    ren.setRenderTarget(target);ren.clear();ren.render(scene,cam);ren.setRenderTarget(null);
+   softContact.draw(target,cam,q,always);
+   uniforms.aoStep.value.set(1/softContact.rt.width,1/softContact.rt.height);
    ren.render(postScene,postCam)
  }
- return {frame,quality,invalidate:()=>{force=true},reset:()=>{prevTime=-100;force=true}}
+ return {frame,quality,focus:(strength,dist)=>{uniforms.cinema.value=strength;uniforms.eyeFocus.value=dist},invalidate:()=>{force=true},reset:()=>{prevTime=-100;force=true}}
 })();
 

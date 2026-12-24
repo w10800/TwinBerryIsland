@@ -1,5 +1,5 @@
 // Coastal planting — fronds use a hand-shaped procedural cutout with a second atlas region for bark.
-const trees=[],shadows=[],palms=[];
+const trees=[],shadows=[],palms=[],pinnate=[];
 const archipelagoPlants=(()=>{
  const oldSeed=seed;seed=22714;
  const texture=document.createElement('canvas');texture.width=1024;texture.height=1024;
@@ -47,11 +47,15 @@ const archipelagoPlants=(()=>{
  tissue.magFilter=T.LinearFilter;tissue.generateMipmaps=true;tissue.needsUpdate=true;
  const shrub=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
  function wind(m,type){
-  m.customProgramCacheKey=()=>type+'v5';
+  m.customProgramCacheKey=()=>type+'v6';
   m.onBeforeCompile=sh=>{
-   const coconut=type==='coconut';
+   const coconut=type.startsWith('coconut');
    Object.assign(sh.uniforms,{timeFronds:waveTime,treeDusk:nightMix,sunToward:fx.dir,isleGrain:{value:lut},tissue:{value:tissue}});
    if(barkSet){sh.uniforms.barkTile={value:barkSet.bark};sh.uniforms.barkNor={value:barkSet.barkN||lut}}
+   if(!coconut){
+    sh.uniforms.veinsTex={value:flowers.paint.palmleaves};
+    sh.uniforms.veinsNor={value:flowers.paint.palmleavesN}
+   }
    const vary='varying vec2 botanical;varying vec3 folP;varying vec3 folN;\n';
    sh.vertexShader='uniform float timeFronds;\n'+vary+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vec3 base=instanceMatrix[3].xyz;botanical=uv;
@@ -65,11 +69,11 @@ const archipelagoPlants=(()=>{
    folP=(instanceMatrix*vec4(transformed,1.)).xyz;
    folN=normalize(mat3(instanceMatrix)*normal);
    `);
-   sh.fragmentShader=vary+'uniform float treeDusk;uniform vec3 sunToward;uniform sampler2D isleGrain,tissue;'+(barkSet?'uniform sampler2D barkTile,barkNor;':'')+'\n'+sh.fragmentShader;
+   sh.fragmentShader=vary+'uniform float treeDusk;uniform vec3 sunToward;uniform sampler2D isleGrain,tissue,veinsTex,veinsNor;'+(barkSet?'uniform sampler2D barkTile,barkNor;':'')+'\n'+sh.fragmentShader;
    sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float leafMask=${coconut?'step(.22,botanical.y)':'step(.0001,botanical.x)'};
    vec2 baseUv=folP.xz*.055+folP.y*.034;
-   float sieve=texture2D(isleGrain,baseUv).r;
+   float sieve=texture2D(isleGrain,baseUv).r;vec2 microVein=vec2(.0);
    ${coconut?`
     if(leafMask<.5) {
       vec2 trunkUV=vec2(botanical.x,botanical.y*26.);
@@ -88,26 +92,41 @@ const archipelagoPlants=(()=>{
     if(leafMask>.5) {
      vec2 leafUV=botanical.xy;
      vec3 t=texture2D(tissue,leafUV).rgb;
-     diffuseColor.rgb*=t*(.84+.35*sieve);
+     float s=leafUV.x;
+     vec2 atlasUV=vec2(.222+.017*s+.306*(leafUV.y-.5)*pow(max(.001,sin(3.141593*(.27+.709*s))),.67),.368-.341*s);
+     vec3 blade=texture2D(veinsTex,atlasUV).rgb;
+     microVein=texture2D(veinsNor,atlasUV).rg-.5;
+     float value=clamp(.561+2.86*blade.g+.43*(sieve-.4),.53,1.59);
+     diffuseColor.rgb*=t*value*vec3(1.143,1.095,.873);
+     diffuseColor.rgb+=blade*vec3(.109,.096,.041)*smoothstep(.08,.67,s);
+     diffuseColor.rgb*=.97+.127*texture2D(isleGrain,folP.xz*.735+folP.y*.16).b;
      float rib=1.-smoothstep(.0,.018,abs(leafUV.y-.5));
      diffuseColor.rgb+=vec3(.035,.041,.012)*rib;
      float g=abs(leafUV.y-.5)*2.;
-     float tear=smoothstep(.94,.973,sin(leafUV.x*44.-g*4.32));
+     float tear=smoothstep(.956,.991,sin(leafUV.x*44.-g*4.32));
      if(g>.925&&tear>.55&&leafUV.x>.32)discard;
     }
    `}
    `);
+   if(!coconut)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+     normal=normalize(normal+vec3(microVein*1.31,0.));`);
    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 eyeF=normalize(cameraPosition-folP);
     float edgeGlow=.27+.73*pow(1.-abs(dot(eyeF,normalize(folN))),2.);
     float forward=pow(max(.0,dot(-eyeF,sunToward)),4.);
-    outgoingLight+=diffuseColor.rgb*vec3(1.33,1.,.53)*(.052+forward*.69)*(.35+edgeGlow)*leafMask;
+    vec3 Lsun=mat3(viewMatrix)*sunToward;
+    float litBack=max(.0,dot(-normal,Lsun));
+    float transparency=(.135*litBack+.49*forward)*(.51+edgeGlow);
+    outgoingLight+=diffuseColor.rgb*vec3(1.46,1.22,.51)*(.063+transparency)*leafMask*(1.-treeDusk*.68);
     float wax=pow(abs(dot(normalize(folN),normalize(eyeF+sunToward))),22.);
-    outgoingLight+=leafMask*vec3(.09,.122,.079)*wax*(1.-treeDusk*.5);
+    outgoingLight+=leafMask*vec3(.079,.093,.051)*wax*(1.-treeDusk*.5);
     #include <opaque_fragment>`);
   }
  }
  wind(leaf,'coconut');wind(shrub,'broadleaf');
+ const solidLeaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+ solidLeaf.name='Palm leaflets';wind(solidLeaf,'coconut-solid');
+
 
 
  function meshBuilder(){
@@ -133,25 +152,79 @@ const archipelagoPlants=(()=>{
    return g}
   return {tri,strip,finish}
  }
- function palmGeo(){
+ function palmGeo(near=false){
   let {tri,strip,finish}=meshBuilder();
   let lean=rng(.09,.34),h=rng(.87,1.05),sw=rng(-.14,.13);
-  function trunk(f,j){let a=j*TAU/8,r=.023-.009*f+.013*exp(-f*25)+.005*exp(-(1-f)*25);return [lean*f*f+cos(a)*r,h*f,sw*sin(f*PI)+sin(a)*r,j/8,(.01+.197*f)]}
+  function trunk(f,j,n=8){
+   let a=j*TAU/n,r=.022-.0092*f+.016*exp(-f*25)+.005*exp(-(1-f)*25);
+   r*=1.+.024*sin(3*a+f*3.74)+.023*sin(6*a-f*3.38);
+   if(near)r+=.00079*sin(f*433+.56*sin(a*2.51));
+   return [lean*f*f+cos(a)*r,h*f,sw*sin(f*PI)+sin(a)*r,j/n,(.01+.197*f)]
+  }
   const exp=Math.exp;
-  for(let i=0;i<9;i++){
+  if(near){
+   const baseSeed=seed;
+   for(let i=0;i<64;i++)for(let j=0;j<14;j++){
+    let u=i/64,v=(i+1)/64;
+    let c=color('#b29c7f',(.71+.44*min(1,u*4))*(1-.47*pow(u,6))*rng(.896,1.16));
+    strip(trunk(u,j+1,14),trunk(u,j,14),trunk(v,j,14),trunk(v,j+1,14),c)
+   }
+   seed=baseSeed;for(let i=0;i<72;i++)rng()
+  }else for(let i=0;i<9;i++){
    for(let j=0;j<8;j++){
     let s=i/9,e=(i+1)/9,tone=rng(.91,1.1)*(.65+.45*min(1,s*4))*(1-.48*pow(s,6));
     strip(trunk(s,j+1),trunk(s,j),trunk(e,j),trunk(e,j+1),color('#d4c2b6',tone))
    }}
   for(let j=0;j<19;j++){
-   let a=j*2.399+rng(-.23,.23),f=j/18,l=rng(.40,.56)*(.66+.54*sin(PI*f*.86)),X=cos(a),Z=sin(a),curl=rng(-.24,.24),twist=rng(-.62,.62);
-   let tint=color(pick(['#6a913a','#97ad49','#577e37','#397349','#618d44','#8da64a']),rng(.71,1.1)*(1.14-f*.64));
+   let a=j*2.399+rng(-.23,.23),f=j/18,l=rng(.37,.525)*(.64+.504*sin(PI*f*.89)),X=cos(a),Z=sin(a),curl=rng(-.24,.24),twist=rng(-.62,.62);
+   let tint=color(pick(['#799845','#a6ae51','#698038','#416d39','#7b914c','#8c9e4b']),rng(.66,1.02)*(1.198-f*.71));
    if(j===18)tint=color('#b19943',.49);
-   const point=(u,k)=>{let d=u*l*(.62+.37*min(1,f*4)),q=k*l*.16,r=q+curl*u*u*l;
-    return[lean+X*d+Z*r,h+l*((1.42-.91*f)*u-(.77+.41*f)*u*u)-abs(q)*(.33+.6*u)+q*(twist+.19*sin(7*u)),Z*d-X*r,clamp(u,.005,.995),(.61035+k*.355)]};
+   const point=(u,k)=>{let d=u*l*(.43+.55*min(1,f*3.32)),q=k*l*.16,r=q+curl*u*u*l;
+    return[lean+X*d+Z*r,h+l*((1.58-1.09*f)*u-(.795+.45*f)*pow(u,2.13))-abs(q)*(.33+.6*u)+q*(twist+.19*sin(7*u)),Z*d-X*r,clamp(u,.005,.995),(.61035+k*.355)]};
    let at=u=>tint.clone().multiplyScalar(.56+.76*u);
-   for(let i=0;i<5;i++){let s=i/5,e=(i+1)/5;
-    for(let k of [-1,1])strip(point(s,0),point(s,k),point(e,k),point(e,0),at(s),at(e))}
+  if(near){
+    // Side leaflets are bent individually. The twisted rachis carries a narrow
+    // ridge so it still catches the sun when viewed along the leaf axis.
+    let saved=seed;
+    for(let step=0;step<15;step++){
+      const t=step/15,u=(step+1)/15;
+      let v=.032*(1.-t)+.008,w=.032*(1.-u)+.008;
+      const spine=color('#a9ab52',.63-.21*f);
+      strip(point(t,-v),point(t,v),point(u,w),point(u,-w),spine)
+    }
+    for(let side of [-1,1])for(let k=0;k<46;k++){
+      const t=.081+.888*(k+rng(-.31,.26))/46;
+      const reach=pow(max(.0,sin(PI*pow(t,1.12))),.669)*rng(.74,1.14);
+      const flick=side*rng(.043,.267);
+      let start=point(t,0);
+      let width=rng(.006,.0123)*(.74+.32*reach);
+      let length=side*reach*(rng()<.055?.56:1.);
+      let bias=(.084+.184*t)*rng(.69,1.28);
+      let tint2=color(tint,rng(.76,1.22)*(.76+.44*t));
+      if((k+7*j)%67===0&&j>=8)tint2.lerp(color('#b3a544'),.48);
+      function after(v,q){
+        let down=length*v;
+        let p=point(t+q*width*(1.-v*v),down);
+        p[0]+=X*bias*l*v*v;
+        p[2]+=Z*bias*l*v*v;
+        p[1]+=.033*l*sin(v*PI)*(.61+abs(down))+.017*l*q*side*sin(PI*v)+flick*.116*l*v;
+        p[1]-=.085*l*v*v*abs(length);
+        p[3]=v;
+        return p
+      }
+      let p=after(0,-1),q=after(0,1),colorQ=color(tint2,.71);
+      for(let j=1;j<=2;j++){
+       let v=j*.365,g=after(v,-1),h=after(v,1),k2=color(tint2,1.+v*.31);
+       strip(p,q,h,g,colorQ,k2);
+       p=g;q=h;colorQ=k2
+      }
+      tri(p,q,after(1,0),colorQ,tint2,color(tint2,1.38))
+    }
+    seed=saved
+  }else{
+    for(let i=0;i<7;i++){let s=i/7,e=(i+1)/7;
+     for(let k of [-1,1])strip(point(s,0),point(s,k),point(e,k),point(e,0),at(s),at(e))}
+  }
   }
   // Small bunches of coconuts hang tight to the crown.
   for(let j=0;j<4;j++){
@@ -161,7 +234,10 @@ const archipelagoPlants=(()=>{
   }
   return finish()
  }
- for(let i=0;i<5;i++)palms.push(palmGeo());
+ for(let i=0;i<5;i++){
+  let original=seed;palms.push(palmGeo());let next=seed;
+  seed=original;pinnate.push(palmGeo(true));seed=next;
+ }
  function leafGeo(style){
   const {tri,strip,finish}=meshBuilder();
   const blades=[12,22,10,11,24,8][style];
@@ -177,7 +253,7 @@ const archipelagoPlants=(()=>{
   for(let i=0;i<blades;i++){
    let q=i/blades,a=i*2.399+rng(-.37,.37),dx=cos(a),dz=sin(a),reach=rng(.57,1.10)*(.38+.87*q),h=rng(.84,1.35)*(1-q*.63);
    let origin=[0,0,0],slant=rng(-.65,.65),twist=rng(-.55,.55);
-   let curveH=h*rng(.21,.51);
+   let curveH=h*rng(.24,.583);
    if(bamboo){
     let cluster=Math.floor(i/6),k=i%6,phi=cluster*2.4,tip=k/5;
     origin=[.68*cos(phi)*tip,.5*tip+cluster*.18,.68*sin(phi)*tip];
@@ -191,11 +267,12 @@ const archipelagoPlants=(()=>{
    const width=([.124,.023,.081,.14,.047,.165][style])*rng(.78,1.21);
    const hue=color(pick(palettes[style]),rng(.79,1.19));
    const p=(u,k)=>{
-    let span=pow(max(0.,sin(PI*u)),.79)*width;
-    if(style===3)span*=.6+.5*sin(PI*u)+.1*sin(u*PI*8);
-    let d=reach*u,roll=slant+twist*u,across=span*k,drop=-.28*abs(across)+sin(roll)*across;
+    let span=pow(max(0.,sin(PI*u)),.67)*width*(.79+.514*u);
+    if(style===3)span*=(.728+.39*sin(PI*u)+.045*sin(u*PI*8+a))*(1.+.047*k*sin(u*25.+q));
+    let d=reach*u,roll=slant+twist*u+.21*cos(7*u+slant),across=span*k,drop=-.37*abs(across)+sin(roll)*across;
+    drop+=.031*sin(36*u+a)*span*k+.063*sin(19*u+4*a)*across;
     const x=origin[0]+dx*d+dz*across*cos(roll);
-    const y=origin[1]+u*h+curveH*sin(PI*u)+drop-(bamboo?0:.13*u*u*q);
+    const y=origin[1]+u*h+curveH*sin(PI*u)+drop-(bamboo?0:.234*u*u*q);
     const z=origin[2]+dz*d-dx*across*cos(roll);
     return [x,y,z,.001+.997*u,.5+.49*k]
    };
@@ -214,27 +291,27 @@ const archipelagoPlants=(()=>{
     }
     continue
    }
-   let N=bamboo||grass?3:8;
-   const shade=(u,k)=>hue.clone().multiplyScalar((bamboo?.81+.27*u:.22+.93*pow(u,.68))*(1+k*.043));
+   let N=bamboo||grass?4:15;
+   const shade=(u,k)=>hue.clone().multiplyScalar((bamboo?.81+.27*u:.16+1.06*pow(u,.69))*(1+k*.043));
    for(let j=0;j<N;j++){
     const u=j/N,t=(j+1)/N;
     if(grass||bamboo)strip(p(u,-1),p(u,1),p(t,1),p(t,-1),shade(u,0),shade(t,0));
     else for(let side of [-1,1])strip(p(u,0),p(u,side),p(t,side),p(t,0),shade(u,side),shade(t,side));
    }
   }
-  if(style===2)for(let i=0;i<3;i++){
-   let a=i*2.4,X=.37*cos(a),Z=.37*sin(a),h=rng(.87,1.27),v=[X,h,Z];
+  if(style===2)for(let i=0;i<2;i++){
+   let a=i*2.4,X=.37*cos(a),Z=.37*sin(a),h=rng(.854,1.226),v=[X,h,Z];
    strip([0,0,0],[.016,0,.015],[X+.012,h,Z+.013],v,color('#637734'));
    for(let j=0;j<5;j++){
-    let u=j*TAU/5,r=.126,amber=color('#ffb030'),rim=color(i===1?'#fbf1cd':i===0?'#ef5036':'#d92a2d');
-    const p=(d,t,dd)=>[X+cos(u+t)*d,h+dd,Z+sin(u+t)*d];
-    let a=p(.082,-.50,.062),b=p(.09,.41,.066),C=p(r,-.34,.088),D=p(r,.13,.076);
-    const gene=rim.clone().multiplyScalar(1.17);
-    const Q=p(.086,.03,.085),R=p(.127,-.12,.11);
-    tri(v,a,Q,amber,rim,gene);tri(v,Q,b,amber,gene,rim);
-    strip(a,Q,R,C,rim,gene);strip(Q,b,D,R,gene,rim);
-    tri(C,R,p(.144,-.127,.083),gene);tri(R,D,p(.144,-.127,.083),gene);
-    tri(v,p(.012,-.46,.083),p(.012,.56,.082),amber);
+    let u=j*TAU/5+i,r=.126,amber=color('#efa02d'),rim=color(i?'#fff8da':j%2?'#ef7650':'#f69459');
+    function petal(t,k){
+      let z=r*t,x=-.022*t+.039*k*pow(sin(t*PI),.59)*(.55+t);
+      return [X+cos(u)*z-sin(u)*x,h+.089*t+.022*sin(PI*t)-.021*abs(k)*sin(t*PI)+.009*k,Z+sin(u)*z+cos(u)*x]
+    }
+    for(let i=0;i<6;i++)for(let d of [-1,1]){
+     let s=i/6,t=(i+1)/6;
+     strip(petal(s,0),petal(s,d),petal(t,d),petal(t,0),amber.clone().lerp(rim,min(1.,s*2.1)),amber.clone().lerp(rim,min(1.,t*2.1)))
+    }
    }
   }
   return finish()
@@ -343,11 +420,11 @@ const archipelagoPlants=(()=>{
  });
  let prev=[1e3,1e3,0];
  function update(x,y,z){
-   let limit=y>26?215:liteDevice||innerWidth<750||fxPreference==="light"?45:71;
+   let limit=y>26?196:liteDevice||innerWidth<750||fxPreference==="light"?35:58;
    if(prev[2]===limit&&hypot(prev[0]-x,prev[1]-z)<5.)return;
    for(let patch of patches)patch(x,z,limit);prev=[x,z,limit]
  }
- seed=oldSeed;return{clump,shrub,update}
+ seed=oldSeed;return{clump,shrub,update,solidLeaf}
 })();
 const aoMat=new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 f;void main(){f=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 f;void main(){gl_FragColor=vec4(.05,.13,.025,.68*pow(max(0.,1.-2.*length(f)),1.6));}'});
 const ao=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-PI/2),aoMat,shadows.length);shadows.forEach(([x,z,r],i)=>{

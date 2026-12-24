@@ -105,14 +105,28 @@ function boatCanGo(x,z){
 function actorsUpdate(t,dt){
  let time=t+state.timeDiff||t;
  for(let [i,n] of people.entries()){
-  const w=time*.47+i;
+  const r=rangeOf(n);
+  if(n.patrol==null)n.patrol=time*.47+i;
+  // Walk the short path while the visitor is away. Pause before greeting,
+  // so the ground, dialogue range and the speaking face all stay together.
+  const wander=clamp((r-6.45)/2.69,0,1);
+  const cruising=dialogueNPC===n?0:wander*wander*(3-2*wander);
+  n.patrol+=dt*.47*cruising;
+  const w=n.patrol;
   const x=n.x+n.len*sin(w),z=n.z+.22*cos(w),d=rangeOf({x,z}),y=surfaceAt(x,z);
   n.act.x=x;n.act.z=z;n.act.y=y;n.model.root.position.set(x,y,z);
-  const facing=d<6?Math.atan2(P.x-x,P.z-z):n.yaw+.42*cos(w);
+  const moving=Math.atan2(n.len*cos(w),-.22*sin(w));
+  const meet=Math.atan2(P.x-x,P.z-z);
+  const facing=meet+shortAngle(moving-meet)*cruising;
   n.model.root.rotation.y+=shortAngle(facing-n.model.root.rotation.y)*(1-Math.exp(-9*dt));
-  n.model.root.visible=!game.inside()&&d<100;
+  n.model.root.visible=!game.inside()&&d<(fxPreference==='light'?33:62);
   n.ground.position.set(x,y+.043,z);n.ground.visible=n.model.root.visible;
-  if(n.model.root.visible)n.model.pose(time,abs(cos(w))*.7,d<7&&d>3.5,'');
+  if(n.model.root.visible){
+   const height=(y+n.model.eyeHeight-cam.position.y);
+   const look=(1-cruising)*clamp(Math.atan2(height,max(.44,d)),-.403,.39);
+   let pace=.47*hypot(n.len*cos(w),.22*sin(w))*cruising;
+   n.model.pose(time,pace,!dialogueNPC&&d<5.8&&d>3.75&&(time+i*1.3)%7<2.6,'',look,dialogueNPC===n)
+  }
   showLabel(n.tag,x,y+2.24,z,d<12&&d>.7&&!game.inside()&&!dialogueNPC)
  }
  const peer=state.peer;
@@ -126,11 +140,16 @@ function actorsUpdate(t,dt){
  for(let key of ['x','y','z'])buddy[key]+=(peer[key]-buddy[key])*f;
  buddy.yaw+=shortAngle(peer.yaw-buddy.yaw)*f;
  const {x,y,z,yaw}=buddy,d=hypot(x-P.x,z-P.z,y-P.y),same=(P.y<-2.2)===(y<-2.2);
- avatar.root.visible=same&&d>.68;avatar.root.position.set(x,y+(peer.boat?.58:0),z);avatar.root.rotation.y=PI-yaw;
+ avatar.root.visible=same&&d>.68;avatar.root.position.set(x,peer.boat?.304-.49*avatar.scale:y,z);avatar.root.rotation.y=PI-yaw;
  avatar.pose(time,peer.speed,peer.wave,peer.mode);
  if(avatar.root.visible&&!peer.mode){friendGround.position.set(x,y+.047,z);friendGround.visible=true}
  if(peer.boat||peer.parked){
- b.root.visible=same;b.root.position.set(peer.boat?x:peer.bx,0,peer.boat?z:peer.bz);b.root.rotation.y=PI-(peer.boat?yaw:peer.byaw);b.pose(time,peer.speed,peer.boat)
+ b.root.visible=same;b.root.position.set(peer.boat?x:peer.bx,0,peer.boat?z:peer.bz);b.root.rotation.y=PI-(peer.boat?yaw:peer.byaw);b.pose(time,peer.speed,peer.boat);
+   if(peer.boat&&same){
+    avatar.root.position.y+=b.body.position.y;
+    avatar.root.position.x-=.079*sin(avatar.root.rotation.y);avatar.root.position.z-=.079*cos(avatar.root.rotation.y);
+    avatar.rowWith(b.paddle)
+   }
  }
  if(seenChat!==peer.seq&&peer.chat){seenChat=peer.seq;toast(peerNow()+'　'+peer.chat,3.5);tone(780)}
  bubble.hidden=!peer.chat;bubble.textContent=peer.chat;

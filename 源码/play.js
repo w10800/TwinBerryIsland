@@ -160,10 +160,12 @@ let torch=new T.PointLight(0xffd69a,0,14,1.6);scene.add(torch);
 function lighting(t,dt){
  const inside=game.inside(),night=state.night+=(+state.dark-state.night)*min(1,dt*2.1);
  nightMix.value=night;waveTime.value=t;
- sun.color.setRGB(1,.91-.50*night,.78-.57*night);
- sun.intensity=3.21-night*.61;hemi.intensity=1.55-night*.53;hemi.color.setRGB(.84-.38*night,.928-.43*night,1.-.09*night);
- lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*4.4;torch.position.set(P.x,P.y+2.5,P.z);
- scene.fog.color.setRGB(.69-night*.19,.865-night*.50,.914-night*.595);scene.fog.density=game.inside()?.0007:cam.position.y>45?.00077:.00292;
+ sun.color.setRGB(1,.872-.517*night,.692-.56*night);
+ sun.intensity=4.79-night*1.6;hemi.intensity=1.36-night*.57;
+ hemi.color.setRGB(.784-.39*night,.901-.44*night,1.-.18*night);
+ hemi.groundColor.setRGB(.741-.35*night,.628-.37*night,.484-.18*night);
+ lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*.28;torch.position.set(P.x,P.y+2.5,P.z);
+ scene.fog.color.setRGB(.69-night*.19,.865-night*.50,.914-night*.595);scene.fog.density=game.inside()?.0007:cam.position.y>45?.00104:.00328;
  if(sound.ctx&&sound.enabled){
  let wave=.5+.2*sin(t*.84)+.2*sin(t*1.2),boost=clamp((30-hypot(P.x+143,P.z+34))/27,0,1),co=coast(P.x,P.z);
  sound.filter.frequency.value=inside?180:760+920*wave+boost*1510;
@@ -172,7 +174,7 @@ function lighting(t,dt){
 }
 let lastTime=0,resFactor=1,measured=0,frameBudget=0;
 function resize(){
- let w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=w<h?78:67;cam.updateProjectionMatrix();
+ let w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=glassLens.ordinary();cam.updateProjectionMatrix();
  let high=fxPreference==='high',low=fxPreference==='light';
  ren.setPixelRatio(min(devicePixelRatio||1,high?2:low?1.2:1.7,sqrt((high?4032000:low?990000:2060000)/(w*h)))*resFactor);
  ren.setSize(w,h,false)
@@ -190,7 +192,7 @@ function run(tm){
  }
  let t=state.time;
  let bob=state.ride?0:state.boat?.055*sin(3.6*t):state.swim?.067*sin(2.33*t):sin(2*walkTime)*.029*tilt;
- cam.position.set(P.x,viewY+1.63+jump+bob,P.z);cam.rotation.set(P.pitch,-P.yaw,0,'YXZ');cam.updateMatrixWorld();
+ cam.position.set(P.x,viewY+1.63+jump+bob,P.z);glassLens.view(cam.position,P.yaw,P.pitch,dt);cam.updateMatrixWorld();
  actorsUpdate(t,dt);lighting(t,dt);discover();updateHUD(tm);
  if(!state.modal||state.modal==='camera'||ren.info.render.frame===0)optics.frame();
  if(elapsed>0&&elapsed<.65&&!state.modal){
@@ -208,7 +210,7 @@ function run(tm){
  requestAnimationFrame(run)
 }
 window.addEventListener('resize',resize);
-resize();place(3,-24.6,PI-.12,-.075);
+resize();place(3,-24.6,PI-(innerHeight>innerWidth?.367:.18),-.089);
 Promise.all(mapLoad).then(()=>{
 $('loading').hidden=true;document.body.dataset.ready='true';network();
 requestAnimationFrame(run);
