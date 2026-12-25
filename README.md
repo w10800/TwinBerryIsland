@@ -1,10 +1,12 @@
-# 双莓岛 · 第七版 · 飞行翼与晚霞 · v7.0.0
+# 双莓岛 · 云瀑山与月牙湾 · 设计提案 · v8.0.0-design.1
 
-主宅、水院与戏水会客厅增高。加入跳跃、地图传送、飞行翼、电动滑板车、冲浪板与三种晚霞。
+用三维沙盘对照第七版地形和云瀑山方案。附山体剖面、室内平面、游线图与轮顶视线测算。
 
-[下载这个版本](https://github.com/w10800/TwinBerryIsland/releases/tag/v7.0.0)　·　[版本记录](CHANGELOG.md)
+[下载这个版本](https://github.com/w10800/TwinBerryIsland/releases/tag/v8.0.0-design.1)　·　[版本记录](CHANGELOG.md)
 
-解压后，用浏览器打开 `双莓岛_一起度假.html`。两人同游可在一台 Mac 上运行 `开双人房.command`，另一位从同一 Wi-Fi 下加入。
+打开 `02_云瀑山互动沙盘.html` 转动模型，或从 PDF 查看分区和视线。此标签以第七版游戏为基础。可玩的八处体验请选[第八版](https://github.com/w10800/TwinBerryIsland/releases/tag/v8.0.0)。
+
+在仓库里打开 `云瀑山/02_云瀑山互动沙盘.html` 即可查看沙盘。PDF 和概念图随设计包提供。
 
 从仓库运行时，先在根目录执行 `python3 源码/build.py`。详细操作见[先读我](先读我.txt)。
 
