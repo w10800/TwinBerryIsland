@@ -415,6 +415,7 @@ const furnishings=(()=>{
    g.setAttribute('finishUV',new T.Float32BufferAttribute(b.f,3));g.setIndex(b.i);g.computeVertexNormals();g.computeBoundingSphere();
    let m=new T.Mesh(g,mat);m.receiveShadow=m.castShadow=true;
    const c=g.boundingSphere.center.clone();g.translate(-c.x,-c.y,-c.z);
+   packScene9.compact(g);
    const detail=new T.LOD();detail.name='Residential details';detail.position.copy(c);m.name='Veranda fittings';
    detail.addLevel(m,0);detail.addLevel(new T.Group(),64,.07);scene.add(detail)
   }

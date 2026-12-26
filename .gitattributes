@@ -15,3 +15,4 @@
 源码/horizon.js -diff linguist-generated
 源码/lightfield.js -diff linguist-generated
 
+*.cmd -text whitespace=cr-at-eol

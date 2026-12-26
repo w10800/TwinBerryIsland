@@ -15,10 +15,13 @@ function interact(){
 }
 function keyDown(e){
  let k=e.code;
+ if(state.modal==='build9')return;
  if(k==='Escape'){if(state.modal&&!state.full)closeSheet();else if(dialogueNPC)closeTalk();else if(Trips.active)Trips.leave();return}
- if(e.target.matches('input'))return;
+ if(e.target.matches('input,select,textarea,[contenteditable]')||e.metaKey||e.ctrlKey||e.altKey)return;
  if(k==='KeyM'&&!e.repeat&&!state.full){e.preventDefault();showMap();return}
  if(state.modal)return;
+ if(!e.repeat&&k==='KeyK'){e.preventDefault();skyMenu();return}
+ if(!e.repeat&&k==='KeyL'){e.preventDefault();Life9.open();return}
  if(k==='KeyY'&&!e.repeat){e.preventDefault();Trips.show();return}
  if(Trips.active&&Trips.key(e))return;
  if(k==='Tab'){e.preventDefault();if(!e.repeat)showPass();return}
@@ -165,8 +168,9 @@ function discover(){
  if(state.ride)$('ride').textContent=state.ride.label+'　·　'+Math.ceil(state.ride.seconds-state.ride.t)+' 秒'
 }
 const compassNames=['北','东北','东','东南','南','西南','西','西北'];
+let chartTime9=0;
 function updateHUD(tm){
- if(state.modal==='map'&&$('atlas')&&tm-miniTime>300)plotMap($('atlas'),true);
+ if(state.modal==='map'&&$('atlas')&&tm-chartTime9>350){plotMap($('atlas'),true);chartTime9=tm}
  if(tm>state.noticeUntil)$('toast').classList.remove('up');
  if(!state.hud)return;
  mobilityHUD();
@@ -174,11 +178,12 @@ function updateHUD(tm){
   miniTime=tm;plotMap($('mini'),false);
   if((state.boat||state.travel)||(hintTime&&tm>=hintTime)){$('guide').hidden=$('touchguide').hidden=true}
   const nr=spots.filter(p=>!['suite','lounge'].includes(p.id)&&(!p.level||abs(P.y-p.level)<1.29)).map(p=>[rangeOf(p),p]).sort((a,b)=>a[0]-b[0])[0];
-  const area=Trips.active?Trips.active.title:state.travel==='wing'?'岛屿上空':game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
-   (nr[0]<max(9,nr[1].r)?nr[1].name:abs(P.x)<53&&P.z>-32&&P.z<83?'月牙湾':coast(P.x,P.z)>5?'外潟湖':P.x<0?'草莓岬':'蓝莓岸');
+  const room9=Resort9.roomHere(),home9=Land9.containing(P.x,P.z)?.p;
+  const area=room9?civicSpec.hotels[room9.id].name+' '+room9.code:home9?(home9.blueprint?.name||home9.id+' · '+civicSpec.build[home9.kind].name):Trips.active?Trips.active.title:state.travel==='wing'?'岛屿上空':game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
+   (nr[0]<max(9,nr[1].r)?nr[1].name:abs(P.x)<53&&P.z>-32&&P.z<83?'月牙湾':coast(P.x,P.z)>5?'外潟湖':P.z< -225&&abs(P.x)<169?'中央港':P.x< -300?'草莓岛':P.x>862&&P.z< -418&&P.z> -616?'汐光集':P.x>446&&P.z< -212&&P.z> -812?'榕荫里':P.x<0?'草莓岬':'蓝莓岸');
   if($('region').textContent!==area)$('region').textContent=area;
   let angle=((Math.round(P.yaw/rad)%360)+360)%360;
-  $('compass').textContent=compassNames[Math.round(angle/45)%8]+'　'+angle+'°　'+(state.boat?'划艇':state.swim?'游泳':skyNames[state.dark?state.sky:0])
+  $('compass').textContent=compassNames[Math.round(angle/45)%8]+'　'+angle+'°　'+(state.boat?'划艇':state.swim?'游泳':IslandClock.name())
  }
  const goal=navTarget(),el=$('navPoint');el.hidden=!goal;
  if(goal){
@@ -197,20 +202,22 @@ let fairy=new T.PointsMaterial({size:2.7,map:new T.CanvasTexture(glowCtx),transp
 let lights=new T.Points(new T.BufferGeometry().setFromPoints(recorded.lamps.map(x=>new V(...x))),fairy);scene.add(lights);
 let torch=new T.PointLight(0xffd69a,0,14,1.6);scene.add(torch);
 function lighting(t,dt){
- const inside=game.inside(),night=state.night+=(+(Lookout.welcome||state.dark)-state.night)*min(1,dt*2.1);
- nightMix.value=night;waveTime.value=t;
- const hue=duskMix.value,blend=night<.046?1:1.-Math.exp(-3.84*dt);
- hue.x+=((state.sky===1?1:0)-hue.x)*blend;
- hue.y+=((state.sky===2?1:0)-hue.y)*blend;
- hue.z+=((state.sky===3?1:0)-hue.z)*blend;
+ const inside=game.inside();
+ IslandClock.light(t);
+ const night=state.night,hue=duskMix.value,deep=state.midnight;
  const rose=night*hue.x,indigo=night*hue.y;
  sun.color.setRGB(1,.872-.517*night-.063*rose-.116*indigo,.692-.56*night+.113*rose+.147*indigo);
  sun.intensity=4.79-night*1.6-.27*rose-.68*indigo;hemi.intensity=1.36-night*.57+.088*rose+.017*indigo;
  hemi.color.setRGB(.784-.39*night+.171*rose+.127*indigo,.901-.44*night-.037*rose-.102*indigo,1.-.18*night+.123*rose+.217*indigo);
  hemi.groundColor.setRGB(.741-.35*night+.099*rose,.628-.37*night+.009*rose-.062*indigo,.484-.18*night+.094*rose+.185*indigo);
- lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*.28;torch.position.set(P.x,P.y+2.5,P.z);
+ sun.color.lerp(IslandClock.moonlight,deep);
+ hemi.color.lerp(IslandClock.cobalt,deep);hemi.groundColor.lerp(IslandClock.navy,deep);
+ sun.intensity=sun.intensity*(1-deep)+.53*deep;
+ hemi.intensity=hemi.intensity*(1-deep)+.64*deep;
+ lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*.28+deep*3.29;torch.position.set(P.x,P.y+2.5,P.z);
  scene.fog.color.setRGB(.69-night*.19+.19*rose-.023*indigo,.865-night*.50-.032*rose-.148*indigo,.914-night*.595+.179*rose+.189*indigo);
- scene.fog.density=inside?.0007:.00328-.00224*clamp((cam.position.y-16)/31,0,1);
+ scene.fog.color.lerp(IslandClock.mist,deep);
+ scene.fog.density=inside?.0007:.00146-.00091*clamp((cam.position.y-14)/144,0,1);
  if(sound.ctx&&sound.enabled){
  let wave=.5+.2*sin(t*.84)+.2*sin(t*1.2),boost=clamp((30-hypot(P.x+143,P.z+34))/27,0,1),co=coast(P.x,P.z);
  sound.filter.frequency.value=inside?180:760+920*wave+boost*1510;
@@ -220,13 +227,15 @@ function lighting(t,dt){
 let lastTime=0,resFactor=1,measured=0,frameBudget=0;
 function resize(){
  let w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=glassLens.ordinary();cam.updateProjectionMatrix();
- let high=fxPreference==='high',low=fxPreference==='light';
- ren.setPixelRatio(min(devicePixelRatio||1,high?2:low?1.2:1.7,sqrt((high?4032000:low?990000:2060000)/(w*h)))*resFactor);
+ let ultra=fxPreference==='ultra',high=fxPreference==='high',low=fxPreference==='light';
+ const native=devicePixelRatio||1,pixelCap=ultra?8294400:high?4032000:low?990000:2060000;
+ ren.setPixelRatio(min(ultra?max(1.275,native):native,ultra?2.5:high?2:low?1.2:1.7,sqrt(pixelCap/(w*h)))*resFactor);
  ren.setSize(w,h,false)
 }
 function run(tm){
  const elapsed=lastTime?(tm-lastTime)/1000:.016,dt=clamp(elapsed,0,.16);lastTime=tm;
  if(!document.hidden){
+ Citizen.tick(dt);IslandClock.tick(tm,dt);Life9.tick();
  if(!state.modal){
   state.time+=dt;
   if(Trips.active){Trips.tick(dt)}else if(state.ride){
@@ -238,7 +247,7 @@ function run(tm){
  let t=state.time;
  moveView(t,dt);
  actorsUpdate(t,dt);Trips.cast(t,dt);lighting(t,dt);discover();updateHUD(tm);
- if(!state.modal||state.modal==='camera'||ren.info.render.frame===0){optics.frame();Trips.afterFrame()}
+ if(!state.modal||state.modal==='camera'||state.modal==='sky'||state.modal==='preview'||ren.info.render.frame===0){optics.frame();Trips.afterFrame()}
  if(elapsed>0&&elapsed<.65&&!state.modal){
   measured++;frameBudget+=elapsed;
   if(measured>=40){
@@ -254,8 +263,9 @@ function run(tm){
  requestAnimationFrame(run)
 }
 window.addEventListener('resize',resize);
+packScene9.finish();
 resize();place(1.523,-23.619,PI-(innerHeight>innerWidth?.367:.18),-.089);
-Promise.all(mapLoad).then(()=>{
+Promise.all([...mapLoad,Citizen.init()]).then(()=>{
 Trips.init();Lookout.show();$('loading').hidden=true;document.body.dataset.ready='true';network();
 requestAnimationFrame(run);
 });

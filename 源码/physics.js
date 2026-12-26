@@ -16,7 +16,7 @@ for(const object of world.children){
   canopyAt(a.x,a.z,size*.346,a.y-size*.235,a.y+size*.264)
  }
 }
-const pace={walk:7.35,sprint:13.8,swim:5.16,swimFast:8.24,kayak:9.52,kayakFast:13.4,scooter:14,scooterFast:21,foil:17,foilFast:24,wing:24,wingFast:36};
+const pace={walk:7.35,sprint:13.8,swim:5.16,swimFast:8.24,kayak:9.52,kayakFast:13.4,scooter:14,scooterFast:21,foil:17,foilFast:24,wing:31,wingFast:57};
 function traverseGround(x,z,startFoot=P.y){
  const radius=state.travel==='scooter'?.378:bodyRadius;
  let base=supportAt(x,z,P.y,radius),diff=base-P.y;
@@ -29,7 +29,8 @@ function traverseGround(x,z,startFoot=P.y){
    if(d>.000001&&max(stoneTop(x+u*.257/d,z+v*.257/d,.14),Ridge.height(x+u*.257/d,z+v*.257/d))>P.y+.49)return false
  }
  const run=hypot(x-P.x,z-P.z);
- const climbStep=grounded&&(stoneTop(x,z,.23)>=base-.03||Ridge.height(x,z)>2&&Ridge.mask(x,z,.205)>=base-.03)?max(0,accumulatedRise+diff-.811*run):0;
+ const steep=grounded&&base>2.1&&(partial9.massif?.height(x,z)??-100)>=base-.45;
+ const climbStep=grounded&&(steep||stoneTop(x,z,.23)>=base-.03||Ridge.height(x,z)>2&&Ridge.mask(x,z,.205)>=base-.03)?max(0,accumulatedRise+diff-.811*run):0;
  if(climbStep>.351)return false;
  const y=grounded&&(diff>=-.445||climb)?base:max(base,P.y);
  if(!Number.isFinite(y)||solidAtFoot(x,z,y,radius,bodyHeight+(state.travel==='scooter'?.168:0)))return false;

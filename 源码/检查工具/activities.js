@@ -27,7 +27,10 @@
   let g=o.geometry;if(seen.includes(g))return;seen.push(g);
   let n=g.attributes.position.count;
   for(let [k,a] of Object.entries(g.attributes)){
-   if(a.count!==n)bad.push('attribute count '+k+' '+o.name);
+   if(a.isInstancedBufferAttribute){
+     const required=o.isInstancedMesh?o.count:(Number.isFinite(g.instanceCount)?g.instanceCount:0);
+     if(!a.meshPerAttribute||a.count*a.meshPerAttribute<required)bad.push('instance count '+k+' '+o.name)
+   }else if(a.count!==n)bad.push('attribute count '+k+' '+o.name);
    if(!a.array.every(Number.isFinite))bad.push('nonfinite attribute '+k+' '+o.name)
   }
   if(g.index&&!g.index.array.every(v=>v>=0&&v<n))bad.push('invalid index '+o.name);
@@ -54,7 +57,7 @@
  jump(108, -38,7.48);ride('滑进');o.push(['slide',P.x,P.y,P.z]);
  const l=local(byId.F,14.44,16.84);
  jump(...l);along(79,PI);o.push(['upper',P.x,P.y,P.z]);assert(P.y>=7.39,'climb steps to slide',JSON.stringify(P));
- jump(181.24,25.18);assert(state.seen.has('tea'),'tea stamp');
+ jump(entries.tea[0],entries.tea[1]);assert(state.seen.has('tea'),'tea stamp');
  assert(village.every(s=>state.seen.has(s)),'six goals',Array.from(state.seen));
  for(let i=0;i<people.length;i++){
   const n=people[i];jump(n.x,n.z+.85);assert(label()?.includes(n.name.split(' · ')[0]),'talk '+n.type,label());
@@ -62,6 +65,8 @@
  }
  const actsNear=[];
  for(let a of acts){
+  // Key-required interiors are checked separately with a valid room reservation.
+  if(Resort9.roomHere(a.x,a.y,a.z))continue;
   let label0=typeof a.label==='string'?a.label:a.label();
   let ok=false;
   P.y=a.y;

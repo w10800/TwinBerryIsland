@@ -1,0 +1,306 @@
+/* The time control is intentionally narrow so the live sky stays visible. */
+#islandStrip{display:flex;position:absolute;left:var(--x);top:calc(var(--y) + 128px);align-items:flex-start;gap:8px;flex-direction:column}
+#islandStrip button{height:40px;padding:0 12px;gap:7px;font-size:13px;border-radius:14px}
+#islandStrip kbd{font-size:11px;min-width:18px;line-height:18px}
+#islandStrip .ico{width:19px;height:19px;color:#ffdfaa}
+#islandStrip b,#islandStrip time{color:#ffe7b8;font-variant-numeric:tabular-nums}
+#islandStrip #clockHUD{background:#0b3438a8;border-color:#d3ece93f;height:33px;font-size:12px}
+#islandStrip #clockHUD:hover{background:#194040}
+#islandStrip time{font-size:14px;font-weight:650}
+body.arrival #islandStrip,#hud.inSession #islandStrip{display:none}
+#shade:has(.sunClock),#shade:has(.construction){background:linear-gradient(90deg,#07293204,#13254211 60%,#0f243838);backdrop-filter:none;justify-content:end;padding-right:var(--x)}
+#sheet.sunClock{width:min(94vw,390px);background:#fbf9f1f5;box-shadow:0 9px 44px #10292936}
+#sheet.sunClock header{background:none}
+.sunRow{display:flex;align-items:center;gap:16px}
+#content #watch{font:500 48px/1.2 Georgia;letter-spacing:-1px;color:#153c39;font-variant-numeric:tabular-nums}
+.sunRow small{display:block;color:#5d746d}
+.sunRuler{display:flex;justify-content:space-between;font-size:11px;margin-top:2px;color:#748985}
+#content #skySlider{appearance:none;-webkit-appearance:none;margin:20px 0 0;height:10px;cursor:pointer;padding:0;background:linear-gradient(90deg,#1c254e,#525586 18%,#f4a893 25%,#9ad1e4 34%,#66a7c9 56%,#fed185 70%,#dc8090 75%,#614b89 80%,#192544 94%);border:none;touch-action:pan-x}
+#skySlider::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:3px solid #fff9ef;box-shadow:0 1px 5px #27303f8a;background:#114a48;border-radius:50%}
+#hourSet,#rates{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:16px}
+#content #hourSet button{display:grid;gap:5px;font-size:12px;padding:5px;border-radius:10px;background:transparent}
+#hourSet i{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at var(--sun-x,38%) var(--sun-y,62%),#fffbe3 13%,transparent 16%),linear-gradient(0deg,var(--sea) 25%,var(--light) 29%,var(--sky) 93%);box-shadow:inset 0 0 2px #1c282a24}
+#hourSet .day{--sea:#259fa4;--light:#a2defb;--sky:#3682ba;--sun-y:32%}
+#hourSet .sunrise{--sea:#57a6ae;--light:#fbd9ae;--sky:#c18190}
+#hourSet .amber{--sea:#ba7544;--light:#f6b357;--sky:#be6263}
+#hourSet .rose{--sea:#a25876;--light:#ff9294;--sky:#8e81b1}
+#hourSet .plum{--sea:#614473;--light:#db7998;--sky:#58479c}
+#hourSet .stars{--sea:#143858;--light:#525988;--sky:#12234c;--sun-y:29%;--sun-x:65%}
+#content #hourSet button.chosen,#content #hourSet button:hover{background:#d9e6de}
+#rates{grid-template-columns:repeat(4,minmax(0,1fr))}
+#content #rates button{padding:7px 0;background:#ecebe1;border-radius:8px;font-size:13px}
+#content #rates button[aria-pressed=true]{background:#205752;color:#fff8db}
+#content #rates button:hover{box-shadow:inset 0 0 0 1px #1a6d688c}
+@media(max-width:850px),(pointer:coarse){
+ #islandStrip{left:var(--x);top:calc(var(--y) + 247px);gap:6px}
+ #islandStrip #civil{height:35px;font-size:12px;gap:4px;padding:0 8px}
+ #islandStrip #clockHUD{height:29px;gap:5px;padding:0 8px}
+ #islandStrip kbd,#clockHUD span{display:none}
+ #islandStrip .ico{width:17px;height:17px}
+}
+@media(max-width:670px) and (orientation:portrait){
+ #shade:has(.sunClock),#shade:has(.construction){justify-content:center;padding:0;align-items:flex-end}
+ #sheet.sunClock{width:100%;max-height:64dvh;border-radius:24px 24px 0 0}
+ #sheet.sunClock header{padding-top:10px;padding-bottom:2px;background:#fbf9f1}
+ #sheet.sunClock header small{display:none}
+ #sheet.sunClock h2{font-size:20px}
+ .sunClock #content{padding:0 18px max(16px,env(safe-area-inset-bottom))}
+ #content #watch{font-size:36px}
+ #hourSet,#rates{margin-top:8px}
+ #funds{display:none}
+}
+@media(max-height:700px) and (max-width:670px) and (orientation:portrait){
+ #islandStrip{top:calc(var(--y) + 241px)}
+}
+@media(max-height:510px){
+ #islandStrip{left:calc(var(--x) + 104px);top:calc(var(--y) + 92px);gap:5px}
+ #islandStrip #civil,#islandStrip #clockHUD{height:31px;font-size:11px;gap:4px;padding:0 8px;border-radius:11px}
+ #islandStrip kbd,#clockHUD span,#funds{display:none}
+ #islandStrip time{font-size:12px}
+ #sheet.sunClock{max-height:97dvh}
+ #sheet.sunClock header{padding:8px 16px 0;background:#fbf9f1}
+ #sheet.sunClock header small{display:none}
+ #sheet.sunClock h2{font-size:18px}
+ .sunClock #content{padding:0 16px 12px}
+ #content #watch{font-size:32px}
+ #hourSet,#rates,.sunClock #content .row{margin-top:5px}
+ #content #skySlider{margin-top:9px}
+ .sunClock #content p{font-size:11px;line-height:1.4;margin-bottom:7px}
+}
+
+/* A pocket journal, with a consistent home, market and building flow. */
+#sheet.civilBook{width:min(94vw,648px);background:#faf8f0;overscroll-behavior:contain;scrollbar-color:#afc5b9 transparent}
+#sheet.civilBook header{padding:20px 26px 9px;z-index:4;background:#faf8f0}
+#sheet.civilBook header small{display:none}
+#sheet.civilBook h2{font:650 27px/1.26 'Songti SC','STSong',serif;letter-spacing:.04em}
+.civilBook #content{padding-top:0}
+.civilBook #content>nav{position:sticky;top:65px;margin:0 -6px 16px;padding:6px 5px;background:#eeeede;border-radius:14px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;z-index:2}
+.civilBook #content nav button{padding:9px 2px;background:transparent;border-radius:10px;color:#42615a;font-weight:600;font-size:13px;gap:5px}
+.civilBook #content nav button.selected{background:#fffef6;color:#074b41;box-shadow:0 2px 6px #33341e14}
+.civilBook .ico{width:16px;height:16px}
+.bookTop,.currency9,.serviceLine,.serviceLine aside,#lifeBody .rowTitle,.passID,.stats9,.vital,.choice9,.bankForm,.accountTop,.lotTitle,.heroQuantity,.quote9{display:flex;align-items:center;gap:9px}
+.bookTop,.serviceLine,#lifeBody .rowTitle,.passID,.stats9,.choice9,.lotTitle,.heroQuantity,.quote9{justify-content:space-between}
+.bookTop{padding:0 1px 9px;color:#648377;letter-spacing:.085em}
+.bookTop small{font:540 11px/1.42 Georgia,"PingFang SC",sans-serif}
+.currency9{font-size:12px;letter-spacing:.04em;gap:5px}
+#content .currency9 b{font:650 15px/1.1 system-ui;letter-spacing:0}
+#receipt9{position:sticky;top:127px;margin-bottom:14px;padding:9px 14px;font-size:13px;color:#fff8dc;background:#226455;box-shadow:0 3px 12px #0f413925;border-radius:11px;z-index:2}
+#receipt9.failed{background:#963f2c}
+.civilBook .residentPass,.civilBook .bankCard,.hotel9{background:linear-gradient(125deg,#104a47,#236558 73%,#467f67);color:#fffdf2;position:relative;overflow:hidden;border-radius:17px;padding:20px 22px;font-size:13px;isolation:isolate}
+.residentPass::before,.hotel9::before,.bankCard::before{content:'';position:absolute;width:275px;height:275px;top:-22px;right:-56px;background:repeating-radial-gradient(ellipse at 60% 44%,transparent 0 11px,#f7ecc441 11.5px 12px,transparent 12.3px 14px);transform:rotate(19deg) skew(-17deg,-9deg);opacity:.54;border-radius:50%;z-index:-1}
+.residentPass::after,.hotel9::after{content:'';height:43px;width:43px;position:absolute;top:52px;right:13%;border-radius:50%;background:#ffda91;box-shadow:0 0 0 6px #fff2cf24;z-index:-1}
+.passID{font-size:12px;color:#dbf4dd;letter-spacing:.07em}
+#lifeBody h3,.construction h3{margin:0;font-size:17px;color:#1f5048;line-height:1.55}
+#lifeBody .residentPass h3,#lifeBody .hotel9 h3{color:#fffbed;font:600 28px/1.4 'Songti SC',serif;margin:8px 0;overflow-wrap:anywhere;max-width:78%}
+#lifeBody .residentPass .stats9{border-top:1px solid #f7fbe22f;padding-top:12px;margin:15px 0 0}
+#lifeBody .stats9{margin:6px 0 14px;gap:26px}
+.stats9 .vital{flex:1;min-width:0;font-size:12px;white-space:nowrap}
+.stats9 .vital>i{height:6px;background:#e2e9dc;border-radius:8px;display:block;overflow:hidden;flex:1}
+.vital i i{background:#3d906c;display:block;height:100%;border-radius:8px}
+.vital:nth-of-type(2) i i{background:#e89453}
+.residentPass .stats9 .vital>i{background:#e3f3d82a}
+#content .residentPass .vital b{color:#fffced}
+.residentPass .vital i i{background:#b7e1be}.residentPass .vital:nth-of-type(2) i i{background:#ffcf8b}
+#lifeBody .rowTitle{margin:20px 0 9px}
+#lifeBody .rowTitle small{color:#6a847a;font-size:12px}
+#lifeBody .row{margin:13px 0;gap:8px}
+#lifeBody .civilGrid,.roomList9,.material9,.landGrid9{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}
+#lifeBody button,.construction #content button{background:#e2ece4;color:#195346;border-radius:11px;line-height:1.45;font-size:14px;padding:10px 14px;transition:background .17s,box-shadow .17s}
+#lifeBody button:hover,.construction #content button:hover{box-shadow:inset 0 0 0 1px #36695d55;background:#d0e4dd}
+#lifeBody .destination{justify-content:space-between;font-size:15px;text-align:left;min-height:65px;gap:4px;padding:13px 15px;border:1px solid #e1e7d9;background:#fffef8}
+#lifeBody .destination:hover{background:#eff5e9}
+#lifeBody .destination small,.serviceLine small,.roomList9 small,.material9 small,.landGrid9 small,#login9 label,.qty9,.postal9 small,.slotPrice small{font-size:12px;line-height:1.53;color:#58766d;display:block;font-weight:400;margin-top:4px}
+#lifeBody .destination em{font:400 18px/1 system-ui;color:#9c8155}
+#lifeBody .main9,#lifeBody .pay9,.construction #content .main9{background:#135c53;color:white}
+#lifeBody .main9:hover,#lifeBody .pay9:hover,.construction #content .main9:hover{background:#0b413c}
+#lifeBody .pay9{min-width:83px}
+#lifeBody .danger9,.construction #content .danger9{background:#f5e4db;color:#973f25}
+#lifeBody button:disabled,.construction #content button:disabled{opacity:.49;cursor:default}
+.civilBook.working9 #lifeBody,.construction.working9 #content{opacity:.69;pointer-events:none}
+#lifeBody p.note9,.construction #content p.note9{margin:10px 0 14px;color:#546e67;line-height:1.78;font-size:13px}
+.serviceLine{padding:13px 0;border-bottom:1px solid #58766d24;align-items:center;overflow-wrap:anywhere}
+.serviceLine:last-child{border-bottom:0}
+.serviceLine strong{font-size:14px;font-weight:600;line-height:1.46}
+.serviceLine aside{flex-shrink:0;max-width:52%;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.serviceLine aside button{white-space:nowrap}
+#lifeBody .serviceLine button{font-size:13px;padding:8px 13px}
+.chip9,.tagItem{color:#26634b;background:#e5eee0;display:inline-block;font-weight:600;padding:3px 8px;border-radius:6px;font-size:12px}
+.tagItem{font-size:11px;margin-right:8px;vertical-align:1px}
+.tone-cafe,.tone-bakery{background:#f5e5ca;color:#81542d}
+.tone-mall,.tone-gift{background:#f3e5e2;color:#904934}
+.tone-supply,.tone-pharmacy{background:#e0e9ee;color:#2f6276}
+#lifeBody .choice9,.construction #content .choice9{background:#efece0;padding:4px;gap:4px;border-radius:13px;margin:12px 0 14px}
+#lifeBody .choice9 button,.construction #content .choice9 button{flex:1;padding:8px 5px;font-size:13px;border-radius:10px}
+#lifeBody .choice9 button:not(.main9),.construction #content .choice9 button:not(.main9){background:transparent}
+#login9{margin-bottom:20px}
+#login9 label{display:block;margin:12px 0;font-size:13px}
+#login9 input{margin-top:4px}
+#content :is(input,textarea,select){outline-color:#24705f;font-family:inherit;user-select:text}
+#content #auth9{width:100%;font-size:15px;padding:12px}
+#lifeBody .qty9{display:flex;justify-content:space-between;align-items:center;font-size:14px;gap:10px;line-height:35px}
+#lifeBody .qty9 input{font:500 16px/1.38 system-ui;font-variant-numeric:tabular-nums;text-align:center;padding:8px 4px;width:106px}
+#lifeBody .bankForm .qty9{margin:0;flex:1}
+#lifeBody .bankForm input{flex:1;min-width:0;width:72px}
+#lifeBody .bankForm button{min-width:72px}
+.civilBook .bankCard{background:linear-gradient(120deg,#173733,#194949 73%,#45625b);display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bankCard small,.hotel9 small,.post9 small{font:500 11px/1.5 Georgia,sans-serif;letter-spacing:.14em;grid-column:1/-1;color:#ffdfa1}
+.bankCard strong{display:block;font:500 35px/1.22 Georgia;letter-spacing:.013em}
+.ledger9{font:500 13px/1.49 system-ui;font-variant-numeric:tabular-nums}
+.less9,.short{color:#a24225}
+.more9{color:#228063}
+.civilBook .hotel9{background:linear-gradient(117deg,#23475c,#47979a)}
+.civilBook .hotel9.palm{background:linear-gradient(112deg,#533925,#a97940)}
+.civilBook .hotel9 span{display:block;max-width:76%}
+#lifeBody .roomList9,.material9{grid-template-columns:repeat(3,minmax(0,1fr))}
+#lifeBody .roomList9 button,.material9 button,.landGrid9 button{display:flex;flex-direction:column;gap:1px;align-items:flex-start;text-align:left}
+#lifeBody .roomList9 button{padding:14px}
+.roomList9 strong{font:600 24px/1.35 Georgia}
+#lifeBody :is(.roomList9,.material9,.landGrid9) .main9 small{color:#daeee3}
+.post9{padding:23px 20px 12px;background:linear-gradient(149deg,#ddebdc,#f7eccc);border-radius:12px}
+.post9 label{display:block;margin-top:10px;font:550 20px/1.3 'Songti SC',serif}
+.post9 small{color:#376255}
+.post9 textarea{width:100%;font-size:16px;line-height:1.64;background:transparent;color:#254943;border:none;box-shadow:0 1px 0 #998a6238;display:block;margin:8px 0;resize:vertical}
+@media(max-width:610px){
+ #sheet.civilBook{width:100vw;max-height:93dvh;border-radius:21px 21px 0 0}
+ #shade:has(.civilBook){align-items:end}
+ #sheet.civilBook header{padding:14px 16px 7px}
+ #sheet.civilBook h2{font-size:22px}
+ .civilBook #content{padding:0 15px max(22px,env(safe-area-inset-bottom))}
+ .civilBook #content>nav{top:57px;gap:2px}
+ .civilBook #content nav button{flex-direction:column;gap:2px;font-size:12px;padding:6px 0}
+ #receipt9{top:115px}
+ #lifeBody .choice9 button{font-size:12px;padding:7px 3px}
+ .bookTop small{font-size:10px;letter-spacing:.03em}
+ #lifeBody .destination{font-size:14px;padding:10px;min-height:58px}
+ #lifeBody :is(.rowTitle h3,h3){font-size:16px}
+ .serviceLine{gap:4px}
+ .serviceLine aside{max-width:46%}
+ #lifeBody .serviceLine button{padding:8px 9px;font-size:12px}
+ .serviceLine strong{font-size:13px}
+ #lifeBody .stats9{gap:14px}
+ .vital{gap:4px}
+ .civilBook .residentPass,.civilBook .bankCard,.hotel9{padding:15px 16px}
+ #lifeBody .residentPass h3,#lifeBody .hotel9 h3{font-size:25px}
+ #lifeBody :is(.bankForm,.row) button{font-size:13px;padding:9px 11px}
+}
+@media(max-height:510px){
+ #sheet.civilBook{width:min(93vw,670px);max-height:96dvh}
+ #sheet.civilBook header{padding:7px 16px 4px}
+ #sheet.civilBook h2{font-size:21px}
+ .civilBook #content>nav{position:static;padding:3px}
+ .civilBook #content nav button{padding:5px 2px}
+ .civilBook .bookTop{display:none}
+ #receipt9{top:46px}
+}
+.lotTitle{padding:16px 17px;background:#f0ead8;border:1px solid #e5dabe;border-radius:13px}
+#lifeBody .lotTitle small{font-size:12px;color:#50685c}
+.lotTitle h3{margin:3px 0}
+#lifeBody .landGrid9 button{background:#fdfcf5;border:1px solid #d9e5da;align-items:stretch}
+#lifeBody .landGrid9 .main9{background:#155d51}
+#lifeBody .landGrid9 button>span{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.landGrid9 strong{font:650 22px/1.2 Georgia}
+#lifeBody #goods9{border:1px solid #acb8af;color:#18483e;border-radius:8px;padding:9px 12px;background:#fff;width:100%;margin:5px 0;font-size:16px}
+.sale9{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+#lifeBody .sale9 .qty9{min-width:0;margin-bottom:8px}
+#lifeBody .sale9 input{max-width:56%}
+#sheet.construction{width:min(96vw,356px)}
+.construction .quote9{margin:16px 0;border-top:1px solid #58705d30;padding-top:13px;font-size:13px}
+.construction .quote9 strong{font-size:18px}
+#sheet.construction #content .choice9 button{line-height:20px;white-space:nowrap}
+#sheet.construction #content .row button{padding:9px;font-size:13px}
+#shade:has(.construction){align-items:center}
+#b9 .row{color:inherit}
+@media(max-width:759px){
+ #shade:has(.construction){align-items:end;justify-content:center;padding:0}
+ #sheet.construction{width:100vw;border-radius:21px 21px 0 0;max-height:45dvh}
+ #sheet.construction header{padding:9px 16px 2px}
+ #sheet.construction h2{font-size:19px}
+ #sheet.construction header small,#sheet.construction p.note9{display:none}
+ #sheet.construction #content{padding:0 16px max(14px,env(safe-area-inset-bottom))}
+ #sheet.construction #content .row,.construction .quote9,#sheet.construction .choice9{margin:7px 0}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #shade:has(.construction){align-items:center;justify-content:flex-end}
+ #sheet.construction{max-height:96dvh;width:min(46vw,345px);border-radius:16px}
+ #sheet.construction header{padding:8px 12px 2px}
+ #sheet.construction header small,#sheet.construction p.note9{display:none}
+ #sheet.construction h2{font-size:20px}
+ #sheet.construction #content{padding:0 12px 12px}
+ #sheet.construction #content .choice9{margin:4px 0}
+}
+
+body:has(#shade:not([hidden]) :is(.sunClock,.construction)) #hud,body:has(#b9) #hud{opacity:0;visibility:hidden}
+
+#chartFrame{position:relative;border-radius:14px;overflow:hidden}
+#sheet.atlas #atlas{touch-action:none;cursor:crosshair}
+#chartButtons{position:absolute;left:9px;top:9px;display:flex;gap:4px}
+#content #chartButtons button{padding:0;width:30px;height:30px;border-radius:9px;background:#fffef3eb;color:#15433c;border:1px solid #0e45402e;font:500 17px system-ui}
+#content #chartButtons button:hover{background:#ffedbd}
+#chartButtons .ico{width:17px;height:17px}
+#sheet.atlas #index9{min-width:0;display:flex;flex-direction:column;gap:9px}
+#find9,.districts9{display:flex;gap:5px;align-items:center}
+#content #find9 input{padding:7px 12px;min-width:0;font-size:14px}
+#content #find9 button{flex-shrink:0;padding:8px 14px}
+#content .districts9{display:grid;grid-template-columns:repeat(4,1fr)}
+#content .districts9 button{padding:6px 1px;font-size:12px;border-radius:8px;letter-spacing:-.01em;background:#ede9da;white-space:nowrap}
+#content #index9 button.picked{background:#155a51;color:white}
+#sheet.atlas #index9 .targets{height:min(48dvh,471px);min-height:91px;gap:6px;scroll-padding:4px}
+#sheet.atlas #index9 .targets i{background:#ccdbce;color:#355e56;min-width:23px;width:auto;padding:0 3px}
+#sheet.atlas #index9 .targets button.focus i{background:#ffe0a6;color:#674b25}
+#sheet.atlas #index9 .targets button span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#sheet.atlas #index9 .targets button{min-width:0}
+#sheet.atlas #goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;overflow-wrap:anywhere}
+#sheet.atlas #goal div{grid-column:1/-1}
+#sheet.atlas #goal b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sheet.atlas #content #tryHere{background:#f3d598;color:#473925}
+@media(max-width:850px) and (orientation:portrait){
+ #sheet.atlas{overflow:auto;overscroll-behavior:contain}
+ #sheet.atlas #index9{gap:6px}
+ #sheet.atlas #index9 .targets{grid-template-columns:repeat(2,minmax(0,1fr));height:clamp(108px,calc(90dvh - min(57vw,365px) - 333px),345px)}
+ #content #find9 input{font-size:16px}
+ #sheet.atlas #index9 .targets i{min-width:21px}
+ #sheet.atlas #content #goto button{white-space:nowrap;font-size:12px;padding:8px 3px}
+ #content #chartButtons button{width:26px;height:26px}
+ #sheet.atlas #goal div{max-height:3.24em;overflow:auto}
+}
+@media(max-height:615px) and (orientation:landscape){
+ #sheet.atlas #index9 .targets{height:max(94px,calc(96dvh - 179px))}
+ #sheet.atlas #index9{gap:5px}
+ #sheet.atlas #index9 .districts9 button{padding:4px 0;font-size:11px}
+ #sheet.atlas #goal div{max-height:2.95em;overflow:auto}
+ #sheet.atlas #chartButtons{left:6px;top:6px}
+ #content #chartButtons button{width:22px;height:22px}
+ #sheet.atlas #chartFrame{width:fit-content;margin:auto}
+}
+#hud #welcomeLife{position:absolute;left:calc(var(--margin) + 2 * var(--coverW) + 30px);bottom:var(--introY);height:var(--coverH);width:calc(var(--coverW) + 8px);border-radius:28px;color:#fffbea;background:#144b4ad9;border:1px solid #f5edcb80;backdrop-filter:blur(9px);font-size:15px;font-weight:560;box-shadow:0 4px 18px #03252a36;white-space:nowrap}
+#hud #welcomeLife .ico{width:17px;height:17px}
+#hud #welcomeLife:hover{background:#196359}
+@media(max-width:680px) and (orientation:portrait){
+ #hud #welcomeLife{left:var(--margin);bottom:calc(var(--introY) - 49px);height:35px;width:var(--coverW);font-size:13px}
+ #hud #welcomeViews{left:calc(var(--margin) + var(--coverW) + 14px);width:var(--coverW);bottom:calc(var(--introY) - 49px);font-size:13px}
+ #coverName{max-width:90vw}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #hud #welcomeLife{font-size:13px}
+ #hud #welcomeLife .ico{display:none}
+}
+@media(max-width:720px) and (orientation:landscape){
+ #hud #welcomeLife{width:108px;left:calc(var(--margin) + 2 * var(--coverW) + 27px)}
+ #hud #welcomeViews{right:var(--margin);left:auto}
+}
+@media(max-width:606px) and (orientation:landscape){
+ body.arrival{--coverW:101px}
+ #hud #welcomePlay,body.arrival #hud #itinerary,#hud #welcomeLife,#hud #welcomeViews{font-size:12px}
+ #hud #welcomeLife{width:104px}
+}
+
+#content .districts9{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#sheet.atlas #index9 .targets{height:min(43dvh,442px)}
+#lifeBody .choice9.tours9{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:850px) and (orientation:portrait){
+ #sheet.atlas #index9 .targets{height:clamp(106px,calc(91dvh - min(57vw,365px) - 354px),338px)}
+ #content .districts9 button{padding:4px 1px}
+}
+@media(max-height:615px) and (orientation:landscape){
+ #sheet.atlas #index9 .targets{height:max(86px,calc(96dvh - 205px))}
+}

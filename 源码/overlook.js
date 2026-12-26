@@ -2,7 +2,17 @@
 // on the first frame, including keyboard movement, the map and room invitation.
 const Lookout=(()=>{
  const stations=[
-   ['月牙湾全景','wheel',[58,32,51],[-94,26,4],42,[-5,44,154],[-85,33,14],56],
+   ['月牙湾全景','wheel',[58,32,51],[-94,31,18],49,[-5,44,154],[-85,33,14],56],
+   ['银涧双瀑','mistLake',[-423,106,-587],[-530,180,-647],68,[-425,107,-583],[-520,162,-639],81],
+   ['风过主峰','crestTop',[-643,431,-673],[-689,398,-718],62],
+   ['海镜的午后','tide',[374,8.11,-514],[354,19,-577],61],
+   ['海棠与林荫','hospital',[-85,4.8,-408],[-78,7,-443],58],
+   ['玻璃温室','hoodGarden',[577,3.41,-641],[577,5,-656],75],
+   ['海岸会所','beachClub',[548,5,29],[555,4.4,7],61],
+   ['果丘集市','orchardMarket',[386,16,-1172],[380,10,-1201],56],
+   ['海峡航标','harborLift',[-89,48,-1058],[-41,20,-1082],51],
+   ['汐光集长街','nightGate',[912,4.96,-499],[978,4,-504],65],
+   ['榕湾天台','hoodRoof',[577,45.75,-748.2],[561,43.3,-742.2],69],
    ['崖壁与三叠瀑','falls',[-96.317,39.741,61.74],[-149.383,36.94,-49.682],46,[-138,32,36],[-141,31,-51],69],
    ['水幕前方','cave',[-131.414,30.24,-16.4],[-144.3,29.77,-45],69,[-132,25,-10],[-141,21,-44.113],73],
    ['云顶与海岸','peak',[-162.916,112.146,-17.417],[-135.77,61.629,-68.131],66],
@@ -21,7 +31,7 @@ const Lookout=(()=>{
    eye.z+=shifting*3.182*sin(.086*t+.4);
    const dir=aimV.clone().sub(eye);
    let yaw=Math.atan2(dir.x,-dir.z),pitch=Math.atan2(dir.y,hypot(dir.x,dir.z));
-   if(id===0&&!vertical)a=max(a,min(67,41.6*1.743/cam.aspect));
+   if(id===0&&!vertical)a=max(a,min(67,48.6*1.743/cam.aspect));
    if(vertical)a-=7.5;
    if(intro)pitch-=vertical?.008:.024;
    Trips.camera(...eye.toArray(),yaw+pan,pitch+tilt,clamp(a/zoom,21,83))
@@ -32,8 +42,8 @@ const Lookout=(()=>{
    if(!NET&&Trips.list.some(([id])=>id===target)){
      Trips.show(target);return
    }
-   visible=true;state.night=1;nightMix.value=1;duskMix.value.set(1,0,0);
-   document.body.classList.add('arrival');$('welcome').hidden=false;$('itinerary').querySelector('span').textContent='八处体验'
+   visible=true;IslandClock.welcome();
+   document.body.classList.add('arrival');$('welcome').hidden=false;$('itinerary').querySelector('span').textContent='云瀑八景'
  }
  function dismiss(){
    if(!visible)return;
@@ -58,7 +68,7 @@ const Lookout=(()=>{
      ['KeyA','上一景',()=>next(-1)],['KeyD','下一景',()=>next(1)],
      ['KeyC',()=>['换粉霞','换紫霞','换金霞','回晴天'][state.dark?state.sky:0],()=>switchSky(state.dark?(state.sky+1)%4:1)],
      ['KeyQ','去现场',()=>{let k=stations[s.id][1];Trips.leave(true);warpTo(k)}],
-     ['KeyE','留张照片',()=>Trips.snapshot(stations[s.id][0]+' · '+skyNames[state.dark?state.sky:0]),'main']
+     ['KeyE','留张照片',()=>Trips.snapshot(stations[s.id][0]+' · '+IslandClock.name()),'main']
    ];
    s.tick=(dt,j)=>{
       s.zoom=clamp(s.zoom*Math.exp(j.v*dt),.74,2.75);
@@ -69,6 +79,7 @@ const Lookout=(()=>{
    Trips.begin(s);return s
  }
  $('welcomePlay').onclick=()=>{dismiss();introDone();canv.focus({preventScroll:true})};
+ $('welcomeLife').onclick=()=>{dismiss();introDone();Life9.open('home')};
  $('welcomeViews').onclick=()=>start(0,true);
  document.addEventListener('click',e=>{if(visible&&e.target.closest('button'))dismiss()},true);
  window.addEventListener('keydown',e=>{

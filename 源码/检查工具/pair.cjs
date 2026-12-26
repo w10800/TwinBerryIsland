@@ -1,5 +1,5 @@
 const fs=require('fs'),{chromium}=require(require.resolve('playwright',{paths:[__dirname,require('path').resolve(__dirname,'../光照工具')]})),{spawn}=require('node:child_process'),assert=require('node:assert/strict');
-const dir=process.env.OUT||fs.mkdtempSync(require('path').join(require('os').tmpdir(),'berry-duo8-'));fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.OUT||fs.mkdtempSync(require('path').join(require('os').tmpdir(),'berry-duo9-'));fs.mkdirSync(dir,{recursive:true});
 const room=spawn(process.env.PYTHON||'python3',['-B',require('path').join(__dirname,'本机房间.py')]);
 const ready=new Promise((resolve,reject)=>{
  let s='';room.stdout.on('data',v=>{s+=v;let m=s.match(/http:\/\/127\.0\.0\.1:\d+\/[a-zA-Z0-9_-]+\//);if(m)resolve(m[0])});
@@ -30,7 +30,7 @@ const ready=new Promise((resolve,reject)=>{
     p.on('response',r=>{if(r.url().endsWith('/sync'))r.json().then(msg=>pack.set(p,msg)).catch(()=>{})});
     p.on('console',m=>{if(m.type()==='error'||m.text().includes('解码失败')){errs.push(m.text().slice(-281));console.log(errs.at(-1))}});
     p.on('pageerror',m=>{errs.push(m.stack.slice(-347));console.log(m.message)});
-    await p.goto(url);await p.waitForSelector('body[data-ready]');await p.waitForFunction(()=>['邀请同伴','双人在线'].includes(document.querySelector('#net').innerText));
+    await p.goto(url,{timeout:65000});await p.waitForSelector('body[data-ready]');await p.waitForFunction(()=>['邀请同伴','双人在线'].includes(document.querySelector('#net').innerText));
     await btn(p,'#photo');await btn(p,'[data-fx=light]');await btn(p,'#viewBack')
   }
   await until(()=>pack.get(d)?.seat===1&&pack.get(a)?.peer);console.log('两人进入, 起点',pack.get(a).peer.x,pack.get(d).peer.x);await time(437);

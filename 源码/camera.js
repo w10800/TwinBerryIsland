@@ -46,19 +46,20 @@ const glassLens=(()=>{
 
 // Local high-resolution capture and quality controls. No HUD or display art is baked into a photo.
 function changeGraphics(pref,notify=true){
- if(!['auto','light','high'].includes(pref))pref='auto';
+ if(!['auto','light','high','ultra'].includes(pref))pref='auto';
  fxPreference=pref;
  try{localStorage.setItem('isles.graphics.v8',pref)}catch(_){}
  resFactor=1;measured=0;frameBudget=0;optics.invalidate();resize();optics.frame();
- if(notify)toast(({light:'流畅模式 · 降低镜面与阴影开销',high:'精细模式 · 高清倒影与接触阴影',auto:'自动模式 · 根据设备调节画质'})[pref])
+ if(notify)toast(({ultra:'极致模式 · 超采样、精细阴影和高分辨率倒影',light:'流畅模式 · 降低镜面与阴影开销',high:'精细模式 · 高清倒影与接触阴影',auto:'自动模式 · 根据设备调节画质'})[pref])
 }
 let takingPhoto=false;
 function photograph(){
  if(takingPhoto||state.ride&&state.ride.t===0)return;
  closeSheet();takingPhoto=true;
  const currentPixel=ren.getPixelRatio();
- const maxPixels=liteDevice?3260000:6400000;
- let setRatio=min((liteDevice?2224:3200)/max(innerWidth,innerHeight),sqrt(maxPixels/(innerWidth*innerHeight)),ren.capabilities.maxTextureSize/max(innerWidth,innerHeight));
+ const ultra=fxPreference==='ultra',small=liteDevice&&!ultra&&fxPreference!=='high';
+ const maxPixels=ultra?8294400:small?3260000:6400000;
+ let setRatio=min((ultra?3840:small?2224:3200)/max(innerWidth,innerHeight),sqrt(maxPixels/(innerWidth*innerHeight)),ren.capabilities.maxTextureSize/max(innerWidth,innerHeight));
  let label=$('region').textContent||'月牙湾';
  try{
   moveView(state.time,2);actorsUpdate(state.time,0);Trips.cast(state.time,0);
@@ -68,7 +69,7 @@ function photograph(){
    takingPhoto=false;
    if(!blob){toast('浏览器暂时无法导出照片。');return}
    let url=URL.createObjectURL(blob),link=document.createElement('a');
-   link.href=url;link.download='双莓岛_'+label+'_'+(state.dark?'日落':'晴昼')+'_'+Date.now()+'.png';
+   link.href=url;link.download='双莓岛_'+label+'_'+IslandClock.name()+'_'+Date.now()+'.png';
    document.body.appendChild(link);link.click();link.remove();
    setTimeout(()=>URL.revokeObjectURL(url),60000);
    tone(660,.103,.065);toast('海岛照片 · '+w+' × '+h+' px',2)
@@ -80,7 +81,7 @@ function showCamera(){
  sheet('camera','画质与拍照',`
  <div id="cameraPrefs">
   <h3>画面细节</h3>
-  <div class="row" id="mode"><button data-fx="auto">自动</button><button data-fx="high">精细</button><button data-fx="light">流畅</button></div>
+  <div class="row" id="mode"><button data-fx="auto">自动</button><button data-fx="high">精细</button><button data-fx="ultra">极致</button><button data-fx="light">流畅</button></div>
   <p id="modehint"></p>
   <h3>镜头倍率</h3>
   <div class="row" id="zoomMode"><button data-zoom="1">1×　漫游</button><button data-zoom="1.5">1.5×　标准</button><button data-zoom="2.5">2.5×　特写</button></div>
@@ -95,7 +96,7 @@ function showCamera(){
  }};
  const show=()=>{
   mark('fx',fxPreference);mark('lens',glassLens.mode);mark('zoom',glassLens.zoom);
-  $('modehint').textContent=({auto:'根据帧率调整清晰度和远景细节。',high:'精细叶片、人物投影、池水和海面倒影。',light:'减少实时倒影和后期处理，保留角色、织物与建筑模型。'})[fxPreference];
+  $('modehint').textContent=({ultra:'高分辨率倒影、抗锯齿和更细腻的接触阴影。最高约 830 万像素，适合拍照，可能降低帧率。',auto:'根据帧率调整清晰度和远景细节。',high:'精细叶片、人物投影、池水和海面倒影。',light:'减少实时倒影和后期处理，保留角色、织物与建筑模型。'})[fxPreference];
   $('focusHint').textContent=(fxPreference==='light'||!ren.capabilities.isWebGL2?'流畅模式或旧版 WebGL 下，漫游时不虚化背景。':'')+
    ({portrait:'与岛民交谈时拉近镜头，结束后恢复原视角。',center:'随画面中心的远近调整焦点，适合拍花叶和室内摆件。',off:'保持前后景清晰，交谈时也保持当前视角。'})[glassLens.mode]
  };

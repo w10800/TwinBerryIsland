@@ -162,15 +162,15 @@ const cascades=(()=>{
        let u=q+(n-1)*a*.361;
        trail(u,a*rnd(.267,.508),p+rnd(.047,.496),seed8+n*.346,false,v*rnd(.941,1.034),fan+rnd(-.238,.19))
       }
-      for(let n=0;n<Math.floor(a*(liteDevice?2490:5250));n++){
+      for(let n=0;n<Math.floor(a*5250);n++){
        const u=q+a*rnd(-.642,.683),dX=(u-q)*4.11;
        particle(x+w*u,hi,z+lip(u)+p+rnd(.123,.635),0,rnd(.008,.073),T0*rnd(.947,1.073),dx+fan+rnd(-.91,.89)+dX,ht+.106,l*v*rnd(.913,1.117))
       }
-      for(let n=0;n<Math.floor(a*(liteDevice?1153:2930));n++){
+      for(let n=0;n<Math.floor(a*2930);n++){
        const u=q+a*rnd(-.68,.67);
        particle(x+w*u+dx+fan,lo+.094,z+p+l*v+rnd(-.248,.847),1,rnd(.023,.139),rnd(.473,1.433),rnd(-1.551,1.621),rnd(.135,2.247),rnd(-.814,2.971))
       }
-      for(let n=0;n<Math.floor(a*(liteDevice?72:174));n++){
+      for(let n=0;n<Math.floor(a*174);n++){
        const u=q+a*rnd(-.82,.82);
        particle(x+w*u+dx+fan,lo+.351,z+p+l*v+rnd(-.27,1.67),2,rnd(2.311,6.697),rnd(2.13,5.828),rnd(-2.829,2.852)+dx*.431,rnd(.852,4.766),rnd(.469,4.667))
       }

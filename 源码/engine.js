@@ -7,14 +7,31 @@ const village=['suite','falls','spring','park','paddle','tea'];
 const state={room:null,seat:0,peer:null,latest:0,ping:0,joined:false,look:false,pitchLock:false,ride:null,started:false,dark:false,chat:'',chatUntil:0,chatId:'',wave:0,time:0,netTime:0,speed:0,progress:false,boat:false,swim:false,stopping:false,clicked:false,nowSpot:'',nav:'',noticeUntil:0,seen:new Set(),modal:'',hud:true,keyboard:false,firstMove:0,toastQueue:[],night:0,reset:0,nearest:null,noLock:false,menuBefore:'',localPrevScreen:false,
  travel:'',sky:1,third:false,localAvatar:false,airborne:false,warp:0,bank:0,autoLand:false,climbing:false};
 const bodyRadius=.266,bodyHeight=1.822,stepLimit=.428,blank=[],bounds=[];
-const locKey=(x,z)=>(Math.floor(x/5)+70)*160+Math.floor(z/5)+70;
-function addRect(table,x,z,w,d,angle,bottom,top,kind){
+const locKey=(x,z)=>(Math.floor(x/5)+400)*1024+Math.floor(z/5)+400;
+function addRect(table,x,z,w,d,angle,bottom,top,kind,track=false){
  const a=angle*rad,c=cos(a),s=sin(a),r={x,z,w:w/2,d:d/2,c,s,bottom,top,kind};
  const rx=abs(r.w*c)+abs(r.d*s)+1.29,rz=abs(r.w*s)+abs(r.d*c)+1.29;
  if(table===walls)bounds.push(r);
+ if(track)r.cells=[];
  for(let i=Math.floor((x-rx)/5);i<=Math.floor((x+rx)/5);i++)for(let j=Math.floor((z-rz)/5);j<=Math.floor((z+rz)/5);j++){
-  const k=(i+70)*160+j+70;if(!table.has(k))table.set(k,[]);table.get(k).push(r)
+  const k=(i+400)*1024+j+400;if(!table.has(k))table.set(k,[]);table.get(k).push(r);
+  if(track)r.cells.push(k)
  }
+ return r
+}
+// Runtime buildings keep exactly the cell memberships created on insertion.
+// Disposing a lot never removes another building's collider.
+function liveBlock(...box){
+ const r=addRect(walls,...box,true);
+ return ()=>{
+  for(let k of r.cells){const c=walls.get(k);if(!c)continue;
+    const i=c.indexOf(r);if(i>=0)c.splice(i,1);if(!c.length)walls.delete(k)
+  }
+  const i=bounds.indexOf(r);if(i>=0)bounds.splice(i,1);r.cells=[]
+ }
+}
+function permitted9(x,y,z){
+ return (!partial9.resort||partial9.resort.allowedAt(x,y,z))&&(!partial9.plots||partial9.plots.allowed(x,y,z))
 }
 function hit(r,x,z,pad=0){
  const dx=x-r.x,dz=z-r.z,u=max(0,abs(dx*r.c-dz*r.s)-r.w),v=max(0,abs(dx*r.s+dz*r.c)-r.d);
@@ -22,10 +39,10 @@ function hit(r,x,z,pad=0){
 }
 function block(x,z,w,d,angle=0,bottom=-2,top=5.2,kind='wall'){addRect(walls,x,z,w,d,angle,bottom,top,kind)}
 function floorArea(x,z,w,d,angle,y){addRect(floors,x,z,w,d,angle,y,y,'floor')}
-const inLagoon=(x,z)=>(x/244)**2+(z/181)**2<1;
+const inLagoon=Province.bounds;
 function groundLevel(x,z,ref){
  for(let i=surfaces.length-1;i>=0;i--){let h=surfaces[i](x,z,ref);if(Number.isFinite(h))return h}
- let y=max(-1.16,groundY(x,z),Ridge.height(x,z),Cladding.top(x,z,ref));
+ let y=max(-1.16,groundY(x,z),Ridge.height(x,z),Cladding.top(x,z,ref),partial9.massif?.height(x,z)??-100,partial9.orchard?.height(x,z)??-100);
  for(let r of floors.get(locKey(x,z))||blank)if(y<r.top&&hit(r,x,z,.041))y=r.top;
  return y
 }
@@ -50,6 +67,11 @@ function stoneTop(x,z,pad){
 }
 function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true){
  if(!inLagoon(x,z))return 'boundary';
+ if(partial9.harbor?.contact(x,z,y,radius,height))return 'ferry';
+ if(partial9.road?.contact(x,z,y,radius,height))return 'bus';
+ if(!permitted9(x,y,z))return 'private';
+ if(partial9.massif?.contains(x,z)&&partial9.massif.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';
+ if(partial9.orchard&&partial9.orchard.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';
  if(Ridge.within(x,z)&&(Ridge.mask(x,z,min(.205,radius))>max(1.74,y+.438)||Cladding.body(x,z,y,height)))return 'outcrop';
  for(let r of walls.get(locKey(x,z))||blank){
   if(y>=r.top-.012||y+height<=r.bottom+.003||!hit(r,x,z,radius))continue;
@@ -61,6 +83,8 @@ function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true)
  if(checkPeople&&other&&abs(other.y-y)<1.74&&other.mode!=='飞行翼'&&other.mode!=='休息'&&
     (other.x-x)**2+(other.z-z)**2<(radius+(other.boat?.43:.258))**2&&
     (other.x-x)**2+(other.z-z)**2<=(other.x-P.x)**2+(other.z-P.z)**2)return 'companion';
+ if(checkPeople&&partial9.guests?.contact(x,z,y,radius))return 'visitor9';
+ if(checkPeople&&partial9.plots?.visitorBlock(x,z,y,radius))return 'islander';
  if(checkPeople)for(let n of people){
   if(!n.act||y>n.act.y+1.79||y+height<n.act.y)continue;
   if((x-n.act.x)**2+(z-n.act.z)**2<(radius+.31)**2)return 'islander'
@@ -76,6 +100,9 @@ function supportAt(x,z,feet,radius=bodyRadius){
  if(Ridge.within(x,z)){
   const high=Ridge.mask(x,z,min(.205,radius));
   if(high>1.75)h=max(h,high-.021)
+ }
+ if(partial9.massif?.contains(x,z)){
+  const hill=partial9.massif.mask(x,z,min(.216,radius));if(hill>1.69)h=max(h,hill-.018)
  }
  for(let r of walls.get(locKey(x,z))||blank){
   const allowance=r.kind==='slab'?stepLimit:r.kind==='stair'?.269:.021;

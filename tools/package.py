@@ -15,7 +15,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = "双莓岛_一起度假.html"
-BASE = {"开双人房.command", "房间服务.py", "先读我.txt", "材质来源.txt", "LICENSE"}
+BASE = {"开双人房.command", "开双人房.cmd", "房间服务.py", "先读我.txt", "材质来源.txt", "LICENSE"}
 
 
 def git(*args):
@@ -24,7 +24,7 @@ def git(*args):
 
 def package(tag):
     if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?", tag):
-        raise SystemExit("请使用现有的版本标签，如 v8.0.0")
+        raise SystemExit("请使用现有的版本标签，如 v9.0.0")
     commit = git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}").decode().strip()
     stamp = int(git("show", "-s", "--format=%ct", commit))
     zip_time = datetime.fromtimestamp(stamp, timezone.utc).timetuple()[:6]
@@ -50,7 +50,7 @@ def package(tag):
             file.write_bytes(git("cat-file", "blob", oid))
             modes[name] = int(mode, 8) & 0o777
             file.chmod(modes[name])
-        if not (BASE - {"材质来源.txt"}).issubset(modes) or "源码/build.py" not in modes:
+        if not (BASE - {"材质来源.txt", "开双人房.cmd"}).issubset(modes) or "源码/build.py" not in modes:
             raise SystemExit("请选择可构建的游戏标签")
         subprocess.run([sys.executable, "-I", "-B", "源码/build.py"], cwd=stage, check=True)
         modes[GAME] = 0o644

@@ -18,15 +18,39 @@ const Trips=(()=>{
  ];
  const shortcuts={},receivers={},placeList={},extras={},handlers=[],sessionButtons=$('sessionButtons'),triggers=$('experience');
  let active=null,buttons=[],shot=null,stored=true,chosen='cable',joined='',lastRemote='',syncNow=0,serverDelta=null;
- const book={done:{},photos:[],flats:{},home:0,postcard:-1,stars:0,fish:0,tea:0,clock:0,race:{},...openBook()};
+ const emptyBook=()=>({done:{},photos:[],flats:{},home:0,postcard:-1,stars:0,fish:0,tea:0,clock:0,race:{},southBeach:{}});
+ const legacy='twinberry.journal8',adjustBook=new Set();
+ let journalKey=legacy,personKey=0;
+ const book={...emptyBook(),...openBook()};
  const gallery=()=>book.photos;
  function openBook(){
-  try{let obj=JSON.parse(localStorage.getItem('twinberry.journal8')||'{}');return obj&&typeof obj==='object'?obj:{}}catch(_){return {}}
+  try{let obj=JSON.parse(localStorage.getItem(journalKey)||'{}');return obj&&typeof obj==='object'?obj:{}}catch(_){return {}}
  }
  function store(){
-   try{localStorage.setItem('twinberry.journal8',JSON.stringify(book));stored=true}
+   try{localStorage.setItem(journalKey,JSON.stringify(book));stored=true;return true}
    catch(_){if(stored)toast('本机存储空间不足，本次成果暂存在游戏里。');stored=false}
  }
+ // A device-local album per resident. Keep the old visitor key so
+ // opening the previous game never destroys a visitor's photo collection.
+ function useResident(p){
+   if(!Citizen.ready)return;
+   const name=p.guest?legacy:'twinberry.journal9.'+(NET?'room.':'solo.')+p.id;
+   const adopt=journalKey===legacy&&personKey===p.id&&!p.guest;
+   personKey=p.id;
+   if(name===journalKey)return;
+   journalKey=name;
+   if(adopt){
+     if(store())try{localStorage.removeItem(legacy)}catch(_){}
+   }else{
+     const next=openBook();
+     for(let k of Object.keys(book))delete book[k];
+     Object.assign(book,emptyBook(),next)
+   }
+   shot=null;update();
+   for(let fn of adjustBook)fn(book);
+   for(let fn of snapshots)fn()
+ }
+ Citizen.on(useResident);
  function clock(){return serverDelta===null?state.time:performance.now()*.001+serverDelta}
  function sync(time,ping){
    const v=time+min(.089,ping*.00045)-performance.now()*.001;
@@ -110,7 +134,7 @@ const Trips=(()=>{
    if(!warpTo(id,{silent:true}))return false;
    shortcuts[id](guest);return true
  }
- function nameOf(k){if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
+ function nameOf(k){if(k==='lantern')return '海上灯阵';if(k==='bus9')return '环岛班车';if(k==='harborFerry')return '双莓快船';if(k.startsWith('summit'))return ({summitRail:'山地列车',summitGlide:'高空滑翔',summitHike:'环山徒步',summitWatch:'临海悬廊'})[k]||'山间体验';if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
  const snapshots=new Set();
  function snapshot(label,cb=()=>{}){shot={label,cb}}
  function afterFrame(){
@@ -255,7 +279,7 @@ const Trips=(()=>{
  }
  function net(){return active?{kind:active.kind,id:active.token,...active.net?.()}:extras.net?.()||null}
  function together(s=active){const a=peer();return a&&s&&a.kind===s.kind&&a.id===s.token?a:null}
- function hiddenPeer(){return !!(active?.draw||['cave','coral','peak'].includes(peer()?.kind)||peer()?.kind==='race')}
+ function hiddenPeer(){return !!(active?.draw||['cave','coral','peak','bus9'].includes(peer()?.kind)||peer()?.kind==='race')}
  function init(){
    $('itinerary').onclick=()=>show();$('exitTrip').onclick=()=>leave();update();
    for(let fn of snapshots)fn()
@@ -269,6 +293,6 @@ const Trips=(()=>{
    lastRemote=stamp;
    extras.sync?.(p)
  }
- return {get active(){return active},get stored(){return stored},list,shortcuts,receivers,placeList,extras,handlers,book,store,point,arrive,menu,pick,play,show,album,finish,snapshot,keep,snapshots,afterFrame,begin,leave,panel,status,key,press,axis,look,tick,camera,gaze,lens,cast,net,clock,sync,peer,seenRemote,together,canJoin,join,init,hiddenPeer}
+ return {get active(){return active},get stored(){return stored},list,shortcuts,receivers,placeList,extras,handlers,book,adjustBook,store,point,arrive,menu,pick,play,show,album,finish,snapshot,keep,snapshots,afterFrame,begin,leave,panel,status,key,press,axis,look,tick,camera,gaze,lens,cast,net,clock,sync,peer,seenRemote,together,canJoin,join,init,hiddenPeer}
 })();
 

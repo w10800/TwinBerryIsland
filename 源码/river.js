@@ -528,6 +528,18 @@ const River=(()=>{
        const left=marks[current].d-s.d;
        if(left<4.01&&left>1.)drive=0
      }
+     // In the dark branch, give a second player a stable target even if
+     // the helmsman's key-up is delayed by rendering or a network stall.
+     // Release and press forward again to deliberately pass a marker.
+     if(s.route===0&&partner8&&current>=0&&caught&&push>=-.08){
+       const lead=marks[current].d-s.d;
+       if(lead<3.62&&lead>.65){
+         if(s.atMark!==current){s.atMark=current;s.releaseMark=false;s.passMark=false}
+         if(push<.08)s.releaseMark=true;
+         else if(s.releaseMark)s.passMark=true;
+         if(!s.passMark){drive=0;s.v=min(s.v,.297)}
+       }
+     }
      if(s.d<47)s.hold=0;
      if(hasFork()&&push>-.13)drive=0;
      if(s.mode===1)drive=0;

@@ -327,6 +327,8 @@ const archipelagoPlants=(()=>{
   put(shrubs[k],color('#ffffff',rng(.75,1.07)),[x,y-.08*s,z],[s,s*rng(.83,1.15),s],new T.Quaternion().setFromAxisAngle(Y,rot),shrub)
  }
  function free(x,z,gap,shore=false){
+  if(hypot(x+134.519,z+14.217)<6.5+gap||hypot(x+37.01,z-8)<6.1+gap)return false;
+  if(x< -153+gap&&x> -189-gap&&z> -29-gap&&z< -5+gap)return false;
   if(x< -86+gap&&z< -19+gap||abs(x+53)<10+gap&&abs(z-52)<21.77+gap)return false;
   if(z> -20&&z<32&&x< -91&&x> -143&&abs(x+.991*z+108)<5.8)return false;
   if(z> -41&&z< -6&&abs(x+115)<6.4)return false;
@@ -423,7 +425,9 @@ const archipelagoPlants=(()=>{
  });
  let prev=[1e3,1e3,0];
  function update(x,y,z){
-   let limit=y>26?196:liteDevice||innerWidth<750||fxPreference==="light"?35:58;
+   // At balcony height a 196 m shrub batch was filling both stereo-like
+   // reflection passes with over a million subpixel leaves.
+   let limit=fxPreference==='light'?35:liteDevice&&fxPreference!=='high'?43:y>18?79:61;
    if(prev[2]===limit&&hypot(prev[0]-x,prev[1]-z)<5.)return;
    for(let patch of patches)patch(x,z,limit);prev=[x,z,limit]
  }

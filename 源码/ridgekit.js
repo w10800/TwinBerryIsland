@@ -119,7 +119,7 @@ const R8=(()=>{
     if(!b.p.length)continue;
     const g=new T.BufferGeometry();
     for(const [key,a] of [['position',b.p],['color',b.c],['normal',b.n]])g.setAttribute(key,new T.Float32BufferAttribute(a,3));
-    g.setIndex(b.ix);g.computeBoundingSphere();draw(parent,g,m,parent.name+' · '+m.name,cast)
+    g.setIndex(b.ix);g.computeBoundingSphere();partial9.compress?.(g);draw(parent,g,m,parent.name+' · '+m.name,cast)
    }
    sets.clear();return parent
   }
@@ -135,15 +135,48 @@ const R8=(()=>{
   let card=draw(parent,new T.PlaneGeometry(w,h),m,'面板',false);card.position.set(x,y,z);card.rotation.set(rx,a,0,'YXZ');
   return card
  }
+ const plaqueStore=new Map(),cards=[],dummy=document.createElement('canvas');
+ dummy.width=dummy.height=1;
+ let lastRead=-1,eye9=new V(5000,5000,5000),centre9=new V();
+ detailCallbacks.push((camera,q,always)=>{
+   const t=state.time;
+   if(!always&&eye9.distanceToSquared(camera.position)<3.82&&abs(t-lastRead)<2)return;
+   eye9.copy(camera.position);lastRead=t;
+   for(const item of cards){
+     const {card,record,reach}=item;
+     const d2=card.getWorldPosition(centre9).distanceToSquared(eye9);
+     card.visible=d2<reach*reach;
+     if(card.visible)record.last=t
+   }
+   for(const {tex,last} of plaqueStore.values()){
+     if(tex.image!==dummy&&t-last>38){tex.dispose();tex.image=dummy}
+   }
+ });
  function plaque(parent,x,y,z,title,english,w=2.2,a=0,options={}){
-   const tex=canvasTexture(768,198,(p,W,H)=>{
+   const key=JSON.stringify([title,english,options.bg,options.rim,options.ink]);
+   let record=plaqueStore.get(key);
+   if(!record){
+    const tex=new T.CanvasTexture(dummy);
+    tex.colorSpace=T.SRGBColorSpace;tex.name=title;
+    tex.anisotropy=min(6,ren.capabilities.getMaxAnisotropy());
+    record={tex,last:0};plaqueStore.set(key,record)
+   }
+   const tex=record.tex;
+   const card=printOn(parent,tex,x,y,z,w,w*198/768,a);
+   cards.push({card,record,reach:clamp(w*51,83,290)});
+   card.onBeforeRender=()=>{
+    if(tex.image!==dummy)return;
+    const canvas=document.createElement('canvas'),W=768,H=198;
+    canvas.width=W;canvas.height=H;
+    const p=canvas.getContext('2d');
     p.fillStyle=options.bg||'#173f39';p.fillRect(0,0,W,H);
     p.strokeStyle=options.rim||'#d0b789';p.lineWidth=2;p.strokeRect(9,9,W-18,H-18);
     p.textAlign='center';p.fillStyle=options.ink||'#f7efdc';
     p.font='600 69px "PingFang SC",sans-serif';p.fillText(title,W/2,99,704);
     p.font='500 28px Georgia, "PingFang SC",sans-serif';p.fillStyle=options.rim||'#e7ca91';p.fillText(english,W/2,158,688)
-   },title);
-   return printOn(parent,tex,x,y,z,w,w*198/768,a)
+    tex.image=canvas;tex.needsUpdate=true
+   };
+   return card
  }
  function action(x,y,z,r,label,fn,when=()=>true,weight=0){
    let a=game.action(x,y,z,r,label,fn);a.when=when;a.weight=weight;return a

@@ -186,7 +186,7 @@ const MoonWheel=(()=>{
  function refreshPic(){
   const p=Trips.book.photos[Trips.book.postcard]||{jpg:firstPrint};
   print.visible=!!p;if(!p||card===p.jpg)return;card=p.jpg;
-  const pic=new Image();pic.onload=()=>{photoMat.map?.dispose();photoMat.map=new T.Texture(pic);photoMat.map.colorSpace=T.SRGBColorSpace;photoMat.map.needsUpdate=true;photoMat.needsUpdate=true};pic.src=p.jpg
+  const pic=new Image();pic.onload=()=>{if(card!==p.jpg)return;photoMat.map?.dispose();photoMat.map=new T.Texture(pic);photoMat.map.colorSpace=T.SRGBColorSpace;photoMat.map.needsUpdate=true;photoMat.needsUpdate=true};pic.src=p.jpg
  }
  Trips.snapshots.add(refreshPic);
  function rotate(t){

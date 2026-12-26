@@ -77,7 +77,9 @@ const outcrops=(()=>{
     const proxy=new T.Mesh(piece,colorant);proxy.matrixWorld.copy(matrix);
     ledges.push(proxy)
   }
-  scatter.add(distant,colorant,matrix,tint,sparse?0:range,s<.27?30:s<.74?57:s<1.5?96:320,s>.26)
+  const horizon=s<.27?30:s<.74?57:s<1.5?96:320;
+  scatter.add(distant,colorant,matrix,tint,sparse?0:range,min(horizon,117),s>.26);
+  if(horizon>117)scatter.add(horizonLOD9.stone(distant),colorant,matrix,tint,117,horizon,false)
  }
  const boulder=(i,x,y,z,w,h,d,a=0,b=0,c=0,brightness=1,sparse=false)=>set('stone'+i,[x,y,z],[w,h,d],[a,b,c],color('#f7faf8',brightness),sparse);
  function cliff(){

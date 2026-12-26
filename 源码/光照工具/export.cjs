@@ -8,7 +8,7 @@ let parts=read('build.py').match(/parts=\[(.*?)\]/)[1].replaceAll("'","").split(
 let js=parts.filter(k=>k!=='density'&&k!=='understory'&&k!=='mobile').map(f=>read(f.trim()+'.js')).join('\n;\n');
 if(!js.includes('o.count=0;o.visible=false;scene.add(o);patches'))throw Error('请核对 models.js 的实例收集方式');
 js=js.replaceAll('requestAnimationFrame(run);','').replace('network();','').replace('o.count=0;o.visible=false;scene.add(o);patches','o.bake=entries;o.count=0;o.visible=false;scene.add(o);patches')+'\n;\n'+fs.readFileSync(path.join(__dirname,'lightExport.js'),'utf8');
-let doc=read('layout.html').replace('/*styles*/',()=>read('game.css')).replace('<!--LIB-->',()=>'<script>'+read('three.min.js')+'</script>').replace('/*data*/',()=>read('site.json')).replace('/*modules*/',()=>js);
+let doc=read('layout.html').replace('/*catalog*/',()=>read('civic.json')).replace('/*styles*/',()=>read('game.css')+read('journey.css')+read('ninth.css')+read('builder9.css')).replace('<!--LIB-->',()=>'<script>'+read('three.min.js')+'</script>').replace('/*data*/',()=>read('site.json')).replace('/*modules*/',()=>js);
 fs.writeFileSync('lightmap.html',doc);
 (async()=>{
 const b=await chromium.launch({executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),headless:true,args:['--disable-background-networking','--no-first-run']})

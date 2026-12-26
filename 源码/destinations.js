@@ -11,8 +11,8 @@ siteSpot('terrace','落日露台','D',0,7.31,'落日水院二层。朝西看，�
 siteSpot('flume','二层滑梯','F',-9.85,7.26,'顺着白色滑道滑进泳池。楼梯在泳池西侧。',levels.slide);
 game.poi('tower','海湾滑梯',-31.36,62,'浮桥赛终点旁的高塔，滑道一路弯进海里。',3).level=4.49;
 siteSpot('J','林荫书房','J',0,2.5,'在书架间歇一歇。往西北走，就到林间飞瀑。',2.2);
-siteSpot('C1','东岸泳池','C1',0,3.41,'蓝莓岸东侧的别墅，木廊通向私人泳池。',2.2);
-siteSpot('C2','南岸泳池','C2',0,3.41,'走过泳池，沿东南侧的水上栈桥去浮岛茶吧。',2.2);
+siteSpot('C1','椰林东院','C1',0,3.41,'蓝莓岛南郊住宅区，林荫回廊通向私人泳池。',2.2);
+siteSpot('C2','椰林西院','C2',0,3.41,'南郊靠海的独立住宅，向北走到手作街。',2.2);
 bySpot('A').desc='三层主宅。面朝内湾，沿泳池右边的木梯上二层，绕到背面可上观景台。';
 bySpot('D').desc='走到水院右侧，沿外梯上二层。日落时可以看到海面的彩霞。';
 bySpot('F').desc='走到泳池西侧，从木楼梯上二层，在白色滑道前按互动键。';
@@ -24,16 +24,16 @@ const entries={
  spring:[132.22,-36.46,2.061,-.267,-.147],
  park:[-22,44,.56,PI/2,-.154],
  paddle:[21.96,31,.51,-1.25,-.358],
- tea:[181.45,26.354,2,1.612,-.15],
+ tea:[218.45,48.354,2,1.612,-.15],
  zip:[-117.901,-37.594,26,2.986,-.203],
- woodswing:[-134.519,-14.217,1.622,0,-.136],
+ woodswing:[-132.83,-14.97,1.622,-.245,-.136],
  swing:[-37.01,8,-1.15,-PI/2,.04],
  reef:[31.18,75.93,.73,-.405,-.078],
  float:[18.68,55.6,.518,PI-.21,-.023],
  tower:[-30.45,61.95,4.49,-PI/2,-.245],
  H:[57.04,15.028,2,-1.613,-.09],
  P:[-.21,-36.4,2,3.09,-.074],
- G:[-34.39,124,2,PI,-.08],
+ G:[-34.39,169,2,PI,-.08],
  L:[10.94,-112.08,2,-.199,-.114],
  cape:[1.75,91,groundY(1.75,91),-1.29,.017],
  A:[...local(byId.A,1.5,3.6),2.2,facing('A'),-.087],
@@ -52,7 +52,7 @@ function warpSite(id,seat=state.seat){
  let arrival=entries[id],other=state.peer;
  if(id==='pin'&&customSpot)arrival=[customSpot.x,customSpot.z,customSpot.level,P.yaw,-.06];
  if(id==='peer'){
-   if(!other)return null;
+   if(!other||!permitted9(other.x,other.y,other.z))return null;
    if(other.mode==='飞行翼'&&other.y>5){
      // Meeting a flying partner reserves a full wingspan of lateral separation.
      for(let turn of [PI/2,-PI/2,PI,0]){
@@ -77,7 +77,7 @@ function warpSite(id,seat=state.seat){
  return null
 }
 function warpTo(id,options={}){
- if(id==='peer'&&Trips.peer()?.lock&&['home','lodge'].includes(Trips.peer().kind)){
+ if(id==='peer'&&((Trips.peer()?.lock&&['home','lodge'].includes(Trips.peer().kind))||(state.peer&&!permitted9(state.peer.x,state.peer.y,state.peer.z)))){
    const error='同伴的房门已锁，请等邀请。';let field=$('moveError');
    if(field){field.hidden=false;field.textContent=error}else toast(error);return false
  }

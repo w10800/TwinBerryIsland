@@ -69,12 +69,13 @@ function landscapeGroup(label){
    let eye=camera.position;
    if(!always&&prevQ===q&&prev.distanceToSquared(eye)<2.5)return;
    prev.copy(eye);prevQ=q;
+
    let f=q===2?1:q===1?.78:.53;
    for(let [o,list] of patches){
     let n=0;
     for(let entry of list){
      let d2=((eye.x-entry.x)**2+(eye.z-entry.z)**2+(eye.y-entry.y)**2)/(f*f);
-     if(d2<entry.start*entry.start||d2>=entry.end*entry.end&&!(eye.y>53&&entry.end>=96))continue;
+     if(d2<entry.start*entry.start||d2>825*825||d2>=entry.end*entry.end)continue;
      o.setMatrixAt(n,entry.worldMatrix);o.setColorAt(n++,entry.tint);
     }
     o.count=n;o.visible=n>0;

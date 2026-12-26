@@ -1,6 +1,9 @@
 // All six adults use a continuous weighted skin at the elbow, wrist, knee and neck.
 // The pose is in metres. Every accessory shares the same local rest frame.
+// Mesh buffers are immutable across tourists of the same body type.
+const bodyMeshes9=new WeakMap();
 function actorGeometry(parts){
+ if(bodyMeshes9.has(parts))return bodyMeshes9.get(parts);
  const [packed,ix,bind,morph]=parts,geo=new T.BufferGeometry();
  const data=new Uint16Array(islandBytes(packed)),length=data.length/6;
  const xyz=new Float32Array(length*3),normals=new Float32Array(length*3),uv=new Uint16Array(2*length);
@@ -35,7 +38,7 @@ function actorGeometry(parts){
    return attr
   })
  }
- return geo
+ bodyMeshes9.set(parts,geo);return geo
 }
 function makeActor(type){
  const root=new T.Group(),asset=casts[type];root.name=type;
@@ -102,6 +105,7 @@ function makeActor(type){
  }
  const shell=actorGeometry(asset.human);
  // Blend in the finger curl around the shaft without affecting the open wave.
+ if(!shell.morphAttributes.position.some(t=>t.name==='grasp')){
  const rest=shell.attributes.position,indices=shell.attributes.skinIndex,grip=new T.BufferAttribute(new Float32Array(rest.count*3),3);
  for(let i=0;i<rest.count;i++){
   const k=indices.getX(i);if(k!==6&&k!==12)continue;
@@ -110,7 +114,8 @@ function makeActor(type){
   const bend=sin(t*2.3);
   grip.setXYZ(i,-side*.026*bend,.058*pow(t,1.673),.017*(joints[k].z-rest.getZ(i))*t)
  }
- grip.name='grasp';shell.morphAttributes.position.push(grip);
+ grip.name='grasp';shell.morphAttributes.position.push(grip)
+ }
  const person=dress(shell,skin,'skin'),expressions=[person],eyes=[];
  const attach=(g,m,bone,pivot,label)=>{
   const o=new T.Mesh(g,m);o.position.copy(pivot).multiplyScalar(-1);o.name=type+' · '+label;

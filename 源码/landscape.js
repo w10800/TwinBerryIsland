@@ -116,7 +116,9 @@ const wildStone=(()=>{
    let q=near?32:0;if(!clearTrack(x,y,z,max(a,c)+.16*b,b))return null;
    if(max(a,b,c)>1.23&&y>2.11&&!Ridge.protectedArea(x,z,max(a,c)*1.14)&&y>height(x,z)-b*1.37)Cladding.record(low,tr);
    if(q)field.add(shape,m,tr,tint,0,q);
-   field.add(low,m,tr,tint,q,near?330:max(a,b,c)>1.7?320:128,max(a,b,c)>.7);
+   const farLimit=near?330:max(a,b,c)>1.7?320:128,split=clamp(82+6*max(a,b,c),88,139);
+   field.add(low,m,tr,tint,q,min(split,farLimit),max(a,b,c)>.7);
+   if(split<farLimit)field.add(horizonLOD9.stone(low),m,tr,tint,split,farLimit,false);
    return tr
  }
  function grow(x,y,z,s,rot=rnd(0,TAU),a=1,v=0,tone=1){
@@ -251,7 +253,8 @@ const wildStone=(()=>{
   const light=rnd(.688,1.31);
   if(!clearTrack(x,y,z,r*1.33,h))return;
   green.add(core,cores,m,color('#30401b',light),0,r>1.1?400:157,r>1.41);
-  green.add(g,leaves8,m,color('#f3fee3',light),0,r>1.1?333:128,false);
+  green.add(g,leaves8,m,color('#f3fee3',light),0,106,false);
+  green.add(horizonLOD9.canopy(g),leaves8,m,color('#f3fee3',light*1.14),106,r>1.1?333:145,false);
   if(r>1.5)canopyAt(x,z,r*.796,y-h*.9,y+h*.965)
  }
  for(let j=0;j<6762;j++){

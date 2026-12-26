@@ -313,7 +313,7 @@ const Retreat=(()=>{
    });
    const bedLook=id===3?1.792:side*1.49;
    const proj=R8.printOn(parent,stars,id===3?-.643:-1.425*side,4.462,id===3?-2.704:-3.15,3.176,2.185,-bedLook,true,PI/2);
-   r.proj=proj;proj.visible=false;
+   r.proj=proj;r.baseStars=stars;proj.visible=false;
    r.near=()=>abs(P.y-y)<1.49&&abs(P.x-x)<4.537&&P.z<z+.17&&P.z>z-8.56;
    r.ownerLoc=id===3?{x:x-3.54,y,z:z-.692,yaw:.935,pitch:-.083}:
      side===1?{x:x+.29,y,z:z-1.324,yaw:1.217,pitch:-.056}:
@@ -436,7 +436,16 @@ const Retreat=(()=>{
  Trips.point('lodge','云瀑山居',X,2,-27.66,0,.071);
  action(X,2,threshold,3.59,'刷卡 · 进入云瀑山居',lift);
  shell.end();furnishings.finish();wildStone.flush();setFrame();flush();
- let previousChart=null;
+ let previousChart=null,currentChart=null;
+ Trips.adjustBook.add(book=>{
+    chosen=clamp(book.home|0,0,5);
+    for(const r of rooms){
+      Object.assign(r.config,defaults(),book.flats[r.id]||{});r.touched=0;r.lastInvite=0;
+      r.proj.material.map=r.baseStars;r.proj.material.needsUpdate=true;
+      r.proj.material.opacity=1;r.proj.userData.chart=false
+    }
+    currentChart?.dispose();currentChart=null;previousChart=null
+ });
  Trips.snapshots.add(()=>{
    const imageData=Trips.book.skyChart;
    if(!imageData||previousChart===imageData)return;
@@ -444,13 +453,12 @@ const Retreat=(()=>{
    const photo=new Image();
    photo.onload=()=>{
      const map=new T.Texture(photo);map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
-     const old=new Set();
+     if(imageData!==Trips.book.skyChart){map.dispose();return}
+     currentChart?.dispose();currentChart=map;
      for(const room of rooms){
-       old.add(room.proj.material.map);
        room.proj.material.map=map;room.proj.material.opacity=.869;room.proj.material.needsUpdate=true;
        room.proj.userData.chart=true
      }
-     for(const m of old)m?.dispose()
    };
    photo.src=imageData
  });

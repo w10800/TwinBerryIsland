@@ -1,45 +1,56 @@
 // Flight clearance includes an entire half-span. The cached field only guides
 // cruise control. Exact footprints and headroom decide takeoff and touchdown.
+const ceiling9=560;
 const airspace=(()=>{
- const W=1000,H=750,field=new Uint16Array(W*H);
+ // The field stores centimetres. It includes a conservative half-diagonal
+ // when rasterising thin glass or cable supports on the one-metre grid.
+ const W=2501,H=2048,x0=1250,z0=1550,field=new Uint16Array(W*H);
  function stampArea(x,z,rx,rz,y,test){
   if(y<=0)return;
-  const lastX=min(W-1,Math.ceil((x+rx+250)*2)),lastZ=min(H-1,Math.ceil((z+rz+187)*2)),v=Math.ceil(y*100);
-  for(let j=max(0,Math.floor((z-rz+187)*2));j<=lastZ;j++)
-   for(let i=max(0,Math.floor((x-rx+250)*2));i<=lastX;i++){
+  const endX=min(W-1,Math.ceil(x+rx+x0)),endZ=min(H-1,Math.ceil(z+rz+z0)),v=Math.ceil(y*100);
+  for(let j=max(0,Math.floor(z-rz+z0));j<=endZ;j++)
+   for(let i=max(0,Math.floor(x-rx+x0));i<=endX;i++){
     let k=j*W+i;if(field[k]>=v)continue;
-    if(test(.5*i-250,.5*j-187))field[k]=v
+    if(test(i-x0,j-z0))field[k]=v
    }
  }
  for(let r of bounds){
-  const w=abs(r.w*r.c)+abs(r.d*r.s)+.36,d=abs(r.w*r.s)+abs(r.d*r.c)+.36;
-  stampArea(r.x,r.z,w,d,r.top,(x,z)=>hit(r,x,z,.354))
+  const w=abs(r.w*r.c)+abs(r.d*r.s)+.715,d=abs(r.w*r.s)+abs(r.d*r.c)+.715;
+  stampArea(r.x,r.z,w,d,r.top,(x,z)=>hit(r,x,z,.71))
  }
- for(let [x,z,r,b,h] of architecture.crowns)
-  stampArea(x,z,r+.35,r+.35,h,(u,v)=>(u-x)**2+(v-z)**2<=(r+.353)**2);
- for(let j=-70;j<=-24;j+=.5)for(let i=-167;i<=-120;i+=.5){
-  let h=stoneTop(i,j,.382);if(h>2)stampArea(i,j,.1,.1,h,()=>true)
+ // Canopy neighbourhoods also accelerate repeated landing searches.
+ const crowns=new Map();
+ for(let crown of architecture.crowns){
+  let [x,z,r,b,h]=crown;
+  stampArea(x,z,r+.71,r+.71,h,(u,v)=>(u-x)**2+(v-z)**2<=(r+.71)**2);
+  for(let i=Math.floor((x-r-1)/16);i<=Math.floor((x+r+1)/16);i++)for(let j=Math.floor((z-r-1)/16);j<=Math.floor((z+r+1)/16);j++){
+   let k=i*256+j;if(!crowns.has(k))crowns.set(k,[]);crowns.get(k).push(crown)
+  }
  }
- for(let j=Ridge.zStart;j<=-17;j+=.5)for(let i=Ridge.xStart;i<=-84;i+=.5){
-   const h=max(Ridge.mask(i,j,.25),Cladding.top(i,j));if(h<2.1)continue;
-   const k=(j+187)*2*W+(i+250)*2;field[k]=max(field[k],Math.ceil(h*100))
+ for(let j=-70;j<=-24;j++)for(let i=-167;i<=-120;i++){
+  let h=stoneTop(i,j,.716);if(h>2)stampArea(i,j,.14,.14,h,()=>true)
+ }
+ for(let j=Math.floor(Ridge.zStart);j<=-17;j++)for(let i=Math.floor(Ridge.xStart);i<=-84;i++){
+   const h=max(Ridge.mask(i,j,.65),Cladding.top(i,j));if(h<2.1)continue;
+   const k=(j+z0)*W+i+x0;field[k]=max(field[k],Math.ceil(h*100))
  }
  const offsets=[];
- for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++)if(i*i+j*j<84)offsets.push(i*W+j);
+ for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)if(i*i+j*j<=25)offsets.push(i*W+j);
  function clearance(x,z){
-  let at=Math.round((z+187)*2)*W+Math.round((x+250)*2),h=0;
+  let at=Math.round(z+z0)*W+Math.round(x+x0),h=0;
   for(let i=0;i<offsets.length;i++)h=max(h,field[at+offsets[i]]||0);
-  return max(3.45,h*.01+1.184)
+  return max(3.45,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.road?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
  }
  function open(x,z,y,pad=.604){
+  if(max(partial9.harbor?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0)>max(.05,y+.12))return false;
   for(let r of walls.get(locKey(x,z))||blank){
    if(r.top<=y+.055||!hit(r,x,z,pad))continue;
    if(r.kind==='stair'&&r.top<y+.34)continue;
    return false
   }
-  for(let [u,v,r,b,h] of architecture.crowns)
+  for(let [u,v,r,b,h] of crowns.get(Math.floor(x/16)*256+Math.floor(z/16))||blank)
    if(h>y+.28&&(u-x)**2+(v-z)**2<(r+pad)**2)return false;
-  return Cladding.top(x,z)<=y+.146&&Ridge.mask(x,z,min(pad,.466))<=max(1.675,y+.269)&&stoneTop(x,z,min(pad,.366))<y+.236
+  return (partial9.massif?.mask(x,z,min(.37,pad))??-100)<=y+.38&&Cladding.top(x,z)<=y+.146&&Ridge.mask(x,z,min(pad,.466))<=max(1.675,y+.269)&&stoneTop(x,z,min(pad,.366))<y+.236
  }
  return {clearance,open}
 })();
@@ -54,6 +65,7 @@ function safeSite(x,z,level,sky=false,slack=3,peer=null){
    if(!inLagoon(u,v))continue;
    if(Ridge.within(u,v)&&Ridge.height(u,v)>3.9&&Ridge.roadDist(u,v)<2.3&&level-Ridge.height(u,v)<2.5)continue;
    const y=surfaceAt(u,v,level);
+   if(!permitted9(u,y,v))continue;
    if(!Number.isFinite(y)||!sky&&abs(y-level)>.65||sky&&(y>level+.4||y< -1.3))continue;
    if(sky&&!airspace.open(u,v,y,.573))continue;
    if(solidAtFoot(u,v,y,.395,bodyHeight+.075))continue;
@@ -127,6 +139,9 @@ function toggleWing(){
   if(!aim){toast('下方没有空位，先飞到海边或露台上空。');return}
   flight.aim=aim;flight.descentAge=0;state.autoLand=true;state.climbing=false;velX=velZ=0;
   const gap=rangeOf(aim);flight.cruise=gap>.22?max(23,P.y):P.y;
+  if(gap>.02)for(let i=1,N=Math.ceil(gap/.45);i<=N;i++){
+    const k=i/N;flight.cruise=max(flight.cruise,airspace.clearance(P.x+(aim.x-P.x)*k,P.z+(aim.z-P.z)*k))
+  }
   toast((gap>1.4?'移到附近空地 · ':'')+'自动降落'+(touchMode?'':'　F 取消'),1.8);return
  }
  if(game.inside()||!airspace.open(P.x,P.z,P.y,.53)){
@@ -136,7 +151,7 @@ function toggleWing(){
  if(state.travel)dismount(false);
  stopMotion();forcedView=null;state.travel='wing';state.autoLand=false;state.climbing=true;
  state.swim=false;state.bank=0;game.cancelRace?.();
- flight.oldYaw=P.yaw;flight.launchAge=0;flight.alt=clamp(max(P.y+13.4,24),6,102);flight.aim=null;flight.unfold=0;
+ flight.oldYaw=P.yaw;flight.launchAge=0;flight.alt=clamp(max(P.y+13.4,24),6,ceiling9);flight.aim=null;flight.unfold=0;
  P.pitch=clamp(P.pitch,-.49,-.228);
  toast(touchMode?'飞行翼展开 · 摇杆飞行，按住升降，轻点降落':'飞行翼展开　空格上升　Q 下降　F 降落',3.3)
 }
@@ -161,12 +176,12 @@ function flyWing(dt,input){
    }else{
     P.x=a.x;P.z=a.z;
     flight.descentAge+=slice;
-    P.y-=min(P.y-a.y,slice*min(2.3+39*flight.descentAge,clamp((P.y-a.y)*2.65,1.82,highSpeed?25:18)));
+    P.y-=min(P.y-a.y,slice*min(2.3+39*flight.descentAge,clamp((P.y-a.y)*2.65,1.82,highSpeed?48:32)));
     if(P.y-a.y<.022){
      if(blocked(a.x,a.z,a.y,.326)){
        const next=safeSite(a.x,a.z,P.y+.4,true,28,state.peer);
-       if(next){flight.aim=next;flight.cruise=23;continue}
-       state.autoLand=false;state.climbing=true;flight.alt=21;continue
+       if(next){flight.aim=next;flight.cruise=max(P.y,airspace.clearance(a.x,a.z)+4,airspace.clearance(next.x,next.z)+4,23);continue}
+       state.autoLand=false;state.climbing=true;flight.alt=max(P.y+5,21);continue
      }
      let pitch=clamp(P.pitch,-.23,.44);
      place(a.x,a.z,P.yaw,pitch,a.y);flight.aim=null;flight.unfold=0;
@@ -176,7 +191,7 @@ function flyWing(dt,input){
    if(gap<.05)flight.unfold=min(flight.unfold,clamp((P.y-a.y-.46)/(clearance-a.y+.1),0,1)*3);
    continue
   }
-  if(rise)flight.alt=clamp((rise<0?min(flight.alt,P.y):max(flight.alt,P.y))+rise*slice*(highSpeed?23:14),3.45,102);
+  if(rise)flight.alt=clamp((rise<0?min(flight.alt,P.y):max(flight.alt,P.y))+rise*slice*(highSpeed?37:17),3.45,ceiling9);
   if(state.climbing&&P.y>=clearance-.02)state.climbing=false;
   if(!state.climbing){
    velX+=(input.x*cruise-velX)*smooth;velZ+=(input.z*cruise-velZ)*smooth
@@ -195,12 +210,12 @@ function flyWing(dt,input){
     // For two simultaneous launches the blue wing takes the upper track.
     const sep=3.86*clamp((10.8-rangeOf(buddy))/2.49,0,1);
     if(abs(alt-buddy.y)<sep){
-     alt=buddy.y+sep<=102?buddy.y+sep:max(required,buddy.y-sep)
+     alt=buddy.y+sep<=ceiling9?buddy.y+sep:max(required,buddy.y-sep)
     }
   }
-  const climbLimit=highSpeed?23:15;
+  const climbLimit=highSpeed?37:17;
   flight.launchAge+=slice;
-  const upLimit=min(2.36+31.3*flight.launchAge,required>P.y?max(21,climbLimit):climbLimit);
+  const upLimit=min(2.36+31.3*flight.launchAge,required>P.y?max(30,climbLimit):climbLimit);
   P.y+=clamp((alt-P.y)*6,-climbLimit,upLimit)*slice;
   if(!state.climbing&&P.y>=airspace.clearance(u,v)-.021){
     if(inLagoon(u,v)){P.x=u;P.z=v}
@@ -229,6 +244,7 @@ function switchView(){
  toast(preferThird()?'跟随视角':'第一人称视角',1.2)
 }
 function cameraClear(x,y,z,r=.196){
+ if(!permitted9(x,y-.96,z))return false;
  for(const b of walls.get(locKey(x,z))||blank)
   if(y+r>b.bottom&&y-r<b.top&&hit(b,x,z,r))return false;
  if(y<stoneTop(x,z,r)+r||y<Ridge.height(x,z)+r)return false;
@@ -238,6 +254,7 @@ function cameraClear(x,y,z,r=.196){
  return y>max(interior?-9:.079,water+r)
 }
 function moveView(t,dt){
+ if(Land9.lens())return;
  if(Trips.active?.lens){Trips.lens(t,dt);return}
  if(Lookout.first(t))return;
  const wing=state.travel==='wing',scooter=state.travel==='scooter',foil=state.travel==='foil';

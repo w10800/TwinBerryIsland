@@ -1,5 +1,8 @@
 # 两个本机客户端的独立检查场景。测试不注册任何局域网接口。
 from pathlib import Path
+import os, tempfile
+room_data = tempfile.TemporaryDirectory(prefix="twinberry-check-")
+os.environ["TWINBERRY_DATA"] = room_data.name
 
 server = Path(__file__).resolve().parents[2] / '房间服务.py'
 code = server.read_text(encoding='utf-8')

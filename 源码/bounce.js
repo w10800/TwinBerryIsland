@@ -21,6 +21,7 @@ const globalField=(()=>{
   return texture2D(irradianceCache,offset/vec2(${fieldCache.width}.,${fieldCache.height}.)).rgb;
  }
  vec4 indirectAt(vec3 point){
+  if(max(abs(point.x),abs(point.z))>255.9)return vec4(0.);
   vec2 centre=point.xz*.125;
   vec2 local=fract(centre);
   vec4 tile=floor(texture2D(thermalGrid,(floor(centre)+32.5)/64.)*255.+.5);

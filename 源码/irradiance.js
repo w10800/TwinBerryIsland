@@ -52,6 +52,7 @@ const islandLight=(()=>{
    sh.fragmentShader=globalField.code+'\n'+characterShadows.shader+'\n'+'varying vec3 ambientSpot;uniform sampler2D hotelAmbient,roomNoise;uniform float hotelEvening,uPoolClock;uniform vec4 uFlats[6];\n'+sh.fragmentShader.replace('#include <lights_fragment_end>',`
     #include <lights_fragment_end>
     vec3 shot=texture2D(hotelAmbient,vec2(.5)+ambientSpot.xz*vec2(.00217285156,.002897135)).rgb;
+    if(abs(ambientSpot.x)>229.8||abs(ambientSpot.z)>172.5)shot=vec3(0.);
     float levelA=smoothstep(.6,1.76,ambientSpot.y)*(1.-smoothstep(4.25,7.4,ambientSpot.y));
     float detailA=exp(-1.65*abs(ambientSpot.y-1.95));
     vec3 lightingA=mix(vec3(1.),vec3(.68,.67,.64),shot.g*levelA);

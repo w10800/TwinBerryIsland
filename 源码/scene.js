@@ -2,7 +2,7 @@ const T=THREE,V=T.Vector3,$=id=>document.getElementById(id),{PI,sin,cos,min,max,
 let seed=4231;
 function rng(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
 const pick=l=>l[Math.floor(rng(0,l.length))],color=(s,f=1)=>new T.Color(s).multiplyScalar(f);
-const partial8={};
+const partial8={},partial9={};
 const recorded={walls:[],floors:[],pools:[],lamps:[],accents:[]};let capturing=true;
 function pointLamp(x,y,z,range,power){
  const p=new V(x,y,z).applyMatrix4(frame);
@@ -60,51 +60,8 @@ function bar(p1,p2,w,c,rect=false,dep=w){
 }
 function tri(a,b,c,col){let tint=color(col);for(let p of [a,b,c]){let v=new V(...p).applyMatrix4(frame);faces.push(v.x,v.y,v.z);inks.push(tint.r,tint.g,tint.b)}}
 function quad(a,b,c,d,col){tri(a,b,c,col);tri(a,c,d,col)}
-// Shared signed-distance field for all shore geometry, material transitions, and pilings.
-// Segment projections are exact within a few metres of the beach. Inland/outside
-// distances are extended with two chamfer passes, preserving the open lagoon.
-const shoreN=1024,cell=.75,mid=shoreN/2,meters=shoreN*cell;
-const shoreGrid=new Float32Array(shoreN*shoreN).fill(1000),pack=new Uint8Array(shoreGrid.length*4);
-const beachTex=new T.DataTexture(pack,shoreN,shoreN);
-{
- const edges=data.shore.map(([x,z])=>[mid+x/cell,mid+z/cell]),rows=Array.from({length:shoreN},()=>[]);
- for(let j=0;j<edges.length;j++){
- let [a,b]=edges[j],[c,d]=edges[(j+1)%edges.length],vx=c-a,vz=d-b,dd=vx*vx+vz*vz;if(dd<1e-10)continue;
- for(let y=Math.ceil(min(b,d));y<max(b,d);y++)rows[y].push(a+vx*(y-b)/vz);
- for(let y=Math.floor(min(b,d))-4;y<=max(b,d)+4;y++)for(let u=Math.floor(min(a,c))-4;u<=max(a,c)+4;u++){
- let s=clamp(((u-a)*vx+(y-b)*vz)/dd,0,1),i=y*shoreN+u;
- shoreGrid[i]=min(shoreGrid[i],sqrt((u-a-vx*s)**2+(y-b-vz*s)**2))
- }}
- const N=shoreN,B=shoreGrid;
- for(let j=1;j<N-1;j++)for(let i=N*j+1;i<N*j+N-1;i++){
- let m=min(B[i],B[i-1]+1,B[i-N]+1,B[i-N-1]+1.41421,B[i-N+1]+1.41421);
- if(j>=2&&i%N>=2&&i%N<N-2)m=min(m,B[i-2*N-1]+2.236,B[i-2*N+1]+2.236,B[i-N-2]+2.236,B[i-N+2]+2.236);
- B[i]=m
- }
- for(let j=N-2;j>0;j--)for(let i=N*j+N-2;i>N*j;i--){
- let m=min(B[i],B[i+1]+1,B[i+N]+1,B[i+N+1]+1.41421,B[i+N-1]+1.41421);
- if(j<N-2&&i%N>=2&&i%N<N-2)m=min(m,B[i+2*N-1]+2.236,B[i+2*N+1]+2.236,B[i+N-2]+2.236,B[i+N+2]+2.236);
- B[i]=m
- }
- for(let j=0;j<N;j++){
- let r=rows[j].sort((a,b)=>a-b);
- for(let k=0;k<r.length-1;k+=2)for(let i=Math.ceil(r[k]);i<r[k+1];i++)B[j*N+i]*=-1
- }
- for(let i=0;i<B.length;i++){
- B[i]*=cell;
- let scaled=Math.round(clamp(B[i]+95.5,0,511)*128);
- pack[i*4]=scaled>>8;pack[i*4+1]=scaled&255;pack[i*4+3]=255
- }
-}
-beachTex.minFilter=beachTex.magFilter=T.LinearFilter;beachTex.needsUpdate=true;
-function coast(x,z){
- let fx=mid+x/cell,fz=mid+z/cell;
- if(fx<1||fz<1||fx>=shoreN-2||fz>=shoreN-2)return 1000;
- let u=fx|0,v=fz|0,i=v*shoreN+u,dx=fx-u,dz=fz-v,B=shoreGrid;
- return (B[i]*(1-dx)+B[i+1]*dx)*(1-dz)+(B[i+shoreN]*(1-dx)+B[i+shoreN+1]*dx)*dz
-}
-function groundY(x,z){let d=-coast(x,z);return d<0?max(-1.5,.17*d):d<8?d*.169:d<11?1.352+(d-8)*.09:1.622}
-
+const Province=surveyIsland9(data);
+const {coast,groundY,beachTex}=Province;
 
 const N=512,noiseBytes=new Uint8Array(4*N*N);
 function level(n){
@@ -123,7 +80,7 @@ const lut=new T.DataTexture(noiseBytes,N,N);lut.wrapS=lut.wrapT=T.RepeatWrapping
 // The same sky function supplies the sky dome, the water reflection and the glazing.
 const liteDevice=matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency||8)<=4;
 let fxPreference='auto';
-try{fxPreference=localStorage.getItem('isles.graphics.v8')||'auto'}catch(_){}
+try{const value=localStorage.getItem('isles.graphics.v8');if(['auto','high','ultra','light'].includes(value))fxPreference=value}catch(_){}
 const fx={quality:{value:liteDevice?.62:1},dir:{value:new V(-.57,.79,.3).normalize()},bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0},disturb:{value:new T.Vector4(0,0,0,0)},foot:{value:new V(0,0,0)}};
 // Pool and ocean have different reflecting planes and may both be in view.
 const offshore={bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0}};
@@ -134,9 +91,12 @@ for(let m of [islandTextures.skyDay,islandTextures.skyGlow]){
  m.anisotropy=1;m.generateMipmaps=false;m.minFilter=T.LinearFilter;
 }
 const duskMix={value:new V(1,0,0)},pinkLight={value:null},plumLight={value:null};
+const solar9={value:new V(-.4,.83,.32)},lunar9={value:new V(0,.83,-.5)},midnight9={value:0},skyMotion9={value:new T.Vector4(1,0,0,0)};
 const skyCode=`
 uniform sampler2D islandNoise;
-uniform float sundown;
+uniform float sundown,midnightBlend;
+uniform vec3 solarRay,lunarRay;
+uniform vec4 celestial;
 uniform float islandClock;
 uniform vec3 lightRay;
 uniform float fidelity;
@@ -193,6 +153,51 @@ vec3 violetAtmosphere(vec3 p,float h,float along){
  plum=mix(plum,vec3(.967,.508,.406),horizon*(.13+.44*along));
  return plum*(.66+.34*along);
 }
+// A stereographic projection avoids a seam at longitude 180 and pinching
+// near the zenith. Stars rotate with the sky, not with the viewing camera.
+vec3 skyHash9(vec2 cell){
+ vec3 p=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+ p+=dot(p,p.yzx+33.33);
+ return fract((p.xxy+p.yzz)*p.zyx);
+}
+float stars9(vec2 point,float size,float density){
+ vec3 rnd=skyHash9(floor(point));
+ vec2 d=fract(point)-(.16+.68*rnd.xy);
+ float luminosity=smoothstep(density,1.,rnd.z);
+ float flicker=.905+.095*sin(celestial.w*1.87+82.*rnd.y);
+ float r=dot(d,d)*size/(.32+luminosity*.79);
+ return (exp(-r)+.126*exp(-r*.154))*luminosity*luminosity*flicker;
+}
+vec3 constellations9(vec3 w,float h,float detail){
+ vec2 s=mat2(celestial.x,celestial.y,-celestial.y,celestial.x)*w.xz/(1.+h);
+ float horizon=exp(-h*4.16);
+ vec3 zenith=mix(vec3(.033,.056,.132),vec3(.192,.263,.375),horizon);
+ float dm=length(w-lunarRay),halo=exp(-10.*dm);
+ vec2 uv=w.xz/(.146+h);
+ vec2 motion=vec2(celestial.z,.36*celestial.z);
+ vec3 vapour=texture2D(islandNoise,uv*.065+motion).rgb;
+ vec3 streak=texture2D(islandNoise,uv*.267+motion*1.8).rgb;
+ float vapourWeight=smoothstep(.454,.722,.73*vapour.r+.2*streak.g+.07*streak.b);
+ if(detail>.5){
+   float stars=stars9(s*84.,92.,.938)+.52*stars9(s.yx*177.,43.,.907);
+   float clouds=texture2D(islandNoise,s*.914).r*.65+texture2D(islandNoise,s*4.8).g*.35;
+   float arm=exp(-12.*abs(dot(s,vec2(.442,.897))-.184+.059*clouds));
+   vec3 celestialGlow=arm*clouds*vec3(.095,.085,.128);
+   zenith+=(celestialGlow+stars*mix(vec3(.868,.924,1.),vec3(.995,.858,.625),streak.b))*
+     smoothstep(.015,.247,h)*(1.-.91*vapourWeight);
+ }
+ zenith+=vec3(.178,.24,.34)*halo+vec3(.148,.146,.201)*exp(-dm*45.);
+ if(dm<.023){
+   vec3 east=normalize(cross(lunarRay,vec3(0.,1.,0.)));
+   vec2 disc=vec2(dot(w,east),dot(w,cross(east,lunarRay)))/.017;
+   float shadow=sqrt(max(0.,1.-dot(disc,disc)));
+   float craters=.56*texture2D(islandNoise,disc*.31).r+.44*texture2D(islandNoise,disc*.93).b;
+   float face=smoothstep(-.066,.104,.68*shadow-.53*disc.x+.173*disc.y);
+   vec3 lit=vec3(.984,.946,.833)*(.76+.33*craters+.05*shadow);
+   zenith=mix(zenith,mix(vec3(.187,.25,.343),lit,face),1.-smoothstep(.0158,.0177,dm));
+ }
+ return mix(zenith,vec3(.17,.22,.325)+vec3(.293,.286,.27)*halo,vapourWeight*(.41-.26*horizon));
+}
 vec3 skyPaint(vec3 w,float detail) {
  float h=clamp(w.y,0.,.999999);
  float a=atan(w.z,w.x)/6.28318531;
@@ -200,11 +205,11 @@ vec3 skyPaint(vec3 w,float detail) {
 
  
  float y=asin(h)/3.14159265;
- float timeDrift=.0027*sin(.041*islandClock);
+ float timeDrift=.0027*sin(.041*islandClock)+.017*sin(celestial.z*62.831853);
  vec2 uvNoon=vec2(a+.17615+timeDrift,.517+y*.93);
  vec2 uvEven=vec2(a+.1529+timeDrift*.45,.505+y*.94);
- float ca=max(.0,dot(normalize(w),lightRay));
- float along=clamp(.5+.5*dot(normalize(w.xz+vec2(.00001)),normalize(lightRay.xz)),0.,1.);
+ float ca=max(.0,dot(normalize(w),solarRay));
+ float along=clamp(.5+.5*dot(normalize(w.xz+vec2(.00001)),normalize(solarRay.xz)),0.,1.);
  float sunDown=smoothstep(.01,1.,sundown);
  vec3 col=vec3(0.);
  if(sunDown<.999){
@@ -247,19 +252,21 @@ vec3 skyPaint(vec3 w,float detail) {
  }
  float halo=.052*pow(ca,9.)+.069*pow(ca,82.)+.136*pow(ca,560.);
  float sunCore=smoothstep(.999919,.999967,ca);
- col+=mix(vec3(.96,.97,1.),vec3(1.,.726,.346),sundown)*halo+vec3(1.,.921,.777)*sunCore;
+ col+=(mix(vec3(.96,.97,1.),vec3(1.,.726,.346),sundown)*halo+vec3(1.,.921,.777)*sunCore)*smoothstep(-.08,.01,solarRay.y);
+ if(midnightBlend>.0001)col=mix(col,constellations9(w,h,detail),midnightBlend);
  return min(col,vec3(1.));
 }
 `;
 function commonSky(sh){
- Object.assign(sh.uniforms,{blushMap:pinkLight,violetMap:plumLight,sunsetWeight:duskMix,noonMap:{value:islandTextures.skyDay},amberMap:{value:islandTextures.skyGlow},islandNoise:{value:lut},islandClock:waveTime,sundown:nightMix,lightRay:fx.dir,fidelity:fx.quality});
+ Object.assign(sh.uniforms,{solarRay:solar9,lunarRay:lunar9,midnightBlend:midnight9,celestial:skyMotion9,blushMap:pinkLight,violetMap:plumLight,sunsetWeight:duskMix,noonMap:{value:islandTextures.skyDay},amberMap:{value:islandTextures.skyGlow},islandNoise:{value:lut},islandClock:waveTime,sundown:nightMix,lightRay:fx.dir,fidelity:fx.quality});
 }
 commonSky(sky.material);
 sky.material.fragmentShader='varying vec3 w;\n'+skyCode+`
-void main(){vec3 dir=normalize(w-cameraPosition);gl_FragColor=vec4(skyPaint(dir,1.),1.0);}`;
+void main(){vec3 dir=normalize(w);gl_FragColor=vec4(skyPaint(dir,1.),1.0);}`;
 sky.frustumCulled=false;sky.renderOrder=50;
 sky.material.depthWrite=false;
-sky.material.vertexShader=sky.material.vertexShader.replace('vec4(w,1.);','vec4(w,1.);gl_Position.z=gl_Position.w;');
+// Keep the sky at infinite distance, also in the lagoon mirror.
+sky.material.vertexShader='varying vec3 w;void main(){w=position;vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=clip.xyww;}';
 const waterCode=`
 uniform sampler2D mirrorLookup;
 uniform mat4 mirrorProjection;
@@ -352,12 +359,15 @@ function finish(mat,body,k){
    sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
    float distanceSea=smoothstep(92.,1160.,distW);
    vec3 mistSea=mix(vec3(.431,.629,.731),vec3(.739,.423,.54)*sunsetWeight.x+vec3(.433,.263,.457)*sunsetWeight.y+vec3(.629,.399,.36)*sunsetWeight.z,sundown);
+   mistSea=mix(mistSea,vec3(.064,.122,.205),midnightBlend);
    gl_FragColor.rgb=mix(gl_FragColor.rgb,mistSea,distanceSea*.74);
+   float farHaze=smoothstep(1600.,3500.,distW);
+   if(farHaze>.0)gl_FragColor.rgb=mix(gl_FragColor.rgb,skyPaint(normalize(vec3(-eyeRay.x,.0001,-eyeRay.z)),0.),.938*farHaze);
    `);
    sh.vertexShader='uniform float moment;uniform sampler2D coastmap;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     vec3 anchor=(modelMatrix*vec4(position,1.)).xyz;
-    vec2 shoreSample=texture2D(coastmap,anchor.xz/768.+vec2(.5+.5/1024.)).rg;
+    vec2 shoreSample=texture2D(coastmap,(anchor.xz+vec2(1280.625,1585.625))/vec2(2560.,2080.)).rg;
     float walkOut=shoreSample.x*510.+shoreSample.y*1.9921875-95.5;
     vec2 w=anchor.xz;
     float sw=.028*sin(2.21*w.y+w.x+1.6*moment)+.012*sin(3.41*w.x-.9*w.y-3.1*moment);
@@ -377,9 +387,11 @@ function finish(mat,body,k){
    vec3 dim=vec3(.24,.182,.378)*sunsetWeight.x+vec3(.135,.104,.236)*sunsetWeight.y+vec3(.21,.206,.317)*sunsetWeight.z;
    vec3 refraction=diffuseColor.rgb*(.18+.82*daylit)*mix(vec3(1.),dim,sundown);
    refraction+=sundown*(vec3(.046,.012,.057)*sunsetWeight.x+vec3(.028,.008,.041)*sunsetWeight.y);
+   refraction=mix(refraction,refraction*vec3(.067,.19,.323)+vec3(.001,.003,.008),midnightBlend);
    vec3 refl=reflectionAt(wPos,eyeRay,wn,skyHue,${poolMode?'2.174':'0.'});
    outgoingLight=mix(refraction,pow(max(refl,vec3(.001)),vec3(2.2)),glance);
-   outgoingLight+=sunlight*mix(vec3(1.,.972,.85),vec3(1.,.59,.28)+vec3(.0,-.146,.17)*sunsetWeight.y+vec3(.0,-.073,.107)*sunsetWeight.x,sundown)*daylit;
+   vec3 sunBand=mix(vec3(1.,.972,.85),vec3(1.,.59,.28)+vec3(.0,-.146,.17)*sunsetWeight.y+vec3(.0,-.073,.107)*sunsetWeight.x,sundown);
+   outgoingLight+=sunlight*mix(sunBand,vec3(.17,.257,.368),midnightBlend)*daylit;
    outgoingLight+=vec3(.6,.87,.90)*surfGlow*daylit*mix(1.,.45,sundown);
    #include <opaque_fragment>
   `)
@@ -412,13 +424,13 @@ const facetWater=`
  float surfGlow=impulse*max(.0,ripPhase-.38)*.15;
 `;
 const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
- vec2 sd=texture2D(coastmap,uSea/768.+vec2(.5+.5/1024.)).rg;
+ vec2 sd=texture2D(coastmap,(uSea+vec2(1280.625,1585.625))/vec2(2560.,2080.)).rg;
  float d=sd.x*510.+sd.y*1.9921875-95.5;
  vec3 n=texture2D(turbulence,uSea/161.).rgb;
  vec3 g=texture2D(turbulence,uSea/12.+wn*.014).rgb;
  float rough=(n.r-.5)*1.3+(n.g-.5)*.35;
  float depth=max(.0,d*(1.0+rough*.88)+.3*(g.g-.5));
- depth+=max(0.,max(abs(uSea.x),abs(uSea.y))-293.);
+ depth+=max(0.,max(abs(uSea.x),abs(uSea.y+545.))-1208.);
  vec3 c=mix(vec3(.827,.884,.765),vec3(.327,.786,.71),smoothstep(-.5,12.,depth));
  // The sand bed appears shifted at grazing angles by the refracted viewing ray.
  vec3 under=refract(-eyeRay,nrm,.7502);
@@ -482,19 +494,23 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
  glance=clamp(mix(glance,min(.903,glance+.081+.037*sunsetWeight.x+.039*sunsetWeight.y),sundown),.015,.963);
  float ridge=clamp(.53+wn.x*.89+wn.y*.78,.0,1.);
  glance*=1.-sundown*smoothstep(5.,26.,depth)*(.211+.265*ridge);
+ glance=mix(glance,min(.91,glance+.145),midnightBlend);
  float flare=pow(max(.0,dot(reflRay,lightRay)),2800.);
  sunlight+=sundown*flare*1.14;
  diffuseColor.rgb=pow(clamp(c,.005,1.),vec3(2.2));
 `,'lagoon');
 // Close mesh follows the eye on a half-metre grid, with a single continuous skirt.
 function tideGrid(){
- const coords=[-3550,-540,-180,-90,-69,-62,-56,-51,-47,-44,-42];
+ const coords=[-3760,-2810,-1900,-1280,-875,-540,-324,-180,-90,-69,-62,-56,-51,-47,-44,-42];
  const l=coords.length;
  for(let i=-80;i<=80;i++)coords.push(i*.50);
  for(let i=l-1;i>=0;i--)coords.push(-coords[i]);
  const xyz=[],indices=[],s=coords.length;
  for(let row=0;row<s;row++)for(let i=0;i<s;i++){
-  const j=row*s+i;xyz.push(coords[i],coords[row],0);
+  const j=row*s+i,u=coords[i],v=coords[row];
+  const r=max(abs(u),abs(v)),curved=clamp((r-695)/2700,0,1);
+  const gain=1-curved+curved*r/max(.001,hypot(u,v));
+  xyz.push(u*gain,v*gain,0);
   if(i&&row)indices.push(j-s-1,j-s,j,j-s-1,j,j-1)
  }
  const shape=new T.BufferGeometry();
@@ -504,7 +520,11 @@ let sea=new T.Mesh(tideGrid(),seaMat);sea.rotation.x=-PI/2;sea.receiveShadow=tru
 const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  vec2 uv=wPos.xz;
  float distCam=distance(cameraPosition,wPos);
- vec3 moss=texture2D(turbulence,uv/42.).rgb;
+ vec3 terrainA=texture2D(turbulence,uv*.0023).rgb;
+ vec2 displaced=uv+(terrainA.rg-.5)*67.;
+ vec3 moss=texture2D(turbulence,displaced/45.).rgb;
+ moss=mix(moss,texture2D(turbulence,turnV*displaced*.00764).gbr,.45);
+ vec3 region=texture2D(turbulence,turnV*uv*.00149).rgb;
  vec3 granule=texture2D(turbulence,uv/3.6).rgb;
  float grass=smoothstep(.37,.56,vColor.g+(.54-moss.r)*.50+.37*(granule.g-.5)+.15*(granule.b-.50));
  vec2 duneCoord=(uv+.11*(moss.rg-.5))/2.55;
@@ -513,7 +533,8 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  vec3 micro=texture2D(sandD,duneDetail).rgb;
  float meanSand=dot(grains,vec3(.32,.5,.18));
  float glint=dot(micro,vec3(.36,.56,.08));
- vec3 lawn=texture2D(lawnD,uv*.091).rgb;
+ vec3 lawn=texture2D(lawnD,uv*.091+.091*(moss.rg-.5)).rgb;
+ lawn=mix(lawn,texture2D(lawnD,turnV*uv*.077+.167*terrainA.gb).rgb,.49*smoothstep(.16,.83,terrainA.x));
  vec3 lawn2=texture2D(lawnD,duneDetail*.95).rgb;
  float irregularity=(.88+1.42*(meanSand-.16)+.66*(glint-.18));
  float swash=.55*sin(.47*uv.y-.28*uv.x+moment*1.25)+.85*(granule.r-.5);
@@ -523,7 +544,13 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  sand*=.98+.09*(moss.r-.47)+.125*(granule.y-.5);
  float lawnDetail=clamp(1.+2.7*(lawn.g-.165)+1.4*(lawn2.r-.15),.48,1.35);
  vec3 grassBase=mix(vec3(.046,.085,.022),vec3(.195,.27,.076),smoothstep(.31,.77,moss.r+.34*(granule.y-.5)));
- vec3 turf=grassBase*lawnDetail;
+ vec3 turf=grassBase*lawnDetail*mix(vec3(.73,.91,.86),vec3(1.14,1.08,.84),smoothstep(.32,.623,region.y));
+ turf=mix(turf,vec3(.109,.149,.052)*(.846+.338*region.z),smoothstep(46.,312.,distCam)*.43);
+ turf*=mix(1.,.83+terrainA.y*.21,smoothstep(2.,24.,wPos.y));
+ turf=mix(turf,turf*vec3(.741,1.04,.817),smoothstep(3.1,37.,wPos.y));
+ float canopyShade9=texture2D(coastmap,(uv+vec2(1280.625,1585.625))/vec2(2560.,2080.)).b;
+ turf*=1.-.793*canopyShade9;
+ sand*=1.-.661*canopyShade9;
  vec3 bumps=mix(texture2D(sandN,duneCoord).rgb,texture2D(lawnN,duneDetail).rgb,grass)*2.-1.;
  vec3 terrainNormal=normalize(vec3(bumps.x*grainFall*.84,1.,-bumps.y*grainFall*.84));
  vec3 viewN=normalize(cameraPosition-wPos);
@@ -533,15 +560,7 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
 
 `,'grass');
 
-{
- let geo=new T.BufferGeometry(),xyz=[],c=[],ix=[],x0=-188,z0=-134,nx=317,nz=225;
- for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
- let x=x0+1.2*i,z=z0+1.2*j,d=-coast(x,z),y=groundY(x,z);
- xyz.push(x,y,z);c.push(1,clamp((d-7.8)/13.4,0,1),1);
- if(i&&j&&d> -3){let a=j*(nx+1)+i,b=a-nx-1;ix.push(a,b,b-1,b-1,a-1,a)}
- }
- geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(ix);geo.computeVertexNormals();let island=new T.Mesh(geo,landMat);island.receiveShadow=true;scene.add(island)
-}
+const landTiles=Province.mesh(landMat);
 
 // Trace the submerged floor, the tiled step shelf and all four walls in pool-local space.
 const matPool=finish(new T.MeshLambertMaterial({side:T.DoubleSide}),facetWater.replace('float radius=', 'wn*=.21;float radius=')+`

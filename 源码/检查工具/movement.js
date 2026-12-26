@@ -16,7 +16,7 @@
  for(let id of ['suite','lounge','A','D','P','tea','E','tower']){
   hop(id);toggleWing();move(.016,60);ok(!state.travel,'indoor '+id,show())
  }
- hop('start');launch();move(1/60,222,'Space ShiftLeft');ok(P.y>88&&P.y<=102.01,'climb',P.y);move(1/60,500,'KeyQ ShiftLeft');ok(P.y<=airspace.clearance(P.x,P.z)+.086,'descend',P.y);
+ hop('start');launch();move(1/60,222,'Space ShiftLeft');ok(P.y>128&&P.y<=ceiling9+.01,'climb',P.y);move(1/60,500,'KeyQ ShiftLeft');ok(P.y<=airspace.clearance(P.x,P.z)+.086,'descend',P.y);
  let overlaps=[],worst=0;
  for(let n=0;n<16;n++){
   P.yaw=n*2.393;move(.065,111,'KeyW ShiftLeft KeyQ',j=>{
