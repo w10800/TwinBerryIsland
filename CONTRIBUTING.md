@@ -15,7 +15,7 @@ git switch -c feature/coast
 
 ## 测试
 
-在浏览器中打开生成的网页。检查开场、地图与八处体验。改动地面或建筑时，验证进出门、台阶、跳跃、交通和降落。修改交互时，分别试用鼠标、触控和两个房间席位。
+在浏览器中打开生成的网页。检查开场、分区地图、岛上生活与云瀑八景。涉及价格、库存和蓝图时，同步修改并验证单机与双人房两套逻辑。改动地面或建筑时，验证进出门、台阶、跳跃、交通和降落。修改交互时，分别试用鼠标、触控和两个房间席位。
 
 可选的浏览器测试使用 Node.js、Playwright 和 Chrome。依赖与环境配置见[制作说明](源码/制作说明.txt)。从仓库根目录运行以下命令。
 
@@ -25,16 +25,20 @@ node 源码/检查工具/screens.cjs desk phone wide
 node 源码/检查工具/inlays.cjs
 node 源码/检查工具/photos.cjs
 node 源码/检查工具/pair.cjs
+python3 -B 源码/检查工具/civic_test.py
+node 源码/检查工具/civic_browser.cjs
+node 源码/检查工具/living_pair.cjs
+node 源码/检查工具/shop_cycle.cjs
 ```
 
-双人测试在本机回环地址开启临时房间。真机联机还需要检查实际网络与设备性能。
+双人测试在本机回环地址开启临时房间。经营测试等候一批真实生产和一次自动销售。较大场景建议依次测试，减少多页面争用。真机联机还需要检查实际网络与设备性能。
 
 ## 回看已发布版本
 
 ```sh
 git tag --list --sort=-version:refname
 git log --oneline --decorate
-git diff --stat v7.0.0 v8.0.0
+git diff --stat v8.0.0 v9.0.0
 git show v7.0.0:先读我.txt
 ```
 
@@ -47,10 +51,12 @@ git show v7.0.0:先读我.txt
 ```sh
 git switch main
 git status --short
-git tag -a v8.1.0 -m "双莓岛 v8.1.0"
-python3 tools/package.py v8.1.0
+git tag -a v9.1.0 -m "双莓岛 v9.1.0"
+python3 tools/package.py v9.1.0
 git push origin main --follow-tags
 ```
 
 脚本从标签读取游戏文件，在临时目录重新构建，输出到 `dist/`。检查压缩包后，在 GitHub Releases 选择同名标签并添加压缩包和校验文件。已有标签保持原样，修复通过后递增版本。工具适用于当前目录结构，历史发行包以对应 Release 为准。
 
+
+第九版开始，完整包还可用 `python3 tools/package.py v9.0.0 --with-previews` 重建。该命令从标签中读取 `tools/preview-v9.sha256`，逐个校验本机的「实机预览」文件，再生成游戏包、完整包和 `SHA256SUMS`。如需重建已发布的完整包，可从同名 Release 取回「实机预览」目录。制作下一版时，对照实际用于发布的每份媒体生成相应主版本清单。
