@@ -36,7 +36,7 @@ async function network(){
   pendingScreen=state.localPrevScreen=game.screenOn()
  }
  const pkt={id:sessionToken,x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,speed:state.speed,boat:state.boat,parked:!!state.paddled,bx:myBoat.x,bz:myBoat.z,byaw:myBoat.yaw,
-  wave:state.wave>tm,chat:state.chatUntil>tm?state.chat:'',seq:state.chatId,mode:travelMode(),warp:state.warp,open:flight.unfold,bank:state.bank,vy:fall,stamps:Array.from(state.seen)};
+  trip:Trips.net(),wave:state.wave>tm,chat:state.chatUntil>tm?state.chat:'',seq:state.chatId,mode:travelMode(),warp:state.warp,open:flight.unfold,bank:state.bank,vy:fall,stamps:Array.from(state.seen)};
  const sentDusk=pendingDusk;if(sentDusk!==null)[pkt.dark,pkt.sky]=sentDusk;
  if(pendingScreen!==null)pkt.screen=pendingScreen;
  const ac=new AbortController(),timeout=setTimeout(()=>ac.abort(),2300);
@@ -53,7 +53,7 @@ async function network(){
    if(s.peer&&!state.peer)toast(peerNow()+'已到岛上 · T 键打招呼',3);
    if(!s.peer&&state.peer)toast('同伴暂时离开了岛。');
    state.peer=s.peer;state.ping=performance.now()-tm;
-   state.timeDiff=s.time-state.time;
+   state.timeDiff=s.time-state.time;Trips.sync(s.time,state.ping);Trips.seenRemote();
    if(pendingDusk===sentDusk)pendingDusk=null;
    if(pendingScreen===pkt.screen)pendingScreen=null;
    if(pendingDusk===null)setDusk(s.dark,false,s.sky);
@@ -82,7 +82,7 @@ function showRoom(){
  sheet('room',state.full?'两位岛主都到了':'双人房间',state.full?'<p>房间已有两位玩家。空出位置后会自动加入。</p>':NET?
  '<p>你是 <b>'+roleNow()+'</b>　<span id="roomStatus">'+$('net').textContent+'</span></p>'+
  (NET.qr?'<img src="./room.svg" alt="在另一台设备上扫码加入">':'')+
- '<p>另一台设备连上同一个 Wi-Fi，用相机扫码或在浏览器打开这个地址。保留开房的终端窗口。</p><input id="link" readonly aria-label="房间地址" value="'+display+'"><div class="row"><button id="copy">复制地址</button><button id="call" class="principal">向同伴招手</button></div><p>可以分头集章，或在彼此 6 米以内同时招手，获得双人纪念。飞行、跳跃、彩霞和影院开关会同步。</p>':
+ '<p>另一台设备连上同一个 Wi-Fi，用相机扫码或在浏览器打开这个地址。保留开房的终端窗口。</p><input id="link" readonly aria-label="房间地址" value="'+display+'"><div class="row"><button id="copy">复制地址</button><button id="call" class="principal">向同伴招手</button></div><p>可以分头集章，或在彼此 6 米以内同时招手，获得双人纪念。按 Y 或点「云瀑山」，选「加入」就能同乘、一起点亮铜标或拼礁。房间内的灯光和窗帘也会同步。</p>':
  '<p>当前打开的是单机版，可自由游玩。要邀请同伴，请在 Mac 的游戏文件夹双击 <b>开双人房.command</b>，在新打开的网页里点左上角的邀请按钮。</p><p>同伴连接同一 Wi-Fi 后，扫码入岛即可。</p><div class="row"><button class="principal" id="solo">继续探索</button></div>');
  if($('link')){$('link').onclick=()=>$('link').select();
  $('copy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(display);ok=true}catch(e){$('link').select();ok=document.execCommand('copy')}$('copy').textContent=ok?'已复制':'已选中地址，请复制'};

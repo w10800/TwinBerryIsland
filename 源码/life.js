@@ -40,19 +40,23 @@ function npc(type,name,x,z,yaw,len,lines){
  people.push(n);n.act=game.action(x,n.y,z,3.55,'和'+name.split(' · ')[0]+'说话',()=>speak(n))
 }
 npc('guide','小满 · 向导',5.62,-19.73,-2.15,.72,[
+ ['想看三叠瀑吗？按 Y 或点云瀑山，去乘缆车。中站水幕后的沙盘能给你指路。','cable'],
  ['餐厅前的木亭里有向下的楼梯。走过地下影院，玻璃卧室就在前面，床边可以躺下来看看鱼。','suite'],
  ['想找瀑布吗？先沿西廊走过书房，再到草莓岬北边的树林里。','falls'],
  ['主宅的泳池边有楼梯，走到三层的罗盘上就可以起飞。想快一点，也能在地图里传送。','lookout'],
  ['西边水院的二层露台最适合看晚霞。按 N 看日落，按 B 可以切换粉霞和紫霞。','terrace'],
  ['两个人去不同的地方，也能一起把六枚印章集齐。东边水屋之间的茶厅很适合会合。','tea']]);
-npc('ranger','阿杉 · 山林向导',-121,-31,1.08,1.2,[
- ['沿瀑布东侧走，橙旗旁有上山的木梯。到顶后抓住滑索，落地就能看见秋千。','zip'],
+npc('ranger','阿杉 · 山林向导',-121,-25.62,1.08,1.2,[
+ ['沿瀑布东侧走，橙旗旁有升降梯。到顶后抓住滑索，落地就能看见秋千。','zip'],
+ ['把紫铜标照亮再走暗洞。等石窗完全打开，坐在船上就能拍到一张瀑布照。','cave'],
+ ['到中站记得往北走。滑车分两条线，想看海就选望海线，想比弯道就走穿岩隧道。','race'],
  ['两张木秋千都能坐。在林子里找找看，和朋友比比谁荡得远。','woodswing']]);
 npc('host','葵 · 汤屋主人',115,-31,2.35,.72,[
  ['竹篱后面是露天汤池，走进水里可以坐下来。黄昏的时候，池面有一层金光。','spring'],
  ['若想换个地方看海，可以去南边的水疗亭。','G']]);
 npc('coach','阿浪 · 皮艇教练',49.3,10,-.26,.7,[
  ['沿木桥走到底，在贴着水面的平台上按互动键。划远十米就能得到皮艇印章，按同一个键下船。','paddle'],
+ ['折桥往左就是珊瑚观察站。将桌上的三块珊瑚转到合适方向，就能从水下观察窗认鱼了。','coral'],
  ['看见西南边那两面旗子了吗？游到旗子中间，从第一道门开始计时挑战。','park']]);
 // Soft contact patches keep moving feet grounded without rebuilding the island shadow map.
 const footprintCanvas=document.createElement('canvas');footprintCanvas.width=footprintCanvas.height=64;
@@ -75,7 +79,7 @@ const tagText=document.createElement('div'),bubble=document.createElement('span'
 bubble.className='talk';peerTag.append(bubble,tagText);
 let seenChat='',myBoat={x:boatDock.x,z:boatDock.z,yaw:-PI*.48},dockBoat={...myBoat};
 function setSeat(s){
- if(s!==state.seat&&s===1&&!state.started&&rangeOf({x:3,z:-24.6})<1)place(2.42,-20.36,.17,-.048);
+ if(s!==state.seat&&s===1&&!state.started&&rangeOf({x:1.523,z:-23.619})<1)place(2.42,-20.36,.17,-.048);
  state.seat=s;$('myFruit').setAttribute('href',s?'#blue':'#red');$('name').textContent=roleNow();
  dockBoat={x:boatDock.x,z:s?33.3:30,yaw:-1.36};if(!state.boat&&!state.paddled)myBoat={...dockBoat}
 }
@@ -155,7 +159,7 @@ function actorsUpdate(t,dt){
  const avatar=partnerModels[1-state.seat],b=boats[1-state.seat],f=buddy.fresh||peer.warp!==buddy.warp||hypot(buddy.x-peer.x,buddy.z-peer.z)>8?1:1-Math.exp(-dt*17);buddy.fresh=false;buddy.warp=peer.warp;
  for(let key of ['x','y','z'])buddy[key]+=(peer[key]-buddy[key])*f;
  buddy.yaw+=shortAngle(peer.yaw-buddy.yaw)*f;
- const {x,y,z,yaw}=buddy,d=hypot(x-P.x,z-P.z,y-P.y),same=(P.y<-2.2)===(y<-2.2);
+ const {x,y,z,yaw}=buddy,d=hypot(x-P.x,z-P.z,y-P.y),same=(P.y<-2.2)===(y<-2.2)&&!Trips.hiddenPeer();
  wakeFX[1-state.seat](t,same&&peer.mode==='电动冲浪板',x,z,yaw,peer.speed);
  positionRider(1-state.seat,x,peer.boat?.304-.49*avatar.scale:y,z,yaw,peer.mode,peer.speed,time,peer.wave,same&&d>.68,peer.bank||0,peer.open??3,peer.vy||0);
  if(avatar.root.visible&&!peer.mode){friendGround.position.set(x,y+.047,z);friendGround.visible=true}

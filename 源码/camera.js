@@ -5,7 +5,7 @@ const glassLens=(()=>{
  const subject=new V(),delta=new V();
  let distance=0;
  try{
-  let mode=localStorage.getItem('isles.lens.v7');
+  let mode=localStorage.getItem('isles.lens.v8');
   if(['off','portrait','center'].includes(mode))focus=mode
  }catch(_){}
  function ordinary(){return innerWidth<innerHeight?74:innerWidth/innerHeight>2?55:59}
@@ -39,7 +39,7 @@ const glassLens=(()=>{
   optics.focus(amountFocus,framing>.14?max(.44,distance-.074):0.)
  }
  return {view,ordinary,get mode(){return focus},get zoom(){return requested},
-   setMode(v){focus=v;try{localStorage.setItem('isles.lens.v7',v)}catch(_){}},
+   setMode(v){focus=v;try{localStorage.setItem('isles.lens.v8',v)}catch(_){}},
    setZoom(v){requested=v;optics.invalidate()}
  }
 })();
@@ -48,7 +48,7 @@ const glassLens=(()=>{
 function changeGraphics(pref,notify=true){
  if(!['auto','light','high'].includes(pref))pref='auto';
  fxPreference=pref;
- try{localStorage.setItem('isles.graphics.v7',pref)}catch(_){}
+ try{localStorage.setItem('isles.graphics.v8',pref)}catch(_){}
  resFactor=1;measured=0;frameBudget=0;optics.invalidate();resize();optics.frame();
  if(notify)toast(({light:'流畅模式 · 降低镜面与阴影开销',high:'精细模式 · 高清倒影与接触阴影',auto:'自动模式 · 根据设备调节画质'})[pref])
 }
@@ -61,9 +61,9 @@ function photograph(){
  let setRatio=min((liteDevice?2224:3200)/max(innerWidth,innerHeight),sqrt(maxPixels/(innerWidth*innerHeight)),ren.capabilities.maxTextureSize/max(innerWidth,innerHeight));
  let label=$('region').textContent||'月牙湾';
  try{
-  moveView(state.time,2);actorsUpdate(state.time,0);
+  moveView(state.time,2);actorsUpdate(state.time,0);Trips.cast(state.time,0);
   ren.setPixelRatio(setRatio);ren.setSize(innerWidth,innerHeight,false);optics.frame(true);
-  let w=canv.width,h=canv.height;
+  let w=canv.width,h=canv.height;Trips.snapshot(label);Trips.afterFrame();
   canv.toBlob(blob=>{
    takingPhoto=false;
    if(!blob){toast('浏览器暂时无法导出照片。');return}

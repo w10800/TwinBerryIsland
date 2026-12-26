@@ -157,7 +157,7 @@ function makeActor(type){
  function pose(t,speed=0,wave=false,mode='',look=0,conversation=false,vertical=0){
   let dt=last<0?.016:clamp(t-last,0,.13);last=t;
   const sail=mode==='飞行翼',kick=mode==='电动滑板车',surf=mode==='电动冲浪板',leap=mode==='跳跃',sport=sail||kick||surf||leap;
-  const swim=mode==='游泳',row=mode==='划艇',sit=mode==='休息'||mode==='泡汤',idle=swim||row||sit||sport;
+  const drive=mode==='滑车',swim=mode==='游泳',row=mode==='划艇',sit=drive||mode==='合影'||mode==='休息'||mode==='泡汤',idle=swim||row||sit||sport;
   const run=idle?0:clamp((speed-3.6)*.312,0,1),stride=idle?0:clamp(speed**.63*.633,0,1);
   const relax=1-stride,breath=sin(t*1.696+phase),shift=sin(t*.967+phase);
   hand+=((wave?1:0)-hand)*(1-Math.exp(-6.5*dt));
@@ -192,12 +192,22 @@ function makeActor(type){
    knee.rotation.set(0,0,0);foot.rotation.set(0,0,0);
    knee.rotation.x=swim?.26:row?1.014:sit?1.49:.042+swing*stride*(.73+.36*run);
    foot.rotation.x=swim?.54:row?.165:sit?.049:-.037+stride*(.21*swing-.27*a);
-   let k=i?hand:0;
+   let k=(mode==='合影'&&red?!i:i)?hand:0;
    const gesture=(1-i)*attention*(.4+.53*speech);
    let angle=swim?t*3.6+s*1.6:row?-1.21+.26*s*sin(t*3.82):sit?-.63:-a*(.37+.17*run)*stride+.112+.026*shift-.157*gesture;
    arm.rotation.set(angle*(1-k)-.38*k,s*(gesture*.33-.08),swim?.67*s:s*(.142+.023*breath+.082*stride+1.11*k+.184*gesture));
    elbow.rotation.set((row?-.66:swim?-.43:sit?-.79:-.255-.12*stride-.67*run-.029*shift-.983*gesture)*(1-k)-.211*k,s*.043,s*(k*(1.43+.159*sin(9*t))+(row?.42:-.061)));
    wrist.rotation.set(-.03+gesture*.17,s*(.11+.88*k+gesture*.43),s*(.033*breath+.30*k*sin(t*9.8)+.1*gesture));
+  }
+  if(drive){
+    hip.position.y=.41;chest.rotation.set(.051+.018*breath,.013*shift,.013*breath);
+    for(let i=0;i<2;i++){
+     const [arm,elbow,wrist,thigh,knee,foot]=bones.slice(4+6*i,10+6*i),s=i?-1:1;
+     thigh.rotation.set(-1.927,.035*s,.104*s);
+     knee.rotation.x=1.048;foot.rotation.x=.25;
+     arm.rotation.x=-1.12;elbow.rotation.x=-.682
+    }
+    person.morphTargetInfluences[3]=1
   }
   if(sport){
    const glide=clamp(speed/20,0,1),hang=clamp(.5-vertical/16,0,1);
@@ -225,13 +235,15 @@ function makeActor(type){
  // Analytic two-link reach. The two grip points use the actual animated
  // paddle matrix, including the oscillation of the hull.
  const A=new V(),B=new V(),C=new V(),D=new V(),axis=new V(0,-1,0),Q=new T.Quaternion();
- function rowWith(paddle,offset=.334){
+ function rowWith(paddle,offset=.334,one=-1,dy=0,dz=0,blend=1){
    for(let i=0;i<2;i++){
+    if(one!==-1&&i!==one)continue;
     const side=i?-1:1,j=4+i*6;
     const shoulder=bones[j],elbow=bones[j+1],wrist=bones[j+2];
     const a=elbow.position.length(),b=wrist.position.length()+.067;
     shoulder.getWorldPosition(A);
-    paddle.localToWorld(B.set(offset*side,0,0));
+    paddle.localToWorld(B.set(offset*side,dy,dz));
+    if(blend<1){wrist.getWorldPosition(C);B.lerp(C,1.-blend)}
     D.subVectors(B,A);
     const span=clamp(D.length()/scale,abs(a-b)+.001,a+b-.002);
     D.normalize();

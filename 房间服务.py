@@ -53,6 +53,16 @@ def number(data,key,limit):
     x=float(data.get(key,0))
     if not math.isfinite(x):return 0
     return round(max(-limit,min(limit,x)),3)
+def journey(raw):
+    # Only numeric activity state and a fixed list of activity IDs cross the LAN.
+    # Camera frames, photos and device-local albums are always private.
+    if not isinstance(raw,dict) or raw.get('kind') not in ('cable','hall','cave','race','peak','lodge','wheel','coral','home'):
+        return None
+    out={'kind':raw['kind']}
+    for key in ('id','start','from','to','u','v','d','r','p','q','yaw','lat','age','score','choice','index','revision','done','x','z','y','angle','ready','driver','power','points','brake','left','right','next','slot','target','curtain','lamp','mark','toast','host','meal','fish','item','lock','tea','photo','gear','food','invite','hold','room','cycle','action','sync','bearing','stars','theme','tilt','pick','switch','time','split','hit','light','closed','card','route','sign','seat','found','token','key','mode','s','f','speed','last','best','vector','a','b','c','k'):
+        if isinstance(raw.get(key),(float,int)) and math.isfinite(raw[key]):
+            out[key]=round(max(-1e12,min(raw[key],1e12)),5)
+    return out
 def sync(d):
     now=time.monotonic()
     ident=d.get('id')
@@ -67,6 +77,7 @@ def sync(d):
         if None not in SEATS:return {'full':True}
         seat=SEATS.index(None)
     pos={k:number(d,k,lim) for k,lim in [('x',300),('y',135),('z',260),('yaw',100000),('pitch',2),('speed',44),('bank',1),('vy',45),('open',3),('warp',1e8)]}
+    pos['trip']=journey(d.get('trip'))
     pos['boat']=bool(d.get('boat'));pos['wave']=bool(d.get('wave'))
     pos['parked']=bool(d.get('parked'));pos['bx']=number(d,'bx',260);pos['bz']=number(d,'bz',260);pos['byaw']=number(d,'byaw',100000)
     pos['chat']=str(d.get('chat') or '')[:46];pos['mode']=str(d.get('mode') or '')[:18]

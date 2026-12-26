@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
 const game=path.resolve(__dirname,'../../双莓岛_一起度假.html');
 const source=fs.readFileSync(game,'utf8');
-const suites=['paths','arrivals','movement','collision','activities'];
+const suites=['paths','arrivals','movement','collision','activities','mountain','ridgeRun','apartments','ropeway','clearance'];
 const runner=suites.map(s=>s+':()=>'+fs.readFileSync(path.join(__dirname,s+'.js'),'utf8')).join(',\n');
 const marker='})();</script></body>';
 assert.equal(source.split(marker).length,2);
@@ -28,10 +28,13 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'berry-check-')),temp=path.join(d
    const a=JSON.parse(await page.evaluate(s=>window.suite[s](),test));
    const failed=a.failed??a.bad;
    assert.deepEqual(failed,Array.isArray(failed)?[]:0,JSON.stringify({test,failed,ex:a.first?.slice(0,5)}));
-   if(test==='paths')assert.equal(a.cases,40);
-   if(test==='arrivals')assert.equal(a.total,60);
+   if(test==='paths')assert.equal(a.cases,82);
+   if(test==='arrivals')assert.equal(a.total,80);
    if(test==='collision'){assert.deepEqual(a.unsteady,[]);assert(a.swept>80000)}
-   if(test==='activities'){assert.equal(a.sites,30);assert(a.actions>=25)}
+   if(test==='activities'){assert.equal(a.sites,40);assert(a.actions>=59)}
+   if(test==='ridgeRun')assert.ok(a.cases>300000);
+   if(test==='apartments')assert.ok(a.cases>=70);
+   if(test==='mountain')assert.equal(Object.keys(a.stamps).length,8);
    console.log('通过',test,a.cases??a.total??a.count)
   }
   assert.deepEqual(errors,[]);

@@ -8,6 +8,15 @@ window.exportSurfaces=async function(){
    let [cx,cz]=local(x,0,.5*(front-rear));pushBounds(cx,cz,.5*x.w+3,.5*(front+rear),x.rotation)
  }
  pushBounds(-143,-39,16,14);
+ pushBounds(-158,-30,13,8);
+ pushBounds(-164,-18,10,8);
+ pushBounds(-118,-36,5,4);
+ pushBounds(-53,52,9,8,81);
+ pushBounds(37,36,6,5);
+ lights.push([-158.18,5.84,-28.93,7.331,2.515],[-164,6.31,-16.276,7.612,1.792],[-118,4.744,-34.81,5.424,1.487],[-139.4,3.437,-28.99,4.163,1.163]);
+ for(let k of [-1,1]){
+  lights.push([-50.5,6.62,52+k*3.16,7.04,2.18],[36.84+2.953*k,5.361,36.194,5.942,1.14],[-158.28+k*6.056,16.685,-35.24,4.872,1.12])
+ }
  pushBounds(132,-41,11,13);
  pushBounds(17,54,6,5,-18);
  pushBounds(1,-21,9,4);
@@ -18,6 +27,7 @@ window.exportSurfaces=async function(){
   if(!o.castShadow&&o.name!=='Cedar roof courses'&&o.material!==landMat&&o.name!=='Reed roof')return;
   if(o.material.name?.startsWith('Conservatory')||o.name==='Reed roof')return;
   if(o.name?.startsWith('岩岸')&&!o.geometry?.name?.endsWith('L'))return;
+  if(o.name.startsWith('林冠暗部')||o.name.includes('雨林内冠')||o.name.includes('重力滑车')||o.name.includes('全景座舱')||o.name.includes('穿林观景舱'))return;
   const a=o.geometry===joinery.beamGeometry?boxG:o.geometry;
   const p=a.getAttribute('position');
   if(!p||p.count===0)return;
@@ -54,6 +64,7 @@ window.exportSurfaces=async function(){
      }
      for(let i=0;i<h;i+=3){
       let u=ix?ix[i]:i,w=ix?ix[i+1]:i+1,z=ix?ix[i+2]:i+2;
+      if(min(tmp[u*3+1],tmp[w*3+1],tmp[z*3+1])>2880||max(tmp[u*3+1],tmp[w*3+1],tmp[z*3+1])<35)continue;
       if(attr){
        let m=attr.getZ(u);
        if(m===3||m===5||m===8||m===13||m===14||m===19)continue

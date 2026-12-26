@@ -1,10 +1,20 @@
-第七版源码说明
+第八版源码说明
 
 【直接重建】
 在源码目录运行 python3 build.py 即可把当前版本写回上一层的「双莓岛_一起度假.html」。脚本只用 Python 标准库。
 处理过的模型、贴图与静态光照都已随源码提供。正常游玩和重建网页无需安装建模软件或联网下载素材。
 
-【改动位置】
+【云瀑山模块】
+build.py 中 parts 的先后顺序同时决定场景生成和碰撞体注册。镜头、菜单和玩法通过同一个闭包协作。独立网页含模型与纹理，运行时不依赖外部 CDN。
+site.json 保存西北延伸后的岸线、保留的建筑和桥梁。北岸原 B 栋已撤去。
+relief.js 定义高度场、索道中心线、赛道弧长、路基开挖及 Cladding 岩壁投影。车厢挂点和载客姿态从 guides 计算。landscape.js 和 crags.js 负责玄武岩、裸露断面、棕榈与林冠，cataract.js 负责分叉水舌、细流、飞沫与水雾。
+ridgekit.js 处理分组、材质、实例几何、展板、地板和围栏。nightglass.js 提供黄昏下设备灯带与接触光晕。overlook.js 驱动开场和八个取景位。print.js 为摩天轮茶桌上的首张游戏内明信片。
+journey.js 管理体验入口、输入接管与退出、触摸按钮、个人手记、活动协议和邀请。journey.css 是桌面与触屏布局。单机可用本地存储键 twinberry.journal8，房间只交换活动状态和既有的游戏同步信息，不提交相册图像。
+stations.js 和 wheel.js 负责三站缆车、升降舱与 16 个茶舱。atrium.js 构建中站候车区、瀑后大厅以及按实际岛形缩放的立体地图。indoor.js 与 interior-kit.js 管理住户电梯、六户套房、公共层、灯光与动帘。
+luge.js 的两条车道共享前后路段，可侧向转弯、刹车、选线并保留最佳驾驶记录。river.js 负责双人洞河、角色交接、铜标、支流和水面镜像。summit.js 构建云顶台、寻星和起飞点。lagoon.js 提供拼礁和水下寻鱼。
+地下河、望远镜和水下观察窗使用独立的三维视景，以免海面天光和观察设备曝光互相干扰。飞行、步行、缆车、滑车、摩天轮、山居和水幕厅使用主世界坐标。
+
+【其他模块】
 scene.js、optics.js、contact.js 管理渲染、天空、两种水位的反射、人物投影和屏幕空间环境遮蔽。
 bounce.js、irradiance.js 与 lightfield.js 提供天光可见度、日光反射和局部灯光分布。
 upper.js、villas.js、textile.js、joinery.js、canopy.js 管理楼层、台阶、建筑、软装、木作、地板和苇草屋面。
@@ -13,7 +23,7 @@ botany.js、nursery.js、understory.js、geology.js、gardens.js、spring.js 管
 suite.js、bay.js、kayak.js 管理海底套房、海上设施和皮艇。density.js、mobile.js 管理距离切换与部分设备上的数据精度。
 volumes.js、engine.js 和 physics.js 处理定向碰撞体、岩石表面、分层地面、角色高度与跳跃。P.y 是脚部世界高度，viewY 只做镜头平滑。
 vehicles.js、travel.js 和 foam.js 负责三种载具、起飞、避障、降落、跟随视角和水花。移动速度在 physics.js 的 pace 中统一调整。
-destinations.js 和 atlas.js 管理 30 个传送点、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
+destinations.js 和 atlas.js 管理 40 个传送点、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
 play.js 和 camera.js 处理按键、触控、光照过渡、相机与照片。network.js 与上级目录的「房间服务.py」同步位置、高度、动作、晚霞、岛印与影院开关。
 新增晚霞数据保存在 horizon.js。scene.js 对不同高度的云面与背光面分别着色。天空、海水、泳池和玻璃使用同一组天空参数。
 textures.js、finishes.js、flowers.js、boulders.js、people.js 是打包后的数据文件。素材列表见上级目录的「材质来源.txt」。
@@ -45,3 +55,13 @@ work 目录是中间结果。发布游戏时不需要携带 work 和 node_module
 node 检查工具/check.cjs
 
 工具通过后，仍可在游戏内检查真实键盘、触控、画质、照片导出以及双人同步。碰撞体按角色活动范围近似，装饰物、薄布、柔软叶片和远景不逐片阻挡。
+
+检查工具还可单独验证实机界面。以下命令同样在源码目录执行。截图默认输出到系统临时目录，可用环境变量 OUT 指定单独的检查目录。
+
+node 检查工具/screens.cjs desk phone wide
+node 检查工具/photos.cjs
+node 检查工具/inlays.cjs
+node 检查工具/pair.cjs
+
+screens.cjs 在三个视口进入新体验。photos.cjs 检查取景切换、三种鱼类图鉴、纪念照、室内交互和重新载入。inlays.cjs 在桌面和竖屏视口用鼠标及模拟触摸逐块旋转、拖放并辨认鱼类。pair.cjs 启动两个独立的 Chromium 客户端，以本机回环地址临时运行上级房间服务，验证八项互动和结算后关闭。可用 PYTHON 指定 Python 3 路径。该测试不检查实体手机、路由器、防火墙或跨设备网络状况。
+主检查还包含上站阶梯、滑车道、双向缆车及林梢滑索。ropeway.js 对列入检查的网格与四条车道的车厢和吊杆包络做相交检测，吊索与自身索轮的设计接触除外。检查范围不代表所有装饰物都具有独立的碰撞体。

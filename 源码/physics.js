@@ -17,19 +17,19 @@ for(const object of world.children){
  }
 }
 const pace={walk:7.35,sprint:13.8,swim:5.16,swimFast:8.24,kayak:9.52,kayakFast:13.4,scooter:14,scooterFast:21,foil:17,foilFast:24,wing:24,wingFast:36};
-function traverseGround(x,z){
+function traverseGround(x,z,startFoot=P.y){
  const radius=state.travel==='scooter'?.378:bodyRadius;
  let base=supportAt(x,z,P.y,radius),diff=base-P.y;
  const climb=grounded&&P.y<.15&&!game.inside()&&base<=.986&&base>-.01;
- if(diff>(grounded?stepLimit:.018)&&!climb)return false;
+ if((diff>(grounded?stepLimit:.018)||base>startFoot+stepLimit)&&!climb)return false;
  // Preserve individual rock steps while rejecting a cliff that rises across
  // multiple substeps faster than the radius of the body can climb.
- if(diff>.088&&stoneTop(x,z,.23)>P.y+.086){
+ if(diff>.088&&(stoneTop(x,z,.23)>P.y+.086||Ridge.mask(x,z,.205)>P.y+.088)){
    const u=x-P.x,v=z-P.z,d=hypot(u,v);
-   if(d>.000001&&stoneTop(x+u*.257/d,z+v*.257/d,.14)>P.y+.49)return false
+   if(d>.000001&&max(stoneTop(x+u*.257/d,z+v*.257/d,.14),Ridge.height(x+u*.257/d,z+v*.257/d))>P.y+.49)return false
  }
  const run=hypot(x-P.x,z-P.z);
- const climbStep=grounded&&stoneTop(x,z,.23)>=base-.03?max(0,accumulatedRise+diff-.811*run):0;
+ const climbStep=grounded&&(stoneTop(x,z,.23)>=base-.03||Ridge.height(x,z)>2&&Ridge.mask(x,z,.205)>=base-.03)?max(0,accumulatedRise+diff-.811*run):0;
  if(climbStep>.351)return false;
  const y=grounded&&(diff>=-.445||climb)?base:max(base,P.y);
  if(!Number.isFinite(y)||solidAtFoot(x,z,y,radius,bodyHeight+(state.travel==='scooter'?.168:0)))return false;
@@ -83,21 +83,21 @@ function seek(dt){
  const drag=state.boat?4.95:state.travel?7.63:state.swim?9.87:grounded?18:8.92;
  // Bounded displacement even under a slow frame or a 24 m/s water start.
  const slices=max(1,Math.ceil(dt*max(120,speed/.093))),step=dt/slices,smooth=1-Math.exp(-drag*step);
- function tryMove(x,z){
+ function tryMove(x,z,startFoot=P.y){
   if(state.boat){
    if(!boatCanGo(x,z))return false;
    myBoat.x=P.x=x;myBoat.z=P.z=z;P.y=-.65;return true
   }
   if(state.travel==='foil')return rideWave(x,z);
-  return traverseGround(x,z)
+  return traverseGround(x,z,startFoot)
  }
  for(let i=0;i<slices;i++){
   velX+=(dx-velX)*smooth;velZ+=(dz-velZ)*smooth;
   if(!state.boat&&state.travel!=='foil')riseAndFall(step);
-  const x=P.x+velX*step,z=P.z+velZ*step;
+  const x=P.x+velX*step,z=P.z+velZ*step,y0=P.y;
   if(abs(velX)+abs(velZ)<.0001||tryMove(x,z))continue;
   if(abs(velX)>.0001&&!tryMove(x,P.z))velX*=.64;
-  if(abs(velZ)>.0001&&!tryMove(P.x,z))velZ*=.64
+  if(abs(velZ)>.0001&&!tryMove(P.x,z,y0))velZ*=.64
  }
  if(state.boat){myBoat.yaw+=shortAngle(P.yaw-myBoat.yaw)*(1-Math.exp(-6*dt));if(hypot(P.x-20,P.z-31)>10)stamp('paddle')}
  state.swim=P.y<-.12&&!game.inside()&&!state.boat&&state.travel!=='foil'&&grounded;

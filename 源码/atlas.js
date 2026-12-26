@@ -17,14 +17,32 @@ function mapShape(){
   c.fillStyle='#986348';c.fillRect(-s.w/2,-s.d/2,s.w,s.d);c.fillStyle='#bc8860';c.fillRect(-s.w/2,-s.d/2,s.w,s.d/2);
   c.fillStyle='#24b3c1';for(let [i,[w,d]] of s.pools.entries())c.fillRect((s.id==='A'?(i===0?-7:16):0)-w/2,s.d/2+3,w,d);c.restore()}
  function dot(x,z,r,hue){c.fillStyle=hue;c.beginPath();c.arc(x,z,r,0,TAU);c.fill()}
- for(let j=0;j<3;j++)dot(-145+j*4,-47-j,11-j*.8,['#8e8974','#656858','#aaa388'][j]);
+ // Render a shaded-relief plan from the geometry used by the player.
+ const reliefPalette=['#85b577','#76ad6a','#67a16b','#518c60','#4e8060','#487360','#436b5a','#4e6654','#5d6f5a','#807961','#9b9070','#bca680','#d4bf99'];
+ for(let v=-124;v< -20;v+=.667)for(let u=-208;u< -85;u+=.667){
+   let q=Ridge.height(u,v);if(q<2.136)continue;
+   let bin=min(12,Math.floor(q/6.501)),s=Ridge.height(u-.45,v-.54);
+   c.fillStyle=reliefPalette[bin];c.fillRect(u,v,.776,.776);
+   if(Math.floor(s/10)!==Math.floor(q/10)){c.fillStyle='#173f372c';c.fillRect(u,v,.709,.389)}
+ }
+ for(let pass of Ridge.runs){
+   c.beginPath();for(let d=0;d<=pass.len;d+=1.37){let q=pass.at(d);c.lineTo(q.x,q.z)}
+   c.strokeStyle='#e3c491';c.lineWidth=1.47;c.stroke();
+ }
+ chain(Ridge.guideNodes.flat().map(([x,y,z])=>[x,z]));c.strokeStyle='#193f36';c.lineWidth=1.22;c.setLineDash([1.36,1.084]);c.stroke();c.setLineDash([]);
+ for(let [x,y,z] of Ridge.cable){c.fillStyle='#ffe1a5';c.fillRect(x-2.5,z-1.98,5,3.96)}
+ for(let k=0;k<6;k++){c.fillStyle=k%2?'#b07c48':'#d49e5c';c.fillRect(-167,-32.671-k*3.51,17.518,2.815)}
+ for(let sp of Ridge.stages){chain([[sp.x,sp.z-1.92],[sp.x+sp.dx,sp.z+sp.l+1.304]]);c.strokeStyle='#a6ebe9';c.lineWidth=5.74;c.stroke();c.strokeStyle='#f4ffff';c.lineWidth=1.63;c.stroke()}
+ dot(-130,-71,3.92,'#ffdda3');
+ c.strokeStyle='#ffdeb7';c.lineWidth=1.32;c.beginPath();c.ellipse(-53,52,3.997,18,.148,0,TAU);c.stroke();
+ c.fillStyle='#f7dd9f';c.fillRect(32.33,31.94,9.117,8.544);c.fillRect(-58.337,45.13,10.847,14.59);
  dot(-144,-31,6,'#65dada');dot(132,-41,7.6,'#b3a480');dot(132,-41,6,'#89dad2');
  chain([[-43,47],[-22,44],[-12,44],[-8,50],[-16,60],[-32,62]]);c.strokeStyle='#edac5c';c.lineWidth=3.4;c.stroke();
  c.fillStyle='#e2bf8c';c.fillRect(12,50,10,7);c.fillRect(24,71,16,13);
  c.lineWidth=.56;c.setLineDash([1.6,1]);chain([[-39,-20],[-21,-10],[-14,5],[-12,22],[-32,37]]);c.strokeStyle='#faf4d0';c.stroke();c.restore()
 }
 mapShape();
-const mapOffsets={lookout:[14,1],A:[-3,-1],D:[4,-2],terrace:[-11,2],F:[4,3],flume:[5,-9],start:[6,-3],suite:[-4,-3],lounge:[-3,3],tower:[-3,2]};
+const mapOffsets={hall:[10,4],cave:[19.2,18.9],woodswing:[-4.1,11.3],falls:[-2.5,-4.1],P:[0,-6],zipLift:[16.3,5.72],zip:[1.3,-4.5],race:[-12,-13],peak:[13,-18],lodge:[-22,3],cable:[-1.24,11.37],middle:[-25,-7],high:[-12,-24],wheel:[-9,3],coral:[10,3],lookout:[14,1],A:[-3,-1],D:[4,-2],terrace:[-11,2],F:[4,3],flume:[5,-9],start:[11.6,.4],suite:[-7.2,0],lounge:[-3,3],tower:[-3,2]};
 function pinAt(id){
  const p=bySpot(id),[u,v]=mapOffsets[id]||[0,0];return [p.x+u,p.z+v]
 }
@@ -71,7 +89,15 @@ function navTarget(){
   if(P.z< -11.38)return {...dest,x:-5,z:-9.59,name:'沿楼梯下行'};
   if(dest.id==='suite')return {...dest,x:-5,z:3}
  }
- if(dest&&dest.id==='zip'&&P.y<4)return {...dest,x:-126,z:-36.5,name:'登山木阶'};
+ if(dest&&['peak','hall','race','middle','high'].includes(dest.id)){
+   if(P.y<11)return {...dest,x:-164,z:-14.61,name:'先到穿林缆车山下站'};
+   if(P.y>11&&P.y<41&&P.x< -148&&P.z< -29)return {...dest,x:-158.18,z:-31.45-Math.round((P.y-14)/6)*3.51-9.6,name:'乘梯到水幕公共层'};
+   if(['peak','high'].includes(dest.id)&&P.y<74)return {...dest,x:-166.31,z:-51.31,name:'中站换乘上山'};
+   if(['hall','race','middle'].includes(dest.id)&&P.y>=74)return {...dest,x:-148,z:-68.61,name:'上站乘缆车下山'};
+   if(dest.id==='peak'&&P.y<81.9)return {...dest,x:-135.1,z:-71.785,name:'沿木阶到观星台'};
+   if(dest.id==='hall'&&P.x< -147.43)return {...dest,x:-147.42,z:-59.03,name:'穿过岩门到水幕后'}
+ }
+ if(dest?.id==='coral'&&P.x>35&&P.z<26)return {...dest,x:33,z:31,name:'从船屋沿折桥向南'};
  return dest
 }
 function navigateTo(id){state.nav=id;closeSheet();let target=navTarget();if(target)toast('跟随金色指引　·　'+target.name,2.3)}
@@ -88,9 +114,9 @@ function closeSheet(){state.modal='';$('shade').hidden=true;$('content').replace
 function showMap(given){
  if(state.modal==='map'){closeSheet();return}
  if(typeof given==='string'&&bySpot(given))selID=given;
- else if(!state.nav)selID=state.dark?'terrace':state.travel==='wing'?'lookout':village.find(k=>!state.seen.has(k))||'cape';
+ else if(!state.nav)selID=state.dark?'wheel':state.travel==='wing'?'peak':'cable';
  else if(bySpot(state.nav)||state.nav==='pin'&&customSpot)selID=state.nav;
- const tiles=atlasOrder.map((k,i)=>'<button data-place="'+k+'"><i>'+(i+1)+'</i><span>'+bySpot(k).name+'</span>'+(state.seen.has(k)?'<b>✓</b>':'')+'</button>').join('');
+ const tiles=atlasOrder.map((k,i)=>'<button data-place="'+k+'"><i>'+(i+1)+'</i><span>'+bySpot(k).name+'</span>'+(state.seen.has(k)||Trips.book.done[k]?'<b>✓</b>':'')+'</button>').join('');
  sheet('map','地图与传送',`<div class="mapbody">
   <div id="plot"><canvas id="atlas" aria-label="选择目的地，点空白处自选落点" width="1350" height="900"></canvas>
   <div id="goal"></div><p id="moveError" hidden></p>
@@ -137,7 +163,7 @@ function showPass(){
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.go));$('seeMap').onclick=showMap;$('friend').onclick=showRoom
 }
 function help(){
- sheet('help','一起度假','<p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 在开阔处起飞。按住空格上升，按住 <kbd>Q</kbd> 下降，再按 F 自动降落。飞行时松开方向就能悬停。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。再按一次收起。皮艇在湾口低平台。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>?</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
+ sheet('help','一起度假','<p><b>云瀑山第八版</b>　点云瀑山或按 <kbd>Y</kbd> 选择八处新体验。点「前往」后靠近设施按 E，也可以直接点「开始玩」。活动中可用 Esc 退出。选择「实机取景」可以换机位看山海，「纪念册」里能找到星图和鱼类图鉴。</p><p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 在开阔处起飞。按住空格上升，按住 <kbd>Q</kbd> 下降，再按 F 自动降落。飞行时松开方向就能悬停。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。再按一次收起。皮艇在湾口低平台。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>?</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。对方开始山间体验后，按 Y 加入。住进山居后，按 E 打开邀请。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
  $('rescue').onclick=()=>warpTo('start');$('continue').onclick=closeSheet
 }
 $('close').onclick=closeSheet;$('shade').onclick=e=>{if(e.target===$('shade'))closeSheet()};

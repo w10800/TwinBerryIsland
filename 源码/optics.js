@@ -186,6 +186,7 @@ const optics=(()=>{
   return fxPreference==='light'?0:fxPreference==='high'?2:liteDevice||resFactor<.8?1:2
  }
  function frame(always=false){
+   if(Trips.active?.draw){Trips.active.draw(always);return}
    const t=state.time,night=nightMix.value;
    const q=always?2:quality();
    fx.quality.value=q*.5;
@@ -201,8 +202,9 @@ const optics=(()=>{
    const bins=q===2?28:q===1?18:10;
    const phase=Math.round(night*bins)+64*Math.round(night*sunLow.y*bins*3)+q*4096;
    if(phase!==bakedPhase||bakedAt.distanceToSquared(cam.position)>12*12||force||always){
-    const range=cam.position.y>42?223:q===0?73:cam.position.y>12?86:58;
-    const goal=cam.position.clone();goal.x+=forward.x*10;goal.z+=forward.z*10;goal.y=0;
+    const mountainView=cam.position.x< -80&&cam.position.z<15;
+    const range=mountainView?(cam.position.y>93?165:81):cam.position.y>42?198:q===0?73:cam.position.y>12?86:58;
+    const goal=cam.position.clone();goal.x+=forward.x*10;goal.z+=forward.z*10;goal.y=mountainView?clamp(cam.position.y,17,53):0;
     sun.target.position.copy(goal);sun.target.updateMatrixWorld();
     sun.position.copy(fx.dir.value).multiplyScalar(278).add(goal);
     sun.position.y+=15*night;

@@ -20,6 +20,10 @@ const airspace=(()=>{
  for(let j=-70;j<=-24;j+=.5)for(let i=-167;i<=-120;i+=.5){
   let h=stoneTop(i,j,.382);if(h>2)stampArea(i,j,.1,.1,h,()=>true)
  }
+ for(let j=Ridge.zStart;j<=-17;j+=.5)for(let i=Ridge.xStart;i<=-84;i+=.5){
+   const h=max(Ridge.mask(i,j,.25),Cladding.top(i,j));if(h<2.1)continue;
+   const k=(j+187)*2*W+(i+250)*2;field[k]=max(field[k],Math.ceil(h*100))
+ }
  const offsets=[];
  for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++)if(i*i+j*j<84)offsets.push(i*W+j);
  function clearance(x,z){
@@ -35,7 +39,7 @@ const airspace=(()=>{
   }
   for(let [u,v,r,b,h] of architecture.crowns)
    if(h>y+.28&&(u-x)**2+(v-z)**2<(r+pad)**2)return false;
-  return stoneTop(x,z,min(pad,.366))<y+.236
+  return Cladding.top(x,z)<=y+.146&&Ridge.mask(x,z,min(pad,.466))<=max(1.675,y+.269)&&stoneTop(x,z,min(pad,.366))<y+.236
  }
  return {clearance,open}
 })();
@@ -48,6 +52,7 @@ function safeSite(x,z,level,sky=false,slack=3,peer=null){
   for(let i=0;i<k;i++){
    const a=TAU*i/k+n*.987,u=x+radius*cos(a),v=z+radius*sin(a);
    if(!inLagoon(u,v))continue;
+   if(Ridge.within(u,v)&&Ridge.height(u,v)>3.9&&Ridge.roadDist(u,v)<2.3&&level-Ridge.height(u,v)<2.5)continue;
    const y=surfaceAt(u,v,level);
    if(!Number.isFinite(y)||!sky&&abs(y-level)>.65||sky&&(y>level+.4||y< -1.3))continue;
    if(sky&&!airspace.open(u,v,y,.573))continue;
@@ -63,6 +68,7 @@ function safeSite(x,z,level,sky=false,slack=3,peer=null){
  return null
 }
 function travelMode(){
+ if(Trips.active)return Trips.active.title;
  return state.boat?'划艇':state.ride?'休息':transportNames[state.travel]||(state.swim?'游泳':state.airborne?'跳跃':'')
 }
 function dismount(notify=true){
@@ -73,7 +79,7 @@ function dismount(notify=true){
  if(notify)toast('已收起'+transportNames[old],1.53)
 }
 function toggleTravel(){
- if(state.modal||state.ride||dialogueNPC)return;
+ if(state.modal||state.ride||dialogueNPC||Trips.active)return;
  introDone();
  if(state.travel==='wing'){toggleWing();return}
  if(state.boat){standDown();return}
@@ -110,7 +116,7 @@ function rideWave(x,z){
  P.x=x;P.z=z;P.y=.02;return true
 }
 function toggleWing(){
- if(state.modal||state.ride||dialogueNPC)return;
+ if(state.modal||state.ride||dialogueNPC||Trips.active)return;
  introDone();
  if(state.travel==='wing'){
   if(state.autoLand){
@@ -225,13 +231,15 @@ function switchView(){
 function cameraClear(x,y,z,r=.196){
  for(const b of walls.get(locKey(x,z))||blank)
   if(y+r>b.bottom&&y-r<b.top&&hit(b,x,z,r))return false;
- if(y<stoneTop(x,z,r)+r)return false;
+ if(y<stoneTop(x,z,r)+r||y<Ridge.height(x,z)+r)return false;
  const interior=game.inside();
  if(interior&&y< -1.25)return true;
  let water=groundLevel(x,z,P.y);
  return y>max(interior?-9:.079,water+r)
 }
 function moveView(t,dt){
+ if(Trips.active?.lens){Trips.lens(t,dt);return}
+ if(Lookout.first(t))return;
  const wing=state.travel==='wing',scooter=state.travel==='scooter',foil=state.travel==='foil';
  const bob=state.ride||state.airborne?0:state.boat?.055*sin(3.6*t):state.swim?.067*sin(2.33*t):state.travel?0:sin(2*walkTime)*.025*tilt;
  const eyeAdd=foil?.236+clamp(state.speed/16,0,1)*.13:scooter?.201:0;
@@ -297,7 +305,7 @@ function positionRider(index,x,y,z,yaw,preset,velocity,time,wave,visible,bank=0,
 }
 function ownPose(t){
  ownGround.visible=false;
- if(!state.localAvatar||state.ride)return;
+ if(!state.localAvatar||state.ride||Trips.active?.cast)return;
  const i=state.seat;
  positionRider(i,P.x,P.y,P.z,P.yaw,travelMode(),state.speed,t,state.wave>performance.now(),true,state.bank,flight.unfold,fall);
  const a=partnerModels[i],b=boats[i];

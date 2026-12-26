@@ -2,6 +2,7 @@ const T=THREE,V=T.Vector3,$=id=>document.getElementById(id),{PI,sin,cos,min,max,
 let seed=4231;
 function rng(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
 const pick=l=>l[Math.floor(rng(0,l.length))],color=(s,f=1)=>new T.Color(s).multiplyScalar(f);
+const partial8={};
 const recorded={walls:[],floors:[],pools:[],lamps:[],accents:[]};let capturing=true;
 function pointLamp(x,y,z,range,power){
  const p=new V(x,y,z).applyMatrix4(frame);
@@ -122,7 +123,7 @@ const lut=new T.DataTexture(noiseBytes,N,N);lut.wrapS=lut.wrapT=T.RepeatWrapping
 // The same sky function supplies the sky dome, the water reflection and the glazing.
 const liteDevice=matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency||8)<=4;
 let fxPreference='auto';
-try{fxPreference=localStorage.getItem('isles.graphics.v7')||'auto'}catch(_){}
+try{fxPreference=localStorage.getItem('isles.graphics.v8')||'auto'}catch(_){}
 const fx={quality:{value:liteDevice?.62:1},dir:{value:new V(-.57,.79,.3).normalize()},bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0},disturb:{value:new T.Vector4(0,0,0,0)},foot:{value:new V(0,0,0)}};
 // Pool and ocean have different reflecting planes and may both be in view.
 const offshore={bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0}};
@@ -222,12 +223,18 @@ vec3 skyPaint(vec3 w,float detail) {
    if(sunsetWeight.x>.001){
     vec2 uvPink=vec2(a+.1432+.63*timeDrift,.502+.71*y+.56*y*y);
     vec3 p=pow(max(vec3(.0001),texture2D(blushMap,uvPink).rgb),vec3(.455));
-    dusk+=pinkAtmosphere(p,h,along)*sunsetWeight.x;
+    vec3 roseField=pinkAtmosphere(p,h,along);
+    vec2 wispyUV=vec2(a+.179-.38*timeDrift,.512+.893*y);
+    vec3 lilac=pow(max(vec3(.0001),texture2D(violetMap,wispyUV).rgb),vec3(.455));
+    vec3 skyRose=violetAtmosphere(lilac,h,along);
+    vec3 crossLight=mix(roseField,skyRose*vec3(1.098,1.078,1.011),.476+.223*smoothstep(.028,.338,h));
+    crossLight+=vec3(.019,.046,.042)*(1.-smoothstep(.22,.666,h));
+    dusk+=min(vec3(1.),crossLight)*sunsetWeight.x;
    }
    if(sunsetWeight.y>.001){
     vec2 uvPlum=vec2(a+.1393-.54*timeDrift,.509+.972*y);
     vec3 p=pow(max(vec3(.0001),texture2D(violetMap,uvPlum).rgb),vec3(.455));
-    dusk+=violetAtmosphere(p,h,along)*sunsetWeight.y;
+    dusk+=violetAtmosphere(p,h,along)*vec3(1.,1.018,1.)*sunsetWeight.y;
    }
    if(sunsetWeight.z>.001){
     vec3 p=pow(max(vec3(.001),texture2D(amberMap,uvEven).rgb),vec3(.49));

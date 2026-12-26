@@ -1,11 +1,12 @@
 const keys=new Set(),stick={x:0,y:0},touchMode=matchMedia('(pointer:coarse)').matches;
-let stickId=null,mouseId=null,oldX=0,oldY=0,hintTime=0,highSpeed=false;
+let downSpot=null,stickId=null,mouseId=null,oldX=0,oldY=0,hintTime=0,highSpeed=false;
 function clearKeys(){keys.clear();stick.x=stick.y=0;stickId=null;mouseId=null;jumpQueue=0;$('knob').style.transform=''}
-function introDone(){if(!state.started){state.started=true;hintTime=performance.now()+5000}unlock()}
+function introDone(){Lookout.dismiss();if(!state.started){state.started=true;hintTime=performance.now()+5000}unlock()}
 function interact(){
  introDone();
  if(dialogueNPC){closeTalk();return}
  if(state.modal||state.ride)return;
+ if(Trips.active){Trips.press('KeyE');return}
  if(state.travel==='wing'){toggleWing();return}
  if(state.travel)dismount(false);
  if(state.boat){standDown();return}
@@ -14,10 +15,12 @@ function interact(){
 }
 function keyDown(e){
  let k=e.code;
- if(k==='Escape'){if(state.modal&&!state.full)closeSheet();if(dialogueNPC)closeTalk();return}
+ if(k==='Escape'){if(state.modal&&!state.full)closeSheet();else if(dialogueNPC)closeTalk();else if(Trips.active)Trips.leave();return}
  if(e.target.matches('input'))return;
  if(k==='KeyM'&&!e.repeat&&!state.full){e.preventDefault();showMap();return}
  if(state.modal)return;
+ if(k==='KeyY'&&!e.repeat){e.preventDefault();Trips.show();return}
+ if(Trips.active&&Trips.key(e))return;
  if(k==='Tab'){e.preventDefault();if(!e.repeat)showPass();return}
  if(!/^(Key[WASDETINGHFRQXCJB]|Arrow|Shift|Space|Slash)/.test(k))return;
  e.preventDefault();if(e.repeat)return;
@@ -44,6 +47,7 @@ addEventListener('keydown',keyDown);addEventListener('keyup',e=>keys.delete(e.co
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys()});
 function spin(x,y,sensitivity=.00245){
  if(state.modal||dialogueNPC||state.ride)return;
+ if(Trips.active){Trips.look(x*sensitivity,-y*sensitivity);return}
  P.yaw+=x*sensitivity;P.pitch=clamp(P.pitch-y*sensitivity,-1.45,1.45)
 }
 canv.oncontextmenu=e=>e.preventDefault();
@@ -52,8 +56,10 @@ canv.onpointerdown=e=>{
  if(mouseId!==null)return;
  introDone();canv.focus({preventScroll:true});
  oldX=e.clientX;oldY=e.clientY;mouseId=e.pointerId;
+ downSpot=Trips.active?{x:oldX,y:oldY,trip:Trips.active}:null;
+ if(downSpot)downSpot.trip.down?.(oldX/innerWidth*2-1,1-oldY/innerHeight*2);
  try{canv.setPointerCapture(e.pointerId)}catch(_){}
- if(e.pointerType==='mouse'&&!document.pointerLockElement&&canv.requestPointerLock&&!state.noLock&&e.button===0){
+ if(!Trips.active&&e.pointerType==='mouse'&&!document.pointerLockElement&&canv.requestPointerLock&&!state.noLock&&e.button===0){
   try{let ret=canv.requestPointerLock();ret?.catch(()=>{state.noLock=true})}catch(_){state.noLock=true}
  }
 };
@@ -62,10 +68,20 @@ document.addEventListener('pointerlockchange',()=>{clearKeys();if(document.point
 document.addEventListener('pointerlockerror',()=>{state.noLock=true;toast('按住画面拖动环顾，也可用方向键。',2.3)});
 canv.onpointermove=e=>{
  if(mouseId!==e.pointerId||document.pointerLockElement)return;
- spin(e.clientX-oldX,e.clientY-oldY,e.pointerType==='mouse'?.0048:.006);
+ if(downSpot&&Math.abs(downSpot.x-e.clientX)+Math.abs(downSpot.y-e.clientY)>9)downSpot.motion=true;
+ if(Trips.active?.drag)Trips.active.drag(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2,e.clientX-oldX,e.clientY-oldY);
+ else spin(e.clientX-oldX,e.clientY-oldY,e.pointerType==='mouse'?.0048:.006);
  oldX=e.clientX;oldY=e.clientY
 };
-canv.onlostpointercapture=canv.onpointerup=canv.onpointercancel=e=>{if(mouseId===e.pointerId)mouseId=null};
+canv.onlostpointercapture=canv.onpointerup=canv.onpointercancel=e=>{
+ if(mouseId!==e.pointerId)return;
+ mouseId=null;const q=downSpot;downSpot=null;
+ if(q&&q.trip===Trips.active&&!state.modal){
+  const x=e.clientX/innerWidth*2-1,y=1-e.clientY/innerHeight*2;
+  q.trip.up?.(x,y,e.type!=='pointerup');
+  if(!q.motion&&e.type==='pointerup')q.trip.tap?.(x,y)
+ }
+};
 const pad=$('movePad');
 pad.onpointerdown=e=>{introDone();stickId=e.pointerId;pad.setPointerCapture(e.pointerId);pad.onpointermove(e)};
 pad.onpointermove=e=>{
@@ -124,10 +140,12 @@ function mobilityHUD(){
 $('action').onclick=interact;
 function discover(){
  let underground=game.inside();state.nearest=null;let score=Infinity;
+ if(Trips.active){$('action').hidden=true;$('ride').hidden=true;return}
  if(!state.ride&&!state.boat&&!dialogueNPC&&!state.airborne&&state.travel!=='wing'){
   for(let a of acts){
+   if(a.when&&!a.when())continue;
    let d=hypot(a.x-P.x,a.z-P.z,a.y-P.y);
-   if(d<=a.range&&d<score){score=d;state.nearest=a}
+   if(d<=a.range&&d-(a.weight||0)<score){score=d-(a.weight||0);state.nearest=a}
   }
  }
  if(!state.ride&&!state.boat&&!underground&&state.travel!=='wing'&&!state.airborne){
@@ -156,7 +174,7 @@ function updateHUD(tm){
   miniTime=tm;plotMap($('mini'),false);
   if((state.boat||state.travel)||(hintTime&&tm>=hintTime)){$('guide').hidden=$('touchguide').hidden=true}
   const nr=spots.filter(p=>!['suite','lounge'].includes(p.id)&&(!p.level||abs(P.y-p.level)<1.29)).map(p=>[rangeOf(p),p]).sort((a,b)=>a[0]-b[0])[0];
-  const area=state.travel==='wing'?'岛屿上空':game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
+  const area=Trips.active?Trips.active.title:state.travel==='wing'?'岛屿上空':game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
    (nr[0]<max(9,nr[1].r)?nr[1].name:abs(P.x)<53&&P.z>-32&&P.z<83?'月牙湾':coast(P.x,P.z)>5?'外潟湖':P.x<0?'草莓岬':'蓝莓岸');
   if($('region').textContent!==area)$('region').textContent=area;
   let angle=((Math.round(P.yaw/rad)%360)+360)%360;
@@ -179,7 +197,7 @@ let fairy=new T.PointsMaterial({size:2.7,map:new T.CanvasTexture(glowCtx),transp
 let lights=new T.Points(new T.BufferGeometry().setFromPoints(recorded.lamps.map(x=>new V(...x))),fairy);scene.add(lights);
 let torch=new T.PointLight(0xffd69a,0,14,1.6);scene.add(torch);
 function lighting(t,dt){
- const inside=game.inside(),night=state.night+=(+state.dark-state.night)*min(1,dt*2.1);
+ const inside=game.inside(),night=state.night+=(+(Lookout.welcome||state.dark)-state.night)*min(1,dt*2.1);
  nightMix.value=night;waveTime.value=t;
  const hue=duskMix.value,blend=night<.046?1:1.-Math.exp(-3.84*dt);
  hue.x+=((state.sky===1?1:0)-hue.x)*blend;
@@ -211,7 +229,7 @@ function run(tm){
  if(!document.hidden){
  if(!state.modal){
   state.time+=dt;
-  if(state.ride){
+  if(Trips.active){Trips.tick(dt)}else if(state.ride){
    const r=state.ride;r.t=min(r.seconds,r.t+dt);r.step(r.t/r.seconds,P);viewY=P.y;
    if(r.t>=r.seconds){state.ride=null;r.done?.();stopMotion()}
   }else seek(dt);
@@ -219,8 +237,8 @@ function run(tm){
  }
  let t=state.time;
  moveView(t,dt);
- actorsUpdate(t,dt);lighting(t,dt);discover();updateHUD(tm);
- if(!state.modal||state.modal==='camera'||ren.info.render.frame===0)optics.frame();
+ actorsUpdate(t,dt);Trips.cast(t,dt);lighting(t,dt);discover();updateHUD(tm);
+ if(!state.modal||state.modal==='camera'||ren.info.render.frame===0){optics.frame();Trips.afterFrame()}
  if(elapsed>0&&elapsed<.65&&!state.modal){
   measured++;frameBudget+=elapsed;
   if(measured>=40){
@@ -236,8 +254,8 @@ function run(tm){
  requestAnimationFrame(run)
 }
 window.addEventListener('resize',resize);
-resize();place(3,-24.6,PI-(innerHeight>innerWidth?.367:.18),-.089);
+resize();place(1.523,-23.619,PI-(innerHeight>innerWidth?.367:.18),-.089);
 Promise.all(mapLoad).then(()=>{
-$('loading').hidden=true;document.body.dataset.ready='true';network();
+Trips.init();Lookout.show();$('loading').hidden=true;document.body.dataset.ready='true';network();
 requestAnimationFrame(run);
 });

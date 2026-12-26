@@ -41,7 +41,7 @@ const islandLight=(()=>{
   mat.onBeforeCompile=function(sh,...args){
    old.call(this,sh,...args);
    Object.assign(sh.uniforms,characterShadows.uniforms,globalField.uniforms);
-   sh.uniforms.hotelAmbient={value:texture};sh.uniforms.hotelEvening=nightMix;
+   sh.uniforms.roomNoise={value:lut};sh.uniforms.uFlats=Haven.light;sh.uniforms.uPoolClock=waveTime;sh.uniforms.hotelAmbient={value:texture};sh.uniforms.hotelEvening=nightMix;
    sh.vertexShader='varying vec3 ambientSpot;\n'+sh.vertexShader.replace('#include <project_vertex>',`
    #include <project_vertex>
    vec4 spotTemp=vec4(transformed,1.);
@@ -49,7 +49,7 @@ const islandLight=(()=>{
     spotTemp=instanceMatrix*spotTemp;
    #endif
    ambientSpot=(modelMatrix*spotTemp).xyz;`);
-   sh.fragmentShader=globalField.code+'\n'+characterShadows.shader+'\n'+'varying vec3 ambientSpot;uniform sampler2D hotelAmbient;uniform float hotelEvening;\n'+sh.fragmentShader.replace('#include <lights_fragment_end>',`
+   sh.fragmentShader=globalField.code+'\n'+characterShadows.shader+'\n'+'varying vec3 ambientSpot;uniform sampler2D hotelAmbient,roomNoise;uniform float hotelEvening,uPoolClock;uniform vec4 uFlats[6];\n'+sh.fragmentShader.replace('#include <lights_fragment_end>',`
     #include <lights_fragment_end>
     vec3 shot=texture2D(hotelAmbient,vec2(.5)+ambientSpot.xz*vec2(.00217285156,.002897135)).rgb;
     float levelA=smoothstep(.6,1.76,ambientSpot.y)*(1.-smoothstep(4.25,7.4,ambientSpot.y));
@@ -69,6 +69,7 @@ const islandLight=(()=>{
     indirect*=1.-.22*shot.r*detailA;
     reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse*lightingA,indirect,field.a);
 
+    ${Haven.shadeCode}
     float personShade=avatarShade(ambientSpot,normalLit);
     reflectedLight.directDiffuse*=(1.-.32*shot.r*detailA)*personShade;
     reflectedLight.directSpecular*=personShade;

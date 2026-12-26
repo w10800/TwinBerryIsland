@@ -49,15 +49,15 @@ const nursery=(()=>{
  function jungle(){
   let r0=seed;seed=62835;
   for(let i=0;i<128;i++){
-   let bath=i%2,x=bath?132:-145,z=bath?-41:-34.45,rx=bath?6.32:6.75,rz=bath?4.86:5.75;
+   let bath=i%2,x=bath?132:-145,z=bath?-41:-34.45,rx=bath?6.32:8.76,rz=bath?4.86:6.56;
    let a=rng(0,TAU),d=rng(1.102,1.28);
-   if(bath&&(a<.434||a>5.86||abs(a-PI*.5)<.27)||!bath&&(a<.49||a>4.15&&a<5.08))continue;
+   if(!bath&&a>2.35&&a<3.55||bath&&(a<.434||a>5.86||abs(a-PI*.5)<.27)||!bath&&(a<.49||a>4.15&&a<5.08))continue;
    let px=x+cos(a)*rx*d,pz=z+sin(a)*rz*d;
    fern(px,1.616,pz,rng(.61,2.45),rng(0,TAU),i%4);
   }
-  for(let i=0;i<53;i++){
-   let k=i%2===0?-1:1;
-   let x=-145+k*rng(5.03,10.16),z=rng(-38,-34.8);
+  for(let i=0;i<24;i++){
+   let k=1;
+   let x=-145+k*rng(8.9,11.21),z=rng(-38,-34.8);
    fern(x,1.626,z,rng(1.19,2.55),rng(0,TAU),i%4);
   }
   for(let i=0;i<40;i++)fern(rng(123,140),1.69,rng(-48.51,-46.83),rng(.81,2.36),rng(0,TAU),i%4);

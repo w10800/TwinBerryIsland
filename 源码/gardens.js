@@ -134,189 +134,23 @@ function poolBasin(x,z,rx,rz,y,mat,omit){
  game.surface((qx,qz)=>{
   let r=hypot((qx-x)/rx,(qz-z)/rz);
   if(r>1.15)return null;
-  if(r>1)return y+.16*(1.15-r)/.15;
+  if(r>1){const a=groundY(qx,qz);return a+(y+.16-a)*(1.15-r)/.15}
   return y+.16-1.20*clamp((1-r)*2.85,0,1);
  });
 }
-for(let x of [-150,-144,-138])for(let k=0;k<3;k++){
- const top=12-.6*k+(x===-144?1:0),z=-46-k*4.0;
- rock(x,6,z,6.7,top*.58,5.35);
- rock(x-1.5,top-1.3,z-1,4,2.1,3.4);
-}
-for(let side of [-1,1]){
- for(let j=0;j<8;j++){
-  let x=-144+side*(7.1+sin(j*2.93)*1.4),z=-39.5-j*2.56;
-  let Y=11.5-abs(j-3)*.76+rng(-.65,.95);
-  rock(x,Y*.43,z,3.97,Y*.66,3.8);
-  for(let k=0;k<2;k++)rock(x+side*2,Y*.31,z+1,3.68,Y*.4,2.36);
-  frond(x+side*3.1,z-.8,Y*.57,2.4,j%3===0);
- }
-}
-for(let i=0;i<36;i++){
- let a=TAU*i/36,xx=-144+cos(a)*12.5,zz=-49+12*sin(a);
- if(zz> -39.25)continue;
- let s=rng(1.2,2.8);
- rock(xx,2.1,zz,s,1.4*s,1.5*s);
- frond(xx+cos(a)*1.6,zz+sin(a)*1.9,2,rng(1.3,2.6),true);
-}
-// The boulder silhouettes supply their own collision field. The core seals the
-// space behind the waterfall, beneath the zip platform.
-game.block(-144,-49,16.3,14.2,0,-2,9.46,'cliff');
-poolBasin(-145,-34.45,6.75,5.75,1.84,stream,t=>t<.74||t>4.7&&t<5.15);
-for(let j=0;j<9;j++){
- let x=-149+j*1.24,z=-41.1-.31*sin(j*5),y=11-.4*sin(j*3.2);
- rock(x,y*.47,z,2.2,y*.55,1.8);
- rock(x,y,z,1.6,.77,1.55);
- if(j<2||j>6)frond(x,z+.65,y+.77,1.32);
-}
-// Ballistic plunge: each water ribbon takes its own time to separate from
-// the rock lip. v is particle age, with gravity increasing vertical speed.
-const uniforms={time:{value:0},day:{value:1},wMap:{value:lut},velocity:{value:seaTiles}};
-const sheetMaterial=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,uniforms,
- vertexShader:`varying vec2 vUv;varying float phase;uniform float time;
- void main(){vUv=uv;vec3 p=position;
- phase=position.x*.83;
- float k=time*3.75-uv.y*5.76;
- p.z+=(.053*sin(k*1.03+uv.x*33.-uv.y*2.)+.038*sin(uv.y*27.-k*2.86))*(.18+uv.y);
- p.x+=pow(uv.y,1.37)*(.094*sin(time*4.7+uv.x*8.+13.6*uv.y+phase)+.046*cos(k*6.3-uv.x*8.1+phase*2.1));
- p.z+=pow(uv.y,1.9)*.12*cos(phase*12.+k*1.45);
- gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
- fragmentShader:`varying vec2 vUv;varying float phase;
- uniform float time,day;uniform sampler2D wMap,velocity;
- void main(){
- float u=vUv.x,v=vUv.y,t=v-time*.66;
- float j=phase*3.712;
- float edge=sin(u*3.1415926);
- vec3 sheets=texture2D(wMap,vec2(phase*.157+t*.015,t*.189)).rgb;
- vec2 p=vec2(phase*.21+.013*sin(j+7.*t),t*.166);
- float drop=smoothstep(.15,.86,v);
- vec3 spray=texture2D(wMap,p*vec2(1.41,2.81)).rgb;
- vec2 curl=(spray.rg-.5)*(.035+.047*drop);
- vec4 plume=texture2D(velocity,(p+curl)*vec2(4.64,2.09));
- vec4 grain=texture2D(velocity,(p+curl)*vec2(9.51,6.15));
- vec3 foam=texture2D(wMap,p*vec2(3.12,9.34)+curl).rgb;
- vec3 streaks=texture2D(wMap,vec2(phase*.913+.116*curl.x,t*.086)).rgb;
- float gaps=sin(j*4.3+sin(3.81*j+4.2*t)*.47+drop*curl.x*8.6)*.5+.5;
- float ridge=smoothstep(.288,.745,.61*streaks.g+.48*streaks.b+.277*gaps-.139);
- float bubbles=clamp(foam.b*.7+plume.b*.47+grain.g*.24,0.,1.);
- float density=.32*ridge+.49*smoothstep(.33,.76,spray.g+.097*ridge)+sheets.g*.27;
- float air=clamp(.08+.33*drop+.47*density+.36*bubbles+.153*grain.b-.05*plume.r,.0,1.);
- vec3 c=mix(vec3(.173,.392,.398),vec3(.902,.974,.968),air);
- c+=vec3(.214,.212,.18)*max(0.,bubbles-.42);
- c*=.819+.212*streaks.g+.071*ridge;
- float outline=smoothstep(.031,.41,edge+.51*(spray.b-.5)+.21*(foam.g-.49));
- float sprayFade=smoothstep(.057,.83,bubbles*.52+spray.b*.29+ridge*.25);
- float aa=clamp((.154+.58*density+.105*ridge)*outline*mix(1.,.14+1.16*sprayFade,drop),.0,.91);
- aa*=.57+.43*smoothstep(.008,.19,v);
- if(aa<.025)discard;
- gl_FragColor=vec4(c*day,aa);}`
-});
-const lips=[[-148.03,.39,4.42],[-148.04,.97,4.72],[-146.81,.58,4.41],[-145.55,1.87,4.88],[-144.15,1.02,4.33],[-143.01,.86,4.47],[-142.23,.59,3.68],[-147.95,.18,5.11],[-146.44,.69,5.44],[-145.22,.37,5.12],[-143.74,.54,5.17],[-141.84,.18,3.31],[-147.2,.41,4.88],[-144.41,.21,5.38],[-142.31,.33,4.02]];
-const dropPos=[],dropUV=[],dropIndex=[];
-for(let j=0;j<lips.length;j++){
- const [X,width,travel]=lips[j],base=dropPos.length/3;
- const across=Math.ceil(18*width)+5,down=53;
- const peak=11.71+.19*cos(3.1*j),dir=.294*sin(j*.64);
- for(let y=0;y<=down;y++)for(let x=0;x<=across;x++){
-  let u=x/across,v=y/down;
-  dropPos.push(X+.16+(u-.5)*width*(1+.46*v)+dir*(sin(v*3.32+j)-sin(j))+.043*sin(j*1.7+u*18.)*v,
-  peak-(peak-1.62)*v*v+.063*sin(j+u*9.4),-41.39+travel*v+.087*cos(u*17.2+j)+.16*sin(j));
-  dropUV.push(u,v);
-  if(x&&y){const i=base+y*(across+1)+x;dropIndex.push(i,i-1,i-across-1,i-across-1,i-1,i-across-2)}
- }
-}
-const cascade=new T.BufferGeometry();
-cascade.setAttribute('position',new T.Float32BufferAttribute(dropPos,3));cascade.setAttribute('uv',new T.Float32BufferAttribute(dropUV,2));cascade.setIndex(dropIndex);
-const veil=new T.Mesh(cascade,sheetMaterial);veil.renderOrder=3;scene.add(veil);
-// Compact analytic arcs. The generated drops are lit in the sunward half of the stream.
-const originSeed=seed,origins=[],props=[];
-for(let i=0;i<5860;i++){
- let [x,w,d]=lips[Math.floor(rng(0,lips.length))];
- origins.push(x+w*rng(-.64,.64),rng(.37,2.14),d+rng(-.69,.65));
- props.push(rng(0,1),rng(.63,1.12),rng(-1.08,1.08),i%3?1:0)
-}
-seed=originSeed; for(let i=0;i<71*6+20*2+591*5;i++)rng();
-const splashG=new T.BufferGeometry();
-splashG.setAttribute('position',new T.Float32BufferAttribute(origins,3));splashG.setAttribute('travel',new T.Float32BufferAttribute(props,4));
-const spray=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...uniforms,pixels:{value:680}},
- vertexShader:`attribute vec4 travel;uniform float time,pixels;varying float alpha;
- void main(){
- float a=fract(travel.x+time*travel.y*(travel.w>.5?1.37:.82)),q=mix(.12,.91,travel.x);
- vec3 p=travel.w>.5?
- vec3(position.x+travel.z*a,1.85+4.*a*(1.-a)*position.y*.65,position.z-41.34+a*(1.77+travel.z)):
- vec3(position.x+.61*travel.z*a,11.69-9.85*a*a,-41.34+a*position.z+.09*sin(57.*travel.x));
- vec4 mv=modelViewMatrix*vec4(p,1.);
- alpha=(1.-pow(1.-a,2.))*(1.-smoothstep(.93,1.,a))*mix(.27,.65,q);
- gl_Position=projectionMatrix*mv;gl_PointSize=clamp(pixels*(.011+.047*q)/max(1.,-mv.z),1.,14.);
- }`,
- fragmentShader:`uniform float day;varying float alpha;
- void main(){vec2 uv=(gl_PointCoord-.5)*vec2(1.,.67);float fade=1.-smoothstep(.036,.49,length(uv));gl_FragColor=vec4(vec3(.885,.985,.99)*day,fade*alpha);}`
-});
-const splash=new T.Points(splashG,spray);splash.frustumCulled=false;splash.renderOrder=4;scene.add(splash);
-game.tick((t)=>{
- const close=hypot(game.P.x+145,game.P.z+36)<92;
- uniforms.time.value=t;uniforms.day.value=1.-.28*nightMix.value;splash.visible=close;veil.visible=close||game.P.y>45;
- spray.uniforms.pixels.value=canv.height*.73
-});
-
-
-game.poi('falls','林间飞瀑',-143,-25.5,'沿瀑布右侧木阶上山，林间滑索在山顶。',8.5);
-glow(-137.4,-31);glow(-146.6,-26.7);
-
-
-// Hill stairs: two flights with a full-depth landing. The walking surface is
-// interpolated between step treads so the first-person camera doesn't jitter.
-function flight(x,z,ux,uz,n,base,rise){
- const dx=ux*.4,dz=uz*.4,ox=-uz*1.42,oz=ux*1.42;
- for(let i=0;i<n;i++){
-  let px=x+dx*(i+.5),pz=z+dz*(i+.5),y=base+rise*(i+1);
-  box(px,y-.115,pz,ux?.413:2.96,.23,uz?.413:2.96,i%3===0?'#bb8858':'#c99862');
-  if(i%4===0)for(let j of [-1,1]){
-   let xx=px+j*ox,zz=pz+j*oz;
-   bar([xx,y-.27,zz],[xx,y+1,zz],.113,ebony,true);
-   if(i%8===0)bar([xx,h-.05,zz],[xx,y-.15,zz],.16,ebony,true);
-  }
- }
- for(let j of [-1,1]){
-  let x1=x+j*ox,z1=z+j*oz,x2=x1+dx*n,z2=z1+dz*n;
-  for(let k of [-.23,.53,1.02])bar([x1,base+k,z1],[x2,base+n*rise+k,z2],k<0?.24:.088,k<0?ebony:plank,true);
-  for(let m=0;m<n;m++)game.block(x1+dx*(m+.5),z1+dz*(m+.5),ux?.402:.13,uz?.402:.13,0,h-.12,base+(m+1)*rise+1.064,'rail');
- }
-}
-const step=.194,landing=h+44*step,summit=landing+22*step;
-flight(-126,-37.4,0,-1,44,h,step);
-mat(-126,-56.5,3,3,landing);flight(-127.5,-56.5,-1,0,22,landing,step);
-mat(-138.65,-50.4,4.9,15.4,summit);
-postFence(-124.58,-54.9,-124.58,-58,landing);
-postFence(-124.58,-58,-127.5,-58,landing);
-postFence(-136.3,-58,-141.0,-58,summit);
-postFence(-141,-58,-141,-42.81,summit);
-postFence(-136.32,-54.98,-136.32,-42.81,summit);
-postFence(-141,-42.81,-136.32,-42.81,summit);
-game.block(-138.65,-50.4,4.86,15.3,0,-8,10);
-game.block(-126,-56.5,3,3,0,-2,landing-.54);
-game.block(-131.9,-56.5,8.78,2.96,0,-2,landing-1);
-game.surface((x,z)=>{
- if(abs(x+126)<1.5&&z>=-55&&z<=-37.4)return h+(-37.4-z)*step/.4;
- if(abs(z+56.5)<1.5&&x<=-127.5&&x>=-136.30)return landing+(-127.5-x)*step/.4;
- return null;
-});
-for(let i of [-1,1])for(let j of [-1,1]){
- const x=-138.6+1.94*i,z=-50+6.4*j;bar([x,h,z],[x,summit,z],.28,ebony,true);
-}
-for(let z of [-56,-49])glow(-140.54,z,summit);
-glow(-127.6,-37.25);glow(-124.4,-37.25);
-for(let i of [-1,1]){
- bar([-126,h+.3,-37.8],[-126+1.24*i,h+.3,-36.8],.098,'#d58944');
-}
+poolBasin(-145,-34.45,8.76,6.56,1.84,stream,t=>t<1.34||t>4.02&&t<5.43||t>2.52&&t<3.54);
+game.poi('falls','林间飞瀑',-143,-25.5,'从潭边看三叠瀑，向左到船埠和山居入口，向右去滑索。',8.5);
+glow(-135.55,-32);glow(-148.33,-26.34);
+const summit=26;
+mat(-118,-42.5,5.64,5.04,summit);
 function flag(x,z,y,col){
  bodyAt(x,z,.104,.104,y,y+4.212,'post');
  bar([x,y,z],[x,y+4.2,z],.056,ebony);
  for(let i=0;i<3;i++)tri([x,y+4.1-i*.51,z],[x,y+3.66-i*.51,z],[x+1.3-i*.15,y+3.73-i*.51,z+.2],i===1?linen:col);
 }
-flag(-124.1,-37.9,h,'#cc543a');flag(-140.84,-43.26,summit,'#b13432');
+flag(-120.41,-44.71,summit,'#cc543a');
 // Rope zipline: the camera follows a sagging cable rather than a straight line.
-const start=[-138.55,summit,-44.5],end=[-113.1,2.21,-6.1],dir=Math.atan2(end[0]-start[0],-(end[2]-start[2])),dx=sin(dir),dz=-cos(dir);
+const start=[-118,summit,-36.291],end=[-113.1,2.21,-6.1],dir=Math.atan2(end[0]-start[0],-(end[2]-start[2])),dx=sin(dir),dz=-cos(dir);
 const mix=(a,b,k)=>a+(b-a)*k,soft=q=>{q=clamp(q,0,1);return q*q*(3-2*q)};
 const smoothView=(a,b,k)=>a+Math.atan2(sin(b-a),cos(b-a))*k;
 mat(end[0],end[2],5.5,5.2,end[1]);flag(end[0]+2.6,end[2]-2.24,end[1],'#ce3a38');
@@ -339,26 +173,15 @@ function point(t){return [mix(start[0],end[0],t),lineY(t)+3.08,mix(start[2],end[
 for(let i=0;i<36;i++)bar(point(i/36),point((i+1)/36),.038,'#363e3b');
 bar([start[0],start[1]+2.11,start[2]],point(0),.042,pillar);
 bar([start[0]-.51,start[1]+2.11,start[2]],[start[0]+.51,start[1]+2.11,start[2]],.076,amber);
-game.poi('zip','林梢滑索',start[0],start[2],'从瀑布东侧橙旗旁的木阶上山，走到顶端体验滑索。',2.6);
+game.poi('zip','林梢滑索',start[0],start[2],'在山脚橙旗旁乘升降梯到 +26 米的林梢平台。',2.6);
 game.action(...start,2.6,'滑向森林空地',()=>{
  const p0={...game.P};game.stamp('zip');game.chime();
  game.ride(6.8,(u,p)=>{
-  let k=soft(u/.16),v=soft((u-.12)/.83),a=point(v);
+  let k=soft(u/.16),v=soft((u-.174)/.778),a=point(v);
   p.x=mix(p0.x,a[0],k);p.z=mix(p0.z,a[2],k);p.y=mix(p0.y,a[1]-3.08,k);
   p.yaw=smoothView(p0.yaw,dir,k)+.16*sin(PI*v*2);
   p.pitch=mix(p0.pitch,-.12,k)-.38*sin(PI*v);
  },()=>game.notice('滑索抵达林间空地。往西走是双人秋千。'),'林梢滑索');
-});
-game.action(-126,h,-36.5,3.0,'沿木阶上山',()=>{
- const origin={...game.P};
- const path=[[origin.x,origin.y,origin.z,origin.yaw,origin.pitch],[-126,h,-37.4,0,.24],[-126,landing,-55,0,.23],[-126,landing,-56.5,-PI/2,0],[-127.5,landing,-56.5,-PI/2,.24],[-136.3,summit,-56.5,-PI/2,.24],[-138.55,summit,-56.5,-PI+.01,-.12],[-138.55,summit,-44.9,dir,-.22]];
- const times=[0,.077,.41,.48,.52,.70,.78,1];
- game.ride(9,(u,p)=>{
-  let i=0;while(i<6&&u>times[i+1])i++;
-  let t=(u-times[i])/(times[i+1]-times[i]),a=path[i],b=path[i+1];
-  p.x=mix(a[0],b[0],t);p.y=mix(a[1],b[1],t);p.z=mix(a[2],b[2],t);
-  p.yaw=smoothView(a[3],b[3],soft(t));p.pitch=mix(a[4],b[4],soft(t));
- },()=>game.notice('已到山顶。抓住滑索，出发！'),'攀登观瀑台');
 });
 // Two garden swings on the clearing; while the visitor rides one, its seat and ropes swing in sync.
 const swingX=-133,swingZ=-16;
@@ -477,7 +300,7 @@ function bamboo(x,z,scale){
   seed=old;for(let j=0;j<6;j++)rng();
  }
 }
-for(let [x,z] of [[123,-48],[131,-50],[120,-40],[119,-29],[141,-50],[-157,-56],[-148,-62],[-134,-61],[-141,-19],[-120,-33],[-123,-50],[-157,-40],[-118,-10],[-109,-16]])bamboo(x,z,1.02);
+for(let [x,z] of [[123,-48],[131,-50],[120,-40],[119,-29],[141,-50],[-140,-19],[-124.9,-32.7],[-118,-10],[-109,-16]])bamboo(x,z,1.02);
 // Soft wisps use a single draw call with analytical opacity, no image files.
 function vapor(cx,cz,n,w,d,L,origin,rate){
  let geom=new T.BufferGeometry(),coords=[],f=[];
@@ -516,37 +339,13 @@ game.action(132,1.02,-41,5.06,'坐泡温泉',()=>{
  },()=>game.notice('温泉小憩结束，可沿石阶返回。'),'坐泡温泉');
 });
 game.tick(t=>{localLight.color.set(game.dark?'#ffb34a':'#ffe5aa')});
-for(let j of [-1,1])for(let k=0;k<5;k++){
- const x=-144+j*(5.86+k*.88),baseY=1.65+k*.66,z=-38.3-k*.63;
- rock(x,baseY,z,1.88,1.9+k*.22,1.85,basalt[k]);
- frond(x,baseY>2.5?z+.9:z,baseY+1.34,1.46,k===2);
- for(let l=0;l<3;l++){
-  rock(x+.5*l,baseY+.51,z+1.19,.84,.63,.8,basalt[4-l]);
-  frond(x+.5*l,z+1.37,baseY+.94,.69,l%2===0)
- }
-}
-for(let [x,z] of [[-157,-33],[-152,-29],[-141,-18],[-138,-11],[-117,-17],[-111,-26],[-129,-7],[-121,-24],[-154,-16],[-148,-10],[-126,-20],[119,-27],[125,-54],[137,-52],[142,-26],[128,-27]]){
+for(let [x,z] of [[-141,-18],[-138,-11],[-124,-17],[-129,-7],[-148,-10],[-126,-20],[119,-27],[125,-54],[137,-52],[142,-26],[128,-27]]){
  const ht=rng(6.2,10.5);
  put(pick(palms),color('#fcffff',.92),[x,h-.07,z],[ht,ht,ht],new T.Quaternion().setFromAxisAngle(Y,rng(0,TAU)),leaf);
  
  for(let i=0;i<6;i++)frond(x+rng(-1.4,1.4),z+rng(-1.1,1.1),h,rng(.65,1.63),i===0)
 }
 
-// Small damp rock shelves break up the cliff and support trailing plants.
-for(let j of [-1,1])for(let i=0;i<13;i++){
- let k=i%4,xx=-145+j*(5.2+k*1.52+rng(-.4,.56)),zz=-38.03+sin(i*2.23)*.54-k*.32,yy=2.68+(i/4|0)*2.49+rng(-.64,.4);
- rock(xx,yy,zz,1.65,.97,1.67);
- frond(xx,zz+.9,yy+.71,rng(.7,1.38),i%5===1);
- if(i%2===0)for(let p=0;p<4;p++){
-   let fx=xx+.33*p,fy=yy+.28,fz=zz+1.56;
-   bar([fx,fy+.48,fz-.34],[fx+.12,fy-.81-.12*p,fz],.021,'#385a2e');
-   frond(fx+.08,fz,fy-.83-.12*p,.47)
- }
-}
-for(let i=0;i<31;i++){
- let x=rng(-152.7,-138.8),z=rng(-43,-40.87);
- frond(x,z,11.55+.4*cos(i*.86),rng(.69,2.67),i%6===0)
-}
 for(let x of [124.1,138.62]){
  let z=-45.78;rock(x,h+1.57,z,.99,.54,.92);
  glow(x,z,h+2.03);
@@ -570,13 +369,6 @@ for(let i=0;i<9;i++){
   archipelagoPlants.clump(dx+.55,dz,h+ht-.63*k,rng(1.25,2.46),4);
   archipelagoPlants.clump(dx+.31,dz,h+ht*.61-.63*k,rng(1,1.86),4);
  }
-}
-for(let k of [-1,1])for(let j=0;j<4;j++){
-  let x=-145+k*(5.4+.44*j);
-  for(let l=0;l<5;l++){
-   const y=2.32+.83*j+.45*l;
-   archipelagoPlants.clump(x,-36.4-.24*j-.12*l,y,.39+.21*((l+j)%3),5,j+3.28*l)
-  }
 }
 outcrops.cover();nursery.jungle();nursery.finish();outcrops.finish();furnishings.finish();houseSkin.end();flush();setFrame();group=world;
 })();

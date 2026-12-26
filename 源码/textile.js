@@ -104,6 +104,34 @@ function createTextiles(vertices,cube,lathe){
    }
   }
  }
+ // Throw woven across the foot. Each end drops past the duvet at a
+ // different angle. The folded ridge, border and tassels use one surface.
+ function shawl(x,y,z,length,width,hue,over=.413){
+   const half=length*.5,edge=.086,shift=noise(x,z)*TAU;
+   function at(u,v){
+     const a=(u-.5)*2*(half+over),side=sign(a);
+     let d=abs(a)-half+edge,k=clamp(d/edge,0,PI*.5),drop=max(0,d-edge*PI*.5);
+     let f=v-.172+.061*sin(3.89*a+shift)+.032*sin(1.36*a-1.07);
+     let fold=Math.exp(-sq(f/.055)),pucker=Math.exp(-sq((f-.19)/.122));
+     const swing=.49*sin(23.684*v-.491+1.13*a)+.274*cos(41.893*v+1.437*a)+.263*sin(14.67*v+shift-a*.821);
+     let crease=.011*sin(21.19*a+2.19*v+shift)+.009*sin(12*a+1.86*sin(v*11.97)+.39)+.023*swing;
+     let p=d<0?a:side*(half-edge+edge*sin(k)+swing*(.013+.113*drop)+.069*drop);
+     let h=edge*(cos(k)-1)-drop*(.92+.11*side)+crease+.041*fold+.018*pucker+.008*sin(a*9.94+v*21.869);
+     let q=width*(v-.5)+.078*sin(a*1.613+.6)+.014*sin(12*a+v*3)+.012*a;
+     let tint=.89+.087*swing-.274*drop+.098*fold-.077*pucker;
+     return [p,h,q,tint]
+   }
+   grid(vertices(x,y,z,hue,15),90,36,at);
+   for(let v of [0,.068,.942,1]){
+    const pts=[];
+    for(let n=0;n<=100;n++)pts.push(at(n/100,v).slice(0,3));
+    cord(x,y+.0008,z,pts,.0047,color(hue,v===0||v===1?.91:1.194),14,0,0,0,5)
+   }
+   for(let u of [0,1])for(let i=0;i<52;i++){
+    let t=(i+.5)/52,[a,b,c]=at(u,t),len=.061+.021*sin(i*.77)+.018*cos(i*3.98),turn=.012*sin(i*1.634+shift);
+    cord(x,y,z,[[a,b,c],[a+.007*sign(a),b-len*.24,c+turn*.27],[a+.002,b-len,c+turn]],.0039,color(hue,1.138+.12*sin(i)),14,0,0,0,4)
+   }
+ }
  function duvet(x,y,z,w,d,drop=.405,hue='#fff7e9'){
   const r=.092,A=w*.5-r,B=d*.5-r,sh=noise(x,z)*TAU;
   const g=vertices(x,y,z,hue,16);
@@ -215,5 +243,5 @@ function createTextiles(vertices,cube,lathe){
    lathe(x,y+2.77,z,[[.388,.0],[.361,.061],[.19,.128],[.045,.164],[.045,.213],[0,.246]],linen,21,32);
    lathe(x,y+3.0,z,[[.041,.0],[.054,.032],[.047,.063],[0,.078]],bronze,13,22)
  }
- return {cushion,curtain,duvet,cord,grid,runner,parasol}
+ return {cushion,curtain,duvet,cord,grid,runner,shawl,parasol}
 }

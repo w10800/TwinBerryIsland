@@ -25,7 +25,7 @@ function floorArea(x,z,w,d,angle,y){addRect(floors,x,z,w,d,angle,y,y,'floor')}
 const inLagoon=(x,z)=>(x/244)**2+(z/181)**2<1;
 function groundLevel(x,z,ref){
  for(let i=surfaces.length-1;i>=0;i--){let h=surfaces[i](x,z,ref);if(Number.isFinite(h))return h}
- let y=max(-1.16,groundY(x,z));
+ let y=max(-1.16,groundY(x,z),Ridge.height(x,z),Cladding.top(x,z,ref));
  for(let r of floors.get(locKey(x,z))||blank)if(y<r.top&&hit(r,x,z,.041))y=r.top;
  return y
 }
@@ -50,6 +50,7 @@ function stoneTop(x,z,pad){
 }
 function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true){
  if(!inLagoon(x,z))return 'boundary';
+ if(Ridge.within(x,z)&&(Ridge.mask(x,z,min(.205,radius))>max(1.74,y+.438)||Cladding.body(x,z,y,height)))return 'outcrop';
  for(let r of walls.get(locKey(x,z))||blank){
   if(y>=r.top-.012||y+height<=r.bottom+.003||!hit(r,x,z,radius))continue;
   if(r.kind==='stair'&&y+.268>=r.top)continue;
@@ -70,6 +71,12 @@ function blocked(x,z,feet,pad=bodyRadius){return !!solidAtFoot(x,z,feet,pad)}
 function supportAt(x,z,feet,radius=bodyRadius){
  let h=surfaceAt(x,z,feet),rock=stoneTop(x,z,min(.23,radius));
  if(rock<=feet+stepLimit)h=max(h,rock);
+ // Sample the same shoulder of a steep face when landing and when walking.
+ // Do not let a descending body end the frame embedded in the rock skin.
+ if(Ridge.within(x,z)){
+  const high=Ridge.mask(x,z,min(.205,radius));
+  if(high>1.75)h=max(h,high-.021)
+ }
  for(let r of walls.get(locKey(x,z))||blank){
   const allowance=r.kind==='slab'?stepLimit:r.kind==='stair'?.269:.021;
   if(r.top<=h||r.top>feet+allowance||!hit(r,x,z,radius))continue;
@@ -81,7 +88,7 @@ function headroom(x,z,feet=P.y,radius=bodyRadius){
  let top=1000;
  for(let r of walls.get(locKey(x,z))||blank)
   if(r.bottom>=feet+bodyHeight-.011&&r.bottom<top&&hit(r,x,z,radius))top=r.bottom;
- return top-bodyHeight
+ return min(top-bodyHeight,Cladding.headroom(x,z,feet,bodyHeight))
 }
 let accumulatedRise=0,fall=0,viewY=P.y,velX=0,velZ=0,walkTime=0,tilt=0,grounded=true,grace=.1,jumpQueue=0,landingDip=0;
 function stopMotion(){

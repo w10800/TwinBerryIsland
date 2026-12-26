@@ -327,6 +327,9 @@ const archipelagoPlants=(()=>{
   put(shrubs[k],color('#ffffff',rng(.75,1.07)),[x,y-.08*s,z],[s,s*rng(.83,1.15),s],new T.Quaternion().setFromAxisAngle(Y,rot),shrub)
  }
  function free(x,z,gap,shore=false){
+  if(x< -86+gap&&z< -19+gap||abs(x+53)<10+gap&&abs(z-52)<21.77+gap)return false;
+  if(z> -20&&z<32&&x< -91&&x> -143&&abs(x+.991*z+108)<5.8)return false;
+  if(z> -41&&z< -6&&abs(x+115)<6.4)return false;
   if((x>-163-gap&&x<-120+gap&&z>-66-gap&&z<-23+gap)||(x>-146-gap&&x<-105+gap&&z>=-23-gap&&z<1+gap)||(x>116-gap&&x<150+gap&&z>-57-gap&&z<-22+gap)||(x>-11-gap&&x<2+gap&&z>-29-gap&&z<-10+gap))return false;
   if(coast(x,z)>(shore?-3.5:-8.5)-gap)return false;
   if(hypot(x-2,z-91)<5+gap)return false;
@@ -424,7 +427,7 @@ const archipelagoPlants=(()=>{
    if(prev[2]===limit&&hypot(prev[0]-x,prev[1]-z)<5.)return;
    for(let patch of patches)patch(x,z,limit);prev=[x,z,limit]
  }
- seed=oldSeed;return{clump,shrub,update,solidLeaf}
+ seed=oldSeed;return{clump,shrub,update,solidLeaf,shrubs}
 })();
 const aoMat=new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 f;void main(){f=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 f;void main(){gl_FragColor=vec4(.05,.13,.025,.68*pow(max(0.,1.-2.*length(f)),1.6));}'});
 const ao=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-PI/2),aoMat,shadows.length);shadows.forEach(([x,z,r],i)=>{

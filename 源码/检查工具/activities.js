@@ -41,7 +41,7 @@
  jump(-9.38,-5,-6.35);ride('播放');assert(game.screenOn(),'cinema on');ride('关闭');assert(!game.screenOn(),'cinema off');
  jump(-5,2,-6.35);along(344,0);
  assert(!game.inside()&&P.z<-23&&P.y>1,'walk out',JSON.stringify(P));
- jump(-125.94,-36.2);ride('上山');o.push(['top',P.x,P.y,P.z]);discover();ride('滑向');o.push(['forest end',P.x,P.y,P.z]);
+ jump(-118,-34.23,2);ride('升到滑索平台');o.push(['top',P.x,P.y,P.z]);discover();ride('滑向');o.push(['forest end',P.x,P.y,P.z]);
  jump(-134.48,-15.96);ride('秋千');
  jump(-142,-25.1);assert(state.seen.has('falls'),'waterfall stamp');
  jump(132.02,-41.33);ride('坐泡');

@@ -1,7 +1,7 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="data:,"><title>双莓岛 · 一起度假　|　第七版</title><style>/*styles*/</style></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="data:,"><title>双莓岛 · 一起度假　|　第八版</title><style>/*styles*/</style></head>
 <body>
 <canvas id="view" tabindex="0" aria-label="双莓岛海岛探索游戏"></canvas>
-<div id="loading"><strong>双莓岛</strong><span>第七版　·　正在准备岛上的光影…</span></div>
+<div id="loading"><strong>双莓岛</strong><span>第八版　·　正在准备云瀑山和海湾…</span><div id="tide"><i></i></div></div>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
 <symbol id="red" viewBox="0 0 50 50"><path d="M24 45C16 44 2 24 7 15Q11 6 25 11Q39 6 43 16C46 25 32 45 24 45Z" fill="#fb645d"/><path d="M15 19l1 2m9-1v2m9-3-1 2m-13 7 1 2m9-3-1 2m-4 6v2" stroke="#ffe299" stroke-width="2.6" stroke-linecap="round"/><path d="M24 10Q15 4 9 7Q13 13 21 13L17 17Q23 18 25 13Q31 18 35 15L31 12Q39 10 40 6Q30 4 26 9L26 2H23Z" fill="#83bd63"/></symbol>
 <symbol id="blue" viewBox="0 0 50 50"><path d="M24 11Q22 3 37 4Q34 13 24 11" fill="#83bd63"/><circle cx="24" cy="27" r="17.7" fill="#648de4"/><path d="M17 14l4 1 5-2 1 4 5 2-5 2-2 5-3-4-6 1 2-5Z" fill="#354c92"/><path d="M12 28q0 6 6 9" stroke-width="3.6" stroke-linecap="round" stroke="#b4d4fd" fill="none"/></symbol>
@@ -25,6 +25,18 @@
 <button id="passport" class="topglass"><span>岛屿印章</span><b id="progress">0 / 6</b><div id="dots"></div></button>
 <button id="help" class="topglass" aria-label="操作指引">?</button>
 </div>
+<button id="itinerary" class="topglass" title="云瀑山 · 八处体验 Y"><svg class="ico" viewBox="0 0 28 24"><path d="M1 21 10 5l4 7 3-6 10 15ZM7 11l3 1 2-2m2 2 4 9"/><circle cx="22" cy="4" r="2.7"/></svg><span>云瀑山</span><b id="journalCount">0/8</b><kbd>Y</kbd></button>
+<section id="welcome" hidden aria-label="欢迎上岛">
+ <div id="coverName"><small><i></i>TWIN BERRY　 /　 VOL. 08</small>
+ <h1>双莓岛<span>云瀑山</span></h1>
+ <p>从瀑布下的山居，到摩天轮上的双人茶席。</p></div>
+ <button id="welcomePlay">海边漫游 <svg class="ico" aria-hidden="true"><use href="#upIcon"/></svg></button>
+ <button id="welcomeViews"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v11q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4.25"/></svg>实机取景</button>
+</section>
+<div id="experience" hidden>
+<div id="tripTitle"><small id="sessionTitle"></small><b id="sessionData"></b><div id="tripProgress"><i></i></div></div>
+<div id="tripFoot"><div id="sessionHint"></div><div id="sessionButtons"></div></div>
+<button id="exitTrip">退出 <kbd>Esc</kbd></button></div>
 <div id="navPoint"></div><div id="floatTags"></div><div id="crosshair"></div>
 <div id="toast" role="status"></div>
 <button id="radar" aria-label="打开全岛地图"><canvas id="mini" width="380" height="380"></canvas><span id="radarLabel"><svg class="ico"><use href="#mapicon"/></svg>地图传送 <kbd>M</kbd></span></button>

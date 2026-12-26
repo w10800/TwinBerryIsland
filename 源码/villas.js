@@ -424,7 +424,7 @@ const furnishings=(()=>{
   }
   buckets.clear()
  }
- return {shadow,cord,runner,duvet,grid,parasol:textiles.parasol,cube,tapestry,face,floorboards,lathe,rug,pendant,glassware,lamp,bouquet,vessel,tableware,curtain,finish,vertices,get color(){return theme},set color(c){theme=c}}
+ return {shadow,cord,runner,duvet,grid,shawl:textiles.shawl,parasol:textiles.parasol,cube,tapestry,face,floorboards,lathe,rug,pendant,glassware,lamp,bouquet,vessel,tableware,curtain,finish,vertices,get color(){return theme},set color(c){theme=c}}
 })();
 
 
@@ -1208,7 +1208,7 @@ function makeGuestDeck(s){
 for(let s of data.sites){
  setFrame(s.x,s.z,s.rotation);
  thatcher.choose(['E1','E2','E3','B','G','Q'].includes(s.id));
- furnishings.color=({A:'#347672',B:'#707d47',E1:'#41738a',E2:'#28766e',E3:'#ae6745',D:'#a55638',G:'#80926b',F:'#c67354',J:'#364c66',C2:'#87703e',L:'#588776'})[s.id]||'#367b7e';
+ furnishings.color=({A:'#347672',E1:'#41738a',E2:'#28766e',E3:'#ae6745',D:'#a55638',G:'#80926b',F:'#c67354',J:'#364c66',C2:'#87703e',L:'#588776'})[s.id]||'#367b7e';
  switch(s.id){
  case 'A':{
  const l=halfDeck(s),front=frontEdge(s),rear=12.2;
@@ -1225,7 +1225,7 @@ for(let s of data.sites){
  for(let x of [-12.2,.2,11.8]){planter(x,12,.39);planter(x+.86,12.12,.29)}
  rimGarden(l*2,20.3);stepFront(15.8,front);break
  }
- case 'C1':case 'C2':case 'B':case 'E1':case 'E2':case 'E3':case 'D':case 'G':makeGuestDeck(s);break;
+ case 'C1':case 'C2':case 'E1':case 'E2':case 'E3':case 'D':case 'G':makeGuestDeck(s);break;
  case 'F':{
  let front=frontEdge(s),p=s.d/2+4;
  deck(35.8,front+9.5,0,(front-9.5)/2);

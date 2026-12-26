@@ -82,21 +82,14 @@ const outcrops=(()=>{
  const boulder=(i,x,y,z,w,h,d,a=0,b=0,c=0,brightness=1,sparse=false)=>set('stone'+i,[x,y,z],[w,h,d],[a,b,c],color('#f7faf8',brightness),sparse);
  function cliff(){
   // Layer several open rock faces over the closed, walk-safe cliff core.
-  set('bank0',[-151,6.13,-40.98],[5.11,5.29,3.61],[.03,.37,-.084],0xd9e2dd);
-  set('wall0',[-154.6,5.05,-42.63],[5.25,4.84,3.65],[.04,-.78,.24],0xeef1e8);
-  set('wall0',[-139.5,6.40,-40.39],[4.92,5.93,3.52],[-.06,-.14,-.1],0xedf0ed);
-  set('bank0',[-134.7,5.65,-41.32],[4.76,4.64,3.46],[.055,.64,.21],0xdde5d9);
-  set('bank0',[-145.5,6.59,-41.89],[5.02,5.28,2.38],[.041,.03,-.048],0xc7d1c7);
-  set('wall0',[-150.47,3.74,-37.81],[3.66,2.17,2.04],[-.032,.49,-.08],0xdfefec);
-  set('bank0',[-139.31,3.26,-37.91],[3.13,1.89,2.41],[.092,-.55,.14],0xcad1c4);
   set('wall0',[125.45,3.035,-44.92],[2.43,1.94,1.52],[-.1,.27,-.19],0xebede7);
   set('bank0',[133.3,2.27,-48.17],[3.68,1.36,2.21],[.096,-.02,.036],0xdce3db);
   // Broken pieces only accumulate at the base, never on paths or in the open pool.
-  for(let [x,z,rx,rz,y] of [[-145,-34.45,6.75,5.75,1.84],[132,-41,6.32,4.86,1.98]]){
+  for(let [x,z,rx,rz,y] of [[-145,-34.45,8.76,6.56,1.84],[132,-41,6.32,4.86,1.98]]){
    let hot=x>0;
    for(let i=0;i<174;i++){
     let t=rng(0,TAU),d=rng(.898,1.172);
-    if(hot&&(t<.27||t>5.96||abs(t-PI*.5)<.26)||!hot&&t<.61)continue;
+    if(!hot&&t>2.44&&t<3.65||hot&&(t<.27||t>5.96||abs(t-PI*.5)<.26)||!hot&&t<1.33)continue;
     const s=.032+.222*pow(rng(),1.9);
     let xx=x+rx*d*cos(t),zz=z+rz*d*sin(t);
     boulder(i%6,xx,d>1.10?1.625+s*.21:y+s*.14,zz,s*1.14,s*.61,s*.98,rng(-.26,.24),rng(-PI,PI),rng(-.15,.19),rng(.65,1.42),true)
@@ -104,6 +97,7 @@ const outcrops=(()=>{
   }
  }
  function cover(){
+   if(!ledges.length)return;
    const restore=seed;
    seed=8633;
    const ray=new T.Raycaster();ray.far=20;
@@ -130,5 +124,5 @@ const outcrops=(()=>{
    }
    ledges.length=0;seed=restore
   }
-  return {boulder,cliff,cover,finish:scatter.finish}
+  return {boulder,cliff,cover,materials,finish:scatter.finish}
 })();
