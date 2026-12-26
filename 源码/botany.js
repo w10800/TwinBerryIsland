@@ -152,87 +152,15 @@ const archipelagoPlants=(()=>{
    return g}
   return {tri,strip,finish}
  }
+
  function palmGeo(near=false){
-  let {tri,strip,finish}=meshBuilder();
-  let lean=rng(.09,.34),h=rng(.87,1.05),sw=rng(-.14,.13);
-  function trunk(f,j,n=8){
-   let a=j*TAU/n,r=.022-.0092*f+.016*exp(-f*25)+.005*exp(-(1-f)*25);
-   r*=1.+.024*sin(3*a+f*3.74)+.023*sin(6*a-f*3.38);
-   if(near)r+=.00079*sin(f*433+.56*sin(a*2.51));
-   return [lean*f*f+cos(a)*r,h*f,sw*sin(f*PI)+sin(a)*r,j/n,(.01+.197*f)]
-  }
-  const exp=Math.exp;
-  if(near){
-   const baseSeed=seed;
-   for(let i=0;i<64;i++)for(let j=0;j<14;j++){
-    let u=i/64,v=(i+1)/64;
-    let c=color('#b29c7f',(.71+.44*min(1,u*4))*(1-.47*pow(u,6))*rng(.896,1.16));
-    strip(trunk(u,j+1,14),trunk(u,j,14),trunk(v,j,14),trunk(v,j+1,14),c)
-   }
-   seed=baseSeed;for(let i=0;i<72;i++)rng()
-  }else for(let i=0;i<9;i++){
-   for(let j=0;j<8;j++){
-    let s=i/9,e=(i+1)/9,tone=rng(.91,1.1)*(.65+.45*min(1,s*4))*(1-.48*pow(s,6));
-    strip(trunk(s,j+1),trunk(s,j),trunk(e,j),trunk(e,j+1),color('#d4c2b6',tone))
-   }}
-  for(let j=0;j<19;j++){
-   let a=j*2.399+rng(-.23,.23),f=j/18,l=rng(.37,.525)*(.64+.504*sin(PI*f*.89)),X=cos(a),Z=sin(a),curl=rng(-.24,.24),twist=rng(-.62,.62);
-   let tint=color(pick(['#799845','#a6ae51','#698038','#416d39','#7b914c','#8c9e4b']),rng(.66,1.02)*(1.198-f*.71));
-   if(j===18)tint=color('#b19943',.49);
-   const point=(u,k)=>{let d=u*l*(.43+.55*min(1,f*3.32)),q=k*l*.16,r=q+curl*u*u*l;
-    return[lean+X*d+Z*r,h+l*((1.58-1.09*f)*u-(.795+.45*f)*pow(u,2.13))-abs(q)*(.33+.6*u)+q*(twist+.19*sin(7*u)),Z*d-X*r,clamp(u,.005,.995),(.61035+k*.355)]};
-   let at=u=>tint.clone().multiplyScalar(.56+.76*u);
-  if(near){
-    // Side leaflets are bent individually. The twisted rachis carries a narrow
-    // ridge so it still catches the sun when viewed along the leaf axis.
-    let saved=seed;
-    for(let step=0;step<15;step++){
-      const t=step/15,u=(step+1)/15;
-      let v=.032*(1.-t)+.008,w=.032*(1.-u)+.008;
-      const spine=color('#a9ab52',.63-.21*f);
-      strip(point(t,-v),point(t,v),point(u,w),point(u,-w),spine)
-    }
-    for(let side of [-1,1])for(let k=0;k<46;k++){
-      const t=.081+.888*(k+rng(-.31,.26))/46;
-      const reach=pow(max(.0,sin(PI*pow(t,1.12))),.669)*rng(.74,1.14);
-      const flick=side*rng(.043,.267);
-      let start=point(t,0);
-      let width=rng(.006,.0123)*(.74+.32*reach);
-      let length=side*reach*(rng()<.055?.56:1.);
-      let bias=(.084+.184*t)*rng(.69,1.28);
-      let tint2=color(tint,rng(.76,1.22)*(.76+.44*t));
-      if((k+7*j)%67===0&&j>=8)tint2.lerp(color('#b3a544'),.48);
-      function after(v,q){
-        let down=length*v;
-        let p=point(t+q*width*(1.-v*v),down);
-        p[0]+=X*bias*l*v*v;
-        p[2]+=Z*bias*l*v*v;
-        p[1]+=.033*l*sin(v*PI)*(.61+abs(down))+.017*l*q*side*sin(PI*v)+flick*.116*l*v;
-        p[1]-=.085*l*v*v*abs(length);
-        p[3]=v;
-        return p
-      }
-      let p=after(0,-1),q=after(0,1),colorQ=color(tint2,.71);
-      for(let j=1;j<=2;j++){
-       let v=j*.365,g=after(v,-1),h=after(v,1),k2=color(tint2,1.+v*.31);
-       strip(p,q,h,g,colorQ,k2);
-       p=g;q=h;colorQ=k2
-      }
-      tri(p,q,after(1,0),colorQ,tint2,color(tint2,1.38))
-    }
-    seed=saved
-  }else{
-    for(let i=0;i<7;i++){let s=i/7,e=(i+1)/7;
-     for(let k of [-1,1])strip(point(s,0),point(s,k),point(e,k),point(e,0),at(s),at(e))}
-  }
-  }
-  // Small bunches of coconuts hang tight to the crown.
-  for(let j=0;j<4;j++){
-   const a=j*2.4, x=lean+.027*cos(a),z=.027*sin(a);
-   const fruit=(i,n)=>[x+.013*cos(i*TAU/5)*sin(n*PI/3),h-.015-.033*n/3,z+.013*sin(i*TAU/5)*sin(n*PI/3),.23,.157];
-   for(let i=0;i<5;i++)for(let n=0;n<3;n++)strip(fruit(i+1,n),fruit(i,n),fruit(i,n+1),fruit(i+1,n+1),color(j%2?'#a99c3a':'#87903e'))
-  }
-  const g=finish();g.userData.trunk={lean,h,sw};return g
+   const trunk={lean:rng(.09,.34),h:rng(.87,1.05),sw:rng(-.14,.13)};
+   const drawSeed=seed;
+   // Keep the placement stream of the original generator. Its nine trunk
+   // strips each spent eight samples; each frond used six. Everything inside
+   // the replacement runs on a local copy of the same state.
+   for(let i=0;i<9*8+19*6;i++)rng();
+   return Palms10.build(trunk,drawSeed,near,leaf,solidLeaf)
  }
  for(let i=0;i<5;i++){
   let original=seed;palms.push(palmGeo());let next=seed;
@@ -327,6 +255,23 @@ const archipelagoPlants=(()=>{
   put(shrubs[k],color('#ffffff',rng(.75,1.07)),[x,y-.08*s,z],[s,s*rng(.83,1.15),s],new T.Quaternion().setFromAxisAngle(Y,rot),shrub)
  }
  function free(x,z,gap,shore=false){
+  if(x>=82-gap&&x<=117+gap&&z>=44-gap&&z<=74+gap||x>=95-gap&&x<=105+gap&&z>=37-gap&&z<=45+gap)return false;
+  if(x>=-99-gap&&x<=-41+gap&&z>=86-gap&&z<=149+gap||x>=-80-gap&&x<=-64+gap&&z>=76-gap&&z<=88+gap)return false;
+  if(x>=-60-gap&&x<=-12+gap&&z>=-119-gap&&z<=-95+gap)return false;
+  if(x>=-21-gap&&x<=1+gap&&z>=-96-gap&&z<=-78+gap)return false;
+  if(x>=-61-gap&&x<=-39+gap&&z>=-57-gap&&z<=-46+gap)return false;
+  // View corridors, wing doors, cantilevered floor plates and the
+  // entrance fan are reserved before the random understory is sown.
+  if(x>=-70-gap&&x<=-20+gap&&z>=-96-gap&&z<=-55+gap)return false;
+  if(x>=-39-gap&&x<=-17+gap&&z>=-65-gap&&z<=-40+gap)return false;
+  if(x>=-24-gap&&x<=20+gap&&z>=-52-gap&&z<=-24+gap)return false;
+  if(x>=-12-gap&&x<=34+gap&&z>=-126-gap&&z<=-88+gap)return false;
+  if(abs(x-57.9)<1.716+gap&&abs(z-15)<16.45+gap)return false;
+  if(hypot(x-1.5,z+23.1)<9+gap||hypot(x-55.52,z-57.77)<2.047+gap)return false;
+  if(x>-133-gap&&x<-50+gap&&z> -14-gap&&z<61+gap){
+    let [u,v]=project(byId.A,x,z);
+    if(abs(u)<30.32+gap&&v> -14.25-gap&&v<25.6+gap)return false
+  }
   if(hypot(x+134.519,z+14.217)<6.5+gap||hypot(x+37.01,z-8)<6.1+gap)return false;
   if(x< -153+gap&&x> -189-gap&&z> -29-gap&&z< -5+gap)return false;
   if(x< -86+gap&&z< -19+gap||abs(x+53)<10+gap&&abs(z-52)<21.77+gap)return false;
@@ -444,4 +389,3 @@ const ao=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-PI/2),aoMat,shado
  ao.setMatrixAt(i,m.setPosition(x,y+.033,z))
 });scene.add(ao);
 capturing=false;setFrame();group=world;
-

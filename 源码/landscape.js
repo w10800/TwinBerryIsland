@@ -94,6 +94,28 @@ const wildStone=(()=>{
  }
  terrain.setAttribute('position',new T.Float32BufferAttribute(pos,3));terrain.setAttribute('color',new T.Float32BufferAttribute(tint,3));
  terrain.setIndex(idx);terrain.computeVertexNormals();R8.draw(parent,terrain,mat,'玄武岩与苔藓');
+
+ // Thin terrain only after the viewing footprint is wider than the sample
+ // interval. The full-resolution heightfield remains the collision source.
+ const fine=terrain.index,levels=[fine];
+ for(let skip of [2,4]){
+    let temp=[];
+    for(let z=0;z<h-1;z+=skip)for(let x=0;x<w-1;x+=skip){
+       const u=min(x+skip,w-1),v=min(z+skip,h-1);
+       const a=x+w*z,b=x+w*v,c=u+w*v,d=u+w*z;
+       if(max(topo[a],topo[b],topo[c],topo[d])<1.631)continue;
+       temp.push(a,b,c,a,c,d)
+    }
+    levels.push(new T.Uint32BufferAttribute(temp,1))
+ }
+ detailCallbacks.push((camera,q)=>{
+    const p=camera.position;
+    const gap=hypot(max(0,abs(p.x+146.75)-65),max(0,abs(p.z+72)-55.7),max(0,p.y-81.9));
+    const use=gap<(q===2?69:q===1?54:38)?0:gap<(q===2?258:q===1?203:145)?1:2;
+    if(terrain.index!==levels[use])terrain.setIndex(levels[use])
+ });
+
+
  const field=landscapeGroup('山石'),green=landscapeGroup('山林');
  function clearTrack(x,y,z,r,h){
    if(!Ridge.cableFree(x,y,z,r,h))return false;
@@ -175,86 +197,17 @@ const wildStone=(()=>{
       }
    }
  }
- // Broadleaf crowns have a coarse opaque interior and a second layer of leaf sprays.
- // Each spray is a painted compound leaf with a short stem, secondary veins,
- // translucent margins and a deep green interior. The inner mesh fills the gaps.
- const sprays=R8.canvasTexture(256,256,(p,w,h)=>{
-   function leaf(x,y,a,l,b,m){
-     p.save();p.translate(x,y);p.rotate(a);
-     let tone=p.createLinearGradient(0,-b,0,b);
-     const ink=(g)=>'rgb('+Math.round(g*m)+','+Math.round(g*m*1.018)+','+Math.round(g*m*.967)+')';
-     tone.addColorStop(0,ink(188));tone.addColorStop(.436,ink(232));tone.addColorStop(.51,ink(192));tone.addColorStop(1,ink(248));
-     p.fillStyle=tone;p.beginPath();p.moveTo(0,0);
-     p.bezierCurveTo(l*.15,-b*.88,l*.56,-b*1.47,l,0);p.bezierCurveTo(l*.72,b*.58,l*.42,b*1.16,0,0);p.fill();
-     p.strokeStyle=ink(238);p.lineWidth=1.14;p.beginPath();p.moveTo(-3,0);p.quadraticCurveTo(.39*l,2,l*.95,0);p.stroke();
-     p.restore()
-   }
-   for(let j=0;j<5;j++){
-    let x=126,y=258,a=-1.582+(j-2)*.373,l=217-27*abs(j-2);
-    p.lineWidth=3;p.strokeStyle='#a99f82';p.beginPath();p.moveTo(x,y);p.lineTo(x+l*cos(a),y+l*sin(a));p.stroke();
-    for(let k=1;k<=4;k++)for(let f of [-1,1]){
-     let d=k*.182*l,orient=a+f*(.813+.27*cos(k+j));
-     leaf(x+d*cos(a),y+d*sin(a),orient,(87-k*5.47),18+6.9*sin(k*.773+j),.797+.144*R8.hash(k*38+j,13+f))
-    }
-    leaf(x+.79*l*cos(a),y+.79*l*sin(a),a,75,24,.941)
-   }
- },'山榕 · 枝梢');
- const leaves8=R8.phong('雨林冠层',0xffffff,9,0x181e15,{vertexColors:true,map:sprays,alphaTest:.29});
- const cores=R8.phong('雨林内冠',0xffffff,8,0x142210);
- const core=new T.IcosahedronGeometry(1,1),vertices=core.attributes.position;
- for(let i=0;i<vertices.count;i++){
-   let p=new V().fromBufferAttribute(vertices,i);
-   p.multiplyScalar(.697+.184*N(p.x*2.03+p.z,1.94*p.y+.76*p.z));vertices.setXYZ(i,p.x,p.y,p.z)
- }
- core.name='林冠暗部';core.computeVertexNormals();
- cores.onBeforeCompile=sh=>{
-  sh.uniforms.cragNoise={value:lut};
-  sh.vertexShader='varying vec3 darkC;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n darkC=(instanceMatrix*vec4(position,1.)).xyz;');
-  sh.fragmentShader='uniform sampler2D cragNoise;varying vec3 darkC;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec3 grain=texture2D(cragNoise,(darkC.xy+darkC.z*vec2(.352,.618))*.814).rgb;
-   diffuseColor.rgb*=.32+.533*grain.b+.78*grain.g;
-  `)
- };
- cores.customProgramCacheKey=()=>'crown-core';
- leaves8.userData.islandLight=true;
- leaves8.customProgramCacheKey=()=>'shrubbery8';
- leaves8.onBeforeCompile=sh=>{
-  Object.assign(sh.uniforms,{jtm:waveTime,lattice:{value:lut}});
-  sh.vertexShader='uniform float jtm;varying vec3 lf8; \n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   lf8=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
-   transformed.x+=.018*sin(jtm*1.3+lf8.z+lf8.x*.093)*max(.1,position.y+.2);`);
-  sh.fragmentShader='varying vec3 lf8;uniform sampler2D lattice;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec3 grainL=texture2D(lattice,(lf8.xz+lf8.y*vec2(.87,-.43))*vec2(.65,1.131)).rgb;
-   diffuseColor.rgb*=.489+.732*grainL.r+.367*grainL.g;`)
- };
- const canopyGeo=[];
- for(let i=0;i<5;i++){
-   let xyz=[],cols=[],norm=[],uv=[];
-   for(let j=0;j<167;j++){
-     const y=rnd(-.731,.994),r=sqrt(1-y*y),a=rnd(0,TAU),k=rnd(.61,1.091);
-     let up=new V(cos(a)*r,y,sin(a)*r),right=new V(sin(a),0,-cos(a)),along=new V().crossVectors(right,up);
-     const c=up.clone().multiplyScalar(k),sc=rnd(.151,.389);
-     const main=color(pick8(j),rnd(.77,1.096)*(.761+.31*y));
-     function pick8(j){return ['#527034','#699043','#739747','#4c732f','#8f9d4c','#8b9c48','#678131','#42632b'][(i+j*7)%8]}
-     function b(X,Z,H,K){
-       const pt=c.clone().addScaledVector(right,X*sc).addScaledVector(along,Z*sc).addScaledVector(up,H*sc);
-       xyz.push(pt.x,pt.y,pt.z);norm.push(up.x,up.y,up.z);cols.push(main.r*K,main.g*K,main.b*K)
-     }
-     b(-.57,-.63,0,.61);b(.44,-.66,.24,.61);b(.75,.153,.29,.92);
-     b(-.57,-.63,0,.61);b(.75,.153,.29,.92);b(-.476,.623,0,1.18);uv.push(0,0,1,0,.994,.999,0,0,.994,.999,0,.999);
-   }
-   const g=new T.BufferGeometry();g.name='越岭林冠';g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('color',new T.Float32BufferAttribute(cols,3));g.setAttribute('normal',new T.Float32BufferAttribute(norm,3));canopyGeo.push(g)
- }
+ // Keep the pre-existing distribution of ledges, bromeliads and salt-tolerant
+ // trees after moving the five foliage variants to a separate seed stream.
+ for(let i=0;i<5*167*5;i++)rnd();
  function crown(x,y,z,r,h){
   y=min(y,Ridge.ravine(x,z,y+h*.92)-h*.92);
   if(x> -148.89&&x< -132.26&&z>-65.64&&z< -56.092&&y+h>43.96&&y-h<49.16)return;
-  const g=canopyGeo[Math.floor(rnd(0,canopyGeo.length))];
+  const species=Math.floor(rnd(0,3));
   const m=new T.Matrix4().makeRotationY(rnd(0,TAU)).scale(new V(r,h,r*rnd(.77,1.21))).setPosition(x,y,z);
   const light=rnd(.688,1.31);
   if(!clearTrack(x,y,z,r*1.33,h))return;
-  green.add(core,cores,m,color('#30401b',light),0,r>1.1?400:157,r>1.41);
-  green.add(g,leaves8,m,color('#f3fee3',light),0,106,false);
-  green.add(horizonLOD9.canopy(g),leaves8,m,color('#f3fee3',light*1.14),106,r>1.1?333:145,false);
+  Canopy10.clump(green.add,m,color('#e0edcb',light*.897),species,r>1.1?363:145,24,r>1.17);
   if(r>1.5)canopyAt(x,z,r*.796,y-h*.9,y+h*.965)
  }
  for(let j=0;j<6762;j++){
@@ -271,7 +224,7 @@ const wildStone=(()=>{
     if(j%8===0)grow(x,y-.08,z,sc*1.196,rnd(0,TAU),1.146,1+j%5,rnd(.711,1.016))
   }
  }
- for(let [x,z] of [[-171.4,-11],[-166,-11],[-153.8,-8],[-178,-38],[-174,-28],[-131,-19.5],[-126.3,-22],[-108,-20],[-104,-19.6],[-98,-29.9],[-89,-36]]){
+ for(let [x,z] of [[-179.62,-12.447],[-166,-11],[-153.8,-8],[-178,-38],[-174,-28],[-131,-19.5],[-126.3,-22],[-108,-20],[-104,-19.6],[-98,-29.9],[-89,-36]]){
    const y=groundY(x,z);if(y<.86)continue;
    coconut(x,y,z,rnd(5.712,10.19),rnd(0,TAU));
    for(let j=0;j<4;j++)grow(x+rnd(-1.7,1.72),y-.06,z+rnd(-1.87,1.41),rnd(.71,1.874),rnd(0,TAU),1.12,j)

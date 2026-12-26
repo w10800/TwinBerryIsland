@@ -1,0 +1,119 @@
+const fs=require('fs'),{chromium}=require(require.resolve('playwright',{paths:[__dirname,require('path').resolve(__dirname,'../光照工具')]})),{spawn}=require('node:child_process'),assert=require('node:assert/strict');
+const dir=process.env.OUT||fs.mkdtempSync(require('path').join(require('os').tmpdir(),'twin-travel-'));fs.mkdirSync(dir,{recursive:true});
+const room=spawn(process.env.PYTHON||'python3',['-B',require('path').join(__dirname,'本机房间.py')]);
+const ready=new Promise((resolve,reject)=>{
+ let s='';room.stdout.on('data',v=>{s+=v;let m=s.match(/http:\/\/127\.0\.0\.1:\d+\/[a-zA-Z0-9_-]+\//);if(m)resolve(m[0])});
+ room.on('error',reject);room.on('exit',()=>reject(Error("room quit")));room.stderr.on('data',v=>console.error(v.toString().slice(-300)))
+});
+(async()=>{
+ let b,a,d,errs=[],pack=new Map(),phase='room',client='desktop';
+ const time=ms=>a.waitForTimeout(ms),data=p=>pack.get(p)?.peer?.trip||{},t=p=>p===a?'desk':'phone';
+ const screen=async(p,n)=>p.screenshot({path:dir+'/'+n+'_'+t(p)+'.jpg',quality:93,timeout:11500});
+ const until=async(pred,wait=9500)=>{let s=Date.now();while(Date.now()-s<wait){if(pred())return;await time(42)}
+   throw Error('未达到预期 '+pred+' '+JSON.stringify([data(a),data(d)]))};
+ const btn=(p,sel)=>(client=t(p),p===d?p.locator(sel).tap():p.locator(sel).click());
+ const session=(p,k)=>btn(p,'[data-key="'+k+'"]');
+ const next=(p,i)=>btn(p,'#choice'+i);
+ const joined=async(k,delay=0)=>{await until(()=>data(d).kind===k);await time(delay+297);await btn(d,'#help');await btn(d,'[data-command=outing]');await btn(d,'#joinNow');await until(()=>data(a).kind===k&&data(a).id===data(d).id);console.log('joined',k,data(a).id)};
+ const exit=async pg=>{if(await pg.locator('#exitTrip').isVisible())await btn(pg,'#exitTrip')};
+ const reset=async()=>{await exit(a);await exit(d);await until(()=>!data(a).kind&&!data(d).kind);await time(180)};
+
+
+ try{
+  let url=await ready;
+  b=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),args:['--disable-background-networking','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+  a=await b.newPage({viewport:{width:1216,height:736}});
+  d=await b.newPage({viewport:{width:866,height:414},hasTouch:true,isMobile:true});
+  for(let p of [a,d]){
+    p.setDefaultTimeout(46000);
+    // Both isolated clients share one physical GPU. Select the same light
+    // preset used below before the first shader compilation as well.
+    await p.addInitScript(()=>localStorage.setItem('isles.graphics.v8','light'));
+    client=t(p);
+    p.on('response',r=>{if(r.url().endsWith('/sync'))r.json().then(msg=>pack.set(p,msg)).catch(()=>{})});
+    p.on('console',m=>{if(m.type()==='error'||m.text().includes('解码失败')){errs.push(m.text().slice(-281));console.log(errs.at(-1))}});
+    p.on('pageerror',m=>{errs.push(m.stack.slice(-347));console.log(m.message)});
+    await p.goto(url,{timeout:65000});await p.waitForSelector('body[data-ready]');await p.waitForFunction(()=>['邀请同伴','双人在线'].includes(document.querySelector('#net').textContent),null,{polling:80,timeout:62000});
+    await btn(p,'#help');await btn(p,'[data-command=camera]');await btn(p,'[data-fx=light]');await btn(p,'#viewBack')
+  }
+  await until(()=>pack.get(d)?.seat===1&&pack.get(a)?.peer);console.log('两人进入, 起点',pack.get(a).peer.x,pack.get(d).peer.x);await time(437);
+  const list=[];
+  const go=async(id,term)=>{
+     await btn(a,'#radar');
+     await a.locator('#seek9').fill(term);
+     await btn(a,'[data-place="'+id+'"]');
+     await btn(a,'#tryHere');
+  };
+  const step=async(k,wait=1420)=>{
+     phase=k;
+     await joined(k);await time(wait);
+     let self=data(d),other=data(a);
+     assert.equal(other.kind,k);assert.equal(self.kind,k);
+     assert.equal(self.id,other.id);
+     if(self.from!==undefined){assert.equal(other.from,self.from);assert.equal(other.to,self.to)}
+     if(self.slot!==undefined)assert.equal(other.slot,self.slot);
+     list.push([k,self.from,self.to,self.slot]);
+     console.log('共同活动',k,self.from,self.to,self.slot);
+  };
+  const enabled=k=>!process.env.ONLY||process.env.ONLY.split(',').includes(k);
+  if(enabled('airportRail')){
+    await go('airportRailCity','机场快线');await step('airportRail');
+    await session(a,'KeyE');await time(4374);
+    await session(a,'KeyE');await until(()=>data(d).gear===1&&data(a).gear===1,13000);
+    await until(()=>data(a).age>19&&data(d).age>19,10438);
+    assert(Math.abs(data(a).age-data(d).age)<4.24);
+    await screen(a,'express');await screen(d,'express');await reset()
+  }
+  if(enabled('airTour10')){
+    await go('airportGate','登机口');await step('airTour10');
+    await session(a,'KeyF');await until(()=>data(a).rate===2,12000);
+    await session(a,'KeyQ');await until(()=>data(a).hold===1&&data(d).hold===1,13000);
+    assert(Math.abs(data(a).age-data(d).age)<.91);
+    await session(a,'KeyQ');await until(()=>data(a).hold===0,11000);
+    await until(()=>data(a).age>12&&data(d).age>12);
+    await session(a,'KeyC');await session(d,'KeyC');await session(d,'KeyC');await time(476);
+    await screen(d,'window');await session(a,'KeyC');await session(a,'KeyC');await time(385);
+    await screen(a,'cabin');await reset();
+    await until(()=>Math.abs(pack.get(a).peer.x-2700)<4&&Math.abs(pack.get(d).peer.x-2700)<4);
+  }
+  if(enabled('isletFerry10')){
+    await go('ferrySouth10','南岸艇埠');await next(a,3);await step('isletFerry10');
+    await session(a,'KeyF');await session(d,'KeyC');
+    await until(()=>data(a).rate===2&&data(d).rate===2);
+    assert.equal(data(a).leg,0);
+    await screen(d,'launch');await screen(a,'launch');
+    await session(a,'KeyE');await session(d,'KeyE');
+    await until(()=>!data(a).kind&&!data(d).kind);
+    await until(()=>Math.abs(pack.get(d).peer.z-287)<2&&Math.abs(pack.get(a).peer.z-287)<2);
+  }
+  if(enabled('greenBus')){
+    await go('busGreen0','榕荫里西');await next(a,4);await step('greenBus',1782);
+    await until(()=>data(d).ready&&data(a).ready,46700);await time(1719);
+    assert.equal(data(a).slot,data(d).slot);
+    await screen(d,'T3');await reset();
+  }
+  if(enabled('townLiner')){
+    await go('wardriver','百川商务区');await next(a,0);await next(a,0);await step('townLiner',2841);
+    await until(()=>data(d).ready&&data(a).ready,68000);await time(1933);
+    assert.equal(data(a).slot,data(d).slot);
+    await session(a,'KeyC');await session(a,'KeyC');await time(600);
+    await screen(a,'city');await screen(d,'city');await reset()
+  }
+  if(enabled('jet')){
+    phase='jet';await a.keyboard.press('KeyF');await time(1280);
+    await until(()=>pack.get(d).peer.mode==='飞行翼');
+    await btn(d,'#radar');await btn(d,'#joinPeer');
+    await until(()=>pack.get(a).peer.mode==='飞行翼');
+    await a.keyboard.down('KeyW');await a.keyboard.down('ShiftLeft');await time(1407);
+    await until(()=>pack.get(d).peer.speed>100);await a.keyboard.up('KeyW');await a.keyboard.up('ShiftLeft');
+    await a.keyboard.press('KeyX');await until(()=>pack.get(d).peer.speed<.333,4000);
+    console.log('双人飞行与刹车',pack.get(d).peer.y,pack.get(a).peer.y);await screen(a,'jet')
+  }
+  assert.deepEqual(errs,[]);console.log('通过',JSON.stringify(list));
+  await d.close();await until(()=>!pack.get(a).peer);await a.close()
+ }catch(e){
+   console.error(phase,client,e.message.slice(-860));
+   for(let p of [a,d])if(p&&!p.isClosed())try{await screen(p,'FAIL');console.log((await p.locator('body').innerText()).slice(0,345))}catch{}
+   process.exitCode=1
+ }finally{if(b)await b.close();room.kill()}
+})()

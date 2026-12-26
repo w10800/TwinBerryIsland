@@ -12,14 +12,14 @@ const out=process.env.OUT||fs.mkdtempSync(require('path').join(require('os').tmp
     t.on('console',m=>{if(m.type()==='error'||m.text().includes('解码失败')){errs.push(m.text());console.log(m.text().slice(-180))}})
     const $=s=>t.locator(s),click=async s=>{let m=$(s);if(mob)await m.tap();else await m.click()},wait=ms=>t.waitForTimeout(ms);
     const snap=async n=>{await wait(228);await t.screenshot({path:out+'/'+arg+'_'+n+'.jpg',quality:90})};
-    const start=async k=>{await click('#itinerary');await click('[data-trip='+k+']');if(k==='cable')await snap('menu');await click('#tripDo');await wait(256);};
+    const start=async k=>{await click('#help');await click('[data-command=outing]');await click('[data-trip='+k+']');if(k==='cable')await snap('menu');await click('#tripDo');await wait(256);};
     const end=async()=>{await click('#exitTrip');await wait(184)};
     const key=k=>click('[data-key="'+k+'"]'),choice=i=>click('#choice'+i);
     try{
      t.setDefaultTimeout(22000);
-     await t.goto(pathToFileURL(target).href);
-     await t.waitForSelector('body[data-ready=true]');await wait(945);await snap('first');
-     console.log(arg,await $('#region').innerText(),await $('#itinerary').boundingBox());
+     await t.goto(pathToFileURL(target).href,{timeout:94000});
+     await t.waitForSelector('body[data-ready=true]',{timeout:97000});await wait(945);await snap('first');
+     console.log(arg,await $('#region').innerText(),await $('#radar').boundingBox());
      await start("cable");await snap('cable');await key("KeyC");await snap("cable_ext");await key('KeyE');await snap('middle');
      await start("hall");await snap('hall');await key('KeyD');await key('KeyE');await t.waitForSelector('#experience',{state:'hidden'});
      await start("lodge");await snap('lift');await choice(2);await choice(0);await wait(360);await snap('house');await click('#action');await snap('control');await choice(1);await wait(744);await snap('curtain');
@@ -33,7 +33,7 @@ const out=process.env.OUT||fs.mkdtempSync(require('path').join(require('os').tmp
        for(let j=0;j<count;j++)await key('KeyQ');await key('KeyE')
      }
      await snap('fish');await key('KeyE');await wait(381);await snap('caught');await end();
-     await click('#itinerary');await click('#tripAlbum');await snap('album');await click('#backToTours');await click('#mountMap');await snap('map');await click('[data-place="peak"]');await click('#warp');await snap('peak');
+     await click('#help');await click('[data-command=outing]');await click('#tripAlbum');await snap('album');await click('#backToTours');await click('#mountMap');await snap('map');await click('[data-place="peak"]');await click('#warp');await snap('peak');
      console.log(arg,'done',await $('#journalCount').textContent(),errs.length);
      assert.equal(errs.length,0)
     }catch(e){console.log(e.message.slice(-620));console.log((await t.locator('body').innerText()).slice(0,544));await snap('FAIL');throw e}

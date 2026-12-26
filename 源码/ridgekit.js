@@ -23,23 +23,32 @@ const R8=(()=>{
  // Continuous triplanar grain; the same surface wraps around bevels and reveals.
  function finish(name,tile,scale,amount=1,relief=.06,shin=27,spec=0x30302b,grain=.6){
   const m=phong(name,0xffffff,shin,spec,{vertexColors:true});
-  m.customProgramCacheKey=()=>name+'finish-r8';
-  m.onBeforeCompile=sh=>{
-   Object.assign(sh.uniforms,{finishTile:{value:tile},detailB:{value:lut}});
+  // Materials with the same lighting model share the shader. All
+  // triplanar scale, dye, contrast and relief remain per material.
+  const parameters={
+    millScale10:{value:new V(...scale.map(k=>Number(k.toFixed(5))))},
+    millDye10:{value:new V(Number(grain.toFixed(3)),Number(amount.toFixed(3)),Number(relief.toFixed(4)))}
+  };
+  const basicFinish10=sh=>{
+   Object.assign(sh.uniforms,parameters,{finishTile:{value:tile},detailB:{value:lut}});
    const p='varying vec3 millP,millN;\n';
    sh.vertexShader=p+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     millP=position;millN=normal;`);
-   sh.fragmentShader=p+'uniform sampler2D finishTile,detailB;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   sh.fragmentShader=p+'uniform sampler2D finishTile,detailB;uniform vec3 millScale10,millDye10;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec3 axes8=pow(abs(normalize(millN)),vec3(5.));axes8/=max(.001,dot(axes8,vec3(1.)));
-    vec3 aP=millP*vec3(${scale.map(a=>a.toFixed(5)).join(',')});
+    vec3 aP=millP*millScale10;
     vec3 aM=texture2D(finishTile,aP.zy).rgb*axes8.x+texture2D(finishTile,aP.xz).rgb*axes8.y+texture2D(finishTile,aP.xy).rgb*axes8.z;
     vec3 aF=texture2D(detailB,(aP.xz+aP.y*vec2(.691,1.057))*3.39).rgb;
     float vL=dot(aM,vec3(.314,.516,.17));
-    diffuseColor.rgb*=clamp(mix(vec3(1.),mix(aM,vec3(vL),${grain.toFixed(3)})*${amount.toFixed(3)},.78),.21,1.88)*(.966+.068*aF.y);`)
+    diffuseColor.rgb*=clamp(mix(vec3(1.),mix(aM,vec3(vL),millDye10.x)*millDye10.y,.78),.21,1.88)*(.966+.068*aF.y);`)
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-    normal=normalize(normal+(aF-.5)*${relief.toFixed(4)});
+    normal=normalize(normal+(aF-.5)*millDye10.z);
    `)
   };
+  m.onBeforeCompile=basicFinish10;
+  // A decorator which changes the shader without supplying its own
+  // key must not alias the unmodified triplanar shader.
+  m.customProgramCacheKey=()=>m.onBeforeCompile===basicFinish10?'surface10/triplanar':name+'finish-r8';
   return m
  }
  const oak=finish('浅梣木',islandTextures.wood,[.256,.9,.59],5.52,.067,32,0x36322c,.39);

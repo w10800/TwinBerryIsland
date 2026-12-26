@@ -16,12 +16,51 @@ for(const object of world.children){
   canopyAt(a.x,a.z,size*.346,a.y-size*.235,a.y+size*.264)
  }
 }
-const pace={walk:7.35,sprint:13.8,swim:5.16,swimFast:8.24,kayak:9.52,kayakFast:13.4,scooter:14,scooterFast:21,foil:17,foilFast:24,wing:31,wingFast:57};
+const pace={walk:7.35,sprint:13.8,swim:5.16,swimFast:8.24,kayak:9.52,kayakFast:13.4,scooter:14,scooterFast:21,foil:18,foilFast:44,wing:31,wingFast:57};
+// Only consider a walkable edge when the normal step failed. A narrow
+// tolerance at touchdown catches a toe just below a lip on the way down.
+// The old swim exit height also applies to docks with a solid fascia.
+function stepEdge10(x,z,startFoot,base,obstacle){
+ if(state.travel||state.boat||P.y!==startFoot||!grounded&&fall>0)return false;
+ const y=P.y,shore=(grounded?y<.15:waterJump10&&y<.15)&&!game.inside();
+ let top=base;
+ if(obstacle){
+  if(obstacle.kind!=='slab'&&obstacle.kind!=='stair')return false;
+  top=max(top,obstacle.top)
+ }else if(!(floors.get(locKey(x,z))||blank).some(r=>abs(r.top-top)<.005&&hit(r,x,z,.041))&&
+          !(walls.get(locKey(x,z))||blank).some(r=>(r.kind==='slab'||r.kind==='stair')&&abs(r.top-top)<.005&&hit(r,x,z,bodyRadius)))return false;
+ const rise=top-y;
+ if(!(rise>0)||top>(shore?.986:y+(grounded?.60:.128)))return false;
+ if(obstacle&&!hit(obstacle,x,z,.041)){
+  // Avoid perching on the outboard face of a fenced slab. There must be
+  // space for the capsule at the nearest point of the actual tread.
+  const r=obstacle,dx=x-r.x,dz=z-r.z;
+  const u=clamp(dx*r.c-dz*r.s,-r.w,r.w),v=clamp(dx*r.s+dz*r.c,-r.d,r.d);
+  if(solidAtFoot(r.x+r.c*u+r.s*v,r.z-r.s*u+r.c*v,top))return false
+ }
+ // Validate the entire sweep. A clear top alone must not lift a player
+ // through an overhang, the foot of a rail, furniture or a closed door.
+ if(headroom(P.x,P.z,y)<top-.001||headroom(x,z,y)<top-.001||solidAtFoot(x,z,top))return false;
+ for(const r of walls.get(locKey(x,z))||blank){
+  if(r.top<=y+.012||r.bottom>=top+bodyHeight-.003||!hit(r,x,z,bodyRadius))continue;
+  if((r.kind!=='slab'&&r.kind!=='stair')||r.top>top+.012)return false
+ }
+ if(grounded&&!shore&&rise>stepLimit){
+  // Lift in place first. The next normal substep must reach the surface
+  // on its own. Never advance into the slab or borrow height for a jump.
+  const prep=top-.405;
+  if(solidAtFoot(P.x,P.z,prep))return false;
+  P.y=prep;stepPrep10=prep;return true
+ }
+ P.x=x;P.z=z;P.y=top;accumulatedRise=0;
+ if(!grounded){grounded=true;waterJump10=false;state.airborne=false;fall=0;grace=.109}
+ return true
+}
 function traverseGround(x,z,startFoot=P.y){
  const radius=state.travel==='scooter'?.378:bodyRadius;
- let base=supportAt(x,z,P.y,radius),diff=base-P.y;
+ let base=walkSupport10(x,z,P.y,radius),diff=base-P.y;
  const climb=grounded&&P.y<.15&&!game.inside()&&base<=.986&&base>-.01;
- if((diff>(grounded?stepLimit:.018)||base>startFoot+stepLimit)&&!climb)return false;
+ if((diff>(grounded?stepLimit:.018)||base>startFoot+stepLimit)&&!climb)return stepEdge10(x,z,startFoot,base,null);
  // Preserve individual rock steps while rejecting a cliff that rises across
  // multiple substeps faster than the radius of the body can climb.
  if(diff>.088&&(stoneTop(x,z,.23)>P.y+.086||Ridge.mask(x,z,.205)>P.y+.088)){
@@ -33,7 +72,9 @@ function traverseGround(x,z,startFoot=P.y){
  const climbStep=grounded&&(steep||stoneTop(x,z,.23)>=base-.03||Ridge.height(x,z)>2&&Ridge.mask(x,z,.205)>=base-.03)?max(0,accumulatedRise+diff-.811*run):0;
  if(climbStep>.351)return false;
  const y=grounded&&(diff>=-.445||climb)?base:max(base,P.y);
- if(!Number.isFinite(y)||solidAtFoot(x,z,y,radius,bodyHeight+(state.travel==='scooter'?.168:0)))return false;
+ if(!Number.isFinite(y))return false;
+ const obstacle=solidAtFoot(x,z,y,radius,bodyHeight+(state.travel==='scooter'?.168:0));
+ if(obstacle)return stepEdge10(x,z,startFoot,base,obstacle);
  if(state.travel==='scooter'){
   for(let i of [-.38,.515]){
    const u=x+i*sin(P.yaw),v=z-i*cos(P.yaw);
@@ -45,11 +86,23 @@ function traverseGround(x,z,startFoot=P.y){
  return true
 }
 function riseAndFall(dt){
- let support=supportAt(P.x,P.z,P.y,state.travel==='scooter'?.378:bodyRadius);
+ let support=walkSupport10(P.x,P.z,P.y,state.travel==='scooter'?.378:bodyRadius);
+ // On a steep bank the outer edge of the foot disk can meet ground
+ // higher than its centre. Limit that correction by the actual underside
+ // of any deck above before updating the foot position.
+ if(support>P.y+.0001){
+    const cap=headroom(P.x,P.z,P.y,state.travel==='scooter'?.378:bodyRadius)-(state.travel==='scooter'?.168:0);
+    support=min(support,max(P.y,cap))
+ }
+ if(stepPrep10!==null){
+  if(grounded&&P.y===stepPrep10&&jumpQueue<=0)support=max(support,P.y);
+  stepPrep10=null
+ }
  if(grounded&&(P.y-support>.447||support-P.y>stepLimit))grounded=false;
- if(grounded){grace=.109;P.y=support}
+ if(grounded){grace=state.travel||state.boat?.109:.135;P.y=support}
  else grace=max(0,grace-dt);
  if(jumpQueue>0&&(grounded||grace>0)&&!state.travel&&!state.boat){
+  waterJump10=state.swim;
   if(state.swim){fall=6.39}else fall=7.76;
   jumpQueue=0;grounded=false;grace=0;landingDip=0
  }
@@ -60,7 +113,7 @@ function riseAndFall(dt){
   const top=headroom(P.x,P.z);
   if(next>top){P.y=top;fall=min(fall,0)}
   else if(next<=support+.0001&&fall<=0){
-    P.y=support;grounded=true;accumulatedRise=0;
+    waterJump10=false;P.y=support;grounded=true;accumulatedRise=0;
     landingDip=clamp((-fall-2)*.014,0,.152);fall=0;grace=.109
   }else P.y=next
  }
@@ -78,12 +131,14 @@ function seek(dt){
  if(state.ride||state.modal||dialogueNPC||dt<=0)return;
  const input=axes(dt);
  if(state.travel==='wing'){jumpQueue=0;flyWing(dt,input);return}
- const speed=state.boat?(highSpeed?pace.kayakFast:pace.kayak):state.travel==='foil'?(highSpeed?pace.foilFast:pace.foil):
+ const onBoard=state.travel==='foil';
+ const speed=state.boat?(highSpeed?pace.kayakFast:pace.kayak):onBoard?SurfDrive10.setpoint(dt):
  state.travel==='scooter'?(highSpeed?pace.scooterFast:pace.scooter):state.swim?(highSpeed?pace.swimFast:pace.swim):highSpeed?pace.sprint:pace.walk;
  const dx=input.x*speed,dz=input.z*speed,oldX=P.x,oldZ=P.z,wasAir=!grounded;
- const drag=state.boat?4.95:state.travel?7.63:state.swim?9.87:grounded?18:8.92;
- // Bounded displacement even under a slow frame or a 24 m/s water start.
- const slices=max(1,Math.ceil(dt*max(120,speed/.093))),step=dt/slices,smooth=1-Math.exp(-drag*step);
+ const drag=state.boat?4.95:onBoard?(SurfDrive10.ctrl.brake?36.1:speed>state.speed?4.83:7.51):state.travel?7.63:state.swim?9.87:grounded?18:8.92;
+ // Sweep with actual momentum even during a fast throttle cut. Each
+ // substep must still test the nose, rider and tail at narrow piers.
+ const slices=max(1,Math.ceil(dt*max(120,max(speed,hypot(velX,velZ))/.089))),step=dt/slices,smooth=1-Math.exp(-drag*step);
  function tryMove(x,z,startFoot=P.y){
   if(state.boat){
    if(!boatCanGo(x,z))return false;
@@ -96,9 +151,14 @@ function seek(dt){
   velX+=(dx-velX)*smooth;velZ+=(dz-velZ)*smooth;
   if(!state.boat&&state.travel!=='foil')riseAndFall(step);
   const x=P.x+velX*step,z=P.z+velZ*step,y0=P.y;
-  if(abs(velX)+abs(velZ)<.0001||tryMove(x,z))continue;
+  if(abs(velX)+abs(velZ)<.0001)continue;
+  const moved=tryMove(x,z);
+  if(onBoard&&!state.travel)break;
+  if(moved)continue;
   if(abs(velX)>.0001&&!tryMove(x,P.z))velX*=.64;
-  if(abs(velZ)>.0001&&!tryMove(P.x,z,y0))velZ*=.64
+  if(onBoard&&!state.travel)break;
+  if(abs(velZ)>.0001&&!tryMove(P.x,z,y0))velZ*=.64;
+  if(onBoard&&!state.travel)break
  }
  if(state.boat){myBoat.yaw+=shortAngle(P.yaw-myBoat.yaw)*(1-Math.exp(-6*dt));if(hypot(P.x-20,P.z-31)>10)stamp('paddle')}
  state.swim=P.y<-.12&&!game.inside()&&!state.boat&&state.travel!=='foil'&&grounded;
@@ -111,5 +171,6 @@ function seek(dt){
  if(!game.inside())viewY=max(-1.19,viewY);
  if(state.travel)viewY=min(viewY,P.y+.38);
  tilt+=(clamp(state.speed/6.,0,1)-tilt)*(1-Math.exp(-dt*13));
- state.bank+=((-input.side*.115)-state.bank)*(1-Math.exp(-dt*9))
+ const lean=onBoard&&state.travel?clamp(-input.side*.155-SurfDrive10.ctrl.bend*.118,-.306,.306)*clamp(state.speed/15,0,1):-input.side*.115;
+ state.bank+=(lean-state.bank)*(1-Math.exp(-dt*8.343))
 }

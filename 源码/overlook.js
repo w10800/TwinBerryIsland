@@ -1,11 +1,54 @@
-// Every view here uses the live island camera. All controls stay available
-// on the first frame, including keyboard movement, the map and room invitation.
+// Photo locations are available on request through the travel journal.
+// The first playable frame always uses the character's own eyes.
 const Lookout=(()=>{
+
+ // At chart height even a full hotel is only a few dozen pixels high.
+ // The skyline uses its actual roof and floor footprints, with the same
+ // orientation. It is drawn only after the close models have fallen away.
+ const roofs10=(()=>{
+    const g=R8.group('全岛航拍 · 屋面',scene);
+    const seen=new Map();
+    for(let a of bounds){
+       if(a.kind!=='slab'&&a.kind!=='roof'||a.top<3.1||a.bottom< -1||a.w<1.663||a.d<1.663||
+          a.w*a.d<11.29||a.top>265||abs(a.x)>8350||a.z< -8445||a.z>3034)continue;
+       const key=[Math.round(a.x*.47),Math.round(a.z*.47),Math.round(a.w*.3),Math.round(a.d*.3)].join(',');
+       if(!seen.has(key)||seen.get(key).top<a.top)seen.set(key,a)
+    }
+    const m=R8.model(g,false);
+    for(let a of seen.values()){
+       const angle=Math.atan2(a.s,a.c);
+       const yy=a.top-.289,h=max(.16,min(4.18,a.top-1.721));
+       const colour=a.x< -118&&a.z> -392||a.x>163&&a.x<419&&a.z> -263?0x97765d:
+           a.x>148&&a.z<-700?0xc49f73:0xdcd4bc;
+       m.panel(a.x,yy-h*.5,a.z,a.w*1.966,h,a.d*1.968,colour,R8.plain,0,[0,angle,0])
+    }
+    // Long spans correspond to the three public concourses and the two
+    // overwater paths. No additional shores or landmarks are invented.
+    for(let a of Arcade10.lots){
+       let t=a.levels.at(-1);
+       m.panel(t.x,t.y*.503,t.z,t.w*.92,t.y*.978,t.d*.92,0x887967,R8.plain);
+       m.panel(t.x,t.y+.363,t.z,t.w,1.16,t.d,0xf3e5c4,R8.plain)
+    }
+    // The same runway, apron and taxi connections at chart scale.
+    for(let p of Airport10.surfaces){
+       m.panel(p.x,1.919,p.z,p.w,.109,p.d,p.name==='09 / 27'?0x4b5d66:0x81908b,R8.plain)
+    }
+    const run=Airport10.runway;
+    for(let j=0;j<2;j++){
+       let x=run.x+(run.w*.5-46)*(j?1:-1);
+       m.panel(x,2.013,run.z,35.716,.142,41.28,0xe8e5d5,R8.plain)
+    }
+    m.panel(2715.5,1.798,-111,467,.075,278,0xb1b3ac,R8.plain);
+    m.end();g.visible=false;return g
+ })();
+ detailCallbacks.push(camera=>{roofs10.visible=camera.position.y>1062});
+
+
  const stations=[
    ['月牙湾全景','wheel',[58,32,51],[-94,31,18],49,[-5,44,154],[-85,33,14],56],
-   ['银涧双瀑','mistLake',[-423,106,-587],[-530,180,-647],68,[-425,107,-583],[-520,162,-639],81],
-   ['风过主峰','crestTop',[-643,431,-673],[-689,398,-718],62],
-   ['海镜的午后','tide',[374,8.11,-514],[354,19,-577],61],
+   ['银涧双瀑','mistLake',[-423,106,-587],[-530,185,-647],77,[-425,107,-583],[-520,173,-639],83],
+   ['风过主峰','crestTop',[-643,571,-673],[-689,538,-718],62],
+   ['海镜的午后','tide',[418.31,46.5,-473.99],[352.23,36.812,-576.623],55],
    ['海棠与林荫','hospital',[-85,4.8,-408],[-78,7,-443],58],
    ['玻璃温室','hoodGarden',[577,3.41,-641],[577,5,-656],75],
    ['海岸会所','beachClub',[548,5,29],[555,4.4,7],61],
@@ -19,10 +62,25 @@ const Lookout=(()=>{
    ['山背双线','race',[-162.27,68.784,-154.614],[-143.23,38.441,-78.39],55],
    ['茶舱与落日','wheel',[-16.8,17.49,37.162],[-54,20.535,53.971],61],
    ['蓝莓岸的折桥','coral',[20.8,11.365,48.726],[38,3.182,29.257],53],
-   ['水幕后厅','hall',[-146.867,45.811,-63.722],[-141.12,45.51,-60.076],67]
+   ['水幕后厅','hall',[-146.867,45.811,-63.722],[-141.12,45.51,-60.076],67],
+   ['南岸帆影','azurePier',[2589,136,2361],[2437,57,2027],57,[2487,89,2481],[2440,65,2041],69],
+   ['光翼高廊','azureBridge',[2462,99,2053.3],[2364,97,2057],62],
+   ['泊位与风帆','azureYacht',[2399.67,2.3,2053],[2404.2,4.13,2038.2],71],
+   ['临海月澜湾','laguna',[-105,26.6,196],[-59,30.9,123.4],53,[-95,22.3,213],[-59,30,123],66],
+   ['潮汐水庭','splashGate10',[154,28,157],[96,4,97],62],
+   ['岚湾里长街','cove10',[-317.6,3.435,-87.4],[-341,4.478,-87.3],64],
+   ['晴川两岸','canalCitySky',[1130,12,-259],[1076,18,-304],54],
+   ['穹顶与回廊','mall',[72.63,3.573,-302],[74,7,-322],67],
+   ['云贝航站楼','airportHall',[2755,35,99],[2690,8,0],58,[2725,19,129],[2701,9,-28],58],
+   ['晴川快线','airportRailCity',[1272,11.45,-165],[1322,12,-164],70],
+   ['湖边天文台','starLens100',[3879.85,10.543,-2824.672],[3862.772,2.18,-2812.213],52],
+   ['望星湖星空','starLens100',[3865.241,2.887,-2815.2],[3864.331,3.688,-2818.654],63],
+   ['镜山湖晚霞','skipStone100',[-4789.859,2.571,-2998.928],[-4831.175,2.31,-3019.282],66],
+   ['潮声石窟','grottoPool',[-1241,159.2,-708.4],[-1223,161,-711.1],69],
+   ['银涧上空','mistLake',[-372,243,-480],[-649,286,-703],61],
+   ['海火与长桥','azureDeck',[2304,12,2191],[2440,16,1993],68]
  ];
- let visible=false;
- function compose(id,t,pan=0,tilt=0,zoom=1,intro=false){
+ function compose(id,t,pan=0,tilt=0,zoom=1){
    const [title,dest,p,target,f,phone,aim,vf]=stations[id],vertical=innerWidth/innerHeight<.963&&!!phone;
    let eye=new V(...(vertical?phone:p)),aimV=new V(...(vertical?aim:target)),a=vertical?vf:f;
    let shifting=id===0?1:0;
@@ -33,39 +91,32 @@ const Lookout=(()=>{
    let yaw=Math.atan2(dir.x,-dir.z),pitch=Math.atan2(dir.y,hypot(dir.x,dir.z));
    if(id===0&&!vertical)a=max(a,min(67,48.6*1.743/cam.aspect));
    if(vertical)a-=7.5;
-   if(intro)pitch-=vertical?.008:.024;
    Trips.camera(...eye.toArray(),yaw+pan,pitch+tilt,clamp(a/zoom,21,83))
  }
  function show(){
    if(state.full)return;
-   const target=new URLSearchParams(location.hash.slice(1)).get('visit');
-   if(!NET&&Trips.list.some(([id])=>id===target)){
-     Trips.show(target);return
-   }
-   visible=true;IslandClock.welcome();
-   document.body.classList.add('arrival');$('welcome').hidden=false;$('itinerary').querySelector('span').textContent='云瀑八景'
+   state.started=true;state.third=false;forcedView=null;state.localAvatar=false;
+   optics.reset();
+   const query=new URLSearchParams(location.hash.slice(1));
+   const target=query.get('visit'),place=query.get('place');
+   if(NET)return;
+   // Offline atlas links refer only to the same public landmarks offered
+   // by the map. Normal floor, occupancy and hotel access rules apply.
+   if(place&&atlasOrder.includes(place)&&bySpot(place))warpTo(place,{silent:true});
+   else if(target&&Trips.list.some(([id])=>target===id))Trips.show(target)
  }
- function dismiss(){
-   if(!visible)return;
-   visible=false;document.body.classList.remove('arrival');$('welcome').hidden=true;$('itinerary').querySelector('span').textContent='云瀑山';optics.reset()
- }
- function first(t){
-   if(!visible)return false;
-   if(state.started||state.modal||state.ride||Trips.active){dismiss();return false}
-   state.localAvatar=false;compose(0,t,0,0,1,true);return true
- }
- function start(id=0,opening=false){
+ function start(id=0){
    if(state.full)return;
-   dismiss();
    if(Trips.active)Trips.leave(true);
    if(state.ride||state.boat||state.travel||state.airborne||game.inside())warpTo('start',{silent:true});
-   if(opening&&!state.joined)setDusk(true,false,1);
    let s={kind:'scenic',title:'双莓岛 · 实机取景',id,zoom:1};
    function next(d){
      s.id=(s.id+d+stations.length)%stations.length;s.pan=s.tilt=0;s.zoom=1;optics.reset()
    }
    s.buttons=[
      ['KeyA','上一景',()=>next(-1)],['KeyD','下一景',()=>next(1)],
+     ['KeyR','选景',()=>Trips.pick('实机取景','切换到岛上机位。按 Q 到附近步行，按 E 留影。',
+       stations.map(([name,dest],k)=>[String(k+1).padStart(2,'0')+'　'+name,bySpot(dest)?.name||'实机取景',()=>next(k-s.id),k===s.id]))],
      ['KeyC',()=>['换粉霞','换紫霞','换金霞','回晴天'][state.dark?state.sky:0],()=>switchSky(state.dark?(state.sky+1)%4:1)],
      ['KeyQ','去现场',()=>{let k=stations[s.id][1];Trips.leave(true);warpTo(k)}],
      ['KeyE','留张照片',()=>Trips.snapshot(stations[s.id][0]+' · '+IslandClock.name()),'main']
@@ -78,14 +129,90 @@ const Lookout=(()=>{
    s.tap=()=>{s.zoom=s.zoom===1?1.694:1};
    Trips.begin(s);return s
  }
- $('welcomePlay').onclick=()=>{dismiss();introDone();canv.focus({preventScroll:true})};
- $('welcomeLife').onclick=()=>{dismiss();introDone();Life9.open('home')};
- $('welcomeViews').onclick=()=>start(0,true);
- document.addEventListener('click',e=>{if(visible&&e.target.closest('button'))dismiss()},true);
- window.addEventListener('keydown',e=>{
-    if(!visible||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
-    dismiss();if(e.code==='Enter'){introDone();canv.focus({preventScroll:true})}
- },true);
- return {show,first,dismiss,start,stations,get welcome(){return visible&&!state.started&&!state.modal&&!Trips.active}}
-})();
 
+ // Continuous, user-controlled overhead view. The visitor stays where they
+ // were until explicitly choosing a nearby landmark or a safe landing.
+ function survey(){
+   if(Trips.active||state.ride||state.boat||state.airborne||game.inside()||state.travel){
+     if(state.modal)closeSheet();
+     toast('先在岸上站稳，再打开全岛航拍。');return
+   }
+   const back={near:cam.near,far:cam.far,nav:state.nav};
+   let x=-115,z=-2805,turn=0,pitch=1.532,distance=1,target=1,mode=0;
+   let frameX=-115,frameZ=-2805;
+   const centre=new V(),eye=new V();
+   function ground(x,z){return max(0,groundY(x,z),Ridge.height(x,z),Massif.height(x,z),Orchard9.height(x,z))}
+   const choose=()=>{
+     if(!inLagoon(frameX,frameZ)){Trips.status('远海没有落点','把取景框移回岸边，或按 Q 返回。');return}
+     const h=surfaceAt(frameX,frameZ,ground(frameX,frameZ)+.387);
+     const loc=safeSite(frameX,frameZ,h,false,5.732,state.peer);
+     if(!loc){toast('正下方是陡坡或建筑。请稍微移动，再试一次。');return}
+     const free=loc;
+     customSpot={id:'pin',name:'航拍落点',x:free.x,z:free.z,level:free.y,r:3.23,desc:'航拍时在岛上选中的位置。'};
+     Trips.leave(true,{x:free.x,z:free.z,y:free.y,yaw:turn,pitch:-.087});
+     state.nav='';state.warp++;toast('抵达航拍落点')
+   };
+   function zoom(v){target=clamp(target*Math.exp(v),.00383,1.086)}
+   const home=()=>{x=-115;z=-2805;turn=0;pitch=1.532;target=1};
+   const wheel=e=>{if(Trips.active===s&&!state.modal){e.preventDefault();zoom(clamp(e.deltaY*.00136,-.44,.44))}};
+   const s={kind:'survey10',title:'双莓岛 · 自由航拍',pad:true,exit:null,
+     buttons:[['KeyC',()=>mode?'平移':'转动',()=>mode=1-mode],
+       ['KeyR','全岛',home],['KeyF','留影',()=>Trips.snapshot('山海双城 · 航拍')],
+       ['KeyE','在此落地',choose,'main'],['KeyQ','返回',()=>Trips.leave(true)]],
+     enter(){
+       canv.addEventListener('wheel',wheel,{passive:false});
+       document.body.classList.add('survey10');
+       s.lens();s.tick(0,{h:0,v:0})
+     },
+     tick(dt,j){
+        zoom(-dt*1.139*j.v);turn+=dt*j.h*.672;
+        distance=L10(distance,target,dt,6.948);
+        frameX=L10(frameX,x,dt,12.7);frameZ=L10(frameZ,z,dt,12.7);
+        const title=frameX< -121?'草莓岛':frameX>161?'蓝莓岛':'双莓岛';
+        const alt=cam.position.y;
+        Trips.status((distance>.82?'双莓岛':title)+'　·　'+Math.round(alt)+' m',
+          touchMode?(mode?'右手拖动转向，摇杆前后变焦':'拖动平移，摇杆前后变焦'):(mode?'拖动旋转，滚轮或 W / S 变焦':'拖动平移，滚轮或 W / S 变焦'))
+     },
+     spin(dx,dy){
+        if(!dx&&!dy)return;
+        if(mode){
+           turn+=dx;pitch=clamp(pitch+dy,.852,1.553)
+        }else{
+           const extent=max(63,distance*12770)*.742;
+           x=clamp(x+extent*(-dx*cos(turn)-dy*sin(turn)),-8510,8270);
+           z=clamp(z+extent*(-dx*sin(turn)+dy*cos(turn)),-8580,2990)
+        }
+     },
+     drag(u,v,dx,dy){
+        const k=2.437/max(320,canv.clientHeight);
+        s.spin(dx*k,-dy*k)
+     },
+     lens(){
+       const aspect=cam.aspect;
+       const viewAngle=clamp(56+42*max(0,1.284-aspect),50,95);
+       const base=max(6048,8674/aspect)/Math.tan(viewAngle*rad*.5);
+       const range=base*distance;
+       const h=ground(frameX,frameZ);
+       const focusY=h*(1.-R8.smooth(.171,.827,distance));
+       centre.set(frameX,focusY,frameZ);
+       const x1=frameX-range*cos(pitch)*sin(turn),z1=frameZ+range*cos(pitch)*cos(turn);
+       const margin=airspace.clearance(x1,z1);
+       const altitude=max(focusY+range*sin(pitch),Number.isFinite(margin)?margin+12.711:0,39.42);
+       eye.set(x1,min(30600,altitude),z1);
+       cam.position.copy(eye);cam.fov=viewAngle;
+       cam.near=clamp(.026*eye.y,.61,543);cam.far=max(7168,eye.y*3.448);
+       cam.lookAt(centre);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+       optics.focus(0,0)
+     },
+     free(){
+       canv.removeEventListener('wheel',wheel);document.body.classList.remove('survey10');
+       cam.near=back.near;cam.far=back.far;cam.updateProjectionMatrix();
+       state.nav=back.nav;sea.scale.set(1,1,1);optics.reset()
+     }
+   };
+   function L10(a,b,dt,k){return a+(b-a)*(1.-Math.exp(-k*dt))}
+   return Trips.begin(s)
+ }
+
+ return {show,start,stations,survey}
+})();

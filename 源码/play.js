@@ -1,7 +1,7 @@
 const keys=new Set(),stick={x:0,y:0},touchMode=matchMedia('(pointer:coarse)').matches;
 let downSpot=null,stickId=null,mouseId=null,oldX=0,oldY=0,hintTime=0,highSpeed=false;
 function clearKeys(){keys.clear();stick.x=stick.y=0;stickId=null;mouseId=null;jumpQueue=0;$('knob').style.transform=''}
-function introDone(){Lookout.dismiss();if(!state.started){state.started=true;hintTime=performance.now()+5000}unlock()}
+function introDone(){if(!state.started){state.started=true;hintTime=performance.now()+5000}unlock()}
 function interact(){
  introDone();
  if(dialogueNPC){closeTalk();return}
@@ -24,11 +24,15 @@ function keyDown(e){
  if(!e.repeat&&k==='KeyL'){e.preventDefault();Life9.open();return}
  if(k==='KeyY'&&!e.repeat){e.preventDefault();Trips.show();return}
  if(Trips.active&&Trips.key(e))return;
+ if((state.travel==='wing'||state.travel==='foil')&&['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(k)){
+   e.preventDefault();if(!e.repeat)throttleKey10(k,true);return
+ }
  if(k==='Tab'){e.preventDefault();if(!e.repeat)showPass();return}
  if(!/^(Key[WASDETINGHFRQXCJB]|Arrow|Shift|Space|Slash)/.test(k))return;
  e.preventDefault();if(e.repeat)return;
  introDone();keys.add(k);
  switch(k){
+  case 'KeyX':if(state.travel==='wing'||state.travel==='foil')throttle10().brakeUntil=state.time+.169;break;
   case 'KeyE':interact();break;
   case 'KeyF':toggleWing();break;
   case 'KeyR':toggleTravel();break;
@@ -38,7 +42,10 @@ function keyDown(e){
    else if(state.travel!=='wing'&&!dialogueNPC&&!state.ride){if(state.travel)dismount(false);jumpQueue=.175}
    break;
   case 'KeyN':setDusk(!state.dark,true);break;
-  case 'KeyB':switchSky(state.dark?state.sky%3+1:1);break;
+  case 'KeyB':
+   if(e.shiftKey)switchSky(state.dark?state.sky%3+1:1);
+   else if(!Trips.active&&!state.full)Life9.open('bag');
+   break;
   case 'KeyT':showChat();break;
   case 'KeyI':showRoom();break;
   case 'KeyG':broadcast('在这里！');break;
@@ -109,6 +116,44 @@ function holdControl(button,key){
  button.onclick=e=>{if(e.detail===0&&active===null&&state.travel!=='wing'&&!state.boat)jumpQueue=.175}
 }
 holdControl($('jump'),'Space');holdControl($('descend'),'KeyQ');
+
+const lever10=$('throttle10'),dial10=$('jetGauge10'),value10=$('jetValue10');
+function throttleKey10(code,pressed){
+ if(pressed&&!keys.has(code)){
+   keys.add(code);
+   if(code!=='KeyX')drive10().notch(code==='Equal'||code==='NumpadAdd'||code==='JetPlus'?1:-1)
+ }else if(!pressed)keys.delete(code)
+}
+for(const [id,key] of [['accelerate10','JetPlus'],['decelerate10','JetMinus'],['brake10','JetBrake']]){
+ const b=$(id);let hold=null;
+ b.onpointerdown=e=>{
+   if(hold!==null||state.travel!=='wing'&&state.travel!=='foil'||state.modal)return;
+   e.preventDefault();e.stopPropagation();hold=e.pointerId;
+   b.setPointerCapture(hold);
+   if(key==='JetBrake'){throttle10().brakeUntil=state.time+.169;keys.add(key)}else throttleKey10(key,true);
+ };
+ b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{
+   if(e.pointerId===hold){keys.delete(key);hold=null}
+ };
+ b.onclick=e=>{
+   if(e.detail!==0)return;
+   if(key==='JetBrake'){velX=velZ=flight.liftSpeed=0;state.climbing=state.autoLand=false;throttle10().brakeUntil=state.time+.178}
+   else drive10().notch(key==='JetPlus'?1:-1)
+ }
+}
+function speedControl10(){
+ const ctrl=throttle10(),top=drive10().marks.at(-1);
+ const set=ctrl.boost?top:ctrl.throttle;
+ if(value10.textContent!==String(set)||dial10.dataset.mode!==state.travel){
+    value10.textContent=set;
+    dial10.dataset.mode=state.travel;
+    dial10.style.setProperty('--power',clamp(set/top,0,1));
+ }
+ $('brake10').classList.toggle('chosen',!!ctrl.brake);
+ dial10.classList.toggle('boost',!!ctrl.boost)
+}
+
+
 let priorMotion='';
 function mobilityHUD(){
  const mode=state.travel,wing=mode==='wing',board=mode==='foil'||state.swim;
@@ -120,7 +165,7 @@ function mobilityHUD(){
    b.querySelector('use').setAttribute('href','#'+icon);b.title=label+' · '+key;
    b.setAttribute('aria-label',label)
   };
-  button('wings',state.autoLand?'取消':wing?'降落':'飞行翼','F','wingIcon');
+  button('wings',state.autoLand?'取消':wing?'降落':'喷射背包','F','wingIcon');
   button('vehicle',mode?'收起':board?'冲浪板':'滑板车','R',board?'surfer':'sko');
   button('jump',wing?'上升':'跳跃','空格','upIcon');
   $('mobility').hidden=!!state.ride;
@@ -129,23 +174,86 @@ function mobilityHUD(){
   $('vehicle').hidden=wing||state.boat;
   $('jump').hidden=state.boat;
   $('descend').hidden=!wing;
+  const cruise=wing||mode==='foil';
+  lever10.hidden=!cruise||state.autoLand;
+  lever10.setAttribute('aria-label',wing?'喷射背包调速':'冲浪板调速');
+  $('brake10').setAttribute('aria-label',wing?'刹车悬停':'冲浪板刹车');
+  $('hud').classList.toggle('air10',cruise);
   $('perspective').classList.toggle('on',preferThird());
   $('perspective').setAttribute('aria-pressed',String(preferThird()));
   $('speed').hidden=!(mode||state.boat);
   $('crosshair').hidden=preferThird()||!!state.ride;
  }
+ if(wing||mode==='foil')speedControl10();
  if(mode||state.boat){
-  const flag=wing?(state.autoLand?'降落中':state.climbing?'起飞中':flight.avoiding?'自动避障':'飞行翼'):(state.boat?'皮艇':transportNames[mode]);
+  const flag=wing?(state.autoLand?'降落中':flight.brake?'制动':state.climbing?'起飞':flight.avoiding?'近障':flight.boost?'极速':'飞行'):(state.boat?'皮艇':mode==='foil'?(SurfDrive10.ctrl.brake?'制动':SurfDrive10.ctrl.boost?'冲刺':'冲浪板'):transportNames[mode]);
   const now=flag+'　'+(wing?'高度 '+max(0,Math.round(P.y))+' m　':'')+Math.round(state.speed)+' m/s';
   if($('speed').textContent!==now)$('speed').textContent=now
  }
 }
 $('action').onclick=interact;
+function location10(x,y,z){
+  if(x>2234&&x<2646&&z>1924&&z<2164){
+     if(abs(z-2054)<4.53&&x>2364&&x<2516&&abs(y-Azure10.SH)<2.57)return '蓝礁湾 · 25F 高廊';
+     if(z>2137.9&&abs(abs(x-2440)-141)<27)return '蓝礁湾 · 海风露台';
+     if(x>2391&&x<2489&&z>2017&&z<2138&&y<2.11)return '蓝礁湾 · 游艇港';
+  }
+  if(z< -2110&&z> -4682&&((x>2920&&x<5330)||(x< -4294&&x> -5380))){
+     const site=LakeWalk100.sites[x>0?0:1];
+     if(hypot(x-site.station.x,z-site.station.z)<13.4)return bySpot(site.end).name;
+     if(site.sealed(x,z,3)||LakeLinks100.reserved(x,z,2.8))return site.name+' · 林间步道';
+     const inLake=x>0?z< -2118:z> -3830&&z< -2741;
+     if(inLake&&coast(x,z)>.02)return site.name
+  }
+  if(x>=-1265&&x<=-1103&&z>=-761&&z<=-671){
+     const site=Grotto10.path.byX(x);
+     if(abs(site.z-z)<10.4&&abs(site.y-y)<9.7)return abs(x+1178)<9?'潮声石窟 · 天光潭':'潮声石窟'
+  }
+  const district=Boroughs10.location(x,y,z);if(district)return district;
+  const quarter=CivicQuarter10.location(x,y,z);if(quarter)return quarter;
+  if(x>1824&&x<4890&&z>-502&&z<99)return z< -154?'双莓国际机场 · 飞行区':'双莓国际机场';
+  if(x>848&&x<1356&&z>-418&&z< -39)return '晴川河畔';
+  if(x>850&&x<1138&&z> -566&&z< -435)return '汐光集 · 榕岸夜街';
+  if(x>-101&&x<-38&&z>85&&z<152)return '月澜湾观景酒店';
+  if(x>65&&x<143&&z>46&&z<151)return '月牙湾 · 潮汐水庭';
+  if(x< -219&&x>-417&&z< -36&&z>-152){
+    for(let a of Arcade10.lots){
+      if(abs(x-a.x)>a.w/2+1||abs(z-a.z)>a.d/2+1)continue;
+      for(let v of a.levels)if(abs(y-v.y)<1.082)return a.name+'　'+(v.n+1)+'F'
+    }
+    for(let a of Arcade10.stores){
+      if(abs(x-a.x)>a.w/2+.61||abs(z-a.z)>a.d/2+.53)continue;
+      if(a.id==='bread10')return a.name+'　'+(1+max(0,Arcade10.pastryFloors.findIndex(h=>abs(h-y)<.54)))+'F';
+      return a.name+(y>7?'　2F':'')
+    }
+    return y>6.21&&y<8.869?'岚湾里 · 空中市廊':'岚湾里'
+  }
+  if(x> -230&&x< -214&&z> -57&&z<3)return '拂水桥';
+  if(x>742&&x<938&&z< -792&&z> -931){
+    if(abs(x-842)<14.3&&abs(z+840)<14.8)return '汐花艺廊　'+clamp(1+Math.round((y-1.82)/4.334),1,12)+'F';
+    for(let k of ['lakeGlass10','lakeHide10','lakeSail10','lakeTable10']){
+      const e=entries[k];if(e&&abs(x-e[0])<18&&abs(z-e[1])<15.66)return bySpot(k).name.split('·').at(-1).trim()
+    }
+    return coast(x,z)>0?'星湾湖':'星湾里'
+  }
+  if(x>692&&x<1264&&z< -827&&z> -1317&&coast(x,z)>0)return '星湾湖';
+  if(y>14.4&&x>-72&&x< -20&&z> -103&&z< -56)return '湾心酒店';
+  if(x>32&&x<118&&z< -289&&z> -349&&y>2.26)return '潮汐商场　'+clamp(1+Math.round((y-1.9)/5.5),1,13)+'F';
+  if(x> -345&&x< -200&&z< -244&&z> -366)return '岩木温泉旅馆';
+  if(x>265&&x<447&&z<-510&&z> -661)return '海镜大酒店';
+  return ''
+}
 function discover(){
  let underground=game.inside();state.nearest=null;let score=Infinity;
  if(Trips.active){$('action').hidden=true;$('ride').hidden=true;return}
  if(!state.ride&&!state.boat&&!dialogueNPC&&!state.airborne&&state.travel!=='wing'){
+  const streetAction=Boroughs10.forPlayer();
+  if(streetAction){
+     const d=hypot(streetAction.x-P.x,streetAction.z-P.z,streetAction.y-P.y);
+     if(d<=streetAction.range){score=d-streetAction.weight;state.nearest=streetAction}
+  }
   for(let a of acts){
+   if(abs(a.x-P.x)>a.range||abs(a.z-P.z)>a.range||abs(a.y-P.y)>a.range)continue;
    if(a.when&&!a.when())continue;
    let d=hypot(a.x-P.x,a.z-P.z,a.y-P.y);
    if(d<=a.range&&d-(a.weight||0)<score){score=d-(a.weight||0);state.nearest=a}
@@ -154,7 +262,8 @@ function discover(){
  if(!state.ride&&!state.boat&&!underground&&state.travel!=='wing'&&!state.airborne){
   if(state.nav==='pin'&&customSpot&&rangeOf(customSpot)<2.5){state.nav='';toast('到达自选落点',1.8)}
   for(let p of spots){
-   if(['lounge','suite','zip','paddle'].includes(p.id))continue;
+   if(p.id!==state.nav&&(!village.includes(p.id)||state.seen.has(p.id)))continue;
+   if(p.id==='lounge'||p.id==='suite'||p.id==='zip'||p.id==='paddle')continue;
    if(rangeOf(p)<p.r&&(!p.level||abs(p.level-P.y)<1.16)&&(!['A','D','F'].includes(p.id)||P.y<3.6)){
     if(village.includes(p.id)&&!state.seen.has(p.id))stamp(p.id);
     if(state.nav===p.id){toast('到达'+p.name+' · '+p.desc,4);state.nav=''}
@@ -177,10 +286,17 @@ function updateHUD(tm){
  if(tm-miniTime>95){
   miniTime=tm;plotMap($('mini'),false);
   if((state.boat||state.travel)||(hintTime&&tm>=hintTime)){$('guide').hidden=$('touchguide').hidden=true}
-  const nr=spots.filter(p=>!['suite','lounge'].includes(p.id)&&(!p.level||abs(P.y-p.level)<1.29)).map(p=>[rangeOf(p),p]).sort((a,b)=>a[0]-b[0])[0];
+  let closest=Infinity,nearby=null;
+  for(let p of spots){
+     if(p.id==='suite'||p.id==='lounge'||p.level&&abs(P.y-p.level)>=1.29)continue;
+     const dx=p.x-P.x,dz=p.z-P.z;
+     if(dx*dx+dz*dz>closest*closest)continue;
+     const d=rangeOf(p);if(d<closest){closest=d;nearby=p}
+  }
   const room9=Resort9.roomHere(),home9=Land9.containing(P.x,P.z)?.p;
-  const area=room9?civicSpec.hotels[room9.id].name+' '+room9.code:home9?(home9.blueprint?.name||home9.id+' · '+civicSpec.build[home9.kind].name):Trips.active?Trips.active.title:state.travel==='wing'?'岛屿上空':game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
-   (nr[0]<max(9,nr[1].r)?nr[1].name:abs(P.x)<53&&P.z>-32&&P.z<83?'月牙湾':coast(P.x,P.z)>5?'外潟湖':P.z< -225&&abs(P.x)<169?'中央港':P.x< -300?'草莓岛':P.x>862&&P.z< -418&&P.z> -616?'汐光集':P.x>446&&P.z< -212&&P.z> -812?'榕荫里':P.x<0?'草莓岬':'蓝莓岸');
+  const live=location10(P.x,P.y,P.z);
+  const area=room9?civicSpec.hotels[room9.id].name+' '+room9.code:home9?(home9.blueprint?.name||home9.id+' · '+civicSpec.build[home9.kind].name):Trips.active?Trips.active.title:state.travel==='wing'?'岛屿上空':live?live:game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
+   (nearby&&closest<max(9,nearby.r)?nearby.name:abs(P.x)<53&&P.z>-32&&P.z<83?'月牙湾':coast(P.x,P.z)>5?'外潟湖':P.z< -225&&abs(P.x)<169?'中央港':P.x< -300?'草莓岛':P.x>862&&P.z< -418&&P.z> -616?'汐光集':P.x>446&&P.z< -212&&P.z> -812?'榕荫里':P.x<0?'草莓岬':'蓝莓岸');
   if($('region').textContent!==area)$('region').textContent=area;
   let angle=((Math.round(P.yaw/rad)%360)+360)%360;
   $('compass').textContent=compassNames[Math.round(angle/45)%8]+'　'+angle+'°　'+(state.boat?'划艇':state.swim?'游泳':IslandClock.name())
@@ -217,7 +333,9 @@ function lighting(t,dt){
  lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*.28+deep*3.29;torch.position.set(P.x,P.y+2.5,P.z);
  scene.fog.color.setRGB(.69-night*.19+.19*rose-.023*indigo,.865-night*.50-.032*rose-.148*indigo,.914-night*.595+.179*rose+.189*indigo);
  scene.fog.color.lerp(IslandClock.mist,deep);
- scene.fog.density=inside?.0007:.00146-.00091*clamp((cam.position.y-14)/144,0,1);
+ const altitude=R8.smooth(510,1750,cam.position.y);
+ scene.fog.density=inside?.0007:(.00146-.00091*clamp((cam.position.y-14)/144,0,1))*(1.-altitude)+min(.000132,.209/max(1400,cam.position.y))*altitude;
+ if(altitude>0)sea.scale.setScalar(1.+altitude*max(.7,cam.position.y/1605));else sea.scale.set(1,1,1);
  if(sound.ctx&&sound.enabled){
  let wave=.5+.2*sin(t*.84)+.2*sin(t*1.2),boost=clamp((30-hypot(P.x+143,P.z+34))/27,0,1),co=coast(P.x,P.z);
  sound.filter.frequency.value=inside?180:760+920*wave+boost*1510;
@@ -225,6 +343,7 @@ function lighting(t,dt){
  }
 }
 let lastTime=0,resFactor=1,measured=0,frameBudget=0;
+let slowPeriods10=0,fastPeriods10=0,lastResize10=-5000;
 function resize(){
  let w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=glassLens.ordinary();cam.updateProjectionMatrix();
  let ultra=fxPreference==='ultra',high=fxPreference==='high',low=fxPreference==='light';
@@ -249,20 +368,29 @@ function run(tm){
  actorsUpdate(t,dt);Trips.cast(t,dt);lighting(t,dt);discover();updateHUD(tm);
  if(!state.modal||state.modal==='camera'||state.modal==='sky'||state.modal==='preview'||ren.info.render.frame===0){optics.frame();Trips.afterFrame()}
  if(elapsed>0&&elapsed<.65&&!state.modal){
-  measured++;frameBudget+=elapsed;
-  if(measured>=40){
-   let avg=frameBudget/measured;
-   if(fxPreference==='auto'){
-    if(avg>.040&&resFactor>.65){resFactor=max(.65,resFactor*.84);resize()}
-    else if(avg<.019&&resFactor<1){resFactor=min(1,resFactor+.05);resize()}
-   }
-   measured=0;frameBudget=0
+  measured++;frameBudget+=min(elapsed,.081);
+  if(measured>=45){
+    const mean=frameBudget/measured;
+    slowPeriods10=mean>.0325?slowPeriods10+1:0;
+    fastPeriods10=mean<.018?fastPeriods10+1:0;
+    if(fxPreference==='auto'&&tm-lastResize10>3300){
+      let target=resFactor;
+      if((slowPeriods10>=2||mean>.049)&&resFactor>.65)target=max(.65,resFactor>.9?.854:.724);
+      if((slowPeriods10>=2||mean>.049)&&resFactor<.74)target=.65;
+      if(fastPeriods10>=5&&resFactor<1)target=resFactor<.8?.854:1;
+      if(target!==resFactor){
+         resFactor=target;lastResize10=tm;slowPeriods10=fastPeriods10=0;resize()
+      }
+    }
+    measured=0;frameBudget=0
   }
  }
  }
  requestAnimationFrame(run)
 }
 window.addEventListener('resize',resize);
+$('arrivalState10').textContent='正在准备水面、树影和室内灯光…';
+optics.prime();
 packScene9.finish();
 resize();place(1.523,-23.619,PI-(innerHeight>innerWidth?.367:.18),-.089);
 Promise.all([...mapLoad,Citizen.init()]).then(()=>{

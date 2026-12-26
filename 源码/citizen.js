@@ -447,7 +447,7 @@ const Citizen=(()=>{
  function positionOf(pos){
    const q={};
    need(pos&&typeof pos==='object','请在岛内地面记录位置。','POSITION');
-   for(const [k,min,max] of [['x',-2400,2400],['y',-100,700],['z',-2400,2400],['yaw',-100000,100000],['pitch',-1.58,1.58]]){
+   for(const [k,min,max] of [['x',-9700,9700],['y',-100,1220],['z',-9700,3550],['yaw',-100000,100000],['pitch',-1.58,1.58]]){
     const v=pos[k]===undefined?0:pos[k];
     need(Number.isFinite(v)&&v>=min&&v<=max,'请在岛内地面记录位置。','POSITION');
     q[k]=Number(v.toFixed(4))
@@ -459,9 +459,15 @@ const Citizen=(()=>{
  // Local browser accounts encrypt the individual save, using a fresh IV per
  // write. The public world and unsigned guest slot are separate from this save.
  const base64=v=>{
-    let s='';for(const b of v)s+=String.fromCharCode(b);return btoa(s)
+    let s='';
+    for(let i=0;i<v.length;i+=8192)s+=String.fromCharCode.apply(null,v.subarray(i,i+8192));
+    return btoa(s)
  };
- const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const bytes=s=>{
+   const raw=atob(s),v=new Uint8Array(raw.length);
+   for(let i=0;i<v.length;i++)v[i]=raw.charCodeAt(i);
+   return v
+ };
  const randomBytes=n=>globalThis.crypto.getRandomValues(new Uint8Array(n));
  function storageRead(){
    if(persistent)try{return localStorage.getItem(KEY)}catch(_){persistent=false}
@@ -481,11 +487,15 @@ const Citizen=(()=>{
      }catch(_){resolve(null)}
    })
  }
- async function storageWrite(expected,data){
-   if(JSON.stringify(data)===expected)return;
-   if(!persistent){volatileStore=JSON.stringify(data);return}
+ // Keep the exact committed string, not a guessed storage revision. Other
+ // windows may replace the slot, including while a profile is being decrypted.
+ let repeated=null;
+ async function storageWrite(expected,data,knownChanged=false){
+   if(!knownChanged&&JSON.stringify(data)===expected)return {raw:expected,data};
+   if(!persistent){volatileStore=JSON.stringify(data);return {raw:volatileStore,data}}
    const db=await openGuard(),slot=data._slot||clientId(),serial=(data._serial||0)+1;
-   const next=JSON.stringify({...data,_slot:slot,_serial:serial});
+   const committed={...data,_slot:slot,_serial:serial};
+   const next=JSON.stringify(committed);
    function put(head){
      need(!(head?.slot===slot&&head.serial>=serial)&&storageRead()===expected,
           '其他窗口已经修改存档，请刷新后重试。','STALE');
@@ -494,8 +504,8 @@ const Citizen=(()=>{
        reject('本机存储空间不足或不可写，操作未保存。','DISK')
      }
    }
-   if(!db)return put();
-   return new Promise((resolve,fail)=>{
+   if(!db)put();
+   else await new Promise((resolve,fail)=>{
      const tx=db.transaction('head','readwrite'),table=tx.objectStore('head'),read=table.get(KEY);
      let written=false;
      read.onsuccess=()=>{
@@ -507,7 +517,8 @@ const Citizen=(()=>{
      tx.oncomplete=()=>resolve();
      // localStorage is authoritative if a browser drops the optional guard.
      tx.onabort=()=>written?resolve():fail(tx.error)
-   })
+   });
+   return {raw:next,data:committed}
  }
  async function makeKey(password,record){
    const api=globalThis.crypto?.subtle;
@@ -534,12 +545,24 @@ const Citizen=(()=>{
  }
  async function localOperation(payload){
    const at=Math.floor(now()),before=storageRead();
+   // Only the periodic state poll may reuse frozen design objects. update()
+   // can advance needs, room expiry and shop sales, never rewrite a drawing.
+   // All account changes, saves and trades re-parse the authoritative string.
+   const poll=payload.op==='state'&&repeated&&repeated.raw===before;
    let store;
    try{
-     store=before===null?{v:1,next:2,guest:fresh(1,at),profiles:[],world:{plots:[],rooms:[],revision:1}}:JSON.parse(before)
+     if(poll){
+       const v=repeated.data;
+       store={...v,guest:{...v.guest},profiles:v.profiles.map(a=>({...a})),
+         world:{...v.world,plots:v.world.plots.map(a=>({...a})),rooms:v.world.rooms.slice()}}
+     }else{
+       store=before===null?{v:1,next:2,guest:fresh(1,at),profiles:[],world:{plots:[],rooms:[],revision:1}}:JSON.parse(before)
+     }
    }catch(_){reject('存档无法读取，请检查浏览器储存设置。','DISK')}
    need(store?.v===1&&store.guest&&Array.isArray(store.profiles)&&store.world,'存档格式有误。','DISK');
-   const {op}=payload,world=store.world,prior=JSON.stringify(world);
+   const {op}=payload,world=store.world;
+   const stamp=()=>JSON.stringify(world,poll?(k,v)=>k==='blueprint'?undefined:v:null);
+   const prior=stamp();
    let key=op==='logout'?null:localKey,result={},record=null,p;
    if(op==='register'||op==='login'){
      need(persistent,'浏览器没有允许保存账户，请启动本机房间。','DISK');
@@ -608,9 +631,11 @@ const Citizen=(()=>{
       p.position=positionOf(payload.position);p.revision++;result.message='已经记下你的位置。'
     }
    }else if(op==='logout')result.message='已退出，现在以游客身份参观。';
-   if(record&&(op==='register'||JSON.stringify(p)!==previous))await protect(record,key.secret,p);
-   if(JSON.stringify(world)!==prior)world.revision++;
-   await storageWrite(before,store);
+   const changedProfile=op==='register'||JSON.stringify(p)!==previous;
+   if(record&&changedProfile)await protect(record,key.secret,p);
+   const changedWorld=stamp()!==prior;
+   if(changedWorld)world.revision++;
+   if(!poll||changedProfile||changedWorld)repeated=await storageWrite(before,store,!!poll);
    localKey=key;
    return {ok:true,message:'',...result,revision:world.revision,profile:expose(p),plots:world.plots,rooms:world.rooms.map(expose)}
  }

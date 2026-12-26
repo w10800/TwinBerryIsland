@@ -51,7 +51,9 @@ function landscapeGroup(label){
   let b=batches.get(key);
   if(!b)batches.set(key,b={g,m,casts,entries:[]});
   const p=anchor||new V().setFromMatrixPosition(worldMatrix);
-  b.entries.push({worldMatrix,tint:color(tint),x:p.x,y:p.y,z:p.z,start,end})
+  if(!g.boundingSphere)g.computeBoundingSphere();
+  const radius=(g.boundingSphere.radius+g.boundingSphere.center.length())*worldMatrix.getMaxScaleOnAxis()+2.478;
+  b.entries.push({worldMatrix,tint:color(tint),x:p.x,y:p.y,z:p.z,start,end,radius})
  }
  function flushBatches(){
   if(!batches.size)return;
@@ -64,10 +66,10 @@ function landscapeGroup(label){
    o.setColorAt(0,entries[0].tint);o.instanceColor.setUsage(T.DynamicDrawUsage);
    o.count=0;o.visible=false;scene.add(o);patches.push([o,entries]);
   }
-  let prev=new V(1e6,1e6,0),prevQ=-1;
+  let prev=new V(1e6,1e6,0),prevQ=-1;const sight=packScene9.horizon();
   detailCallbacks.push((camera,q,always)=>{
    let eye=camera.position;
-   if(!always&&prevQ===q&&prev.distanceToSquared(eye)<2.5)return;
+   if(!sight.moved(camera,always)&&prevQ===q&&prev.distanceToSquared(eye)<2.5)return;
    prev.copy(eye);prevQ=q;
 
    let f=q===2?1:q===1?.78:.53;
@@ -76,6 +78,7 @@ function landscapeGroup(label){
     for(let entry of list){
      let d2=((eye.x-entry.x)**2+(eye.z-entry.z)**2+(eye.y-entry.y)**2)/(f*f);
      if(d2<entry.start*entry.start||d2>825*825||d2>=entry.end*entry.end)continue;
+     if(sight.outside(entry.x-eye.x,entry.z-eye.z,entry.radius,o.castShadow))continue;
      o.setMatrixAt(n,entry.worldMatrix);o.setColorAt(n++,entry.tint);
     }
     o.count=n;o.visible=n>0;

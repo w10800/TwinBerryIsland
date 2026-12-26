@@ -40,9 +40,10 @@ function actorGeometry(parts){
  }
  bodyMeshes9.set(parts,geo);return geo
 }
-function makeActor(type){
+function makeActor(type,costume=null){
  const root=new T.Group(),asset=casts[type];root.name=type;
- const [shirt,accent,shorts,scale]=({
+ root.userData.onHoliday=!!costume;
+ const [shirt,accent,shorts,scale]=costume||({
     guide:['#e4ac51','#a4462f','#1f665c',.983],
     ranger:['#6e7955','#704026','#65503b',1.038],
     host:['#f5e8c9','#29796e','#36685f',.968],
@@ -125,6 +126,38 @@ function makeActor(type){
   grip.setXYZ(i,-side*.026*bend,.058*pow(t,1.673),.017*(joints[k].z-rest.getZ(i))*t)
  }
  grip.name='grasp';shell.morphAttributes.position.push(grip)
+ }
+ // Bend each finger from its knuckle around the short grip. Keep the
+ // thumb opposed on the rocker, and leave palms, wrists and other poses
+ // unchanged. All dimensions are in the body's local metric rest frame.
+ const pilot=red||blue;
+ if(pilot&&shell.morphAttributes.position.length===4){
+    const rest=shell.attributes.position,weights=shell.attributes.skinIndex;
+    const arc=new T.BufferAttribute(new Float32Array(rest.count*3),3);
+    const ratio=red?.901:1;
+    for(let i=0;i<rest.count;i++){
+       const joint=weights.getX(i);
+       if(joint!==6&&joint!==12)continue;
+       const sign=joint===6?1:-1,o=joints[joint];
+       const h=(o.y-rest.getY(i))/ratio,u=(rest.getX(i)-o.x)*sign/ratio,v=(rest.getZ(i)-o.z)/ratio;
+       const cross=v-.013;
+       if(v>.046&&h>.046&&u<-.022){
+          const opp=clamp((h-.046)*18,0,1)*clamp((v-.046)*74,0,1);
+          arc.setXYZ(i,-sign*ratio*.009*opp,.005*opp*ratio,-.012*opp*ratio);
+          continue
+       }
+       const start=.094-.17*max(0,-cross-.018);
+       if(h<=start)continue;
+       const t=(h-start)/.0321,base=-.01-.258*(h-start);
+       const lean=(u-base)*.92;
+       const curve=.035+lean;
+       const angle=min(3.36,t);
+       const bent=-.045+curve*cos(angle);
+       const lift=h-(start+curve*sin(angle));
+       const w=clamp(t*1.894,0,1);
+       arc.setXYZ(i,sign*(bent-u)*ratio*w,lift*ratio*w,-v*ratio*.085*w)
+    }
+    arc.name='pilotGrip';shell.morphAttributes.position.push(arc)
  }
  const person=dress(shell,skin,'skin'),expressions=[person],eyes=[];
  const attach=(g,m,bone,pivot,label)=>{
@@ -211,6 +244,7 @@ function makeActor(type){
    w[1]=.211+.063*shift+.154*attention+.166*hand;
    w[2]=speech*.414
   }
+  if(pilot)person.morphTargetInfluences[4]=sail?1:0;
   person.morphTargetInfluences[3]=row?1:hand>.3?0:.19;
   for(let [i,o] of eyes.entries())o.rotation.set((female?.021:.047)+.018*sin(t*2.61)+interest*.115,-headYaw*.43+.039*sin(t*.91+phase)+.014*sin(t*5.4)+.012*(i?1:-1),0);
   for(let i=0;i<2;i++){
@@ -258,14 +292,14 @@ function makeActor(type){
       elbow.rotation.set(leap?-.614:-.215,s*.06,s*.036)
     }
    }
-   person.morphTargetInfluences[3]=sail||kick?1:.156
+   person.morphTargetInfluences[3]=sail?0:kick?1:.156
   }
   garments?.(t,leap?.633:sail?-.22:kick?.288:surf?.531:step*stride,sport?.636:stride,row||sit,swim);
  }
  // Analytic two-link reach. The two grip points use the actual animated
  // paddle matrix, including the oscillation of the hull.
  const A=new V(),B=new V(),C=new V(),D=new V(),axis=new V(0,-1,0),Q=new T.Quaternion();
- function rowWith(paddle,offset=.334,one=-1,dy=0,dz=0,blend=1){
+ function rowWith(paddle,offset=.334,one=-1,dy=0,dz=0,blend=1,jet=null){
    for(let i=0;i<2;i++){
     if(one!==-1&&i!==one)continue;
     const side=i?-1:1,j=4+i*6;
@@ -278,7 +312,9 @@ function makeActor(type){
     const span=clamp(D.length()/scale,abs(a-b)+.001,a+b-.002);
     D.normalize();
     const along=(a*a-b*b+span*span)/(2*span);
-    C.set(side*.71,-.88,-.27).applyQuaternion(root.quaternion);C.addScaledVector(D,-C.dot(D)).normalize().multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
+    if(jet===null)C.set(side*.71,-.88,-.27);
+    else C.set(side*(.42+.67*jet),-1.+jet*.368,-.151+.066*jet);
+    C.applyQuaternion(root.quaternion);C.addScaledVector(D,-C.dot(D)).normalize().multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
     C.addScaledVector(D,along);D.multiplyScalar(span).sub(C);
     shoulder.parent.getWorldQuaternion(Q).invert();C.normalize().applyQuaternion(Q);
     shoulder.quaternion.setFromUnitVectors(axis,C);

@@ -97,17 +97,17 @@ const Zenith=(()=>{
  }
  m.panel(-127.898,82.33,-65.321,.211,.703,.21,night,brushed);
  m.panel(-127.978,82.853,-65.331,1.962,.651,.153,0x4c4e48,ipe,.028);
- plaque(terrace,-127.978,82.876,-65.419,'展翼台　←','GLIDE   /   82 M',1.775,PI);
+ plaque(terrace,-127.978,82.876,-65.419,'起飞台　←','GLIDE   /   82 M',1.775,PI);
  m.end();
  const source={x:-132.46,y:82,z:-68.219,yaw:.839,pitch:-.076};
- Trips.point('peak','云顶观星台',source.x,82,source.z,source.yaw,source.pitch,'夜间望远镜和海风露台。沿铜箭头可到飞行翼起点。',4.2);
+ Trips.point('peak','云顶观星台',source.x,82,source.z,source.yaw,source.pitch,'夜间望远镜和海风露台。沿铜箭头可到喷射背包起点。',4.2);
  R8.action(X,82,Z,4.483,'望远镜 · 寻找三颗星',()=>start(),()=>abs(P.y-82)<.83,.67);
- R8.action(strip.x,82,strip.z,3.881,'从云顶展开飞行翼',launch,()=>abs(P.y-82)<.835,.74);
+ R8.action(strip.x,82,strip.z,3.881,'从云顶启动喷射背包',launch,()=>abs(P.y-82)<.835,.74);
  function launch(){
    if(Trips.active)Trips.leave(true,strip);
    if(state.modal)closeSheet();
    const landing=safeSite(strip.x,strip.z,82,true,2.45,state.peer);
-   if(!landing){toast('等同伴离开展翼台再出发');return}
+   if(!landing){toast('等同伴离开起飞台再出发');return}
    place(landing.x,landing.z,strip.yaw,strip.pitch,landing.y);toggleWing();
    if(state.travel==='wing'){flight.alt=88.647;optics.reset()}
  }
@@ -245,7 +245,7 @@ const Zenith=(()=>{
    function record(){
      if(s.done)return;
      s.done=true;Trips.book.stars++;Trips.finish('peak');Trips.book.skyChart=printSky();Trips.keep('云顶 · 三星图',Trips.book.skyChart);
-     Trips.panel([['KeyR','带回山居',()=>{Trips.leave(true);Trips.play('lodge')}],['KeyQ','展开飞行翼',launch],['KeyE','回露台',()=>Trips.leave(true),'main']])
+     Trips.panel([['KeyR','带回山居',()=>{Trips.leave(true);Trips.play('lodge')}],['KeyQ','启动喷射背包',launch],['KeyE','回露台',()=>Trips.leave(true),'main']])
    }
    function engage(){
      if(!observer()){s.sign++;s.guide=4;return}
@@ -315,7 +315,7 @@ const Zenith=(()=>{
  }
  function choose(){
   const items=[['望远镜 · 观星','进入本地夜空，寻找鲸尾、雨燕、双莓三颗岛上的星，完成一张星图。',()=>start(),true],
-   ['从山巅起飞','从展翼台绕过飞瀑，滑向月牙湾。',launch]];
+   ['从山巅起飞','从起飞台绕过飞瀑，滑向月牙湾。',launch]];
   if(Trips.canJoin()&&Trips.peer().kind==='peak')items.unshift(['帮同伴找星','共享镜头，负责提供方位。',Trips.join,true]);
   Trips.pick('云顶观星台','高度 +82 米。这里的夜空不会改变另一位住客的时间。',items)
  }

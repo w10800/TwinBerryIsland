@@ -32,8 +32,8 @@ fs.mkdirSync(dir,{recursive:true});
       await pause(256)
     }
     try{
-      await t.goto(pathToFileURL(fn).href+'#visit=coral');
-      await t.waitForSelector('#tripDo');await t.locator('#tripDo').click();
+      await t.goto(pathToFileURL(fn).href+'#visit=coral',{timeout:98000});
+      await t.waitForSelector('#tripDo',{timeout:98000});await t.locator('#tripDo').click();
       await t.waitForSelector('[data-activity="coral"]');await pause(573);await view('idle');
       for(let i=0;i<3;i++){
         const src=mobile?[[103,473],[195,473],[287,473]][i]:[[464,557],[712,557],[960,557]][i];

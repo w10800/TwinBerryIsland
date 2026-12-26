@@ -5,7 +5,7 @@
  const samples={};
  try{
    state.started=true;state.modal='';
-   verify(abs(Province.area-3600000)<.01,'area',Province.area);
+   verify(abs(Province.dry-100000000)<2000,'dry land area',Province.dry);
    verify(abs(Province.dry+Province.water-Province.area)<300,'shore calibration',[Province.dry,Province.water]);
    const t=state.time,delta=1/60;
    const prior=fx.dir.value.clone(),fog=scene.fog.color.clone();

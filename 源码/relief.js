@@ -154,6 +154,9 @@ const Ridge=(()=>{
      let crest=clamp(29-(abs(x+132.11)*.34),7,29);
      up=min(up,crest+24*S(-92,-78,z)+6*(d3-.334)+12*(d1-.345))
    }
+   // Keep the cable sill at its original level. The rock behind it rises
+   // towards the saddle instead of sloping down to a second beach.
+   if(z< -75)up=max(up,Cordillera10.at(x,z)*S(-76,-92,z));
    let v=up+(rough*1.277+5.23*(N(X*.33,Z*.046)-.469))*S(1,13,up);
    v+=S(9,37,v)*(.63*sin(.69*v+4*d1)+.31*sin(v*1.36+d2*3.1)+.134*sin(v*3.3));
    v=L(1.56,clamp(v,1.58,81.87),S(1.67,9.28,coastD)*S(-28.04,-38,z)*S(-85.53,-92.17,x));
@@ -290,8 +293,12 @@ const Ridge=(()=>{
 const Cladding=(()=>{
  const {xStart,zStart,grid,w,h}=Ridge;
  const high=new Float32Array(w*h).fill(-100),low=new Float32Array(w*h).fill(200);
+ // Distinguish the overhead bridge from low ribs in the cutting.
+ // A single bounding span would turn the open tunnel into a solid wall.
+ const shelf=new Float32Array(w*h).fill(-100),vault=new Float32Array(w*h).fill(200);
  const identity=new T.Matrix4(),p=new V();let samples=0;
- function record(g,tr=identity){
+ function record(g,tr=identity,bridge=false){
+  const roof=bridge?shelf:high,base=bridge?vault:low;
   const positions=g.attributes.position,idx=g.index?.array;
   const pt=new Float32Array(positions.count*3);
   for(let j=0;j<positions.count;j++){
@@ -308,7 +315,7 @@ const Cladding=(()=>{
       const u=((k-x)*uz-(j-z)*ux)/det,v=((j-z)*dx-(k-x)*dz)/det;
       if(u<-.001||v<-.001||u+v>1.001)continue;
       const py=y+u*(pt[b+1]-y)+v*(pt[c+1]-y),key=k+j*w;
-      high[key]=max(high[key],py);low[key]=min(low[key],py);samples++
+      roof[key]=max(roof[key],py);base[key]=min(base[key],py);samples++
     }
   }
  }
@@ -317,15 +324,17 @@ const Cladding=(()=>{
    return Math.round((x-xStart)/grid)+Math.round((z-zStart)/grid)*w
  }
  function top(x,z,ref=110){
-   let i=key(x,z);return i>=0&&ref>=low[i]-.04?high[i]:-110
+   let i=key(x,z);return i<0?-110:max(ref>=low[i]-.04?high[i]:-110,ref>=vault[i]-.04?shelf[i]:-110)
  }
  function body(x,z,feet,tall){
    let i=key(x,z);
-   return i>=0&&high[i]>feet+.036&&low[i]<feet+tall-.039
+   return i>=0&&(high[i]>feet+.036&&low[i]<feet+tall-.039||shelf[i]>feet+.036&&vault[i]<feet+tall-.039)
  }
  function headroom(x,z,feet,h){
    const i=key(x,z);
-   return i>=0&&low[i]>=feet+h-.039&&high[i]>feet+.036?low[i]-h:1000
+   if(i<0)return 1000;
+   return min(low[i]>=feet+h-.039&&high[i]>feet+.036?low[i]-h:1000,
+     vault[i]>=feet+h-.039&&shelf[i]>feet+.036?vault[i]-h:1000)
  }
  return {record,top,body,headroom,get samples(){return samples}}
 })();

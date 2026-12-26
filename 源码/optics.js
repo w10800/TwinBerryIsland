@@ -13,7 +13,7 @@ const optics=(()=>{
  let mode=0,force=false,cost=0;
  if(web2)target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
  const softContact=makeContactPass(),air=airLight9();
- const uniforms={...air.uniforms,localOcclusion:{value:softContact.rt.texture},aoStep:{value:new T.Vector2()},picture:{value:target.texture},zBuffer:{value:target.depthTexture},pixel:{value:new T.Vector2(1,1)},darkSky:nightMix,cinema:{value:0},eyeFocus:{value:0},grainLevel:{value:1}};
+ const uniforms={clip100:{value:new T.Vector2(.085,.085/5000)},...air.uniforms,localOcclusion:{value:softContact.rt.texture},aoStep:{value:new T.Vector2()},picture:{value:target.texture},zBuffer:{value:target.depthTexture},pixel:{value:new T.Vector2(1,1)},darkSky:nightMix,cinema:{value:0},eyeFocus:{value:0},grainLevel:{value:1}};
  const postMat=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 posUV;void main(){posUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`
@@ -22,14 +22,14 @@ const optics=(()=>{
    uniform float airStrength;uniform vec2 airStep;
    uniform sampler2D picture,localOcclusion; uniform vec2 aoStep;
    uniform highp sampler2D zBuffer;
-   uniform vec2 pixel;
+   uniform vec2 pixel,clip100;
    uniform float darkSky;
    uniform float cinema;
    uniform float eyeFocus;
    uniform float grainLevel;
    float zDist(vec2 v) {
     float depth=texture2D(zBuffer,v).r;
-    return .085/max(.000017,1.-depth*.999983);
+    return clip100.x/max(clip100.y,1.-depth*(1.-clip100.y));
    }
    float localDarkening(vec2 v,float z){
     if(z>61.)return 1.;
@@ -142,6 +142,9 @@ const optics=(()=>{
   mirror.setSize(max(2,w),max(2,Math.round(w/camera.aspect)));
   reflected.copy(camera);
   reflected.aspect=camera.aspect;reflected.fov=camera.fov+6;
+  // Once the reflected surface has blended into atmospheric haze the
+  // mirror should no longer submit details on the opposite side of the map.
+  reflected.far=min(camera.far,max(573,w*.826+eye.y*2.136));
   reflected.position.y=2*yNow-eye.y;
   aim.copy(forward);aim.y*=-1;aim.add(reflected.position);
   reflected.up.set(0,1,0).applyQuaternion(camera.quaternion);reflected.up.y*=-1;
@@ -171,22 +174,37 @@ const optics=(()=>{
  function reflect(camera,yNow,t,quality,always=false){
   const eye=camera.position;
   const hq=quality===2,ultra=fxPreference==='ultra';
-  if(!quality||game.inside()||eye.y<.077||forward.y>.65){
+  if(!quality||game.inside()||eye.y<.077||eye.y>689||forward.y>.65){
     fx.bounce.value=offshore.bounce.value=0;lastLevel=-1;return
   }
+  const speed=state.speed||0;
+  const shore=coast(eye.x,eye.z);
+  // Do not render a second copy of an inland street on an invisible
+  // sea plane. Near a water's edge, taper to the analytic environment.
+  // Swimming pools keep their own plane and their own reflection.
+  const near=R8.smooth(-27.5-eye.y*.97,-8.-eye.y*.571,shore);
+  const height=1-R8.smooth(98,321,eye.y);
+  const coverage=always&&eye.y<498?1:near*height;
+  if(yNow===0&&coverage<.002){fx.bounce.value=offshore.bounce.value=0;lastLevel=-1;return}
   const still=prevCam.distanceToSquared(eye)<.001&&prevForward.dot(forward)>.99989;
-  const gap=still?(ultra?.053:hq?.096:.21):(ultra?.012:hq?.027:.06);
-  const coastGap=coast(eye.x,eye.z);
-  const oceanVisible=yNow===0||yNow===2.174&&(coastGap> -24||eye.y>4.6);
-  const update=always||lastLevel!==yNow||abs(nightMix.value-prevNight)>.057;
-  if(!update&&t-prevTime<gap)return;
-  const w=always?min(2304,canv.width):min(ultra?1896:hq?1280:672,Math.floor(canv.width*(ultra?.862:hq?.704:.445)));
+  const gap=still?(ultra?.063:hq?.142:.246):ultra?.015:hq?(eye.y>57?.091:speed>31?.065:.042):.082;
+  const coastGap=shore;
+  const oceanVisible=coverage>.001&&(yNow===0||yNow===2.174&&(coastGap> -24||eye.y>4.6));
+  const update=always||force||lastLevel!==yNow||abs(nightMix.value-prevNight)>.057;
+  if(!update){
+     if(oceanVisible&&offshore.bounce.value>0)offshore.bounce.value=coverage;
+     if(t-prevTime<gap)return;
+     // Permit a single frame of slack so a moving sun and sky reflection
+     // do not request both extra scene passes in the same frame.
+     if(ren.shadowMap.needsUpdate&&t-prevTime<gap+.024)return
+  }
+  const w=always?min(2304,canv.width):min(ultra?1784:hq?980:608,max(256,64*Math.round(canv.width*(ultra?.849:hq?.627:.43)/64)));
   if(yNow>0&&eye.y>yNow+.055)mirrorAt(camera,yNow,mirror,fx,w);
   else fx.bounce.value=0;
   if(oceanVisible){
     const secondary=yNow>0;
     if(update||!secondary||!offshore.bounce.value||t-seaTime>(still?.175:hq?.058:.123)){
-     mirrorAt(camera,0,lagoonMirror,offshore,Math.round(w*(secondary&&!always?.68:1)));seaTime=t
+     mirrorAt(camera,0,lagoonMirror,offshore,w);offshore.bounce.value=coverage;seaTime=t
     }
   }else offshore.bounce.value=0;
   lastLevel=yNow;prevHeight=yNow;prevCam.copy(eye);prevForward.copy(forward);prevTime=t;prevNight=nightMix.value
@@ -198,6 +216,19 @@ const optics=(()=>{
    if(Trips.active?.draw){Trips.active.draw(always);return}
    const t=state.time,night=nightMix.value;
    const q=always?2:quality();
+   // A high view used to share a near plane with a person standing
+   // 8.5 cm from a wall. Use more of the depth range for distant roads,
+   // preserving the close limit inside trains, planes and upper rooms.
+   if(Trips.active?.kind!=='survey10'){
+      const eye=cam.position;
+      const high=eye.y>73;
+      const cabin=Trips.active&&(Trips.active.kind!=='airTour10'||Trips.active.view!==0);
+      const gap=high&&!cabin?eye.y-airspace.clearance(eye.x,eye.z):0;
+      const near=gap>156?2.481:gap>81?1.058:gap>26?.38:.085;
+      const limit=eye.y>401?8752:5000;
+      if(cam.near!==near||cam.far!==limit){cam.near=near;cam.far=limit;cam.updateProjectionMatrix()}
+   }
+   uniforms.clip100.value.set(cam.near,cam.near/cam.far);
    const shadowSize=min(ren.capabilities.maxTextureSize,q===0?1536:q===1?2048:4096);
    if(sun.shadow.mapSize.x!==shadowSize){
      sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;force=true
@@ -211,9 +242,10 @@ const optics=(()=>{
    // A smaller frustum greatly improves the visible timber and palm silhouettes.
    // Follow the changing solar altitude through the whole fade. Quantise the
    // shadow refresh, keeping static skies inexpensive on small screens.
-   const bins=fxPreference==='ultra'?93:q===2?48:q===1?22:10;
+   const bins=fxPreference==='ultra'?72:q===2?30:q===1?18:10;
    const phase=IslandClock.shadowKey(bins)+q*100000;
-   if(phase!==bakedPhase||bakedAt.distanceToSquared(cam.position)>12*12||force||always){
+   const shift=cam.position.y>118?60:cam.position.y>51?39:state.travel==='wing'?19:13;
+   if(phase!==bakedPhase||bakedAt.distanceToSquared(cam.position)>shift*shift||force||always){
     const mountainView=cam.position.x< -80&&cam.position.z<15;
     const range=mountainView?(cam.position.y>93?165:81):cam.position.y>42?198:q===0?73:cam.position.y>12?86:58;
     const goal=cam.position.clone();goal.x+=forward.x*10;goal.z+=forward.z*10;goal.y=cam.position.y>120?max(30,cam.position.y-44):max(mountainView?10:0,cam.position.y-4);
@@ -225,8 +257,7 @@ const optics=(()=>{
     bakedAt.copy(cam.position);bakedPhase=phase;ren.shadowMap.needsUpdate=true;
    }
    characterShadows.update(q,always);
-   if(!game.inside()&&coast(P.x,P.z)<-23&&planeY(cam)===0&&cam.position.y<10&&forward.y<-.05){offshore.bounce.value=fx.bounce.value=0;lastLevel=-1}
-   else reflect(cam,planeY(cam),t,q,always||force);
+   reflect(cam,planeY(cam),t,q,always);
    force=false;
    if(!web2||q===0){
      // A quality switch releases surfaces from the old path, including
@@ -247,6 +278,62 @@ const optics=(()=>{
    uniforms.aoStep.value.set(1/softContact.rt.width,1/softContact.rt.height);
    ren.render(postScene,postCam)
  }
- return {frame,quality,focus:(strength,dist)=>{uniforms.cinema.value=strength;uniforms.eyeFocus.value=dist},invalidate:()=>{force=true},reset:()=>{prevTime=-100;force=true}}
+ // A location may first become visible in the middle of a turn. Link
+ // one material per shader variant while the scene assets are decoding.
+ // No second world, extra frame or texture upload is required. On drivers
+ // without parallel compilation the ordinary first-draw path remains.
+ function prime(){
+   if(!web2||liteDevice||!ren.extensions.has('KHR_parallel_shader_compile'))return;
+   const last=ren.getRenderTarget(),variants=new Set(),used=new WeakMap();
+   const representatives=[];
+   scene.traverse(o=>{
+     const g=o.geometry,m=o.material;
+     if(!g||!m||Array.isArray(m)||o.isSkinnedMesh||(!o.isMesh&&!o.isPoints&&!o.isLine))return;
+     const batch=o.isInstancedMesh?(o.instanceColor?3:2):1;
+     const flags=batch+(g.attributes.color?.itemSize===4?4:0)+(g.attributes.tangent?8:0);
+     const mask=1<<flags,known=used.get(m)||0;
+     if(known&mask)return;
+     used.set(m,known|mask);
+     const shader=m.isShaderMaterial?m.id:m.customProgramCacheKey();
+     const id=[m.type,flags,m.side,+m.transparent,+m.vertexColors,+m.flatShading,
+               +!!m.map,+!!m.normalMap,+!!m.alphaMap,+!!m.alphaTest,+!!m.emissiveMap,shader].join('/');
+     if(variants.has(id))return;
+     variants.add(id);representatives.push(o)
+   });
+   // Iterate only the representatives, leaving their real parents and
+   // visibility unchanged. Three obtains the light list from the scene.
+   const set=new T.Group();
+   set.traverse=fn=>representatives.forEach(fn);
+   try{
+      if(quality()>0)ren.setRenderTarget(target);
+      ren.compile(set,cam,scene)
+   }finally{ren.setRenderTarget(last)}
+   // This bundled Three.js build resolves active uniforms on first use.
+   // Do that work in short batches during loading. Each driver can finish
+   // at its own pace. An unfinished or lost context must never block play.
+   const queue=ren.info.programs.slice();
+   const started=performance.now();
+   mapLoad.push(new Promise(resolve=>{
+      let next=0;
+      function advance(){
+         const now=performance.now();
+         if(now-started>5120||ren.getContext().isContextLost()){resolve();return}
+         try{
+            while(next<queue.length&&performance.now()-now<24){
+               const p=queue[next];
+               if(!p?.program||!p.isReady||!p.getAttributes||!p.getUniforms){next++;continue}
+               if(!p.isReady())break;
+               p.getAttributes();p.getUniforms();next++
+            }
+         }catch(error){
+            console.warn('延后准备材质',error);resolve();return
+         }
+         if(next<queue.length)setTimeout(advance,5);
+         else resolve()
+      }
+      setTimeout(advance,0)
+   }))
+ }
+ return {frame,quality,prime,focus:(strength,dist)=>{uniforms.cinema.value=strength;uniforms.eyeFocus.value=dist},invalidate:()=>{force=true},reset:()=>{prevTime=-100;force=true}}
 })();
 

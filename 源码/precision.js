@@ -32,5 +32,37 @@ const packScene9=(()=>{
    // passes have finished editing their geometry.
    partial9.compress=compact
  }
- return {compact,finish}
+
+ // Conservative horizontal cone shared by direct and reflected cameras.
+ // The water reflection can see height reversed, never the opposite shore
+ // behind the camera. Leave a separate margin for nearby shadow casters.
+ function horizon(){
+    const front=new V(),last=new V(0,0,-2);
+    let minDot=-1,dx=0,dz=0,lastRatio=0;
+    function moved(camera,forced){
+      camera.getWorldDirection(front);
+      const ratio=camera.aspect*Math.tan(camera.fov*PI/360);
+      if(!forced&&front.dot(last)>.9937&&abs(lastRatio-ratio)<.016)return false;
+      last.copy(front);lastRatio=ratio;
+      const len=hypot(front.x,front.z);
+      if(len<.375||abs(camera.rotation.z)>.133&&abs(abs(camera.rotation.z)-PI)>.133){
+        minDot=-1;return true
+      }
+      dx=front.x/len;dz=front.z/len;
+      const taper=len-abs(front.y)*Math.tan(camera.fov*PI/360);
+      minDot=taper<.08?-1:cos(Math.atan2(ratio,taper)+.242);
+      return true
+    }
+    function outside(x,z,margin,shadow){
+      if(minDot<0)return false;
+      const d=x*x+z*z,stop=shadow?22+margin:6+margin;
+      if(d<=stop*stop)return false;
+      const reach=x*dx+z*dz+margin;
+      return reach<0||reach*reach<minDot*minDot*d
+    }
+    return {moved,outside}
+ }
+
+
+ return {compact,finish,horizon}
 })();

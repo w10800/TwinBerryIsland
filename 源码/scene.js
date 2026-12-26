@@ -346,11 +346,30 @@ const seaTiles=(()=>{
  }
  let t=new T.DataTexture(b,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t
 })();
+// Both grids share one atlas. Keep the seam at the same world coordinates
+// as the movement query, including the half-texel offset on both layers.
+const landUse10={value:lut};
+const coastalGrid10=`
+vec4 atlasCoast10(vec2 xy){
+  if(xy.x< -9616.||xy.x>9616.||xy.y< -9135.||xy.y>3211.)return vec4(1.,1.,0.,1.);
+  float edge=max(abs(xy.x)-1734.,abs(xy.y+480.)-1254.);
+  vec2 uv0=((xy+vec2(1824.))/1.5+vec2(.5))/vec2(2432.,3376.);
+  vec2 uv1=((xy+vec2(9728.,9280.))*.125+vec2(.5,1792.5))/vec2(2432.,3376.);
+  if(edge<.001)return texture2D(coastmap,uv0);
+  vec4 outer=texture2D(coastmap,uv1);
+  if(edge>47.999)return outer;
+  return mix(texture2D(coastmap,uv0),outer,smoothstep(0.,48.,edge));
+}
+`;
 function finish(mat,body,k){
  const poolMode=k==='pool',wet=k==='lagoon'||poolMode;
  mat.customProgramCacheKey=()=>k;
  mat.onBeforeCompile=sh=>{
   commonSky(sh);
+  if(k==='grass'){
+    sh.uniforms.landUse10=landUse10;
+    sh.uniforms.rock100={value:islandTextures.rock}
+  }
   for(let [key,material] of Object.entries({sandD:'sand',sandN:'sandN',lawnD:'grass',lawnN:'grassN',shoalD:'sandfall',shoalN:'sandfallN'}))sh.uniforms[key]={value:islandTextures[material]};
   const view=k==='lagoon'?offshore:fx;
   Object.assign(sh.uniforms,{moment:waveTime,turbulence:{value:lut},coastmap:{value:beachTex},seaTiles:{value:seaTiles},mirrorLookup:view.reflection,mirrorProjection:view.matrix,mirrorWeight:view.bounce,waterline:view.waterline,wake:fx.disturb});
@@ -372,17 +391,18 @@ function finish(mat,body,k){
   }
   if(k==='lagoon'){
    sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
-   float distanceSea=smoothstep(92.,1160.,distW);
+   float overheadSea=smoothstep(530.,1476.,cameraPosition.y);
+   float distanceSea=smoothstep(92.,1160.,distW)*(1.-overheadSea*.921);
    vec3 mistSea=mix(vec3(.431,.629,.731),vec3(.739,.423,.54)*sunsetWeight.x+vec3(.433,.263,.457)*sunsetWeight.y+vec3(.629,.399,.36)*sunsetWeight.z,sundown);
    mistSea=mix(mistSea,vec3(.064,.122,.205),midnightBlend);
    gl_FragColor.rgb=mix(gl_FragColor.rgb,mistSea,distanceSea*.74);
-   float farHaze=smoothstep(1600.,3500.,distW);
+   float farHaze=smoothstep(2140.,4170.,distW)*(1.-smoothstep(1120.,2580.,cameraPosition.y));
    if(farHaze>.0)gl_FragColor.rgb=mix(gl_FragColor.rgb,skyPaint(-eyeRay,0.),farHaze);
    `);
-   sh.vertexShader='uniform float moment;uniform sampler2D coastmap;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+   sh.vertexShader='uniform float moment;uniform sampler2D coastmap;\n'+coastalGrid10+sh.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     vec3 anchor=(modelMatrix*vec4(position,1.)).xyz;
-    vec2 shoreSample=texture2D(coastmap,(anchor.xz+vec2(1280.625,1585.625))/vec2(2560.,2080.)).rg;
+    vec2 shoreSample=atlasCoast10(anchor.xz).rg;
     float walkOut=shoreSample.x*510.+shoreSample.y*1.9921875-95.5;
     vec2 w=anchor.xz;
     float sw=.028*sin(2.21*w.y+w.x+1.6*moment)+.012*sin(3.41*w.x-.9*w.y-3.1*moment);
@@ -392,9 +412,21 @@ function finish(mat,body,k){
     transformed.z+=sw*(1.-smoothstep(25.,68.,distance(cameraPosition,anchor)));
     `)
   }
-  sh.fragmentShader='uniform sampler2D sandD,sandN,lawnD,lawnN,shoalD,shoalN;\n'+skyCode+(wet?waterCode:'')+'varying vec3 wPos;uniform float moment;uniform sampler2D turbulence;uniform sampler2D coastmap;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+body);
-  if(k==='grass')sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  sh.fragmentShader='uniform sampler2D sandD,sandN,lawnD,lawnN,shoalD,shoalN;\n'+skyCode+(wet?waterCode:'')+'varying vec3 wPos;uniform float moment;uniform sampler2D turbulence;uniform sampler2D coastmap;\n'+coastalGrid10+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+body);
+  if(k==='grass')sh.fragmentShader='uniform sampler2D landUse10,rock100;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
+    #include <fog_fragment>
+    float altitude100=smoothstep(1120.,2580.,cameraPosition.y);
+    float distant100=smoothstep(2140.,4170.,distCam)*(1.-altitude100);
+    vec3 air100=mix(vec3(.747,.847,.910),vec3(.915,.552,.489)*sunsetWeight.x+vec3(.486,.37,.566)*sunsetWeight.y+vec3(.988,.717,.477)*sunsetWeight.z,sundown);
+    air100=mix(air100,vec3(.131,.168,.264),midnightBlend);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,air100,distant100);
+  `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    normal=normalize(normal+mat3(viewMatrix)*vec3(terrainNormal.x,0.,terrainNormal.z)*.98);
+   // At cruise height, subpixel ravines no longer cast a black
+   // checkerboard. Retain the real landform and its broad lighting.
+   float smoothHill100=smoothstep(1480.,6370.,cameraPosition.y);
+   vec3 pole100=mat3(viewMatrix)*vec3(0.,1.,0.);
+   normal=normalize(mix(normal,pole100,.463*smoothHill100));
    `);
   if(wet)sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
    float directWater=clamp(reflectedLight.directDiffuse.r/(diffuseColor.r+.001)*1.5,0.,1.);
@@ -439,13 +471,18 @@ const facetWater=`
  float surfGlow=impulse*max(.0,ripPhase-.38)*.15;
 `;
 const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
- vec2 sd=texture2D(coastmap,(uSea+vec2(1280.625,1585.625))/vec2(2560.,2080.)).rg;
+ vec2 sd=atlasCoast10(uSea).rg;
  float d=sd.x*510.+sd.y*1.9921875-95.5;
  vec3 n=texture2D(turbulence,uSea/161.).rgb;
  vec3 g=texture2D(turbulence,uSea/12.+wn*.014).rgb;
  float rough=(n.r-.5)*1.3+(n.g-.5)*.35;
- float depth=max(.0,d*(1.0+rough*.88)+.3*(g.g-.5));
- depth+=max(0.,max(abs(uSea.x),abs(uSea.y+545.))-1208.);
+ // Broken reef shelf outside the seaward piers. Keep the coast field
+ // intact for surf contact, land measurement and navigation.
+ vec2 lagoon10=(uSea-vec2(2447.,2048.))/vec2(274.,142.);
+ float edge10=length(lagoon10)+rough*.29+(g.r-.5)*.078;
+ float shelf10=mix(18.,242.,smoothstep(.82,1.96,edge10));
+ float depth=max(.0,min(d,shelf10)*(1.0+rough*.88)+.3*(g.g-.5));
+ depth+=max(0.,max(abs(uSea.x)-9072.,abs(uSea.y+2880.)-5912.));
  vec3 c=mix(vec3(.827,.884,.765),vec3(.327,.786,.71),smoothstep(-.5,12.,depth));
  // The sand bed appears shifted at grazing angles by the refracted viewing ray.
  vec3 under=refract(-eyeRay,nrm,.7502);
@@ -512,6 +549,38 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
  glance=mix(glance,min(.91,glance+.145),midnightBlend);
  float flare=pow(max(.0,dot(reflRay,lightRay)),2800.);
  sunlight+=sundown*flare*1.14;
+ // Beyond the wave scale the eye resolves sand bars and channels. Warp
+ // their two axes independently to avoid a repeated square tile at 2 km.
+ float drone10=smoothstep(226.,1163.,cameraPosition.y);
+ if(drone10>.002){
+    float orbit10=smoothstep(1300.,3800.,cameraPosition.y);
+    vec2 whole10=(uSea+vec2(1193.,1241.))*mix(.000293,.0000537,orbit10);
+    vec2 seen10=texture2D(turbulence,whole10+vec2(.38,.19)).rg-.5;
+    vec2 bed10=uSea+seen10*224.;
+    float streaks10=texture2D(turbulence,bed10*.000971+turnV*whole10).r;
+    float bank10=texture2D(turbulence,turnV*(bed10*.00171)+seen10*.34).g;
+    float sandbar10=texture2D(turbulence,turnV*uSea*.00476+seen10*.46).b;
+    float current10=(.498*streaks10+.281*bank10+.221*sandbar10)-.426;
+    float level10=max(0.,d+min(91.,max(.0,d)*.687)*current10*2.236);
+    vec3 ocean10=mix(vec3(.012,.237,.363),vec3(.059,.345,.487),clamp(.386+1.719*streaks10-.632*bank10,0.,1.));
+    ocean10*=.973+.086*seen10.y;
+    vec3 reef10=mix(vec3(.632,.851,.753),vec3(.085,.684,.673),smoothstep(.24,27.,level10));
+    reef10=mix(reef10,vec3(.027,.534,.617),smoothstep(22.,96.,level10));
+    reef10=mix(reef10,ocean10,smoothstep(39.,259.,level10));
+    float arc10=1.-smoothstep(.02,.153,abs(bank10-.513-.091*(sandbar10-.5)));
+    float sand10=smoothstep(.37,.657,sandbar10)*smoothstep(6.,32.,d)*(1.-smoothstep(46.,134.,d));
+    reef10+=vec3(.026,.08,.061)*arc10*sand10;
+    reef10*=.937+.226*current10+.049*mix(wn.x,wn.y,.839);
+    vec2 latitude10=vec2(whole10.x+.52*whole10.y,whole10.y-.47*whole10.x);
+    float wash100=texture2D(turbulence,latitude10*vec2(.98,3.16)+seen10*.077).r;
+    float fringe100=texture2D(turbulence,latitude10*vec2(2.54,7.116)+.116*seen10).g;
+    vec3 offshore100=mix(vec3(.016,.158,.263),vec3(.032,.327,.403),.791*wash100+.209*fringe100);
+    reef10=mix(reef10,offshore100,orbit10*.925*smoothstep(52.,392.,d));
+    c=mix(c,reef10,drone10*mix(.717,.981,smoothstep(37.,216.,d)));
+    glance*=1.-(.459+.397*orbit10)*drone10;
+    sunlight*=1.-.763*drone10;
+ }
+
  diffuseColor.rgb=pow(clamp(c,.005,1.),vec3(2.2));
 `,'lagoon');
 // Close mesh follows the eye on a half-metre grid, with a single continuous skirt.
@@ -541,7 +610,7 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  moss=mix(moss,texture2D(turbulence,turnV*displaced*.00764).gbr,.45);
  vec3 region=texture2D(turbulence,turnV*uv*.00149).rgb;
  vec3 granule=texture2D(turbulence,uv/3.6).rgb;
- float grass=smoothstep(.37,.56,vColor.g+(.54-moss.r)*.50+.37*(granule.g-.5)+.15*(granule.b-.50));
+ float grass=smoothstep(.37,.56,max(vColor.g,smoothstep(2.,3.42,wPos.y))+(.54-moss.r)*.50+.37*(granule.g-.5)+.15*(granule.b-.50));
  vec2 duneCoord=(uv+.11*(moss.rg-.5))/2.55;
  vec2 duneDetail=turnV*uv*.284;
  vec3 grains=texture2D(sandD,duneCoord).rgb;
@@ -563,8 +632,37 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  turf=mix(turf,vec3(.109,.149,.052)*(.846+.338*region.z),smoothstep(46.,312.,distCam)*.43);
  turf*=mix(1.,.83+terrainA.y*.21,smoothstep(2.,24.,wPos.y));
  turf=mix(turf,turf*vec3(.741,1.04,.817),smoothstep(3.1,37.,wPos.y));
- float canopyShade9=texture2D(coastmap,(uv+vec2(1280.625,1585.625))/vec2(2560.,2080.)).b;
- turf*=1.-.793*canopyShade9;
+ vec3 guide100=texture2D(landUse10,(uv+vec2(9728.,9280.))/vec2(19456.,12672.)).rgb;
+ vec3 slopen100=normalize(cross(dFdx(wPos),dFdy(wPos)));
+ float slope100=abs(slopen100.y);
+ float layer100=smoothstep(133.,986.,distCam);
+ vec2 humid100=uv*.000519-.000038*wPos.y;
+ vec3 drainage100=texture2D(turbulence,humid100+region.xy*.088).rgb;
+ float reserve100=1.-smoothstep(.025,.683,guide100.g+guide100.r);
+ float woody100=smoothstep(.264,.602,.61*drainage100.r+.219*moss.r+.171*terrainA.r);
+ float diffuse100=.556+.408*region.r+.287*granule.g+.124*drainage100.g;
+ vec3 broadleaf100=mix(vec3(.049,.113,.056),vec3(.116,.191,.062),smoothstep(.3,.68,terrainA.r));
+ broadleaf100*=diffuse100*(.775+.295*drainage100.r);
+ float meadow100=smoothstep(.38,.64,drainage100.g);
+ vec3 heath100=mix(vec3(.162,.217,.078),vec3(.258,.267,.107),meadow100)*diffuse100;
+ vec3 forest100=mix(heath100,broadleaf100,woody100);
+ forest100=mix(forest100,forest100*vec3(.74,.876,.96),smoothstep(50.,248.,wPos.y));
+ turf=mix(turf,forest100,layer100*.924*reserve100);
+ vec2 uvSlope100=abs(slopen100.x)>abs(slopen100.z)?wPos.zy:wPos.xy;
+ float steep100=1.-smoothstep(.51,.907,slope100+.183*(moss.r-.454));
+ steep100*=1.-.48*smoothstep(1505.,6150.,cameraPosition.y);
+ if(steep100>.004){
+    vec3 cut100=texture2D(rock100,(uvSlope100+terrainA.rb*1.717)*.074).rgb;
+    float stripe100=texture2D(turbulence,uvSlope100*vec2(.034,.117)+.397*terrainA.rg).g;
+    vec3 basalt100=vec3(.115,.115,.085)+cut100*vec3(.739,.661,.634);
+    turf=mix(turf,basalt100*(.529+.787*stripe100),steep100*.886);
+ }
+ // Pads and farm terraces follow the same anchored bounds as the district.
+ float beyond100=smoothstep(253.,1590.,distCam);
+ turf=mix(turf,vec3(.242,.284,.181)*(.643+.676*moss.g),beyond100*guide100.g*.732);
+ turf=mix(turf,mix(vec3(.186,.194,.178),vec3(.38,.346,.271),drainage100.b),beyond100*guide100.r*.936);
+ float canopyShade9=atlasCoast10(uv).b;
+ turf*=1.-.793*canopyShade9*(1.-.962*layer100);
  sand*=1.-.661*canopyShade9;
  vec3 bumps=mix(texture2D(sandN,duneCoord).rgb,texture2D(lawnN,duneDetail).rgb,grass)*2.-1.;
  vec3 terrainNormal=normalize(vec3(bumps.x*grainFall*.84,1.,-bumps.y*grainFall*.84));

@@ -48,7 +48,7 @@ function waterTrail(){
    void main(){
     float t=fract(moment*2.78+position.z);
     float dir=sign(position.x-.5),s=abs(2.*position.x-1.);
-    vec3 p=vec3(dir*(.016+(.152+.79*s)*t),.044+4.*t*(1.-t)*(.044+.213*position.y)*volume,-.48-volume*t*(.979+2.39*position.y));
+    vec3 p=vec3(dir*(.016+(.152+.79*s)*t),.044+4.*t*(1.-t)*(.053+.51*position.y)*volume,-.48-volume*t*(.979+2.39*position.y));
     vec4 pt=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*pt;
     gl_PointSize=clamp((.009+.019*s)*screen/max(.25,-pt.z),1.,10.);
     a=.62*volume*sin(t*3.141593);
@@ -63,19 +63,20 @@ function waterTrail(){
  mirrorExcluded.push(water.material,spray.material);
  const history=[];let last=null;
  return (t,enabled,x,z,yaw,speed)=>{
-  const amount=enabled?clamp((speed-.21)/12,0,1):0;
+  const drive=R8.smooth(9,44,speed);
+  const amount=enabled?.631*clamp((speed-.21)/11,0,1)+.369*drive:0;
   if(!enabled||amount<.01||game.inside()){
    water.visible=spray.visible=false;last=null;history.length=0;return
   }
   const sx=sin(yaw),sz=-cos(yaw);
   x-=sx*.47;z-=sz*.47;
-  if(!last||hypot(last.x-x,last.z-z)>7.4||t-last.t>.42||last.t>t){
+  if(!last||hypot(last.x-x,last.z-z)>max(7.4,speed*.31)||t-last.t>.42||last.t>t){
     history.length=0;
     for(let i=0;i<n;i++)history.push({x:x-sx*i*.182,z:z-sz*i*.182})
   }
   let p=history[0],distance=hypot(x-p.x,z-p.z);
   if(distance>=.14){
-   const steps=clamp(Math.round(distance/.184),1,n-1);
+   const steps=clamp(Math.round(distance/(.154+.146*drive)),1,n-1);
    for(let j=1;j<=steps;j++)history.unshift({x:p.x+(x-p.x)*j/steps,z:p.z+(z-p.z)*j/steps});
    history.length=n
   }
@@ -83,7 +84,7 @@ function waterTrail(){
   for(let i=0;i<n;i++){
    let a=i?history[i]:last,b=history[max(0,i-1)],c=history[min(n-1,i+1)];
    const dx=b.z-c.z,dz=c.x-b.x,len=hypot(dx,dz)||1;
-   let spread=(.218+i*.0378)*(.47+.53*amount);
+   let spread=(.21+i*(.031+.021*drive))*(.47+.53*amount);
    for(let k=0;k<2;k++)coords.setXYZ(2*i+k,a.x+(2*k-1)*spread*dx/len,.044,a.z+(2*k-1)*spread*dz/len)
   }
   coords.needsUpdate=true;strength.value=amount;water.visible=spray.visible=true;

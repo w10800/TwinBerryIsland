@@ -1,0 +1,255 @@
+// Mountain cloud forest, secondary growth and the coastal tree line.
+// A reproducible 192 m tile has 256 candidate positions. At ground level
+// the physics solver and the foliage renderer request exactly the same tile.
+const Nature10=(()=>{
+ const {hash,noise,smooth:S}=R8;
+ const root=R8.group('森林、沿海与街道行道树',scene);
+ // One island-scale surface atlas, metre-registered with the travel map.
+ // It keeps roads, forest clearings, airports and harbour streets readable
+ // at cruise altitude when a road would otherwise be a fraction of a pixel.
+ function makeLandAtlas(){
+   const w=2432,h=1584,c=document.createElement('canvas');
+   c.width=w;c.height=h;
+   const ctx=c.getContext('2d');
+   ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+   ctx.setTransform(1/8,0,0,1/8,9728/8,9280/8);
+   ctx.lineJoin=ctx.lineCap='round';
+   const stroke=(pts,width,tint)=>{
+     ctx.beginPath();
+     for(let p of pts)ctx.lineTo(p[0],p[1]);
+     ctx.strokeStyle=tint;ctx.lineWidth=width;ctx.stroke()
+   };
+   const apron=(x,z,w,d,c)=>{ctx.fillStyle=c;ctx.fillRect(x-w/2,z-d/2,w,d)};
+   function garden(x,z,r,g){
+      const t=ctx.createRadialGradient(x,z,r*.236,x,z,r);
+      t.addColorStop(0,'rgba(25,219,123,'+g+')');t.addColorStop(1,'rgba(49,156,73,0)');
+      ctx.fillStyle=t;ctx.fillRect(x-r,z-r,r*2,r*2)
+   }
+   for(let t of town.areas)for(let b of t.buildings){
+      garden(b.x,b.z,89+hash(b.index,17)*82,.386)
+   }
+   for(let [x,z,r] of [[344,-444,186],[615,-496,417],[1001,-276,256],[872,-446,216],[-263,-311,104],[-335,-99,116],[55,-390,276],[-32,-33,127]]){
+       garden(x,z,r,.726)
+   }
+   apron(3350,-390,2982,258,'#0ab430');
+   apron(2700,-90,1180,462,'#24b759');
+   apron(3350,-390,2660,48,'#cf7d64');
+   apron(3350,-263,2600,23,'#8f6e6d');
+   for(let r of [...Arteries10.routes,...CoastLink100.routes]){
+      stroke(r.points,46,'#1e8b33');stroke(r.points,24,'#a58257')
+   }
+   for(let q of town.areas){
+     for(let b of q.buildings){
+       const w=b.c?21:17,d=b.c?17:21;
+       apron(b.x,b.z,w+7,d+6,'#8a9b67')
+     }
+     for(let r of q.streets){
+       const p=r.orientation?[[r.a,r.cross],[r.b,r.cross]]:[[r.cross,r.a],[r.cross,r.b]];
+       stroke(p,r.width,'#ad9261')
+     }
+   }
+   for(let e of Roads9.routes)stroke(e.pts,e.width,'#a28742');
+   for(let e of Canal10.streets)stroke(e.points,e.width||11,'#b48b32');
+   for(let e of Massif.paths){
+      const row=[];
+      for(let d=0;d<e.length;d+=9){const v=e.at(d);row.push([v.x,v.z])}
+      stroke(row,6,'#82722e')
+   }
+   const tex=new T.CanvasTexture(c);tex.flipY=false;tex.name='岛屿 · 林缘与街区表面';
+   tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;
+   tex.generateMipmaps=true;landUse10.value=tex
+ }
+ // Coastal avenue palms use the same bent stem and 4-part collider
+ // as the beach. Store their deduplicated sites for Littoral9 to batch.
+ const avenuePalms=[];
+ const tile=192,cell=12,limit=16;
+ const active=new Map(),streets=new Map(),scratch=[],town=Boroughs10;
+ makeLandAtlas();
+ const tileKey=(u,v)=>u*128+v;
+ const colour=new T.Color(),bark=new T.Color(0xbf9765);
+ const low=Canopy10.proxy;
+ let cityCount=0;
+ const palettes=[0xbdd297,0x9ab89c,0x98b677,0xb3b9a2,0xe8d6ae];
+ const flora=[[],[],[],[]];
+ const horizon=packScene9.horizon();
+ const prior=new V(1e5,1e5,1e5);
+ let lastQ=-1,frame=0;
+ function atlas(x,z){
+    if(x> -1515&&x<1577&&z> -1631&&z<421)return true;
+    if(x>-936&&x< -192&&z>424&&z<1342||x>301&&x<1179&&z>493&&z<1192||x> -281&&x<211&&z> -2822&&z< -2202)return true;
+    if(x>1736&&x<5146&&z> -584&&z<179||x>1550&&x<1821&&z>-211&&z<197)return true;
+    if(x>1564&&abs(z+390)<108||x>1480&&x<1896&&z>=-210&&z<192)return true;
+    return false
+ }
+ // A coarse distance grid supplies height, but route protection uses the
+ // true road edge and the swept radius of the canopy at turns.
+ function protectedAt(x,z){
+    if(atlas(x,z)||coast(x,z)>-5.8)return true;
+    if(Arteries10.distance(x,z)<6.79||CoastLink100.reserved(x,z,6.54))return true;
+    const q=town.districtAt(x,z);
+    if(q&&((x-q.x)/q.w)**2+((z-q.z)/q.d)**2<.79)return true;
+    if(partial9.walk100?.reserved(x,z,3.7))return true;
+    return false
+ }
+ function getCell(i,j,renew=true){
+    const key=tileKey(i,j),known=active.get(key);
+    if(known){if(renew)known.frame=frame;return known}
+    const ax=i*tile,az=j*tile;
+    const parcel={frame,data:null,ax,az,count:0};
+    active.set(key,parcel);
+    if(coast(ax+96,az+96)>148)return parcel;
+    if(ax>=-1515&&ax+192<=1577&&az>=-1631&&az+192<=421)return parcel;
+    const out=new Float32Array(limit*limit*6);
+    for(let u=0;u<limit;u++)for(let v=0;v<limit;v++){
+       const a=i*limit+u,b=j*limit+v,n=(u+v*limit)*6;
+       const x=(a+.139+.722*hash(17*a+413,b-31))*cell;
+       const z=(b+.139+.722*hash(a+671,191*b-222))*cell;
+       const wet=noise(x*.00534+12.62,z*.00473+.63);
+       const wind=noise(x*.0156-13.444,z*.0172);
+       const chance=S(.207,.638,.69*wet+.31*wind);
+       const spec=hash(a+3261,b*187+2);
+       if(spec>.91*chance||protectedAt(x,z))continue;
+       const y=groundY(x,z),grade=abs(groundY(x-3,z)-groundY(x+3,z))+abs(groundY(x,z-3)-groundY(x,z+3));
+       if(y<.82||grade>6.66||grade>3.96&&spec>.18)continue;
+       const seaward=-coast(x,z),m=hash(329+b,-667+a*331);
+       const h=(9.36+8.433*hash(a*3-41,b+89)+wet*5.48)*(1-.46*S(1.46,6.33,grade))*(.76+.24*S(0,36,seaward));
+       const kind=seaward<36&&m<.72?4:floorKind(y,wind,m);
+       out[n]=x;out[n+1]=y;out[n+2]=z;out[n+3]=h;out[n+4]=kind;
+       out[n+5]=hash(a*43+7,b*761+6);
+       parcel.count++
+    }
+    if(parcel.count>0)parcel.data=out;
+    return parcel
+ }
+ function floorKind(y,r,t){
+    if(y>168)return t<.55?2:3;
+    return (Math.floor(t*3.99)+Math.floor(r*5.664))%4
+ }
+ function guard(x,z,y,r,h){
+    if(atlas(x,z)||y>502)return false;
+    const q=getCell(Math.floor(x/tile),Math.floor(z/tile),false);
+    if(!q.data)return false;
+    const i=Math.floor((x-q.ax)/cell),j=Math.floor((z-q.az)/cell);
+    const D=q.data,n=(i+j*16)*6,th=D[n+3];
+    if(!th||y>D[n+1]+th*.817||y+h<D[n+1]-.442)return false;
+    return (x-D[n])**2+(z-D[n+2])**2<(r+th*.0257)**2
+ }
+ function streetTree(x,y,z,h,k){
+    const key=tileKey(Math.floor(x/tile),Math.floor(z/tile));
+    let t=streets.get(key);if(!t){t=[];streets.set(key,t)}
+    if(t.some((v,i)=>i%6===0&&(v-x)**2+(t[i+2]-z)**2<11.19))return;
+    const u=hash(Math.floor(x*413),Math.floor(z*83));
+    if(k===4&&coast(x,z)>-432){
+       avenuePalms.push([x,y,z,h,TAU*u]);
+       t.push(x,y,z,0,k,u);++cityCount;return
+    }
+    t.push(x,y,z,h,k,u);++cityCount;
+    block(x,z,h*.046,h*.046,0,y-.27,y+h*.795,'trunk')
+ }
+ for(const q of town.areas)for(let [x,z,h,a] of q.trees){
+    const k=hash(Math.floor(x*4),Math.floor(z*5));
+    streetTree(x,q.G+.047,z,h,a===2||a&&k<.445?4:(0|k*3.999))
+ }
+ for(let [x,z,h,t] of town.parkTrunks){
+    const q=town.districtAt(x,z);
+    if(q)streetTree(x,q.G,z,h,t)
+ }
+ // Instance buffers are reused across the entire archipelago. Only the
+ // leading, written range is sent to the GPU, including after teleport.
+ const cardPalm=Palms10.distant(),batches=[];
+ function bucket(g,m,name,cap,shade=false){
+    const mesh=new T.InstancedMesh(g,m,cap);
+    mesh.name=name;mesh.setColorAt(0,colour);mesh.count=0;mesh.visible=false;
+    mesh.receiveShadow=true;mesh.castShadow=shade;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+    mesh.frustumCulled=false;root.add(mesh);
+    const record={mesh,raw:mesh.instanceMatrix.array,tint:mesh.instanceColor.array,cap};
+    batches.push(record);return record
+ }
+ for(let i=0;i<4;i++){
+    const o=Canopy10.bodies[i];
+    flora[i]=[
+       bucket(o.near,Canopy10.leaf,'林间 · 叶簇',160,true),
+       bucket(o.wood,Canopy10.bark,'林间 · 树皮',160,true),
+       bucket(o.mid,Canopy10.leaf,'林间 · 树冠',524),
+       bucket(o.timber,Canopy10.bark,'林间 · 侧枝',524),
+       bucket(low,Canopy10.skyline[i],'天际 · 林海',7068)
+    ]
+ }
+ flora[4]=[
+    bucket(pinnate[1],archipelagoPlants.solidLeaf,'近岸 · 椰叶',104,true),null,
+    bucket(palms[1],leaf,'近岸 · 椰林',376),null,
+    bucket(low,cardPalm,'近岸 · 椰影',3974)
+ ];
+ function add(b,x,y,z,c,s,h,a){
+    if(b.mesh.count>=b.cap)return;
+    let n=b.mesh.count++,k=n*16;
+    const r=b.raw,v=b.tint;
+    r[k]=c;r[k+2]=-s;r[k+5]=h;r[k+8]=s;r[k+10]=c;
+    r[k+12]=x;r[k+13]=y;r[k+14]=z;
+    v[n*3]=a.r;v[n*3+1]=a.g;v[n*3+2]=a.b
+ }
+ let submitted=0;
+ function fill(data,eye,prox,medium,far){
+    if(!data)return;
+    for(let i=0;i<data.length;i+=6){
+       const height=data[i+3];if(!height)continue;
+       let x=data[i],y=data[i+1],z=data[i+2],dx=x-eye.x,dz=z-eye.z;
+       const dy=eye.y-y-height*.46,r=dx*dx+dy*dy+dz*dz;
+       if(r>far||horizon.outside(dx,dz,18,r<prox))continue;
+       const k=data[i+4],u=data[i+5],palm=k===4;
+       const band=r<prox?0:r<medium?2:4,plant=flora[k];
+       const size=height*(.819+.291*u);
+       let c=band===4?size:size*cos(u*TAU),s=band===4?0:size*sin(u*TAU);
+       const energy=(.686+.399*u);
+       if(palm&&band===4){
+          colour.set(0x84a868).multiplyScalar(energy);
+          add(plant[band],x,y+height*.469,z,height*1.07,0,height*1.252,colour)
+       }else{
+          colour.set(palettes[k]).multiplyScalar(energy);
+          add(plant[band],x,y-(palm?.05:.012)*height,z,c,s,height,colour);
+          if(!palm&&band!==4)add(plant[band+1],x,y-.012*height,z,c,s,height,bark)
+       }
+       submitted++
+    }
+ }
+ let pending=false;
+ function update(camera,q,always){
+    const eye=camera.position;
+    if(!horizon.moved(camera,always)&&prior.distanceToSquared(eye)<24.1&&!pending&&lastQ===q&&!always)return;
+    prior.copy(eye);lastQ=q;frame++;
+    const hq=q===2,medium=hq?113:q===1?86:67,detail=hq?31:22,far=hq?1188:q===1?989:743;
+    submitted=0;
+    for(const b of batches)b.mesh.count=0;
+    if(eye.y<1190){
+       const x=Math.floor(eye.x/tile),z=Math.floor(eye.z/tile),w=Math.ceil(far/tile);
+       scratch.length=0;
+       for(let i=x-w;i<=x+w;i++)for(let j=z-w;j<=z+w;j++){
+         const dx=(i+.5)*tile-eye.x,dz=(j+.5)*tile-eye.z,r=dx*dx+dz*dz;
+         if(r>(far+138)**2||horizon.outside(dx,dz,159,true))continue;
+         scratch.push({i,j,r})
+       }
+       scratch.sort((a,b)=>a.r-b.r);
+       const t0=performance.now();pending=false;
+       for(let last=0;last<scratch.length;last++){
+          const {i,j,r}=scratch[last],key=tileKey(i,j);
+          fill(streets.get(key),eye,detail*detail,medium*medium,far*far);
+          if(!always&&r>295**2&&!active.has(key)&&performance.now()-t0>1.27){pending=true;continue}
+          const block=getCell(i,j);fill(block.data,eye,detail*detail,medium*medium,far*far)
+       }
+    }else pending=false;
+    if(active.size>792){
+       for(let [k,t] of active)if(t.frame<frame-88)active.delete(k)
+    }
+    for(let b of batches){
+       const o=b.mesh,n=o.count;
+       o.visible=n>0;if(!n)continue;
+       for(let attr of [o.instanceMatrix,o.instanceColor]){
+          attr.clearUpdateRanges?.();attr.addUpdateRange?.(0,n*attr.itemSize);attr.needsUpdate=true
+       }
+    }
+ }
+ detailCallbacks.push(update);
+ return {root,guard,protectedAt,update,avenuePalms,get cached(){return active.size},get drawn(){return submitted},cityCount}
+})();
+partial9.trees100=Nature10;

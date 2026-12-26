@@ -418,6 +418,9 @@ const Roads9=(()=>{
  // coves. Return the stone facing into the bank. The bus stop stays open.
  function seawall(a,b,p,m,f){
     const t=p.d;if(t<31||t>342||t>121&&t<193)return;
+    // Keep the guard on both sides of the new junction.
+    const corner=point(p,-7.833);
+    if(p.z< -516&&coastalLinks100().reserved(corner[0],corner[1],1.51))return;
     const inner=-7.81,outer=-8.024;
     m.face(pos(a,outer,.031),pos(b,outer,.031),pos(b,outer-.147,-1.974),pos(a,outer-.147,-1.974),0x766f60,R8.frameMat);
     m.face(pos(a,outer,.064),pos(a,inner,.064),pos(b,inner,.064),pos(b,outer,.064),0xc1b09a,travertine);

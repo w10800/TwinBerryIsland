@@ -6,7 +6,7 @@ const Trips=(()=>{
  ['hall','水幕厅','双人沙盘','走到落水幕后的立体岛图旁。各选一站，看两条发光的路线，约定下一处会合点。'],
  ['cave','瀑后洞河','提灯探洞','选明洞或暗洞。控制船和提灯，照亮三枚铜标开启取景窗。可中途互换角色。'],
  ['race','重力滑车','双线竞速','从 +44 米中站出发，自己转向、收速、选线。和同伴比快，或挑战同时冲线。'],
- ['peak','云顶观星台','观星与飞行','在穹顶里对准三颗星，带一张星图回家。露台上另有飞行翼起点。'],
+ ['peak','云顶观星台','观星与飞行','在穹顶里对准三颗星，带一张星图回家。露台上另有喷射背包起点。'],
  ['lodge','崖壁山居','六套可住的家','从住户电梯选楼层。进入房间后能休息、做早餐、调灯、拉帘、换照片。'],
  ['wheel','月牙湾摩天轮','双人茶舱','选择茶饮，在座舱里看落日。升到高处拍一张纪念照，或换外景看整座轮。'],
  ['coral','珊瑚观察站','拼礁识鱼','在船屋外的透明观察台拼合礁块，然后从水下观察窗找到相应的鱼。']
@@ -134,7 +134,7 @@ const Trips=(()=>{
    if(!warpTo(id,{silent:true}))return false;
    shortcuts[id](guest);return true
  }
- function nameOf(k){if(k==='lantern')return '海上灯阵';if(k==='bus9')return '环岛班车';if(k==='harborFerry')return '双莓快船';if(k.startsWith('summit'))return ({summitRail:'山地列车',summitGlide:'高空滑翔',summitHike:'环山徒步',summitWatch:'临海悬廊'})[k]||'山间体验';if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
+ function nameOf(k){if(k==='townLiner')return '城际观光接驳';if(k==='airportRail')return '晴川机场快线';if(k==='isletFerry10')return '离岛快艇';if(k==='airTour10')return '双莓航空观光航班';if(k==='lift10')return '观景电梯';if(k==='greenBus')return 'T3 榕岸电车';if(k==='blockPutt10')return '云石三洞推杆园';if(k==='skyCable')return '云瀑连山索道';if(k==='lantern')return '海上灯阵';if(k==='bus9')return '环岛班车';if(k==='harborFerry')return '双莓快船';if(k.startsWith('summit'))return ({summitRail:'山地列车',summitGlide:'高空滑翔',summitHike:'环山徒步',summitWatch:'临海悬廊'})[k]||'山间体验';if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
  const snapshots=new Set();
  function snapshot(label,cb=()=>{}){shot={label,cb}}
  function afterFrame(){
@@ -208,7 +208,7 @@ const Trips=(()=>{
    if(active)leave(true);
    if(state.modal)closeSheet();if(dialogueNPC)closeTalk();
    if(document.pointerLockElement)document.exitPointerLock();
-   if(['bus9','harborFerry','summitRail'].includes(session.kind))session.transferGoal=state.nav;
+   if(['bus9','greenBus','townLiner','airportRail','isletFerry10','harborFerry','summitRail','skyCable'].includes(session.kind))session.transferGoal=state.nav;
    introDone();stopMotion();clearKeys();state.ride=null;state.boat=false;state.swim=false;state.travel='';state.nav='';state.nearest=null;
    game.cancelRace?.();$('toast').classList.remove('up');state.noticeUntil=0;
    session.origin={...P};active=session;

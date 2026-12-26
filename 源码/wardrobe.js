@@ -1,13 +1,17 @@
 // Garment panels, rolled hems, woven hats and leather details share a single
 // draw call per character. Each vertex is bound in the neutral human frame.
+// Shape, joint weights and UVs are fixed for a given uniform. Keep the
+// neutral pattern out of the scene. Each actor still gets its own material,
+// dye, mutable vertex colours and (where animated) skirt positions.
+const garmentPatterns10=new Map();
 function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female,straw,shirt,accent,shorts,phase,type}){
- const geom=new T.BufferGeometry(),pos=[],cols=[],index=[],weights=[],ids=[],uvs=[],kinds=[];
  const linen='#ffefcf',dark='#3f3028',gold='#d7a653',milk='#fff8eb',rope='#c39961',strap=ranger?'#673d28':'#97472f';
  const c1=(hex,m=1)=>new T.Color(hex).multiplyScalar(m);
  const mat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,shininess:23,specular:0x1b1814});
  mat.defines={PORTRAIT_9:1};
  const clothing={value:0};
  if(red||blue)root.userData.islandShirt9=clothing;
+ else root.userData.visitorDye=clothing;
  mat.name='Hand-sewn linen';mat.customProgramCacheKey=()=>'islander-clothes';
  mat.onBeforeCompile=s=>{
 
@@ -68,6 +72,14 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
          float petals=1.-smoothstep(.158,.189,r-.061*cos(a*5.));
          vec3 flower=mix(cotton,vec3(.96,.49,.093),1.-smoothstep(.041,.07,r));
          pigment=mix(vec3(.489,.094,.134),flower,petals*distant9*.944);
+       }else if(dye9>3.5){
+         vec3 ink=dye9<4.5?vec3(.891,.729,.463):
+              dye9<5.5?vec3(.405,.713,.619):dye9<6.5?vec3(.064,.094,.194):
+              dye9<7.5?vec3(.393,.128,.067):vec3(.569,.311,.091);
+         float rib=abs(fract((stitch.x+.33*stitch.z)*48.)-.5);
+         float line=1.-smoothstep(.013,.081,rib);
+         float buttonStrip=1.-smoothstep(.01,.018,abs(stitch.x));
+         pigment=mix(ink,cotton,(.226*line+.118*buttonStrip)*distant9);
        }else{
          vec2 v=abs(fract(uv9*vec2(33.,32.))-.5);
          float check=smoothstep(.427,.493,max(v.x,v.y))*.39+smoothstep(.44,.491,min(v.x,v.y))*.18;
@@ -87,6 +99,10 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
     outgoingLight+=diffuseColor.rgb*(.027+edge*edge*.151);
     #include <opaque_fragment>`)
  };
+ const patternKey=[type,+root.userData.onHoliday,shirt,accent,shorts].join('/');
+ const known=garmentPatterns10.get(patternKey);
+ if(known)return fitGarment10(known,dress,mat,phase);
+ const geom=new T.BufferGeometry(),pos=[],cols=[],index=[],weights=[],ids=[],uvs=[],kinds=[];
  let bone=1,layer=0;
  function vertex(a,u,v,tone,factor=1,bind=bone){
   const off=pos.length/3,t=c1(tone,clamp(factor,.16,1.22));
@@ -155,7 +171,7 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
   return .974+f*.06+.041*cos(a)+.051*t*sin(45*y+1.57*cos(4*a)+4.*a)
  };
  let y0=joints[0].y;
- const topColor=coach?'#27495d':shirt;
+ const topColor=coach&&!root.userData.onHoliday?'#27495d':shirt;
  const tailored=(p)=>[1,0,clamp((p[1]-.934)*8.6,0,1)];
  bone=tailored;
  const sizes=[[.957,.143,.098,0,.002,.72],[.988,.149,.105],[1.021,.166,.13],[1.046,.155,.132],[1.063,.164,.125],[1.111,.15,.118],[1.152,.151,.125],[1.206,.164,.136],[1.244,.173,.149],[1.279,.178,.147],[1.32,.185,.126],[1.362,.187,.108],[1.398,.198,.102],[1.413,.188,.095],[1.424,.165,.088],[1.436,.141,.084],[1.448,.109,.08],[1.459,.072,.076],[1.46,.046,.06],[1.46,0,0]];
@@ -167,7 +183,7 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
   return k*(1.-v*.09)
  });
  // Close-fitting stand, turn-down leaves, reinforced placket and shell buttons.
- const collar=host?accent:coach?topColor:guide?'#edc578':c1(shirt,1.13);
+ const collar=host?accent:coach?topColor:guide&&!root.userData.onHoliday?'#edc578':c1(shirt,1.13);
  bone=1;
  contour([0,1.411,offset*.43],[[.0,.099,.093],[.012,.093,.085],[.044,.077,.076],[.062,.071,.076],[.066,.065,.071],[.067,.058,.068]],collar,46,(p,a)=>{
   p[1]-=.060*pow(max(cos(a),0),4);p[2]+=.012*max(.0,cos(a));return .81+.15*sin(2*a)
@@ -479,10 +495,24 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  }
  for(let [attr,a,k] of [['position',pos,3],['color',cols,3],['uv',uvs,2],['sewing',kinds,1],['skinWeight',weights,4]])geom.setAttribute(attr,new T.Float32BufferAttribute(a,k));
  geom.setAttribute('skinIndex',new T.Uint8BufferAttribute(ids,4));geom.setIndex(index);geom.computeVertexNormals();
+ const pattern={source:geom,start:skirtStart*3,end:skirtCount*3,y0,female};
+ if(garmentPatterns10.size>=12)garmentPatterns10.delete(garmentPatterns10.keys().next().value);
+ garmentPatterns10.set(patternKey,pattern);
+ return fitGarment10(pattern,dress,mat,phase)
+}
+function fitGarment10({source,start,end,y0,female},dress,mat,phase){
+ const geom=new T.BufferGeometry();
+ for(const name in source.attributes){
+   const attr=source.attributes[name];
+   // Guests9 tints individual travellers. A folded skirt also changes local
+   // positions at every pose. Never let either write back to the pattern.
+   geom.setAttribute(name,name==='color'||(female&&name==='position')?attr.clone():attr)
+ }
+ geom.setIndex(source.index);
  dress(geom,mat,'uniform');
  if(!female)return null;
- const dest=geom.getAttribute('position'),start=skirtStart*3,end=skirtCount*3;
- const rest=dest.array.slice(start,end);
+ const dest=geom.getAttribute('position');
+ const rest=source.attributes.position.array.subarray(start,end);
  return (time,bend,motion,chair,swimming)=>{
    for(let i=start,k=0;i<end;i+=3,k+=3){
      let x=rest[k],dy=rest[k+1]-y0,z=rest[k+2],fall=max(.0,-dy);

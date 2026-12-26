@@ -7,7 +7,7 @@
 #islandStrip #clockHUD{background:#0b3438a8;border-color:#d3ece93f;height:33px;font-size:12px}
 #islandStrip #clockHUD:hover{background:#194040}
 #islandStrip time{font-size:14px;font-weight:650}
-body.arrival #islandStrip,#hud.inSession #islandStrip{display:none}
+#hud.inSession #islandStrip{display:none}
 #shade:has(.sunClock),#shade:has(.construction){background:linear-gradient(90deg,#07293204,#13254211 60%,#0f243838);backdrop-filter:none;justify-content:end;padding-right:var(--x)}
 #sheet.sunClock{width:min(94vw,390px);background:#fbf9f1f5;box-shadow:0 9px 44px #10292936}
 #sheet.sunClock header{background:none}
@@ -272,28 +272,6 @@ body:has(#shade:not([hidden]) :is(.sunClock,.construction)) #hud,body:has(#b9) #
  #content #chartButtons button{width:22px;height:22px}
  #sheet.atlas #chartFrame{width:fit-content;margin:auto}
 }
-#hud #welcomeLife{position:absolute;left:calc(var(--margin) + 2 * var(--coverW) + 30px);bottom:var(--introY);height:var(--coverH);width:calc(var(--coverW) + 8px);border-radius:28px;color:#fffbea;background:#144b4ad9;border:1px solid #f5edcb80;backdrop-filter:blur(9px);font-size:15px;font-weight:560;box-shadow:0 4px 18px #03252a36;white-space:nowrap}
-#hud #welcomeLife .ico{width:17px;height:17px}
-#hud #welcomeLife:hover{background:#196359}
-@media(max-width:680px) and (orientation:portrait){
- #hud #welcomeLife{left:var(--margin);bottom:calc(var(--introY) - 49px);height:35px;width:var(--coverW);font-size:13px}
- #hud #welcomeViews{left:calc(var(--margin) + var(--coverW) + 14px);width:var(--coverW);bottom:calc(var(--introY) - 49px);font-size:13px}
- #coverName{max-width:90vw}
-}
-@media(max-height:520px) and (orientation:landscape){
- #hud #welcomeLife{font-size:13px}
- #hud #welcomeLife .ico{display:none}
-}
-@media(max-width:720px) and (orientation:landscape){
- #hud #welcomeLife{width:108px;left:calc(var(--margin) + 2 * var(--coverW) + 27px)}
- #hud #welcomeViews{right:var(--margin);left:auto}
-}
-@media(max-width:606px) and (orientation:landscape){
- body.arrival{--coverW:101px}
- #hud #welcomePlay,body.arrival #hud #itinerary,#hud #welcomeLife,#hud #welcomeViews{font-size:12px}
- #hud #welcomeLife{width:104px}
-}
-
 #content .districts9{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 #sheet.atlas #index9 .targets{height:min(43dvh,442px)}
 #lifeBody .choice9.tours9{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -313,4 +291,239 @@ body:has(#shade:not([hidden]) :is(.sunClock,.construction)) #hud,body:has(#b9) #
 @media (max-width:520px){
  #lifeBody .choice9 [data-category]{flex:1 0 26%}
  #zoomMode [data-zoom]{flex-basis:40%}
+}
+
+ body.pilot10 #hud{background:linear-gradient(#061e2338,transparent 15%,transparent 84%,#0c1d252e)}
+ body.pilot10 #hud :is(#itinerary,#passport,#night,#photo,#guide,#touchguide),
+ body.pilot10 #hud #location small{display:none!important}
+ body.pilot10 #hud .topglass,body.pilot10 #radarLabel{background:rgba(12,34,38,.79);border:1px solid #e7ffc64a;box-shadow:0 2px 10px #00191d2e;backdrop-filter:blur(10px)}
+ body.pilot10 #hud .topglass:hover,body.pilot10 #hud .chosen{background:rgba(21,75,74,.95);border-color:#fff3c575}
+ body.pilot10 #hud .topglass:focus-visible{outline:2px solid #ffe6a2;outline-offset:2px}
+ body.pilot10 #hud #location{top:calc(var(--y) + 4px);text-shadow:0 1px 4px #011,0 0 20px #001c22}
+ body.pilot10 #hud #location b{font:600 16px/1.6 "PingFang SC",sans-serif;letter-spacing:1.5px}
+ body.pilot10 #hud #compass{font-size:11px;letter-spacing:1px}
+ body.pilot10 #hud #location:after{content:'';display:block;margin:6px auto 0;width:116px;height:4px;background:linear-gradient(90deg,transparent,#fff9,transparent) center top/100% 1px no-repeat,linear-gradient(#ffe4ac,#ffe4ac) center/2px 4px no-repeat}
+ body.pilot10 #hud #invite{min-height:45px;gap:8px;padding:5px 10px}
+ body.pilot10 #hud #invite strong{font-size:13px;line-height:17px}
+ body.pilot10 #hud #invite #net{font-size:10px;line-height:15px}
+ body.pilot10 #hud #invite .badge{width:30px;height:30px}
+ body.pilot10 #hud #invite .badge svg{width:25px;height:25px}
+ body.pilot10 #hud #playerbar{border-radius:11px}
+ body.pilot10 #hud #islandStrip{top:calc(var(--y) + 55px);gap:5px}
+ body.pilot10 #hud #islandStrip button{height:30px;padding:3px 8px;font-size:11px;border-radius:9px}
+ body.pilot10 #hud #islandStrip kbd{min-width:15px;font-size:10px;line-height:15px}
+ body.pilot10 #hud #clockHUD span{display:none}
+ body.pilot10 #hud #clockHUD time{font-size:12px}
+ body.pilot10 #hud #help{height:40px;width:40px;border-radius:11px}
+ body.pilot10 #hud #crosshair{width:4px;height:4px;background:#fff9dd;box-shadow:0 0 0 1px #11282b70,0 1px 3px #082023}
+ body.pilot10 #hud #speed{bottom:calc(var(--base) + 9px)}
+ body.pilot10 #hud #buttons .ico,body.pilot10 #hud #help .ico{height:20px;width:20px}
+ body.pilot10 #hud #buttons button{border-radius:12px}
+ body.pilot10 #hud #pilotBag{gap:6px;padding:6px 10px;width:auto;min-width:41px;font-size:13px}
+ body.pilot10 #hud #pilotBag .ico{color:#ffe4a3}
+ body.pilot10 #hud #pilotBag kbd{font-size:11px;min-width:16px;line-height:17px}
+ body.pilot10 #hud #mobility{bottom:calc(var(--base) + 54px);gap:6px}
+ body.pilot10 #hud #mobility button{border-radius:12px;background:#10282dc9;color:#fff;height:71px;width:67px;font:600 12px/1.3 system-ui;gap:3px;padding:5px 2px}
+ body.pilot10 #hud #mobility .chosen{background:#186860de;border-color:#ffe6a6}
+ body.pilot10 #hud #mobility .ico{width:21px;height:21px;color:#f8ddaa}
+ body.pilot10 #hud #mobility kbd{color:#f6f6e8;min-width:16px;line-height:15px}
+ body.pilot10 #hud #action{background:#102b31e8;min-height:41px;padding:8px 17px;border-radius:12px;font-size:14px}
+ body.pilot10 #hud #radar{width:clamp(112px,10vw,155px);border:2px solid #ecf4ddad;bottom:calc(var(--base) + 13px)}
+ body.pilot10 #hud #radarLabel{padding:4px 10px;border-radius:9px;font-size:12px;white-space:nowrap;bottom:-10px}
+ @media (max-width:850px),(pointer:coarse){
+  body.pilot10 #hud #radar{top:calc(var(--y) + 51px);bottom:auto;width:93px}
+  body.pilot10 #hud #radarLabel{font-size:10px;padding:3px 8px}
+  body.pilot10 #hud #islandStrip{top:calc(var(--y) + 163px);left:var(--x)}
+  body.pilot10 #hud #civil span,body.pilot10 #hud #civil kbd,body.pilot10 #hud #pilotBag kbd,body.pilot10 #hud #pilotBag span{display:none}
+  body.pilot10 #hud #civil #funds{display:inline}
+  body.pilot10 #hud #tools{top:var(--y);right:var(--x)}
+  body.pilot10 #hud #buttons{display:flex;position:absolute;right:var(--x);top:calc(var(--y) + 49px);bottom:auto;flex-direction:column;gap:6px;align-items:flex-end}
+  body.pilot10 #hud #buttons button,body.pilot10 #hud #pilotBag{width:40px;height:40px;min-width:40px;padding:5px}
+  body.pilot10 #hud #mobility{bottom:calc(var(--base) + 12px)}
+  body.pilot10 #hud #mobility button{width:52px;height:59px;font-size:11px}
+  body.pilot10 #hud #mobility kbd{display:none}
+  body.pilot10 #hud #actionbar{bottom:calc(var(--base) + 117px);max-width:86%}
+  body.pilot10 #hud #location{top:var(--y)}
+  body.pilot10 #hud #location b{font-size:14px}
+  body.pilot10 #hud #speed{bottom:calc(var(--base) + 79px);font-size:11px}
+ }
+ @media (max-width:490px){
+  body.pilot10 #hud #invite #name,body.pilot10 #hud #invite #net{display:none}
+  body.pilot10 #hud #invite{padding:3px 7px;min-height:37px;gap:1px}
+  body.pilot10 #hud #location{width:51vw}
+  body.pilot10 #hud #location b{letter-spacing:0}
+  body.pilot10 #hud #joinIcon{margin-left:3px}
+  body.pilot10 #hud #action{white-space:normal;text-align:center}
+ }
+ @media(max-height:480px){
+  body.pilot10 #hud #islandStrip{top:var(--y);left:calc(var(--x) + 152px);flex-direction:row;gap:5px}
+  body.pilot10 #hud #radar{width:81px}
+  body.pilot10 #hud #islandStrip #clockHUD{display:none}
+  body.pilot10 #hud #pilotBag{height:40px}
+  body.pilot10 #hud #location{max-width:38vw}
+  body.pilot10 #hud #buttons{display:grid;grid-template-columns:repeat(2,40px)}
+  body.pilot10 #hud #actionbar{bottom:calc(var(--base) + 37px);max-width:43vw}
+ }
+ body.pilot10 #hud.inSession :is(#buttons,#playerbar,#location,#radar,#tools,#islandStrip,#mobility){display:none!important}
+
+#sheet.game10{width:min(574px,96vw)}
+#sheet.game10 .outingRows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#sheet.game10 .outingRows button{padding:11px 13px;height:auto;min-height:67px}
+#sheet.game10 .outingRows button span:first-child{min-width:0}
+#sheet.game10 .outingNote{font-size:13px;margin:4px 0 13px}
+#sheet.game10 .outingRows button[data-command="help"]{grid-column:1/-1}
+@media(max-width:528px){
+ #sheet.game10 .outingRows{grid-template-columns:1fr;gap:4px}
+ #sheet.game10 .outingRows button{min-height:52px;padding:9px 12px}
+}
+@media(max-height:514px){
+ #sheet.game10 .outingRows button{min-height:49px;padding:6px 10px}
+}
+
+#content #overfly10:not([hidden]){position:absolute;z-index:3;top:8px;right:33px;display:flex;align-items:center;gap:5px;background:#fff9ebea;color:#19464a;min-height:31px;font-weight:650;padding:6px 10px;box-shadow:0 1px 5px #27484221}
+#content #overfly10 .ico{width:17px;height:17px}
+body.survey10 #hud.inSession #crosshair{display:block!important;background:transparent!important;border:1px solid #fff9cf;border-radius:50%;width:21px;height:21px;box-shadow:0 0 1px 1px #203b4577}
+body.survey10 #crosshair::after{content:'';position:absolute;top:50%;left:50%;width:4px;height:4px;background:#f8eeda;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 2px #132819}
+@media(max-width:700px),(max-height:530px){#content #overfly10{font-size:11px;right:23px;min-height:24px;padding:2px 7px}#content #overfly10 .ico{width:14px;height:14px}}
+
+/* Room photography is rendered by the game from a clean local profile. */
+#lifeBody .hotel9.photo10{border-radius:17px;min-height:183px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:20px 21px;background:linear-gradient(86deg,#061e24ed 0%,#10272998 39%,#17353613 86%),var(--cover) center/cover;color:white}
+#lifeBody .photo10::after,#lifeBody .photo10::before{display:none}
+#lifeBody .photo10 span{font-size:13px;max-width:56%;line-height:1.65;text-shadow:0 1px 3px #000b}
+#lifeBody .photo10 h3{font-size:29px;letter-spacing:.04em;margin:4px 0 7px;text-shadow:0 1px 7px #00170877}
+#lifeBody .photo10 small{font:600 10px/1.7 Georgia,"PingFang SC",sans-serif;letter-spacing:.14em;color:#fff3c1}
+#lifeBody .wing10{font-weight:640;font-size:15px;color:#305551;margin:23px 0 7px}
+#lifeBody .cardGrid10{gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#lifeBody .stay10{min-width:0;overflow:hidden;border-radius:14px;background:#f7f6ed;border:1px solid #17423f24}
+#lifeBody .cardGrid10 .stay10 button{width:100%;border-radius:0;margin:0;padding:7px 11px;display:flex;align-items:center;justify-content:space-between;flex-direction:row}
+#lifeBody .cardGrid10 .stay10 button:not(:disabled):focus-visible{outline:2px solid #ba662a;outline-offset:-3px}
+#lifeBody .stay10 strong{font:500 21px/1.46 Georgia}
+#lifeBody .stay10 small{font-size:12px;font-weight:660}
+#lifeBody .stay10 .enlarge10{padding:0!important;position:relative;aspect-ratio:5/3;display:block;overflow:hidden;min-height:0;background:#203330}
+.stay10 .enlarge10 img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .3s}
+.stay10 .enlarge10:hover img{transform:scale(1.057)}
+#lifeBody .enlarge10 span{position:absolute;bottom:0;left:0;right:0;padding:13px 9px 6px;text-align:left;color:#fffef4;font-size:12px;line-height:1.36;background:linear-gradient(transparent,#0e211fe3);text-shadow:0 1px 3px #0009}
+#lifeBody .viewRoom10{display:block;width:100%;border-radius:15px;margin:9px 0 14px}
+@media(min-width:681px){#lifeBody .cardGrid10:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:680px){
+ #lifeBody .hotel9.photo10{padding:12px 16px;min-height:166px}
+ #lifeBody .cardGrid10{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #lifeBody .photo10 span{max-width:75%;font-size:12px}
+ #lifeBody .enlarge10 span{font-size:11px}
+}
+
+/* Thumb-reachable throttle with a persistent setting and separate air speed. */
+#hud #throttle10{
+ position:absolute;bottom:calc(var(--base) + 50px);left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:5px;pointer-events:auto;touch-action:none;
+ color:#fcf9eb;background:#0c292ce0;border:1px solid #d9ede147;
+ border-radius:16px;padding:5px;box-shadow:0 4px 19px #051d2430;backdrop-filter:blur(10px)
+}
+#hud.inSession #throttle10{display:none}
+#throttle10 button{height:41px;display:flex;align-items:center;gap:5px;min-width:56px;padding:0 9px;border:1px solid #e2eae533;border-radius:11px;font:600 13px/1 system-ui;color:inherit;justify-content:center;background:#f7f2dd17;touch-action:none;box-shadow:none}
+#throttle10 button b{font:500 22px/1 system-ui;color:#ffe4ac}
+#throttle10 #brake10{background:#72483c;min-width:52px}
+#throttle10 button:is(.chosen,:active),#throttle10 #brake10.chosen{background:#da9a54;color:#173032}
+#throttle10 kbd{border:1px solid #ffffff40;color:#fff2d3;padding:2px 4px;font-size:10px}
+#jetGauge10{display:grid;grid-template-columns:auto auto;column-gap:6px;row-gap:3px;align-items:baseline;padding:1px 6px;color:#def8e7;font:11px/1.2 system-ui;font-variant-numeric:tabular-nums}
+#jetGauge10 small{font-size:11px;font-weight:520}
+#jetGauge10 span{min-width:59px;text-align:right}
+#jetGauge10 b{font-size:18px;color:white}
+#jetGauge10 i{grid-column:1/-1;background:#ffffff2b;height:4px;border-radius:9px;overflow:hidden}
+#jetGauge10 i:before{content:'';display:block;background:#74dccd;transform:scaleX(var(--power,.357));transform-origin:left center;width:100%;height:100%}
+#jetGauge10.boost i:before{background:#ffc25e}
+#hud.air10 #speed{font-variant-numeric:tabular-nums}
+@media(pointer:coarse),(max-width:870px){
+ #hud.air10 #throttle10{left:50%;right:auto;bottom:calc(var(--base) + 20px);gap:3px;transform:translateX(-50%);padding:4px}
+ #throttle10 kbd{display:none}
+ #throttle10 button{min-width:42px;font-size:11px;gap:1px;flex-direction:column;height:43px;padding:0 4px}
+ #throttle10 button b{font-size:17px;line-height:16px}
+ #jetGauge10{padding:0 4px;column-gap:3px}
+ #jetGauge10 b{font-size:15px}
+ #jetGauge10 small{font-size:10px}
+ #jetGauge10 span{min-width:48px}
+ #throttle10 #brake10{min-width:42px}
+ #hud.air10 #speed{bottom:calc(var(--base) + 78px)}
+}
+@media(max-width:670px) and (orientation:portrait){
+ #hud.air10 #throttle10{bottom:calc(var(--base) + 173px);right:var(--x);left:auto;transform:none}
+ #hud.air10 #speed{bottom:auto;top:calc(var(--y) + 57px);max-width:calc(100vw - 169px);left:56%;font-size:10px}
+}
+@media(min-width:671px) and (max-width:850px),(orientation:landscape) and (pointer:coarse){
+ #hud.air10 #throttle10{bottom:calc(var(--base) + 8px)}
+ #hud.air10 #speed{bottom:calc(var(--base) + 65px)}
+}
+@media(max-height:360px) and (orientation:landscape){
+ #hud.air10 #throttle10{bottom:calc(var(--base) + 4px)}
+ #hud.air10 #speed{bottom:calc(var(--base) + 62px)}
+}
+
+
+#hud #speed{pointer-events:none}
+@media(max-width:670px) and (orientation:portrait){
+ body.pilot10 #hud.air10 #speed{bottom:auto;height:max-content;top:calc(var(--y) + 57px);left:54%;font-size:10px;max-width:none;line-height:17px;padding:4px 9px}
+ body.pilot10 #hud.air10 #throttle10{bottom:calc(var(--base) + 163px)}
+}
+@media(orientation:landscape) and (max-height:550px){
+ body.pilot10 #hud.air10 #speed{bottom:auto;height:max-content;top:calc(var(--y) + 49px);left:50%;font-size:11px;line-height:17px;padding:4px 10px}
+}
+
+/* First paint uses an in-game view of the bay. Text stays legible until
+   geometry, texture decoding and the first set of shaders are ready. */
+#loading{
+  z-index:7;
+  align-items:flex-start;
+  justify-content:flex-end;
+  padding:0 7.5vw clamp(43px,10.6vh,139px);
+  overflow:hidden;
+  color:#fff8e5;
+  background-color:#123b40;
+  background-position:59% 50%;
+  background-size:cover;
+  background-image:linear-gradient(to top,#072828e6,#12343400 70%),linear-gradient(105deg,#102d3e82,#0a354000 76%),var(--arrival10,linear-gradient(154deg,#528c89,#113d44))
+}
+#loading .wordmark10{display:flex;flex-direction:column;align-items:flex-start}
+#loading .voyage10{display:flex;gap:12px;align-items:center;font:600 11px/1.6 system-ui;letter-spacing:.285em;margin:0 0 15px 5px}
+#loading .voyage10:before{content:"";height:1px;background:#ebc391;width:43px}
+#loading strong{margin:0 0 .23em 0;font:700 clamp(62px,8.04vw,133px)/1.19 "Songti SC","STSong",serif;letter-spacing:.132em;text-shadow:0 1px 13px #11282e2f}
+#loading .edition10{font:500 clamp(14px,1.27vw,21px)/1.5 "Songti SC",serif;letter-spacing:.21em;margin-left:6px}
+#loading .where10{position:absolute;top:7vh;right:7.5vw;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;letter-spacing:.16em;padding:8px 14px;background:#1137397d;border:1px solid #fff2cf47;border-radius:21px}
+#loading .where10 svg{width:16px;height:16px}
+#tide{width:clamp(198px,22vw,420px);height:2px;margin:clamp(32px,7vh,85px) 0 12px 5px;background:#ffe7af47}
+#tide i{animation-duration:1.83s}
+#loading .process10{font-size:13px;letter-spacing:1.25px;line-height:1.65;margin-left:5px;font-weight:500;color:#fff7ea}
+@media(max-width:564px){
+ #loading{background-position:48% 50%;padding-bottom:max(40px,10vh)}
+ #loading .where10{top:6vh;font-size:12px;padding:7px 11px}
+ #loading .voyage10{font-size:10px}
+ #loading strong{font-size:clamp(50px,15vw,72px)}
+}
+@media(max-height:510px){
+ #loading{padding-bottom:8vh}
+ #loading strong{font-size:clamp(40px,13.62vh,57px)}
+ #loading .voyage10{font-size:10px;margin-bottom:4px}
+ #tide{margin:5.4vh 0 8px 5px}
+ #loading .where10{font-size:11px}
+}
+
+/* Lap guidance shares the location header. It stays out of the camera's
+   centre line, out of the notification strip and above the touch controls. */
+#hud #location.timing10 :is(#region,#compass){display:none}
+#azureTimer{color:#fff8df;font:600 12px/1.6 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+#azureTimer>div{letter-spacing:.7px;text-shadow:0 1px 3px #001b25}
+#hud #location.timing10{width:max-content}
+@media(max-width:670px),(max-height:550px){
+ body.pilot10 #hud #location.timing10{width:max-content;top:calc(var(--y) + 1px)}
+ body.pilot10 #hud #location.timing10:after{display:none}
+ body.pilot10 #hud #location.timing10 b{font-size:13px;line-height:18px}
+ #azureTimer{font-size:11px}
+}
+@media(orientation:landscape) and (max-width:780px) and (max-height:550px){
+ body.pilot10 #hud.air10 #islandStrip{display:none}
+}
+@media(orientation:landscape) and (max-height:398px){
+ body.pilot10 #hud.air10 #navPoint{
+  top:max(35%,calc(var(--y) + 109px))!important;
+  padding:3px 10px;line-height:17px;font-size:11px
+ }
 }

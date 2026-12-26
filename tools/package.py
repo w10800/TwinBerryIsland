@@ -16,6 +16,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = "双莓岛_一起度假.html"
+ATLAS = {"docs/双莓岛总图.png", "docs/中央港与月牙湾.png"}
 BASE = {"开双人房.command", "开双人房.cmd", "房间服务.py", "先读我.txt", "材质来源.txt", "LICENSE"}
 
 
@@ -81,7 +82,7 @@ def package(tag, previews=False):
             info, name = item.split(b"\t", 1)
             mode, kind, oid = info.decode().split()
             name = name.decode()
-            if name not in BASE and not name.startswith("源码/"):
+            if name not in BASE and name not in ATLAS and not name.startswith("源码/"):
                 continue
             rel = PurePosixPath(name)
             if mode not in ("100644", "100755") or kind != "blob" or rel.is_absolute() or ".." in rel.parts:
@@ -93,6 +94,8 @@ def package(tag, previews=False):
             file.chmod(modes[name])
         if not (BASE - {"材质来源.txt", "开双人房.cmd"}).issubset(modes) or "源码/build.py" not in modes:
             raise SystemExit("请选择可构建的游戏标签")
+        if previews and int(tag[1:].split(".")[0]) >= 10 and not ATLAS.issubset(modes):
+            raise SystemExit("完整包缺少实机图鉴所需的地图")
         subprocess.run([sys.executable, "-I", "-B", "源码/build.py"], cwd=stage, check=True)
         modes[GAME] = 0o644
         game = Path(tmp) / (stem + "-game.zip")

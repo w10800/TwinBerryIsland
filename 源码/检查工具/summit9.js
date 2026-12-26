@@ -19,8 +19,8 @@
    Trips.snapshot=k=>pics.push(k);
    Trips.clock=()=>state.time;
    check(Massif.height(-135,-69)===-100,'preserve Cloudfall');
-   check(Massif.height(-670,-710)>399&&Massif.height(-670,-710)<400,'height of main summit');
-   check(Massif.height(-1041,-748)-Massif.height(-1073,-748)>135,'sea-facing drop');
+   check(Massif.height(-670,-710)>539&&Massif.height(-670,-710)<540&&Massif.points.crestTop.y===540,'height of main summit');
+   check(Massif.height(-1361,-748)-Massif.height(-1393,-748)>135,'sea-facing drop');
    for(let x=-327;x<=-178;x+=3)for(let z=-375;z<=-234;z+=3){
       check(Massif.height(x,z)<1.681,'flat hotel reserve',[x,z])
    }
@@ -61,7 +61,8 @@
    }
    for(let route of [0,1,2])for(let reverse of [false,true]){
       const before=wins.length,s=Trails.hike(route,reverse);Trips.press('KeyQ');
-      for(let i=0;i<1380&&!s.done;i++){
+      const steps=Math.ceil((Massif.paths[route].length/10.716+24)/step);
+      for(let i=0;i<steps&&!s.done;i++){
          tick(s,1);
          if(!s.quiz)continue;
          const answer=Trails.stationsOnTrail[reverse?4-s.next:s.next][4],next=s.next;

@@ -78,7 +78,7 @@ const Crags=(()=>{
  // Rock crowns on top of the weatherproof roof slab. Openings stay visible.
  for(let [x,z,b,t,w,d,a,k] of [
   [-156.8,-57.9,49.45,64.35,9.371,6.68,.111,2.1],[-151.72,-60.264,49.999,71.611,6.261,5.756,.203,1.732],
-  [-157.592,-66.377,44.19,62.317,4.938,5.462,.324,1.106],[-162.39,-55.287,49.561,56.224,2.833,4.018,-.023,1.464],
+  [-156.934,-66.013,46.989,62.317,4.241,4.889,.324,1.106],[-162.39,-55.287,49.561,56.224,2.833,4.018,-.023,1.464],
   [-151.836,-52.669,49.27,57.337,3.176,3.142,.244,1.971],[-158.381,-51.743,49.27,54.154,5.152,2.962,.335,1.546],
   [-148.416,-61.191,50.22,72.784,2.79,3.779,.185,.35],[-134.682,-61.893,49.926,70.651,2.322,3.964,.264,1.592],
   [-128.126,-60.947,33.33,74.757,3.186,5.637,.17,-.824],[-145.966,-64.14,61.87,76.526,3.404,3.657,1.01,1.35],
@@ -114,6 +114,10 @@ const Crags=(()=>{
  function ledge(x,y,z,nx,nz,size,spotted){
    const w=size*U(.62,1.369),d=U(.393,.843)*size,h=U(.964,1.869)*size;
    const angle=Math.atan2(nx,nz),r=max(w,d)+size*.247;
+   // Reserve space for the shoulders and helmet at the inner bend.
+   // A rider passes below the natural bridge here on both approaches.
+   if(z< -66&&z> -105&&x> -174&&x< -112&&roadDist(x,z)<3.02+1.56*r&&
+      y<max(48,roadLevel(x,z)+5.47)+h*1.841)return;
    if(intersect(x,y,z,r,h))return;
    const spin=U(-.231,.271),tilt=U(-.06,.17);
    const id=spotted%8<2?'wall0':spotted%4===0?'bank0':null,tr=stone(x,y,z,w,h,d,spin,tilt,angle+U(-.319,.319),id,U(.713,1.136));

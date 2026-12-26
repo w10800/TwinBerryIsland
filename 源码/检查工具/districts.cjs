@@ -1,0 +1,114 @@
+// Run with Node.js and Playwright after build.py. Only the disposable
+// browser page exposes the audit hooks. Every purchase group has a fresh,
+// offline profile and uses the same island code as the self-contained build.
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
+const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
+const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
+const groups={
+ atlas:['landmarks10'],
+ cove:['arcade10','jetflight10','bay10','tide10','water10','palms10','lugeClearance10','diorama10','skyline10'],
+ villas:['villa-walk10','villa-links10','villa-close10','villa-pair10'],
+ hotel:['bay-routes','bay-hotel','bay-suiteAct','bay-heads','bay-cordial','court10','bay-shoreMenu'],
+ mall:['mall-access','mall-walktest'],
+ studios:['mall-stories'],
+ port:['port-paths','port-regress','port-crowd','port-journey'],
+ lake:['lake10'],
+ shore:['lakeside10'],
+ links:['coastlink100','checkFerry10','grotto10','express10'],
+ south:['blueport10','walking100','walkingLinks100'],
+ region:['arteries10','boroughs10','coastlink100'],
+ archipelago:['checkFerry10','express10','grotto10','checkIslets10','rivercity10'],
+ delta:['foil10','checkSteps10','checkNight10','altitude10','silverCreek','forestwalk10','shuttleCheck10'],
+ lifts:['lift10','arcade10','villa-walk10','lake10','court10','mall-walktest','port-journey'],
+ centre:['laguna10','wharf10','avenue10','avenueLinks10','avenueDoors10','splash10']
+};
+const jobs=process.argv.length>2?process.argv.slice(2):Object.keys(groups);
+const folder=fs.mkdtempSync(path.join(os.tmpdir(),'island-tests-'));
+const persist=!!process.env.OUT,report=path.resolve(process.env.OUT||folder);
+const file=path.join(folder,'audit.html');
+const tests=jobs.flatMap(k=>{assert(groups[k],'未找到分区 '+k);return groups[k]});
+const injected=tests.map(test=>JSON.stringify(test)+':()=>'+read(test+'.js')).join(',\n');
+assert.equal(source.split(end).length,2);
+const edition=source.replaceAll('requestAnimationFrame(run);','').replace('network();','')
+ .replace('   update,contact,clear,','   probe:()=>routes.filter(r=>r.v.x===75).map(r=>[r.v.id,r.v.y,r.rank,usable(r)]),update,contact,clear,')
+ .replace(end,()=>`
+   ;sound.enabled=false;
+   ${read('waitRide10.js')}
+   const tasks={${injected}};
+   window.check10=async key=>{
+     if(Trips.active)Trips.leave(true);
+     if(state.modal)closeSheet();
+     state.started=true;state.peer=null;state.ride=null;state.seat=0;state.third=false;
+     Guests9.clear();clearKeys();stopMotion();warpTo('start',{silent:true});
+     IslandClock.send({minutes:850,rate:0},false,true);
+     let result=await tasks[key]();
+     return typeof result==='string'?JSON.parse(result):result
+   };
+   ${end}`);
+function verify(key,out){
+  assert.ok(out,key);
+  const data=out.summary||out;
+  for(const item of ['errors','missing','missed','failed','bad','invalid','fails','trim','overlap']){
+    let e=out[item]??data[item];if(!e)continue;
+    if(Array.isArray(e)){
+       assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
+    }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
+  }
+  if(key==='landmarks10')assert(out.stops===327&&out.views===34);
+  if(key==='walkingLinks100')assert(out.samples>25000&&out.count>900&&out.links.length===2);
+  if(key==='walking100')assert(out.checks>11000&&out.walked>=400&&out.reports.length===2);
+  if(key==='blueport10')assert(out.pass===16&&out.steps>11000&&out.doors===20&&out.lifts===4);
+  if(key==='bay-routes')assert.deepEqual(out.anchors,[]);
+  if(key==='court10')assert.equal(out.anchors.length,26);
+  if(key==='port-paths')assert.deepEqual(out,[]);
+  if(key==='arcade10')assert(out.rides>=170&&out.walked>=400&&out.services.length===3);
+  if(key==='jetflight10')assert(out.doors>=12&&out.sweeps>=10000&&out.speeds.length===5);
+  if(key==='bay10')assert(out.cases>7000);
+  if(key==='port-journey')assert(data.pass&&data.purchases.length>=5);
+  if(key==='mall-walktest')assert(out.pass&&out.guestRoutes>=30);
+  if(key==='port-crowd')assert(data.all>=150&&data.valid===data.all&&data.crowdChat);
+  if(key==='palms10')assert(out.count>3000&&out.sections===4*out.count&&out.matchedCards===out.count);
+  if(key==='skyline10')assert(out.cases>47000);
+  if(key==='lugeClearance10')assert(out.cases>21000);
+  if(key==='bay-hotel')assert(out.visited>=16);
+  if(key==='lake10'||key==='lakeside10')assert(out.checks>=72);
+}
+(async()=>{
+ let browser,failures=[];
+ try{
+   fs.mkdirSync(report,{recursive:true});fs.writeFileSync(file,edition);
+   browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||
+    (process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),
+    args:['--disable-background-networking','--disable-background-timer-throttling','--no-first-run']});
+   for(let name of jobs){
+     let errors=[];
+     const page=await browser.newPage({offline:true,viewport:{width:1128,height:672}});
+     page.on('console',m=>{if(m.type()==='error'||m.text().includes('解码失败'))errors.push(m.text().slice(-350))});
+     page.on('pageerror',e=>errors.push(e.message));
+     await page.exposeFunction('snapProof',async id=>{
+       if(persist&&/^[a-zA-Z0-9_-]+$/.test(id))await page.screenshot({path:path.join(report,name+'-'+id+'.jpg'),quality:92})
+     });
+     try{
+       await page.goto(pathToFileURL(file).href,{timeout:90000});
+       await page.waitForFunction(()=>document.body.dataset.ready==='true'||!document.getElementById('err').hidden,null,{timeout:90000});
+       assert.deepEqual(errors,[]);
+       for(let key of groups[name]){
+          try{
+            const out=await page.evaluate(key=>window.check10(key),key);
+            if(persist)fs.writeFileSync(path.join(report,key+'.json'),JSON.stringify(out));
+            verify(key,out);
+            const v=out.summary||out;
+            console.log('通过',key,JSON.stringify(Object.fromEntries(Object.entries(v).filter(([k,v])=>typeof v==='number'||typeof v==='boolean'))).slice(0,239))
+          }catch(e){
+            console.error('失败',key,e.message.slice(0,1134));failures.push(key)
+          }
+       }
+       assert.deepEqual(errors,[]);
+     }finally{await page.close()}
+   }
+   assert.deepEqual(failures,[])
+ }finally{if(browser)await browser.close();fs.rmSync(folder,{recursive:true,force:true})}
+})().catch(e=>{console.error(e.stack?.slice(-1430)||e.message);process.exitCode=1});

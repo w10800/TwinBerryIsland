@@ -580,7 +580,7 @@ const Beach9=(()=>{
      bodyAt(u,z,.137,.131,y,y+2.099,'post')
    }
    buoy.end();
-   for(let [location,sites] of [[502,[466,501,522,529,539]],[621,[576,584,611,647,654]],[725,[703,713,762]]]){
+   for(let [location,sites] of [[502,[471.69,501,522,529,539]],[621,[576,584,611,647,654]],[725,[703,713,762]]]){
     let m=batch('南岸 · 遮阳伞与沙滩巾',location,shore(location)-9,151);
     for(let [i,x] of sites.entries()){
      let z=shore(x)-10.53-(i%2?1.07:0),y=groundY(x,z),c=[lag,papaya,citrus,lag,papaya][i%5];

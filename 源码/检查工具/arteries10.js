@@ -1,0 +1,94 @@
+(()=>{
+ const a=Arteries10,districts=Boroughs10;
+ const lines=a.routes,failed=[],round=v=>+v.toFixed(3),map=data.districts.towns,visited=new Set([map[0][0]]);
+ let checks=0,distance=0,travel=0,steep=0,roadGap=1e6,spare=1e6,coverage=0;
+ const check=(ok,tag,desc)=>{checks++;if(!ok&&failed.length<18)failed.push([tag,desc])};
+ for(let i=0;i<28;i++)for(let r of lines)if(visited.has(r.a)||visited.has(r.b)){visited.add(r.a);visited.add(r.b)}
+ check(visited.size===map.length,'拓扑',visited.size);check(!a.portMap.step.W&&!a.portMap.woods.S,'接驳口');
+ const near=(p,q,r)=>hypot(p[0]-q[0],p[1]-q[1])<r;
+ function walk(r,k,dir,mode){
+   const dx=.311,n=Math.ceil(r.length/dx),point=i=>r.at((dir<0?1-i/n:i/n)*r.length,k);
+   const start=point(0);place(start.x,start.z,start.yaw,0,start.y);state.travel=mode;grounded=true;fall=0;
+   for(let i=1;i<=n;i++){
+      const p=point(i);
+      P.yaw=p.yaw+(dir<0?PI:0);
+      if(!traverseGround(p.x,p.z)||abs(P.y-p.y)>.256||hypot(P.x-p.x,P.z-p.z)>.01){
+        let obj=solidAtFoot(p.x,p.z,supportAt(p.x,p.z,P.y),.379,1.988,false);
+        check(false,'通行',[r.id,k,dir,mode,i,round(p.x),round(p.z),round(p.y),round(P.y),obj?.kind,obj?.x,obj?.z]);return
+      }
+      checks++
+   }
+   travel++;distance+=r.length;state.travel=''
+ }
+ const towns=Object.fromEntries(map.map(row=>[row[0],row]));
+ let joins=0;
+ function enter(id,pt,reverse){
+   const t=districts.towns.find(q=>q.key===id),z=[t.x,t.z,t.G],s=reverse?pt:z,d=reverse?z:pt;
+   const n=Math.ceil(hypot(d[0]-s[0],d[1]-s[1])/.41);
+   place(s[0],s[1],Math.atan2(d[0]-s[0],s[1]-d[1]),0,s[2]);
+   state.travel='scooter';grounded=true;fall=0;
+   for(let j=1;j<=n;j++){
+      const u=s[0]+(d[0]-s[0])*j/n,v=s[1]+(d[1]-s[1])*j/n;
+      if(!traverseGround(u,v)||abs(P.y-t.G)>.153){
+        const h=solidAtFoot(u,v,t.G,.378,1.99);check(false,'城区接线',[id,reverse,j,round(u),round(v),h?.kind,h?.x,h?.z]);return
+      }
+      checks++
+   }
+   state.travel='';joins++
+ }
+ for(let r of lines){
+    const {length,points:p}=r;
+    for(let [id,port,pt] of [[r.a,r.portA,p[0]],[r.b,r.portB,p.at(-1)]]){
+       let [,name,x,z,w,d,t,y]=towns[id];
+       enter(id,pt,false);enter(id,pt,true);
+       check(hypot(pt[0]-x-w*.79*((port==='E')-(port==='W')),pt[1]-z-d*.79*((port==='S')-(port==='N')),pt[2]-y-1.734)<.012,'端点',[name,port,pt])
+    }
+    for(let j=1;j<p.length;j++){
+       let q=p[j],b=p[j-1],d=hypot(q[0]-b[0],q[1]-b[1]);
+       steep=max(steep,abs(q[2]-b[2])/d);
+       for(let n of [0,.3,.62,.91]){
+         let at=r.stations[j-1]+n*d;
+         for(let k of [-9.99,-6,-3,0,3,6,9.99]){
+           let v=r.at(at,k),y=a.surface(v.x,v.z,v.y);
+           let delta=y-groundY(v.x,v.z);
+           if(y!==null)roadGap=min(roadGap,delta);
+           let distance=a.distance(v.x,v.z);
+           const occ=abs(v.x)<1600&&v.z>=-1670&&v.z<=350||v.x>=1770&&v.x<=4930&&v.z>=-580&&v.z<=185;
+           check(y!==null&&abs(y-v.y)<.252&&delta>-.011&&distance<.47&&!occ&&inLagoon(v.x,v.z),'路面',[r.id,j,n,k,round(v.x),round(v.z),round(v.y),y&&round(y),round(delta)]);
+         }
+       }
+       for(let [id,name,x,z,w,d] of map){
+          if(id===r.a||id===r.b)continue;
+          const radius=hypot((q[0]-x)/w,(q[1]-z)/d)-10.6/min(w,d);
+          spare=min(spare,radius);
+       }
+    }
+    for(let dir of [1,-1])for(let k of [-8,-4.5,-1.53,0,1.53,4.5,8])walk(r,k,dir,k?'scooter':'')
+ }
+ const ferry=Ferry10.route(11);let at,dist=1e3,water=1e3,gap=1e3,contact=0;
+ for(let d=0;d<=ferry.length;d+=.381){
+   let p=ferry.at(d);
+   if(abs(p.z+2145)>41)continue;
+   for(let k of [-15,-7.5,0,7.5,15]){
+     const x=p.x+k,z=p.z;
+     if(a.distance(x,z)>0)continue;
+     const h=a.surface(x,z,200); if(h==null)continue;
+     contact++;
+     if(k===0&&abs(a.distance(x,z)+10)<dist){at=[x,z,h].map(round);dist=abs(a.distance(x,z)+10)}
+     water=min(water,h-1.031);
+     const o=solidAtFoot(x,z,0,.45,7.031,false);
+     check(!o,'艇线净空',[x,z,o?.kind]);
+     for(let [u,v] of a.columns)gap=min(gap,hypot(x-u,z-v));
+   }
+ }
+ check(contact>10&&water>7&&gap>15,'航线间距',[contact,water,gap]);
+ let bytes=0,triangles=0,draws=0;
+ a.root.traverse(o=>{if(!o.isMesh)return;const g=o.geometry;draws++;
+   triangles+=Math.round((g.index?.count||g.attributes.position.count)/3);
+   bytes+=Object.values(g.attributes).reduce((m,q)=>m+q.array.byteLength,0)+(g.index?.array.byteLength||0);
+   check(Object.values(g.attributes).every(q=>q.array.every(Number.isFinite))&&(!g.index||g.index.array.every(i=>i<g.attributes.position.count)),'模型',o.name)
+ });
+ const res={failed,checks,travel,joins,distance:round(distance),length:round(lines.reduce((m,r)=>m+r.length,0)),roads:lines.length,connected:visited.size,maxGrade:round(steep*100),cutCells:a.cutCells,minGap:round(roadGap),otherTown:round(spare),ferry:{at,clearance:round(water),nearestPier:round(gap),checks:contact},bytes,triangles,draws,ports:a.portMap};
+ clearKeys();place(1.523,-23.619,PI,0,1.622);
+ return JSON.stringify(res)
+})()

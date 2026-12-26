@@ -12,7 +12,7 @@ const IslandClock=(()=>{
  const hermite=(a,b,x)=>{let v=clamp((x-a)/(b-a),0,1);return v*v*(3-2*v)};
  const time=m=>[Math.floor(day(m)/60),Math.floor(day(m)%60)].map(v=>String(v).padStart(2,'0')).join(':');
  const nowDay=()=>Math.floor(total/1440)+1;
- let total=540,show=540,rate=1,request=null,lag=0,last=0,old='',wasIntro=false,drift=0;
+ let total=540,show=540,rate=1,request=null,lag=0,last=0,old='',drift=0;
  const key='twinberry.sun9';
  if(!NET)try{
    const a=JSON.parse(localStorage.getItem(key));
@@ -63,17 +63,13 @@ const IslandClock=(()=>{
    else lag=remote-total;
    rate=c.rate;updatePhase()
  }
- function welcome(){show=pink;wasIntro=true}
  function tick(tm,dt){
    let passed=last?clamp((tm-last)/1000,0,2):0;last=tm;
    let correction=lag*(1.-Math.exp(-passed*3.4));lag-=correction;
-   if(!Lookout.welcome||NET)total+=passed*rate+correction;
-   if(!Lookout.welcome){
-    if(wasIntro)wasIntro=false;
-    show=day(show+passed*rate);
-    let d=delta(day(total),show);
-    show=abs(d)<.012?day(total):day(show+d*(1-Math.exp(-dt*3.32)))
-   }
+   total+=passed*rate+correction;
+   show=day(show+passed*rate);
+   let d=delta(day(total),show);
+   show=abs(d)<.012?day(total):day(show+d*(1-Math.exp(-dt*3.32)));
    drift+=dt;
    updatePhase();refresh()
  }
@@ -126,7 +122,7 @@ const IslandClock=(()=>{
    <div class="sunRuler"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
    <div id="hourSet">${samples.map(([m,label,cl])=>`<button data-hour="${m}" data-sky="${preset.indexOf(m)}" class="${cl}"><i></i>${label}</button>`).join('')}</div>
    <div id="rates">${rates.map(v=>`<button data-rate="${v}">${v?v+'×':'暂停'}</button>`).join('')}</div>
-   <p class="note">${zone}只改变天色，住宿和生产按实际时间计算。<br>按 <kbd>N</kbd> 切换日落，<kbd>B</kbd> 轮换晚霞。</p>
+   <p class="note">${zone}只改变天色，住宿和生产按实际时间计算。<br>按 <kbd>N</kbd> 切换日落，<kbd>Shift + B</kbd> 轮换晚霞。</p>
    <div class="row"><button id="sunGo">去落日露台</button><button id="west" class="principal">转向天际</button></div>`);
    $('sheet').className='sunClock';
    for(let e of document.querySelectorAll('[data-hour]'))e.onclick=()=>send({minutes:+e.dataset.hour});
@@ -143,7 +139,7 @@ const IslandClock=(()=>{
    old='';refresh()
  }
  $('clockHUD').onclick=menu;
- return {tick,light,sync,select,send,welcome,menu,time,name,packet:()=>request,
+ return {tick,light,sync,select,send,menu,time,name,packet:()=>request,
    shadowKey:bins=>Math.round(show*bins*.012)+5000*Math.round(midnight9.value*11),
    get total(){return total},get rate(){return rate},get minutes(){return day(total)},get visual(){return day(show)},
    moonlight:new T.Color().setRGB(.435,.606,.99),cobalt:new T.Color().setRGB(.27,.39,.69),

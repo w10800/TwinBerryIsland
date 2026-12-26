@@ -14,8 +14,8 @@ const ready=new Promise((resolve,reject)=>{
  const btn=(p,sel)=>(client=t(p),p===d?p.locator(sel).tap():p.locator(sel).click());
  const session=(p,k)=>btn(p,'[data-key="'+k+'"]');
  const next=(p,i)=>btn(p,'#choice'+i);
- const trip=async(p,k,i,sub)=>{phase=k;await btn(p,'#itinerary');await btn(p,'[data-trip='+k+']');await btn(p,'#tripDo');if(i!==undefined)await next(p,i);if(sub!==undefined)await next(p,sub)};
- const joined=async(k,delay=0)=>{await until(()=>data(d).kind===k);await time(delay+297);await btn(d,'#itinerary');await btn(d,'#joinNow');await until(()=>data(a).kind===k&&data(a).id===data(d).id);console.log('joined',k,data(a).id)};
+ const trip=async(p,k,i,sub)=>{phase=k;await btn(p,'#help');await btn(p,'[data-command=outing]');await btn(p,'[data-trip='+k+']');await btn(p,'#tripDo');if(i!==undefined)await next(p,i);if(sub!==undefined)await next(p,sub)};
+ const joined=async(k,delay=0)=>{await until(()=>data(d).kind===k);await time(delay+297);await btn(d,'#help');await btn(d,'[data-command=outing]');await btn(d,'#joinNow');await until(()=>data(a).kind===k&&data(a).id===data(d).id);console.log('joined',k,data(a).id)};
  const exit=async pg=>{if(await pg.locator('#exitTrip').isVisible())await btn(pg,'#exitTrip')};
  const reset=async()=>{await exit(a);await exit(d);await until(()=>!data(a).kind&&!data(d).kind);await time(180)};
  
@@ -26,17 +26,27 @@ const ready=new Promise((resolve,reject)=>{
   a=await b.newPage({viewport:{width:1216,height:736}});
   d=await b.newPage({viewport:{width:866,height:414},hasTouch:true,isMobile:true});
   for(let p of [a,d]){
-    p.setDefaultTimeout(22000);
+    p.setDefaultTimeout(46000);
+    // Both isolated clients share one physical GPU. Select the same light
+    // preset used below before the first shader compilation as well.
+    await p.addInitScript(()=>localStorage.setItem('isles.graphics.v8','light'));
+    client=t(p);
     p.on('response',r=>{if(r.url().endsWith('/sync'))r.json().then(msg=>pack.set(p,msg)).catch(()=>{})});
     p.on('console',m=>{if(m.type()==='error'||m.text().includes('解码失败')){errs.push(m.text().slice(-281));console.log(errs.at(-1))}});
     p.on('pageerror',m=>{errs.push(m.stack.slice(-347));console.log(m.message)});
-    await p.goto(url,{timeout:65000});await p.waitForSelector('body[data-ready]');await p.waitForFunction(()=>['邀请同伴','双人在线'].includes(document.querySelector('#net').innerText));
-    await btn(p,'#photo');await btn(p,'[data-fx=light]');await btn(p,'#viewBack')
+    await p.goto(url,{timeout:65000});await p.waitForSelector('body[data-ready]');await p.waitForFunction(()=>['邀请同伴','双人在线'].includes(document.querySelector('#net').textContent),null,{polling:80,timeout:62000});
+    await btn(p,'#help');await btn(p,'[data-command=camera]');await btn(p,'[data-fx=light]');await btn(p,'#viewBack')
   }
   await until(()=>pack.get(d)?.seat===1&&pack.get(a)?.peer);console.log('两人进入, 起点',pack.get(a).peer.x,pack.get(d).peer.x);await time(437);
   let enabled=phase=>(!process.env.ONLY||process.env.ONLY.split(',').includes(phase));
   if(enabled('cable')){
-    await trip(a,'cable');await joined('cable');await time(2842);await screen(a,'tram');await screen(d,'tram');assert(Math.abs(data(a).u-data(d).u)<.064);
+    await trip(a,'cable');await joined('cable');
+    // Sample both peers during travel. Saving large screenshots can take
+    // longer than the remaining ride on a busy graphics device.
+    await until(()=>data(a).u>.16&&data(d).u>.16);
+    console.log('缆车同步',data(a).u,data(d).u);
+    assert(Math.abs(data(a).u-data(d).u)<.064);
+    await Promise.all([screen(a,'tram'),screen(d,'tram')]);
     await session(a,'KeyE');await session(d,'KeyE');await reset();assert(Math.abs(pack.get(d).peer.y-44)<.2);console.log('缆车到站',pack.get(a).peer.y,pack.get(d).peer.y)
   }
   if(enabled('hall')){
@@ -91,7 +101,7 @@ const ready=new Promise((resolve,reject)=>{
     await time(741);await screen(a,'room');await screen(d,'room');
     await btn(a,'#action');await next(a,0);await next(a,2);await until(()=>data(a).lamp===2);
     await btn(a,'#action');await next(a,2);await time(1350);await screen(a,'projection');await session(a,'KeyE');await time(273);
-    for(let p of [a,d]){await btn(p,'#itinerary');await btn(p,'[data-trip=cable]');await btn(p,'#tripWarp')}
+    for(let p of [a,d]){await btn(p,'#help');await btn(p,'[data-command=outing]');await btn(p,'[data-trip=cable]');await btn(p,'#tripWarp')}
     await reset()
   }
   if(enabled('cave')){
@@ -103,7 +113,7 @@ const ready=new Promise((resolve,reject)=>{
     await until(()=>data(a).d>=48.15,18700);await session(d,'KeyE');await d.keyboard.down('Space');await until(()=>data(a).mode===1,16000);await d.keyboard.up('Space');await time(2850);await screen(a,'window');await session(a,'KeyE');await until(()=>data(d).photo>0);await reset()
   }
   console.log('本轮两人手记',await badge(a),await badge(d),'错误',errs.length);assert.equal(errs.length,0);
-  if(!process.env.ONLY){assert.equal(await badge(a),'8/8');assert.equal(await badge(d),'8/8');await btn(a,'#itinerary');await btn(a,'#tripAlbum');await screen(a,'album');await btn(a,'#close')}
+  if(!process.env.ONLY){assert.equal(await badge(a),'8/8');assert.equal(await badge(d),'8/8');await btn(a,'#help');await btn(a,'[data-command=outing]');await btn(a,'#tripAlbum');await screen(a,'album');await btn(a,'#close')}
   await d.close();await until(()=>!pack.get(a).peer);await a.close()
  }catch(e){
    console.error(phase,client,e.message.slice(-860));

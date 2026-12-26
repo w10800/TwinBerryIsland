@@ -86,7 +86,7 @@ class Island(unittest.TestCase):
         self.assertFalse(self.state(1)["rooms"])
         self.act(1, "checkin", id="palm", room="3")
         self.act(2, "checkin", id="tide", room="3")
-        self.denied("ROOM", self.act, 2, "checkin", id="tide", room="7")
+        self.denied("ROOM", self.act, 2, "checkin", id="tide", room="25")
 
     def test_login_restart_save_and_identity(self):
         p = self.request(1, "init")["profile"]
@@ -107,8 +107,12 @@ class Island(unittest.TestCase):
         self.denied("NAME", self.request, 2, "register", name="名字<", password=secret)
         self.denied("PASSWORD", self.request, 2, "register", name=user, password="")
         self.denied("ACTOR", self.svc.request, {"client":self.clients[1]["name"],"op":"save","actor":999}, self.clients[1]["token"])
+        for x, y, z in [(2700, 1.713, -15.776), (-6948, 84.73, -4094), (6192, 200.8, -1613)]:
+            pos = {"x": x, "y": y, "z": z, "yaw": .1, "pitch": -.08}
+            self.assertEqual(self.request(1, "save", position=pos)["profile"]["position"], pos)
         self.request(1, "save", position={"x": 1140, "y": 427.21, "z": -1405, "yaw": -1.5, "pitch": .36})
-        self.denied("POSITION", self.request, 1, "save", position={"x": 2401})
+        for invalid in ({"x": 9701}, {"x": -9701}, {"z": 3551}, {"z": -9701}, {"y": 1221}):
+            self.denied("POSITION", self.request, 1, "save", position=invalid)
         self.denied("POSITION", self.request, 1, "save", position={"x": float("inf")})
         self.act(1, "build", id="A01", style=2, kind="house")
         stale = self.clients[1]["token"]

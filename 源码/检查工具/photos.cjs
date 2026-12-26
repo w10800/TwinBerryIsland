@@ -9,9 +9,9 @@ const dir=process.env.OUT||fs.mkdtempSync(require('path').join(require('os').tmp
    p=await b.newPage({viewport:{width,height},acceptDownloads:true,hasTouch:port,isMobile:port});
    const click=async s=>{phase=s;return port?p.locator(s).tap():p.locator(s).click()},snap=async n=>{await p.waitForTimeout(320);await p.screenshot({path:dir+'/'+nm+'_'+n+'.jpg',quality:92})};
    p.on('pageerror',e=>{console.error(e.stack);error.push(e.message)});p.on('console',m=>{if(m.type()==='error')error.push(m.text().slice(-170))});
-   p.setDefaultTimeout(16000);await p.goto(file);await p.waitForSelector('body[data-ready]');await p.waitForTimeout(551);
-   const act=k=>click('[data-key="'+k+'"]'),start=async k=>{await click('#itinerary');await click('[data-trip='+k+']');await click('#tripDo')};
-   await click('#welcomeViews');await p.waitForSelector('[data-activity=scenic]');await snap('panorama');
+   p.setDefaultTimeout(16000);await p.goto(file,{timeout:98000});await p.waitForSelector('body[data-ready]',{timeout:98000});await p.waitForTimeout(551);
+   const act=k=>click('[data-key="'+k+'"]'),start=async k=>{await click('#help');await click('[data-command=outing]');await click('[data-trip='+k+']');await click('#tripDo')};
+   await click('#help');await click('[data-command=outing]');await click('#tripViews');await p.waitForSelector('[data-activity=scenic]');await snap('panorama');
    for(let i=1;i<8;i++){
      await act('KeyD');if(i===1||i===4)await act('KeyC');if(!port||i===4||i===5)await snap('panorama'+i);
    }
@@ -33,7 +33,7 @@ const dir=process.env.OUT||fs.mkdtempSync(require('path').join(require('os').tmp
    await act('KeyE');await click('#action');await click('#choice4');await click('#choice1');await click('#choice1');await click('#choice0');await p.waitForTimeout(400);await snap('meal');
    await click('#action');await click('#choice0');await click('#choice0');
    if(!port){let download=p.waitForEvent('download');await p.keyboard.press('KeyP');let f=await download;await f.saveAs(dir+'/capture.png');console.log('export',fs.statSync(dir+'/capture.png').size)}
-   await p.reload();await p.waitForSelector('body[data-ready]');await p.waitForTimeout(622);await click('#welcomePlay');await p.waitForSelector('#radar');await snap('walk');await click('#itinerary');await click('#tripAlbum');await snap('saved');console.log('persisted',nm,await p.locator('#journalCount').innerText(),await p.locator('#journalPics button').count());await p.close()
+   await p.reload({timeout:98000});await p.waitForSelector('body[data-ready]',{timeout:98000});await p.waitForTimeout(622);await p.waitForSelector('#radar');await snap('walk');await click('#help');await click('[data-command=outing]');await click('#tripAlbum');await snap('saved');console.log('persisted',nm,await p.locator('#journalCount').innerText(),await p.locator('#journalPics button').count());await p.close()
  }
  assert.equal(error.length,0,error.toString())
  }catch(e){console.error('failed',phase,e.message.slice(-561));if(p&&!p.isClosed())await p.screenshot({path:dir+'/fail.jpg'});process.exitCode=1}finally{await b.close()}

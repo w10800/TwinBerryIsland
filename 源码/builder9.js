@@ -1893,64 +1893,68 @@ function visitor9(scene,unit,plan,onSale,guest){
  actor.visible=false;
  const rig=group('脚点',actor),body=group('步态',rig),head=group('观望',body,0,1.529,0);
  const shadow=model(rig,false);shadow.disc(0,.006,0,.266,.005,0x423426,shadedGlass,20);shadow.end();
- const sand=0xffda8b,skin=0xd99063,hair=0x422d2b,sea=0x28535a,ivory=0xfff1d0;
- const red=0xe45b43,bag=0x508a80,ink=0x182f36,bronze=0x965330;
- const shirt=model(body,false),face=model(head,false);
- shirt.bulb(0,.892,0,.164,.16,.107,sea);
- shirt.bulb(0,1.113,0,.193,.284,.132,red);
- shirt.disc(0,1.373,0,.073,.144,skin,plain,10);
- shirt.panel(0,1.016,0,.339,.17,.216,red,plain,.046);
- for(let i=0;i<4;i++)shirt.bulb(0,1.047+i*.073,.129,.011,.011,.01,ivory);
- // Rolled canvas daypack, leather straps and a travel patch.
- shirt.panel(0,1.176,-.159,.316,.408,.154,bag,plain,.067);
- shirt.panel(0,1.096,-.236,.234,.149,.061,sand,plain,.024);
- shirt.pole([-.166,1.347,-.176],[.166,1.347,-.176],.054,ivory,plain,10);
- shirt.pole([0,1.211,-.254],[0,1.211,-.239],.047,red,plain,12);
- face.bulb(0,0,.011,.139,.173,.132,skin);
- face.bulb(0,.037,-.037,.154,.166,.121,hair);
- face.bulb(0,-.018,.143,.019,.022,.016,skin);
- face.panel(0,-.058,.137,.049,.009,.007,hair);
- face.panel(0,.027,.141,.141,.012,.014,ink);
- face.disc(0,.131,-.014,.274,.022,sand,plain,32);
- face.disc(0,.192,-.014,.161,.116,sand,plain,24);
- face.disc(0,.164,-.014,.165,.042,sea,plain,24);
- face.bulb(.148,.165,.069,.028,.029,.024,red);
- const limbs=[];
- for(const s of [-1,1]){
-  face.bulb(.139*s,-.018,-.002,.024,.036,.023,skin);
-  face.bulb(.062*s,.017,.132,.06,.043,.017,ink);
-  face.bulb(.062*s-.016,.027,.149,.018,.005,.004,ivory);
-  shirt.pipe([[s*.117,1.025,.077],[s*.109,1.204,.115],[s*.125,1.342,.026],[s*.137,1.309,-.148]],.019,bronze,plain,6,10);
-  shirt.panel(.098*s,1.3,.076,.105,.069,.034,ivory,plain,0,[0,0,-s*.54]);
-  for(let j=0;j<3;j++)shirt.bulb(s*(.063+(j%2)*.031),1.03+.077*j,.121,.022,.03,.006,sand,plain,[0,0,.6*s]);
-  const thigh=group('髋',body,.087*s,.843,0),leg=group('膝',thigh,0,-.391,0);
-  const arm=group('肩',body,.198*s,1.285,0),hand=group('肘',arm,0,-.286,0);
-  const a=model(thigh,false),b=model(leg,false),c=model(arm,false),d=model(hand,false);
-  a.disc(0,-.131,0,.086,.263,sea,plain,12);a.disc(0,-.256,0,.087,.024,ivory,plain,12);
-  a.disc(0,-.318,0,.066,.143,skin,plain,10);a.bulb(0,-.386,0,.062,.072,.066,skin);
-  b.disc(0,-.187,0,.051,.373,skin,plain,10);
-  b.bulb(0,-.133,-.009,.061,.131,.062,skin);
-  b.disc(0,-.331,0,.054,.099,ivory,plain,10);
-  b.bulb(0,-.391,.043,.066,.058,.123,ivory);
-  b.panel(0,-.425,.039,.135,.03,.243,bronze,plain,.014);
-  b.panel(0,-.376,.113,.126,.025,.061,bag);
-  c.bulb(0,-.045,0,.076,.109,.085,red);
-  c.disc(0,-.118,0,.076,.053,red,plain,12);
-  c.disc(0,-.142,0,.077,.021,ivory,plain,12);
-  c.disc(0,-.207,0,.049,.162,skin,plain,10);
-  d.bulb(0,-.101,0,.046,.144,.044,skin);
-  d.disc(0,-.192,0,.04,.094,skin,plain,10);
-  d.bulb(0,-.269,0,.05,.069,.047,skin);
-  d.disc(0,-.216,0,.043,.033,sea,plain,10);
-  a.end();b.end();c.end();d.end();
-  limbs.push({s,thigh,leg,arm,hand})
+ // Only the stand-alone preview uses the fallback model. In the live
+ // street, parcels supplies a pooled, fully rigged actor and its own clothes.
+ const limbs=[];let tote;
+ if(!guest){
+  const sand=0xffda8b,skin=0xd99063,hair=0x422d2b,sea=0x28535a,ivory=0xfff1d0;
+  const red=0xe45b43,bag=0x508a80,ink=0x182f36,bronze=0x965330;
+  const shirt=model(body,false),face=model(head,false);
+  shirt.bulb(0,.892,0,.164,.16,.107,sea);
+  shirt.bulb(0,1.113,0,.193,.284,.132,red);
+  shirt.disc(0,1.373,0,.073,.144,skin,plain,10);
+  shirt.panel(0,1.016,0,.339,.17,.216,red,plain,.046);
+  for(let i=0;i<4;i++)shirt.bulb(0,1.047+i*.073,.129,.011,.011,.01,ivory);
+  // Rolled canvas daypack, leather straps and a travel patch.
+  shirt.panel(0,1.176,-.159,.316,.408,.154,bag,plain,.067);
+  shirt.panel(0,1.096,-.236,.234,.149,.061,sand,plain,.024);
+  shirt.pole([-.166,1.347,-.176],[.166,1.347,-.176],.054,ivory,plain,10);
+  shirt.pole([0,1.211,-.254],[0,1.211,-.239],.047,red,plain,12);
+  face.bulb(0,0,.011,.139,.173,.132,skin);
+  face.bulb(0,.037,-.037,.154,.166,.121,hair);
+  face.bulb(0,-.018,.143,.019,.022,.016,skin);
+  face.panel(0,-.058,.137,.049,.009,.007,hair);
+  face.panel(0,.027,.141,.141,.012,.014,ink);
+  face.disc(0,.131,-.014,.274,.022,sand,plain,32);
+  face.disc(0,.192,-.014,.161,.116,sand,plain,24);
+  face.disc(0,.164,-.014,.165,.042,sea,plain,24);
+  face.bulb(.148,.165,.069,.028,.029,.024,red);
+  for(const s of [-1,1]){
+   face.bulb(.139*s,-.018,-.002,.024,.036,.023,skin);
+   face.bulb(.062*s,.017,.132,.06,.043,.017,ink);
+   face.bulb(.062*s-.016,.027,.149,.018,.005,.004,ivory);
+   shirt.pipe([[s*.117,1.025,.077],[s*.109,1.204,.115],[s*.125,1.342,.026],[s*.137,1.309,-.148]],.019,bronze,plain,6,10);
+   shirt.panel(.098*s,1.3,.076,.105,.069,.034,ivory,plain,0,[0,0,-s*.54]);
+   for(let j=0;j<3;j++)shirt.bulb(s*(.063+(j%2)*.031),1.03+.077*j,.121,.022,.03,.006,sand,plain,[0,0,.6*s]);
+   const thigh=group('髋',body,.087*s,.843,0),leg=group('膝',thigh,0,-.391,0);
+   const arm=group('肩',body,.198*s,1.285,0),hand=group('肘',arm,0,-.286,0);
+   const a=model(thigh,false),b=model(leg,false),c=model(arm,false),d=model(hand,false);
+   a.disc(0,-.131,0,.086,.263,sea,plain,12);a.disc(0,-.256,0,.087,.024,ivory,plain,12);
+   a.disc(0,-.318,0,.066,.143,skin,plain,10);a.bulb(0,-.386,0,.062,.072,.066,skin);
+   b.disc(0,-.187,0,.051,.373,skin,plain,10);
+   b.bulb(0,-.133,-.009,.061,.131,.062,skin);
+   b.disc(0,-.331,0,.054,.099,ivory,plain,10);
+   b.bulb(0,-.391,.043,.066,.058,.123,ivory);
+   b.panel(0,-.425,.039,.135,.03,.243,bronze,plain,.014);
+   b.panel(0,-.376,.113,.126,.025,.061,bag);
+   c.bulb(0,-.045,0,.076,.109,.085,red);
+   c.disc(0,-.118,0,.076,.053,red,plain,12);
+   c.disc(0,-.142,0,.077,.021,ivory,plain,12);
+   c.disc(0,-.207,0,.049,.162,skin,plain,10);
+   d.bulb(0,-.101,0,.046,.144,.044,skin);
+   d.disc(0,-.192,0,.04,.094,skin,plain,10);
+   d.bulb(0,-.269,0,.05,.069,.047,skin);
+   d.disc(0,-.216,0,.043,.033,sea,plain,10);
+   a.end();b.end();c.end();d.end();
+   limbs.push({s,thigh,leg,arm,hand})
+  }
+  shirt.end();face.end();
+  tote=group('选购提袋',limbs[0].hand,-.047,-.266,0);
+  const paper=model(tote,false);
+  paper.panel(0,-.24,0,.142,.267,.221,sand);
+  paper.panel(-.072,-.24,0,.007,.128,.13,bag,plain,0,[.785,0,0]);
+  paper.pipe([[0,-.129,-.067],[0,0,-.042],[0,0,.038],[0,-.124,.066]],.01,bronze,plain,6,8);paper.end();
  }
- shirt.end();face.end();
- const tote=group('选购提袋',limbs[0].hand,-.047,-.266,0);
- const paper=model(tote,false);
- paper.panel(0,-.24,0,.142,.267,.221,sand);
- paper.panel(-.072,-.24,0,.007,.128,.13,bag,plain,0,[.785,0,0]);
- paper.pipe([[0,-.129,-.067],[0,0,-.042],[0,0,.038],[0,-.124,.066]],.01,bronze,plain,6,8);paper.end();
  // A typical visit reaches the till in about 15 s, then walks back to the street.
  const speed=max(1.52,min(2.16,(enter.length+pay.length+exit.length)/17));
  const inspect=max(2.34,15.16-(enter.length+pay.length)/speed-1.68);

@@ -13,8 +13,11 @@
 #include <chrono>
 using namespace std;
 using U=uint8_t;
-constexpr int N=376, PL=N*N,NY=240,lo=148, span=22, levels=40;
-constexpr int nr=176,steps=133,cols=160;
+// With linear filtering, sampling the two shared edges exactly is
+// sufficient. x=8 and x=0 of adjacent tiles trace the same world ray.
+// 21 samples still span 8 metres at 40 cm. No extrapolated gutters.
+constexpr int N=376, PL=N*N,NY=240,lo=148, span=21, levels=40;
+constexpr int nr=176,steps=133,cols=4096/span,grid=256,mid=grid/2;
 struct V {
  float x,y,z;
  V operator+(V b)const{return {x+b.x,y+b.y,z+b.z};}
@@ -32,7 +35,7 @@ vector<Triangle> tris;
 vector<Block> list;
 vector<U> atlas;
 atomic<int> nextBlock(0),completed(0);
-int indexOf[64][64],rows;
+int indexOf[grid][grid],rows;
 vector<int> startSlice,sliceCount;
 Ray rays[nr];
 constexpr int sunSteps=157;
@@ -59,22 +62,22 @@ void init(){
  ifstream bounds("lighting.bounds");float x,z,w,d,ang;
  while(bounds>>x>>z>>w>>d>>ang){
   float s=sinf(ang*.017453293f),c=cosf(ang*.017453293f),ext=4.*(fabs(s)+fabs(c))+.35;
-  for(int row=0;row<64;row++)for(int col=0;col<64;col++){
-   float dx=(col-32)*8+4-x,dz=(row-32)*8+4-z;
+  for(int row=0;row<grid;row++)for(int col=0;col<grid;col++){
+   float dx=(col-mid)*8+4-x,dz=(row-mid)*8+4-z;
    if(abs(dx*c-dz*s)>w+ext||abs(dx*s+dz*c)>d+ext||indexOf[row][col]>=0)continue;
-   indexOf[row][col]=int(list.size());list.push_back({(col-32)*8,(row-32)*8,{},{}});
+   indexOf[row][col]=int(list.size());list.push_back({(col-mid)*8,(row-mid)*8,{},{}});
   }
  }
  if(list.empty()){fprintf(stderr,"No light volume bounds found.\n");exit(2);}
  while(fread(f,sizeof(f),1,fp)){
-  V a={f[0]/128.f,f[1]/128.f,f[2]/128.f},b={f[3]/128.f,f[4]/128.f,f[5]/128.f},c={f[6]/128.f,f[7]/128.f,f[8]/128.f};
+  V a={f[0]/32.f,f[1]/128.f,f[2]/32.f},b={f[3]/32.f,f[4]/128.f,f[5]/32.f},c={f[6]/32.f,f[7]/128.f,f[8]/32.f};
   if(max({a.y,b.y,c.y})<.35||min({a.y,b.y,c.y})>22.45f)continue;
   V r=b-a,t=c-a;
   if(r.length2()*t.length2()-r.dot(t)*r.dot(t)<.000003f)continue;
   int n=tris.size();tris.push_back({a,b,c,int(f[9])});
-  int left=floor(min({a.x,b.x,c.x})/8)+30,right=floor(max({a.x,b.x,c.x})/8)+34;
-  int north=floor(min({a.z,b.z,c.z})/8)+30,south=floor(max({a.z,b.z,c.z})/8)+34;
-  for(int j=max(0,north);j<=min(63,south);j++)for(int i=max(0,left);i<=min(63,right);i++){
+  int left=floor(min({a.x,b.x,c.x})/8)+mid-2,right=floor(max({a.x,b.x,c.x})/8)+mid+2;
+  int north=floor(min({a.z,b.z,c.z})/8)+mid-2,south=floor(max({a.z,b.z,c.z})/8)+mid+2;
+  for(int j=max(0,north);j<=min(grid-1,south);j++)for(int i=max(0,left);i<=min(grid-1,right);i++){
    int b=indexOf[j][i];if(b>=0)list[b].faces.push_back(n);
   }
  }
@@ -91,11 +94,11 @@ void init(){
  for(const auto &b:list){
   int x=b.x+4,z=b.z+4;
   const auto near=[=](int u,int v,int radius){return (x-u)*(x-u)+(z-v)*(z-v)<radius*radius;};
-  int n=near(-90,21,38)||near(-141,-48,22)?40:near(-190,1,29)||near(98,-31,32)?34:24;
+  int n=near(-90,21,38)||near(-141,-48,22)?40:near(-190,1,29)||near(98,-31,32)||near(-46,-79,21)||near(75,-318,24)?34:24;
   startSlice.push_back(slices);sliceCount.push_back(n);slices+=n;
  }
  rows=(slices+cols-1)/cols;
- if(rows*span>4096||slices>=65535){fprintf(stderr,"Light atlas exceeded mobile limits.\n");exit(3);}
+ if(rows*span>4096||slices>=65535){fprintf(stderr,"Light atlas exceeded mobile limits (%zu tiles, %d layers, %d pixels).\n",list.size(),slices,rows*span);exit(3);}
 
  atlas.resize(rows*cols*span*span*3);fprintf(stderr,"%zu tiles, %zu facets, %d x %d\n",list.size(),tris.size(),cols*span,rows*span);
 }
@@ -139,7 +142,7 @@ struct Local {
   for(int l=0;l<sliceCount[id];l++){
    int row=(startSlice[id]+l)/cols,col=(startSlice[id]+l)%cols;
    for(int j=0;j<span;j++)for(int i=0;i<span;i++){
-    V from={lo+4.f*(i-.5f),float(heightAt(l)),lo+4.f*(j-.5f)};
+    V from={lo+4.f*i,float(heightAt(l)),lo+4.f*j};
     const int source=addr(from);float sky=0,sunshine=0,power=0.0,web=0;
     for(int k=0;k<nr;k++){
      const Ray &r=rays[k];
@@ -196,7 +199,7 @@ int main(){
  });
  for(auto &t:jobs)t.join();
  ofstream data("lightfield.bin",ios::binary);data.write((char*)atlas.data(),atlas.size());
- ofstream meta("lightfield.txt");meta<<cols*span<<' '<<rows*span<<'\n';for(auto &r:indexOf){for(int k:r)meta<<(k<0?-1:startSlice[k])<<' ';meta<<'\n';}
+ ofstream meta("lightfield.txt");meta<<cols*span<<' '<<rows*span<<' '<<span<<'\n';for(auto &r:indexOf){for(int k:r)meta<<(k<0?-1:startSlice[k])<<' ';meta<<'\n';}
  ofstream limits("lightfield.levels",ios::binary);
  for(auto &r:indexOf)for(int k:r)limits.put(char(k<0?0:sliceCount[k]));
  fprintf(stderr,"finished %.2fs\n",seconds());

@@ -43,6 +43,7 @@ function showMap(given){
  sheet('map','全岛地图',`<div class="mapbody">
   <div id="plot">
    <div id="chartFrame"><canvas id="atlas" width="1440" height="960" aria-label="全岛地图，点选地标，拖动平移，空白处选落点"></canvas>
+    <button id="overfly10" title="在空中查看两座岛"><svg class="ico" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4-8 4-8-4Zm0 4 8 4 8-4M4 16l8 4 8-4"/></svg>航拍</button>
     <div id="chartButtons"><button id="closer" aria-label="放大地图">＋</button><button id="wider" aria-label="缩小地图">−</button>
     <button id="here9" aria-label="定位自己"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M1 12h4m14 0h4M12 1v4m0 14v4"/></svg></button></div></div>
    <div id="goal" aria-live="polite"></div><p id="moveError" hidden></p>
@@ -54,7 +55,7 @@ function showMap(given){
    <div class="districts9">${departments.slice(1).map(([key,label])=>'<button data-zone="'+key+'">'+label+'</button>').join('')}</div>
    <div class="targets"></div>
   </aside>
- </div><p class="note">轻点区域放大，选择地名或点空白处落地。拖动平移，滚轮缩放。地图上的虚线表示海域边界与渡轮航线。</p>`);
+ </div><p class="note">轻点区域放大，选择地名或点空白处落地。拖动平移，滚轮缩放。蓝色水道可通行，虚线标出渡船航线。</p>`);
  const atlas=$('atlas'),search=$('seek9'),targets=document.querySelector('#index9 .targets');
  const error=s=>{$('moveError').textContent=s;$('moveError').hidden=false};
  function updateGoal(){
@@ -122,7 +123,7 @@ function showMap(given){
      return
    }
    const x=view.x+(u-atlas.width/2)*view.width/atlas.width,z=view.z+(v-atlas.height/2)*view.width/atlas.width;
-   if(!inLagoon(x,z)){error('落点超出游玩范围，请从海域虚线内选择。');return}
+   if(!inLagoon(x,z)){error('落点超出游玩范围，请在两岛与近岸海域选择。');return}
    const ground=surfaceAt(x,z,2.19),free=safeSite(x,z,ground,false,5.28,state.peer);
    if(!free){error('这里有建筑或陡坡，请换个位置。');return}
    customSpot={id:'pin',name:'自选落点',x:free.x,z:free.z,level:free.y,r:2.6,desc:free.y<-.1?'水面可以使用电动冲浪板。':'落地会避开障碍物，选择附近的安全位置。'};
@@ -141,11 +142,13 @@ function showMap(given){
  atlas.onpointerup=e=>{if(view.pressed?.id===e.pointerId&&!view.pressed.drag)touch(...project(e));view.pressed=null};
  atlas.onlostpointercapture=atlas.onpointercancel=()=>view.pressed=null;
  function zoom(factor,xy=[720,480]){
-   const w=clamp(view.width*factor,120,3160),s=(view.width-w)/atlas.width;
+   const w=clamp(view.width*factor,88,21000),s=(view.width-w)/atlas.width;
    focus(view.x+(xy[0]-720)*s,view.z+(xy[1]-480)*s,w);draw(atlas,true)
  }
  atlas.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY,-90,90)*.0043),project(e))};
  $('closer').onclick=()=>zoom(.625);$('wider').onclick=()=>zoom(1.6);
+ $('overfly10').hidden=!!(Trips.active||state.ride||state.boat||state.airborne||game.inside()||state.travel);
+ $('overfly10').onclick=()=>Lookout.survey();
  $('here9').onclick=()=>{focus(P.x,P.z,352);draw(atlas,true)};
  $('targetGo').onclick=()=>navigateTo(selID);$('removePin').onclick=()=>navigateTo('');
  $('removePin').hidden=!state.nav;$('warp').onclick=()=>warpTo(selID);
@@ -160,13 +163,37 @@ function showPass(){
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.go));$('seeMap').onclick=showMap;$('friend').onclick=showRoom
 }
 function help(){
- sheet('help','一起度假','<p><b>第九版 · 山海之间</b>　按 <kbd>L</kbd> 打开岛上生活，选择账号、背包、钱包、建造或度假指南。按 <kbd>K</kbd> 调整时间。每 24 分钟为一个岛上日，入住、生产和商店结账按现实时间推进。</p><p><b>探索与建造</b>　在地图按区域找医院、酒店、超市、果园、主峰与海滩。到地块前按 E，选择一键建造、按房间组装或自由绘制。登录后可将地块授权给另一位岛民。按 <kbd>Y</kbd> 选择云瀑山原有的八处体验。点「前往」后靠近设施按 E，也可以直接点「开始玩」。活动中可用 Esc 退出。选择「实机取景」可以换机位看山海，「纪念册」里能找到星图和鱼类图鉴。</p><p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 在开阔处起飞。按住空格上升，按住 <kbd>Q</kbd> 下降，再按 F 自动降落。飞行时松开方向就能悬停。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。再按一次收起。皮艇在湾口低平台。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>?</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。对方开始山间体验后，按 Y 加入。住进山居后，按 E 打开邀请。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
+ sheet('help','一起度假','<p><b>第十版 · 山海双城</b>　按 <kbd>L</kbd> 打开岛上生活，选择账号、背包、钱包、建造或度假指南。按 <kbd>K</kbd> 调整时间。每 24 分钟为一个岛上日，入住、生产和商店结账按现实时间推进。</p><p><b>探索与建造</b>　在地图搜岚湾里、潮汐商场、林荫书房、星湾湖或云瀑主峰。按 <kbd>B</kbd> 查看背包。到地块前按 E，选择一键建造、按房间组装或自由绘制。登录后可将地块授权给另一位岛民。按 <kbd>Y</kbd> 查看云瀑山的八处体验。点「前往」后靠近设施按 E，也可以直接点「开始玩」。活动中可用 Esc 退出。选择「实机取景」可以换机位看山海，「纪念册」里能找到星图和鱼类图鉴。</p><p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 启动喷射背包，可在室内起飞，遇到楼板、实墙、玻璃时会停住。空格上升，<kbd>Q</kbd> 下降，松开方向悬停。按 <kbd>＋</kbd> / <kbd>−</kbd>、滚轮或屏幕按钮调速（3 至 140 米/秒）。按住 Shift 极速飞行，<kbd>X</kbd> 刹车。低速过门洞更方便。再按 F 原地降落。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。冲浪同样能用加减键、滚轮或按钮调速（3 至 44 米/秒），Shift 提速，X 刹车。再按 R 收起。皮艇在湾口低平台。<br>想试试穿环飞行，在地图搜「潮风航线」。也能从晴川东街搭快线到机场，在航站楼一号门乘观光航班。各镇路口有城际接驳，码头有跨岛快艇。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>Shift + B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>/</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。对方开始山间体验后，按 Y 加入。住进山居后，按 E 打开邀请。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
  $('rescue').onclick=()=>warpTo('start');$('continue').onclick=closeSheet
 }
 $('close').onclick=closeSheet;$('shade').onclick=e=>{if(e.target===$('shade'))closeSheet()};
-$('passport').onclick=showPass;$('help').onclick=help;$('invite').onclick=showRoom;$('radar').onclick=()=>showMap();
+$('passport').onclick=showPass;$('invite').onclick=showRoom;$('radar').onclick=()=>showMap();
 $('say').onclick=showChat;$('night').onclick=skyMenu;$('audio').onclick=()=>{
  sound.enabled=!sound.enabled;unlock();if(sound.master)sound.master.gain.value=sound.enabled?.42:0;$('audio').classList.toggle('muted',!sound.enabled)
 };
 renderStamps();
+
+
+ // Changing the active screen never starts a camera tour. Desktop and
+ // touch expose the same destinations, plus the in-world interactions.
+ function pilotMenu(){
+    if(state.modal||state.full||Trips.active)return;
+    const rows=[
+      ['map','地图与传送','按区域或名称找目的地　M',()=>showMap()],
+      ['bag','背包','物品、补给与换装　B',()=>Life9.open('bag')],
+      ['life','岛上生活','账号、钱包、酒店、建造与经营　L',()=>Life9.open()],
+      ['partner','邀请同伴','两个人在同一座岛上生活　I',showRoom],
+      ['journal','旅行手记','岛屿印章与探索进度　Tab',showPass],
+      ['outing','云瀑八景',Trips.canJoin()?'同伴正在活动，点此加入　Y':'上山、潜游和乘摩天轮　Y',()=>Trips.show()],
+      ['camera','画质与拍照','画质、镜头倍率、景深与照片　V',showCamera],
+      ['time','岛上时间','设置天色和时间流速　K',skyMenu],
+      ['help','操作指引','移动、载具和岛屿生活　/',help]
+    ];
+    Trips.pick('游戏菜单',touchMode?'左手移动，右手滑动环顾。走近设施后，轻点屏幕上的互动提示。':'WASD 移动　·　Shift 加速　·　空格跳跃　·　E 互动',
+      rows.map(([k,n,d,go])=>[n,d,go,k==='outing'&&Trips.canJoin()]));
+    $('sheet').classList.add('game10');
+    rows.forEach(([key],i)=>$('choice'+i).dataset.command=key)
+ }
+ $('help').onclick=pilotMenu;
+ $('pilotBag').onclick=()=>{if(!state.modal&&!Trips.active&&!state.full)Life9.open('bag')};
 

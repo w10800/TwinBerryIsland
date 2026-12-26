@@ -84,7 +84,7 @@ function preflight(){
     'engine.js':['function permitted9('],
     'atlas.js':['joinPeer','moveError','closeSheet'],
     'camera.js':['viewBack','data-fx='],
-    'layout.html':['id="shade"','id="close"','id="civil"','id="clockHUD"','id="radar"','id="photo"','id="welcomePlay"']
+    'layout.html':['id="shade"','id="close"','id="civil"','id="clockHUD"','id="radar"','id="photo"','id="pilotBag"']
   };
   for(const [file,needles] of Object.entries(contracts)){
     const code=fs.readFileSync(path.join(src,file));
@@ -252,11 +252,11 @@ async function openPlayer(browser,url,name){
     if(m.type()==='error'||m.text().includes('解码失败'))errors.push(safe(m.text()).slice(-460))
   });
   p.on('crash',()=>errors.push(name+' 的页面崩溃'));
+  await p.addInitScript(()=>localStorage.setItem('isles.graphics.v8','light'));
   await p.goto(url,{waitUntil:'domcontentloaded',timeout:Math.max(limit,110000)});
   await p.waitForSelector('body[data-ready="true"]',{timeout:Math.max(limit,110000)});
   await until(p,s=>s.joined&&s.ready&&s.online&&s.guest,'没有以游客身份连入双人房');
-  if(await p.locator('#welcomePlay').isVisible())await press(p,'#welcomePlay');
-  await press(p,'#photo');await press(p,'[data-fx="light"]');await press(p,'#viewBack');
+  await press(p,'#help');await press(p,'[data-command=camera]');await press(p,'[data-fx="light"]');await press(p,'#viewBack');
   // Register, sign out, then enter the same credentials again via the UI.
   await tab(p,'profile');await press(p,'#pickRegister');
   const secret=randomBytes(20).toString('hex');secrets.push(secret);

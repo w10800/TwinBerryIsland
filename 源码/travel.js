@@ -1,19 +1,28 @@
-// Flight clearance includes an entire half-span. The cached field only guides
-// cruise control. Exact footprints and headroom decide takeoff and touchdown.
-const ceiling9=560;
+// The terrain envelope supports the aerial survey and high-level sightseeing.
+// The jet pack checks only the occupied volume at the current height.
+const ceiling9=875;
 const airspace=(()=>{
  // The field stores centimetres. It includes a conservative half-diagonal
  // when rasterising thin glass or cable supports on the one-metre grid.
- const W=2501,H=2048,x0=1250,z0=1550,field=new Uint16Array(W*H);
+ // Sparse 64 m pages keep one-metre accuracy at buildings, without
+ // reserving a dense 18 × 13 km array for empty sea and mountains.
+ const field=new Map(),pageKey=(i,j)=>(i>>6)*512+(j>>6);
  function stampArea(x,z,rx,rz,y,test){
-  if(y<=0)return;
-  const endX=min(W-1,Math.ceil(x+rx+x0)),endZ=min(H-1,Math.ceil(z+rz+z0)),v=Math.ceil(y*100);
-  for(let j=max(0,Math.floor(z-rz+z0));j<=endZ;j++)
-   for(let i=max(0,Math.floor(x-rx+x0));i<=endX;i++){
-    let k=j*W+i;if(field[k]>=v)continue;
-    if(test(i-x0,j-z0))field[k]=v
-   }
+    if(y<=0)return;
+    const endX=Math.ceil(x+rx),endZ=Math.ceil(z+rz),v=min(65535,Math.ceil(y*100));
+    for(let j=Math.floor(z-rz);j<=endZ;j++){
+       let key=-1e8,page;
+       for(let i=Math.floor(x-rx);i<=endX;i++){
+          const id=pageKey(i,j);
+          if(id!==key){key=id;page=field.get(id)}
+          const k=(j&63)*64+(i&63);
+          if((page&&page[k]>=v)||!test(i,j))continue;
+          if(!page){page=new Uint16Array(4096);field.set(id,page)}
+          page[k]=v
+       }
+    }
  }
+
  for(let r of bounds){
   const w=abs(r.w*r.c)+abs(r.d*r.s)+.715,d=abs(r.w*r.s)+abs(r.d*r.c)+.715;
   stampArea(r.x,r.z,w,d,r.top,(x,z)=>hit(r,x,z,.71))
@@ -24,7 +33,7 @@ const airspace=(()=>{
   let [x,z,r,b,h]=crown;
   stampArea(x,z,r+.71,r+.71,h,(u,v)=>(u-x)**2+(v-z)**2<=(r+.71)**2);
   for(let i=Math.floor((x-r-1)/16);i<=Math.floor((x+r+1)/16);i++)for(let j=Math.floor((z-r-1)/16);j<=Math.floor((z+r+1)/16);j++){
-   let k=i*256+j;if(!crowns.has(k))crowns.set(k,[]);crowns.get(k).push(crown)
+   let k=i*1024+j;if(!crowns.has(k))crowns.set(k,[]);crowns.get(k).push(crown)
   }
  }
  for(let j=-70;j<=-24;j++)for(let i=-167;i<=-120;i++){
@@ -32,23 +41,27 @@ const airspace=(()=>{
  }
  for(let j=Math.floor(Ridge.zStart);j<=-17;j++)for(let i=Math.floor(Ridge.xStart);i<=-84;i++){
    const h=max(Ridge.mask(i,j,.65),Cladding.top(i,j));if(h<2.1)continue;
-   const k=(j+z0)*W+i+x0;field[k]=max(field[k],Math.ceil(h*100))
+   stampArea(i,j,0,0,h,()=>true)
  }
  const offsets=[];
- for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)if(i*i+j*j<=25)offsets.push(i*W+j);
+ for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)if(i*i+j*j<=25)offsets.push(i,j);
  function clearance(x,z){
-  let at=Math.round(z+z0)*W+Math.round(x+x0),h=0;
-  for(let i=0;i<offsets.length;i++)h=max(h,field[at+offsets[i]]||0);
-  return max(3.45,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.road?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
+  const a=Math.round(x),b=Math.round(z);let h=0;
+  for(let k=0;k<offsets.length;k+=2){
+     const i=a+offsets[k],j=b+offsets[k+1];
+     const tile=field.get(pageKey(i,j));
+     if(tile)h=max(h,tile[(j&63)*64+(i&63)])
+  }
+  return max(3.45,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
  }
  function open(x,z,y,pad=.604){
-  if(max(partial9.harbor?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0)>max(.05,y+.12))return false;
+  if(max(partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0)>max(.05,y+.12))return false;
   for(let r of walls.get(locKey(x,z))||blank){
    if(r.top<=y+.055||!hit(r,x,z,pad))continue;
    if(r.kind==='stair'&&r.top<y+.34)continue;
    return false
   }
-  for(let [u,v,r,b,h] of crowns.get(Math.floor(x/16)*256+Math.floor(z/16))||blank)
+  for(let [u,v,r,b,h] of crowns.get(Math.floor(x/16)*1024+Math.floor(z/16))||blank)
    if(h>y+.28&&(u-x)**2+(v-z)**2<(r+pad)**2)return false;
   return (partial9.massif?.mask(x,z,min(.37,pad))??-100)<=y+.38&&Cladding.top(x,z)<=y+.146&&Ridge.mask(x,z,min(pad,.466))<=max(1.675,y+.269)&&stoneTop(x,z,min(pad,.366))<y+.236
  }
@@ -99,7 +112,7 @@ function toggleTravel(){
  if(game.inside()||!grounded){toast('先回到地面或水面再出发',1.8);return}
  if(P.y<=.02){
   if(!surfFree(P.x,P.z,P.yaw)){toast('附近有障碍，游到开阔水面再试试。');return}
-  state.travel='foil';P.y=.02;state.swim=false
+  state.travel='foil';P.y=.02;state.swim=false;SurfDrive10.mount()
  }else{
   if(solidAtFoot(P.x,P.z,P.y,.448,bodyHeight+.22)||
      [-.39,.54].some(n=>solidAtFoot(P.x+n*sin(P.yaw),P.z-n*cos(P.yaw),P.y,.186,1.37))){
@@ -109,12 +122,48 @@ function toggleTravel(){
  }
  stopMotion();state.bank=0;game.cancelRace?.();
  if(P.pitch>-.035)P.pitch=-.112;
+ if(state.travel==='foil'){
+   toast(touchMode?'冲浪板 · 左手控制方向，右侧调速或刹车':'电动冲浪板　+ / − 或滚轮调速　Shift 冲刺　X 刹车　R 收起',3.19);return
+ }
  toast(transportNames[state.travel]+(touchMode?'　·　推满摇杆加速':'　·　Shift 加速　R 收起'),2.5)
 }
+// Keep separate air and sea throttle presets. Full stick remains useful
+// for positioning at the selected speed. On a touch device a long press
+// on the + key steps all the way to the fastest setting.
+const SurfDrive10=(()=>{
+ const marks=[3,6,10,14,18,22,26,31,37,44];
+ let mark=4,delay=0,trim=0;
+ const ctrl={throttle:marks[mark],brake:false,boost:false,brakeUntil:0,oldYaw:0,bend:0};
+ function mount(){
+   delay=trim=0;
+   Object.assign(ctrl,{brake:false,boost:false,brakeUntil:0,oldYaw:P.yaw,bend:0})
+ }
+ function notch(dir){
+   if(!dir||state.travel!=='foil'||state.modal)return;
+   mark=clamp(mark+dir,0,marks.length-1);
+   ctrl.throttle=marks[mark];delay=.237;trim=dir
+ }
+ function setpoint(dt){
+   const delta=+(keys.has('Equal')||keys.has('NumpadAdd')||keys.has('JetPlus'))-
+     +(keys.has('Minus')||keys.has('NumpadSubtract')||keys.has('JetMinus'));
+   if(delta){
+     if(delta!==trim)notch(delta);
+     if((delay-=dt)<=0){notch(delta);delay=.162}
+   }else{trim=0;delay=0}
+   ctrl.bend=clamp(shortAngle(P.yaw-ctrl.oldYaw)/max(.015,dt),-2.18,2.18);
+   ctrl.oldYaw=P.yaw;
+   ctrl.brake=keys.has('KeyX')||keys.has('JetBrake')||ctrl.brakeUntil>state.time;
+   ctrl.boost=!delta&&!ctrl.brake&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));
+   return ctrl.brake?0:ctrl.boost?marks.at(-1):ctrl.throttle
+ }
+ return {setpoint,marks,ctrl,notch,mount,get mark(){return mark}}
+})();
+function drive10(){return state.travel==='foil'?SurfDrive10:Flight10}
+function throttle10(){return state.travel==='foil'?SurfDrive10.ctrl:flight}
 function surfFree(x,z,yaw){
  for(let d of [0,.86,-.78]){
    const u=x+d*sin(yaw),v=z-d*cos(yaw);
-   if(surfaceAt(u,v,.25)>.029||solidAtFoot(u,v,-.097,.317,2.091))return false
+   if(surfaceAt(u,v,.25)>.029||solidAtFoot(u,v,-.097,.317,d===0?2.313:1.602))return false
  }
  return true
 }
@@ -127,109 +176,212 @@ function rideWave(x,z){
  }
  P.x=x;P.z=z;P.y=.02;return true
 }
-function toggleWing(){
- if(state.modal||state.ride||dialogueNPC||Trips.active)return;
- introDone();
- if(state.travel==='wing'){
-  if(state.autoLand){
-   state.autoLand=false;flight.aim=null;state.climbing=true;flight.alt=max(P.y+4,airspace.clearance(P.x,P.z)+2);
-   toast('已取消降落',1.6);return
-  }
-  let aim=safeSite(P.x,P.z,P.y,true,28,state.peer);
-  if(!aim){toast('下方没有空位，先飞到海边或露台上空。');return}
-  flight.aim=aim;flight.descentAge=0;state.autoLand=true;state.climbing=false;velX=velZ=0;
-  const gap=rangeOf(aim);flight.cruise=gap>.22?max(23,P.y):P.y;
-  if(gap>.02)for(let i=1,N=Math.ceil(gap/.45);i<=N;i++){
-    const k=i/N;flight.cruise=max(flight.cruise,airspace.clearance(P.x+(aim.x-P.x)*k,P.z+(aim.z-P.z)*k))
-  }
-  toast((gap>1.4?'移到附近空地 · ':'')+'自动降落'+(touchMode?'':'　F 取消'),1.8);return
- }
- if(game.inside()||!airspace.open(P.x,P.z,P.y,.53)){
-  toast('头顶有遮挡。走到空地，或从地图传送到主宅观景台。',3.45);return
- }
- if(state.boat)state.boat=false;
- if(state.travel)dismount(false);
- stopMotion();forcedView=null;state.travel='wing';state.autoLand=false;state.climbing=true;
- state.swim=false;state.bank=0;game.cancelRace?.();
- flight.oldYaw=P.yaw;flight.launchAge=0;flight.alt=clamp(max(P.y+13.4,24),6,ceiling9);flight.aim=null;flight.unfold=0;
- P.pitch=clamp(P.pitch,-.49,-.228);
- toast(touchMode?'飞行翼展开 · 摇杆飞行，按住升降，轻点降落':'飞行翼展开　空格上升　Q 下降　F 降落',3.3)
-}
-function flyWing(dt,input){
- const cruise=highSpeed?pace.wingFast:pace.wing,x0=P.x,z0=P.z,alt0=P.y;
- const rise=(+(keys.has('Space')||keys.has('KeyJ'))-+(keys.has('KeyQ')||keys.has('KeyX')));
- const bend=clamp(shortAngle(P.yaw-flight.oldYaw)/max(.015,dt),-2.1,2.1);
- flight.oldYaw=P.yaw;
- const ticks=max(1,Math.ceil(dt*100)),slice=dt/ticks;
- for(let i=0;i<ticks;i++){
-  const smooth=1-Math.exp(-slice*5.66),clearance=airspace.clearance(P.x,P.z);
-  if(state.autoLand){
-   const a=flight.aim,gap=rangeOf(a);
-   if(P.y<0&&a.y<0)flight.unfold=0;
-   if(P.y<airspace.clearance(P.x,P.z)&&gap>.02)flight.unfold=max(0,flight.unfold-slice*6);
-   if(gap>.018){
-    if(P.y<flight.cruise-.03)P.y=min(flight.cruise,P.y+slice*14);
-    else{
-     const k=min(1,slice*min(16,3.9*gap+1.84)/gap);
-     P.x+=(a.x-P.x)*k;P.z+=(a.z-P.z)*k
+
+// Personal flight uses a swept body in the current storey. The old skyline
+// field is still useful for the high-altitude survey, not for jet clearance.
+const Flight10=(()=>{
+ const r=.366,tall=1.871,tolerance=.024,dead=.004;
+ const marks=[3,6,10,16,24,35,50,65,80,100,120,140];
+ let mark=6,delay=0,trim=0,wheelAmount=0,lastWheel=-1e4;
+ const ceiling=(x,z,y)=>min(ceiling9,headroom(x,z,y,r)-(tall-bodyHeight)-tolerance);
+ function base(x,z,y,allowStep=false){
+    const natural=groundLevel(x,z,y);
+    let foot=max(natural,stoneTop(x,z,.235),Ridge.mask(x,z,.205));
+    if(Massif.contains(x,z))foot=max(foot,Massif.mask(x,z,.23));
+    if(Orchard9.contains?.(x,z))foot=max(foot,Orchard9.mask(x,z,.238));
+    // A floor is a two-sided slab. Only surfaces *below* the feet support
+    // a landing. The underside of the next floor limits ascent separately.
+    const step=allowStep?.277:.017;
+    for(const b of walls.get(locKey(x,z))||blank){
+       if(b.top<=foot||b.top>y+step||!hit(b,x,z,r))continue;
+       if(b.top>y+.017&&b.kind!=='stair'&&b.kind!=='slab')continue;
+       foot=b.top
     }
-   }else{
-    P.x=a.x;P.z=a.z;
-    flight.descentAge+=slice;
-    P.y-=min(P.y-a.y,slice*min(2.3+39*flight.descentAge,clamp((P.y-a.y)*2.65,1.82,highSpeed?48:32)));
-    if(P.y-a.y<.022){
-     if(blocked(a.x,a.z,a.y,.326)){
-       const next=safeSite(a.x,a.z,P.y+.4,true,28,state.peer);
-       if(next){flight.aim=next;flight.cruise=max(P.y,airspace.clearance(a.x,a.z)+4,airspace.clearance(next.x,next.z)+4,23);continue}
-       state.autoLand=false;state.climbing=true;flight.alt=max(P.y+5,21);continue
-     }
-     let pitch=clamp(P.pitch,-.23,.44);
-     place(a.x,a.z,P.yaw,pitch,a.y);flight.aim=null;flight.unfold=0;
-     toast(state.swim?'落到海面 · 可使用电动冲浪板':'飞行翼已收好',1.85);return
+    return foot
+ }
+ const floor=(x,z,y,walking)=>max(y> -1.521?0:-9,base(x,z,y,walking));
+ function blockedJet(x,z,y){
+    if(y>ceiling9+.001||!inLagoon(x,z)||!permitted9(x,y,z))return true;
+    const b=state.peer;
+    if(b&&abs(y-b.y)<1.923&&(x-b.x)**2+(z-b.z)**2<.817**2&&
+       (x-b.x)**2+(z-b.z)**2<(P.x-b.x)**2+(P.z-b.z)**2-.00001)return true;
+    return !!solidAtFoot(x,z,y,r,tall,false)
+ }
+ function fit(x,y,z){
+    return y>=base(x,z,y)-.025&&!blockedJet(x,z,y)
+ }
+ function notch(d){
+    if(!d||state.travel!=='wing'||state.autoLand||state.modal)return;
+    mark=clamp(mark+d,0,marks.length-1);
+    flight.throttle=marks[mark];delay=.224;trim=d
+ }
+ function reset(){
+    flight.brakeUntil=0;flight.brake=false;flight.throttle=marks[mark];flight.liftSpeed=0;
+    flight.aim=null;flight.locked=false;delay=0;trim=0;wheelAmount=0;
+    flight.avoiding=false;flight.launchAge=0;flight.oldYaw=P.yaw;
+    flight.tilt=0;flight.unfold=3;flight.alt=P.y
+ }
+ function takeoff(){
+    let foot=P.y;
+    // Starting just above the surface also works while swimming.
+    if(state.swim||state.boat)foot=max(foot,0);
+    if(blockedJet(P.x,P.z,foot+.008)){
+       toast('背包碰到了身边的物体。稍微挪开就能起飞。',1.8);return false
     }
+    if(state.travel)dismount(false);
+    state.boat=false;state.swim=false;state.travel='wing';
+    stopMotion();forcedView=null;state.autoLand=false;state.bank=0;game.cancelRace?.();
+    P.y=foot;viewY=foot;
+    reset();
+    const sky=ceiling(P.x,P.z,foot);
+    // A covered landing starts with a small hover. Under the open sky the
+    // assisted lift can be interrupted by ANY directional or brake input.
+    const room=sky-foot<22;
+    flight.alt=clamp(room?foot+.42:max(24,foot+13.4),foot,max(foot,sky));
+    state.climbing=flight.alt>foot+.024;
+    P.pitch=room?clamp(P.pitch,-.394,.262):clamp(P.pitch,-.49,-.14);
+    toast(touchMode?'喷射背包 · 左手移动，右侧调速和升降':'喷射背包　＋ / − 调速　Shift 极速　X 刹车　空格升　Q 降',3);
+    return true
+ }
+ function toggle(){
+    if(state.modal||state.ride||dialogueNPC||Trips.active)return;
+    introDone();
+    if(state.travel!=='wing')return takeoff();
+    if(state.autoLand){
+       state.autoLand=state.climbing=false;flight.liftSpeed=0;flight.alt=P.y;
+       toast('取消降落 · 悬停',1.5);return
+    }
+    velX=velZ=flight.liftSpeed=state.speed=0;state.climbing=false;
+    // Commit a new descent after a quick brake tap. A released button
+    // can leave a short braking impulse, but an actual held key or a new
+    // brake press must still interrupt the descent.
+    flight.brakeUntil=0;
+    state.autoLand=true;flight.descentAge=0;flight.brake=false;flight.avoiding=false;
+    // No nearest-site search. A choice to land never changes the player's
+    // horizontal coordinates, even if there are other levels above.
+    toast('垂直降落 · 再按 F 可取消',1.231)
+ }
+ function finish(y){
+    // Headroom and room key are rechecked at touchdown. Do not displace
+    // another visitor or force the player through a locked door.
+    if(blocked(P.x,P.z,y,.268)||!permitted9(P.x,y,P.z)){
+      state.autoLand=false;
+      flight.liftSpeed=0;flight.alt=P.y;
+      toast('下方被占用，已悬停。可以横移后再落地。',2.12);
+      return false
+    }
+    const pitch=clamp(P.pitch,-.82,.588);
+    place(P.x,P.z,P.yaw,pitch,y);flight.unfold=0;flight.alt=P.y;
+    flight.liftSpeed=0;flight.brake=false;
+    toast(state.swim?'抵达水面 · R 使用冲浪板':'喷射背包已收好',1.37);return true
+ }
+ function stepDown(dt){
+    const below=base(P.x,P.z,P.y);
+    const y=below<0&&P.y>=-1.59?max(-1.31,below):below;
+    const gap=P.y-y;
+    if(gap<.041){finish(y);return}
+    flight.descentAge+=dt;
+    // Approach quickly over open water, flare before the nearest floor.
+    const speed=min(highSpeed?86:52,5.186+48*flight.descentAge,max(1.47,sqrt(82*gap)));
+    const next=max(y,P.y-speed*dt);
+    if(blockedJet(P.x,P.z,next)){
+      state.autoLand=false;flight.liftSpeed=0;flight.alt=P.y;
+      toast('下方有障碍，已悬停');return
+    }
+    P.y=next;
+    if(next-y<.038)finish(y)
+ }
+ function lateral(u,v){
+    if(!inLagoon(u,v))return false;
+    let y=P.y;
+    // Moving under an awning never raises the craft to its roof. A shallow
+    // change in the ground can be followed provided headroom remains.
+    const low=floor(u,v,y,true);
+    if(low-y>.278)return false;
+    if(low>y-.022)y=low+.024;
+    if(blockedJet(u,v,y))return false;
+    P.x=u;P.z=v;P.y=y;return true
+ }
+ function update(dt,input){
+   const x0=P.x,z0=P.z,alt0=P.y;
+   const up=+(keys.has('Space')||keys.has('KeyJ'))-+keys.has('KeyQ');
+   const brake=keys.has('KeyX')||keys.has('JetBrake')||flight.brakeUntil>state.time;
+   const delta=+(keys.has('Equal')||keys.has('NumpadAdd')||keys.has('JetPlus'))-
+      +(keys.has('Minus')||keys.has('NumpadSubtract')||keys.has('JetMinus'));
+   if(delta){
+      if(delta!==trim)notch(delta);
+      delay-=dt;
+      if(delay<=0){notch(delta);delay=.143}
+   }else{trim=0;delay=0}
+   const boost=!delta&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));
+   const cruise=boost?marks.at(-1):flight.throttle;
+   const push=hypot(input.x,input.z)>.012;
+   if(state.autoLand&&(brake||up>0)){state.autoLand=false;flight.liftSpeed=0}
+   if(brake||up||push)state.climbing=false;
+   flight.brake=brake;flight.boost=boost;flight.avoiding=false;
+   const bend=clamp(shortAngle(P.yaw-flight.oldYaw)/max(.015,dt),-2.168,2.168);
+   flight.oldYaw=P.yaw;
+   const rate=boost?52:clamp(cruise*.397,2.788,31);
+   const horizontal=max(hypot(velX,velZ),push?cruise:0);
+   const vertical=state.autoLand?max(6,min(86,6+48*(flight.descentAge+dt))):max(abs(flight.liftSpeed),state.climbing?19:up?rate:0);
+   // At 140 m/s the sweep still advances less than a body radius at once.
+   // A low frame rate cannot allow skipping thin glass, railings or a door.
+   const n=max(1,Math.ceil(dt*max(64,horizontal/.229,vertical/.176))),slice=dt/n;
+   for(let i=0;i<n;i++){
+      if(state.autoLand){
+         stepDown(slice);if(state.travel!=='wing')return;
+         continue
+      }
+      flight.launchAge+=slice;
+      const k=1-Math.exp(-slice*(brake?49:!push?12:cruise<hypot(velX,velZ)?8.48:5.08));
+      const target=brake?0:cruise;
+      velX+=(input.x*target-velX)*k;velZ+=(input.z*target-velZ)*k;
+      if((!push||brake)&&hypot(velX,velZ)<.025)velX=velZ=0;
+      let climb=state.climbing?min(18.11,5.2+31*flight.launchAge,max(0,flight.alt-P.y)*4.6):up*rate;
+      if(brake)climb=0;
+      flight.liftSpeed+=(climb-flight.liftSpeed)*(1.-Math.exp(-slice*(brake?42:up?10.1:13.673)));
+      if(abs(flight.liftSpeed)<.008&&!up)flight.liftSpeed=0;
+      if(flight.liftSpeed!==0||state.climbing){
+         let y=P.y+flight.liftSpeed*slice;
+         const lo=floor(P.x,P.z,P.y,false)+.029;
+         const hi=ceiling(P.x,P.z,P.y);
+         if(y>hi||y<lo){flight.liftSpeed=0;flight.avoiding=true}
+         if(hi>=lo)y=clamp(y,lo,hi);else y=P.y;
+         if(state.climbing)y=min(y,flight.alt);
+         if(!blockedJet(P.x,P.z,y))P.y=y;
+         else {flight.liftSpeed=0;flight.avoiding=true;state.climbing=false}
+         if(state.climbing&&P.y>=flight.alt-.026){flight.liftSpeed=0;state.climbing=false}
+      }
+      if(!velX&&!velZ)continue;
+      const dx=velX*slice,dz=velZ*slice;
+      if(lateral(P.x+dx,P.z+dz))continue;
+      flight.avoiding=true;
+      // Slide along the available tangent. A blocked coordinate is never
+      // applied and cannot accumulate a hidden burst of velocity.
+      if(abs(dx)>.00001&&!lateral(P.x+dx,P.z))velX=0;
+      if(abs(dz)>.00001&&!lateral(P.x,P.z+dz))velZ=0
    }
-   if(gap<.05)flight.unfold=min(flight.unfold,clamp((P.y-a.y-.46)/(clearance-a.y+.1),0,1)*3);
-   continue
-  }
-  if(rise)flight.alt=clamp((rise<0?min(flight.alt,P.y):max(flight.alt,P.y))+rise*slice*(highSpeed?37:17),3.45,ceiling9);
-  if(state.climbing&&P.y>=clearance-.02)state.climbing=false;
-  if(!state.climbing){
-   velX+=(input.x*cruise-velX)*smooth;velZ+=(input.z*cruise-velZ)*smooth
-  }
-  const u=P.x+velX*slice,v=P.z+velZ*slice;
-  let required=airspace.clearance(u,v);
-  if(!state.climbing){
-   for(let n=1;n<=4;n++){
-    let sec=n*.148;
-    required=max(required,airspace.clearance(u+velX*sec,v+velZ*sec)-18.6*sec+1.56)
-   }
-  }
-  const buddy=state.peer;
-  let alt=max(flight.alt,required);flight.avoiding=required>flight.alt+.8;
-  if(buddy?.mode==='飞行翼'&&state.seat===1&&rangeOf(buddy)<10.8){
-    // For two simultaneous launches the blue wing takes the upper track.
-    const sep=3.86*clamp((10.8-rangeOf(buddy))/2.49,0,1);
-    if(abs(alt-buddy.y)<sep){
-     alt=buddy.y+sep<=ceiling9?buddy.y+sep:max(required,buddy.y-sep)
-    }
-  }
-  const climbLimit=highSpeed?37:17;
-  flight.launchAge+=slice;
-  const upLimit=min(2.36+31.3*flight.launchAge,required>P.y?max(30,climbLimit):climbLimit);
-  P.y+=clamp((alt-P.y)*6,-climbLimit,upLimit)*slice;
-  if(!state.climbing&&P.y>=airspace.clearance(u,v)-.021){
-    if(inLagoon(u,v)){P.x=u;P.z=v}
-    else if(inLagoon(u,P.z)){P.x=u;velZ=0}
-    else if(inLagoon(P.x,v)){P.z=v;velX=0}
-    else velX=velZ=0
-  }
-  flight.unfold=min(3,flight.unfold+slice*(P.y>=clearance-.5?4.6:1.79))
+   if(!state.climbing)flight.alt=P.y;
+   state.bank+=(clamp(-input.side*.182-bend*.084,-.274,.274)-state.bank)*(1-Math.exp(-7.055*dt));
+   state.speed=hypot(P.x-x0,P.z-z0)/dt;
+   flight.tilt+=((P.y-alt0)/dt-flight.tilt)*(1-Math.exp(-6*dt));
+   viewY=P.y;tilt=0
  }
- state.bank+=(clamp(-input.side*.249-bend*.119,-.39,.39)-state.bank)*(1-Math.exp(-6.36*dt));
- state.speed=hypot(P.x-x0,P.z-z0)/dt;
- flight.tilt+=((P.y-alt0)/dt-flight.tilt)*(1-Math.exp(-4*dt));
- viewY=P.y;tilt=0
-}
+ function wheel(e){
+   if(state.travel!=='wing'&&state.travel!=='foil'||state.autoLand||state.modal||e.ctrlKey||e.metaKey)return;
+   e.preventDefault();
+   let now=performance.now();
+   if(now-lastWheel>246)wheelAmount=0;
+   wheelAmount-=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?90:1);lastWheel=now;
+   if(abs(wheelAmount)>=33){drive10().notch(Math.sign(wheelAmount));wheelAmount=0}
+ }
+ canv.addEventListener('wheel',wheel,{passive:false});
+ return {toggle,update,fit,base,ceiling,notch,reset,marks,get mark(){return mark}}
+})();
+function toggleWing(){return Flight10.toggle()}
+function flyWing(dt,input){Flight10.update(dt,input)}
+
+
 // Camera arm: sweep out from the avatar until the first obstruction and
 // contract immediately. The view only lengthens gradually when the path clears.
 let followDistance=0,lastWarp=-1,forcedView=null;
@@ -256,20 +408,19 @@ function cameraClear(x,y,z,r=.196){
 function moveView(t,dt){
  if(Land9.lens())return;
  if(Trips.active?.lens){Trips.lens(t,dt);return}
- if(Lookout.first(t))return;
  const wing=state.travel==='wing',scooter=state.travel==='scooter',foil=state.travel==='foil';
  const bob=state.ride||state.airborne?0:state.boat?.055*sin(3.6*t):state.swim?.067*sin(2.33*t):state.travel?0:sin(2*walkTime)*.025*tilt;
- const eyeAdd=foil?.236+clamp(state.speed/16,0,1)*.13:scooter?.201:0;
+ const eyeAdd=foil?.228+foilLift10(state.speed):scooter?.201:0;
  let eye=viewY+1.63+eyeAdd+bob-landingDip,pitch=P.pitch;
  let wanted=preferThird()&&!dialogueNPC&&!state.ride;
  if(state.warp!==lastWarp){followDistance=0;lastWarp=state.warp}
  if(wanted){
   pitch=clamp(P.pitch,-1.195,1.16);
   const ratio=innerHeight/innerWidth;
-  let d=wing?max(9.35,6.36*ratio):state.boat?max(5.98,3.47*ratio):state.travel?max(4.73,2.94*ratio):max(3.97,2.6*ratio);
+  let d=wing?max(3.91+1.77*clamp(state.speed/140,0,1),3.37*ratio):state.boat?max(5.98,3.47*ratio):state.travel?max(4.73+(foil?clamp(state.speed/44,0,1)*1.21:0),2.94*ratio):max(3.97,2.6*ratio);
   const lens=min(3.2,glassLens.zoom);
   d*=lens;
-  const height=wing?1.525:state.boat?1.49:state.swim?1.53:1.064+eyeAdd;
+  const height=wing?1.049:state.boat?1.49:state.swim?1.53:1.064+eyeAdd;
   const anchor=viewY+height;
   const dx=-sin(P.yaw)*cos(pitch),dz=cos(P.yaw)*cos(pitch),dy=-sin(pitch)+(wing?.122:.114)/lens;
   let safe=d;
@@ -281,7 +432,7 @@ function moveView(t,dt){
   }
   if(followDistance===0||safe<followDistance)followDistance=safe;
   else followDistance+=(safe-followDistance)*(1-Math.exp(-dt*7.22));
-  if(followDistance>(wing?2.68:state.boat?1.44:.928)){
+  if(followDistance>(wing?1.17:state.boat?1.44:.928)){
    cam.position.set(P.x+dx*followDistance,anchor+dy*followDistance,P.z+dz*followDistance);
    state.localAvatar=true
   }else wanted=false
@@ -317,14 +468,15 @@ function positionRider(index,x,y,z,yaw,preset,velocity,time,wave,visible,bank=0,
    if(mode==='foil')root.rotation.y+=.626
  }
  avatar.pose(time,velocity,wave,preset,0,false,vy);
+ if(mode==='wing')ride.fit(avatar,time,velocity,bank,vy);
  if(ride&&mode!=='wing')avatar.standOn(ride.frame,mode==='foil');
- if(ride&&ride.half)avatar.rowWith(ride.grip,ride.half)
+ if(ride&&ride.half&&mode!=='wing')avatar.rowWith(ride.grip,ride.half)
 }
 function ownPose(t){
  ownGround.visible=false;
  if(!state.localAvatar||state.ride||Trips.active?.cast)return;
  const i=state.seat;
- positionRider(i,P.x,P.y,P.z,P.yaw,travelMode(),state.speed,t,state.wave>performance.now(),true,state.bank,flight.unfold,fall);
+ positionRider(i,P.x,P.y,P.z,P.yaw,travelMode(),state.speed,t,state.wave>performance.now(),true,state.bank,flight.unfold,state.travel==='wing'?flight.tilt:fall);
  const a=partnerModels[i],b=boats[i];
  if(state.boat){
   a.root.rotation.y=b.root.rotation.y;

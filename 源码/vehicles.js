@@ -1,5 +1,6 @@
 // Shared local frame for rides. +Z is the nose. Small fitted parts are merged
 // into static vertex-colour batches; only the moving hubs and sails are separate.
+function foilLift10(speed){return .145*R8.smooth(1,14,speed)+.067*R8.smooth(12,44,speed)}
 function islandVehicles(idx){
  const paint=idx?'#11628a':'#c44042',tip=idx?'#5acdd4':'#ff865b',stripe=idx?'#f4b655':'#f8cc70',
    deep=idx?'#123b59':'#71273a',ivory='#fff0d6',rubber='#17252c',steel='#aebdbb',brass='#dc9851',black='#152737';
@@ -60,106 +61,7 @@ function islandVehicles(idx){
   return {root,frame,grip:group(frame)}
  }
  const wing=vehicle('飞行翼'),scooter=vehicle('电动滑板车'),foil=vehicle('电动冲浪板');
- // Twin fabric airfoils with an arched leading edge and individually tensioned cells.
- const wings=[],rotors=[],cabin=wing.frame;
- for(const s of [1,-1]){
-  const hinge=group(cabin);hinge.position.y=2.54;wings.push(hinge);
-  function sail(f,t,offset=0){
-   const x=f*3.98,span=1.33-2.23*pow(f,1.49),depth=2.49-.68*f-1.44*pow(f,5.25);
-   const billow=.043*pow(abs(sin(PI*12*f)),.76)*sin(PI*t);
-   const y=sin(PI*f)*.259-.164*f+.262*pow(f,8)+.297*sin(PI*t)*(.96-.51*f)-t*(.308-.05*f)+billow;
-   return [s*x,y+offset,span-t*depth]
-  }
-  const pattern=[ivory,ivory,ivory,ivory,ivory,ivory,ivory,ivory,ivory,ivory,ivory,tip,paint,deep];
-  const tint=(f,t)=>{
-    let band=t-.367*sin(f*2.26)-.061*f;
-    if(f>.952)return deep;
-    if(f>.904)return stripe;
-    if(t<.063)return deep;
-    if(t<.116)return stripe;
-    if(t>.967)return deep;
-    if(t>.919)return paint;
-    if(band>.261&&band<.296)return stripe;
-    if(band>.302&&band<.491)return paint;
-    if(band>=.491&&band<.568)return tip;
-    if(f<.064)return tip;
-    if(f<.095)return paint;
-    return f>.86?tip:pattern[Math.floor(f*12)]
-  };
-  // The diagonal stripes are evaluated at each end of every spanwise strip,
-  // avoiding a stair-step on the sweeping line of the sail.
-  function chords(f){
-    const start=.367*sin(f*2.26)+.061*f;
-    return [0,.059,.116,.171,.21,...[.261,.297,.338,.398,.456,.498,.568].map(b=>clamp(start+b,.217,.918)),.919,.967,1]
-  }
-  for(let j=0;j<96;j++){
-   let a=j/96,b=(j+1)/96,l=chords(a),r=chords(b),mid=chords((a+b)*.5);
-   for(let k=0;k<l.length-1;k++){
-    let c=tint((a+b)*.5,(mid[k]+mid[k+1])*.5);
-    quadFace(sail(a,l[k]),sail(b,r[k]),sail(b,r[k+1]),sail(a,l[k+1]),c)
-   }
-  }
-  end(hinge,cloth);
-  for(let j=0;j<=12;j++){
-   let f=j/12;
-   for(let t=0;t<14;t++){
-    strut(sail(f,t/14,.002),sail(f,(t+1)/14,.002),j%3?.006:.012,j%3?'#b58c69':deep)
-   }
-  }
-  for(let j=0;j<36;j++)for(let t of [0,1]){
-    strut(sail(j/36,t),sail((j+1)/36,t),t?.014:.032,t?deep:rubber)
-  }
-  strut([0,-.12,-.1],sail(.67,.369,-.045),.026,steel);
-  for(let f of [.32,.69,.93]){
-   let hub=sail(f,.46,-.018);cap(hub,.055,.042,.056,brass);
-   strut([0,-.51,-.269],hub,.008,steel)
-  }
-  const loc=sail(.968,.17,.018);
-  cap(loc,.076,.052,.085,s>0?'#5ffac7':'#ff4d48');
-  end(hinge);
-  // Twin shrouded motors and stainless hang straps behind the pilot.
-  let centre=[s*.53,1.685,-.53];
-  strut([s*.062,1.564,-.25],centre,.049,deep);
-  strut([s*.061,2.3,-.11],centre,.023,steel);
-  ring(centre,.311,.028,paint,'z');ring([centre[0],centre[1],-.58],.309,.012,brass,'z');
-  for(let i=0;i<3;i++){
-   let a=i*TAU/3;
-   strut([s*.53,1.685,-.478],[s*.53+.314*cos(a),1.685+.314*sin(a),-.528],.013,rubber)
-  }
-  strut([s*.53,1.685,-.404],[s*.53,1.685,-.59],.081,rubber,true);
-  cap([s*.53,1.685,-.595],.076,.076,.037,steel);
-  strut([s*.32,1.127,.443],[0,2.43,.426],.022,steel);
-  strut([s*.32,1.127,.443],[s*.105,.978,-.248],.012,black);
-  strut([s*.13,1.231,-.241],[0,2.37,-.112],.027,rubber);
-  strut([s*.11,1.362,-.206],[s*.21,1.406,.086],.026,deep);
-  end(cabin);
-  let rotor=group(cabin);rotor.position.set(...centre);rotors.push(rotor);
-  for(let i=0;i<4;i++){
-   const a=i*PI/2;
-   cube([cos(a)*.17,sin(a)*.17,0],.24,.029,.019,rubber,.24,0,a)
-  }
-  end(rotor)
- }
- strut([0,2.47,1.25],[0,2.279,-1.193],.046,black);
- cap([0,2.457,1.318],.119,.086,.17,paint);
- cap([0,1.256,-.232],.231,.334,.134,deep);
- cap([0,1.252,-.307],.173,.271,.079,paint);
- cube([0,1.181,-.378],.23,.038,.024,stripe);
- strut([-.366,1.125,.444],[.366,1.125,.444],.024,rubber);
- strut([-.191,1.125,.444],[.191,1.125,.444],.0255,brass);
- wing.grip.position.set(0,1.127,.445);wing.half=.257;
- end(cabin);
- wing.pose=(t,speed,bank,lift)=>{
-  cabin.rotation.set(-.023*min(1,speed/12)+.011*sin(t*2),0,bank*.88,'YXZ');
-  for(let i=0;i<2;i++){
-   let fold=1-clamp((lift-.38)*.48,0,1);
-   let amount=clamp(lift/1.416,0,1);
-   amount=amount*amount*(3-2*amount);
-   wings[i].scale.set(.055+.945*amount,1,.241+.759*amount);
-   wings[i].rotation.z=(i?-1:1)*(.014*sin(3.5*t)+.025*min(1,speed/24)+1.408*fold);
-   rotors[i].rotation.z=(i?-1:1)*(t*38+speed*.4)
-  }
- };
+ Jet10.mount(wing,idx);
  // Long-base commuter scooter with ventilated hubs, mudguards and brake leads.
  const wheels=[];
  for(let k of [-1,1]){
@@ -236,8 +138,9 @@ function islandVehicles(idx){
  ring([0,-.508,-.76],.104,.023,steel,'z');
  end(foil.frame);
  foil.pose=(t,speed,bank)=>{
-   foil.frame.rotation.set(-.031+.018*sin(3.2*t),0,.042*sin(2.7*t)+bank);
-   foil.frame.position.y=.018*sin(t*3.6)+clamp(speed/16,0,1)*.13
+   const glide=R8.smooth(0,44,speed),phase=t*(3.58+idx*.0321);
+   foil.frame.rotation.set(-.028-.043*glide-.029*R8.smooth(1,11,speed)+(.017-.007*glide)*sin(1.027*phase),0,(.037-.024*glide)*sin(.83*phase)+bank);
+   foil.frame.position.y=.017*sin(phase)+.005*glide*cos(phase*2.7)+foilLift10(speed)
  };
  for(let g of [boxShape,cyl,rim,ball])g.dispose();
  return {wing,scooter,foil}

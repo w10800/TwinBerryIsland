@@ -274,8 +274,15 @@ const Commerce9=(()=>{
      const steps=q.unit.actions.filter(t=>{const pt=q.slot.pos(t.x,t.z,t.y);return t.key==='lift'&&t.id!==a.id&&abs(t.y-a.y)>.9&&Land9.allowed(pt.x,pt.y,pt.z)}).sort((a,b)=>a.y-b.y);
      if(!steps.length){toast('在其他楼层也放置升降台，才能连通。');return}
      Trips.pick('楼层选择','选择要到达的升降台。',steps.map(step=>['前往 '+(Math.round((step.y-.22)/3.6)+1)+' 楼','乘升降台',()=>{
-       const end=q.slot.pos(step.x,step.z,step.y),safe=safeSite(end.x,end.z,end.y,false,1.45,state.peer);
-       if(safe){place(safe.x,safe.z,P.yaw,P.pitch,safe.y);optics.reset()}else toast('楼层出口被占用。')
+       // Free designs can have offset platforms. Keep both actual anchor
+       // points, and recheck the live lot and permission when doors reopen.
+       const stops=[a,step].sort((a,b)=>a.y-b.y).map(o=>({
+          ...q.slot.pos(o.x,o.z,o.y),yaw:q.slot.f===1?0:PI,pitch:-.096
+       }));
+       const to=step.y>a.y?2:1,end=stops[to-1],rev=p.designRev;
+       return Lift10.ride({id:'lot'+id,title:p.blueprint?.name||'自建升降台',stops,to,
+         depth:1.08,half:.93,clearance:9.42,allow:()=>buildings.get(id)===q&&
+           current(id)?.designRev===rev&&Land9.allowed(end.x,end.y,end.z)})
      }]));return
     }
     default:relax(a,at)

@@ -7,14 +7,14 @@ const village=['suite','falls','spring','park','paddle','tea'];
 const state={room:null,seat:0,peer:null,latest:0,ping:0,joined:false,look:false,pitchLock:false,ride:null,started:false,dark:false,chat:'',chatUntil:0,chatId:'',wave:0,time:0,netTime:0,speed:0,progress:false,boat:false,swim:false,stopping:false,clicked:false,nowSpot:'',nav:'',noticeUntil:0,seen:new Set(),modal:'',hud:true,keyboard:false,firstMove:0,toastQueue:[],night:0,reset:0,nearest:null,noLock:false,menuBefore:'',localPrevScreen:false,
  travel:'',sky:1,third:false,localAvatar:false,airborne:false,warp:0,bank:0,autoLand:false,climbing:false};
 const bodyRadius=.266,bodyHeight=1.822,stepLimit=.428,blank=[],bounds=[];
-const locKey=(x,z)=>(Math.floor(x/5)+400)*1024+Math.floor(z/5)+400;
+const locKey=(x,z)=>(Math.floor(x/5)+2048)*4096+Math.floor(z/5)+2048;
 function addRect(table,x,z,w,d,angle,bottom,top,kind,track=false){
  const a=angle*rad,c=cos(a),s=sin(a),r={x,z,w:w/2,d:d/2,c,s,bottom,top,kind};
  const rx=abs(r.w*c)+abs(r.d*s)+1.29,rz=abs(r.w*s)+abs(r.d*c)+1.29;
  if(table===walls)bounds.push(r);
  if(track)r.cells=[];
  for(let i=Math.floor((x-rx)/5);i<=Math.floor((x+rx)/5);i++)for(let j=Math.floor((z-rz)/5);j<=Math.floor((z+rz)/5);j++){
-  const k=(i+400)*1024+j+400;if(!table.has(k))table.set(k,[]);table.get(k).push(r);
+  const k=(i+2048)*4096+j+2048;if(!table.has(k))table.set(k,[]);table.get(k).push(r);
   if(track)r.cells.push(k)
  }
  return r
@@ -67,8 +67,8 @@ function stoneTop(x,z,pad){
 }
 function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true){
  if(!inLagoon(x,z))return 'boundary';
- if(partial9.harbor?.contact(x,z,y,radius,height))return 'ferry';
- if(partial9.road?.contact(x,z,y,radius,height))return 'bus';
+ if(partial9.harbor?.contact(x,z,y,radius,height)||partial9.ferries?.contact(x,z,y,radius,height))return 'ferry';
+ if(partial9.road?.contact(x,z,y,radius,height)||partial9.greenway?.contact(x,z,y,radius,height)||partial9.liner?.contact(x,z,y,radius,height))return 'bus';
  if(!permitted9(x,y,z))return 'private';
  if(partial9.massif?.contains(x,z)&&partial9.massif.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';
  if(partial9.orchard&&partial9.orchard.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';
@@ -79,6 +79,7 @@ function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true)
   return r
  }
  if(stoneTop(x,z,min(.23,radius))>y+.055)return 'rock';
+ if(partial9.trees100?.guard(x,z,y,radius,height))return 'trunk';
  const other=state.peer;
  if(checkPeople&&other&&abs(other.y-y)<1.74&&other.mode!=='飞行翼'&&other.mode!=='休息'&&
     (other.x-x)**2+(other.z-z)**2<(radius+(other.boat?.43:.258))**2&&
@@ -111,15 +112,30 @@ function supportAt(x,z,feet,radius=bodyRadius){
  }
  return h
 }
+// A floorArea has no side volume. Keep a toe on its edge during take-off
+// and landing, without widening floors for spawn, navigation or vehicles.
+// The nearest point must still belong to that floor (pools override it).
+function walkSupport10(x,z,y,radius){
+ let h=supportAt(x,z,y,radius);
+ if(state.travel||state.boat||h>=y+.001)return h;
+ for(const r of floors.get(locKey(x,z))||blank){
+  if(r.top<=h||r.top>y+.001||y-r.top>.295||!hit(r,x,z,.196)||hit(r,x,z,.041))continue;
+  const dx=x-r.x,dz=z-r.z;
+  const u=clamp(dx*r.c-dz*r.s,-r.w,r.w),v=clamp(dx*r.s+dz*r.c,-r.d,r.d);
+  if(abs(groundLevel(r.x+r.c*u+r.s*v,r.z-r.s*u+r.c*v,y)-r.top)<.008)h=r.top
+ }
+ return h
+}
 function headroom(x,z,feet=P.y,radius=bodyRadius){
  let top=1000;
  for(let r of walls.get(locKey(x,z))||blank)
   if(r.bottom>=feet+bodyHeight-.011&&r.bottom<top&&hit(r,x,z,radius))top=r.bottom;
  return min(top-bodyHeight,Cladding.headroom(x,z,feet,bodyHeight))
 }
+let stepPrep10=null,waterJump10=false;
 let accumulatedRise=0,fall=0,viewY=P.y,velX=0,velZ=0,walkTime=0,tilt=0,grounded=true,grace=.1,jumpQueue=0,landingDip=0;
 function stopMotion(){
- accumulatedRise=0;fall=0;velX=0;velZ=0;jumpQueue=0;grace=0;grounded=true;
+ stepPrep10=null;waterJump10=false;accumulatedRise=0;fall=0;velX=0;velZ=0;jumpQueue=0;grace=0;grounded=true;
  state.airborne=false;state.speed=0;landingDip=0;tilt=0
 }
 function place(x,z,yaw=PI,pitch=-.04,foot=null){

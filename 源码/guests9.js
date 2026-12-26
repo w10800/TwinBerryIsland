@@ -1,4 +1,3 @@
-
 // Guests of the Central Port and the two hotels. Positions use the same
 // local frames and finished floor levels as Resort9. Four body rigs are
 // shared by all venues; service clerks remain under the venue's control.
@@ -77,25 +76,34 @@ const Guests9=(()=>{
    ['book','hospital',[[-11.082,7.498]],PI,.5],
    ['read','pharmacy',[[5.423,3.791],[1.076,3.718],[-5.924,3.611]],PI*.43]
  ]);
+ // Replace guests9.js's old mall, cafe, gallery and terrace route block.
  venue('mall',75,-318,1.9,'shops',[
-   ['tote','cafe',[[5.231,9.423],[8.146,11.516],[11.421,12.361],[16.391,12.372]],.426],
-   ['guide','mall',[[-4.509,8.616],[-4.201,5.285],[-4.043,2.471]],-1.716],
-   ['read','cafe',[[16.571,6.181],[16.952,1.482],[17.262,-1.565]],.234],
-   ['tote','mall',[[-16.48,-1.913],[-16.371,4.41],[-16.234,9.123],[-17.367,12.276]],-1.811]
+   ['tote','mall',[[4.14,24.09],[4.17,19.11],[4.59,15.29],[6.13,11.92],[9.82,11.43]],1.13],
+   ['guide','cafe',[[-4.27,22.73],[-4.06,17.8],[-4.1,13.12],[-6.91,10.91],[-9.53,10.51]],-1.44],
+   ['tote','mall',[[20.54,14.09],[20.693,10.427],[23.91,10.146],[26.67,10.34]],1.57],
+   ['read','mall',[[-20.49,-3.756],[-20.62,1.336],[-20.437,7.784],[-20.62,13.28]],-1.58]
  ]);
- venue('cafe',75,-318,8.3,'lounge',[
-   ['cup','cafe',[[-25.818,5.527]],-PI*.5,.49],
-   ['tote','mall',[[-22.239,9.651],[-22.437,5.788],[-22.548,.583]],-1.46],
-   ['read','rooftop',[[-16.376,2.491],[-16.481,6.038],[-16.564,10.862]],1.021]
+ venue('cafe',75,-318,7.4,'lounge',[
+   ['cup','cafe',[[-19.1,13.29],[-19.38,8.26],[-19.71,3.13],[-18.84,-1.75]],2.48],
+   ['tote','mall',[[-25.89,-5.87],[-22.67,-5.87],[-20.11,-5.46],[-19.3,-9.69]],-2.134],
+   ['read','cafe',[[-19.88,17.34],[-17.941,15.98],[-17.226,10.05]],1.43]
  ]);
- for(let y of [8.3,14.7])venue('gallery',75,-318,y,'ward',[
-   ['guide','mall',[[21.864,.326],[25.334,-1.243],[28.69,.437]],.831],
-   ['tote','cafe',[[19.762,17.367],[23.469,17.271],[28.321,17.044]],2.84]
+ for(let n of [2,3,4,5])venue('gallery',75,-318,1.9+5.5*n,'shops',[
+   ['tote','mall',[[20.68,-7.83],[20.318,-1.21],[20.23,5.635],[20.43,10.293],[26.812,10.287]],1.57],
+   ['guide','cafe',[[-19.16,-5.25],[-19.377,1.983],[-19.156,10.21],[-24.136,10.035]],-1.53],
+   ['read','mall',[[-5.27,-12.14],[.33,-12.43],[6.55,-12.29]],1.13]
  ]);
- venue('terrace',75,-318,21.323,'baths',[
-   ['cup','cafe',[[-10.734,13.238],[-6.159,14.339],[-2.066,15.22]],0],
-   ['guide','mall',[[13.272,-5.837],[14.811,.226],[13.824,6.717]],-1.424],
-   ['read','mall',[[14.428,16.554],[19.759,17.137],[23.323,17.254]],1.285]
+ venue('terrace',75,-318,34.9,'baths',[
+   ['cup','cafe',[[-18.56,16.77],[-18.28,9.72],[-18.43,3.71],[-18.15,-2.95]],1.57],
+   ['guide','mall',[[18.85,14.08],[18.55,8.63],[18.29,2.1],[18.23,-3.85]],-1.57]
+ ]);
+ for(let n of [7,8,9,10,11])venue('gallery',75,-318,1.9+5.5*n,'ward',[
+   ['guide','mall',[[-5.74,-16.61],[-10.91,-16.44],[-16.17,-16.51],[-21.032,-16.34]],-1.44],
+   ['read','cafe',[[-6.58,-14.43],[-11.53,-14.367],[-16.32,-14.51]],-.39]
+ ]);
+ venue('terrace',75,-318,67.9,'baths',[
+   ['guide','mall',[[-7.41,-14.74],[-12.19,-14.528],[-17.27,-14.634]],.14],
+   ['cup','cafe',[[-8.08,-11.53],[-14.33,-11.281],[-20.947,-11.616]],.32]
  ]);
  for(let [id,x,z] of [['tide',355,-578],['palm',-255,-308]]){
    const high=id==='tide';
@@ -124,6 +132,57 @@ const Guests9=(()=>{
 
  // Portable objects share immutable, merged meshes. The origin is the
  // handhold, except for the wheeled case whose origin is on the floor.
+ // Public paths in 岚湾里. These are walking visitors, with the same
+ // carry animations, real aisle width checks and yielding as the port.
+ const promenade=Arcade10;
+ const liveHints=new Map();
+ for(const [id,info] of [
+   ['coffee10','从咖啡店的后门出去就是海边，坐下来能看见落日水院。'],
+   ['bloom10','花房就在书局斜对面，我去为朋友挑一束花。'],
+   ['bread10','烘焙店在沿海的中间一间，窗边有刚出炉的小点心。'],
+   ['glaze10','去西头的陶舍试试绘釉。转动陶轮的时候，飞鸟就像掠过远山一样。'],
+   ['arcade10','外面的两座石梯一直通到二楼，沿着有篷的步廊，三家店都能进去。'],
+   ['sky1arc','我的相册里最喜欢的一张是在风帆会馆顶上拍的。你可以上去试试望远镜。']
+ ])liveHints.set(id,{title:bySpot(id)?.name||'岚湾里',info});
+ for(let [j,x] of [-378,-350,-322,-294,-266].entries()){
+    const y=1.829,z=-87.77;
+    const a=['glaze10','coffee10','bread10','bloom10','sky1arc'][j];
+    venue('coveStreet',x,z,y,'port',j===0?[
+       ['guide','glaze10',[[-5.841,-11.916],[-4.58,-7.724],[-.271,-6.14],[6.734,-5.568]],-1],
+       ['read','coffee10',[[7.136,-1.642],[5.612,-3.231],[4.367,-6.336],[3.923,-7.727]],1.14],
+       ['cup','sky1arc',[[5.921,-1.666],[8.156,-1.72],[12.33,-1.303]],1.531]
+    ]:[
+       [j%2?'tote':'guide',a,[[-9,.79],[-1,-.482],[9,.31],[16,.188]],1.221],
+       ['read','arcade10',[[14,-.824],[6,-1.117],[-4,-1.119],[-15,.54]],-.324],
+       ['cup','coffee10',[[-8,1.829],[6,2.023],[14,1.519]],.418]
+    ]);
+    venue('skyWalk',x,promenade.axis,promenade.bridgeY,'lounge',[
+       ['guide',a,[[-11,-.514],[-2,-.67],[9,-.348]],1.174],
+       ['tote','sky1arc',[[10,.785],[.1,.383],[-8,.542]],-.949]
+    ])
+ }
+ for(let [i,k] of promenade.lots.entries()){
+    let x=k.x,z=k.z,v=k.d/2;
+    venue(k.key,x,z,promenade.level,'lobby',[
+       ['read','arcade10',[[.918,v+1.428],[1.038,9.55],[1.584,6.514],[4.336,5.504]],-.363],
+       ['tote',i===0?'glaze10':i===1?'sky1arc':'coffee10',[[-.91,v+3.262],[-.832,10.33],[-1.606,4.86],[-4.167,5.482]],-1.497],
+       ['guide','sky1arc',[[-9.484,1.721],[-5.187,1.355],[-2.212,.336],[.118,-.538]],-.44],
+       ['cup','coffee10',[[8.496,.717],[3.987,.726],[2.32,2.856]],.127]
+    ]);
+    venue(k.key,x,z,k.levels.at(-1).y,'sky',[
+       ['guide','sky1arc',[[.947,-1],[.728,4.834],[2.33,6.74],[4.573,6.74]],PI],
+       ['read','arcade10',[[-1.1,-.849],[-1.414,3.914],[-4.374,5.348]],-1.139]
+    ])
+ }
+ for(let {x,z,d,id} of promenade.stores){
+   venue(id,x,z,promenade.level,'lounge',[
+     ['cup',id,[[.516,d/2+.874],[.398,d/2-1.272],[-1.59,3.624],[-4.627,3.477]],.862],
+     ['read','bloom10',[[-.716,-d/2-2.021],[-.61,-2.188],[.452,.072],[1.816,.605]],1.337],
+     ['book','coffee10',[[5.324+1.381,2.33]],-PI/2,.532]
+   ])
+ }
+
+
  const patterns=new Map();
  function portable(item){
    if(patterns.has(item))return patterns.get(item).clone(true);
@@ -503,7 +562,7 @@ const Guests9=(()=>{
    bank:'铜色圆厅是海湾银行。中央柜台可以办业务，两侧还有自助终端。',
    market:'我习惯先去鲜市挑食材。入口旁边有购物车，后排玻璃柜里是冷藏的东西。',
    bakery:'日出面包房紧贴着鲜市东侧。玻璃柜里能看到当天的甜点，窗边还有靠椅。',
-   mall:'商场有三层。中庭的楼梯能上楼，礼宾台后面的电梯还能直达屋顶花园。',
+   mall:'礼宾后面有电梯。可以坐扶梯逛六层商廊，去七楼的天窗花园，再到十三楼的风帆露台。',
    cafe:'咖啡馆在潮汐商场二层西侧。靠窗的位置能看见整片港湾，沿着中庭走就到了。',
    tide:'海镜大酒店的前台在吊灯下。入住后刷房卡就能回到自己的套房，床边可以调灯和窗帘。',
    palm:'我喜欢岩木温泉旅馆的木格窗和茶案。电梯在大堂后面，顶层是露天浴池。',
@@ -522,13 +581,13 @@ const Guests9=(()=>{
  }
  function chat(s){
    if(!canTalk(s))return;
-   const id=s.lane.target,place=sites.get(id);
+   const id=s.lane.target,place=liveHints.get(id)||sites.get(id);
    if(!place)return;
    const hour=phase(IslandClock.visual);
    const hello=hour===4?'夜里人少，记得看清路标。':hour===2?'天边的晚霞快出来了。':
       hour===0?'早啊，今天有点海风。':hour===3?'晚上好，港口的灯亮起来了。':'你好，你也在这里度假吗？';
    s.talk=3.342;
-   Trips.pick('和'+s.name+'聊聊',hello+' '+hints[id],[
+   Trips.pick('和'+s.name+'聊聊',hello+' '+(place.info||hints[id]),[
      ['标记'+place.title,'沿着岛上的金色方向提示前往',()=>navigateTo(id),true],
      ['看看位置','打开双莓岛地图',()=>showMap(id)],
      ['谢谢，回头见','继续逛逛',()=>{s.talk=1.226}]
@@ -759,7 +818,9 @@ const Guests9=(()=>{
    nextCheck=t+(waiting?.083:.44)
  }
  function update(t,dt){
-   if(!state.started||P.z> -248||P.z< -671||P.x< -347||P.x>477||P.y>41.29||
+   const district=(P.z<= -248&&P.z>=-671&&P.x>=-347&&P.x<=477&&P.y<70.29)||
+     (P.x>-422&&P.x< -208&&P.z>-160&&P.z< -31&&P.y<107);
+   if(!state.started||!district||
       P.y<.611||state.travel==='wing'||Resort9.roomHere()){
      if(root.visible||nextCheck!==-1)clear();
      return
@@ -779,6 +840,7 @@ const Guests9=(()=>{
  root.visible=false;
  return {
    update,contact,clear,
+   audit:()=>routes.filter(p=>p.v.id==='coveStreet'||p.v.id==='skyWalk'||/10$/.test(p.v.id)).map(p=>({id:p.v.id,i:p.i,rank:p.rank,ok:usable(p),v:p.v.id,x:p.v.x,y:p.v.y,z:p.v.z,pts:p.p,pad:clearance(p)})),
    get count(){return pool.reduce((n,s)=>n+Number(!!s.lane),0)},
    get travellers(){return pool.filter(s=>s.lane).map(s=>({
      name:s.name,place:s.lane.v.id,x:s.x,y:s.y,z:s.z,

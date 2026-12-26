@@ -1,15 +1,82 @@
-// Master plan in metres. A 3.60 km² play boundary surrounds the two
-// connected shores, the service island, offshore cays and the navigable water.
-// Distance is negative inland. The local bay retains its original 75 cm grid.
+// Calibrate both shores and the lake from the same distance field used by
+// swimming, paths, shallow-water shading, the printed map and landing tests.
 function surveyIsland9(data){
  const cfg=data.districts,[cx,cz]=cfg.center,[rx,rz]=cfg.boundary;
- const X0=-1280,Z0=-1585,step=1.25,W=2048,H=1664;
- function spline(control){
-   const c=new T.CatmullRomCurve3(control.map(([x,z])=>new V(x,0,z)),true,'centripetal');
-   return c.getPoints(control.length*13).slice(0,-1).map(p=>[p.x,p.z])
+ const X0=-1824,Z0=-1824,step=1.5,W=2432,H=1792;
+ const hash=(i,k)=>{let n=Math.imul(i,0x31bc62f9)^Math.imul(k,0x4b11c67d);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>14))>>>0)/4294967296};
+ const smooth=(a,b,x)=>{let t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+const noise=(x,z)=>{let i=Math.floor(x),j=Math.floor(z),a=smooth(0,1,x-i),b=smooth(0,1,z-j),u=hash(i,j)*(1-a)+hash(i+1,j)*a,v=hash(i,j+1)*(1-a)+hash(i+1,j+1)*a;return u*(1-b)+v*b};
+function ring(coordinates,idx){
+ const curve=new T.CatmullRomCurve3(coordinates.map(([x,z])=>new T.Vector3(x,0,z)),true,'centripetal');
+ const coast=[];
+ for(let i=0;i<coordinates.length;i++){
+   const [x,z]=coordinates[i],[u,v]=coordinates[(i+1)%coordinates.length];
+   let n=Math.max(2,Math.ceil(Math.hypot(u-x,v-z)*.42));
+   for(let j=0;j<n;j++){
+    const t=(i+j/n)/coordinates.length,p=curve.getPoint(t);
+    const X=p.x,Z=p.z;
+    const bay=Math.max(Math.abs(X)/260,Math.abs(Z)/187);
+    const protect=Math.min(1,Math.max(0,(bay-1)*3.7));
+    const erosion=idx===2?.43:idx>1?.69:X<-1034&&Z< -661&&Z> -784?.27:X>390&&X<783&&Z<106&&Z> -129?0:Z<-228&&Z>-812&&Math.abs(X)<276?.197:protect;
+    const dx=.00723*X,dy=.00723*Z;
+    const amp=(1-.149*smooth(1830,2921,Math.max(Math.abs(X),Math.abs(Z))))*erosion*(.571+1.06*noise(dx*.836+56,dy*.836+86));
+    const q=(a,b)=>((noise(a*1.976,b*1.976)-.5)*18.258+(noise(a*4.89,b*4.89)-.5)*8.713+(noise(a*11.612,b*11.612)-.5)*4.24+(noise(a*25.427,b*25.427)-.5)*1.94)*amp;
+    coast.push([X+q(dx,dy),Z+q(dx+87,dy-45)])
+   }
  }
- const rocks=[spline(cfg.west),spline(cfg.east),spline(cfg.port),...cfg.small.map(spline)];
- const bounds=(x,z)=>(x-cx)**2/(rx*rx)+(z-cz)**2/(rz*rz)<1;
+ return coast
+}
+ const landCount=cfg.small.length+2;
+ const rocks=[cfg.west,cfg.east,...cfg.small,...cfg.cut].map(ring);
+ // The tide corridor and the landscaped lakes share the province distance
+ // field. Widths are half spans in metres, sampled along the curve's normal.
+ // Do not add coastal erosion to a surveyed lock-free channel.
+ const canalSurvey10=(()=>{
+   const stations=[
+     [1165,-476,18.3],[1141,-427,17.4],[1103,-382,16.6],
+     [1081,-347,17.31],[1084,-303,19.2],[1081,-261,18.13],
+     [1056,-225,16.3],[1008,-193,16.42],[994,-159,17.63],
+     [993,-114,18.43],[979,-78,16.81],[947,-44,16.3],
+     [909,-22,19.48],[864,-9,22.68],[816,-3,25.4]
+   ];
+   const path=new T.CatmullRomCurve3(stations.map(([x,z])=>new T.Vector3(x,0,z)),false,'centripetal');
+   path.arcLengthDivisions=896;
+   const stationsN=stations.length-1,count=Math.ceil(path.getLength()/1.62);
+   const axis=[],left=[],right=[];
+   for(let i=0;i<=count;i++){
+     const t=path.getUtoTmapping(i/count),p=path.getPoint(t),u=path.getTangent(t);
+     const k=Math.min(stationsN-1,Math.floor(t*stationsN)),f=smooth(0,1,t*stationsN-k);
+     const r=stations[k][2]*(1-f)+stations[k+1][2]*f;
+     axis.push({x:p.x,z:p.z,dx:u.x,dz:u.z,r});
+     left.push([p.x-u.z*r,p.z+u.x*r]);
+     right.push([p.x+u.z*r,p.z-u.x*r])
+   }
+   const lakes=[
+    [[981,-346],[986,-352.3],[997,-350],[1012,-354.1],[1021.9,-350.8],[1025,-344],
+     [1018.6,-337.4],[1006,-336.2],[996,-332.8],[984.7,-335.4]],
+    [[1135,-221],[1138,-228.2],[1147,-231.9],[1155.8,-227.1],[1156.3,-220],
+     [1164.9,-212],[1165.7,-201.5],[1156,-194.3],[1142,-196.8],[1130.7,-202.2],[1129.6,-211.1]],
+    [[1049,-108.7],[1057,-121.7],[1075.1,-119.6],[1092.7,-127.39],[1114.2,-127.7],
+     [1132.1,-118.32],[1137.9,-106.44],[1131.3,-94.67],[1116.68,-88.86],
+     [1105.33,-90.43],[1088.61,-81.52],[1067.8,-84.4],[1060.12,-93.81]]
+   ].map(points=>{
+      const q=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)),true,'centripetal');
+      return q.getSpacedPoints(Math.ceil(q.getLength()/1.42)).slice(0,-1).map(p=>[p.x,p.z])
+   });
+   rocks.push(left.concat(right.reverse()),...lakes);
+   return {axis,lakes}
+ })();
+ Object.defineProperty(rocks,'canal10',{value:canalSurvey10});
+ // Leave the existing coast and the night-market floor untouched. The
+ // new inland terrace is flat under developed lots and fades into the hills.
+ const terrainBefore10=field;
+ field=function(x,z){
+   if(x<800||x>1408||z< -422||z>21)return terrainBefore10(x,z);
+   const margin=max(0,854-x,x-1354,-413-z,z+43);
+   if(margin===0)return 0;
+   return terrainBefore10(x,z)*max(smooth(0,51,margin),smooth(-413,-422,z))
+ };
+
  // Rasterise rings in bounded grids and merge their signed distances, never
  // adding a false beach at an overlap between the old and the new shoreline.
  function grid(points,x0,z0,width,height,cell){
@@ -39,128 +106,416 @@ function surveyIsland9(data){
    }
    for(let j=0;j<height;j++){
      let r=rows[j].sort((a,b)=>a-b);
-     for(let k=0;k<r.length-1;k+=2)for(let i=Math.ceil(r[k]);i<r[k+1];i++)if(i>=0&&i<N)B[j*N+i]*=-1
+     for(let k=0;k<r.length-1;k+=2)for(let i=max(0,Math.ceil(r[k]));i<min(N,r[k+1]);i++)B[j*N+i]*=-1
    }
    for(let n=0;n<B.length;n++)B[n]*=cell;
    return B
  }
- const local=grid(data.shore,-384,-384,1024,1024,.75);
- const broad=new Float32Array(W*H).fill(1000);
- for(const loop of rocks){
-   const ax=loop.map(a=>a[0]),az=loop.map(a=>a[1]);
-   let a=max(0,Math.floor((min(...ax)-X0-187)/step)),b=min(W-1,Math.ceil((max(...ax)-X0+187)/step));
-   let c=max(0,Math.floor((min(...az)-Z0-187)/step)),d=min(H-1,Math.ceil((max(...az)-Z0+187)/step));
-   const n=b-a+1,part=grid(loop,X0+a*step,Z0+c*step,n,d-c+1,step);
-   for(let y=c;y<=d;y++)for(let x=a;x<=b;x++){
-      let k=y*W+x; broad[k]=min(broad[k],part[(y-c)*n+x-a])
+ // The close and regional grids are stored in the same texture to keep
+ // both shaders and surf physics within the mobile sampler budget.
+ const outer={x:-9728,z:-9280,w:W,h:1584,step:8};
+ const limits=[-9180,9180,-9000,3220];
+ function measure(x0,z0,w,h,step,gutter){
+   const out=new Float32Array(w*h).fill(2000);
+   for(let j=0;j<rocks.length;j++){
+     const loop=rocks[j],lake=j>=landCount;
+     let left=1e4,right=-1e4,top=1e4,base=-1e4;
+     for(let k=0;k<loop.length;k++){
+        const p=loop[k];left=min(p[0],left);right=max(p[0],right);
+        top=min(p[1],top);base=max(p[1],base)
+     }
+     const a=max(0,Math.floor((left-x0-gutter)/step)),b=min(w-1,Math.ceil((right-x0+gutter)/step));
+     const c=max(0,Math.floor((top-z0-gutter)/step)),d=min(h-1,Math.ceil((base-z0+gutter)/step));
+     if(b<a||d<c)continue;
+     const n=b-a+1,part=grid(loop,x0+a*step,z0+c*step,n,d-c+1,step);
+     for(let z=c;z<=d;z++)for(let x=a;x<=b;x++){
+       const k=z*w+x,r=part[(z-c)*n+x-a];
+       out[k]=lake?max(out[k],-r):min(out[k],r)
+     }
    }
+   return out
  }
+ const broad=measure(X0,Z0,W,H,step,460);
+ const local=measure(-384,-384,1024,1024,.75,51);
+ const distant=measure(outer.x,outer.z,W,outer.h,outer.step,541);
  function read(B,w,h,u,v){
    if(u<1||v<1||u>=w-2||v>=h-2)return 1000;
    let x=u|0,z=v|0,i=z*w+x,a=u-x,b=v-z;
    return (B[i]*(1-a)+B[i+1]*a)*(1-b)+(B[i+w]*(1-a)+B[i+w+1]*a)*b
  }
- const oldCoast=(x,z)=>read(local,1024,1024,512+x/.75,512+z/.75);
- function coast(x,z){return min(oldCoast(x,z),read(broad,W,H,(x-X0)/step,(z-Z0)/step))}
- // Broad windward hills are modelled separately from the sheer summit.
- // Two-metre triangles are shared by foot support and the visible terrain.
- // Development areas and the boulevard network sit in shallow valleys.
- const side=1249,rows=961,riseTable=new Float32Array(side*rows),highTiles=new Set();
- function smooth(a,b,v){v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)}
- function relief(x,z){
-   if(x> -301&&x<169||z>72)return 0;
+ function coast(x,z){
+   if(max(abs(x),abs(z))<238)return read(local,1024,1024,512+x/.75,512+z/.75);
+   const border=max(abs(x)-1734,abs(z+480)-1254);
+   if(border<=0)return read(broad,W,H,(x-X0)/step,(z-Z0)/step);
+   const wide=read(distant,W,outer.h,(x-outer.x)/outer.step,(z-outer.z)/outer.step);
+   if(border>=48)return wide;
+   const near=read(broad,W,H,(x-X0)/step,(z-Z0)/step);
+   return near+(wide-near)*smooth(0,48,border)
+ }
+ // Integrate unions across each half-metre horizontal strip. Inlets open
+ // to the sea can cross the original shore, so simply subtracting polygon
+ // areas would count the river mouths twice.
+ function dryArea(){
+   const start=limits[2],rows=Array.from({length:(limits[3]-start)*2},()=>[]);
+   for(let k=0;k<rocks.length;k++){
+     const r=rocks[k],water=k>=landCount;
+     let a=r.at(-1);
+     for(let b of r){
+       if(a[1]!==b[1]){
+         const lo=min(a[1],b[1]),hi=max(a[1],b[1]),s=(b[0]-a[0])/(b[1]-a[1]);
+         const first=max(0,Math.ceil((lo-start)*2-.5)),last=min(rows.length,Math.ceil((hi-start)*2-.5));
+         for(let j=first;j<last;j++)rows[j].push([a[0]+(start+j*.5+.25-a[1])*s,k,water])
+       }
+       a=b
+     }
+   }
+   let land=0;
+   for(const row of rows){
+      if(!row.length)continue;
+      let landMask=0,lakeMask=0,x0=0;
+      row.sort((a,b)=>a[0]-b[0]);
+      for(let k=0;k<row.length;k++){
+         const [x,id,water]=row[k];
+         if(landMask&&!lakeMask)land+=x-x0;
+         if(water)lakeMask^=1<<(id-landCount);
+         else landMask^=1<<id;
+         x0=x
+      }
+   }
+   return Math.round(land*.5)
+ }
+ const within=(x,z,d)=>x>limits[0]&&x<limits[1]&&z>limits[2]&&z<limits[3]&&d<440;
+ const bounds=(x,z)=>within(x,z,coast(x,z));
+ const dry=dryArea();
+ const side=1825,rows=1345,riseTable=new Float32Array(side*rows),highTiles=new Set();
+ // Geological base of the two islands. The highland mesh shares the pads
+ // and thresholds below; at the coast it gives way to pocket beaches.
+ function field(x,z){
    const c=-coast(x,z);
-   if(c<12)return 0;
-   function rise(cx,cz,w,d,h,skew=0){
-      const X=(x-cx+skew*(z-cz))/w,Z=(z-cz)/d,q=X*X+Z*Z;
+   if(c<6)return 0;
+   if(x>-235&&x<231&&z> -1142&&z<119||x>=-74&&x<86&&z<=-750)return 0;
+   const north=z< -1170;
+   const first=noise(x*.0091,z*.0074),broad=noise(x*.0043-9,z*.0051+27);
+   const X=x+23*(first-.5)+53*(broad-.5),Z=z+27*(noise(x*.008,z*.013-22)-.5);
+   function lobe(cx,cz,w,d,h,skew=0){
+      const dx=(X-cx+skew*(Z-cz))/w,dz=(Z-cz)/d,q=dx*dx+dz*dz;
       return q>=1?0:h*(1-q)*(1-q)
    }
-   let base;
+   const sx=(u,v,s)=>smooth(u,v,s);
+   const pad=(l,r,a,b,f)=>sx(0,f,max(0,l-x,x-r,a-z,z-b));
+   let h=0;
    if(x<0){
-     if(z> -376){
-       base=(rise(-511,-162,195,145,23,.53)+rise(-659,-210,243,128,32,-.284)+rise(-397,-79,94,75,14,.62))*smooth(-375,-246,z)*smooth(-333,-379,x)
-     }else if(z< -1183){
-       base=(rise(-418,-1268,179,159,37,-.356)+rise(-386,-1361,101,78,13))*smooth(-1183,-1294,z)
-     }else return 0
-   }else if(z< -618){
-     if((x<706&&z< -1124)||(z> -767&&x<860))return 0;
-     base=rise(854,-896,194,191,53,-.56)+rise(986,-834,152,194,23,.711)+rise(729,-1122,179,156,32,.337);
-     if(x>702){
-       base*=smooth(707,785,x)*max(smooth(860,946,x),smooth(-801,-876,z));
-       base+=rise(954,-723,143,132,24,.358)*smooth(-621,-710,z)*smooth(869,954,x);
-       base*=smooth(-621,-734,z)*smooth(-1251,-1152,z)
-     }else{
-       base=0;
-       base+=rise(199,-994,136,197,23,.15)*smooth(240,196,x)*smooth(-1123,-1045,z);
-       base+=rise(336,-807,106,47,5)*smooth(-764,-789,z);
-       base*=smooth(-767,-816,z)*smooth(17,61,abs(z+903))
-     }
-   }else if(x>850){
-     base=(rise(957,-314,143,159,27,-.63)*smooth(-411,-327,z)+
-          rise(895,-217,127,131,16,.447)*smooth(-389,-287,z))*smooth(869,954,x)
-   }else if(z>-152&&x>299&&x<476){
-     base=rise(365,-44,107,105,13,.179)*smooth(300,344,x)*smooth(413,387,x)
-   }else if(z< -522&&z> -726&&x<254){
-     base=rise(214,-648,54,109,9,.19)*smooth(253,221,x)
-   }else return 0;
-   if(base<=.006)return 0;
-   const variation=1+.097*sin(x*.049+z*.027)*sin(z*.072-.373)+.038*cos(x*.102-z*.067)+.053*sin(x*.017-z*.091);
-   return base*smooth(13,136,c)*variation
+      if(x< -220&&z< -238&&z> -1628)return 0;
+      // Overlap the southern foothills with the mountain surface. Both
+      // sides of the former tile seam retain the same continuous slope.
+      if(z>=-238){
+        h=max(lobe(-856,-124,414,219,113,.36),lobe(-658,11,253,166,61,-.38),
+           lobe(-524,68,162,167,46,.58),lobe(-772,-79,198,182,72,.67));
+        h+=lobe(-619,-5,148,195,23,-.34);
+        if(x> -405)h=max(h,lobe(-253,164,121,114,31,-.516),lobe(-130,241,128,139,19,.363));
+        h*=sx(-238,-78,z)*pad(-284,207,-130,174,38)*pad(-443,-189,-230,-39,47)
+      }
+   }else{
+      // Keep the inhabited terraces open; the enclosing hill spines vary
+      // in strike, aspect and steepness. Reserve the star lake promenade.
+      if(x>692){
+        h=max(lobe(892,-1369,256,216,87,-.15),lobe(1138,-1251,210,177,91,.52),
+              lobe(1272,-1066,187,249,113,-.345),lobe(1355,-920,117,217,88,-.33),
+              lobe(1171,-832,192,161,57,.73),lobe(987,-728,203,163,39,.55),
+              lobe(747,-1084,146,156,35),lobe(785,-1375,178,159,57,.52));
+        h+=lobe(1278,-1008,223,189,27,.67);
+        h=max(h,lobe(953,-266,126,171,29,-.46),lobe(1190,-237,263,194,74,.065),
+              lobe(1301,-249,195,133,62,.265),lobe(1234,-83,126,172,48,.32),
+              lobe(1089,22,171,127,35,.25),lobe(947,89,143,73,23,-.65),
+              lobe(873,-88,89,134,26,-.71));
+        h*=sx(692,771,x)*pad(476,864,-796,-220,67)*pad(853,1128,-592,-422,51)*pad(370,725,-1145,-966,38)*
+           pad(121,764,-1450,-1135,48)*pad(374,808,-174,92,48)
+      }else{
+        h=max(lobe(179,-1027,117,196,23,.18),lobe(320,-809,128,54,6),
+             lobe(199,-649,73,95,13,.29),lobe(192,-1182,51,71,18),
+             lobe(359,-34,83,141,14,.52),lobe(353,113,74,113,34,-.62),lobe(530,-1404,103,74,18,-.6));
+        h*=sx(695,617,x)*pad(208,734,-1138,-861,41)*pad(107,733,-788,-700,19)*pad(153,730,-1450,-1135,39)*
+           pad(370,720,-910,-63,37)*pad(158,366,-270,-62,24)*pad(244,478,-657,-493,38)*
+           pad(380,840,-226,206,36)*pad(-198,254,-570,-217,37)
+      }
+   }
+   if(h<.09&&c<61&&((z>100&&(x>428&&x<719||x< -729||x>1064||x>52&&x<192))||z< -1320&&x> -109&&x<153||x>1411&&z> -424)){
+      h=max(h,min(24,(c-6)*.24+(first-.26)*11.761))
+   }
+   h*=pad(-235,231,-1142,119,51);
+   const cut=.937+.159*first+.079*(noise(x*.047,z*.035)-.5)+.031*sin(x*.088+z*.106);
+   const skirt=x>704&&z< -763?92:67;
+   return max(0,h*cut*sx(10,skirt,c))
  }
+ const districts=cfg.towns||[],civicTable=new Map();
+ const plots=[...districts,['airport','双莓国际机场',3350,-197,1574,357,0],
+    ['eastBridge','机场通道',1630,-134,275,61,0],
+    ['prairie','杏林道',3299,223,1486,86,0]];
+ // Reserve continuous terraces for construction. The outer skirt blends
+ // to the adjacent hill instead of leaving a cylindrical hole or plinth.
+ for(const [id,name,x,z,w,d,kind,y=0] of plots){
+    for(let a=Math.floor((x-w-624)/512);a<=Math.floor((x+w+624)/512);a++)
+    for(let b=Math.floor((z-d-624)/512);b<=Math.floor((z+d+624)/512);b++){
+       const id=a*128+b;
+       if(!civicTable.has(id))civicTable.set(id,[]);
+       civicTable.get(id).push({x,z,w,d,kind,y})
+    }
+ }
+ function civicPad(x,z,natural=1,drift=.5,grain=.5){
+    const row=civicTable.get(Math.floor(x/512)*128+Math.floor(z/512));
+    if(!row)return natural;
+    let best=1,base=0;
+    for(let i=0;i<row.length;i++){
+       const p=row[i],a=abs(x-p.x),b=abs(z-p.z);
+       if(a>p.w+616||b>p.d+616)continue;
+       let t;
+       if(!p.kind){
+          const m=max(a-p.w,b-p.d);
+          if(m<15)return 0;
+          t=smooth(17,298,m)
+       }else{
+          // Inhabited basins follow the contour. Beyond the inner civic
+          // quarter the terrain falls away to a curved, eroded margin.
+          const radius=sqrt((a/p.w)**2+(b/p.d)**2);
+          const edge=(radius-.904)*min(p.w,p.d);
+          if(edge<0)return p.y;
+          const variation=(grain-.5)*119+(drift-.5)*174;
+          t=smooth(0,317+variation,edge)
+       }
+       if(t<best){base=p.y;best=t}
+    }
+    return base+(natural-base)*best
+ }
+ // Eroded watersheds, long folded ridges and valley fans. Avoid costly
+ // per-frame procedural displacements; the collision grid stores the
+ // height of each triangle, including the crest of the broad ridges.
+ function ridgeHeight(x,z,c){
+    if(c<=13)return 0;
+
+    const outside=smooth(0,404,max(abs(x)-1406,-z-1410,z-324));
+    if(outside<=0)return 0;
+    const grain=noise(x*.0071,z*.0093);
+    const drift=noise(x*.00176+147,z*.00193+211);
+    const px=x+135*(drift-.5)+26*(grain-.5);
+    const pz=z+132*(noise(x*.0021+321,z*.0029+71)-.5)-68*(drift-.5);
+    function fold(u,v,w,d,az,h){
+       const dx=(px-u+az*(pz-v))/w,dz=(pz-v)/d,s=1-dx*dx-dz*dz;
+       return s>0?h*s*s:0
+    }
+    let rise;
+    if(x<0){
+      rise=max(fold(-3939,-1464,3255,1403,.72,321),
+        fold(-5660,-2326,1336,2272,-.53,247),fold(-5732,-5108,1890,1979,.317,209),
+        fold(-3540,-4382,2833,1597,-.78,393),fold(-1626,-2990,1445,2134,.13,336),
+        fold(-1106,-1903,1192,1108,-.46,182),fold(-3074,1258,1340,1619,.588,164),
+        fold(-2421,-3068,1093,3225,-.245,186),fold(-4942,-6001,2629,1368,-.61,108),
+        fold(-4147,-6949,1112,1638,.18,195),fold(-6744,-6435,1247,1364,-.316,87))
+    }else{
+      rise=max(fold(2690,-3337,1348,1966,-.29,193),fold(4679,-3917,2251,1654,.192,174),
+          fold(3845,-4816,1862,1379,-.886,189),fold(6313,-3392,1371,2961,-.45,236),
+          fold(5682,-1884,1537,868,.69,101),fold(1657,-2124,1332,1268,-.51,125),
+          fold(1053,-3736,1072,1574,.476,199),fold(5262,718,2479,1357,-.29,115),
+          fold(3569,1176,1739,786,.324,97),fold(7415,-2681,823,2271,.415,106));
+    }
+    const seam=noise(px*.00356+71,pz*.00387-88),ravine=1-abs(2.*seam-1.);
+    const micro=noise(x*.022-151,z*.021+65);
+    const across=max(0,33*(drift-.114)+22*(grain-.446)+13*(seam-.32)+7*(micro-.5));
+    const texture=.798+.286*drift+.126*(grain-.47)-.166*ravine**4+.037*(micro-.5);
+    let full=civicPad(x,z,(rise*texture+across)*outside,drift,grain)*smooth(12,82,c);
+    if(x>1530&&z>-592&&z< -170)full*=smooth(0,129,max(z+281,-z-476));
+    // The northern pasture rests on a low shelf behind its landing.
+    if(x> -176&&x<96&&z> -2450&&z< -2220)
+       full*=smooth(0,77,max(0,-99-x,x-11,-2351-z,z+2265));
+    return min(x<0?447:278,full)
+ }
+ const isletBounds=cfg.small.slice(1,9).map(q=>{
+    const xs=q.map(p=>p[0]),zs=q.map(p=>p[1]);
+    return [min(...xs)-16,min(...zs)-16,max(...xs)+16,max(...zs)+16]
+ });
+ function naturalBase(x,z){
+    for(let i=0;i<isletBounds.length;i++){
+       const b=isletBounds[i];
+       if(x>b[0]&&z>b[1]&&x<b[2]&&z<b[3])return 0
+    }
+    const border=max(abs(x)-1440,-z-1436,z-342);
+    const link=smooth(0,173,border);
+    if(link<=0)return field(x,z);
+    const h=ridgeHeight(x,z,-coast(x,z));
+    return link>=1?h:field(x,z)*(1-link)+h*link
+ }
+ const regional=new Float32Array(W*outer.h);
+ for(let j=0;j<outer.h;j++)for(let i=0;i<W;i++){
+   const k=j*W+i;
+   if(distant[k]< -12)regional[k]=ridgeHeight(outer.x+i*8,outer.z+j*8,-distant[k])
+ }
+ if(typeof arterialCuts100==='function')arterialCuts100(regional,outer,cfg.towns);
+ function interpolate(table,w,h,u,v){
+   if(u<0||u>=w-1||v<0||v>=h-1)return 0;
+   const i=u|0,j=v|0,k=j*w+i,a=u-i,b=v-j;
+   const y=table[k],m=table[k+1+w];
+   return a>b?y*(1-a)+table[k+1]*(a-b)+m*b:y*(1-b)+table[k+w]*(b-a)+m*a
+ }
+ const regionY=(x,z)=>interpolate(regional,W,outer.h,(x-outer.x)/8,(z-outer.z)/8);
+
  for(let j=0;j<rows;j++)for(let i=0;i<side;i++){
-   const x=i*2-1248,z=j*2-1536;
-   if(x<0&&z<=-376&&z>=-1183)continue;
-   const rise=relief(x,z);
+   const x=i*2+X0,z=j*2+Z0,rise=naturalBase(x,z);
    if(rise>.001){
     riseTable[i+j*side]=rise;
     for(let u of [x-1,x+1])for(let v of [z-1,z+1])highTiles.add(Math.floor(u/96)*64+Math.floor(v/96))
    }
  }
  function riseAt(x,z){
-   if(x> -301&&x<169||z>72)return 0;
-   const u=(x+1248)/2,v=(z+1536)/2;
-   if(u<0||u>=side-1||v<0||v>=rows-1)return 0;
-   const i=u|0,j=v|0,k=j*side+i,a=u-i,b=v-j;
-   const h=riseTable[k],m=riseTable[k+1+side];
-   return a>b?h*(1-a)+riseTable[k+1]*(a-b)+m*b:h*(1-b)+riseTable[k+side]*(b-a)+m*a
+   const border=max(abs(x)-1618,abs(z+576)-1040);
+   if(border>=82)return regionY(x,z);
+   const y=interpolate(riseTable,side,rows,(x-X0)/2,(z-Z0)/2);
+   return border<=0?y:y+(regionY(x,z)-y)*smooth(0,82,border)
  }
-
  function groundY(x,z){
    let d=-coast(x,z);
    return d<0?max(-1.5,.17*d):d<8?d*.169:d<11?1.352+(d-8)*.09:1.622+riseAt(x,z)
  }
- const pack=new Uint8Array(W*H*4);
- let dry=0,water=0;
- for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-   const k=j*W+i,x=X0+i*step,z=Z0+j*step,d=min(broad[k],oldCoast(x,z));
-   if(bounds(x,z)){if(d<0)dry++;else water++}
-   let t=Math.round(clamp(d+95.5,0,511)*128);
+ const pack=new Uint8Array(W*(H+outer.h)*4);
+ let water=0;
+ for(let k=0;k<pack.length/4;k++){
+   const globe=k>=W*H,j=k-W*H;
+   let d=globe?distant[j]:broad[k];
+   if(globe&&d>=0&&d<440&&within(outer.x+(j%W)*8,outer.z+Math.floor(j/W)*8,d))water+=64;
+   const t=Math.round(clamp(d+95.5,0,511)*128);
    pack[k*4]=t>>8;pack[k*4+1]=t&255;pack[k*4+3]=255
  }
- const beachTex=new T.DataTexture(pack,W,H);
+ const beachTex=new T.DataTexture(pack,W,H+outer.h);
  beachTex.minFilter=beachTex.magFilter=T.LinearFilter;beachTex.needsUpdate=true;
+
+ // The public inlet keeps its centimetre-scale objects and two-metre
+ // terrain survey. Offshore tiles share an index buffer and refine only
+ // at walking distance. Tile skirts cover mismatched edge subdivisions.
  function mesh(mat){
-  // Each tile has its own frustum bounds. Open water allocates no land mesh.
-  const group=new T.Group();group.name='双莓岛 · 海岸及内陆';scene.add(group);
-  const tile=96;
-  for(let j=-16;j<=3;j++)for(let i=-13;i<=12;i++){
-   const x0=i*tile,z0=j*tile;
-   if(coast(x0+48,z0+48)>79)continue;
-   const close=x0>=-288&&x0<288&&z0>=-192&&z0<192;
-   const dense=coast(x0+48,z0+48)>-85;
-   const res=highTiles.has(i*64+j)?48:close?80:dense?48:8,span=tile/res;
-   const xyz=[],rgb=[],idx=[];
-   for(let y=0;y<=res;y++)for(let x=0;x<=res;x++){
-    const u=x0+span*x,v=z0+span*y,d=-coast(u,v),alt=groundY(u,v);
-    xyz.push(u,alt,v);rgb.push(1,clamp((d-7.8)/13.4,0,1),1);
-    if(x&&y&&d> -span*2.34){const a=y*(res+1)+x,b=a-res-1;idx.push(a,b,b-1,b-1,a-1,a)}
+   const group=new T.Group();group.name='双莓岛 · 海岸及内陆';scene.add(group);
+   const indices=new Map(),tiles=[],spare=new Map();
+   function empty(n,reuse){
+     if(reuse&&spare.get(n)?.length)return spare.get(n).pop();
+     const geo=new T.BufferGeometry(),stride=n+1,K=stride*stride,count=K+4*stride;
+     if(!indices.has(n)){
+       const a=new Uint16Array(n*(n+4)*6);let at=0;
+       function quad(x,y,z,w){a[at++]=x;a[at++]=y;a[at++]=z;a[at++]=z;a[at++]=w;a[at++]=x}
+       for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+         let u=j*stride+i;
+         quad(u+stride+1,u+1,u,u+stride)
+       }
+       for(let i=0;i<n;i++){
+          let v=i+K;
+          quad(i,i+1,v+1,v);
+          v+=stride;quad(K-1-i,K-2-i,v+1,v);
+          v+=stride;quad(K-stride-i*stride,K-stride-(i+1)*stride,v+1,v);
+          v+=stride;quad(n+i*stride,n+(i+1)*stride,v+1,v)
+       }
+       indices.set(n,new T.BufferAttribute(a,1))
+     }
+     geo.setIndex(indices.get(n));
+     for(let k of ['position','normal','color']){
+        const data=new T.BufferAttribute(k==='color'?new Uint8Array(count*3):new Float32Array(count*3),3,k==='color');
+        if(reuse)data.setUsage(T.DynamicDrawUsage);
+        geo.setAttribute(k,data)
+     }
+     geo.userData.grid=n;return geo
    }
-   if(!idx.length)continue;
-   let geo=new T.BufferGeometry();
-   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
-   const land=new T.Mesh(geo,mat);land.receiveShadow=true;land.name='岸线 '+i+'/'+j;group.add(land)
-  }
-  return group
+   function generate(x0,z0,t,n,reuse=false){
+     const geo=empty(n,reuse),{position:pos,color:rgb,normal:norm}=geo.attributes;
+     const stride=n+1,K=stride*stride,s=t/n;
+     let lo=1000,hi=-200;
+     for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+       let p=i+j*stride,x=x0+s*i,z=z0+s*j,d=-coast(x,z);
+       let y=d<0?max(-1.5,.17*d):d<8?d*.169:d<11?1.352+(d-8)*.09:1.622+riseAt(x,z);
+       pos.setXYZ(p,x,y,z);rgb.setXYZ(p,1,clamp((d-7.8)/13.4,0,1),1);
+       lo=min(lo,y);hi=max(hi,y)
+     }
+     function seam(p,a){
+       pos.setXYZ(p,pos.getX(a),pos.getY(a)-max(.18,min(17,s*1.01)),pos.getZ(a));
+       rgb.setXYZ(p,1,rgb.getY(a),1);
+       norm.setXYZ(p,0,1,0)
+     }
+     for(let i=0;i<=n;i++){
+       seam(K+i,i);seam(K+stride+i,K-1-i);
+       seam(K+2*stride+i,K-stride-i*stride);seam(K+3*stride+i,n+i*stride)
+     }
+     for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+       const p=i+j*stride;
+       const a=(pos.getY(i?p-1:p)-pos.getY(i<n?p+1:p))/((i===0||i===n?s:s*2));
+       const b=(pos.getY(j?p-stride:p)-pos.getY(j<n?p+stride:p))/((j===0||j===n?s:s*2));
+       const inv=1/sqrt(1+a*a+b*b);
+       norm.setXYZ(p,a*inv,inv,b*inv)
+     }
+     if(!geo.boundingSphere)geo.boundingSphere=new T.Sphere();
+     geo.boundingSphere.center.set(x0+t/2,(hi+lo)*.5,z0+t/2);
+     geo.boundingSphere.radius=hypot(t*.707107,(hi-lo)*.5+17);
+     if(reuse){pos.needsUpdate=rgb.needsUpdate=norm.needsUpdate=true}
+     return geo
+   }
+   function tile(i,j,core){
+      const t=core?96:288,x=i*t,z=j*t,d=coast(x+t/2,z+t/2);
+      if(d>t*.7072+9)return;
+      const sandy=abs(d)<t*.78+19;
+      const close=core&&x>=-288&&x<288&&z>=-192&&z<192;
+      const steep=core&&highTiles.has(i*64+j);
+      const n=core?(close?80:steep||sandy?48:8):sandy?18:12;
+      const g=generate(x,z,t,n);
+      const land=new T.Mesh(g,mat);land.receiveShadow=true;
+      land.name=(core?'岸线 ':'群岛 ')+i+'/'+j;group.add(land);
+      const h=g.boundingSphere.center.y;
+      const entry={x:x+t/2,h,z:z+t/2,a:x,b:z,t,n,core,sandy,land,g,low:null};
+      if(core&&n>16)entry.low=generate(x,z,96,n===80?16:12);
+      tiles.push(entry)
+   }
+   for(let j=-18;j<6;j++)for(let i=-18;i<18;i++)tile(i,j,true);
+   for(let j=-31;j<11;j++)for(let i=-30;i<30;i++){
+      if(j>=-6&&j<2&&i>=-6&&i<6)continue;
+      tile(i,j,false)
+   }
+   let lastX=-1e5,lastY=-1e5,lastZ=-1e5,dirty=true;
+   const waiting=[];
+   function recycle(t){
+      const prev=t.land.geometry;
+      if(prev===t.low||prev===t.g)return;
+      const n=prev.userData.grid;
+      if(!spare.has(n))spare.set(n,[]);
+      spare.get(n).push(prev)
+   }
+   function update(camera,quality,all){
+      const {x,y,z}=camera.position;
+      if(!all&&!dirty&&abs(lastX-x)+abs(lastZ-z)+abs(lastY-y)<11)return;
+      lastX=x;lastY=y;lastZ=z;dirty=false;waiting.length=0;
+      const limit=y>980?1e9:Math.min(6600,4130+max(0,y-312)*4.3);
+      for(let j=0;j<tiles.length;j++){
+         const e=tiles[j],land=e.land;
+         const range=(e.x-x)**2+(e.z-z)**2+(e.h-y)**2;
+         land.visible=range<limit*limit;
+         if(e.core){
+            land.geometry=e.low&&range>(quality===0?301:564)**2?e.low:e.g;
+            continue
+         }
+         const near=range<(land.geometry===e.g?658:738)**2;
+         const fine=near&&e.sandy&&range<(land.geometry.userData.grid===72?442:390)**2;
+         const wanted=fine?72:near?36:e.n;
+         if(wanted===land.geometry.userData.grid)continue;
+         if(!near){
+           recycle(e);land.geometry=e.g;continue
+         }
+         e.distance=range;e.wanted=wanted;waiting.push(e)
+      }
+      if(!waiting.length)return;
+      waiting.sort((a,b)=>a.distance-b.distance);
+      const then=performance.now();
+      for(let i=0;i<waiting.length;i++){
+        const q=waiting[i];
+        if(!all&&i&&performance.now()-then>1.25&&q.distance>220**2){dirty=true;break}
+        recycle(q);
+        q.land.geometry=generate(q.a,q.b,q.t,q.wanted,true)
+      }
+   }
+   group.userData.stream=update;
+   if(typeof detailCallbacks!=='undefined')detailCallbacks.push(update);
+   return group
  }
- return {rings:[...rocks,data.shore],coast,oldCoast,groundY,riseAt,bounds,beachTex,mesh,rx,rz,cx,cz,dry:dry*step*step,water:water*step*step,area:PI*rx*rz}
+ return {rings:rocks,landCount,coast,groundY,riseAt,bounds,beachTex,mesh,rx,rz,cx,cz,
+         islands:isletBounds,towns:districts,civicPad,outer,chart:{x:X0,z:Z0,w:W,h:H,step,limits},dry,water,area:dry+water}
 }

@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
 const game=path.resolve(__dirname,'../../双莓岛_一起度假.html');
 const source=fs.readFileSync(game,'utf8');
-const suites=['paths','arrivals','movement','collision','activities','mountain','ridgeRun','apartments','ropeway','clearance','summit9','harbor','roads9','transit9','lantern','checkOrchard9','sun9','continuity9'];
+const suites=['paths','arrivals','movement','collision','activities','mountain','ridgeRun','apartments','ropeway','clearance','summit9','harbor','roads9','transit9','lantern','checkOrchard9','sun9','continuity9','jetflight10','foil10','checkSteps10','checkNight10','shuttleCheck10','altitude10','silverCreek','grotto10','checkIslets10','lift10'];
 const runner=suites.map(s=>s+':()=>'+fs.readFileSync(path.join(__dirname,s+'.js'),'utf8')).join(',\n');
 const marker='})();</script></body>';
 assert.equal(source.split(marker).length,2);
@@ -25,7 +25,8 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'berry-check-')),temp=path.join(d
   await page.goto(pathToFileURL(temp).href);
   await page.waitForSelector('body[data-ready="true"]');
   for(let test of suites){
-   const a=JSON.parse(await page.evaluate(s=>window.suite[s](),test));
+   const raw=await page.evaluate(s=>window.suite[s](),test);
+   const a=typeof raw==='string'?JSON.parse(raw):raw;
    const failed=a.failed??a.bad;
    assert.deepEqual(failed,Array.isArray(failed)?[]:0,JSON.stringify({test,failed,ex:a.first?.slice(0,5)}));
    if(test==='paths')assert.equal(a.cases,82);
@@ -35,7 +36,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'berry-check-')),temp=path.join(d
    if(test==='ridgeRun')assert.ok(a.cases>300000);
    if(test==='apartments')assert.ok(a.cases>=70);
    if(test==='mountain')assert.equal(Object.keys(a.stamps).length,8);
-   console.log('通过',test,a.cases??a.total??a.count)
+   console.log('通过',test,a.cases??a.total??a.count??a.checks??a.samples??a.steps)
   }
   assert.deepEqual(errors,[]);
   console.log('路线、传送、出行、碰撞与活动已检查完毕。')

@@ -1,13 +1,21 @@
-第九版源码说明
+第十版源码说明　·　山海双城
 
 【直接重建】
 在源码目录运行 python3 build.py 即可把当前版本写回上一层的「双莓岛_一起度假.html」。脚本只用 Python 标准库。
 处理过的模型、贴图与静态光照都已随源码提供。正常游玩和重建网页无需安装建模软件或联网下载素材。
 
-【第九版世界与生活】
-province.js 根据 site.json 的 districts 细化岸线、坡度与海陆掩膜。3.60 平方公里为椭圆游玩边界面积，陆地估算值可读 Province.dry。保留旧湾较细的岸线网格。massif.js、trails.js 负责望海峰、银涧、步道、列车与滑翔。littoral.js 管理海岛边缘的树丛与岩石。
-resort.js 构建中央港、酒店、12 间独立客房和服务台。quarters9.js 建模蓝莓岛住宅、温室、邻里服务和屋顶花园。coast9.js、orchard9.js、lantern9.js 提供海滩活动、风车果丘和汐光集。guests9.js 处理公共区域的游客、排队与避让。
-roads9.js 的中心线用于铺设路面、桥台与站点。shuttle9.js、transit.js 处理班车模型、站点寻路、两人同乘与下车。harbor9.js 定义三座客运码头、渡船、燕尾洲和观鲸。地图和道路共享站点坐标。
+【第十版地形、建筑和交通】
+单位为米，水平轴 X 向东、Z 向南，Y 为高度。province.js 从 site.json 中的 districts 取得环线控制点，生成两座主岛和 12 座离岛，扣掉湖、河和公园水面。Province.dry 为积分得到的陆地面积。中央区和外围分别采用 1.5 米和 8 米采样，边缘混合。地表状态、步行、海水着色、航拍和地图共用坐标。
+massif.js、watershed.js、trails.js、saddle10.js 处理云瀑主峰、溪流、瀑布、山脊与列车。forestwalk10.js 先计算林径，grotto10.js 为石窟注册上下分层的实体。lakeWalk100.js 提供望星湖和镜山湖活动，lakeLinks100.js 连到人行道。山石、路灯和树干都应避开转角的步行空间。
+roads100.js 的公路中线在 province.js 里也用于坡面开挖。coastlink100.js 另接旧湾、机场和蓝礁湾。liner100.js 运行 31 段城际接驳。roads9.js、shuttle9.js、shuttle10.js 和 transit.js 提供中心区道路、班车和 T3。harbor9.js 的海峡渡船和 ferry10.js 的 11 条离岛快艇各自同步行程，islets10.js、outlying10.js 负责目的地。
+airport10.js 生成航站楼、出发层、跑道和服务台。forecourt10.js 是站前车辆、停机区与机务设施，express10.js 接晴川东街，airtour10.js 负责登机、滑行、起落、机舱、多个取景和同伴加入。
+boroughs10.js 管理城镇楼宇、真实标高、门牌与楼层。salons10.js 提供八种首层铺面。blueport10.js 管理蓝礁湾、双塔高廊、船只与穿环。lift10.js 使用实际楼层数组驱动进轿厢、升降、门扇与进出。原地选当前层时留在候梯厅，持卡也要步行入内。
+resort.js、gateway10.js、retreat10.js 分别生成海镜和岩木、湾心、月澜湾。四家酒店的 64 间客房和标价以 civic.json 为准。lodging10.js 是选房照片数据，刷新方法见「检查工具/酒店/酒店验收.md」。arrival10.webp 从月牙湾实机画面生成，build.py 将其作为本地启动背景嵌入网页。
+quarters9.js、blocklife10.js 是榕荫里的住处、邻里服务和迷你推杆。civicQuarter10.js、wharf10.js、portside10.js、mall10.js、arcade10.js、atelier10.js 管理公共馆、港湾、商城、岚湾里及手作活动。canal10.js 与 rivercity10.js 管理晴川河、桥、绿地和沿岸楼宇。lake10.js、lakeside10.js 管理星湾湖的艺廊、寻光船和工坊。
+villas10.js、library10.js、bay.js、water10.js、tide10.js、splash10.js 和 baycourt10.js 提供双莓湾建筑与亲水活动。coast9.js、orchard9.js、lantern9.js、east10.js、night10.js 提供贝帆海滩、北部果丘与夜间演出。guests9.js 与 crowd10.js 控制游客、排队、坐卧和行走。
+palms10.js、woodland10.js、littoral.js 与 ecology10.js 共用树冠和枝叶模型，按距离和树种复用实例。可见性与碰撞分离。大型街区的树木分块按需生成。far10.js 复用远景几何，optics.js 在支持并行编译的桌面设备预编译共用材质。低配或不支持的设备按需编译。时钟推进、曝光、水面反射和阴影刷新各有独立的更新节奏。
+
+【生活与协作】
 clock.js 把日历时间与视觉时间分开。光线在游戏内平滑追上调时目标，实际存档计时独立于天色。airlight.js、nightfall.js 和 contact.js 提供阳光散射、夜间远灯与移动人影。outfit9.js 与 wardrobe.js 共用角色骨架和布料着色，试穿预览在本机进行。
 civic.json 是商品、地块、配方与酒店的共同目录。citizen.js 管理单机档案和房间客户端，civic.py 管理主机事务。两种模式中的数据校验需要同时修改和测试。存档路径、恢复和权限详见「岛民系统.md」。
 civilian.js、commerce.js、ninth.css 管理手册与交易界面。estates9.js 是预制建筑，builder9.js、builder9.css 是可拆改的户型、家具、试走和商店访客。parcels.js 在保存后按地块重新注册模型、碰撞与互动，commons.js 同步处理空地的临时摊位。设计版本 designRev 单调递增，日常补货不会覆盖蓝图。
@@ -16,7 +24,7 @@ civilian.js、commerce.js、ninth.css 管理手册与交易界面。estates9.js 
 build.py 中 parts 的先后顺序同时决定场景生成和碰撞体注册。镜头、菜单和玩法通过同一个闭包协作。独立网页含模型与纹理，运行时不依赖外部 CDN。
 site.json 保存西北延伸后的岸线、保留的建筑和桥梁。北岸原 B 栋已撤去。
 relief.js 定义高度场、索道中心线、赛道弧长、路基开挖及 Cladding 岩壁投影。车厢挂点和载客姿态从 guides 计算。landscape.js 和 crags.js 负责玄武岩、裸露断面、棕榈与林冠，cataract.js 负责分叉水舌、细流、飞沫与水雾。
-ridgekit.js 处理分组、材质、实例几何、展板、地板和围栏。nightglass.js 提供黄昏下设备灯带与接触光晕。overlook.js 驱动开场和 18 个取景位。print.js 为摩天轮茶桌上的首张游戏内明信片。
+ridgekit.js 处理分组、材质、实例几何、展板、地板和围栏。nightglass.js 提供黄昏下设备灯带与接触光晕。overlook.js 驱动开场、自由航拍、34 个取景位和离线图鉴链接。print.js 为摩天轮茶桌上的首张游戏内明信片。
 journey.js 管理体验入口、输入接管与退出、触摸按钮、个人手记、活动协议和邀请。journey.css 是桌面与触屏布局。游客的手记沿用 twinberry.journal8，注册后的个人手记按账号分开。相册图像只留在本机浏览器。
 stations.js 和 wheel.js 负责三站缆车、升降舱与 16 个茶舱。atrium.js 构建中站候车区、瀑后大厅以及按实际岛形缩放的立体地图。indoor.js 与 interior-kit.js 管理住户电梯、六户套房、公共层、灯光与动帘。
 luge.js 的两条车道共享前后路段，可侧向转弯、刹车、选线并保留最佳驾驶记录。river.js 负责双人洞河、角色交接、铜标、支流和水面镜像。summit.js 构建云顶台、寻星和起飞点。lagoon.js 提供拼礁和水下寻鱼。
@@ -30,15 +38,15 @@ actors.js、wardrobe.js、life.js 管理人物造型、关节、服装和对话�
 botany.js、nursery.js、understory.js、geology.js、gardens.js、spring.js 管理椰林、庭院植物、岩岸与泉瀑。
 suite.js、bay.js、kayak.js 管理海底套房、海上设施和皮艇。density.js、mobile.js 管理距离切换与部分设备上的数据精度。
 volumes.js、engine.js 和 physics.js 处理定向碰撞体、岩石表面、分层地面、角色高度与跳跃。P.y 是脚部世界高度，viewY 只做镜头平滑。
-vehicles.js、travel.js 和 foam.js 负责三种载具、起飞、避障、降落、跟随视角和水花。移动速度在 physics.js 的 pace 中统一调整。
-destinations.js、cartography.js 和 atlas.js 管理 142 个地标、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
+vehicles.js、jet10.js、travel.js 和 foam.js 负责载具、喷射背包、降落、跟随视角和水花。步行参数在 physics.js。喷射背包和电动冲浪板各有独立的速度表和刹车。在联机协议里沿用旧的飞行模式标识。
+destinations.js、cartography.js 和 atlas.js 管理 327 个地标、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
 play.js 和 camera.js 处理按键、触控、光照过渡、相机与照片。network.js 与上级目录的「房间服务.py」同步位置、高度、动作、晚霞、岛印与影院开关。
 新增晚霞数据保存在 horizon.js。scene.js 对不同高度的云面与背光面分别着色。天空、海水、泳池和玻璃使用同一组天空参数。
 textures.js、finishes.js、flowers.js、boulders.js、people.js 是打包后的数据文件。素材列表见上级目录的「材质来源.txt」。
 
-【原湾区可选的间接光重算】
+【中心街区可选的间接光重算】
 如果调整了主要房屋、固定家具、崖壁或灯位，可使用「光照工具」刷新静态场景的间接光。仅改文字、角色衣物或镜头参数时，直接重建网页即可。
-工具会把场景投到局部体素网格，逐点估算天空遮挡、日光的一次反射和灯具的可见度，在普通区域保留 24 层采样，戏水楼和水院附近增加到 34 层，主宅与瀑布附近增加到 40 层，最后写成稀疏贴图。人物、摇动的树冠、海水与屏幕图像都不固化在贴图里。直接日光、人物影子、倒影与视角相关的接触阴影在游戏中计算。
+工具会把场景投到局部体素网格，逐点估算天空遮挡、日光的一次反射和灯具的可见度，在普通区域保留 24 层采样，戏水楼和水院附近增加到 34 层，主宅与瀑布附近增加到 40 层，最后写成稀疏贴图。一个水平分片宽 8 米，每边 21 个采样点，共用边界。当前缓存覆盖 1,460 片，横向采样间距 40 厘米，图集 4095 × 4011。相邻分片的边缘在压缩前对齐。人物、摇动的树冠、海水与屏幕图像都不固化在贴图里。直接日光、人物影子、倒影与视角相关的接触阴影在游戏中计算。
 
 开发环境使用 Node.js、Playwright 1.62.1、Sharp 0.35.5、Chrome 和 C++17 编译器。以下命令从「源码/光照工具」目录执行。Mac 默认使用 /Applications 下的 Google Chrome，其他位置可通过 CHROME_BIN 指定。已安装相应模块时可跳过第一行。
 
@@ -61,6 +69,13 @@ work 目录是中间结果。发布游戏时不需要携带 work 和 node_module
 在源码目录执行
 
 node 检查工具/check.cjs
+node 检查工具/districts.cjs
+node 检查工具/airport10.cjs
+node 检查工具/forecourt10.cjs
+node 检查工具/outlying10.cjs
+node 检查工具/酒店/render.cjs --no-draw --out=../dist/酒店测试
+
+districts.cjs 不带参数时检查全部分区，也可以加一个或多个分区名。atlas 检查单机图鉴链接与取景，cove 检查岚湾里和树干，villas、hotel、mall、studios、port 检查住处、商店及室内活动，lake 与 shore 检查星湾湖，links、south、region、archipelago 覆盖环岛交通、海上街区和湖径，delta 包含低台阶与飞行检查，lifts 和 centre 复测电梯、街区和门厅。每组使用独立页面。设置环境变量 OUT 可保存逐项报告。
 
 工具通过后，仍可在游戏内检查真实键盘、触控、画质、照片导出以及双人同步。碰撞体按角色活动范围近似，装饰物、薄布、柔软叶片和远景不逐片阻挡。
 
@@ -70,6 +85,9 @@ node 检查工具/screens.cjs desk phone wide
 node 检查工具/photos.cjs
 node 检查工具/inlays.cjs
 node 检查工具/pair.cjs
+node 检查工具/guest10.cjs desk phone wide
+node 检查工具/transportPair10.cjs
+node 检查工具/putt_pair10.cjs
 
 screens.cjs 在三个视口进入新体验。photos.cjs 检查取景切换、三种鱼类图鉴、纪念照、室内交互和重新载入。inlays.cjs 在桌面和竖屏视口用鼠标及模拟触摸逐块旋转、拖放并辨认鱼类。pair.cjs 启动两个独立的 Chromium 客户端，以本机回环地址临时运行上级房间服务，验证八项互动和结算后关闭。可用 PYTHON 指定 Python 3 路径。该测试不检查实体手机、路由器、防火墙或跨设备网络状况。
 主检查还包含上站阶梯、滑车道、双向缆车及林梢滑索。ropeway.js 对列入检查的网格与四条车道的车厢和吊杆包络做相交检测，吊索与自身索轮的设计接触除外。检查范围不代表所有装饰物都具有独立的碰撞体。
@@ -86,3 +104,8 @@ civic_test.py 核对主机交易与数据迁移。civic_browser.cjs 测试本机
 显卡检测只需要 Python 3 与 Chrome 或 Edge，使用临时浏览器配置和本机回环地址。可先以 --probe 查看渲染后端，再用下列命令测同一组镜头。测试帧率受系统负载、浏览器和电源状态影响。该程序固定输出分辨率，单独预热各景别。
 
 python3 -B 检查工具/benchmark.py --width 1920 --height 1080 --quality high --seconds 4 --scenes bay,falls,hospital,hotel,room,avenue,shore,market,orchard,harbor,evening,violet,night,island,portrait,lanterns,overlook --out ../dist/measurements --pictures
+
+node 检查工具/framePacing10.cjs turn jet home market mall bridge airport coast marina quay skybridge
+
+framePacing10.cjs 保留真实帧循环。以 W、H 设定浏览器视口，MODE 为 auto、light、high 或 ultra，SECONDS10 为每段秒数。输出 result.json 及逐帧记录。启动后段首 0.8 秒独立统计，字段 entryDelta 记录首段最长的帧间隔。其余帧的中位数、95 和 99 百分位及最大值在 ms 数组。脚本只在临时页面加入统计点。
+另可用 SECONDS10=44 node 检查工具/framePacing10.cjs flyover 从晴川东岸外起飞，向东飞过会展城和空港沿线。设为 87 秒可再向西返航。脚本会核对向东的实际飞行距离。

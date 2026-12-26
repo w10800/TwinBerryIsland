@@ -56,7 +56,7 @@ async function main(){
   };
   await p.goto(pathToFileURL(test).href,{timeout:50000});
   await p.waitForSelector('body[data-ready="true"]',{timeout:55000});
-  await click('#welcomePlay');
+  await p.waitForSelector('#pilotBag');
   const before=await state();
   assert(before.active>0&&before.temporary);
   await lot('shop','B02');await click('[data-studio="free"]');await click('#b9 [data-do="save"]');

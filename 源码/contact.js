@@ -92,11 +92,11 @@ const characterShadows=(()=>{
 function makeContactPass(){
  const rt=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false});
  const sc=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1);
- const uniforms={linearStep:{value:new T.Vector2()},tanView:{value:new T.Vector2()},deep:{value:null},stepsAO:{value:1}};
+ const uniforms={clip100:{value:new T.Vector2(.085,.085/5000)},linearStep:{value:new T.Vector2()},tanView:{value:new T.Vector2()},deep:{value:null},stepsAO:{value:1}};
  const m=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 coords;void main(){coords=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:`varying vec2 coords;uniform vec2 linearStep,tanView;uniform highp sampler2D deep;uniform float stepsAO;
-   float depthAt(vec2 p){return .085/max(.000017,1.-texture2D(deep,p).r*.999983);}
+  fragmentShader:`varying vec2 coords;uniform vec2 linearStep,tanView,clip100;uniform highp sampler2D deep;uniform float stepsAO;
+   float depthAt(vec2 p){return clip100.x/max(clip100.y,1.-texture2D(deep,p).r*(1.-clip100.y));}
    vec3 point(vec2 query){
     vec2 tick=(floor(query/linearStep)+.5)*linearStep;
     return vec3((tick*2.-1.)*tanView,-1.)*depthAt(tick);
@@ -140,6 +140,7 @@ function makeContactPass(){
   const w=buffer.width,h=buffer.height;
   rt.setSize(max(2,Math.floor(w*ratio)),max(2,Math.floor(h*ratio)));
   const tangent=Math.tan(camera.fov*rad*.5);
+  uniforms.clip100.value.set(camera.near,camera.near/camera.far);
   uniforms.linearStep.value.set(1/w,1/h);uniforms.tanView.value.set(camera.aspect*tangent,tangent);
   uniforms.stepsAO.value=high?20:12;uniforms.deep.value=buffer.depthTexture;
   ren.setRenderTarget(rt);ren.render(sc,eye);ren.setRenderTarget(null)

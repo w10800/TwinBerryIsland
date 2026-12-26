@@ -124,6 +124,7 @@ const Orchard9=(()=>{
    s.vertexShader='varying vec3 orchardPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\norchardPoint=position;');
    s.fragmentShader='varying vec3 orchardPoint;uniform sampler2D berryLawn,berryWalk,berryLut;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     vec2 p9=orchardPoint.xz;
+    if(cameraPosition.y>1511.)discard;
     vec3 n9=texture2D(berryLut,p9*.171).rgb;
     float hill9=texture2D(berryLut,p9*.017).g;
     vec3 g9=texture2D(berryLawn,p9*.175).rgb;

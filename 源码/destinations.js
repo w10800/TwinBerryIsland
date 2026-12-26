@@ -6,7 +6,7 @@ function siteSpot(id,name,bld,u,v,desc,h=2,r=3.9){
  const s=game.poi(id,name,x,z,desc,r);s.level=h
 }
 game.poi('start','月牙湾起点',1.523,-23.619,'海底入口旁的沙滩。适合练习起飞，或者找小满聊聊。',3.7);
-siteSpot('lookout','主宅观景台','A',0,7.15,'主宅三层，铜色罗盘朝向内湾。可以从这里展开飞行翼。',levels.lookout);
+siteSpot('lookout','主宅观景台','A',0,7.15,'主宅三层，铜色罗盘朝向内湾。可以从这里启动喷射背包。',levels.lookout);
 siteSpot('terrace','落日露台','D',0,7.31,'落日水院二层。朝西看，晚霞和海面倒影就在眼前。',levels.sunset);
 siteSpot('flume','二层滑梯','F',-9.85,7.26,'顺着白色滑道滑进泳池。楼梯在泳池西侧。',levels.slide);
 game.poi('tower','海湾滑梯',-31.36,62,'浮桥赛终点旁的高塔，滑道一路弯进海里。',3).level=4.49;
@@ -53,12 +53,11 @@ function warpSite(id,seat=state.seat){
  if(id==='pin'&&customSpot)arrival=[customSpot.x,customSpot.z,customSpot.level,P.yaw,-.06];
  if(id==='peer'){
    if(!other||!permitted9(other.x,other.y,other.z))return null;
-   if(other.mode==='飞行翼'&&other.y>5){
-     // Meeting a flying partner reserves a full wingspan of lateral separation.
-     for(let turn of [PI/2,-PI/2,PI,0]){
-      const yaw=other.yaw,x=other.x+9.28*sin(yaw+turn),z=other.z-9.28*cos(yaw+turn);
-      const y=max(airspace.clearance(x,z)+1.03,other.y);
-      if(inLagoon(x,z))return {x,y,z,yaw,pitch:-.237,flying:true}
+   if(other.mode==='飞行翼'){
+     // A companion flying through a doorway must stay on that floor.
+     for(let spacing of [2.48,1.46,3.65])for(let turn of [PI/2,-PI/2,PI,0]){
+        const yaw=other.yaw,x=other.x+spacing*sin(yaw+turn),z=other.z-spacing*cos(yaw+turn),y=other.y;
+        if(Flight10.fit(x,y,z))return {x,y,z,yaw,pitch:other.pitch??-.131,flying:true}
      }
    }
    let h=other.y;
@@ -96,7 +95,7 @@ function warpTo(id,options={}){
  place(site.x,site.z,site.yaw,site.pitch,site.y);
  introDone();closeSheet();optics.reset();flight.aim=null;flight.unfold=0;
  if(site.flying){
-   state.travel='wing';flight.oldYaw=P.yaw;flight.alt=P.y;flight.launchAge=1;flight.unfold=3;state.swim=false
+   state.travel='wing';Flight10.reset();flight.oldYaw=P.yaw;flight.alt=P.y;flight.launchAge=1;flight.unfold=3;state.swim=false
  }
  miniTime=-1000;
  // Let genuine proximity and activity triggers award the stamps.

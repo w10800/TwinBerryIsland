@@ -76,7 +76,7 @@ const Trails=(()=>{
    for(let [a,b] of spans){
      const v=r.at((a+b)*.5),bridge=model(subject(root,'双肋拱桥',v,935));
      const start=r.at(a),finish=r.at(b);
-     const h0=min(start.y-3.116,height(start.x,start.z)-2.736),h1=min(finish.y-3.081,height(finish.x,finish.z)-2.519);
+     const h0=min(start.y-(index?5.513:3.116),height(start.x,start.z)-2.736),h1=min(finish.y-(index?5.513:3.081),height(finish.x,finish.z)-2.519);
      for(let offset of [-1.241,1.241]){
        let before;
        for(let j=0;j<=16;j++){
@@ -149,6 +149,7 @@ const Trails=(()=>{
  // positive-z side of the platform even at the reverse and upper terminals.
  function depot(index,x,y,z,a){
    const g=group(['岚谷站','银涧站','望海站'][index],root,x,y,z,a);
+   visibility(g,x,y,z,839);
    const m=model(g),fine=model(subject(g,'候车区细节',new V(x,y,z),91));
    const t=cos(a),u=sin(a),X=(l,d)=>x+l*t+d*u,Z=(l,d)=>z-l*u+d*t;
    const hit=(l,d,w,b,lo,hi,kind)=>bodyAt(X(l,d),Z(l,d),w,b,y+lo,y+hi,kind,a/rad);
@@ -160,7 +161,7 @@ const Trails=(()=>{
    m.panel(0,.016,start+.386,21.93,.03,.116,0xd89c3e,plain);
    for(let k of [-7.8,-3.9,3.9,7.8]){
      for(let d of [2.223,9.915]){
-       m.disc(k,2.001,d,.117,4.002,railInk,brushed,12);
+       m.disc(k,2.061,d,.117,4.122,railInk,brushed,12);
        m.disc(k,.131,d,.179,.222,bronze,brushed,12);
        hit(k,d,.282,.282,-.056,4.18,'column');
        for(let s of [-1,1])m.pole([k,3.137,d],[k+s*1.37,4.112,d],.047,bronze,brushed,8)
@@ -180,9 +181,11 @@ const Trails=(()=>{
    for(let k of [-1,1]){
      m.panel(k*10.283,4.319,6.121,.117,.384,9.642,bronze,brushed);
      for(let j=0;j<4;j++)fine.panel(k*(3.126+2.19*j),.031,2.181,1.87,.041,.283,0xb7aa73,plain);
-     for(let h of [.38,.646,.913])m.pole([k*2.62,h,1.897],[k*10.924,h,1.897],.024,railInk,brushed,6);
-     hit(k*6.768,1.897,8.314,.093,-.063,1.021,'rail');
-     for(let j=0;j<6;j++)m.disc(k*(2.617+1.652*j),.488,1.897,.044,1.036,bronze,brushed,7)
+     // Set back the east end at the valley trailhead for side-by-side walkers.
+     const reach=index===0&&k>0?10.29:10.924;
+     for(let h of [.38,.646,.913])m.pole([k*2.62,h,1.897],[k*reach,h,1.897],.024,railInk,brushed,6);
+     hit(k*(2.611+reach)/2,1.897,reach-2.611,.093,-.063,1.021,'rail');
+     for(let j=0;j<6;j++)m.disc(k*L(2.617,reach-.047,j/5),.488,1.897,.044,1.036,bronze,brushed,7)
    }
    // A glazed boarding gate closes the opening between the two fixed rails.
    // The session moves both passengers into the cabin on boarding.
@@ -193,7 +196,7 @@ const Trails=(()=>{
       m.panel(s*1.311,.879,1.871,2.539,.044,.063,0xf2ce7a,luminous)
    }
    hit(0,1.869,5.263,.103,-.071,1.284,'gate');
-   const routeName=['01   /   VALLEY   ·   2 M','02   /   SILVER CREEK   ·   101 M','03   /   HEADLAND   ·   400 M'][index];
+   const routeName=['01   /   VALLEY   ·   2 M','02   /   SILVER CREEK   ·   101 M','03   /   HEADLAND   ·   540 M'][index];
    for(let d of [2.74,9.46]){
      m.panel(0,3.309,d,4.211,1.115,.088,railInk,brushed,.028);
      for(let s of [-1,1])plaque(g,0,3.297,d+.048*s,g.name,routeName,4.06,s>0?0:PI);
@@ -211,7 +214,7 @@ const Trails=(()=>{
  }
  depot(0,-247,2,-531,0);
  depot(1,-420,101,-554,PI);
- depot(2,-657,400,-695,-PI/2);
+ depot(2,-657,540,-695,-PI/2);
  function carriage(){
    const cabin=group('望海号 · 自平衡玻璃客舱',root),m=model(cabin);
    m.panel(0,.118,0,3.184,.236,4.354,railInk,brushed,.096);
@@ -266,7 +269,10 @@ const Trails=(()=>{
    const strut=draw(cabin,new T.CylinderGeometry(.314,.501,1,12),phong('升降托架',0x263837),'平衡支柱');
    function position(r,d,reverse=false){
      let p=r.at(d),a=r.at(d-1.19),b=r.at(d+1.19),yaw=angle(a,b)+(reverse?PI:0);
-     let grade=slope(a,b),lift=.176+abs(Math.tan(grade))*2.192;
+     // Look past the uphill end of the level coach on a vertical curve.
+     // A tangent alone misses the rail as it leaves a horizontal station.
+     const grade=slope(a,b),g=abs(Math.tan(grade));
+     const lift=.176+max(2.401*g,r.at(d+2.54*hypot(1,g)).y-p.y);
      cabin.position.copy(p);cabin.position.y+=lift;cabin.rotation.y=-yaw;
      motor.position.y=.181-lift;motor.rotation.x=reverse?-grade:grade;
      strut.position.y=-.5*lift;strut.scale.y=lift;
@@ -276,6 +282,9 @@ const Trails=(()=>{
  }
  const train=carriage();
  train.position(rails[0],0);
+ detailCallbacks.push(camera=>{
+   train.cabin.visible=camera.position.distanceToSquared(train.cabin.position)<587*587
+ });
  function rail(from,to,peer=null){
    from=clamp(Number(from)|0,0,2);to=clamp(Number(to)|0,0,2);
    if(abs(from-to)!==1)return;
@@ -287,7 +296,7 @@ const Trails=(()=>{
     ['Space','拍纪念照',()=>Trips.snapshot('望海号 · '+labelFor(stations[to]))],
     ['KeyE',()=>s.done?'到站下车':'望向飞瀑',()=>{
       if(s.done){Trips.leave(true,stations[to]);return}
-      const q=spot(167,0,184);s.mode=0;s.pan=wrap(angle(P,q)-s.yaw);s.tilt=slope(P,q)-s.pitch
+      const q=spot(167,0,(M.brook(147.3)+M.lakeY)*.5);s.mode=0;s.pan=wrap(angle(P,q)-s.yaw);s.tilt=slope(P,q)-s.pitch
     },'main']];
    s.tick=(dt,j)=>{
      let elapsed=clamp(Trips.clock()-start,0,seconds);
@@ -392,7 +401,14 @@ const Trails=(()=>{
        }
        for(let j=a+3;j<b-2;j+=11.372){
          let u=at(j,(k>.5?-1:1)*(half+.27));
-         if(!Object.values(points).some(v=>hypot(u.x-v.x,u.z-v.z)<14))bollard(signs,u.x,u.y-.15,u.z,rnd(.81,1.194));
+         if(!Object.values(points).some(v=>hypot(u.x-v.x,u.z-v.z)<14)){
+            const h=rnd(.81,1.194);
+            // A rim-side lamp can end up across the secondary forest fork.
+            // Prefer the opposite verge and keep the same lighting seed.
+            const onPath=p=>partial9.woodlandWalk10?.clear(p.x,p.z,.21)||grottoReserve10(p.x,p.z,.52);
+            if(onPath(u))u=at(j,(k>.5?1:-1)*(half+.27));
+            if(!onPath(u))bollard(signs,u.x,u.y-.15,u.z,h)
+         }
          k=1-k
        }
        for(let {pos,uv,rgb,ids,mat} of patches){
@@ -422,38 +438,38 @@ const Trails=(()=>{
      R8.fence(m,[-448.413,-599.053],[-448.413,-594.147],101,1.071,true);
      bench(m,-421.414,101,-591.211,3.268,PI);
      bench(m,-433.915,101,-591.211,3.251,PI);
-     notice(g,-419.174,101,-595.5,'银涧瀑潭','SILVER CREEK   /   DROP  168 M',-PI/2,3.286);
+     notice(g,-419.174,101,-595.5,'银涧瀑潭','SILVER CREEK   /   DROP  264 M',-PI/2,3.286);
      action(-446.3,101,-596.6,5,'银涧 · 观瀑与合影',()=>open('mistLake'));
      m.end()
    }
    {
-     const g=subject(galleries,'望海峰顶 · 风向标与三角点',new V(-670,400,-710),536),m=model(g);
-     terrace(m,-670,400,-710,20.47,21.714,.337,true);
+     const g=subject(galleries,'云瀑峰顶 · 风向标与三角点',new V(-670,540,-710),536),m=model(g);
+     terrace(m,-670,540,-710,20.47,21.714,.337,true);
      for(let s of [-1,1]){
-       bench(m,-678.43,400,-710+s*6.317,3.291,PI/2);
-       for(let j=0;j<4;j++)bollard(m,-675+4.5*j,400,-710+s*10.317,.725)
+       bench(m,-678.43,540,-710+s*6.317,3.291,PI/2);
+       for(let j=0;j<4;j++)bollard(m,s<0&&!j?-673:-675+4.5*j,540,-710+s*10.317,.725)
      }
      const x=-664.331,z=-714.748;
-     m.disc(x,400.278,z,1.384,.556,0x848777,frameMat,36);
-     m.disc(x,400.591,z,1.129,.085,bronze,brushed,48);
+     m.disc(x,540.278,z,1.384,.556,0x848777,frameMat,36);
+     m.disc(x,540.591,z,1.129,.085,bronze,brushed,48);
      for(let i=0;i<48;i++){
        let a=i*TAU/48,b=i%6===0?.32:.153;
-       m.panel(x+cos(a)*(1.08-.5*b),400.647,z+sin(a)*(1.08-.5*b),b,.022,.034,railInk,brushed,0,[0,-a,0])
+       m.panel(x+cos(a)*(1.08-.5*b),540.647,z+sin(a)*(1.08-.5*b),b,.022,.034,railInk,brushed,0,[0,-a,0])
      }
-     m.hoop(x,400.648,z,.65,.029,railInk,brushed);
-     m.pole([x,400.646,z+.708],[x,400.647,z-.684],.048,0xfed98c,luminous,6);
-     bodyAt(x,z,2.438,2.438,399.944,400.662,'compass');
-     notice(g,-661.1,400,-710.02,'望海主峰','THE HEADLAND    /    400 M',-PI/2,3.582);
+     m.hoop(x,540.648,z,.65,.029,railInk,brushed);
+     m.pole([x,540.646,z+.708],[x,540.647,z-.684],.048,0xfed98c,luminous,6);
+     bodyAt(x,z,2.438,2.438,539.944,540.662,'compass');
+     notice(g,-661.1,540,-710.02,'云瀑主峰','THE HEADLAND    /    540 M',-PI/2,3.582);
      const mastX=-676.518,mastZ=-701.82;
-     m.disc(mastX,403.354,mastZ,.07,6.719,railInk,brushed,12);m.disc(mastX,400.221,mastZ,.27,.442,bronze,brushed);
-     bodyAt(mastX,mastZ,.42,.42,400,406.883,'mast');
-     const sock=group('主峰 · 风向袋',g,mastX,406.572,mastZ),f=model(sock);
+     m.disc(mastX,543.354,mastZ,.07,6.719,railInk,brushed,12);m.disc(mastX,540.221,mastZ,.27,.442,bronze,brushed);
+     bodyAt(mastX,mastZ,.42,.42,540,546.883,'mast');
+     const sock=group('主峰 · 风向袋',g,mastX,546.572,mastZ),f=model(sock);
      for(let j=0;j<6;j++){
        let r=.438-j*.047;
        f.primitive(new T.CylinderGeometry(r-.047,r,.462,18,1,true),.229+j*.461,0,0,1,1,1,j%2?paper:0xc85634,R8.wool,[0,0,-PI/2])
      }
-     f.end();ticks.push(t=>{sock.rotation.set(0,.72+sin(.713*t)*.228,-.251+.073*sin(1.931*t),'YXZ')});
-     protect(mastX,mastZ,3.6,407.229);m.end()
+     f.end();ticks.push(t=>{if(g.visible)sock.rotation.set(0,.72+sin(.713*t)*.228,-.251+.073*sin(1.931*t),'YXZ')});
+     protect(mastX,mastZ,3.6,547.229);m.end()
    }
    {
      const g=subject(galleries,'照林驿站',new V(-417,126,-790),315),m=model(g);
@@ -468,16 +484,16 @@ const Trails=(()=>{
      for(let i=0;i<41;i++)m.panel(x,129.436,z+4.117-.205*i,4.273,.185,.157,timber,ipe);
      m.panel(x,129.582,z,4.272,.101,8.493,0x4d7669,brushed);
      protect(x,z,4.947,129.814);bodyAt(x,z,4.279,8.49,129.311,129.644,'roof');
-     notice(g,-414.986,126,-793.751,'照林自然步道','CANOPY WALK   /   305 M',-.312,3.336);m.end()
+     notice(g,-413.578,126,-793.751,'照林自然步道','CANOPY WALK   /   305 M',-.312,3.336);m.end()
    }
    {
-     const g=subject(galleries,'听涛悬廊 · 西岸观鲸台',new V(-1059,148,-748),587),m=model(g);
-     terrace(m,-1043.25,148,-748,16.25,12.714,.39,true);
+     const g=subject(galleries,'听涛悬廊 · 西岸观鲸台',new V(-1379,148,-748),587),m=model(g);
+     terrace(m,-1363.25,148,-748,16.25,12.714,.39,true);
      const glass=phong('悬廊夹层玻璃',0x94d6d0,103,0x8bdbdc,{transparent:true,opacity:.316,depthWrite:false,vertexColors:true});
      glass.userData.islandLight=true;
-     floor(-1065.916,-748,29.221,4.788,148,.248);
+     floor(-1385.916,-748,29.221,4.788,148,.248);
      for(let i=0;i<14;i++){
-       const x=-1051.38-(i+.5)*2.08;
+       const x=-1371.38-(i+.5)*2.08;
        for(let k of [-1,1])m.panel(x,147.954,-748+k*1.15,2.012,.086,2.241,0xa0d3d2,glass);
        m.panel(x+1.04,147.9,-748,.097,.249,4.789,railInk,brushed);
        if(i%2===0){
@@ -489,21 +505,21 @@ const Trails=(()=>{
      }
      for(let k of [-1,1]){
        let z=-748+k*2.335;
-       R8.fence(m,[-1051.312,z],[-1080.472,z],148,1.148,true,railInk);
-       m.panel(-1065.929,147.493,z,29.294,1.042,.136,railInk,brushed);
-       m.panel(-1065.919,148.003,z,29.157,.021,.099,gold,luminous);
-       m.pole([-1052.299,142.017,z],[-1052.299,159.853,z],.248,railInk,brushed,12);
-       bodyAt(-1052.299,z,.481,.481,142,159.933,'mast');
-       protect(-1052.299,z,1.119,159.99);
+       R8.fence(m,[-1371.312,z],[-1400.472,z],148,1.148,true,railInk);
+       m.panel(-1385.929,147.493,z,29.294,1.042,.136,railInk,brushed);
+       m.panel(-1385.919,148.003,z,29.157,.021,.099,gold,luminous);
+       m.pole([-1372.299,142.017,z],[-1372.299,159.853,z],.248,railInk,brushed,12);
+       bodyAt(-1372.299,z,.481,.481,142,159.933,'mast');
+       protect(-1372.299,z,1.119,159.99);
        for(let d of [8.5,15.29,21.59,27.19]){
-         m.pole([-1052.299,159.672-d*.081,z],[-1052.299-d,147.563,z],.043,steel,brushed,7)
+         m.pole([-1372.299,159.672-d*.081,z],[-1372.299-d,147.563,z],.043,steel,brushed,7)
        }
-       m.pole([-1052.299,159.791,z],[-1036.83,147.712,z+k*2.31],.068,steel,brushed,8)
+       m.pole([-1372.299,159.791,z],[-1356.83,147.712,z+k*2.31],.068,steel,brushed,8)
      }
-     m.panel(-1065.921,147.773,-748,29.23,.39,.092,railInk,brushed);
-     R8.fence(m,[-1080.481,-750.34],[-1080.481,-745.661],148,1.211,true,railInk);
+     m.panel(-1385.921,147.773,-748,29.23,.39,.092,railInk,brushed);
+     R8.fence(m,[-1400.481,-750.34],[-1400.481,-745.661],148,1.211,true,railInk);
      for(let k of [-1,1]){
-       const x=-1079.327,z=-748+k*.976;
+       const x=-1399.327,z=-748+k*.976;
        m.disc(x,148.722,z,.086,1.432,bronze,brushed,12);
        m.disc(x,148.116,z,.196,.223,railInk,brushed,12);
        m.bulb(x,149.383,z,.193,.196,.193,railInk,brushed);
@@ -511,9 +527,9 @@ const Trails=(()=>{
        for(let v of [-1,1])m.pole([x+.179,149.545,z+v*.062],[x+.319,149.607,z+v*.062],.046,railInk,brushed,10);
        bodyAt(x,z,.782,.348,147.972,149.639,'telescope')
      }
-     for(let x=-1080;x<-1051;x+=3)protect(x,-748,3.663,149.771);
-     notice(g,-1045.421,148,-752.781,'听涛悬廊','WHALE WATCH   /   WEST CLIFF',.136,3.717);
-     action(-1078.2,148,-748,4.261,'望远镜 · 寻找鲸群',()=>watch());
+     for(let x=-1400;x<-1371;x+=3)protect(x,-748,3.663,149.771);
+     notice(g,-1365.421,148,-752.781,'听涛悬廊','WHALE WATCH   /   WEST CLIFF',.136,3.717);
+     action(-1398.2,148,-748,4.261,'望远镜 · 寻找鲸群',()=>watch());
      m.end()
    }
  }
@@ -521,33 +537,55 @@ const Trails=(()=>{
  // A shallow timber canopy opens towards the sunset. The arched ribs are
  // laminated over the columns; narrow gaps between strips let the sky show.
  function headland(){
-    const c=new V(-689,400,-710),shelter=subject(galleries,'望海主峰 · 落日廊',c,722);
+    const c=new V(-689,540,-710),shelter=subject(galleries,'云瀑主峰 · 落日廊',c,722);
     const m=model(shelter),detail=model(subject(shelter,'黄铜接头、编藤灯与方向盘',c,126));
-    const low=399.94;
-    terrace(m,-694.13,400,-710,27.78,6.39,.353);
-    terrace(m,-713.81,400,-710,11.6,13.59,.388);
+    const low=539.94;
+    terrace(m,-694.13,540,-710,27.78,6.39,.353);
+    terrace(m,-713.81,540,-710,11.6,13.59,.388);
     // At both sides the deck is cantilevered just far enough for a clear
     // sightline over the shoulder. The inner side stays open to the trail.
     for(let k of [-1,1]){
        const z=-710+3.104*k;
-       R8.fence(m,[-685.86,z],[-708.08,z],400,1.081,true,railInk);
-       R8.fence(m,[-708.08,z],[-708.08,-710+k*6.679],400,1.081,true,railInk);
-       R8.fence(m,[-708.08,-710+k*6.679],[-719.53,-710+k*6.679],400,1.081,true,railInk);
+       R8.fence(m,[-685.86,z],[-708.08,z],540,1.081,true,railInk);
+       R8.fence(m,[-708.08,z],[-708.08,-710+k*6.679],540,1.081,true,railInk);
+       R8.fence(m,[-708.08,-710+k*6.679],[-719.53,-710+k*6.679],540,1.081,true,railInk);
        for(let j=0;j<4;j++){
          const x=-691-j*6.622,h=height(x,z),bottom=h-1.194;
          m.disc(x,(bottom+low)*.5,z,.218,low-bottom,railInk,brushed,9);
-         bodyAt(x,z,.406,.406,bottom,399.94,'pier');
-         if(j>=1)m.pole([x,bottom+1.062,z],[x-4.67,399.745,z],.148,copper,brushed,8)
+         bodyAt(x,z,.406,.406,bottom,539.94,'pier');
+         if(j>=1)m.pole([x,bottom+1.062,z],[x-4.67,539.745,z],.148,copper,brushed,8)
        }
-       bench(m,-711.676,400,-710+k*5.747,3.368,k<0?0:PI);
-       for(let x of [-717.872,-714.25,-709.596])bollard(m,x,400,-710+k*5.812,.751)
+       bench(m,-711.676,540,-710+k*5.747,3.368,k<0?0:PI);
+       for(let x of [-717.872,-714.25,-709.596])bollard(m,x,540,-710+k*5.812,.751)
     }
-    R8.fence(m,[-719.573,-716.641],[-719.573,-703.359],400,1.083,true,railInk);
-    for(let x of [-693.2,-701.43,-709.2,-717.3])protect(x,-710,6.24,401.24);
+    // A transverse cap and two braced supports under the wider lookout.
+    // Tie into the rock below the new slope rather than the former datum.
+    const xCap=-716.224;
+    m.panel(xCap,539.416,-710,.546,.442,13.197,railInk,brushed);
+    bodyAt(xCap,-710,.546,13.197,539.195,539.637,'beam');
+    for(let side of [-1,1]){
+       const z=-710+side*4.617,base=height(xCap,z);
+       const foot=base-1.03;
+       m.disc(xCap,base-.21,z,.755,2.06,0xb4ae9c,travertine,11);
+       m.disc(xCap,base+.74,z,.479,.316,bronze,brushed,11);
+       m.disc(xCap,(foot+539.44)/2,z,.28,539.44-foot,railInk,brushed,10);
+       bodyAt(xCap,z,1.409,1.409,foot,base+.89,'pier');
+       bodyAt(xCap,z,.56,.56,base+.781,539.46,'pier');
+       for(let dir of [-1,1]){
+          const a=[xCap,max(base+.77,533.44),z],b=[xCap,539.38,z+dir*1.864];
+          m.pole(a,b,.127,copper,brushed,8);
+          for(let j=0;j<4;j++){
+             const f=j/4;
+             bodyAt(xCap,L(z,b[2],f+.125),.254,.709,L(a[1],b[1],f)-.1,L(a[1],b[1],f+.25)+.1,'brace')
+          }
+       }
+    }
+    R8.fence(m,[-719.573,-716.641],[-719.573,-703.359],540,1.083,true,railInk);
+    for(let x of [-693.2,-701.43,-709.2,-717.3])protect(x,-710,6.24,541.24);
     const arch=(a,d,high=0)=>{
        const t=.5+.5*cos(a*PI);
        let x=-680.725-6.843*d+1.708*sin(a*1.361)*d*.46;
-       let y=400.416+4.517*t+1.14*S(.11,.98,d)*t+.441*sin(a*PI)*(.543+d)+high;
+       let y=540.416+4.517*t+1.14*S(.11,.98,d)*t+.441*sin(a*PI)*(.543+d)+high;
        let z=-710+4.046*sin(a*PI*.5)*(1.-d*.254);
        return [x,y,z]
     };
@@ -573,26 +611,26 @@ const Trails=(()=>{
     for(let d of [0,.526,1]){
        for(let k of [-1,1]){
          let [x,y,z]=arch(k,d);
-         m.disc(x,400.278,z,.278,.563,bronze,brushed,10);
-         bodyAt(x,z,.549,.55,399.92,402.42,'rib');
-         protect(x,z,3.412,406.13)
+         m.disc(x,540.278,z,.278,.563,bronze,brushed,10);
+         bodyAt(x,z,.549,.55,539.92,542.42,'rib');
+         protect(x,z,3.412,546.13)
        }
     }
-    bodyAt(-684.051,-710,7.041,5.948,403.629,405.732,'roof');
+    bodyAt(-684.051,-710,7.041,5.948,543.629,545.732,'roof');
     for(let k of [-1,1]){
        let z=-710+k*4.105;
-       detail.panel(-686.832,400.277,z,3.201,.619,.927,0x565e52,frameMat,.058);
-       detail.panel(-686.832,400.599,z,3.063,.048,.826,0x493f32,plain);
-       bodyAt(-686.832,z,3.196,.942,399.86,400.607,'planter');
+       detail.panel(-686.832,540.277,z,3.201,.619,.927,0x565e52,frameMat,.058);
+       detail.panel(-686.832,540.599,z,3.063,.048,.826,0x493f32,plain);
+       bodyAt(-686.832,z,3.196,.942,539.86,540.607,'planter');
        for(let j=0;j<6;j++){
          let x=-688.102+j*.494;
-         nursery.fern(x,400.544,z+.176*sin(j*2.51),.837+.232*cos(j*.82),j*1.202,j%4)
+         nursery.fern(x,540.544,z+.176*sin(j*2.51),.837+.232*cos(j*.82),j*1.202,j%4)
        }
        for(let j=0;j<3;j++){
          const x=-681.54-j*2.104,z1=-710+k*2.243;
-         const y=402.811+.272*cos(j*2.279+k);
+         const y=542.811+.272*cos(j*2.279+k);
          detail.pole([x,y,z1],[x,y+1.163,z1],.017,railInk,brushed,7);
-         lamps.push(x,y,z1);pools.push([x,400.047,z1*.5-355,1.934,1.826,0]);
+         lamps.push(x,y,z1);pools.push([x,540.047,z1*.5-355,1.934,1.826,0]);
          detail.bulb(x,y,z1,.151,.252,.151,0xffdaa3,luminous);
          for(let d of [-.166,-.075,.039,.114,.187])detail.hoop(x,y+d,z1,.174-.079*abs(d),.016,bronze,brushed,'y',16)
        }
@@ -611,11 +649,11 @@ const Trails=(()=>{
        g.font='600 35px Georgia';g.textAlign='center';g.textBaseline='middle';
        for(let text of ['N','E','S','W']){g.fillText(text,0,-172);g.rotate(PI/2)}
     },'峰顶方位盘');
-    R8.printOn(shelter,dial,-674.414,400.018,-710,4.743,4.743,0,false,-PI/2);
+    R8.printOn(shelter,dial,-674.414,540.018,-710,4.743,4.743,0,false,-PI/2);
     // Alpha test on the rectangular compass decal keeps its corners clear.
     let plate=shelter.children[shelter.children.length-1];plate.material.alphaTest=.38;
-    notice(shelter,-679.364,400,-713.706,'落日廊','SUNSET GALLERY   /   400 M',PI/2,2.248);
-    action(-716,400,-710,7.9,'落日廊 · 留张照片',()=>Trips.snapshot('望海主峰 · 落日廊'));
+    notice(shelter,-679.364,540,-713.706,'落日廊','SUNSET GALLERY   /   540 M',PI/2,2.248);
+    action(-716,540,-710,7.9,'落日廊 · 留张照片',()=>Trips.snapshot('云瀑主峰 · 落日廊'));
     m.end();detail.end()
  }
  headland();
@@ -824,7 +862,7 @@ const Trails=(()=>{
    }
    function position(i,t){
      let d=t*.0798+i*2.131;
-     let x=[-1206,-1231,-1193][i]+16.778*sin(d),z=[-816,-738,-667][i]+26.819*cos(d);
+     let x=[-1526,-1551,-1513][i]+16.778*sin(d),z=[-816,-738,-667][i]+26.819*cos(d);
      const phase=TAU*((t*.103+i*.279)%1);
      return new V(x,-.216+.497*cos(phase)+.161*cos(phase*2),z)
    }
@@ -848,14 +886,14 @@ const Trails=(()=>{
  const whales=pod();
  function watch(peer=null){
    const s={kind:'summitWatch',title:'听涛悬廊 · 观鲸记录',pad:true,token:peer?.id,index:0,steady:0,zoom:24,done:false};
-   const eye=new V(-1080.898,149.627,-748+(state.seat?.962:-.962));
+   const eye=new V(-1400.898,149.627,-748+(state.seat?.962:-.962));
    const reticle=document.createElement('div');
    Object.assign(reticle.style,{position:'fixed',left:'50%',top:'50%',zIndex:5,width:'42px',height:'42px',borderRadius:'50%',border:'1px solid rgba(255,249,217,.84)',boxShadow:'0 0 0 min(23vh,32vw) rgba(10,21,20,.03),0 0 0 110vmax rgba(12,20,18,.12)',transform:'translate(-50%,-50%)',pointerEvents:'none'});
    document.body.appendChild(reticle);
    const target=()=>whales.position(min(2,s.index),Trips.clock());
    const aim=()=>{let q=target();s.pan=angle(eye,q);s.tilt=slope(eye,q)};
    s.enter=()=>{
-     location(new V(-1078.75,148,eye.z),-PI/2,-1.0);
+     location(new V(-1398.75,148,eye.z),-PI/2,-1.0);
      s.pan=-1.591;s.tilt=-.828;
      if(peer)aim()
    };
@@ -897,14 +935,14 @@ const Trails=(()=>{
    function reset(){
      for(let j=0;j<=length;j++){
        let loft=0;
-       for(let k=-25;k<=25;k+=2){
+       for(let k=-25;k<=25;k++){
          let p=spot(j,k);
          loft=max(loft,M.clear(p.x,p.z))
        }
-       profile[j]=max(loft+11.349,413.66-378*S(15,464,j))
+       profile[j]=max(loft+13.481,L(points.crestTop.y+13.66,35.66,S(15,464,j)))
      }
      for(let i=length-1;i>=0;i--)profile[i]=max(profile[i],profile[i+1]-.251);
-     for(let i=1;i<=length;i++)profile[i]=max(profile[i],profile[i-1]-1.448);
+     for(let i=1;i<=length;i++)profile[i]=max(profile[i],profile[i-1]-1.91);
      for(let i=0;i<5;i++)for(let j=1;j<length;j++)profile[j]=max(profile[j],.263*profile[j-1]+.474*profile[j]+.263*profile[j+1]);
    }
    reset();
@@ -1018,19 +1056,19 @@ const Trails=(()=>{
       ['沿谷登山','479 米林间小径，通往照林驿站',()=>hike(1)]
     ],
     mistLake:[
-      ['上行列车 · 望海主峰','登上 400 米高的山顶观景台',()=>rail(1,2),true],
+      ['上行列车 · 云瀑主峰','登上 540 米高的山顶观景台',()=>rail(1,2),true],
       ['银涧留影','以当前角度拍照，收进岛上纪念册',()=>Trips.snapshot('银涧瀑潭')],
       ['循溪识物','逆向走完 305 米自然步道，回答五道观察题',()=>hike(0,true)],
       ['下行列车 · 岚谷山门','从银涧站乘车去山门',()=>rail(1,0)]
     ],
     crestTop:[
       ['乘风滑翔','从山顶飞越瀑布，穿过至少 5 道气流门',()=>glide(),true],
-      ['山脊穿越','沿西侧山脊步行 '+Math.round(M.rim.length)+' 米，到听涛悬廊观鲸',()=>hike(2)],
+      ['山脊穿越','沿西侧山脊步行 '+Math.round(M.rim.walk.length)+' 米，到听涛悬廊观鲸',()=>hike(2)],
       ['下行列车 · 银涧站','返回内陆瀑潭，可换乘去山门',()=>rail(2,1)]
     ],
     cliffWalk:[
       ['望远镜观鲸','在悬廊尽头拍下三头座头鲸',()=>watch(),true],
-      ['沿脊登峰','沿山脊线走回望海峰顶',()=>hike(2,true)]
+      ['沿脊登峰','沿山脊线走回云瀑峰顶',()=>hike(2,true)]
     ],
     slopeTrail:[
       ['照林自然观察','沿步道走到瀑潭，在五块路牌附近辨认动植物和地貌',()=>hike(),true],

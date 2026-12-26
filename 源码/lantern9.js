@@ -1026,6 +1026,7 @@ const Lantern9=(()=>{
    function shrub(x,z,h,style){
     let y=groundY(x,z);
     if(y<.36)return;
+    if(typeof eastGarden10==="function"&&eastGarden10(x,z,1.0)||coastalLinks100().reserved(x,z,1.13)){random();random();random();return}
     let tr=new T.Matrix4().makeRotationY(rnd(0,TAU)).scale(new V(h,h*rnd(.77,1.31),h)).setPosition(x,y-.056,z);
     batch.add(archipelagoPlants.shrubs[style%6],archipelagoPlants.shrub,tr,color(0xf1f9d6,rnd(.75,1.14)),0,h>.931?83:44,h>1.27)
    }
@@ -1034,6 +1035,7 @@ const Lantern9=(()=>{
     const y=groundY(x,z),j=Math.floor(random()*5),tr=new T.Matrix4().makeRotationY(a).scale(new V(h,h,h)).setPosition(x,y-.071,z);
     trees.push([x,z]);
     const tint=color(0xeaf6e1,rnd(.812,1.06));
+    if(!coastalLinks100().reserved(x,z,3.68)&&(typeof eastGarden10!=="function"||!eastGarden10(x,z,2.65))){
     batch.add(palms[j],leaf,tr,tint,24,436,true);
     batch.add(pinnate[j],archipelagoPlants.solidLeaf,tr,tint,0,24,true);
     const {lean,h:height,sw}=palms[j].userData.trunk;
@@ -1046,6 +1048,7 @@ const Lantern9=(()=>{
     }
     canopyAt(p.x,p.z,h*.34,p.y-h*.196,p.y+h*.249);
     if(y>1.612)stain(x,y,z,h*.679,h*.679);
+    }
     for(let i=0;i<4;i++)shrub(x+rnd(-1.534,1.534),z+rnd(-1.534,1.534),rnd(.416,1.629),i%3)
    }
    for(let k of [-1,1]){

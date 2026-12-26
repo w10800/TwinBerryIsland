@@ -477,6 +477,8 @@ function bridge({pts:route,width:w=2.6,kind},idx){
     if(segments.some(v=>abs(v.x-cx)<margin&&abs(v.z-cz)<margin&&((v.x-cx)**2+(v.z-cz)**2<margin*margin)))crossing=true
    }
    if(roof&&(hypot(cx-177,cz+14)<2.77||hypot(cx-168,cz-13)<3.75||hypot(cx-175.1,cz-25.4)<3.1))crossing=true;
+   // Northward connection at the existing covered Sunset Villa walk.
+   if(roof&&idx===5&&k<0&&abs(cx+219)<2.646)crossing=true;
    if(roof&&abs(cx-9.0)<4&&cz> -77&&cz< -69)crossing=true;
    if(roof&&data.sites.some(s=>footprint(s,cx,cz,1.88)))crossing=true;
    quad(a.q(edge),a.q(edge,y0),b.q(edge,y1),b.q(edge),wooden?eave:swatch);
@@ -1206,131 +1208,8 @@ function makeGuestDeck(s){
  }else stepFront(6.74,front);
  rimGarden(l*2,front-1.25)
 }
-for(let s of data.sites){
- setFrame(s.x,s.z,s.rotation);
- thatcher.choose(['E1','E2','E3','B','G','Q'].includes(s.id));
- furnishings.color=({A:'#347672',E1:'#41738a',E2:'#28766e',E3:'#ae6745',D:'#a55638',G:'#80926b',F:'#c67354',J:'#364c66',C2:'#87703e',L:'#588776'})[s.id]||'#367b7e';
- switch(s.id){
- case 'A':{
- const l=halfDeck(s),front=frontEdge(s),rear=12.2;
- deck(2*l,rear+front,0,(front-rear)/2);
- // Continuous upper galleries, an open third storey and a sheltered launch platform.
- room(0,-.51,20.3,18.7,2,5.59,true,'#ad7448',false,true);
- for(let k of [-1,1]){
-  room(k*18.43,-.25,15.1,19.5,2,5.574,false,'#b98754',false,true);
-  for(let j of [-1,1])sofa(k*12.6+5.7*j,11.46,4.3)
- }
- highHouse();
- pool(-7,17,32,6);pool(16,16.5,10,5);
- lounge(-25.44,17.14,6);sunpair(24.55,16.77);planter(-25.8,14,.52);
- for(let x of [-12.2,.2,11.8]){planter(x,12,.39);planter(x+.86,12.12,.29)}
- rimGarden(l*2,20.3);stepFront(15.8,front);break
- }
- case 'C1':case 'C2':case 'E1':case 'E2':case 'E3':case 'D':case 'G':makeGuestDeck(s);break;
- case 'F':{
- let front=frontEdge(s),p=s.d/2+4;
- deck(35.8,front+9.5,0,(front-9.5)/2);
- const level=levels.slide;
- room(0,0,32,15,2,5.182,true,'#996941',false,true);
- terraceSlab(0,-.05,34.6,17.82,level);
- for(let [x0,x1] of [[-17.2,-10.89],[-8.86,13.29],[15.62,17.2]])rail(x0,8.73,x1,8.73,level);
- for(let j of [-1,1])rail(17.17*j,8.75,17.17*j,-8.79,level);
- rail(-17.17,-8.79,17.17,-8.79,level);
- room(0,-1.42,20,12,level,4.687,true,'#b47a48');
- sofa(-13.5,-.26,3.7,level);planter(-11.81,4.75,.46,level);planter(11.8,4.75,.46,level);
- stairsBetween([14.44,2.006,16.05],[14.44,level,8.73],2.007);
- pool(0,p+6,22,12);
- shifted(-4.85,0,3.26,0,flume);
- sofa(2.34,9.15,4.2);sofa(-4.05,9.15,3.66);
- sunpair(-14.4,21.67);sunpair(14.6,21.2);stepFront(8,front);
- break
- }
- case 'J':
- deck(23,18,0,0);room(0,0,20,14,2,5.683,true,'#97663f',true,true);
- for(let i of [-1,1]){sofa(4.17*i,3,3.87);box(8*i,4,-4.65,3.8,4,.56,pillar);for(let t=0;t<=5;t++){
- let yh=2.30+.6*t;box(8*i,yh,-4.14,3.77,.076,.59,teak);
- if(t===5)continue;
- for(let k=0;k<23;k++){
- let x=8*i-1.67+k*.149;if((k+t)%13===0)continue;
- const h=.31+.17*(.5+.5*sin(k*4+t*3)),hue=['#58716d','#b26549','#f4d8ac','#c8875e','#35595a','#b4bc9d','#e7ab74'][(k*3+t*5)%7];
- box(x,yh+h/2+.04,-4.05,.136,h,.31,hue);
- box(x,yh+.119,-3.886,.109,.016,.017,linen)
- }
- }}
- break;
- case 'P':
- deck(38,21,0,.3);yoke(0,0,6.26,34,16,'#b68152',true);
- for(let j of [-1,1]){
- bench(j*8.43,1.79,2,7.29);sofa(6*j,6.53,5);
- for(let k=-1;k<=1;k++){
- let x=j*8.43+1.9*k;
- furnishings.pendant(x,4.98+.21*abs(k),1.79,k===0?.624:.503,7.945,k===0)
- }
- }
- ceilingFan(-1,6.773,.807,1.185,2.066);
- furnishings.floorboards(0,2.008,.3,37.98,20.96,'#f1ddbf');
- box(-1,3.55,-5.2,14,3.1,.66,teak);box(-1,2.59,-3.8,12.8,1.18,1.13,linen);
- bodyAt(-1,-3.8,12.99,1.356,2,3.27,'seat');
- for(let j=-4;j<=4;j++)bodyAt(1.13*j,-2.72,.566,.568,2,2.837,'seat');
- for(let k of [-1,1]){
-  houseFern(k*14.36,2.0,4.976,.569);
-  houseFern(k*11.81,2.0,-6.631,.553);
-  furnishings.rug(8.43*k,2.024,1.79,8.0,4.41,'#d4ad76');
-  furnishings.rug(6*k,2.024,7.145,5.845,3.32,'#c9b07d');
-  for(let j of [-1,1])furnishings.curtain(k*16.63,j*7.92,2,5.775,-k,1.47)
- }
- for(let j=0;j<3;j++){
-  box(-1,3.62+.476*j,-4.373,12.7,.079,.548,pillar);
-  for(let a=-16;a<=16;a++){
-   if((a*j+a+3)%9===0)continue;
-   const color=['#31675b','#cb9152','#495d51','#894033','#e6d7b4','#2b575a'][(30+a+j*7)%6];
-   const x=-1+a*.351,y=3.672+j*.476;
-   furnishings.lathe(x,y,-4.299,[[.064,0],[.076,.015],[.076,.193],[.061,.229],[.028,.259],[.027,.342],[.032,.353],[.032,.363],[0,.363]],color,19,16);
-   furnishings.lathe(x,y,-4.299,[[.077,.048],[.077,.157]],linen,14,16)
-  }
- }
- for(let j=-4;j<=4;j++){
-  const x=j*1.13;
-  furnishings.lathe(x,2,-2.72,[[.27,0],[.27,.077],[.065,.123],[.063,.661],[.27,.667],[.27,.712],[0,.714]],'#805432');
-  furnishings.lathe(x,2.715,-2.72,[[.27,0],[.283,.032],[.282,.092],[.257,.112],[.214,.126],[0,.132]],'#427e78',14,26);
-  furnishings.lathe(x,2.324,-2.72,[[.207,0],[.217,.019],[.182,.038]],'#e7b970',13,26)
- }
- for(let i=-6;i<=6;i++){box(-1+i,3.83,-4.71,.146,3.26,.377,pillar)}
- // Warm reflected light above the glass shelves and a slatted bar apron.
- for(let i=-2;i<=2;i++){
-   pointLamp(-1+i*2.42,4.47,-3.91,2.85,.92);
-   furnishings.pendant(-1+i*2.45,4.907,-3.23,.327,7.937)
- }
- for(let j of [3.558,4.034,4.51])furnishings.cube(-1,j,-4.141,12.63,.021,.049,'#ffecbe',0,5);
- for(let i=0;i<66;i++)furnishings.cube(-7.25+i*.193,2.546,-3.229,.116,.99,.039,i%2?'#81552f':'#976234',.014);
- furnishings.cube(-1,2.104,-3.214,12.61,.099,.074,'#b59760',.014,13);
- furnishings.cube(-1,3.207,-3.798,12.94,.106,1.355,'#e1c6a4',.014,17);
- for(let j of [-1,1]){
-  box(j*5.1,3.19,-3.8,2.1,.09,1.21,teak);
-  for(let i=0;i<3;i++)bar([j*5.1+i*.417-.42,3.21,-3.82],[j*5.1+i*.417-.42,3.39,-3.82],.141,linen)
- }
- 
-
- rimGarden(37,9.58);stepFront(8.4,10.8);break;
- case 'Q':
- deck(21.7,17.55,0,.05,true);yoke(0,0,5.14,18,12,'#b17a46',true);
- sofa(0,-2.6,4.1);for(let k of [-1,1]){
- shifted(k*5.78,0,.05,-k*90,()=>sofa(0,0,4.1));
- rail(10.66*k,-8.5,10.66*k,8.67);planter(8.7*k,7.4,.69);
- rail(10.66*k,-8.5,3.4*k,-8.5)
- }
- furnishings.rug(0,2.013,3.95,5.89,4.0,'#a9bcad');
- furnishings.pendant(0,4.56,3.965,.539,6.931);
- for(let k of [-1,1]){furnishings.rug(k*5.37,2.017,0,3.86,5.46);furnishings.lamp(k*4.11,2.026,-4.67,.23)}
- ceilingFan(0,5.905,-2.742,.949,1.48);
- for(const j of [-1,1])houseFern(7.25*j,2.0,-4.35,.488);
- bench(0,3.96,2,4.46);swimsteps(5.97,8.78);net(-4.1,10.02,4,2.6);
- break;
- case 'K':
- deck(36,22,0,0);room(-8.74,0,15,17,2,4.866,false,'#94765a');room(8.55,-.37,14,16,2,4.44,false,'#8f7554');break;
- }
- furnishings.finish(false)
-}
+// Preserve the plant and trail seed after moving the old study to Library10.
+for(let draw=0;draw<136;draw++)rng();
 thatcher.choose(false);setFrame();flush();
 group=pathGroup;
 // Four sheltered landings give the branching gallery a place to pause.
@@ -1434,46 +1313,6 @@ function clearBoat(x,z,a){
  })
 }
 {
- const h=byId.H;setFrame(h.x,h.z,h.rotation);
- deck(23.3,16,0,0);
- yoke(0,-.40,5.16,20,11.5,'#ad8051',false);
- for(let k of [-1,1]){
- box(k*6.15,3.74,-3.55,7.4,3.48,.32,cream);
- for(let j=0;j<5;j++){
- let xc=k*(3.58+j*1.38);
- bodyAt(xc,-2.862,.82,.267,2.046,5.439);
- put(bushG,['#e3bd55','#419799','#bf714a','#6ca48a','#dd9563'][j],[xc,3.76,-2.86],[.434,1.73,.12]);
- box(xc,3.59,-2.77,.51,1.21,.109,linen)
- }
-  bar([k*2.82,2.72,-2.53],[k*9.72,2.72,-2.53],.084,pillar);
-  for(let m of [3.65,6.32,9.01]){
-   const x=k*m;
-   furnishings.cube(x,3.64,-2.729,.227,.528,.05,'#fff7d0',0,1);
-   furnishings.cube(x,3.91,-2.702,.247,.037,.047,'#c17948');
-  }
-  for(let a=0;a<3;a++){
-   let x=k*(4.13+a*1.9);
-   furnishings.cube(x,4.671,-2.695,.366,.318,.045,'#f3c373',0,1,0,0,.71)
-  }
- }
- for(let i=0;i<4;i++){kayak(-8.55+i*1.47,2.225,4.36,-6,i%2?'#d78149':'#efc660');board(3.73+i*1.46,2.13,4.78,4,i%2?'#78c1bc':'#cf8751')}
-}
-{
- const s=byId.L;setFrame(s.x,s.z,s.rotation);
- deck(19.68,12.62,0,0,true);
- thatcher.choose(true);yoke(0,0,5.74,17,10.09,'#bb8353',true);thatcher.choose(false);
- ceilingFan(0,6.314,0,1.084,1.72);
- furnishings.rug(0,2.027,0,3.4,10.763,'#a47952');
- for(let side of [-1,1]){
-  houseFern(3.64*side,2,4,.463);
-  furnishings.lamp(3.041*side,2,4.447,.29);
- }
- for(let k of [-1,1]){
- shifted(6.82*k,0,0,-k*90,()=>sofa(0,0,5.18));
-  furnishings.rug(6.16*k,2.026,0,3.62,6.24,'#d2bd96');
-  for(let j of [-1,1]){planter(7.62*k,4.05*j,.53);rail(9.68*k,j*6.15,2.87*k,j*6.15)}
- rail(k*9.68,-6.07,k*9.68,6.07)
- }
  setFrame();
  for(let j=0;j<10;j++){
   cleat(-9.25+j*4.27,-128.29);
@@ -1494,15 +1333,7 @@ setFrame();clearBoat(18.17,26.33,-39);clearBoat(11.36,37.33,-76);clearBoat(27.83
 board(10.57,.036,21.2,-29,'#d4814c');board(15.26,.036,16,4,'#a1a952');
 
 
-{
- let arc=new T.CatmullRomCurve3([[-39,-20],[-21,-10],[-14,5],[-12,22],[-32,37]].map(([x,z])=>new V(x,.145,z)));
- let pts=arc.getSpacedPoints(31);
- pts.forEach((p,i)=>{
- let c=i%2?'#ff813e':linen;
- if(i)bar(pts[i-1].toArray(),p.toArray(),.056,'#f3e4b7');
- put(bushG,c,p.toArray(),[.383,.41,.383])
- })
-}
+// The swimming lane and floating rope are built together in bay.js.
 {
  setFrame(17,54,-18);
  box(0,.161,0,9.88,.56,6.88,eave);box(0,.465,0,10,.09,7,'#d1ae82');

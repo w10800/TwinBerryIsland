@@ -623,7 +623,7 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
 def set_position(p, pos):
     require(isinstance(pos, dict), "无法记录这个位置。", "POSITION")
     plain = {}
-    for key, low, high in (("x", -2400, 2400), ("y", -100, 700), ("z", -2400, 2400),
+    for key, low, high in (("x", -9700, 9700), ("y", -100, 1220), ("z", -9700, 3550),
                            ("yaw", -100000, 100000), ("pitch", -1.58, 1.58)):
         x = pos.get(key, 0)
         require(numeric(x) and low <= x <= high, "请在岛内地面记录位置。", "POSITION")
