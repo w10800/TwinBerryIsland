@@ -702,7 +702,7 @@ const Beach9=(()=>{
    bodyAt(u,v,4.515,1.059,y,y+1.156,'counter');
    n.panel(u,y+1.232,v-1.602,4.31,2.453,.136,teak,ipe);
    bodyAt(u,v-1.602,4.31,.138,y,y+2.463,'shelf');
-   sign(n,u,y+2.617,v-1.48,'渔具租借','PIER   /   TACKLE & BAIT',2.574,'海钓长堤');
+   sign(n,u,y+2.617,v-1.48,'公用渔具','PIER   /   TACKLE & BAIT',2.574,'海钓长堤');
    for(let i=0;i<6;i++){
     let a=u-1.673+i*.659;
     n.pole([a,y+.444,v-1.176],[a+.219,y+2.453,v-1.176],.016,ink,plain,6);
@@ -711,7 +711,7 @@ const Beach9=(()=>{
     n.disc(a,y+1.254,v,.123,.214,i%2?papaya:seafoam,plain,10);
     n.disc(a,y+1.378,v,.131,.041,salt,plain,10)
    }
-   R8.action(u,y,v+1.386,3.351,'渔具屋 · 租借装备',()=>service('fishing'));
+   R8.action(u,y,v+1.386,3.351,'渔具屋 · 领用公用钓具',()=>service('fishing'));
    parasol(m,x+4.64,y,z+29.93,2.493,lag);
    sofa(n,x+4.64,z+28.481,3.413);
    for(let k of [-1,1]){
@@ -764,7 +764,7 @@ const Beach9=(()=>{
        n.bulb(u,y+1.25,z+.351,.175,.133,.174,j?seafoam:papaya);
        n.hoop(u,y+1.237,z+.493,.073,.012,cream,plain,'z',12)
      }
-     R8.action(x+k*5.073,y,z+1.774,3.141,'冲浪板与头盔 · 租赁',()=>service('surf'));
+     R8.action(x+k*5.073,y,z+1.774,3.141,'领用冲浪板与头盔',()=>service('surf'));
      n.panel(x+5.342*k,y+.418,z+4.741,3.956,.187,.746,teak,ipe);
      for(let j of [-1,1])n.panel(x+5.342*k+j*1.417,y+.193,z+4.741,.129,.413,.63,ink);
      bodyAt(x+5.342*k,z+4.741,3.956,.746,y,y+.519,'seat')
@@ -773,7 +773,7 @@ const Beach9=(()=>{
    for(let s of [-1,1])m.disc(x+s*1.753,y+4.029,z+4.824,.031,1.984,gold,brushed,6);
    m.end();n.end();
    feature('beachSurf','追浪冲浪营',x,y,z+2.37,PI,-.071,'踏上电动冲浪板，左右转向穿过七道浮标。',startSurf,'冲浪计时 · 穿过七道浮标',4.92);
-   R8.action(x,y,z-4.6,3.14,'冲浪营 · 预约装备',()=>service('surf'))
+   R8.action(x,y,z-4.6,3.14,'冲浪营 · 公用装备',()=>service('surf'))
  }
  function diveScow(x,z){
    // Twin hull launch with a rub rail, split windscreen, antenna and bimini.
@@ -835,7 +835,7 @@ const Beach9=(()=>{
       for(let s of [-1,1])n.hoop(a+s*.071,y+1.212,v+1.319,.061,.017,j%2?papaya:cream,plain,'z',12);
       n.pipe([[a+.118,y+1.18,v+1.168],[a+.23,y+1.174,v+1.118],[a+.23,y+1.42,v+.831]],.024,papaya,plain,6,6)
      }
-     R8.action(u,y,v+2.841,3.712,'潜水与面镜租借',()=>service('diving'))
+     R8.action(u,y,v+2.841,3.712,'领用潜水面镜',()=>service('diving'))
    }
    steps(m,x,z+25,2.96);
    diveScow(x-11.353,z+20.241);
@@ -844,7 +844,7 @@ const Beach9=(()=>{
    m.end();n.end();
    feature('beachDive','蓝洞潜水码头',x,y,z+18.807,PI,-.142,'从双体船边下水，游近海龟、鹰鳐与镰鱼，完成三次拍摄。',startReef,'潜游 · 追光摄礁',5.891);
    R8.action(x,.475,z+30.23,3.236,'潜游 · 追光摄礁',startReef,()=>P.y<1.16);
-   R8.action(x,y,z+12.131,3.265,'潜水码头 · 租借装备',()=>service('diving'))
+   R8.action(x,y,z+12.131,3.265,'潜水码头 · 公用装备',()=>service('diving'))
  }
 
  // Race distance and lateral displacement are orthogonal, in metres. Gates
@@ -1222,7 +1222,7 @@ const Beach9=(()=>{
     Trips.panel([action]);
     if(phase!=='aim')tone(186,.33);else{target();s.tension=0}
    }else if(phase==='bite'){tone(960,.19);tone(1250,.2,.08,.16)}
-   else if(phase==='cast'){Trips.panel([reset]);tone(308,.15)}
+   else if(phase==='cast'){s.won=false;Trips.panel([reset]);tone(308,.15)}
    else if(phase==='wait'){Trips.panel([action,reset]);tone(452,.12)}
   }
   function press(){
@@ -1442,7 +1442,7 @@ const Beach9=(()=>{
    m.panel(0,2.78,2.115,3.436,.919,.102,petrol);
    for(let x of [-1.41,1.41])m.pole([x,3.19,2.115],[x,3.735,2.115],.017,copper,brushed,7);
    plaque(base,0,2.78,2.174,'海风运动屋','BALLS   /   PADDLES   /   RINGS',3.35);
-   action(472.12,Y0+.148,shore(472.12)-30,3.05,'租借沙滩运动器材',()=>service('sports'));
+   action(472.12,Y0+.148,shore(472.12)-30,3.05,'领用沙滩排球',()=>service('sports'));
    m.end();f.end()
   }
   {

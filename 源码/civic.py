@@ -104,7 +104,7 @@ def derive(password, salt, rounds=KDF_ROUNDS):
 def new_player(uid, cfg, now):
     start = cfg["start"]
     return {
-        "id": uid, "name": "游客", "guest": True,
+        "id": uid, "name": "游客", "guest": True, "wear": "",
         "cash": start["cash"], "bank": start["bank"],
         "energy": start["energy"], "hunger": start["hunger"],
         "inventory": start["inventory"].copy(), "luggage": {}, "postcards": [],
@@ -142,6 +142,7 @@ def validate_blueprint(bp):
     check(bp["roof"] in ("flat", "green", "tile", "none"))
     for key, limit in (("cells", 240), ("edges", 360), ("items", 100)):
         check(isinstance(bp[key], list) and len(bp[key]) <= limit, "蓝图条目不正确或超出数量上限。")
+    check(bp["cells"] or bp["edges"] or bp["items"], "这是空白草稿，请先布置建筑或庭院。")
     cells, edges, identifiers = set(), set(), set()
     for c in bp["cells"]:
         fields(c, {"x", "z", "l", "mat"})
@@ -180,7 +181,8 @@ def shop_access(bp):
         return (min(10, 2 * math.floor(obj["x"] / 2)),
                 min(8, 2 * math.floor(obj["z"] / 2)), obj["l"])
 
-    upper = {(c["x"], c["z"], c["l"]) for c in bp["cells"] if c["l"]}
+    private = min((o["l"] for o in bp["items"] if o["type"] == "bed" and o["l"]), default=3)
+    upper = {(c["x"], c["z"], c["l"]) for c in bp["cells"] if 0 < c["l"] < private}
     barriers = {(e["x"], e["z"], e["l"], e["axis"]) for e in bp["edges"] if e["type"] != "door"}
     counters, shelves, links = set(), set(), defaultdict(list)
     for obj in bp["items"]:
@@ -188,11 +190,18 @@ def shop_access(bp):
             counters.add(cell(obj))
         elif obj["type"] == "shelf":
             shelves.add(cell(obj))
-        elif obj["type"] in ("stairs", "lift"):
+        elif obj["type"] == "lift":
+            # A lift needs a second landing. Match actual public stops even
+            # for staggered landings in a custom multi-storey shop.
+            src = cell(obj)
+            for other in bp["items"]:
+                if other["type"] == "lift" and other["l"] != obj["l"]:
+                    links[src].append(cell(other))
+        elif obj["type"] == "stairs":
             low = cell(obj)
             x, z, level = low
             high = (x, z, level + 1)
-            if obj["type"] == "stairs" and high not in upper:
+            if high not in upper:
                 # Build9 leaves two 2m holes above a 4m run. The high end
                 # connects to the landing immediately beyond the opening.
                 dx, dz = ((0, -1), (-1, 0), (0, 1), (1, 0))[obj["q"]]
@@ -237,6 +246,7 @@ def update_facilities(plot, now):
         if opened and plot.get("shopOpen") is False:
             plot["opened"] = now  # no catch-up sales for closed hours
         plot["shopOpen"] = opened
+        plot["accessVersion"] = 2
     elif plot["kind"] == "factory":
         types = {obj["type"] for obj in bp["items"]} if bp else set()
         plot["canFood"] = bp is None or bool(types & {"vat", "belt"})
@@ -249,6 +259,7 @@ def sell_interval(plot):
 
 def advance(world, p, now, cfg):
     # Older saves predate the luggage desk and postcard album.
+    p.setdefault("wear", "")
     p.setdefault("luggage", {})
     p.setdefault("postcards", [])
     # Wall time drives the economy. Moving the sky clock cannot accelerate a job.
@@ -267,7 +278,7 @@ def advance(world, p, now, cfg):
         v.setdefault("designRev", 0)
         v.setdefault("editor", None)
         v.setdefault("editorName", "")
-        if ((v["kind"] == "shop" and "shopOpen" not in v)
+        if ((v["kind"] == "shop" and (v.get("accessVersion") != 2 or "shopOpen" not in v))
                 or (v["kind"] == "factory" and not {"canFood", "canGoods"} <= v.keys())):
             update_facilities(v, now)
         if v["kind"] != "shop" or not v["shopOpen"] or not v["stock"]:
@@ -310,6 +321,8 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
         bag[key] = bag.get(key, 0) + n
         if not bag[key]:
             del bag[key]
+            if p.get("wear") == key:
+                p["wear"] = ""
 
     def bundles(spec):
         for key, n in spec.get("need", {}).items():
@@ -344,6 +357,14 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
         bank = amount if action == "deposit" else -amount
         money(-bank, bank)
         label = "存款" if bank > 0 else "取款"
+    elif action == "wear":
+        label = "换回原装"
+        if item != "":
+            info = lookup(items, item)
+            require(info.get("cloth") and p["inventory"].get(item, 0) > 0,
+                    "请先把这件衣服放进背包。", "OUTFIT")
+            label = "换上 · " + info["name"]
+        p["wear"] = item
     elif action in ("buy", "sell", "use"):
         info = lookup(items, item)
         n = qty()
@@ -436,7 +457,8 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
             label = "回家休息"
     elif action == "cook":
         v = shared()
-        require(v["kind"] in ("house", "shop") and has_fixture(v, "kitchen"),
+        furnished = v["kind"] == "house" and v["blueprint"] is None
+        require(v["kind"] in ("house", "shop") and (furnished or has_fixture(v, "kitchen")),
                 "请先在住宅或商铺里放置厨房。", "FACILITY")
         require(item in FOOD, "请选择可在厨房制作的餐饮。", "RECIPE")
         rec = lookup(cfg["recipes"], item)
@@ -489,17 +511,27 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
     elif action in ("redecorate", "upgrade", "demolish"):
         v = mine()
         spec = cfg["build"][v["kind"]]
+        # The approval describes one exact configuration and quoted cost.
+        # Never charge a stale quote after a co-owner remodel or a rebuild.
+        if "quote" in args:
+            quote = args["quote"]
+            fields = ("owner", "level", "style", "designRev")
+            require(isinstance(quote, dict) and all(type(quote.get(k)) is int and quote[k] == v[k] for k in fields),
+                    "地块有变化，请返回核对当前设计和费用。", "CONFLICT")
         if action == "upgrade":
             require(v["level"] < spec["maxLevel"], "已升到最高等级。")
             money(-spec["upgrade"] * v["level"])
             v["level"] += 1
+            v["designRev"] += 1
             v["opened"] = now
             label = "升级"
         elif action == "redecorate":
+            require(v["blueprint"] is None, "自定义建筑请在设计器中直接换材质。", "CONFLICT")
             style = integer(args.get("style"), 0, 2)
             require(style != v["style"], "已在使用这个外观。")
             money(-spec["redecorate"])
             v["style"] = style
+            v["designRev"] += 1
             label = "换装"
         else:
             require(not v["batch"] and not v["earnings"] and not v["stock"],
@@ -842,6 +874,10 @@ class Accounts:
         uid = self.session(token, client, now)
         if op not in ("init", "login", "logout", "register"):
             require(uid, "登录已过期，请重新登录。", "SESSION")
+        if op == "register" and (token or payload.get("actor")):
+            require(uid, "游客登录已过期，无法把旧进度转入新账号。", "SESSION")
+            require(type(payload.get("actor")) is int and payload["actor"] == uid,
+                    "当前游客已变更，请核对进度再注册。", "ACTOR")
         if op in ("login", "register"):
             credential = self._password(payload, ip, op == "register")
         if op in ("init", "register", "logout") and (not uid or op == "logout"):

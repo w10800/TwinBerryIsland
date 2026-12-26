@@ -1,15 +1,23 @@
-第八版源码说明
+第九版源码说明
 
 【直接重建】
 在源码目录运行 python3 build.py 即可把当前版本写回上一层的「双莓岛_一起度假.html」。脚本只用 Python 标准库。
 处理过的模型、贴图与静态光照都已随源码提供。正常游玩和重建网页无需安装建模软件或联网下载素材。
 
+【第九版世界与生活】
+province.js 根据 site.json 的 districts 细化岸线、坡度与海陆掩膜。3.60 平方公里为椭圆游玩边界面积，陆地估算值可读 Province.dry。保留旧湾较细的岸线网格。massif.js、trails.js 负责望海峰、银涧、步道、列车与滑翔。littoral.js 管理海岛边缘的树丛与岩石。
+resort.js 构建中央港、酒店、12 间独立客房和服务台。quarters9.js 建模蓝莓岛住宅、温室、邻里服务和屋顶花园。coast9.js、orchard9.js、lantern9.js 提供海滩活动、风车果丘和汐光集。guests9.js 处理公共区域的游客、排队与避让。
+roads9.js 的中心线用于铺设路面、桥台与站点。shuttle9.js、transit.js 处理班车模型、站点寻路、两人同乘与下车。harbor9.js 定义三座客运码头、渡船、燕尾洲和观鲸。地图和道路共享站点坐标。
+clock.js 把日历时间与视觉时间分开。光线在游戏内平滑追上调时目标，实际存档计时独立于天色。airlight.js、nightfall.js 和 contact.js 提供阳光散射、夜间远灯与移动人影。outfit9.js 与 wardrobe.js 共用角色骨架和布料着色，试穿预览在本机进行。
+civic.json 是商品、地块、配方与酒店的共同目录。citizen.js 管理单机档案和房间客户端，civic.py 管理主机事务。两种模式中的数据校验需要同时修改和测试。存档路径、恢复和权限详见「岛民系统.md」。
+civilian.js、commerce.js、ninth.css 管理手册与交易界面。estates9.js 是预制建筑，builder9.js、builder9.css 是可拆改的户型、家具、试走和商店访客。parcels.js 在保存后按地块重新注册模型、碰撞与互动，commons.js 同步处理空地的临时摊位。设计版本 designRev 单调递增，日常补货不会覆盖蓝图。
+
 【云瀑山模块】
 build.py 中 parts 的先后顺序同时决定场景生成和碰撞体注册。镜头、菜单和玩法通过同一个闭包协作。独立网页含模型与纹理，运行时不依赖外部 CDN。
 site.json 保存西北延伸后的岸线、保留的建筑和桥梁。北岸原 B 栋已撤去。
 relief.js 定义高度场、索道中心线、赛道弧长、路基开挖及 Cladding 岩壁投影。车厢挂点和载客姿态从 guides 计算。landscape.js 和 crags.js 负责玄武岩、裸露断面、棕榈与林冠，cataract.js 负责分叉水舌、细流、飞沫与水雾。
-ridgekit.js 处理分组、材质、实例几何、展板、地板和围栏。nightglass.js 提供黄昏下设备灯带与接触光晕。overlook.js 驱动开场和八个取景位。print.js 为摩天轮茶桌上的首张游戏内明信片。
-journey.js 管理体验入口、输入接管与退出、触摸按钮、个人手记、活动协议和邀请。journey.css 是桌面与触屏布局。单机可用本地存储键 twinberry.journal8，房间只交换活动状态和既有的游戏同步信息，不提交相册图像。
+ridgekit.js 处理分组、材质、实例几何、展板、地板和围栏。nightglass.js 提供黄昏下设备灯带与接触光晕。overlook.js 驱动开场和 18 个取景位。print.js 为摩天轮茶桌上的首张游戏内明信片。
+journey.js 管理体验入口、输入接管与退出、触摸按钮、个人手记、活动协议和邀请。journey.css 是桌面与触屏布局。游客的手记沿用 twinberry.journal8，注册后的个人手记按账号分开。相册图像只留在本机浏览器。
 stations.js 和 wheel.js 负责三站缆车、升降舱与 16 个茶舱。atrium.js 构建中站候车区、瀑后大厅以及按实际岛形缩放的立体地图。indoor.js 与 interior-kit.js 管理住户电梯、六户套房、公共层、灯光与动帘。
 luge.js 的两条车道共享前后路段，可侧向转弯、刹车、选线并保留最佳驾驶记录。river.js 负责双人洞河、角色交接、铜标、支流和水面镜像。summit.js 构建云顶台、寻星和起飞点。lagoon.js 提供拼礁和水下寻鱼。
 地下河、望远镜和水下观察窗使用独立的三维视景，以免海面天光和观察设备曝光互相干扰。飞行、步行、缆车、滑车、摩天轮、山居和水幕厅使用主世界坐标。
@@ -23,12 +31,12 @@ botany.js、nursery.js、understory.js、geology.js、gardens.js、spring.js 管
 suite.js、bay.js、kayak.js 管理海底套房、海上设施和皮艇。density.js、mobile.js 管理距离切换与部分设备上的数据精度。
 volumes.js、engine.js 和 physics.js 处理定向碰撞体、岩石表面、分层地面、角色高度与跳跃。P.y 是脚部世界高度，viewY 只做镜头平滑。
 vehicles.js、travel.js 和 foam.js 负责三种载具、起飞、避障、降落、跟随视角和水花。移动速度在 physics.js 的 pace 中统一调整。
-destinations.js 和 atlas.js 管理 40 个传送点、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
+destinations.js、cartography.js 和 atlas.js 管理 142 个地标、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
 play.js 和 camera.js 处理按键、触控、光照过渡、相机与照片。network.js 与上级目录的「房间服务.py」同步位置、高度、动作、晚霞、岛印与影院开关。
 新增晚霞数据保存在 horizon.js。scene.js 对不同高度的云面与背光面分别着色。天空、海水、泳池和玻璃使用同一组天空参数。
 textures.js、finishes.js、flowers.js、boulders.js、people.js 是打包后的数据文件。素材列表见上级目录的「材质来源.txt」。
 
-【可选的间接光重算】
+【原湾区可选的间接光重算】
 如果调整了主要房屋、固定家具、崖壁或灯位，可使用「光照工具」刷新静态场景的间接光。仅改文字、角色衣物或镜头参数时，直接重建网页即可。
 工具会把场景投到局部体素网格，逐点估算天空遮挡、日光的一次反射和灯具的可见度，在普通区域保留 24 层采样，戏水楼和水院附近增加到 34 层，主宅与瀑布附近增加到 40 层，最后写成稀疏贴图。人物、摇动的树冠、海水与屏幕图像都不固化在贴图里。直接日光、人物影子、倒影与视角相关的接触阴影在游戏中计算。
 
@@ -65,3 +73,16 @@ node 检查工具/pair.cjs
 
 screens.cjs 在三个视口进入新体验。photos.cjs 检查取景切换、三种鱼类图鉴、纪念照、室内交互和重新载入。inlays.cjs 在桌面和竖屏视口用鼠标及模拟触摸逐块旋转、拖放并辨认鱼类。pair.cjs 启动两个独立的 Chromium 客户端，以本机回环地址临时运行上级房间服务，验证八项互动和结算后关闭。可用 PYTHON 指定 Python 3 路径。该测试不检查实体手机、路由器、防火墙或跨设备网络状况。
 主检查还包含上站阶梯、滑车道、双向缆车及林梢滑索。ropeway.js 对列入检查的网格与四条车道的车厢和吊杆包络做相交检测，吊索与自身索轮的设计接触除外。检查范围不代表所有装饰物都具有独立的碰撞体。
+
+【岛民、共建与显卡检查】
+以下命令在源码目录运行。临时房间使用独立数据库。完整验证可见上级目录的 CONTRIBUTING.md。
+
+python3 -B 检查工具/civic_test.py
+node 检查工具/civic_browser.cjs
+node 检查工具/living_pair.cjs
+node 检查工具/shop_cycle.cjs
+
+civic_test.py 核对主机交易与数据迁移。civic_browser.cjs 测试本机和局域网的账户、重试和共建冲突。living_pair.cjs 在两个独立浏览器页面通过界面完成入住、共建、收款、撤权与时钟核对。shop_cycle.cjs 用真实时间制作果酱并等待游客购买，约需两分钟。
+显卡检测只需要 Python 3 与 Chrome 或 Edge，使用临时浏览器配置和本机回环地址。可先以 --probe 查看渲染后端，再用下列命令测同一组镜头。测试帧率受系统负载、浏览器和电源状态影响。该程序固定输出分辨率，单独预热各景别。
+
+python3 -B 检查工具/benchmark.py --width 1920 --height 1080 --quality high --seconds 4 --scenes bay,falls,hospital,hotel,room,avenue,shore,market,orchard,harbor,evening,violet,night,island,portrait,lanterns,overlook --out ../dist/measurements --pictures

@@ -63,8 +63,10 @@ function makeActor(type){
  root.updateMatrixWorld(true);
  const skeleton=new T.Skeleton(bones),[hip,chest,neck,head]=bones;
  const skin=new T.MeshPhongMaterial({map:makeup[asset.skin],color:coach?0xfff6e9:ranger?0xd8c1b2:host?0xfff9fa:0xfff2ee,shininess:28,specular:0x292022});
+ skin.defines={PORTRAIT_9:1};
  skin.name='Peach fuzz';skin.customProgramCacheKey=()=>'human-skin';
  skin.onBeforeCompile=s=>{
+
   Object.assign(s.uniforms,{grainBody:{value:lut},hatBody:{value:+hat},toneBody:{value:coach?1.45:1.},clockBody:nightMix,beardTone:{value:ranger?.617:coach?.39:0}});
   s.vertexShader='varying vec3 restBody;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n restBody=position;');
   s.fragmentShader='varying vec3 restBody;uniform sampler2D grainBody;uniform float clockBody,hatBody,toneBody,beardTone;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -72,7 +74,10 @@ function makeActor(type){
    float face=smoothstep(1.48,1.61,restBody.y);
    float cheek=exp(-pow(abs(abs(restBody.x)-.043)/.020,2.)-pow(abs(restBody.y-1.584)/.021,2.))*smoothstep(.06,.11,restBody.z);
    float shadeUnder=.66+.34*smoothstep(1.424,1.543,restBody.y);
-   float shadeAbove=1.-hatBody*.28*smoothstep(1.559,1.692,restBody.y);
+   float shadeAbove=1.-hatBody*.22*smoothstep(1.559,1.692,restBody.y);
+   vec2 underEye=(vec2(abs(restBody.x),restBody.y)-vec2(.031,1.606))*vec2(51.,93.);
+   float occluded=exp(-dot(underEye,underEye))*.142*smoothstep(.036,.102,restBody.z);
+   diffuseColor.rgb*=1.-occluded*vec3(.77,.94,1.05);
    diffuseColor.rgb*=mix(1.,shadeUnder,smoothstep(1.32,1.434,restBody.y))*toneBody*shadeAbove;
    diffuseColor.rgb*=vec3(1.054,1.028,1.057)*(.97+.056*grain.b);
    diffuseColor.rgb*=1.+cheek*vec3(.128,-.078,-.083);
@@ -81,7 +86,12 @@ function makeActor(type){
    float stubble=beardArea*smoothstep(.018,.031,mouthDist)*beardTone;
    diffuseColor.rgb*=1.-vec3(.43,.365,.28)*stubble*(.81+grain.g*.61);
    float lip=(1.-smoothstep(.016,.026,mouthDist))*smoothstep(.089,.113,restBody.z);
-   diffuseColor.rgb*=1.+vec3(.084,-.127,-.13)*lip;
+   diffuseColor.rgb*=1.+vec3(.051,-.096,-.093)*lip;
+   // Warm scattered light follows cheek and ear tissue without bleaching the
+   // lips. Keep the recessed oral cavity dark at idle and during speech.
+   float zEye=restBody.z-smoothstep(1.525,1.552,restBody.y)*.002;
+   float innerLip=smoothstep(.0,.007,mouthDist)*(1.-smoothstep(.014,.024,mouthDist));
+   diffuseColor.rgb*=1.-innerLip*.23*step(.092,zEye);
 
   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    normal=normalize(normal+(.035+.028*face)*(grain-.5));
@@ -91,7 +101,7 @@ function makeActor(type){
    vec3 tintSkin=diffuseColor.rgb*vec3(1.066,.967,.958);
    vec3 softSkin=tintSkin*(.91-.53*clockBody);
    float lowerFace=smoothstep(1.51,1.566,restBody.y)*(1.-smoothstep(1.57,1.625,restBody.y));
-   outgoingLight=mix(outgoingLight,softSkin,.17+.043*face);
+   outgoingLight=mix(outgoingLight,softSkin,.19+.079*face);
    outgoingLight*=1.-.049*lowerFace;
    outgoingLight+=.014*grain.r*face*vec3(1.,.68,.39);
    outgoingLight+=rim*(.18*tintSkin+vec3(.021,.009,.005))*(1.-.63*clockBody);
@@ -123,14 +133,20 @@ function makeActor(type){
  };
  // The pinpoints in the cornea are fixed to the direction of the skylight.
  const eyeMat=new T.MeshPhongMaterial({color:coach?0xb89684:ranger?0xd9c4b2:0xe5cfc5,map:makeup.eye,alphaTest:.34,side:T.DoubleSide,specular:0x493c36,shininess:90});
+ eyeMat.defines={PORTRAIT_9:1};
  eyeMat.customProgramCacheKey=()=>'corneal-reflection';
  eyeMat.onBeforeCompile=s=>{
+
   s.uniforms.eyeNight=nightMix;
   s.fragmentShader='uniform float eyeNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 lightInEye=reflect(-normalize(vViewPosition),normal);
-   float point=max(0.,dot(lightInEye,normalize(vec3(.215,.248,.97))));
-   float catchlight=pow(point,133.)*.84+pow(point,18.)*.059;
-   outgoingLight+=diffuseColor.rgb*.217+vec3(catchlight)*(.94-eyeNight*.62);
+   float point=max(0.,dot(lightInEye,normalize(vec3(-.18,.378,.926))));
+   vec3 toward=normalize(vViewPosition);
+   float rim=max(0.,dot(normal,toward));
+   float sheen=pow(1.-rim,3.);
+   outgoingLight+=vec3(.081,.071,.063)*sheen;
+   float catchlight=pow(point,226.)*.947+pow(point,27.)*.077;
+   outgoingLight+=diffuseColor.rgb*.286+vec3(catchlight)*(.94-eyeNight*.62);
    #include <opaque_fragment>`)
  };
  for(let i=0;i<2;i++){
@@ -142,7 +158,14 @@ function makeActor(type){
  for(let [key,map] of [['hairMesh',asset.hair],['lash','lash'],['browMesh',asset.brow]]){
    const hair=key==='hairMesh',m=new T.MeshPhongMaterial({map:makeup[map],side:T.DoubleSide,
     color:hair?tintHair:0x896956,specular:hair?0x222019:0x080604,shininess:hair?29:14,
-    transparent:!hair,opacity:hair?1:key==='lash'?(female?.55:.28):.89,alphaTest:hair?.314:.016,depthWrite:hair});
+    transparent:!hair,opacity:hair?1:key==='lash'?(female?.573:.469):blue?.759:.856,alphaTest:hair?.263:.016,depthWrite:hair});
+   if(key==='browMesh'&&blue){
+     // Relax the inner eyebrow on the short-haired avatar.
+     m.customProgramCacheKey=()=>'brow-relax9';
+     m.onBeforeCompile=q=>{
+       q.vertexShader=q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y+=.00363*(1.-smoothstep(.016,.042,abs(position.x)))-.00045;')
+     }
+   }
    if(hair){
     m.customProgramCacheKey=()=>'islander-hair';
     m.onBeforeCompile=s=>{
@@ -170,7 +193,9 @@ function makeActor(type){
   talking=conversation?talking+dt:0;
   const speech=conversation&&talking<3.85?(.51+.31*sin(t*17.4)+.19*sin(28.44*t+phase))*(.65+.35*sin(3.3*t)):0;
   gait+=dt*(3.1+stride*6.1+run*2.48);const step=sin(gait),pace=cos(gait);
-  const rock=relax*.014*shift+stride*.018*pace;
+  const resting=relax*(idle?0:1);
+  const settle=resting*sin(.656*t+phase);
+  const rock=relax*.014*shift+stride*.018*pace+.007*settle;
   hip.position.y=swim?1.14+.044*breath:row||sit?.49:joints[0].y-.006+.0021*breath-(.027*step*step)*stride+.029*run;
   hip.position.x=idle?0:rock;
   hip.rotation.set(swim?1.143:0,swim?.12*breath:step*.098*stride,.019*pace*stride+.011*shift*relax);
@@ -183,7 +208,7 @@ function makeActor(type){
   closed+=.99*Math.exp(-1*(((t*.91+phase+1.04)%5.73-2.30)/.067)**2);
   for(let o of expressions){
    const w=o.morphTargetInfluences;w[0]=min(1,closed);
-   w[1]=.128+.075*shift+.155*attention+.125*hand;
+   w[1]=.211+.063*shift+.154*attention+.166*hand;
    w[2]=speech*.414
   }
   person.morphTargetInfluences[3]=row?1:hand>.3?0:.19;
@@ -200,8 +225,8 @@ function makeActor(type){
    let k=(mode==='合影'&&red?!i:i)?hand:0;
    const gesture=(1-i)*attention*(.4+.53*speech);
    let angle=swim?t*3.6+s*1.6:row?-1.21+.26*s*sin(t*3.82):sit?-.63:-a*(.37+.17*run)*stride+.112+.026*shift-.157*gesture;
-   arm.rotation.set(angle*(1-k)-.38*k,s*(gesture*.33-.08),swim?.67*s:s*(.142+.023*breath+.082*stride+1.11*k+.184*gesture));
-   elbow.rotation.set((row?-.66:swim?-.43:sit?-.79:-.255-.12*stride-.67*run-.029*shift-.983*gesture)*(1-k)-.211*k,s*.043,s*(k*(1.43+.159*sin(9*t))+(row?.42:-.061)));
+   arm.rotation.set(angle*(1-k)-.38*k,s*(gesture*.33-.08),swim?.67*s:s*(.124+.021*breath+.081*stride+1.11*k+.184*gesture)+.021*settle*(1-k));
+   elbow.rotation.set((row?-.66:swim?-.43:sit?-.79:-.268-.12*stride-.67*run-.029*shift-.093*s*settle-.983*gesture)*(1-k)-.211*k,s*.043,s*(k*(1.43+.159*sin(9*t))+(row?.42:-.061)));
    wrist.rotation.set(-.03+gesture*.17,s*(.11+.88*k+gesture*.43),s*(.033*breath+.30*k*sin(t*9.8)+.1*gesture));
   }
   if(drive){

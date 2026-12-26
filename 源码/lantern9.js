@@ -9,7 +9,7 @@ const Lantern9=(()=>{
   brass=0xe3b77a,grill=0x263639,slate=0x344c53,jade=0x1f635d,blue=0x204c6b,coral=0xbd5136,
   poppy=0xe96b47,plum=0x985470,honey=0xfec36c,nightInk=0x142f3b;
  const road=1.68,base=1.714,deck=1.796,top=4.136,lower=2.156,centre=-500;
- const points=[],lamps=[],glints=[],lights=[],vapor=[],instances=new Map();
+ const points=[],lamps=[],glints=[],lights=[],vapor=[],seating=[],dining=[],instances=new Map();
  let seed=13695;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const rnd=(a,b)=>L(a,b,random()),pick=a=>a[Math.floor(random()*a.length)];
@@ -138,7 +138,7 @@ const Lantern9=(()=>{
    g.setAttribute('cloth',new T.Float32BufferAttribute(ink,3));g.setIndex(ix);g.computeVertexNormals();
    const mat=new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{solar:fx.dir,clock:waveTime,lit:dayBright,dark:midnight,fibre:{value:islandTextures.fabric},chosen:{value:new T.Color(0xf77552)},tiePattern:{value:0},sampleLit:{value:0}},
+    uniforms:{solar:fx.dir,clock:waveTime,lit:dayBright,dark:midnight,fibre:{value:islandTextures.fabric},chosen:{value:new T.Color(0xf77552)},tiePattern:{value:0},sampleLit:{value:-1}},
     vertexShader:`attribute vec3 cloth;attribute vec2 hueFlag;
      uniform float clock,tiePattern;
      uniform vec3 chosen;
@@ -177,7 +177,8 @@ const Lantern9=(()=>{
        vec3 china=mix(tone,vec3(.972,.778,.354),border);
        vec3 day=china*sqrt(max(.22,sun))*weave;
        vec3 warm=china*(1.24-.36*abs(v-.5))*weave+vec3(.17,.063,.014);
-       vec3 color=mix(day,warm,max(lit,sampleLit*customA.x));
+       float glow=sampleLit<.0?lit:mix(lit,sampleLit,customA.x);
+       vec3 color=mix(day,warm,glow);
        color*=1.-.256*rib;
        if(k>.53&&k<1.7)color=vec3(.43,.277,.146)*(.66+sun+.422*lit);
        if(k>1.7)color=china*(.32+.38*sun+.39*lit)*(.775+.216*cos(187.*u));
@@ -188,6 +189,7 @@ const Lantern9=(()=>{
    const flags=new Float32Array(lamps.length*2);
    const m=new T.InstancedMesh(g,mat,lamps.length);
    lamps.forEach(([x,y,z,r,t,personal,a],i)=>{
+     if(i%3===0)Skyline9.lamp(x,y,z,.382,.077,.913);
      flags[2*i]=a;flags[2*i+1]=+personal;
      m.setMatrixAt(i,new T.Matrix4().makeScale(r,r,r).setPosition(x,y,z));m.setColorAt(i,color(t))
    });
@@ -253,6 +255,38 @@ const Lantern9=(()=>{
     glow.material.uniforms.pixels.value=canv.height*.912
    })
  }
+ // The headland stays connected to the avenue when viewed from across
+ // the bay. Keep piers below the lamps as the nearby shop interiors fade.
+ function offshore(){
+   function district(x,radius,name){
+     return model(R8.visibility(group(name),x,4,centre,3900,radius),false)
+   }
+   const m=district(970,571,'汐光大道 · 远景');
+   m.panel(970.5,1.52,centre,172,.365,16,sand);
+   for(let k of [-1,1]){
+     m.panel(969.5,1.52,centre+15*k,103,.365,14,ash);
+     m.panel(1037.35,1.52,centre+23*k,32.7,.365,30,ash);
+     m.panel(1037.35,5.69,centre+23*k,27,.276,25,k<0?sand:chalk)
+   }
+   for(let [id,name,x,z] of anchors){
+     m.panel(x,3.681,z,19.87,4.11,11.54,teak);
+     for(let k of [-1,1])m.panel(x,6.19,z+k*3,22.54,.357,7.166,slate,plain,0,[k*.218,0,0])
+   }
+   m.end();
+   const pier=district(1090,643,'逐浪 · 远景');
+   pier.panel(1064,2.87,centre,16.187,.73,15.58,ash,plain,0,[0,0,.151]);
+   pier.panel(1083.5,3.272,centre,23,1.73,48,teak);
+   pier.panel(1101.5,2.913,centre,13.37,.564,48,ash,plain,0,[0,0,-.145]);
+   pier.panel(1115.5,1.882,centre,15.26,.56,48,teak);
+   for(let k of [-1,1]){
+     pier.panel(1083,9.977,centre+14.74*k,20.4,.359,14.96,ash,plain,0,[-k*.133,0,0]);
+     for(let j=0;j<4;j++)pier.panel(1074+j*5.622,6.87,centre+17*k,.29,6.2,.29,cedar)
+   }
+   for(let j=0;j<5;j++)for(let k of [-1,1])
+      pier.panel(1096+j*6.41,.643,centre+k*22.64,.419,3.25,.42,slate);
+   pier.end()
+ }
+ offshore();
  // A tiled boulevard lines up with the last 16 metres of Banyan Avenue.
  // There is a clear path down the centre all the way to the sea.
  function street(){
@@ -757,9 +791,14 @@ const Lantern9=(()=>{
     inst(round,matt,u,h,v,.079,.057,.071,q%2?0xff907d:0xeac750)
    }
   }
+  const tableGroup=[];
   for(let j=0;j<num;j++){
     const a=j*TAU/num+.36,s=sin(a),c=cos(a),pt=(l,d=0)=>[x+s*l+c*d,z+c*l-s*d];
     const [u,v]=pt(1.265),[U,V]=pt(.52),[glassX,glassZ]=pt(.476,.261);
+    // Free-air dining seats are transformed once; the same position and
+    // orientation drive a visitor's hips and the chair collision shape.
+    const pos=world(u,y,v);
+    if(!awning||num===3)tableGroup.push({x:pos.x,z:pos.z,y,a:PI+a});
     inst(cylinder,ceramic,U,y+.898,V,.207,.042,.207,chalk);
     inst(ring,ceramic,U,y+.921,V,.193,.347,.193,chalk);
     inst(cone,ceramic,glassX,y+.998,glassZ,.073,.232,.073,0xc0d9ce);
@@ -781,6 +820,7 @@ const Lantern9=(()=>{
       beam([q,y+.941,r],[u2,y+.941,v2],.026,teak,coaster)
     }
   }
+  if(tableGroup.length>1)seating.push(tableGroup)
  }
  function terraces(){
    for(let k of [-1,1]){
@@ -1200,10 +1240,11 @@ const Lantern9=(()=>{
    const d=dyeSpec(),s={kind:'lanternDye',title:'染灯工坊 · 绢灯',exit:'nightDye'};
    const patterns=['潮纹','菱窗','繁花'];
    const u=pendants.material.uniforms;
+   const previewLit=()=>u.sampleLit.value<0?dayBright.value>.5:u.sampleLit.value>.5;
    s.buttons=[
      ['KeyC','换绢色',()=>{d.color=(d.color+1)%tones.length;hue(d)}],
      ['KeyQ','换纹样',()=>{d.pattern=(d.pattern+1)%patterns.length;hue(d)}],
-     ['KeyF',()=>u.sampleLit.value?'看原色':'点亮试试',()=>{u.sampleLit.value=1-u.sampleLit.value}],
+     ['KeyF',()=>previewLit()?'看原色':'点亮试试',()=>{u.sampleLit.value=previewLit()?0:1}],
      ['KeyE','挂到海台',()=>{
        Trips.book.paper9={...d};Trips.store();Trips.leave(true);warpTo('nightPier',{silent:true});
        toast(tones[d.color][0]+' · '+patterns[d.pattern]+'绢灯挂好了。左右两侧都能看到。',3.619)
@@ -1216,7 +1257,7 @@ const Lantern9=(()=>{
      let a=s.pan,r=innerWidth<innerHeight?2.413:1.879;
      Trips.gaze(new V(1002+r*sin(a),4.191-s.tilt,-490.676-r*cos(a)),new V(1002,4.091,-490.676),49)
    };
-   s.free=()=>{u.sampleLit.value=0;restore()};
+   s.free=()=>{u.sampleLit.value=-1;restore()};
    return Trips.begin(s)
  }
  function audience(x,y,z){
@@ -1231,11 +1272,38 @@ const Lantern9=(()=>{
    s.lens=()=>Trips.camera(x,y+(onDeck?1.653:1.264),z,PI/2+s.pan,.105+s.tilt,66);
    return Trips.begin(s)
  }
+ function patrons(t){
+    // The dining room fills after sunset. Two shared rigs follow the nearest
+    // table; neither a dormant customer nor a hidden seat can block the way.
+    let selected=null,closest=33;
+    if(dayBright.value>.56&&P.x>912&&P.x<1122&&abs(P.z-centre)<54&&P.y<15){
+      for(let table of seating){
+        const d=hypot(P.x-table[0].x,P.z-table[0].z);
+        if(d<closest&&table.every(q=>hypot(q.x-P.x,q.z-P.z)>.959)){selected=table;closest=d}
+      }
+    }
+    for(let i=0;i<2;i++){
+      let s=dining[i],q=selected?.[i];
+      if(!s&&!q)continue;
+      if(!s){
+        const actor=makeActor(i?'guide':'ranger');
+        root.add(actor.root);s={actor,q:null,release:null};dining.push(s)
+      }
+      if(q!==s.q){
+        s.release?.();s.release=null;s.q=q;s.actor.root.visible=!!q;
+        if(!q)continue;
+        s.actor.root.position.set(q.x,q.y+.073,q.z);
+        s.actor.root.rotation.set(0,q.a,0);
+        s.release=liveBlock(q.x,q.z,.43,.44,0,q.y+.696,q.y+1.556,'visitor')
+      }
+      if(q)s.actor.pose(t+i*1.671,0,false,'休息',.084,(t+4.591*i)%8.642<2.634)
+    }
+ }
  function twilight(t){
    const phase=max(IslandClock.visual,1440-IslandClock.visual),lit=dayBright.value=S(984,1101,phase);
    midnight.value=S(1111,1192,phase);
    bulb.emissiveIntensity=.157+lit*1.886;
-   vendors(t)
+   vendors(t);patrons(t)
  }
  Trips.handlers.push(twilight);
  // ---- Sea theatre -------------------------------------------------------
@@ -1531,7 +1599,7 @@ const Lantern9=(()=>{
      displayFleet(s.frames,s.cues,0,s.t,s.which);return
    }
    if(s?.kind==='lantern'){
-     if(s.done)displayFleet(s.frames,s.cues,0,s.t,2);
+     if(s.done||s.elapsed>=cueStart[3])displayFleet(s.frames,s.cues,0,s.elapsed+(s.done?max(0,s.t-duration):0),2);
      else displayFleet(s.frames,s.cues,s.elapsed,s.elapsed);
      return
    }
@@ -1540,14 +1608,15 @@ const Lantern9=(()=>{
    if(remote){
      if(!remoteCache||remoteCache.token!==remote.token)remoteCache={...remote,frames:sequence(remote.cues)};
      const age=clamp(now-remote.start,0,duration);
-     displayFleet(remoteCache.frames,remoteCache.cues,age,age);return
+     displayFleet(remoteCache.frames,remoteCache.cues,age,age,age>=cueStart[3]?2:-1);return
    }
    // A free harbour performance repeats on moonlit evenings. No reward or
    // time change accompanies this unattended background activity.
    const age=now%73;
    if(dayBright.value<.89||!evening(IslandClock.visual)||age>=duration){clearFleet();return}
    if(!ambient)ambient=sequence(template);
-   displayFleet(ambient,template,age,age)
+   displayFleet(ambient,template,age,age);
+   beams.m.uniforms.bright.value*=S(1110,1123,max(IslandClock.visual,1440-IslandClock.visual))
  }
  Trips.handlers.push(sceneShow);
  function cameraView(s){
@@ -1610,14 +1679,14 @@ const Lantern9=(()=>{
     s.elapsed=clamp(Trips.clock()-s.start,0,duration);
     const {j,blend}=phase(s.elapsed);
     if(s.elapsed>=duration){complete();return}
-    const text=j===3?'归航':(j===0&&blend<1?'升空':'第 '+(j+1)+' 幕')+'　·　'+layouts[s.cues[min(2,j)].shape];
+    const text=j===3?'终幕　·　'+layouts[s.cues[2].shape]:(j===0&&blend<1?'升空':'第 '+(j+1)+' 幕')+'　·　'+layouts[s.cues[min(2,j)].shape];
     Trips.status(text+'　'+Math.ceil(duration-s.elapsed)+' 秒',watching?'拖动环顾，随时留影。':
       live?'观赏完整场公演可领取报酬。':'日间也能彩排，彩排不发放报酬。',s.elapsed/duration)
    }
    s.buttons=[
-    ['KeyC',()=>['海台近景','空中侧拍','海上倒影','回到看台'][s.view],()=>{s.view=(s.view+1)%4;s.pan=s.tilt=0;optics.reset()}],
+    ['KeyC',()=>['海台近景','空中侧拍','海上倒影','主视角'][s.view],()=>{s.view=(s.view+1)%4;s.pan=s.tilt=0;optics.reset()}],
     ['KeyF','留影',()=>Trips.snapshot('汐光集 · '+layouts[s.cues[min(2,phase(s.elapsed).j)].shape])],
-    ['KeyE','回看台',()=>Trips.leave(true)]
+    ['KeyE','提前离场',()=>Trips.leave(true)]
    ];
    s.enter=update;s.tick=update;s.lens=()=>cameraView(s);s.free=clearFleet;
    s.net=()=>({mode:s.mode,start:s.start,a:encode(s.cues[0]),b:encode(s.cues[1]),c:encode(s.cues[2]),done:+!!s.done});

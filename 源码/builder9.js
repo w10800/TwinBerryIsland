@@ -2467,7 +2467,7 @@ function edit(opts={}){
  let scene;
  try{scene=viewport(stage)}catch(err){box.remove();throw err}
  const {canvas}=scene;
- const savedKey='twinberry.design9.library';
+ const savedKey='twinberry.design9.library'+(opts.residentKey&&opts.residentKey!=='guest'?'.'+opts.residentKey:'');
  const library=()=>{try{return (JSON.parse(localStorage.getItem(savedKey))||[]).filter(p=>validate(p).ok)}catch(_){return []}};
  const item=()=>plan.items.find(o=>o.id===selected);
  const walkData=()=>({blueprint:plan,stock:8,batch:false,product:'jam',lit:true,...episode?.display()});
@@ -2655,8 +2655,12 @@ function edit(opts={}){
   if(!same(plan,base))ask('退出设计？','尚未保存的改动将丢失。你也可以先将草稿收藏为本机蓝图。','放弃改动',()=>close());
   else close()
  }
- async function save(){
+ async function save(confirmed=false){
   if(busy||closed)return;
+  if(!plan.cells.length&&!plan.items.length&&!plan.edges.length)return notice('空白草稿不会扣款。请先铺地或摆放物件。',true);
+  if(opts.buildPrice&&!confirmed){
+    return ask('确认建造？','在 '+safe(plot.id)+' 地块建造「'+safe(plan.name)+'」，将从钱包支付 '+Number(opts.buildPrice)+' 岛币。后续修改户型免费。','确认支付并建造',()=>save(true))
+  }
   const v=validate(plan);
   if(!v.ok)return notice(v.message,true);
   busy=true;control('save').disabled=true;buttons.clear();notice('正在保存…',false,0);

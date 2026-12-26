@@ -620,13 +620,22 @@ const Harbor9=(()=>{
  }
  let paying=false;
  async function reserve(from,to,companion=null){
-   if(paying||!find(from,to))return false;
+   const route=find(from,to);
+   if(paying||!route)return false;
+   const active=Trips.peer();
+   // The purchase sheet can stay open for longer than the crossing. Verify
+   // the invitation at confirmation, then keep this ticket tied to that run.
+   if(companion&&(!valid(active)||!Trips.canJoin()||active.id!==companion.id||
+      active.from!==from||active.to!==to||active.start!==companion.start||
+      active.u>=1||Trips.clock()-active.start>=route.duration)){
+     toast('这班船已经结束，未扣船费。可在码头重新选班次。',3.1);
+     return false
+   }
    paying=true;
    try{
     if(!(await Life9.pay('ferry')))return false;
-    const active=Trips.peer();
-    const partner=valid(active)&&active.id===companion?.id&&active.to===to&&active.from===from?active:null;
-    sail(from,to,partner);return true
+    if(state.ride){const ride=state.ride;state.ride=null;ride.done?.()}
+    sail(from,to,companion?active:null);return true
    }finally{paying=false}
  }
  function sail(from,to,peer=null){
@@ -2000,7 +2009,7 @@ const Harbor9=(()=>{
  // individual bollards change the number of lights in the scene.
  function landingLights(){
    const glints=[],power=[],plates=[];
-   function lamp(x,y,z,size,a){glints.push(x,y,z);power.push(size,a)}
+   function lamp(x,y,z,size,a){glints.push(x,y,z);power.push(size,a);Skyline9.lamp(x,y,z,.73*a,.493,.95)}
    function wash(x,y,z,w,d){plates.push(new T.Matrix4().makeScale(w,1,d).setPosition(x,y,z))}
    for(let p of piers){
     for(let k of [-1,1]){

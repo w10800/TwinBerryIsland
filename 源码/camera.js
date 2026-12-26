@@ -84,7 +84,7 @@ function showCamera(){
   <div class="row" id="mode"><button data-fx="auto">自动</button><button data-fx="high">精细</button><button data-fx="ultra">极致</button><button data-fx="light">流畅</button></div>
   <p id="modehint"></p>
   <h3>镜头倍率</h3>
-  <div class="row" id="zoomMode"><button data-zoom="1">1×　漫游</button><button data-zoom="1.5">1.5×　标准</button><button data-zoom="2.5">2.5×　特写</button></div>
+  <div class="row" id="zoomMode"><button data-zoom="1">1×　漫游</button><button data-zoom="1.5">1.5×　标准</button><button data-zoom="2.5">2.5×　特写</button>${Citizen.profile.inventory.lens?'<button data-zoom="4">4×　长焦</button>':''}</div>
   <h3>景深</h3>
   <div class="row" id="focusMode"><button data-lens="portrait">对话特写</button><button data-lens="center">中心对焦</button><button data-lens="off">全景清晰</button></div>
   <p id="focusHint"></p>
@@ -102,19 +102,20 @@ function showCamera(){
  };
  for(let b of document.querySelectorAll('#cameraPrefs button'))b.onclick=()=>{
   if(b.dataset.fx)changeGraphics(b.dataset.fx,false);
-  if(b.dataset.zoom)glassLens.setZoom(Number(b.dataset.zoom));
+  if(b.dataset.zoom&&(+b.dataset.zoom!==4||Citizen.profile.inventory.lens))glassLens.setZoom(Number(b.dataset.zoom));
   if(b.dataset.lens)glassLens.setMode(b.dataset.lens);
   show()
  };
  show();$('viewBack').onclick=closeSheet;$('snap').onclick=photograph
 }
+Citizen.on(p=>{if(!p.inventory.lens&&glassLens.zoom===4)glassLens.setZoom(1)});
 $('photo').onclick=showCamera;
 document.addEventListener('keydown',e=>{
  if(e.repeat||e.target.tagName==='INPUT'||state.modal)return;
  if(e.code==='KeyP'){e.preventDefault();photograph()}
  if(dialogueNPC)return;
  if(e.code==='KeyZ'){
-  const v=glassLens.zoom===1?1.5:glassLens.zoom===1.5?2.5:1;
+  const v=glassLens.zoom===1?1.5:glassLens.zoom===1.5?2.5:glassLens.zoom===2.5&&Citizen.profile.inventory.lens?4:1;
   glassLens.setZoom(v);toast('镜头 '+v+'×',1.23)
  }
  if(e.code==='KeyV'){e.preventDefault();showCamera()}

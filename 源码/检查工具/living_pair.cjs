@@ -477,6 +477,9 @@ async function sales(a,b){
   assert.equal((await read(a)).cash,seller.cash,'未结算前不应直接转入钱包');
 
   stage='商铺营业款结算';
+  // No close/reopen: a sale by the partner must refresh the owner's current panel.
+  await visible(a,'#settle9');
+  assert.equal(await a.locator('#settle9').isDisabled(),false);
   await lot(a,store);
   const settlement=await submit(a,'#settle9','settle');
   assert.equal(settlement.delta,total);assert.equal(settlement.profile.ledger[0].delta,total);

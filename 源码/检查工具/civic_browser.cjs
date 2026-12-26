@@ -167,7 +167,7 @@ async function verifyDesign(owner,partner,id,sync){
  };
  const order={id,item:'water',qty:1,price:30};
  const sealed={...sample,edges:sample.edges.map(e=>e.type==='door'?{...e,type:'wall'}:e)};
- const upstairs=sample.items.map(i=>i.type==='shelf'?{...i,l:1}:i);
+ const upstairs=sample.items.filter(i=>i.type!=='bed').map(i=>i.type==='shelf'?{...i,l:1}:i);
  for(const closed of [sealed,
     ...['shelf','counter'].map(type=>({...sample,items:sample.items.filter(i=>i.type!==type)})),
     {...sample,items:upstairs.filter(i=>i.type!=='lift')}]){
@@ -182,7 +182,10 @@ async function verifyDesign(owner,partner,id,sync){
  const stairShop={...sample,cells:hole,items:[...upstairs.filter(i=>i.type!=='lift'),stairs]};
  await remodel(stairShop,true);
  await remodel({...stairShop,edges:[...sample.edges,{x:0,z:-2,l:1,type:'rail',mat:0,axis:'x'}]},false);
- await remodel({...sample,items:upstairs},true);
+ await remodel({...sample,items:upstairs},false);
+ const landing={...upstairs.find(i=>i.type==='lift'),id:'landing',l:1};
+ await remodel({...sample,items:[...upstairs,landing,sample.items.find(i=>i.type==='bed')]},false);
+ await remodel({...sample,items:[...upstairs,landing]},true);
  await act(owner,'stock',order);
  const sale=await act(partner,'trade',order);
  assert.equal(sale.delta,-30);assert.equal(plot(sale,id).earnings,30);
@@ -208,6 +211,9 @@ async function verifyDesign(owner,partner,id,sync){
 async function runFileDesign(){
  const context=await b.newContext(),a=await context.newPage(),d=await context.newPage();
  const url=pathToFileURL(page).href,password=login(),guest=await participant(a,url);
+ const emptyPlan={v:1,roof:'none',name:'空白草稿',cells:[],edges:[],items:[]};
+ await denied('BLUEPRINT',a,'act','build',{id:'A01',kind:'house',blueprint:emptyPlan});
+ assert.equal((await ok(a,'refresh')).profile.cash,guest.cash);
  const firstPlan=plan('原生双层住宅',true);
  const built=await act(a,'build',{id:'A01',kind:'house',blueprint:firstPlan});
  assert.deepEqual(plot(built,'A01').blueprint,firstPlan);
@@ -220,8 +226,19 @@ async function runFileDesign(){
  });
  const old=plot(await ok(a,'refresh'),'A01');
  assert.equal(old.designRev,0);assert.equal(old.blueprint,null);assert.equal(old.owner,guest.id);
+ const oldQuote={owner:old.owner,style:old.style,level:old.level,designRev:0};
+ await act(a,'buy',{item:'milk',qty:1});
+ const breakfast=await act(a,'cook',{id:'A01',item:'cake'});
+ assert.equal(breakfast.profile.inventory.cake,1);
+ const price=await act(a,'upgrade',{id:'A01',quote:oldQuote});
+ await denied('CONFLICT',a,'act','upgrade',{id:'A01',quote:oldQuote});
+ assert.equal((await ok(a,'refresh')).profile.cash,price.profile.cash);
+ const revision=plot(price,'A01').designRev;assert(revision>0);
+ await denied('CONFLICT',a,'act','design',{id:'A01',designRev:0,blueprint:firstPlan});
+ await denied('BLUEPRINT',a,'act','design',{id:'A01',designRev:revision,blueprint:emptyPlan});
  const blueprint=plan('莓莓民宿');
- await act(a,'design',{id:'A01',designRev:0,blueprint});
+ await act(a,'design',{id:'A01',designRev:revision,blueprint});
+ await denied('CONFLICT',a,'act','redecorate',{id:'A01',style:2});
  const meal=await act(a,'cook',{id:'A01',item:'jam'});
  assert.equal(meal.profile.inventory.jam,1);
  const registered=await ok(a,'register','海风民宿',password);
@@ -253,7 +270,13 @@ async function runFile(){
  await act(p,'buy',{item:'milk'});
  await act(p,'withdraw',{amount:400});
  const trip=await useVisitorServices(p);
+ await denied('OUTFIT',p,'act','wear',{item:'water'});
+ await act(p,'buy',{item:'orchid'});
+ assert.equal((await act(p,'wear',{item:'orchid'})).profile.wear,'orchid');
+ assert.equal((await act(p,'stash',{item:'orchid'})).profile.wear,'');
+ await act(p,'reclaim',{item:'orchid'});await act(p,'wear',{item:'orchid'});
  const owner=await ok(p,'register','贝贝',a);
+ assert.equal(owner.profile.wear,'orchid');
  assert.deepEqual(owner.profile.postcards,trip.postcards);
  assert.equal(owner.profile.inventory.milk,1);
  await act(p,'build',{id:'B01',kind:'shop',style:2});
@@ -355,6 +378,11 @@ async function runHost(){
  assert.equal(r2.peer.x,-1100);assert.equal(r2.peer.y,408);assert.equal(r2.peer.z,-1460);
  assert.equal(r2.peer.speed,124);assert.equal(r2.peer.trip.kind,'summitGlide');
  assert.equal(r1.clock.revision,r2.clock.revision);
+ await sync(a,'forestclock10',{outfit:3,trip:{kind:'beachSurf',speed:9,angle:1.25,id:53}});
+ const rider=await sync(d,'oceanclock1701',{outfit:9999});
+ assert.equal(rider.peer.outfit,3);
+ assert.deepEqual(rider.peer.trip,{kind:'beachSurf',speed:9,angle:1.25,id:53});
+ assert.equal((await sync(a,'forestclock10',{})).peer.outfit,0);
  assert(!JSON.stringify(r2).includes(name));assert(!JSON.stringify(r1).includes(pwd));
  await sync(a,'forestclock10',{clock:{rate:10}});
  const active=await sync(d,'oceanclock1701',{});
@@ -383,7 +411,19 @@ async function runHost(){
  const cookies=await context.cookies();
  assert(cookies.every(t=>t.httpOnly&&t.sameSite==='Strict'));
  await ok(a,'logout');await denied('LOGIN',a,'login',name,pwd2);
- await ok(a,'login',name,pwd);await context.close();await stop();
+ const back=await ok(a,'login',name,pwd);
+ // A running client that loses its room cookie must never create a new
+ // guest and debit it as a side effect of a stale interaction.
+ await context.clearCookies();
+ await denied('SESSION',a,'refresh');
+ assert.equal(await a.evaluate(()=>window.civic.expired),true);
+ await denied('SESSION',a,'act','buy',{item:'water',qty:1});
+ await denied('SESSION',a,'register','不应建立',login());
+ const resumed=await ok(a,'login',name,pwd);
+ assert.equal(resumed.profile.id,back.profile.id);
+ assert.equal(resumed.profile.cash,back.profile.cash);
+ assert.equal(await a.evaluate(()=>window.civic.expired),false);
+ await context.close();await stop();
  const v=await launch(),p=await b.newPage();await participant(p,v);
  assert.deepEqual(plot(await ok(p,'refresh'),'B02'),built);
  const again=await ok(p,'login',name,pwd);

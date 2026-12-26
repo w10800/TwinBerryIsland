@@ -84,6 +84,10 @@ const MoonWheel=(()=>{
   }
  }
  frame.end();bulbs.end();
+ for(let i=0;i<32;i++){
+   let a=TAU*i/32,p=xyz(18*cos(a),H+18*sin(a),1.935);
+   Skyline9.lamp(p.x,p.y,p.z,.82,.18,.941)
+ }
  for(let i=-19;i<=19;i++){
   const p=xyz(i,0,0);canopyAt(p.x,p.z,2.98,2,H+sqrt(max(0,19.35**2-i*i)))
  }

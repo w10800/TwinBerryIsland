@@ -6,7 +6,7 @@ const Quarters9=(()=>{
  const key=(x,z)=>hash(Math.round(x*13),Math.round(z*17));
  const lamp=R8.phong('榕荫里 · 琥珀灯罩',0xffffff,48,0x987449,{vertexColors:true,emissive:0xffb460});
  const light=0xffe8ba,glowSpots=[],groundSpots=[];
- function glow(x,y,z){glowSpots.push(new V(x,y,z))}
+ function glow(x,y,z){glowSpots.push(new V(x,y,z));Skyline9.lamp(x,y,z,.67,.095,.934)}
  // The original dusk uniform drives both interior lamps and occupied flats.
  // Facade quads use their own UVs so curtains and joinery survive setbacks.
  const windows=R8.phong('榕荫里 · 烟青窗',0xffffff,93,0x597679,{vertexColors:true});
@@ -498,10 +498,12 @@ const Quarters9=(()=>{
  ];
  function pane(m,x,y,z,w,h,v,side=false){
   const a=w*.5,b=h*.5,pt=(u,r)=>side?[x,y+r,z+u]:[x+u,y+r,z];
+  if(v>.672)Skyline9.lamp(x,y,z,.271*v+.216,.367*(1-v),.937);
   m.face(pt(-a,-b),pt(a,-b),pt(a,b),pt(-a,b),new T.Color(v,v,.61),windows)
  }
  function porch(x,z,c,width=3.2){
    let m=local(x,z),d=local(x,z,true);
+   Skyline9.lamp(x,ground+2.92,z+1.76,.54,.08,.974);
    m.panel(x,ground+1.48,z+.09,width,2.99,.21,c);
    m.panel(x,ground+1.44,z+.21,width*.66,2.88,.076,iron);
    m.panel(x,ground+3.03,z+1.12,width+1.38,.18,2.35,0x70452e);

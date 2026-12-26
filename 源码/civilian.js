@@ -66,7 +66,7 @@ const Life9=(()=>{
  function hud(){
    const p=me();
    if(!p)return;
-   $('funds').textContent=fmt(p.cash);
+   $('funds').textContent=Citizen.expired?'登录':fmt(p.cash);
    $('civil').title=p.name+' · 钱包 '+coins(p.cash)+' · 岛上生活 L';
    const text=$('hudName9');if(text)text.textContent=p.name;
    for(const [u,v] of Object.entries({wallet:p.cash,deposit:p.bank,energy:p.energy,hunger:p.hunger})){
@@ -89,13 +89,14 @@ const Life9=(()=>{
  }
  function open(name='home',arg=null,keep=false){
    if(state.full||state.modal==='build9')return;
+   if(Citizen.expired){name='profile';arg=false}
    if(!pages[name])name='home';
    if(!state.started)introDone();
    if(Trips.active&&['land','profile','parcel'].includes(name))Trips.leave(true);
    const oldPage=route?.name;
    const offset=keep?$('sheet').scrollTop:0;
    pageToken++;bind.length=0;
-   route={name,arg};
+   route={name,arg,stamp:panelStamp(name,arg)};
    const data=pages[name](arg)||{};
    const {title='岛上生活',tab='home',html='',onload}=data;
    if(!keep||oldPage!==name)receipt=null;
@@ -189,17 +190,23 @@ const Life9=(()=>{
  page('profile',(register=false)=>{
    let p=me(),online=!!NET,local='当前浏览器的本机存档';
    const source=online?'开房电脑上的存档':local;
-   let html=cardInfo()+block('岛上账号',source);
+   const expired=Citizen.expired;
+   let html=expired?block('房间登录已过期','已暂停交易')+
+     note('用原岛民名重新登录即可继续。游客进度只在原会话有效，开始新的游客旅程会启用新钱包。'):
+     cardInfo()+block('岛上账号',source);
    if(p.guest){
     html+=`<form id="login9" autocomplete="off">
-     <div class="choice9">${button('登录',()=>open('profile',false),!register?'main9':'','pickLogin')+button('注册新账号',()=>open('profile',true),register?'main9':'','pickRegister')}</div>
+     <div class="choice9">${expired?'':button('登录',()=>open('profile',false),!register?'main9':'','pickLogin')+button('注册新账号',()=>open('profile',true),register?'main9':'','pickRegister')}</div>
      <label>岛民名<input id="resident9" name="resident" autocomplete="off" placeholder="2 至 16 个字" maxlength="32" required></label>
      <label>游戏专用密码<input id="secret9" type="password" autocomplete="new-password" placeholder="至少 8 位，请使用独立密码" maxlength="256" required></label>
      <button class="main9" id="auth9" type="submit">${register?'注册并保留游客进度':'登录我的账号'}</button></form>`;
-    html+=note(register?'注册成功会把当前游客资产和建造进度转入新账号。请不要填写真实姓名或常用密码。':'登录已有账号会切换到它的背包、房卡和建筑。游客进度留在原来的游客存档。')
+    if(expired)html+=row(button('以新游客身份开始',()=>transact(()=>Citizen.logout(),()=>open('home')),'','freshGuest9'));
+    else html+=note(register?'注册成功会把当前游客资产和建造进度转入新账号。请不要填写真实姓名或常用密码。':(NET?'登录已有账号会结束当前游客身份，清除游客的钱包、物品和明信片，并释放客房。要保留本次进度，请选注册新账号。':'登录已有账号会切换到它的背包、房卡和建筑。游客进度留在原来的游客存档。'))
    }else html+=line('岛民号　'+p.id,'可将岛民号告诉同伴，用于申请共建。',button('退出账号',()=>transact(()=>Citizen.logout(),()=>{warpTo('start',{silent:true});open('profile')}),'','logout9'));
-   html+=block('旅行记录');
-   html+=line(p.position?'已记录位置':'还没有记录位置',p.position?'东向 '+Math.round(p.position.x)+' m · 北向 '+Math.round(-p.position.z)+' m':'站在喜欢的房间或海岸保存，登录后可以回来。',button('记下这里',saveAt,'','savePos9')+(p.position?button('回到这里',resume,'main9','resume9'):''));
+   if(!expired){
+     html+=block('旅行记录');
+     html+=line(p.position?'已记录位置':'还没有记录位置',p.position?'东向 '+Math.round(p.position.x)+' m · 北向 '+Math.round(-p.position.z)+' m':'站在喜欢的房间或海岸保存，登录后可以回来。',button('记下这里',saveAt,'','savePos9')+(p.position?button('回到这里',resume,'main9','resume9'):''));
+   }
    html+=line('邀请同伴','两台设备连接同一个可信 Wi-Fi。',button('双人房间',showRoom));
    html+=note(online?'房间使用局域网 HTTP。请只和信任的同伴游玩，使用游戏专用密码。账号跟随这台开房电脑。':'单机与双人房间各自存档。单机请在同一个浏览器、同一网页位置登录。清理网站数据可能清除存档。');
    if(!online&&!Citizen.persistent)html+=note('浏览器无法持久保存这份进度。请允许本机储存或开启双人房间。');
@@ -209,24 +216,37 @@ const Life9=(()=>{
        event.preventDefault();
        const username=$('resident9').value.trim(),secret=$('secret9').value;
        const fn=register?Citizen.register:Citizen.login;
-       await transact(()=>fn(username,secret),()=>{open('profile');chime()})
+       await transact(()=>fn(username,secret,p.id),()=>{open('profile');chime()})
      }
    }}
  });
  const categories={
-   market:['鲜市超市',['market','supply']],pharmacy:['海棠药房',['pharmacy']],bakery:['日出面包房',['bakery','market']],
-   mall:['潮汐商场',['gift','mall','sport','supply']],cafe:['中庭咖啡',['cafe','bakery']],
-   restaurant:['海岸餐厅',['cafe','market']],farmers:['农贸集市',['market','supply','gift']],
+   market:['鲜市超市',['market','supply']],pharmacy:['海棠药房',['pharmacy']],bakery:['日出面包房',['bakery','cafe','market']],
+   mall:['潮汐商场',['gift','mall','wear','tech','sport','supply']],cafe:['中庭咖啡',['cafe','bakery']],
+   restaurant:['海岛餐饮',['cafe','market']],farmers:['农贸集市',['market','supply','gift']],
    outfit:['海滩装备',['sport','pharmacy']],florist:['一枝花房',['gift']],craft:['海盐手作',['supply','gift']]
  };
- const labels={market:'生鲜',supply:'材料',pharmacy:'补给',bakery:'烘焙',gift:'好礼',mall:'生活',sport:'装备',cafe:'餐饮'};
+ const labels={wear:'衣橱',tech:'数码',market:'生鲜',supply:'材料',pharmacy:'补给',bakery:'烘焙',gift:'好礼',mall:'生活',sport:'装备',cafe:'餐饮'};
  const names=Object.keys(items);
  function warehouseRow(k,n,mode='bag'){
    const item=items[k],stock=inventory(k),food=item.hunger||item.energy;
    const desc=mode==='buy'?[energy(item),('背包 '+stock)].filter(Boolean).join(' · '):mode==='bag'?energy(item)||labels[item.group]+' · 每件可售 '+item.sell+' 岛币':mode==='stash'?'每单收取 5 岛币':'取回后放入背包';
    const opts=(label,action,cl='')=>button(label,()=>tx(action,{item:k,qty:mode!=='buy'?min(n,num()):num()}),cl,'','data-item="'+k+'" data-action="'+action+'"');
-   const actions=mode==='buy'?opts(coins(item.price),'buy','pay9'):mode==='bag'?(food?opts('使用','use','main9'):'')+opts('出售','sell'):mode==='stash'?opts('寄存','stash'):opts('取回','reclaim');
-   return line('<span class="tagItem tone-'+item.group+'">'+labels[item.group]+'</span>'+item.name+(mode==='buy'?'':' × '+n),desc,actions)
+   let actions=mode==='buy'?opts(coins(item.price),'buy','pay9'):mode==='bag'?(food?opts('使用','use','main9'):'')+opts('出售','sell'):mode==='stash'?opts('寄存','stash'):opts('取回','reclaim');
+   let label=desc;
+   if(item.cloth&&['buy','bag'].includes(mode)){
+     const worn=me().wear===k;
+     const tryOn=button('试穿',()=>Outfit9.fitting(k,mode),'','','data-fitting="'+k+'"');
+     const equip=button(worn?'换回原装':'换上',()=>tx('wear',{item:worn?'':k}),worn?'':'main9','','data-wear="'+k+'"');
+     label=(worn?'已穿上　':'')+(mode==='buy'?desc:'在背包中保留一件即可穿着');
+     actions=tryOn+(mode==='buy'&&!stock?'':equip)+actions
+   }
+   if(k==='lens'&&['buy','bag'].includes(mode)){
+     label=mode==='buy'?desc+'件 · 持有时解锁 4× 取景':'按 Z 切换长焦，按 P 保存照片';
+     if(stock)actions=button('取景',()=>{glassLens.setZoom(4);showCamera()},'main9','tryLens9')+actions
+   }
+   const chip=item.cloth?'<i class="weave9 print'+item.cloth+'" style="--shade:'+item.swatch+'"></i>':'';
+   return line(chip+'<span class="tagItem tone-'+item.group+'">'+labels[item.group]+'</span>'+item.name+(mode==='buy'?'':' × '+n),label,actions)
  }
  page('bag',()=>{
    let inv=me().inventory;
@@ -241,6 +261,7 @@ const Life9=(()=>{
   let html=stats();
   if(offer&&['cafe','pharmacy','bakery','market','restaurant','farmers','florist','craft'].includes(id))html+=serviceRow(id);
   html+=block('店内选购','标价为单件价格')+'<div class="choice9">'+kinds.map(k=>button(labels[k],()=>open('store',{id,category:k}),cat===k?'main9':'','','data-category="'+k+'"')).join('')+'</div>'+counter('每次购买数量');
+  if(cat==='wear')html+=note('可免费试穿。买好后在背包中换上，同房的伙伴也能看到。');
   html+=names.filter(k=>items[k].group===cat).map(k=>warehouseRow(k,0,'buy')).join('');
   html+=row(button('打开背包',()=>open('bag'))+button('找其他服务',()=>open('directory')));
   if(id==='mall'||id==='cafe')html+=row(button('乘电梯逛商场',()=>Resort9.lift('mall'))+(id==='mall'?goto('cafe','cafe','去二楼咖啡馆'):goto('mall','mall','回一楼大厅')));
@@ -269,7 +290,7 @@ const Life9=(()=>{
  });
  page('money',()=>{
    let p=me(),entries=p.ledger||[];
-   const card=`<div class="bankCard"><small>TWIN BERRY　 /　 岛民银行</small>
+   const card=`<div class="bankCard"><small>TWIN BERRY　 /　 海湾银行</small>
       <div>钱包余额<strong>${fmt(p.cash)}</strong></div><div>银行存款<strong>${fmt(p.bank)}</strong></div></div>`;
    let html=card+block('存取岛币','合计 '+fmt(p.bank+p.cash));
    html+=`<div class="bankForm">${counter('金额','bankAmount',100,1000000000)}
@@ -314,7 +335,7 @@ const Life9=(()=>{
    html+=row(arrive(id,'到大堂')+arrive(id==='tide'?'rooftop':'spa',id==='tide'?'顶楼观景台':'温泉露台')+button('查看两家酒店',()=>open('hotels')));
    html+=serviceRow('breakfast');
    if(delivery?.to===id)html+=deliverLine();
-   html+=line('配送一份便当',recipe(jobs.delivery.need,true),button('交给前台 · +88',()=>award('delivery')));
+   else if(!delivery)html+=line('旅店配送委托','从中庭咖啡接单，到海镜大堂交付。',button('查看委托',()=>open('work')));
    return {title:hotel.name,tab:'guide',html}
  });
  page('checkout',id=>({title:'退还房卡',tab:'guide',html:note('退房后将失去 '+hotels[id].name+' 的客房门禁，剩余房费不退。')+
@@ -323,7 +344,7 @@ const Life9=(()=>{
    sports:['beachBall','挑战五球定点赛'],surf:['beachSurf','开始穿标冲浪'],diving:['beachDive','去潜游摄影'],fishing:['beachFish','去栈桥海钓'],rescue:['beachRescue','开始救生圈训练']
  };
  const moves={laundry:'hoodLaundry',florist:'hoodFlorist',beauty:'hoodBeauty',wellness:'hoodGym',restaurant:'hoodTable',gym:'hoodGym',fishing:'beachFish',sports:'beachBall',diving:'beachDive',surf:'beachSurf',rescue:'beachRescue',refill:'beachWash',shower:'beachWash'};
- const serviceNames={bank:'海湾银行',visitor:'旅客中心',hospital:'双莓医院',shuttle:'岛际接驳',luggage:'行李寄存',mall:'潮汐商场',tide:'海镜大酒店',palm:'岩木温泉旅馆',market:'鲜市超市',cafe:'中庭咖啡',post:'双莓邮局',pharmacy:'海棠药房',bakery:'日出面包房',spa:'岩木水疗',rooftop:'天际酒廊',restaurant:'邻里食堂',florist:'一枝花房',wellness:'晨光健身',beauty:'南风沙龙',laundry:'白沫洗衣',rescue:'救护站',shower:'海岸淋浴',refill:'公共补水'};
+ const serviceNames={bank:'海湾银行',visitor:'旅客中心',hospital:'双莓医院',shuttle:'岛际接驳',luggage:'行李寄存',mall:'潮汐商场',tide:'海镜大酒店',palm:'岩木温泉旅馆',market:'鲜市超市',cafe:'中庭咖啡',post:'双莓邮局',pharmacy:'海棠药房',bakery:'日出面包房',spa:'岩木水疗',rooftop:'天际酒廊',restaurant:'邻里食堂',florist:'一枝花房',wellness:'晨光健身',beauty:'南风沙龙',diving:'潜游摄影',surf:'追浪冲浪营',fishing:'栈桥海钓',sports:'沙滩排球',laundry:'白沫洗衣',rescue:'救护站',shower:'海岸淋浴',refill:'公共补水'};
  function service(id){
    if(id==='sleep'){
      const h=me().hotel;
@@ -341,7 +362,7 @@ const Life9=(()=>{
  }
  page('service',id=>{
    let s=services[id],html=stats();
-   if(id==='hospital')html+=block('休息与补给','游戏内恢复服务')+note('海湾门诊提供短时休养。休养后可以继续进行徒步、滑翔和潜游。');
+   if(id==='hospital')html+=block('休息与补给','游戏内恢复服务')+note('双莓医院提供短时休养。休养后可以继续进行徒步、滑翔和潜游。');
    if(id==='rooftop')html+=row(button('调整时间看日落',skyMenu)+button('拍照',showCamera)+button('坐电梯',()=>Resort9.lift('tide')));
    else if(play9[id]){
     const [dest,title]=play9[id];
@@ -405,7 +426,8 @@ const Life9=(()=>{
    if(!delivery)return '';
    let s=bySpot(delivery.to),k=delivery.key,near=s&&rangeOf(s)<12&&abs(P.y-s.level)<2.16;
    if(!s||!jobs[k])return '';
-   return line(jobs[k].name+' · 去'+s.name,'抵达后交付 · +'+coins(jobs[k].reward),near?button('确认交付',async()=>{
+   return line(jobs[k].name+' · 去'+encode(s.name),'抵达后交付 · +'+coins(jobs[k].reward),near?button('确认交付',async()=>{
+     if(delivery?.key!==k||rangeOf(s)>=12||abs(P.y-s.level)>=2.16)return;
      if(await award(k)){delivery=null;rememberDelivery();back()}
    },'main9','deliver9'):arrive(s.id,'去交付',()=>open('work')))
  }
@@ -453,10 +475,49 @@ const Life9=(()=>{
    }
    return {title:'岛内交通',tab:'guide',html}
  });
+ // Keep already-open panels current when a peer buys an item, releases
+ // a room or changes edit permission. Never replace the editor or a login
+ // form with a background refresh, and retain unfinished quantity fields.
+ function panelStamp(name,arg){
+   const p=me();
+   const lot=q=>q?[q.id,q.owner,q.editor,q.level,q.style,q.designRev,q.product,q.price,q.stock,q.earnings,q.sold,q.batch?.until,q.shopOpen]:null;
+   if(name==='money')return JSON.stringify([p.id,p.cash,p.bank,p.ledger.length,p.ledger[0]?.at]);
+   if(['hotel','hotels','checkout'].includes(name))return JSON.stringify([p.id,p.hotel,Citizen.rooms]);
+   if(['home','land'].includes(name))return JSON.stringify([p.id,p.hotel,all().map(lot)]);
+   if(['shelf','parcel','recipes','kitchen','partner','demolish'].includes(name)){
+     const items=['shelf','recipes','kitchen'].includes(name)?p.inventory:null;
+     return JSON.stringify([p.id,lot(Land9.current(arg)),items])
+   }
+   if(['post','bag','luggage','store'].includes(name))return JSON.stringify([p.id,p.inventory,p.luggage,p.postcards?.length,p.wear]);
+   return ''
+ }
+ function reconcile(){
+   if(busy||state.modal!=='life'||!route||!route.stamp||!Citizen.ready)return;
+   const {name,arg,stamp}=route;
+   if(panelStamp(name,arg)===stamp)return;
+   const active=document.activeElement?.id;
+   const fields=[...document.querySelectorAll('#lifeBody :is(input:not([type=password]),select,textarea)')]
+     .filter(e=>e.id).map(e=>[e.id,e.value]);
+   const oldItem=$('goods9')?.value;
+   if(name==='demolish'||name==='checkout'){
+      if(name==='demolish')open('parcel',arg);else open('hotels');
+      notice('状态已改变，请重新确认。',false);return
+   }
+   back();
+   const canKeep=!oldItem||$('goods9')&&[...$('goods9').options].some(o=>o.value===oldItem);
+   for(const [key,value] of fields){
+     const el=$(key);if(!el||!canKeep&&['goods9','stockQty9','stockPrice9'].includes(key))continue;
+     el.value=value;
+     if(key==='goods9')el.onchange?.();
+     if(el.type==='number'&&el.max&&Number(value)>Number(el.max))el.value=el.max;
+     el.oninput?.();
+     if(key===active)el.focus({preventScroll:true})
+   }
+ }
  function tick(){
    const sec=Math.floor(clock());
    if(lastRefresh===sec)return;
-   lastRefresh=sec;flush();
+   lastRefresh=sec;flush();reconcile();
    if(state.modal!=='life')return;
    let active=false;
    for(const el of document.querySelectorAll('[data-remain9]')){
@@ -471,7 +532,13 @@ const Life9=(()=>{
      lastID=p.id;delivery=null;
      try{let a=JSON.parse(sessionStorage.getItem(deliveryKey()));if(a&&jobDest[a.key]?.[1]===a.to)delivery=a}catch(_){}
    }
-   hud()
+   hud();
+   if(Citizen.expired){
+     if(state.modal==='life')open('profile');
+     else toast('房间登录已过期，交易已暂停。按 L 重新登录。',6);
+     return
+   }
+   reconcile()
  });
  $('civil').onclick=()=>open();
  return {open,service,pay,award,tick,page,button,back,notice,tx,transact,preview,prepare,me,all,encode,fmt,coins,clock,countdown,live,energy,recipe,inventory,go,line,block,row,grid,note,badge,arrive,goto,runTo,counter,num,areas,hud,stats,roomName,

@@ -1809,7 +1809,8 @@ const Resort9=(()=>{
      m.panel(u,1.354,z-.238,.027,.371,.017,line,light)
     }
    }
-   actionAt(m.x+x,m.y,m.z+z+.822,3.416,title+' · 购买',()=>service('mall'))
+   const category=['wear','sport','gift','supply','mall','tech'][num%6];
+   actionAt(m.x+x,m.y,m.z+z+.822,3.416,title+' · 浏览选品',()=>Life9.open('store',{id:'mall',category}))
  }
  function emporium(){
    const m=lot('潮汐商场 · 玻璃中庭',75,-318);
@@ -2534,10 +2535,16 @@ const Resort9=(()=>{
  }
  function keysAndShades(dt){
    const factor=1.-Math.exp(-7.621*dt);
+   let closing=null;
    for(let r of hotelRooms){
      const mine=stays(r),distance=hypot(P.x-r.x,P.z-r.z+7.192);
      const open=mine&&distance<2.527&&abs(P.y-r.y)<1.944;
      r.door.position.x+=((open?-1.994:0)-r.door.position.x)*(1.-Math.exp(-12.297*dt));
+     // The doorway straddles the room boundary. A stay can expire while
+     // the character is still on the corridor side of the sliding panel.
+     if(!mine&&r.lock.top<r.y+.01&&P.y<r.y+2.926&&P.y+bodyHeight>r.y+.03&&hit(r.lock,P.x,P.z,bodyRadius)){
+       closing=r
+     }
      r.lock.top=r.y+((mine&&r.door.position.x< -1.399)?.001:2.926);
      if(!mine){r.closed=false;r.lit=true}
      r.sw.x+=((r.lit?1:0)-r.sw.x)*factor;
@@ -2545,7 +2552,7 @@ const Resort9=(()=>{
      r.lighting.visible=r.sw.x>.437;
      for(let c of r.curtains)c.scale.x=.119+.898*r.sw.y
    }
-   const here=roomHere();
+   const here=closing||roomHere();
    if(here&&!stays(here)){
      visit(here.id);toast('请在前台核对房卡或续住。')
    }
@@ -2843,6 +2850,7 @@ const Resort9=(()=>{
    m.disc(X,h+.043,Z,.381,.122,iron,metal,14);
    m.disc(X,h-.029,Z,.332,.066,0xffd58e,light,12);
    halo(m,X,h-.153,Z,2.737,.694);
+   Skyline9.lamp(m.x+X,m.y+h,m.z+Z,.81,.18,1.16);
    geomBlocked(m,x,z,.526,.533,-.258,h+.267,'post')
  }
  function wing(m,k){
@@ -3187,13 +3195,21 @@ const Resort9=(()=>{
  const distant=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  distant.name='港湾 · 远景';distant.userData.islandLight=true;
  const silhouette=0x567472;
- function farBuilding(id,m){
+ function farBuilding(id,m,ox,oy,oz){
    const slab=(x,y,z,w,h,d,col)=>m.panel(x,y+h/2,z,w,h,d,col,distant);
    function bays(x,z,w,d,h,n,step=5,trim=0xd8c7a9,pane=silhouette){
      for(let j=0;j<n;j++){
        slab(x,h+j*step,z,w,step,d,pane);
        slab(x,h+(j+1)*step-.673,z,w+1.487,.692,d+1.783,trim);
        const count=Math.ceil(w/4.46);
+       // Keep the rentable suites under their own curtain and light controls.
+       if(!(h>0&&(id==='palm'||id==='tide'&&x===0))){
+         for(let side of [-1,1])for(let i=0;i<count;i++){
+           const px=ox+x+w*((i+.5)/count-.5),py=oy+h+(j+.562)*step;
+           const r=hash(Math.round(px*83)+j,Math.round(oz+side*99));
+           if(r>.47)Skyline9.lamp(px,py,oz+z+side*d*.505,.43*r+.192,id==='hospital'?.82:.09+.38*r,1.02);
+         }
+       }
        for(let i=0;i<=count;i++)slab(x+w*(i/count-.5),h+j*step,z+d*.504,.217,step,.323,trim)
      }
    }
@@ -3296,7 +3312,7 @@ const Resort9=(()=>{
    build();
    for(let o of world9.children.slice(mark))high.add(o);
    const far=group(id+' · 轮廓',world9,x,y,z),m=model(far,false);
-   farBuilding(id,m);m.end();far.visible=false;
+   farBuilding(id,m,x,y,z);m.end();far.visible=false;
    zones.push({id,x,y,z,r,high,far})
  }
  function cullDistrict(camera,q){

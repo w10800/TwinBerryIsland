@@ -127,6 +127,53 @@ class Island(unittest.TestCase):
         self.epoch += civic.IDLE_LIMIT
         self.denied("SESSION", self.request, 1, "state")
 
+    def test_expired_guest_never_registers_over_fresh_identity(self):
+        first = self.request(1, "init")["profile"]["id"]
+        self.act(1, "stash", item="berry", qty=1)
+        self.epoch += civic.IDLE_LIMIT + 1
+        login = {"name": "鱼灯岛民", "password": secrets.token_urlsafe(12)}
+        self.denied("SESSION", self.request, 1, "register", **login)
+        self.denied("LOGIN", self.request, 2, "login", **login)
+        self.request(1, "init")
+        old = {"client": self.clients[1]["name"], "op": "register", "actor": first, **login}
+        self.denied("ACTOR", self.svc.request, old, self.clients[1]["token"])
+        self.assertNotEqual(self.request(1, "register", **login)["profile"]["id"], first)
+
+    def test_no_sales_through_obsolete_shop_route(self):
+        self.resident(1)
+        bp = sample_design()
+        bp["items"] = [s for s in bp["items"] if s["type"] != "shelf"]
+        self.act(1, "build", id="B04", kind="shop", blueprint=bp)
+        self.act(1, "stock", id="B04", item="berry", qty=2, price=8)
+        with self.svc.transaction() as db:
+            old = self.svc.get_world(db)
+            old["plots"][0].pop("accessVersion", None)
+            old["plots"][0]["shopOpen"] = True
+            db.execute("UPDATE island SET payload=? WHERE id=1", (json.dumps(old),))
+        self.epoch += 76
+        plot = self.state(1)["plots"][0]
+        self.assertFalse(plot["shopOpen"])
+        self.assertEqual((plot["stock"], plot["sold"], plot["earnings"]), (2, 0, 0))
+        self.assertEqual(plot["blueprint"], bp)
+
+    def test_outfits_follow_inventory_and_account(self):
+        _, name, password = self.resident(1)
+        self.denied("OUTFIT", self.act, 1, "wear", item="water")
+        self.denied("OUTFIT", self.act, 1, "wear", item="grove")
+        self.act(1, "buy", item="grove", qty=2)
+        worn = self.act(1, "wear", item="grove")
+        self.assertEqual(worn["profile"]["wear"], "grove")
+        self.assertEqual(worn["delta"], 0)
+        self.svc = self.restart()
+        self.assertEqual(self.request(1, "login", name=name, password=password)["profile"]["wear"], "grove")
+        self.assertEqual(self.act(1, "sell", item="grove")["profile"]["wear"], "grove")
+        self.assertEqual(self.act(1, "stash", item="grove")["profile"]["wear"], "")
+        self.denied("OUTFIT", self.act, 1, "wear", item="grove")
+        self.act(1, "reclaim", item="grove")
+        self.act(1, "wear", item="grove")
+        self.assertEqual(self.act(1, "wear", item="")["profile"]["wear"], "")
+        self.assertEqual(self.act(1, "sell", item="grove")["profile"]["wear"], "")
+
     def test_cash_and_idempotency(self):
         s = self.resident(1)[0]["profile"]
         for n in (False, 0, -7, 1.5, "7"):
@@ -206,7 +253,9 @@ class Island(unittest.TestCase):
         self.denied("LIMIT", self.act, account, "build", id="A07", kind="house")
         self.denied("PLOT", self.act, account, "build", id="D01", kind="house")
         self.denied("PLOT", self.act, account, "build", id="B01", kind="house")
+        design_rev = self.state(account)["plots"][0]["designRev"]
         self.act(account, "redecorate", id="A02", style=2)
+        self.denied("CONFLICT", self.act, account, "design", id="A02", blueprint=sample_design(), designRev=design_rev)
         self.act(account, "upgrade", id="A02")
         self.act(account, "upgrade", id="A02")
         self.denied("RULE", self.act, account, "upgrade", id="A02")
@@ -315,11 +364,13 @@ class Island(unittest.TestCase):
         self.act(1, "rest", id="A04")
         blueprint = sample_design("云海小屋")
         self.act(1, "design", id="A04", designRev=0, blueprint=blueprint)
-        self.act(1, "redecorate", id="A04", style=1)
+        unchanged = self.state(1)
+        self.denied("CONFLICT", self.act, 1, "redecorate", id="A04", style=1)
+        self.assertEqual(self.state(1), unchanged)
         upgraded = self.act(1, "upgrade", id="A04")["plots"][0]
         self.assertEqual(upgraded["blueprint"], blueprint)
         self.assertEqual(upgraded["level"], 2)
-        self.assertEqual(upgraded["style"], 1)
+        self.assertEqual(upgraded["style"], 2)
         self.act(1, "demolish", id="A04")
         self.svc = self.restart()
         self.request(1, "login", name=login, password=password)
@@ -412,6 +463,12 @@ class Island(unittest.TestCase):
                 with self.subTest(fixture=fixture, connector=connector):
                     access = {"id": "up", "type": connector, "l": 0, "x": 1, "z": -3, "q": 0, "tint": 4}
                     connected = {**bp, "items": [*upstairs, access]}
+                    if connector == "lift":
+                        check(connected, False)
+                        landing = {**access, "id": "arrival", "l": 1}
+                        connected = {**bp, "items": [*upstairs, access, landing]}
+                        bed = {"id": "roofbed", "type": "bed", "l": 1, "x": 1, "z": 1, "q": 0, "tint": 1}
+                        check({**bp, "items": [*upstairs, access, landing, bed]}, False)
                     check(connected, True)
                     # Remove a strip of the upper floor separating the landing from the shop.
                     split = [c for c in bp["cells"] if not (c["l"] == 1 and c["z"] == -2)]
@@ -516,9 +573,37 @@ class Island(unittest.TestCase):
             produced = self.act(1, "collect", id="C05")["profile"]["inventory"]
             self.assertEqual(produced[item], cfg["recipes"][item]["qty"])
 
+    def test_quote_and_furnished_kitchen(self):
+        self.resident(1)
+        before = self.state(1)
+        blank = {"v": 1, "name": "新草稿", "roof": "none", "cells": [], "edges": [], "items": []}
+        self.denied("BLUEPRINT", self.act, 1, "build", id="A07", kind="house", blueprint=blank)
+        self.assertEqual(self.state(1), before)
+        home = self.act(1, "build", id="A07", kind="house")["plots"][0]
+        meal = self.act(1, "cook", id="A07", item="jam")
+        self.assertEqual(meal["profile"]["inventory"]["jam"], 1)
+        self.assertEqual(meal["delta"], -cfg["recipes"]["jam"]["fee"])
+        fields = ("owner", "level", "designRev", "style")
+        quote = {k: home[k] for k in fields}
+        self.act(1, "upgrade", id="A07", quote=quote)
+        after = self.state(1)
+        for name in ("upgrade", "redecorate", "demolish"):
+            self.denied("CONFLICT", self.act, 1, name, id="A07", quote=quote, style=2)
+        self.denied("BLUEPRINT", self.act, 1, "design", id="A07", blueprint=blank, designRev=after["plots"][0]["designRev"])
+        self.denied("CONFLICT", self.act, 1, "design", id="A07", blueprint=sample_design(), designRev=home["designRev"])
+        self.assertEqual(self.state(1), after)
+        quote = {k: after["plots"][0][k] for k in fields}
+        self.act(1, "design", id="A07", designRev=quote["designRev"], blueprint=sample_design("山谷"))
+        final = self.state(1)
+        self.denied("CONFLICT", self.act, 1, "redecorate", id="A07", style=1, quote=quote)
+        self.assertEqual(self.state(1), final)
+
     def test_kitchen_recipes_and_rollback(self):
         self.resident(1)
         home = self.act(1, "build", id="A05", kind="house")
+        no_kitchen = sample_design("起居室")
+        no_kitchen["items"] = [it for it in no_kitchen["items"] if it["type"] != "kitchen"]
+        home = self.act(1, "design", id="A05", designRev=home["plots"][0]["designRev"], blueprint=no_kitchen)
         self.denied("FACILITY", self.act, 1, "cook", id="A05", item="jam")
         self.act(1, "design", id="A05", designRev=home["plots"][0]["designRev"],
                  blueprint=sample_design("双莓厨房"))

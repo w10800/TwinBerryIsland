@@ -37,7 +37,7 @@ const Citizen=(()=>{
    return o
  }
  function fresh(id,at){
-   return {id,name:'游客',guest:true,...copy(cfg.start),luggage:{},postcards:[],hotel:null,home:'',quests:{},cooldowns:{},
+   return {id,name:'游客',guest:true,wear:'',...copy(cfg.start),luggage:{},postcards:[],hotel:null,home:'',quests:{},cooldowns:{},
      position:null,revision:1,_rested:at,_fed:at,_receipts:[],
      ledger:[{at,label:'初到双莓岛',delta:cfg.start.cash,bankDelta:cfg.start.bank,cash:cfg.start.cash,bank:cfg.start.bank}]}
  }
@@ -45,7 +45,7 @@ const Citizen=(()=>{
    return Object.fromEntries(Object.entries(obj).filter(([k])=>!k.startsWith('_')))
  }
  let profile=freeze(expose(fresh(0,0))),plots=freeze([]),rooms=freeze([]);
- let revision=0,ready=false,persistent=true,queue=Promise.resolve(),pull=null,refreshAt=Infinity;
+ let revision=0,ready=false,expired=false,persistent=true,queue=Promise.resolve(),pull=null,refreshAt=Infinity;
  let failures=0,localKey=null,volatileStore=null;
  function changed(){
    for(const cb of listeners){
@@ -80,6 +80,7 @@ const Citizen=(()=>{
    check(['flat','green','tile','none'].includes(bp.roof));
    for(const [k,n] of [['cells',240],['edges',360],['items',100]])
      check(Array.isArray(bp[k])&&bp[k].length<=n,'蓝图条目不正确或超出数量上限。');
+   check(bp.cells.length||bp.edges.length||bp.items.length,'这是空白草稿，请先布置建筑或庭院。');
    const cells=new Set(),edges=new Set(),ids=new Set();
    for(const c of bp.cells){
      fields(c,['x','z','l','mat']);
@@ -111,7 +112,8 @@ const Citizen=(()=>{
  // Walkable doors and adjacent-floor links use the same rule as civic.py.
  function shopAccess(bp){
    const cell=(x,z,l)=>[x,z,l].join(',');
-   const upper=new Set(bp.cells.filter(c=>c.l).map(c=>cell(c.x,c.z,c.l)));
+   const privateFrom=Math.min(3,...bp.items.filter(o=>o.type==='bed'&&o.l).map(o=>o.l));
+   const upper=new Set(bp.cells.filter(c=>c.l&&c.l<privateFrom).map(c=>cell(c.x,c.z,c.l)));
    const walls=new Set(bp.edges.filter(e=>e.type!=='door').map(e=>[e.x,e.z,e.l,e.axis].join(',')));
    const counters=[],shelves=[],links=new Map();
    function link(a,b){
@@ -124,9 +126,14 @@ const Citizen=(()=>{
      const k=cell(x,z,o.l);
      if(o.type==='counter')counters.push(k);
      if(o.type==='shelf')shelves.push(k);
-     if(o.type==='lift'||o.type==='stairs'){
+     if(o.type==='lift'){
+       for(const dest of bp.items)if(dest.type==='lift'&&dest.l!==o.l){
+         link([x,z,o.l],[Math.min(10,2*Math.floor(dest.x/2)),Math.min(8,2*Math.floor(dest.z/2)),dest.l])
+       }
+     }
+     if(o.type==='stairs'){
        let high=[x,z,o.l+1];
-       if(o.type==='stairs'&&!upper.has(cell(...high))){
+       if(!upper.has(cell(...high))){
          // The upper floor has a two-tile opening over the staircase.
          const [dx,dz]=[[0,-1],[-1,0],[0,1],[1,0]][o.q];
          x=2*Math.floor((o.x+dx)/2);z=2*Math.floor((o.z+dz)/2);
@@ -161,7 +168,7 @@ const Citizen=(()=>{
    if(v.kind==='shop'){
      const open=!bp||shopAccess(bp);
      if(open&&v.shopOpen===false)v.opened=at;
-     v.shopOpen=open
+     v.shopOpen=open;v.accessVersion=2
    }else if(v.kind==='factory'){
      const types=new Set(bp?.items.map(o=>o.type));
      v.canFood=!bp||types.has('vat')||types.has('belt');
@@ -169,6 +176,7 @@ const Citizen=(()=>{
    }
  }
  function update(world,p,at){
+   p.wear??='';
    if(!p.luggage)p.luggage={};
    if(!p.postcards)p.postcards=[];
    for(const [k,last,step] of [['energy','_rested',75],['hunger','_fed',48]]){
@@ -182,7 +190,7 @@ const Citizen=(()=>{
    if(p.hotel&&p.hotel.until<=at)p.hotel=null;
    for(let shop of world.plots){
     shop.blueprint??=null;shop.designRev??=0;shop.editor??=null;shop.editorName??='';
-    if((shop.kind==='shop'&&!own(shop,'shopOpen'))||
+    if((shop.kind==='shop'&&(shop.accessVersion!==2||!own(shop,'shopOpen')))||
        (shop.kind==='factory'&&(!own(shop,'canFood')||!own(shop,'canGoods'))))updateFacilities(shop,at);
     if(shop.kind!=='shop'||!shop.shopOpen||!shop.stock||!own(cfg.items,shop.product)||shop.price>cfg.items[shop.product].price)continue;
     const secs=Math.max(20,Math.floor(60/shop.level));
@@ -210,7 +218,7 @@ const Citizen=(()=>{
     const spec=lookup(items,k),inv=p.inventory;
     need((inv[k]||0)+n>=0,'缺少'+spec.name+'。','MATERIAL');
     need(Object.values(inv).reduce((a,b)=>a+b,0)+n<=limits.inventory,'背包已满，请整理后再试。','CAPACITY');
-    inv[k]=(inv[k]||0)+n;if(!inv[k])delete inv[k]
+    inv[k]=(inv[k]||0)+n;if(!inv[k]){delete inv[k];if(p.wear===k)p.wear=''}
    }
    function bundles(spec){
     for(const [k,n] of Object.entries(spec.need||{}))bag(k,-n);
@@ -236,6 +244,15 @@ const Citizen=(()=>{
     case 'deposit':case 'withdraw':{
       const x=qty(args.amount)*(action==='deposit'?1:-1);
       money(-x,x);result=x>0?'存款':'取款';break
+    }
+    case 'wear':{
+      result='换回原装';
+      if(item!==''){
+        const spec=lookup(items,item);
+        need(spec.cloth&&p.inventory[item]>0,'请先把这件衣服放进背包。','OUTFIT');
+        result='换上 · '+spec.name
+      }
+      p.wear=item;break
     }
     case 'buy':case 'sell':case 'use':{
       const spec=lookup(items,item),n=number();
@@ -305,7 +322,7 @@ const Citizen=(()=>{
     }
     case 'cook':{
       const v=shared();
-      need(['house','shop'].includes(v.kind)&&hasFixture(v,'kitchen'),'请先在住宅或商铺里放置厨房。','FACILITY');
+      need(['house','shop'].includes(v.kind)&&(v.kind==='house'&&!v.blueprint||hasFixture(v,'kitchen')),'请先在住宅或商铺里放置厨房。','FACILITY');
       need(food.includes(item),'请选择可在厨房制作的餐饮。','RECIPE');
       const rec=lookup(cfg.recipes,item);
       money(-rec.fee);bundles(rec);bag(item,rec.qty);
@@ -352,12 +369,18 @@ const Citizen=(()=>{
     }
     case 'redecorate':case 'upgrade':case 'demolish':{
       const v=mine(),spec=cfg.build[v.kind];
+      if(own(args,'quote')){
+        const q=args.quote;
+        need(q&&typeof q==='object'&&['owner','level','style','designRev'].every(k=>q[k]===v[k]),
+          '地块有变化，请返回核对当前设计和费用。','CONFLICT')
+      }
       if(action==='upgrade'){
        need(v.level<spec.maxLevel,'已升到最高等级。');
-       money(-spec.upgrade*v.level);v.level++;v.opened=at;result='升级'
+       money(-spec.upgrade*v.level);v.level++;v.designRev++;v.opened=at;result='升级'
       }else if(action==='redecorate'){
+       need(!v.blueprint,'自定义建筑请在设计器中直接换材质。','CONFLICT');
        const style=qty(args.style,0,2);need(v.style!==style,'已在使用这个外观。');
-       money(-spec.redecorate);v.style=style;result='换装'
+       money(-spec.redecorate);v.style=style;v.designRev++;result='换装'
       }else{
        need(!v.batch&&!v.earnings&&!v.stock,'请先收取成品、取回货物并结清营业款。','BUSY');
        money(Math.floor(spec.price/2));
@@ -529,6 +552,7 @@ const Citizen=(()=>{
        need(!key,'请先退出当前账户，再注册新账户。','SIGNED_IN');
        need(!record,'用户名已存在，请换一个。','TAKEN');
        p=store.guest;
+       need(!payload.actor||p.id===payload.actor,'游客已变更，请重新核对进度再注册。','ACTOR');
        record={login,name,id:p.id,salt:base64(randomBytes(16))};
        key={id:p.id,secret:await makeKey(pwd,record)};
        p.name=name;p.guest=false;p.revision++;
@@ -655,7 +679,7 @@ const Citizen=(()=>{
    profile=freeze(response.profile);
    plots=freeze(response.plots);
    rooms=freeze(response.rooms);
-   ready=true;failures=0;reloadWindow();changed();
+   expired=false;ready=true;failures=0;reloadWindow();changed();
    return response
  }
  async function execute(payload){
@@ -670,14 +694,19 @@ const Citizen=(()=>{
     response=await hosted(payload)
    }
    if(response.code==='SESSION'){
-     ready=false;profile=freeze(expose(fresh(0,0)));changed();
-     try{receive(await hosted({client,op:'init'}))}catch(_){}
+     // Do not spend on a fresh guest, or bind a stale form to that guest,
+     // after a laptop sleeps longer than the room session.
+     expired=true;ready=false;refreshAt=Infinity;
+     profile=freeze({...expose(fresh(0,0)),name:'请重新登录',inventory:{},bank:0,cash:0,ledger:[]});
+     changed()
    }
    return receive(response)
  }
  function schedule(payload){
    const task=async()=>{
     try{
+     if(expired&&!['login','logout'].includes(payload.op))
+       return {ok:false,code:'SESSION',message:'房间登录已过期。请按 L 重新登录或开始新的游客旅程。'};
      if(!ready&&!['init','login','register','logout'].includes(payload.op)){
        const ok=await execute({op:'init'});
        if(!ok.ok)return ok;
@@ -705,7 +734,7 @@ const Citizen=(()=>{
    return pull
  }
  function tick(){
-   if((ready||net)&&!pull&&now()>=refreshAt)refresh()
+   if(!expired&&(ready||net)&&!pull&&now()>=refreshAt)refresh()
  }
  function sync(s){
    syncTime(s?.clock?.at);
@@ -733,12 +762,12 @@ const Citizen=(()=>{
  });
  return {
   get profile(){return profile},get plots(){return plots},get rooms(){return rooms},
-  get ready(){return ready},get persistent(){return persistent},online:net,
+  get ready(){return ready},get expired(){return expired},get persistent(){return persistent},online:net,
   catalog:freeze(cfg),now,
   on(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
   init:()=>schedule({op:'init'}),refresh,tick,sync,
   packet:()=>({civicRevision:revision}),
-  register:(name,password)=>schedule({op:'register',name,password}),
+  register:(name,password,actor=profile.id)=>schedule({op:'register',name,password,actor}),
   login:(name,password)=>schedule({op:'login',name,password}),
   logout:()=>schedule({op:'logout'}),
   save,act

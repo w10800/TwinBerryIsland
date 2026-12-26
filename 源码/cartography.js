@@ -84,7 +84,7 @@ const Chart9=(()=>{
       const p=bySpot(k);
       return (p.name+' '+p.desc+' '+k+' '+lookup[category(k)][1]).toLowerCase().includes(view.search)
     });
-    if(view.zone==='whole')return [...new Set([selID,...recent,...atlasOrder])].filter(k=>entries[k]&&k!=='pin'&&k!=='peer');
+    if(view.zone==='whole')return [...new Set([...recent,...atlasOrder])].filter(k=>entries[k]&&k!=='pin'&&k!=='peer');
     if(view.zone==='traffic')return atlasOrder.filter(k=>['shuttle','cable','crestGate','L'].includes(k)||/^(bus|harbor)/.test(k));
     return atlasOrder.filter(k=>category(k)===view.zone)
  }

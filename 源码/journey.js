@@ -177,6 +177,11 @@ const Trips=(()=>{
    $('bigPhoto').src=p.jpg;$('photoInfo').textContent=p.name+'　·　'+p.stamp
  }
  function panel(items){
+   // On touch screens the held button can be removed before pointerup.
+   for(let [key,,,style] of buttons)if(style==='hold'){
+     const old=sessionButtons.querySelector('.hold.pressed[data-key="'+key+'"]');
+     if(old){keys.delete(key);old.classList.remove('pressed')}
+   }
    buttons=items;sessionButtons.replaceChildren();
    for(let row of items){
      let [key,title,fn,style]=row,b=document.createElement('button');
@@ -203,6 +208,7 @@ const Trips=(()=>{
    if(active)leave(true);
    if(state.modal)closeSheet();if(dialogueNPC)closeTalk();
    if(document.pointerLockElement)document.exitPointerLock();
+   if(['bus9','harborFerry','summitRail'].includes(session.kind))session.transferGoal=state.nav;
    introDone();stopMotion();clearKeys();state.ride=null;state.boat=false;state.swim=false;state.travel='';state.nav='';state.nearest=null;
    game.cancelRace?.();$('toast').classList.remove('up');state.noticeUntil=0;
    session.origin={...P};active=session;
@@ -223,6 +229,8 @@ const Trips=(()=>{
    if(typeof target==='function')target=target();
    if(typeof target==='string')arrive(target);
    else{let q=target||previous.origin;place(q.x,q.z,q.yaw,q.pitch,q.y)}
+   const goal=previous.transferGoal;
+   if(goal&&goal!==target&&(bySpot(goal)||goal==='pin'&&customSpot||goal==='peer'&&state.peer))state.nav=goal;
    optics.reset();if(!silent&&previous.endMessage)toast(previous.endMessage)
  }
  function press(key){
@@ -272,6 +280,9 @@ const Trips=(()=>{
  }
  function join(){
   const p=peer();if(!p||!canJoin()){toast('同伴已离开这段体验');return false}
+  // Looking at an invitation must not drop a glider or disembark a rider.
+  // Paid transport takes control only once the ticket has been issued.
+  if(p.kind==='harborFerry'){receivers[p.kind](p);return true}
   if(active)leave(true);
   if(state.ride){const r=state.ride;state.ride=null;r.done?.()}
   state.boat=false;state.travel='';state.nav='';closeSheet();closeTalk();introDone();$('toast').classList.remove('up');receivers[p.kind](p);

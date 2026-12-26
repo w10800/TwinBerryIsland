@@ -403,12 +403,12 @@ const Roads9=(()=>{
      const [X,Y,Z]=v(2.597,H+.027);
      m.panel(X,Y,Z,.919,.104,.417,rail,brushed,0,[0,-p.yaw,0]);
      m.panel(X,Y-.066,Z,.801,.057,.329,0xffe8bd,lighting,0,[0,-p.yaw,0]);
-     lights.push(X,Y-.149,Z);
+     lights.push(X,Y-.149,Z);Skyline9.lamp(X,Y-.089,Z,.859,.23,1.281);
      pools.push([line,p.d,u-2.53*side,4.277,6.723,.231])
    }else{
      m.disc(x,y+1.021,z,.089,.271,0xffe8c3,lighting,8);
      m.disc(x,y+1.176,z,.149,.089,ink,brushed,8);
-     lights.push(x,y+1.041,z);
+     lights.push(x,y+1.041,z);Skyline9.lamp(x,y+1.041,z,.63,.12,.89);
      pools.push([line,p.d,u*.613,1.215,1.654,.183])
    }
  }
@@ -774,7 +774,7 @@ const Roads9=(()=>{
       vertexShader:`attribute vec3 glow9;varying vec3 coord9;
         void main(){
           coord9=glow9;
-          coord9.z*=1.-smoothstep(68.,248.,length(cameraPosition-position));
+          coord9.z*=1.-.58*smoothstep(68.,248.,length(cameraPosition-position));
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
       fragmentShader:`varying vec3 coord9;uniform float dusk9;

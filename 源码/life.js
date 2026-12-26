@@ -118,6 +118,7 @@ function boatCanGo(x,z){
  return true
 }
 function actorsUpdate(t,dt){
+ Outfit9.update();
  let time=t+state.timeDiff||t;
  for(let [i,n] of people.entries()){
   const r=rangeOf(n);

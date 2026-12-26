@@ -5,12 +5,17 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  const linen='#ffefcf',dark='#3f3028',gold='#d7a653',milk='#fff8eb',rope='#c39961',strap=ranger?'#673d28':'#97472f';
  const c1=(hex,m=1)=>new T.Color(hex).multiplyScalar(m);
  const mat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,shininess:23,specular:0x1b1814});
+ mat.defines={PORTRAIT_9:1};
+ const clothing={value:0};
+ if(red||blue)root.userData.islandShirt9=clothing;
  mat.name='Hand-sewn linen';mat.customProgramCacheKey=()=>'islander-clothes';
  mat.onBeforeCompile=s=>{
+
+  s.uniforms.dye9=clothing;s.uniforms.base9={value:c1(shirt)};
   s.uniforms.warp={value:islandTextures.fabric};s.uniforms.yarn={value:islandTextures.fabricN};s.uniforms.spool={value:lut};
   s.vertexShader='attribute float sewing; varying vec3 fabricUV; varying vec3 stitch;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    fabricUV=vec3(uv,sewing);stitch=position;`);
-  s.fragmentShader='varying vec3 fabricUV; varying vec3 stitch;uniform sampler2D warp,yarn,spool;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.fragmentShader='varying vec3 fabricUV; varying vec3 stitch;uniform sampler2D warp,yarn,spool;uniform float dye9;uniform vec3 base9;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float fabricType=fabricUV.z;
    vec2 coords=fabricUV.xy;
    vec3 wood=texture2D(spool,stitch.xy*1.9+stitch.zy*vec2(1.,.2)).rgb;
@@ -43,6 +48,33 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
    }else if(fabricType<3.5){
     result=.845+.29*wood.b;
     relief=(texture2D(spool,patterns*4.).gb-.5)*.38;
+   }
+   // Compare linear chroma, retaining the individually tinted folds,
+   // pocket, button holes and dyed hat bands of the original tailoring.
+   if(dye9>.5&&fabricType<1.5&&stitch.y>.929&&stitch.y<1.541){
+     float shade9=dot(diffuseColor.rgb,base9)/max(.0001,dot(base9,base9));
+     if(length(diffuseColor.rgb-base9*shade9)<.00041&&shade9>.071){
+       vec2 uv9=vec2(stitch.x+.337*stitch.z,stitch.y);
+       float distant9=1.-smoothstep(4.5,10.,length(vViewPosition));
+       vec3 cotton=vec3(.828,.789,.662);
+       vec3 pigment;
+       if(dye9<1.5){
+         float stripe=smoothstep(.33,.39,abs(fract(uv9.y*19.)-.5));
+         pigment=mix(cotton,vec3(.032,.169,.274),mix(.33,stripe,distant9));
+       }else if(dye9<2.5){
+         vec2 p=uv9*vec2(15.7,16.4);
+         p.x+=.5*floor(p.y);p=fract(p)-.5;
+         float a=atan(p.y,p.x),r=length(p);
+         float petals=1.-smoothstep(.158,.189,r-.061*cos(a*5.));
+         vec3 flower=mix(cotton,vec3(.96,.49,.093),1.-smoothstep(.041,.07,r));
+         pigment=mix(vec3(.489,.094,.134),flower,petals*distant9*.944);
+       }else{
+         vec2 v=abs(fract(uv9*vec2(33.,32.))-.5);
+         float check=smoothstep(.427,.493,max(v.x,v.y))*.39+smoothstep(.44,.491,min(v.x,v.y))*.18;
+         pigment=mix(vec3(.014,.142,.137),vec3(.663,.764,.577),mix(.069,check,distant9));
+       }
+       diffuseColor.rgb=pigment*shade9;
+     }
    }
    diffuseColor.rgb*=max(.34,result);
    `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -220,8 +252,24 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
    const id=s>0?4:10,ctr=joints[id].toArray();
    bone=p=>[id,1,clamp((1.437-p[1])*6.2+(abs(p[0])-.171)*3.,0.,1.)];
    const sleeveW=female?.978:1.1;
-   let armShape=[[-.184,.071, .074],[-.174,.068,.078],[-.152,.069,.077],[-.131,.074,.077],[-.113,.078,.081],[-.087,.069,.078],[-.046,.071,.089],[-.019,.076,.09],[.018,.069,.082],[.034,.059,.059],[.039,.042,.043],[.043,.024,.029],[.046,0,0]];
-   contour(ctr,armShape.map(([h,x,z])=>[h,x*sleeveW,z]),topColor,40,(p,a,y)=>{let l=gathers(p,a,y+1.38);p[1]-=clamp((y+.07)*9,0,1)*.016*s*sin(a)*clamp((.052-y)*42,0,1);return l});
+   const armShape=[[-.184,.071,.074],[-.174,.068,.078],[-.152,.069,.077],[-.143,.073,.08],
+     [-.131,.075,.078],[-.115,.072,.081],[-.104,.073,.082],[-.087,.07,.081],[-.067,.072,.087],
+     [-.046,.072,.089],[-.019,.073,.094],[.008,.074,.089],[.023,.069,.081],[.034,.061,.071],
+     [.045,.05,.056],[.049,.038,.042],[.052,.027,.033],[.054,.008,.011],[.054,0,0]];
+   contour(ctr,armShape.map(([h,x,z])=>[h,x*sleeveW,z]),topColor,44,(p,a,y)=>{
+     const cap=clamp((y+.116)*6.37,0,1);
+     const out=s*sin(a),inner=clamp(.47-.87*out,0,1);
+     const roll=clamp((.054-y)*35.,0,1);
+     let seedX=p[0],seedY=p[1],seedZ=p[2];
+     const gathers9=gathers(p,a,y+1.38);
+     p[0]=seedX+(p[0]-seedX)*roll;
+     p[1]=seedY+(p[1]-seedY)*roll;
+     p[2]=seedZ+(p[2]-seedZ)*roll;
+     p[0]-=s*cap*cap*.023;
+     p[1]-=cap*(.015*out+.007*inner)*roll+.006*(1.-roll);
+     p[2]+=cos(a)*.0056*cap*inner*roll;
+     return gathers9*(1.-.097*inner);
+   });
    bone=id;
    contour(ctr,[[-.189,.069*sleeveW,.078],[-.184,.076*sleeveW,.084],[-.153,.077*sleeveW,.083],[-.147,.075*sleeveW,.08]],coach?accent:c1(shirt,1.12),40);
    for(let v of [-.18,-.157])contour(ctr,[[v,.077*sleeveW,.084],[v+.002,.077*sleeveW,.084]],host?accent:c1(shirt,.66));
@@ -349,10 +397,14 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  }
 
  const head=joints[3].toArray();bone=3;
- // Interior of the mouth, behind the lip line even at maximum expression.
+ // The moving lip edges have a narrow opening. Close the volume behind
+ // them on the head joint so the bright scenery cannot shine through.
+ const [lipY,lipZ]=({red:[1.5469,.1215],blue:[1.5373,.1495],guide:[1.5451,.1217],
+    host:[1.5479,.122],ranger:[1.5404,.1476],coach:[1.5512,.1426]})[type];
  layer=3;
+ bulb(0,lipY,lipZ-.013,.024,.006,.009,'#692f2a',18);
  bulb(0,head[1]-.034,head[2]+.069,.026,.017,.014,'#421916',16);
- // A shallow arc behind the mobile lips prevents the sky appearing between them.
+ // A shallow dental arch becomes visible during conversation.
  for(let i=0;i<6;i++){
   let q=i-2.5,x=q*.00693;
   bulb(x,head[1]-(female?.030:.028)+q*q*.00052,head[2]+.089-.000826*q*q,.00392,.00586,.0032,'#d5beac',10);

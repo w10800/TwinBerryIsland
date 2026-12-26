@@ -7,6 +7,11 @@ const Commerce9=(()=>{
  const {slots,current,access,ids,buildings}=Land9;
  const styleNames=['原木度假','现代白石','低碳庭院'];
  const options=Object.keys(build),own=p=>p?.owner===me().id;
+ const quote=p=>p&&({owner:p.owner,level:p.level,style:p.style,designRev:p.designRev});
+ const matches=(p,expected)=>JSON.stringify(quote(p)??null)===JSON.stringify(expected??null);
+ function changed(id){
+   open('parcel',id);notice('地块有变化，请核对最新设计和费用。',false)
+ }
  const title=p=>esc(p.blueprint?.name||p.name+'的'+build[p.kind].name);
  const kindName=id=>build[ids[id].kind].name;
  const lotButton=(id,label='地块管理')=>btn(label,()=>open('parcel',id),'','','data-lot="'+id+'"');
@@ -43,7 +48,7 @@ const Commerce9=(()=>{
      ['room','按房间组装','客厅、卧室、店铺和工坊可组合。'],
      ['free','自由画户型','铺地基、画墙、装门窗和楼梯。']
    ];
-   return block(existing?'继续设计':'自己设计')+actions.map(([mode,h,d])=>line(h,d,btn(existing&&mode==='free'?'编辑':'打开',()=>edit(id,mode,style),'','','data-studio="'+mode+'"'))).join('')+
+   return block(existing?'继续设计':'自己设计')+actions.map(([mode,h,d])=>line(h,d,btn(existing&&mode==='free'?'编辑':'打开',()=>edit(id,mode,style,quote(existing)),'','','data-studio="'+mode+'"'))).join('')+
     note(existing?(existing.blueprint?'保存后替换本地块当前设计，货架、加工和营业款保留。':'从精装房进入设计器时，会提供对应的可编辑户型。只有点击保存才会替换精装房。'):'按地块类型收取一次建造费。编辑器内可撤销改动、收藏方案、进屋试走，按「保存」才会落地。')
  }
  function shopWork(p){
@@ -73,10 +78,10 @@ const Commerce9=(()=>{
      html+=block('一起建设');
      html+=line(p.editor?'共建者 · '+esc(p.editorName):'邀请一位共建者','共建者可以保存新设计，但不能退地或动用商店资产。',btn('管理权限',()=>open('partner',id),'','partner9'));
      html+=block('维护地块');
-     if(!p.blueprint)html+=line('更换外观','保留经营记录与设备。',btn('看样式',()=>preview(id,(p.style+1)%3,'redecorate')));
+     if(!p.blueprint)html+=line('更换外观','保留经营记录与设备。',btn('看样式',()=>preview(id,(p.style+1)%3,'redecorate',quote(p))));
      if(p.level<spec.maxLevel&&(!p.blueprint||p.kind!=='house')){
       const effect=p.kind==='house'?'增加廊架或起居家具':p.kind==='shop'?'货架增至 '+(p.level+1)*20+' 件，缩短游客结账时间':'增加生产速度';
-      html+=line('扩充设备 · '+coins(spec.upgrade*p.level),effect+(p.blueprint?'，保留现有设计。':'。'),btn('查看扩建',()=>preview(id,p.style,'upgrade'),'','improve9'))
+      html+=line('扩充设备 · '+coins(spec.upgrade*p.level),effect+(p.blueprint?'，保留现有设计。':'。'),btn('查看扩建',()=>preview(id,p.style,'upgrade',quote(p)),'','improve9'))
      }
      html+=row(btn('退还地块',()=>open('demolish',id),'danger9','release9')+btn('查看其他地块',()=>open('land',p.kind)))
    }else html+=note('你有这处地块的设计权限。营业款、货架和地块处置权归业主。');
@@ -99,16 +104,17 @@ const Commerce9=(()=>{
    html+=row(btn('回到'+a.name,()=>open('land',kind)));
    return {title:owner?'我的'+kindName(id):s.a.name+' · '+id,tab:'land',html}
  });
- function preview(id,style,op){
+ function preview(id,style,op,original=quote(current(id))){
    Life9.prepare();
    const p=current(id),s=ids[id],kind=s.kind,spec=build[kind];
+   if(!matches(p,original))return changed(id);
    if(op==='build'&&p||op!=='build'&&!own(p)){open('parcel',id);notice('地块状态已改变。',false);return}
    const nextLevel=op==='upgrade'?p.level+1:p?.level||1;
    const price=op==='build'?spec.price:op==='redecorate'?spec.redecorate:spec.upgrade*p.level;
    const title=op==='build'?'实景预览':op==='upgrade'?'扩充设备':'更换外观';
    const label=op==='build'?'确认建造':op==='upgrade'?'确认扩建':'确认更换';
    const rotation=delta=>()=>Land9.adjust(delta);
-   const changeStyle=op==='upgrade'?'':'<div class="choice9">'+styleNames.map((n,i)=>btn(n,()=>preview(id,i,op),i===style?'main9':'','','data-style="'+i+'"'+(p?.style===i?' disabled':''))).join('')+'</div>';
+   const changeStyle=op==='upgrade'?'':'<div class="choice9">'+styleNames.map((n,i)=>btn(n,()=>preview(id,i,op,original),i===style?'main9':'','','data-style="'+i+'"'+(p?.style===i?' disabled':''))).join('')+'</div>';
    const tone=op==='upgrade'&&p.blueprint?'保留你的自定义户型。':[
      '柚木立面与深色屋顶，配琥珀灯光。','白石檐口、深色窗框和通透玻璃。','绿荫庭廊，暖木与青石围合成院。'
    ][style];
@@ -117,25 +123,27 @@ const Commerce9=(()=>{
      '<div class="quote9"><span>钱包 '+coins(me().cash)+'</span><strong>'+coins(price)+'</strong></div>'+
      row(btn('返回',()=>open('parcel',id))+btn(me().cash<price?'去取款':label,()=>{
        if(me().cash<price)return open('money');
-       return tx(op,op==='build'?{id,kind,style}:op==='redecorate'?{id,style}:{id},()=>{
+       return tx(op,op==='build'?{id,kind,style}:op==='redecorate'?{id,style,quote:original}:{id,quote:original},()=>{
          closeSheet();warpTo(s.site,{silent:true});chime()
        })
      },'main9','commitBuild9'));
    Life9.preview(title,html);
    Land9.appearance(id,style,nextLevel)
  }
- function edit(id,mode,style=1){
+ function edit(id,mode,style=1,expected=quote(current(id))){
    const p=current(id),slot=ids[id],user=me().id;
+   if(!matches(p,expected))return changed(id);
    if(p&&!access(p)){notice('需要这块地的共建权限。',false);return}
    if(!p&&me().cash<build[slot.kind].price){notice('请先从银行取出建造费用。',false);return}
    const plot=p||{id,kind:slot.kind,level:1,owner:user,name:me().name,style};
    const base=p?.designRev??0;
-   const source=plot.blueprint??(mode==='template'?Build9.template(plot.kind,style):Build9.template('blank',style));
+   const source=plot.blueprint??(p||mode==='template'?Build9.template(plot.kind,style):Build9.template('blank',style));
    if(Trips.active)Trips.leave(true);
    closeSheet();clearKeys();state.modal='build9';
    const done=()=>{state.modal='';clearKeys();resize();optics.reset()};
    try{
-     Build9.edit({plot,parent:slot.group,mode,blueprint:source,
+     Build9.edit({plot,parent:slot.group,mode,blueprint:source,buildPrice:p?0:build[plot.kind].price,
+       residentKey:(NET?'room':'solo')+'-'+user,
        onCancel(){done();open('parcel',id)},
        async onSave(blueprint){
          if(user!==me().id)return {ok:false,message:'账号已变化。请先在设计器内保留本机草稿。'};
@@ -171,7 +179,7 @@ const Commerce9=(()=>{
  page('demolish',id=>{
    let p=current(id);if(!own(p))return {title:'地块已变更',tab:'land',html:note('请返回地块列表。')};
    const amount=Math.floor(build[p.kind].price/2);
-   return {title:'退还 '+id+' 地块',tab:'land',html:line(title(p),'退地后本处房屋和装修会被移除。系统退还基础建造费的一半，共 '+coins(amount)+'。此操作无法撤销。')+note('请先取回全部商品、结清营业款和收取已完工批次。自定义户型可以先在设计器中收藏。')+row(lotButton(id,'保留建筑')+btn('确认退地',()=>tx('demolish',{id},()=>open('land',p.kind)),'danger9','demolish9'))}
+   return {title:'退还 '+id+' 地块',tab:'land',html:line(title(p),'退地后本处房屋和装修会被移除。系统退还基础建造费的一半，共 '+coins(amount)+'。此操作无法撤销。')+note('请先取回全部商品、结清营业款和收取已完工批次。自定义户型可以先在设计器中收藏。')+row(lotButton(id,'保留建筑')+btn('确认退地',()=>tx('demolish',{id,quote:quote(p)},()=>open('land',p.kind)),'danger9','demolish9'))}
  });
  function shopReady(p){
    if(p.shopOpen===false)return false;
@@ -217,7 +225,7 @@ const Commerce9=(()=>{
    if(!kitchen&&p.batch)html+=factoryWork(p);
    else for(const [k,r] of Object.entries(recipes)){
      const craft=['soap','lamp'].includes(k);if(craft&&kitchen)continue;
-     const tools=!p.blueprint||kitchen||p.blueprint.items.some(i=>[craft?'lathe':'vat','belt'].includes(i.type));
+     const tools=kitchen||!p.blueprint||(craft?p.canGoods:p.canFood);
      const span=kitchen?'即时制作':Math.ceil(r.seconds/(1+.5*(p.level-1)))+' 秒加工';
      const label=tools?(kitchen?'烹饪':'开工')+' · '+r.fee:'缺设备';
      const complete=()=>tx(kitchen?'cook':'produce',{id,item:k},()=>open(kitchen?'kitchen':'parcel',id));
@@ -238,7 +246,8 @@ const Commerce9=(()=>{
    return use(id,a,at)
  }
  function relax(act,at){
-   const s={kind:'gardenRest',title:act.label,buttons:[['KeyE','起身',()=>Trips.leave(true),'main'],['KeyP','拍照',()=>Trips.snapshot(act.label)]]};
+   const linked=Land9.containing(at.x,at.z)?.p;
+   const s={kind:'gardenRest',parcel9:linked?.id,rev9:linked?.designRev,title:act.label,buttons:[['KeyE','起身',()=>Trips.leave(true),'main'],['KeyP','拍照',()=>Trips.snapshot(act.label)]]};
    const start={...P};s.lens=t=>Trips.camera(start.x,start.y+1.612-.54*R8.smooth(0,.74,s.t)+.006*sin(1.34*t),start.z,start.yaw+s.pan,start.pitch+s.tilt,64);
    s.tick=()=>Trips.status(act.label,'拖动环顾，按 E 起身');Trips.begin(s)
  }
@@ -262,7 +271,7 @@ const Commerce9=(()=>{
      return tx('service',{id:'shower'},()=>relax(a,at));
     case 'harvest':return Life9.award('harvest');
     case 'lift':{
-     const steps=q.unit.actions.filter(t=>t.key==='lift'&&t.id!==a.id&&abs(t.y-a.y)>.9).sort((a,b)=>a.y-b.y);
+     const steps=q.unit.actions.filter(t=>{const pt=q.slot.pos(t.x,t.z,t.y);return t.key==='lift'&&t.id!==a.id&&abs(t.y-a.y)>.9&&Land9.allowed(pt.x,pt.y,pt.z)}).sort((a,b)=>a.y-b.y);
      if(!steps.length){toast('在其他楼层也放置升降台，才能连通。');return}
      Trips.pick('楼层选择','选择要到达的升降台。',steps.map(step=>['前往 '+(Math.round((step.y-.22)/3.6)+1)+' 楼','乘升降台',()=>{
        const end=q.slot.pos(step.x,step.z,step.y),safe=safeSite(end.x,end.z,end.y,false,1.45,state.peer);

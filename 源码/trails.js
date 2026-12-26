@@ -309,7 +309,9 @@ const Trails=(()=>{
    s.lens=()=>{
      const a=s.yaw+s.pan;
      if(!s.mode){Trips.camera(P.x,P.y+1.507,P.z,a,s.pitch+s.tilt,74);return}
-     let q=new V(P.x-10.344*sin(a)+5.82*cos(a),P.y+5.71+s.tilt*6,P.z+10.344*cos(a)+5.82*sin(a));
+     // Follow the cleared rail corridor. Keeping the arm closer to the
+     // centre line prevents nearby branches from covering the camera.
+     let q=new V(P.x-10.017*sin(a)+3.71*cos(a),P.y+8.431+s.tilt*5.1,P.z+10.017*cos(a)+3.71*sin(a));
      q.y=max(q.y,height(q.x,q.z)+2.847);
      Trips.gaze(q,new V(P.x+sin(s.yaw)*3.21,P.y+1.38,P.z-cos(s.yaw)*3.21),58)
    };
@@ -930,7 +932,7 @@ const Trails=(()=>{
    s.exit=()=>s.done?'crestGate':'crestTop';
    const markers=g.gates;
    function retry(){
-     s.d=s.k=s.h=s.index=s.score=s.vx=s.vy=s.speed=s.bank=s.pan=s.tilt=0;s.done=false;
+     s.d=s.k=s.h=s.index=s.score=s.vx=s.vy=s.speed=s.bank=s.pan=s.tilt=0;s.done=false;s.prize=false;
      s.launch=Trips.clock();g.group.visible=true;for(let a of markers)a.o.visible=true;
      s.tick(0,{h:0,v:0})
    }

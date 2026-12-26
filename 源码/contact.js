@@ -53,6 +53,25 @@ const characterShadows=(()=>{
   if(limit>.5||abs(p.z-.5)>.5)return 1.;
   float offset=peopleTexel;
   float bias=.000059+.000013*peopleRadius;
+  #ifdef PORTRAIT_9
+  // Smooth hat and eyelash shadows on the moving character atlas. Use
+  // the projected centre of each texel so the kernel translates continuously.
+  if(distance(cameraPosition,spot)<5.6){
+    vec2 at=p.xy/offset-.5;
+    vec2 center=floor(at+.5);
+    float area=.0,power=.0;
+    for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
+      vec2 tap=center+vec2(float(x),float(y));
+      vec2 d=tap-at;
+      float w=max(.0,1.-dot(d,d)*.144);
+      w*=w;
+      float depth=texture2D(peopleDepth,(tap+.5)*offset).x;
+      power+=w*smoothstep(-.000078,.000128,p.z-bias-depth);
+      area+=w;
+    }
+    return 1.-.96*(1.-smoothstep(.413,.493,limit))*power/max(.001,area);
+  }
+  #endif
   float under=texture2D(peopleDepth,p.xy).x;
   float mask=.0;
   float softness=clamp((p.z-under)*64./peopleRadius*.06,.0,.00495);

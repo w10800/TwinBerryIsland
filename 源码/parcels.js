@@ -102,7 +102,7 @@ const Land9=(()=>{
     triggers.push(R8.action(at.x,at.y,at.z,act.range||2.18,act.label,()=>Life9.useLot(p.id,act,at),()=>abs(P.y-at.y)<1.23,1.02))
    }
    const link={slot,unit,p,top,undo,triggers,marketing:null,route:null};
-   slot.empty.visible=false;buildings.set(slot.id,link);return link
+   slot.empty.visible=false;if(preview?.slot===slot)unit.root.visible=false;buildings.set(slot.id,link);return link
  }
  function openingPrice(p){
   let k=p.batch?.item||p.product;
@@ -125,9 +125,14 @@ const Land9=(()=>{
    for(let slot of slots){
      const p=buildings.get(slot.id)?.p,spot=bySpot(slot.site);
      spot.name=slot.id+' · '+(p?.blueprint?.name||slot.a.name);
-     spot.desc=p?p.name+'的'+civicSpec.build[p.kind].name+' · '+(p.kind==='shop'?(p.stock?'在售 '+civicSpec.items[p.product].name+' × '+p.stock:'今日橱窗'):'私宅与共建请先取得授权'):'可设计'+civicSpec.build[slot.kind].name+' · 面积 784 平方米。'
+     spot.desc=p?p.name+'的'+civicSpec.build[p.kind].name+' · '+(p.kind==='shop'?(p.stock?'在售 '+civicSpec.items[p.product].name+' × '+p.stock:'今日橱窗'):p.kind==='house'?'私宅与共建请先取得授权':'工坊开放参观，设备由业主操作'):'可设计'+civicSpec.build[slot.kind].name+' · 面积 784 平方米。'
    }
    if(changed)ren.shadowMap.needsUpdate=true;
+   const currentRest=Trips.active;
+   if(currentRest?.parcel9){
+     const v=current(currentRest.parcel9);
+     if(!v||v.designRev!==currentRest.rev9||!allowed(P.x,P.y,P.z))Trips.leave(true)
+   }
    eject()
  }
  function containing(x,z,pad=0){
@@ -142,13 +147,14 @@ const Land9=(()=>{
    const b=containing(x,z);if(!b||y>b.top+.05||y<y0-.35)return true;
    const {slot:a,p}=b;
    if((z-a.z)*a.f>10.24||abs(x-a.x)>12.29||abs(z-a.z)>12.35)return true;
-   if(p.kind==='house'||(p.kind==='shop'&&p.blueprint&&y>y0+3.29&&p.blueprint.items.some(v=>v.type==='bed'&&v.l)))return access(p);
+   if(p.kind==='house'||(p.kind==='shop'&&p.blueprint&&y>y0+3.29&&p.blueprint.items.some(v=>v.type==='bed'&&v.l&&y>y0+3.6*v.l-.31)))return access(p);
    return true
  }
  function eject(){
    const b=containing(P.x,P.z);
    if(!b||state.travel==='wing'||P.y>b.top+.11||(!solidAtFoot(P.x,P.z,P.y,bodyRadius,bodyHeight,false)&&allowed(P.x,P.y,P.z)))return;
    const {slot}=b,base=slot.base;
+   if(Trips.active?.kind==='gardenRest')Trips.leave(true);
    let placeAt=safeSite(base.x,base.z,y0,false,4,state.peer)||base;
    place(placeAt.x,placeAt.z,slot.f>0?0:PI,-.04,placeAt.y);
    toast('这里的布局或权限已改变，已回到门前。')

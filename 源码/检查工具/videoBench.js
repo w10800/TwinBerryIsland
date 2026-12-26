@@ -34,7 +34,10 @@
   orchard:[382,19,-1160,358,11,-1258,57,830],
   harbor:[21,9,-676,-4,5,-751,61,835],
   island:[1016,513,464,0,36,-562,56,873],
-  arrival:[1.52,3.251,-23.62,4.94,2.448,1.384,68,540]
+  arrival:[1.52,3.251,-23.62,4.94,2.448,1.384,68,540],
+  lanterns:[914,3.623,-499,977,5.21,-503,55,1184],
+  portrait:[1.379,3.154,-22.102,1.52,2.994,-23.62,39,857],
+  overlook:[534,48,-307,589,11,-550,56,1165]
  };
  try{
   while(!document.body.dataset.ready){if(!$('err').hidden)throw Error($('err').textContent);await untilFrame()}
@@ -55,10 +58,11 @@
   for(const name of benchCfg.scenes){
     const opt=poses[name];if(!opt)throw Error('Unknown benchmark '+name);
     const [x,y,z,u,v,w,f,minute]=opt;
-    place(x,z,Math.atan2(u-x,z-w),-.081,y-1.63);
+    if(name==='portrait')place(1.523,-23.619,PI-.097,0,1.622);
+    else place(x,z,Math.atan2(u-x,z-w),-.081,y-1.63);
     IslandClock.send({minutes:minute,rate:0},false,true);
     const t0=performance.now();
-    state.time=8;state.localAvatar=false;optics.reset();
+    state.time=8;state.localAvatar=name==='portrait';optics.reset();
     let previous=0;
     function paint(seconds){
       const dt=clamp(seconds-previous,0,.16);previous=seconds;

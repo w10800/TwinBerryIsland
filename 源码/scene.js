@@ -201,9 +201,6 @@ vec3 constellations9(vec3 w,float h,float detail){
 vec3 skyPaint(vec3 w,float detail) {
  float h=clamp(w.y,0.,.999999);
  float a=atan(w.z,w.x)/6.28318531;
- // At longitude +/- pi the unwrapped coordinate jumps by an entire turn.
-
- 
  float y=asin(h)/3.14159265;
  float timeDrift=.0027*sin(.041*islandClock)+.017*sin(celestial.z*62.831853);
  vec2 uvNoon=vec2(a+.17615+timeDrift,.517+y*.93);
@@ -254,6 +251,24 @@ vec3 skyPaint(vec3 w,float detail) {
  float sunCore=smoothstep(.999919,.999967,ca);
  col+=(mix(vec3(.96,.97,1.),vec3(1.,.726,.346),sundown)*halo+vec3(1.,.921,.777)*sunCore)*smoothstep(-.08,.01,solarRay.y);
  if(midnightBlend>.0001)col=mix(col,constellations9(w,h,detail),midnightBlend);
+ // Below the horizon the panorama has no more rows. Use the same optical
+ // continuation as the ocean skirt so its last row never stretches into bands.
+ if(w.y<.012){
+   float towards=along*along;
+   vec3 coast=mix(vec3(.76,.855,.937),vec3(.92,.931,.925),towards);
+   vec3 blush=mix(vec3(.743,.493,.645),vec3(1.,.68,.605),towards);
+   vec3 plum=mix(vec3(.444,.336,.585),vec3(.815,.495,.574),towards);
+   vec3 gold=mix(vec3(.701,.546,.558),vec3(.996,.705,.462),towards);
+   coast=mix(coast,blush*sunsetWeight.x+plum*sunsetWeight.y+gold*sunsetWeight.z,sunDown);
+   coast=mix(coast,vec3(.169,.228,.348),midnightBlend);
+   vec3 deep=mix(vec3(.357,.582,.713),vec3(.66,.361,.492)*sunsetWeight.x+vec3(.342,.209,.389)*sunsetWeight.y+vec3(.56,.354,.304)*sunsetWeight.z,sunDown);
+   deep=mix(deep,vec3(.051,.091,.164),midnightBlend);
+   float below=1.-exp(-10.*max(0.,-w.y-.007));
+   vec3 seaAir=mix(coast,deep,below);
+   float glint=pow(towards,29.)*exp(-9.*abs(w.y+solarRay.y));
+   seaAir+=vec3(.153,.11,.061)*glint*(1.-midnightBlend);
+   col=mix(col,seaAir,1.-smoothstep(-.021,.012,w.y));
+ }
  return min(col,vec3(1.));
 }
 `;
@@ -362,7 +377,7 @@ function finish(mat,body,k){
    mistSea=mix(mistSea,vec3(.064,.122,.205),midnightBlend);
    gl_FragColor.rgb=mix(gl_FragColor.rgb,mistSea,distanceSea*.74);
    float farHaze=smoothstep(1600.,3500.,distW);
-   if(farHaze>.0)gl_FragColor.rgb=mix(gl_FragColor.rgb,skyPaint(normalize(vec3(-eyeRay.x,.0001,-eyeRay.z)),0.),.938*farHaze);
+   if(farHaze>.0)gl_FragColor.rgb=mix(gl_FragColor.rgb,skyPaint(-eyeRay,0.),farHaze);
    `);
    sh.vertexShader='uniform float moment;uniform sampler2D coastmap;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>

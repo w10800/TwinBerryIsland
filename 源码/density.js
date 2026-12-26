@@ -1,3 +1,4 @@
+Skyline9.finish();
 // Keep structural silhouettes visible across the lagoon and only submit small
 // objects near the player's sightline. Instance matrices are copied at a coarse
 // spatial interval, independent of animation and the mirror's eye.

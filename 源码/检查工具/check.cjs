@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
 const game=path.resolve(__dirname,'../../双莓岛_一起度假.html');
 const source=fs.readFileSync(game,'utf8');
-const suites=['paths','arrivals','movement','collision','activities','mountain','ridgeRun','apartments','ropeway','clearance','summit9','harbor','roads9','transit9','lantern'];
+const suites=['paths','arrivals','movement','collision','activities','mountain','ridgeRun','apartments','ropeway','clearance','summit9','harbor','roads9','transit9','lantern','checkOrchard9','sun9','continuity9'];
 const runner=suites.map(s=>s+':()=>'+fs.readFileSync(path.join(__dirname,s+'.js'),'utf8')).join(',\n');
 const marker='})();</script></body>';
 assert.equal(source.split(marker).length,2);
