@@ -88,7 +88,7 @@
      }
      if(test(s.won,id,'未完成',s.stage))report.wins++;
      tick(3);press('KeyR');tick(2);test(!s.won&&s.stage===0,id,'重来');
-     press('KeyQ');test(!Trips.active&&Math.hypot(P.x-foot.x,P.z-foot.z,P.y-foot.y)<.002&&!blocked(P.x,P.z,P.y),id,'离开落点');
+     press('KeyE');test(!Trips.active&&Math.hypot(P.x-foot.x,P.z-foot.z,P.y-foot.y)<.002&&!blocked(P.x,P.z,P.y),id,'离开落点');
      discover();interact();test(Trips.active?.botany===id,id,'二次启动');
      if(Trips.active)Trips.leave(true);walk(0,lot.d*.5-.361)
     }

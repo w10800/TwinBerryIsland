@@ -6,8 +6,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
 const dir=process.env.OUT||fs.mkdtempSync(path.join(os.tmpdir(),'twin-mountain-pair-'));
 fs.mkdirSync(dir,{recursive:true});
-const suites=new Set((process.env.ONLY||'karst10,passRoad10,pearlCruise10,jadeIncline10').split(',').map(x=>x.trim()));
-for(const k of suites)assert(['karst10','passRoad10','pearlCruise10','jadeIncline10'].includes(k),'Unknown itinerary '+k);
+const suites=new Set((process.env.ONLY||'karst10,passRoad10,pearlCruise10,jadeIncline10,meadowSport10,meadowPicnic10').split(',').map(x=>x.trim()));
+for(const k of suites)assert(['karst10','passRoad10','pearlCruise10','jadeIncline10','meadowSport10','meadowPicnic10'].includes(k),'Unknown itinerary '+k);
 const scale=Math.max(1,Number(process.env.TIME_SCALE)||1.75);
 const room=spawn(process.env.PYTHON||'python3',['-B',path.join(__dirname,'本机房间.py')],{stdio:['ignore','pipe','pipe']});
 const ready=new Promise((resolve,reject)=>{
@@ -76,7 +76,7 @@ const ready=new Promise((resolve,reject)=>{
        assert.equal(await p.locator('body').getAttribute('data-activity'),k);
        assert.equal(trip(p).id,booking)
     }
-    record('同一班次 '+k)
+    record((k.startsWith('meadow')?'同一场活动 ':'同一班次 ')+k)
   }
   async function play(p,id,search){
     phase='地图体验 '+id;
@@ -122,6 +122,64 @@ const ready=new Promise((resolve,reject)=>{
   // These are curb coordinates, not the road centre. The two rock-hall
   // platforms occupy opposite sides of the crossing 13.23 metres apart.
   const redwood=[-1073.305,157.063,-1739.055],strait=[-212.115,18.014,-1104.27],hall=[-744,56.51,-1036.615];
+  async function closeField(){
+    for(const p of [phone,desk])await press(p,'KeyE');
+    await until('回到活动台',()=>quiet(desk)&&quiet(phone));
+    for(const p of [desk,phone])assert.equal(await p.locator('body').getAttribute('data-activity'),null)
+  }
+  async function gardens(){
+    const code='meadowPicnic10';
+    await play(phone,'meadowG21','丹霞双味野餐');
+    await join(phone,code);
+    await until('在同一张餐桌',()=>both(code,t=>t.route===21&&t.host===1)&&trip(phone).mode===2);
+    await press(desk,'KeyD');await delay(326);
+    assert.equal(trip(phone).angle,0,'第一份给发起人');
+    await press(phone,'KeyD');await press(phone,'Space');
+    await until('一人分第一份',()=>trip(phone).leg===1);
+    await desk.locator('#sessionTitle').filter({hasText:'轮到你'}).waitFor({state:'visible'});
+    await press(desk,'KeyD');await press(desk,'Space');
+    await until('合力配齐两份野餐',()=>trip(phone).leg===2&&trip(phone).closed===1);
+    for(let p of [desk,phone])await p.locator('#sessionData').filter({hasText:'两份都齐'}).waitFor();
+    record('共享野餐桌');await delay(558);await capture(desk,'picnic');
+    await press(desk,'KeyQ');await until('等待同伴再来一桌',()=>trip(desk).ready===1);
+    await press(phone,'KeyQ');
+    await until('轮流点餐重开',()=>both(code,t=>t.cycle===1)&&trip(phone).leg===0);
+    record('野餐重玩');await closeField();
+    await play(desk,'meadowG23','珊瑚月影剧场');await join(desk,code);
+    await until('共演三幕影戏',()=>both(code,t=>t.route===23&&t.host===0)&&trip(desk).mode===2);
+    for(const [i,dx] of [-1,2,-1].entries()){
+       for(let j=0;j<Math.abs(dx);j++)await press(desk,dx<0?'KeyA':'KeyD');
+       await press(phone,'KeyW');await press(phone,'KeyW');
+       await until('换潮 '+i,()=>trip(desk).y===[0,2,1][i]);await delay(884);
+       await press(phone,'Space');
+       await until('放映 '+i,()=>trip(desk).leg===i+1)
+    }
+    await phone.locator('#sessionData').filter({hasText:'谢幕'}).waitFor();
+    record('一次移船，一次换潮打灯');await capture(phone,'theatre');
+    await press(desk,'KeyE');
+    await until('掌舵者离开，留下的人接手',()=>quiet(desk)&&trip(phone).host===1&&trip(phone).mode===0);
+    await press(phone,'KeyQ');await until('同伴可以独自重演',()=>trip(phone).leg===0&&trip(phone).closed===0);
+    record('切回单人取景');await press(phone,'KeyE');
+    await until('双人离开影戏',()=>quiet(desk)&&quiet(phone))
+  }
+  async function match(){
+    const code='meadowSport10';
+    await play(desk,'meadowG01','朱鹭槌球坪');await join(desk,code);
+    await until('同场分配球位',()=>both(code,t=>t.route===1&&t.mode===2&&t.action===0&&t.driver===0));
+    assert(await key(phone,'Space').isDisabled(),'轮候时仍能点击出手');
+    await phone.keyboard.press('Space');await delay(396);
+    assert(both(code,t=>t.left===0&&t.right===0),'旁观者不能抢投');
+    for(let i=0;i<7;i++)await press(desk,'KeyD');
+    await until('双方看到同一方向',()=>both(code,t=>t.angle===14));await press(desk,'Space');
+    await until('交换发球人',()=>both(code,t=>t.left===1&&t.right===0&&t.action===0&&t.driver===1),28000);
+    assert(both(code,t=>t.score===3&&t.points===0));
+    record('场边等候与换人');await capture(phone,'croquet');
+    await press(phone,'Space');
+    await until('两端再次换人',()=>both(code,t=>t.left===1&&t.right===1&&t.action===0&&t.driver===0),26000);
+    await press(phone,'KeyR');await until('等待重玩',()=>trip(phone).ready===1);
+    await press(desk,'KeyR');await until('两端重新开球',()=>both(code,t=>t.cycle===1&&t.left+t.right===0&&t.score+t.points===0));
+    record('各自独立的球位与重玩');await closeField()
+  }
   async function incline(){
     const code='jadeIncline10',stops=[[5384.56,90.632,-3216.90],[5393.83,25.18,-3379.61]];
     for(const from of [0,1]){
@@ -291,6 +349,8 @@ const ready=new Promise((resolve,reject)=>{
     if(suites.has(road))await pass();
     if(suites.has('pearlCruise10'))await river();
     if(suites.has('jadeIncline10'))await incline();
+    if(suites.has('meadowSport10'))await match();
+    if(suites.has('meadowPicnic10'))await gardens();
     assert.deepEqual(errors,[]);
     await phone.close();
     await until('触屏断开后房间恢复单人',()=>!packets.get(desk)?.msg?.peer,23000);

@@ -12,7 +12,8 @@ game.poi('F','戏水会客厅',98,-31,'泳池西侧有木楼梯，走上二层�
 game.poi('P','湾顶餐厅',0,-37,'餐厅南侧临海台阶旁是海底卧室的入口。');
 game.poi('cape','岬尖沙滩',2,91,'草莓岬的尽头。和同伴坐在这里看日落。');
 game.poi('G','水疗亭',-35,169,'南侧木廊接水疗亭，和温泉分处两个岛岸。');
-const bySpot=id=>spots.find(p=>p.id===id);
+// New destinations keep a reference to the same mutable record in the atlas.
+const bySpot=id=>spotIndex10.get(id);
 const playerNames=['大草莓','大蓝莓'];
 const roleNow=()=>playerNames[state.seat],peerNow=()=>playerNames[1-state.seat];
 function bearing(x,z){return Math.atan2(x-P.x,P.z-z)}

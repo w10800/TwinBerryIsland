@@ -126,6 +126,7 @@ const optics=(()=>{
    }`});
  postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),postMat));
  function planeY(camera){
+  if(partial9.pocketVale?.reflection(camera.position))return 1.942;
   if(hypot(camera.position.x-132,camera.position.z+41)<23)return 1.98;
   if(hypot(camera.position.x+145,camera.position.z+34.45)<24)return 1.84;
   // Prefer the adjacent pool while the player is looking down into it.
@@ -186,7 +187,12 @@ const optics=(()=>{
   // sea plane. Near a water's edge, taper to the analytic environment.
   // Swimming pools keep their own plane and their own reflection.
   const near=R8.smooth(-27.5-eye.y*.97,-8.-eye.y*.571,shore);
-  const height=1-R8.smooth(98,321,eye.y);
+  // In automatic mode, fade to the sky and wave model while sprinting
+  // high above water. A projected mirror re-used across 15 m of motion
+  // looks unstable. Restore the live shoreline as soon as the pilot slows.
+  const fast=!always&&fxPreference==='auto'&&state.travel==='wing'?
+    R8.smooth(51,127,speed)*R8.smooth(72,148,eye.y):0;
+  const height=(1-R8.smooth(98,321,eye.y))*(1-fast);
   const coverage=always&&eye.y<498?1:near*height;
   if(yNow===0&&coverage<.002){fx.bounce.value=offshore.bounce.value=0;lastLevel=-1;return}
   const still=prevCam.distanceToSquared(eye)<.001&&prevForward.dot(forward)>.99989;
@@ -259,6 +265,10 @@ const optics=(()=>{
     sun.shadow.normalBias=.018;sun.shadow.bias=-.000038;
     bakedAt.copy(cam.position);bakedPhase=phase;ren.shadowMap.needsUpdate=true;
    }
+   const automatic=scene.matrixWorldAutoUpdate;
+   if(automatic)packScene9.visibleWorld(scene);
+   try{
+   scene.matrixWorldAutoUpdate=false;
    characterShadows.update(q,always);
    reflect(cam,planeY(cam),t,q,always);
    force=false;
@@ -280,6 +290,7 @@ const optics=(()=>{
    air.draw(target,always,q,forward);
    uniforms.aoStep.value.set(1/softContact.rt.width,1/softContact.rt.height);
    ren.render(postScene,postCam)
+   }finally{scene.matrixWorldAutoUpdate=automatic}
  }
  // The first coastal view needs six large cliff maps. Decode and upload
  // them one at a time during the existing load, before the player moves.

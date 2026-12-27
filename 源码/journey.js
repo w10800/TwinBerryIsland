@@ -134,7 +134,12 @@ const Trips=(()=>{
    if(!warpTo(id,{silent:true}))return false;
    shortcuts[id](guest);return true
  }
- function nameOf(k){if(k==='jadeIncline10')return '东湾 · 听岚斜梯';if(k==='pearlCruise10')return '栖光号 · 环岛游船';if(k==='passRoad10')return 'M1 云脊号';if(k==='karst10')return '云瀑地下河';if(k==='riverRide10')return 'T4 银帆线';if(k==='coastRide10')return 'A3 海风号';if(k==='townLiner')return '城际观光接驳';if(k==='airportRail')return '晴川机场快线';if(k==='isletFerry10')return '离岛快艇';if(k==='airTour10')return '双莓航空观光航班';if(k==='lift10')return '观景电梯';if(k==='greenBus')return 'T3 榕岸电车';if(k==='blockPutt10')return '云石三洞推杆园';if(k==='skyCable')return '云瀑连山索道';if(k==='lantern')return '海上灯阵';if(k==='bus9')return '环岛班车';if(k==='harborFerry')return '双莓快船';if(k.startsWith('summit'))return ({summitRail:'山地列车',summitGlide:'高空滑翔',summitHike:'环山徒步',summitWatch:'临海悬廊'})[k]||'山间体验';if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
+ function nameOf(k){
+   if(k==='meadowSport10'||k==='meadowPicnic10'){
+      const field=partial9.meadowParks?.byId.get('meadowG'+String(peer()?.route||0).padStart(2,'0'));
+      return field?.title||(k==='meadowSport10'?'林野运动场':'林间双人游')
+   }
+   if(k==='jadeIncline10')return '东湾 · 听岚斜梯';if(k==='pearlCruise10')return '栖光号 · 环岛游船';if(k==='passRoad10')return 'M1 云脊号';if(k==='karst10')return '云瀑地下河';if(k==='riverRide10')return 'T4 银帆线';if(k==='coastRide10')return 'A3 海风号';if(k==='townLiner')return '城际观光接驳';if(k==='airportRail')return '晴川机场快线';if(k==='isletFerry10')return '离岛快艇';if(k==='airTour10')return '双莓航空观光航班';if(k==='lift10')return '观景电梯';if(k==='greenBus')return 'T3 榕岸电车';if(k==='blockPutt10')return '云石三洞推杆园';if(k==='skyCable')return '云瀑连山索道';if(k==='lantern')return '海上灯阵';if(k==='bus9')return '环岛班车';if(k==='harborFerry')return '双莓快船';if(k.startsWith('summit'))return ({summitRail:'山地列车',summitGlide:'高空滑翔',summitHike:'环山徒步',summitWatch:'临海悬廊'})[k]||'山间体验';if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
  const snapshots=new Set();
  function snapshot(label,cb=()=>{}){shot={label,cb}}
  function afterFrame(){

@@ -181,10 +181,14 @@ const PocketVale10=(()=>{
  riverMat.customProgramCacheKey=()=>'vale/reflect-stone';
  riverMat.onBeforeCompile=sh=>{
    Object.assign(sh.uniforms,{runTime:Tw,runSky:solar9,runDark:midnight9,runEvening:nightMix,runFlow:{value:seaTiles},
+      runMirror:fx.reflection,runVP:fx.matrix,runMix:fx.bounce,runPlane:fx.waterline,
       runNoise:{value:lut},runBed:{value:islandTextures.sandfall},runRock:{value:islandTextures.stone},runPool:{value:hint}});
    sh.vertexShader='attribute vec3 ripple;varying vec3 vBrook;varying vec3 vBend;\n'+sh.vertexShader.replace('#include <begin_vertex>',
      '#include <begin_vertex>\n vBrook=ripple;vBend=position;');
    sh.fragmentShader=`varying vec3 vBrook,vBend;
+     uniform sampler2D runMirror;
+     uniform mat4 runVP;
+     uniform float runMix,runPlane;
      uniform vec3 runSky;
      uniform float runDark,runEvening,runTime;
      uniform sampler2D runFlow,runNoise,runBed,runRock,runPool;
@@ -206,18 +210,18 @@ const PocketVale10=(()=>{
      vec2 shiftB=(rippleB.rg-.5)*.97+(rippleC.gr-.5)*.39+(wetB.gb-.5)*.222;
      float contactB=valeField(vBend.xz+shiftB*.336).g;
      float speedB=(1.016-.452*quietB)*(.89+.844*fastB+.351*contactB);
-     vec3 nrmB=normalize(vec3(shiftB.x*.228*speedB,1.,shiftB.y*.197*speedB));
+     vec3 nrmB=normalize(vec3(shiftB.x*.293*speedB,1.,shiftB.y*.248*speedB));
      vec3 underB=refract(-eyeB,nrmB,.751);
      vec2 bedUv=shoreB+underB.xz*deepB/max(.433,-underB.y)+.087*shiftB;
      vec3 gritB=texture2D(runBed,turnB*bedUv*.437).rgb;
      vec3 cobbleB=texture2D(runRock,bedUv*.764).rgb;
-     float depthB=deepB*(.39+1.928*nB.r)*(.996-.332*contactB);
-     float exposedB=smoothstep(.061,.286,depthB);
+     float depthB=deepB*(.42+1.69*nB.r)*(.996-.332*contactB);
+     depthB*=.65+.35*smoothstep(.1,.5,1.-bankB+.23*(wetB.r-.5));
      vec3 bedB=mix(gritB*vec3(.852,.923,.856),cobbleB*vec3(.739,.997,.794),.156+.488*nB.b);
      float causticB=rippleB.b*(.144+.71*rippleC.a)+rippleC.b*(.164+.477*rippleB.a);
      bedB*=.926+1.296*causticB*(1.-farB);
-     vec3 transmitB=exp(-depthB*vec3(5.281,2.72,2.118));
-     vec3 bodyB=mix(vec3(.023,.18,.154),vec3(.012,.093,.107),.717*quietB+.25*nB.g);
+     vec3 transmitB=exp(-depthB*vec3(4.114,2.47,2.218));
+     vec3 bodyB=mix(vec3(.019,.112,.085),vec3(.012,.061,.062),.717*quietB+.25*nB.g);
      vec3 rinseB=bodyB*(1.-transmitB)+bedB*transmitB;
      float sunB=smoothstep(-.067,.631,runSky.y);
      float shadowB=clamp(dot(reflectedLight.directDiffuse,vec3(.273,.557,.17))/.193,0.,1.);
@@ -230,7 +234,20 @@ const PocketVale10=(()=>{
      float forestB=clamp(treesB.r+.62*(1.-smoothstep(.15,.41,mirrorB.y+shiftB.y*.25)),0.,1.);
      vec3 reflB=mix(skyB,vec3(.019,.087,.053)*(.73+wetB.g),forestB);
      float fB=pow(1.-clamp(dot(eyeB,nrmB),0.,1.),3.79);
-     vec3 resultB=mix(rinseB,reflB,min(.823,.071+.783*fB+.059*quietB));
+     float localMix=0.;
+     if(runMix>.004&&abs(runPlane-1.942)<.005){
+        vec4 probe=runVP*vec4(vBend.x,runPlane,vBend.z,1.);
+        vec2 offsetB=probe.xy/max(.0001,probe.w)*.5+.5;
+        float edgeDistance=min(min(offsetB.x,offsetB.y),min(1.-offsetB.x,1.-offsetB.y));
+        float amplitude=(1.-.52*farB)*(.63+.32*fastB+.52*contactB);
+        vec2 distorted=offsetB+vec2(.037,.103)*shiftB.yx*amplitude;
+        vec3 localB=texture2D(runMirror,clamp(distorted,.002,.998)).rgb;
+        localMix=runMix*smoothstep(.008,.056,edgeDistance);
+        reflB=mix(reflB,localB*.889,localMix);
+     }
+     float visibilityB=smoothstep(.013,.154,depthB+.03*wetB.b);
+     float coatB=clamp(.029+.795*fB+.047*quietB+.165*localMix*(1.-mirrorB.y),.026,.866);
+     vec3 resultB=mix(rinseB,reflB,coatB*(.53+.47*visibilityB));
      float foamB=max(0.,contactB*.76+fastB*.583+.31*wetB.g+.29*rippleB.a-.628);
      resultB=mix(resultB,vec3(.538,.651,.623),clamp(foamB*(.386+.73*wetB.b),0.,.617));
      resultB+=vec3(.716,.626,.458)*sunB*pow(max(0.,dot(mirrorB,runSky)),179.)*.326;
@@ -238,7 +255,8 @@ const PocketVale10=(()=>{
      litB=mix(litB,litB*vec3(.248,.384,.636)+vec3(.005,.008,.012),runDark);
      vec2 flashB=vBend.xz+mirrorB.xz*(1.39/max(.251,mirrorB.y))+.886*shiftB;
      float lampB=valeField(flashB).a;
-     litB+=vec3(1.,.504,.139)*runEvening*(lampB*(.091+.493*wetB.b)+.089*coverB.a);
+     float streakB=smoothstep(.36,.91,.55*rippleB.r+.35*rippleC.b+.44*wetB.b);
+     litB+=vec3(1.,.504,.139)*runEvening*(lampB*(.034+.374*streakB)+.038*coverB.a);
      outgoingLight=litB;
      #include <opaque_fragment>`)
  };
@@ -254,9 +272,10 @@ const PocketVale10=(()=>{
       vec3 maskM=texture2D(vN,vSlope*.081).rgb;
       vec3 clayM=texture2D(vShale,vSlope*.336+.023*maskM.gb).rgb;
       vec3 leafM=texture2D(vTurf,vSlope*.247-.068*maskM.gr).rgb;
-      float bloomM=smoothstep(.108,.47,diffuseColor.g+.56*(maskM.r-.478)+.382*(maskM.g-.5));
+      vec3 siltM=texture2D(vN,vSlope*.571+.071*maskM.gr).rgb;
+      float bloomM=smoothstep(.133,.427,diffuseColor.g+.69*(maskM.r-.478)+.534*(maskM.g-.5)+.338*(siltM.y-.5));
       vec3 sandM=mix(clayM*vec3(.541,.578,.516),vec3(.128,.094,.064),.328);
-      vec3 grassM=leafM*vec3(.934,1.493,.874)*(.552+.773*maskM.r);
+      vec3 grassM=leafM*vec3(.726,1.094,.917)*(.493+.752*maskM.r);
       diffuseColor.rgb=mix(sandM,grassM,bloomM)*(.66+.679*maskM.b);`)
  };
 
@@ -315,7 +334,18 @@ const PocketVale10=(()=>{
  waterGeo.setAttribute('ripple',new T.Float32BufferAttribute(attrs,3));
  waterGeo.setAttribute('color',new T.Float32BufferAttribute(depths,3));
  waterGeo.setIndex(idx);waterGeo.computeVertexNormals();waterGeo.computeBoundingSphere();
- draw(root,waterGeo,riverMat,'水芹滩 · 溪流',false);
+ const brook=draw(root,waterGeo,riverMat,'水芹滩 · 溪流',false);
+ mirrorExcluded.push(brook);
+ // Reuse the pool reflection only near the creek. The 17 cm fall over
+ // the whole run is much smaller than the ripple distortion at this scale.
+ function reflection(eye){
+    if(eye.x< -3763||eye.x> -3620||eye.z< -89||eye.z>115||eye.y<2.065||eye.y>18.3)return false;
+    const reach=10+eye.y*.71;
+    for(let i=0;i<run.length;i+=4){
+       const p=run[i];if((p.x-eye.x)**2+(p.z-eye.z)**2<(reach+p.w)**2)return true
+    }
+    return false
+ }
  // Water-worn stones. Deform the ellipsoid just once per family, preserving
  // the polar seams. Sample the actual exposed, upward-facing triangles.
  const chips=Array.from({length:5},(_,j)=>{
@@ -327,14 +357,22 @@ const PocketVale10=(()=>{
     }
     g.computeVertexNormals();return g
  });
- const gravel=new T.SphereGeometry(1,7,4),riverRocks=model(lod(group('苔砾 · 溪沿',root),-3686,3,11,171),false);
+ const gravel=new T.SphereGeometry(1,9,6),riverRocks=model(lod(group('苔砾 · 溪沿',root),-3686,3,11,171),false);
+ // Instanced gravel shares a vertex-colour material with the river rocks.
+ // A white attribute keeps the instance tint intact on both WebGL paths.
+ const gravelTone=new T.BufferAttribute(new Float32Array(gravel.attributes.position.count*3),3);
+ for(let i=0;i<gravelTone.count;i++){
+    const p=gravel.attributes.position,k=.721+.283*noise(3*p.getX(i),3*p.getZ(i))+.128*p.getY(i);
+    gravelTone.setXYZ(i,k,k,k)
+ }
+ gravel.setAttribute('color',gravelTone);
  function pebble(x,y,z,r,h,k,heavy=false){
-    const tone=[0x806e59,0x817556,0x928473,0x615e53,0x57604f][k%5];
+    const tone=[0x948671,0x898062,0xb29c81,0x746e62,0x787864][k%5];
     const base=supportAt(x,z,y+.103,.033);
     const rise=heavy?h*.813:r*(.258+.227*hash(k,115)),axis=r*(.691+.256*hash(k,198));
     const a=hash(k,726)*tau;
     if(!heavy){
-       flora.add(gravel,plain,Canopy10.frame(x,base-.017,z,r,rise,axis,a),tone,0,52,false);
+       flora.add(gravel,rock,Canopy10.frame(x,base-.017,z,r,rise,axis,a),tone,0,52,false);
        return
     }
     const t=Canopy10.frame(x,base-.053,z,r,rise,axis,a);
@@ -775,7 +813,7 @@ const PocketVale10=(()=>{
        metalwork.disc(x,y+H-.12,z,.126,.311,0xffce7f,paper,12);
        for(let h of [.057,-.294])metalwork.disc(x,y+H+h,z,.163,.041,copper,bronze,11);
        tag(x,z,.168,.168,y-.097,y+H+.109,'post');
-       fieldAt(x,z,5.867,3,1.212);wash(x,y,z,2.813,.969);
+       fieldAt(x,z,3.164,3,1.097);wash(x,y,z,2.813,.969);
        lights.push(pos(x,z,y+H))
     }
  }
@@ -1087,7 +1125,7 @@ const PocketVale10=(()=>{
     for(let q of sections)if(inside(q.pt.x,q.pt.z,55))path(q.line,q.w,q.c);
     if(inside(nest.x,nest.z,12))rect(nest.x+2.7,nest.z-1.24,12.55,10.73,'#ab6d3f',-12)
  }
- return {root,reserved,map,connect,run,input,sink,routes,book,steps,woods,flowers,stones,marks,
+ return {root,reserved,map,connect,reflection,run,input,sink,routes,book,steps,woods,flowers,stones,marks,
    views,landings,actionList,itinerary,bio,head,nest,lights,at,focus,pickups,live,update}
 })();
 partial9.pocketVale=PocketVale10;

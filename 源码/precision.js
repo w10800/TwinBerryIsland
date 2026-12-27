@@ -4,18 +4,35 @@
 const packScene9=(()=>{
  const done=new WeakSet();
  const half=ren.capabilities.isWebGL2&&T.DataUtils?.toHalfFloat;
- function compact(g){
+ // Use normalised bytes for matte static meshes. Polished or transparent
+ // pieces retain finer normals. Keep HDR colours and the shadow end of
+ // the sRGB curve in half precision, where a linear 8-bit step is visible.
+ function matteColor(a){
+    for(let i=0;i<a.length;i++){
+       const c=a[i];
+       if(c>1||c<0||c<.096&&abs(c*255-Math.round(c*255))>(c<.012?.061:c<.033?.19:.32))return false
+    }
+    return true
+ }
+ function compact(g,mat){
    const count=g?.attributes?.position?.count;
    if(!count||count<140||done.has(g))return;
    done.add(g);
-   for(let key of ['normal','color','finishUV']){
+   for(let key of ['normal','color','finishUV','zone100']){
      const attr=g.getAttribute(key);
      if(!attr||attr.normalized||attr.isInterleavedBufferAttribute||attr.usage!==T.StaticDrawUsage||
         !(attr.array instanceof Float32Array)||attr.itemSize!==3)continue;
      const source=attr.array;
      if(key==='normal'){
-       const target=new Int16Array(source.length);
-       for(let i=0;i<target.length;i++)target[i]=Math.round(clamp(source[i],-1,1)*32767);
+       const matte=mat&&!mat.transparent&&(mat.isMeshLambertMaterial||mat.isMeshBasicMaterial||
+         mat.isMeshPhongMaterial&&mat.shininess<=34);
+       const target=matte?new Int8Array(source.length):new Int16Array(source.length);
+       const unit=matte?127:32767;
+       for(let i=0;i<target.length;i++)target[i]=Math.round(clamp(source[i],-1,1)*unit);
+       g.setAttribute(key,new T.BufferAttribute(target,3,true))
+     }else if(key==='color'&&matteColor(source)){
+       const target=new Uint8Array(source.length);
+       for(let i=0;i<target.length;i++)target[i]=Math.round(source[i]*255);
        g.setAttribute(key,new T.BufferAttribute(target,3,true))
      }else if(half){
        const target=new Uint16Array(source.length);
@@ -26,7 +43,7 @@ const packScene9=(()=>{
  }
  function finish(){
    scene.traverse(o=>{
-     if(!o.isSkinnedMesh&&!o.userData?.keepFloats)compact(o.geometry)
+     if(!o.isSkinnedMesh&&!o.userData?.keepFloats)compact(o.geometry,o.material)
    });
    // Runtime buildings use the same packing only after the initial authoring
    // passes have finished editing their geometry.
@@ -89,5 +106,22 @@ const packScene9=(()=>{
  }
 
 
- return {compact,finish,horizon,selected}
+ // Traversing every building once per shadow, sea, pool and full-colour
+ // pass is costly on the expanded map. Update the visible branches once,
+ // with parents before children, before any pass hides reflective surfaces.
+ // Rigs, camera overrides and other specialised nodes keep Three's traversal.
+ const ordinary=T.Object3D.prototype.updateMatrixWorld,signCentre=new V();
+ function visibleWorld(o){
+   const reach=o.userData.signRange10;
+   if(reach&&o.parent){
+      signCentre.copy(o.position).applyMatrix4(o.parent.matrixWorld);
+      o.visible=signCentre.distanceToSquared(cam.position)<reach
+   }
+   if(!o.visible)return;
+   if(o.updateMatrixWorld!==ordinary||o.isBone){o.updateMatrixWorld(true);return}
+   o.updateWorldMatrix(false,false);
+   const list=o.children;
+   for(let i=0;i<list.length;i++)visibleWorld(list[i])
+ }
+ return {compact,finish,horizon,selected,visibleWorld}
 })();

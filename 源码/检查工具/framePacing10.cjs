@@ -48,7 +48,7 @@ function describe(records){
    await p.waitForTimeout(1500);
    console.log('Output',out,w,h,tag,T);
    let summary={};
-   const scenes=['home','turn','jet','market','bridge','mall','airport','coast','marina','quay','skybridge','business','podium','inn','courtyard','riverside','terraces','pearlHouse','pearlPier','pearlCruise'];
+   const scenes=['home','turn','jet','market','bridge','mall','airport','coast','marina','quay','skybridge','business','podium','inn','courtyard','riverside','terraces','pearlHouse','pearlPier','pearlCruise','vale','wild','forest','sail','incline','reef'];
    const chosen=process.argv.length>2?process.argv.slice(2):scenes.slice();
    scenes.push('flyover');
    for(let s of chosen){
@@ -58,7 +58,11 @@ function describe(records){
       if(s==='flyover'){
          const a=records[0],z=records.at(-1);
          v.start=[a.x,a.y,a.z];v.end=[z.x,z.y,z.z];v.metres=Math.max(...records.map(e=>e.x))-a.x;
-         if(T>=42&&v.metres<5400)throw Error('Flyover did not cross the island districts')
+         v.height=[Math.min(...records.map(e=>e.y)),Math.max(...records.map(e=>e.y))];
+         if(T>=42&&(v.metres<5400||v.height[1]<250||T>=87&&z.x>1840)){
+            fs.writeFileSync(path.resolve(out,'flyover-failed.json'),JSON.stringify(records));
+            throw Error('Incomplete flyover '+JSON.stringify(v))
+         }
       }
       summary[s]=v;console.log(s,JSON.stringify(v));
       fs.writeFileSync(path.resolve(out,s+'.json'),JSON.stringify(records));

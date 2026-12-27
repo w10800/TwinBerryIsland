@@ -42,6 +42,50 @@ function decodeModels(data){
  delete data.surfaces;delete data.meshes;
  return {geo,paint,...data}
 }
+// A conservative broad phase for immutable planting batches. Cache only
+// the possible source ids, in original order. Selection, the reflected
+// sight cone and any far/near partition still run on the current camera.
+function landscapeRange10(list,limit,ordinal){
+ const N=list.length;
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity;
+ let far=0,margin=0;
+ for(let i=0;i<N;i++){
+    const p=list[i];
+    x0=min(x0,p.x);x1=max(x1,p.x);y0=min(y0,p.y);y1=max(y1,p.y);
+    z0=min(z0,p.z);z1=max(z1,p.z);
+    far=max(far,p.end);margin=max(margin,p.radius||18.2)
+ }
+ const reach=min(limit,far),cx=(x0+x1)*.5,cz=(z0+z1)*.5;
+ // For a cell of horizontal radius r, the forward dot and radial term
+ // of horizon.outside may each change by r. Keep both margins.
+ const cone=margin+hypot(x1-x0,z1-z0)+.00001;
+ const radius=27+(ordinal*17+N*13)%38,r2=radius*radius;
+ const ids=N<96?null:N<=65536?new Uint16Array(N):new Uint32Array(N);
+ let x=0,y=0,z=0,count=0,last=-1;
+ function candidate(eye,f,sight,casts){
+    const u=eye.x,v=eye.y,w=eye.z;
+    const valid=ids&&f===last&&(x-u)**2+(y-v)**2+(z-w)**2<=r2;
+    if(valid&&count===0)return 0;
+    const dx=max(0,x0-u,u-x1),dy=max(0,y0-v,v-y1),dz=max(0,z0-w,w-z1);
+    const maxD=reach*f+.00001;
+    if(dx*dx+dy*dy+dz*dz>maxD*maxD||sight.outside(cx-u,cz-w,cone,casts))return 0;
+    if(!ids)return N;
+    if(valid)return count;
+    x=u;y=v;z=w;last=f;count=0;
+    // A point outside the expanded interval cannot enter its exact
+    // distance band while the eye stays within the cached sphere.
+    for(let i=0;i<N;i++){
+       const p=list[i],d=(x-p.x)**2+(y-p.y)**2+(z-p.z)**2;
+       const high=min(limit,p.end)*f+radius+.00001,low=p.start*f-radius-.00001;
+       if(d>high*high||low>0&&d<low*low)continue;
+       ids[count++]=i
+    }
+    return count
+ }
+ return {candidate,ids}
+}
+
+
 // Compact visible instances into batches shared by all three cameras. Distance falls
 // back to a less dense version of the same mesh, retaining the UVs and silhouette.
 function landscapeGroup(label,horizon=825){
@@ -64,7 +108,7 @@ function landscapeGroup(label,horizon=825){
    o.castShadow=casts;o.receiveShadow=true;o.frustumCulled=true;
    o.instanceMatrix.setUsage(T.DynamicDrawUsage);
    o.setColorAt(0,entries[0].tint);o.instanceColor.setUsage(T.DynamicDrawUsage);
-   o.count=0;o.visible=false;scene.add(o);patches.push([o,entries,packScene9.selected(o)]);
+   o.count=0;o.visible=false;scene.add(o);patches.push({o,entries,visible:packScene9.selected(o),range:landscapeRange10(entries,horizon,patches.length)});
   }
   let prev=new V(1e6,1e6,0),prevQ=-1;const sight=packScene9.horizon();
   detailCallbacks.push((camera,q,always)=>{
@@ -73,10 +117,13 @@ function landscapeGroup(label,horizon=825){
    prev.copy(eye);prevQ=q;
 
    let f=q===2?1:q===1?.78:.53;
-   for(let [o,list,visible] of patches){
+   for(let j=0;j<patches.length;j++){
+    const {o,entries,visible,range}=patches[j];
+    const k=range.candidate(eye,f,sight,o.castShadow),ids=range.ids;
+    if(!k&&!o.visible&&!o.count)continue;
     let n=0;
-    for(let i=0;i<list.length;i++){
-     const entry=list[i];
+    for(let h=0;h<k;h++){
+     const i=ids?ids[h]:h,entry=entries[i];
      let d2=((eye.x-entry.x)**2+(eye.z-entry.z)**2+(eye.y-entry.y)**2)/(f*f);
      if(d2<entry.start*entry.start||d2>horizon*horizon||d2>=entry.end*entry.end)continue;
      if(sight.outside(entry.x-eye.x,entry.z-eye.z,entry.radius,o.castShadow))continue;

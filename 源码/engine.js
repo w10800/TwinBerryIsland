@@ -2,6 +2,7 @@
 // rectangle, then checks the body's vertical interval. The grid is independent
 // of rendering detail, camera position, shadow passes and instance culling.
 const walls=new Map(),floors=new Map(),surfaces=[],ticks=[],acts=[],spots=[],people=[];
+const spotIndex10=new Map();
 const P={x:3,y:1.62,z:-24.6,yaw:Math.PI-.12,pitch:-.075};
 const village=['suite','falls','spring','park','paddle','tea'];
 const state={room:null,seat:0,peer:null,latest:0,ping:0,joined:false,look:false,pitchLock:false,ride:null,started:false,dark:false,chat:'',chatUntil:0,chatId:'',wave:0,time:0,netTime:0,speed:0,progress:false,boat:false,swim:false,stopping:false,clicked:false,nowSpot:'',nav:'',noticeUntil:0,seen:new Set(),modal:'',hud:true,keyboard:false,firstMove:0,toastQueue:[],night:0,reset:0,nearest:null,noLock:false,menuBefore:'',localPrevScreen:false,
@@ -261,7 +262,7 @@ function chime(){tone(659,.5,.14);tone(988,.67,.12,.105)}
 function stamp(id,other=false){
  if(state.nav===id)state.nav='';if(state.seen.has(id))return;
  state.seen.add(id);if(state.nav===id)state.nav='';
- const p=spots.find(a=>a.id===id);
+ const p=spotIndex10.get(id);
  if(village.includes(id)){
   let n=village.filter(i=>state.seen.has(i)).length;if(!other||state.joined){chime();toast(n===village.length?'六枚岛印集齐了！去岬尖一起看晚霞吧。':(other?'同伴':'你')+'收集了「'+(p?.name||id)+'」　'+n+' / 6')}
  }
@@ -270,7 +271,7 @@ function stamp(id,other=false){
 }
 const game={P,seen:state.seen,floor:floorArea,block,surface:f=>surfaces.push(f),inside:()=>false,
  get dark(){return state.dark},get boating(){return state.boat},
- tick:f=>ticks.push(f),poi:(id,name,x,z,desc,r=5)=>{let p={id,name,x,z,desc,r};spots.push(p);return p},
+ tick:f=>ticks.push(f),poi:(id,name,x,z,desc,r=5)=>{const p={id,name,x,z,desc,r};spots.push(p);if(!spotIndex10.has(id))spotIndex10.set(id,p);return p},
  action:(x,y,z,range,label,fn)=>{let a={x,y,z,range,label,fn};acts.push(a);return a},
  ride:(seconds,step,done,label)=>{if(state.ride)return;stopMotion();state.ride={seconds,step,done,label,t:0}},
  notice:toast,chime,stamp};

@@ -1547,7 +1547,7 @@ const Massif=(()=>{
      let bucket=recipes.get(key);
      if(!bucket)recipes.set(key,bucket={g,m,cast,entries:[]});
      const e=tr.elements;
-     bucket.entries.push({tr,tint,x:e[12],y:e[13],z:e[14],a:near*near,b:far*far})
+     bucket.entries.push({tr,tint,x:e[12],y:e[13],z:e[14],start:near,end:far})
    }
    function rootShade(x,z,r,strength){
      for(let j=max(0,Math.floor((z-r-z0)*.5));j<=min(rows-1,Math.ceil((z+r-z0)*.5));j++)
@@ -1801,7 +1801,7 @@ const Massif=(()=>{
       const o=new T.InstancedMesh(g,m,entries.length);
       o.name='望海峰 · '+m.name;o.receiveShadow=true;o.castShadow=cast;
       o.setColorAt(0,hue);o.instanceColor.setUsage(T.DynamicDrawUsage);o.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      o.count=0;o.visible=false;grove.add(o);patches.push({o,entries,visible:packScene9.selected(o)})
+      o.count=0;o.visible=false;grove.add(o);patches.push({o,entries,visible:packScene9.selected(o),range:landscapeRange10(entries,Infinity,patches.length)})
    }
    let previous=new V(1e6,1e6,0),prevQ=-1;const sight=packScene9.horizon();
    detailCallbacks.push((camera,q,always)=>{
@@ -1809,12 +1809,16 @@ const Massif=(()=>{
      if(!sight.moved(camera,always)&&prevQ===q&&previous.distanceToSquared(eye)<11.93)return;
      previous.copy(eye);prevQ=q;
      let f=q===2?1:q===1?.837:.643,scale=1/(f*f);
-     for(let {o,entries,visible} of patches){
+     for(let j=0;j<patches.length;j++){
+       const {o,entries,visible,range}=patches[j];
        let n=0;const overhead=o.geometry===Canopy10.proxy&&eye.y>693&&eye.y<1900;
-       for(let i=0;i<entries.length;i++){
-         const e=entries[i];
+       const k=overhead?entries.length:range.candidate(eye,f,sight,o.castShadow);
+       if(!k&&!o.visible&&!o.count)continue;
+       const ids=overhead?null:range.ids;
+       for(let h=0;h<k;h++){
+         const i=ids?ids[h]:h,e=entries[i];
          let dd=((eye.x-e.x)**2+(eye.y-e.y)**2+(eye.z-e.z)**2)*scale;
-         if(!overhead&&(dd<e.a||dd>=e.b))continue;
+         if(!overhead&&(dd<e.start*e.start||dd>=e.end*e.end))continue;
          if(sight.outside(e.x-eye.x,e.z-eye.z,18.2,o.castShadow))continue;
          if(visible.set(n,i)){o.setMatrixAt(n,e.tr);o.setColorAt(n,e.tint)}
          n++

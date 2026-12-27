@@ -54,6 +54,19 @@
       level(Flight10.marks.length-1);check(flight.throttle===140&&Flight10.mark===Flight10.marks.length-1,'上限');
       level(6)
    }
+   // The old performance flight used to be empty at 171 m. It now
+   // meets both sails. Check the real obstructions, then climb past them.
+   for(const dt of [1/60,.16]){
+      startAt(5240,-1010,171,PI/2);level(11);
+      simulate(2.28,['KeyW'],dt,true);
+      check(P.x>5403&&P.x<5404.18&&flight.avoiding,'双帆止步',where());
+      simulate(.236,['KeyX'],dt,true);
+      simulate(1.66,['Space','ShiftLeft'],dt,true);
+      simulate(.39,['KeyX'],dt,true);
+      check(P.y>246&&P.y<260,'离墙上升',where());
+      simulate(2.24,['KeyW'],dt,true);
+      check(P.x>5640&&!flight.avoiding,'越过双帆',where())
+   }
    for(let t of Arcade10.lots){
       let z=t.levels[0].door;
       through(t.x,z+3.8,1.829,0,10,p=>p.z<z-2.48,t.name);

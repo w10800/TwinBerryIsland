@@ -91,6 +91,7 @@ const Clients10=(()=>{
      const title=rack.name.split(' · ').slice(1).join(' · ')||rack.name;
      route('店员',[pos],u,{story:'欢迎来'+title+'。走到柜台前可以看看陈列的商品，选中喜欢的那件再确认购买。',...options})
    }
+   if(mode==='field'){FieldGuests10.compose(g,route);return rows}
    if(mode==='shore'){ShoreLife10.compose(g,route);return rows}
    const side=i%2?1:-1;
    if(isStreet){

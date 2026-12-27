@@ -665,8 +665,62 @@ function MeadowSport10(ctx){
    if(!putt&&z<=goal[1]+.123)return result(0,'错过门线 · 原位重打',true);
    return result(0,miss?'球速太快，轻一点':contact?'反弹 · 继续击球':'未到目标 · 继续击球')
  }
- function session(){
-   let q=start(),shot=null,time=0,lastText='',pending=0,held=0,wasKey='';
+ // The nine controls per player fit the room's existing numeric keys.
+ // Each field carries both seats' controls for the corresponding stroke,
+ // never a rounded world position. A late join can replay a gate, rebound
+ // or missed putt with exactly the same local physics.
+ const lanes=['a','b','c','d','f','k','p','q','s'],factor=v===2?1:200,base=1000000;
+ const code=({angle,power})=>(angle+180)*2000+Math.round(power*factor);
+ const controls=n=>{
+    if(!Number.isInteger(n)||n<=0||n>=base)return null;
+    const angle=Math.floor(n/2000)-180,power=n%2000/factor;
+    if(rolling?(angle< -180||angle>=180||angle%2!==0):abs(angle)>(v===2?26:25))return null;
+    if(power<minSetting||power>maxSetting)return null;
+    return {angle,power}
+ };
+ const commandOf=p=>{
+    if(!Number.isInteger(p.angle)||!Number.isFinite(p.power)||p.power<minSetting||p.power>maxSetting)return null;
+    const command=controls(code(p));
+    return command&&command.angle===p.angle&&abs(command.power-p.power)<.0000051?command:null
+ };
+ const phases=['aim','play','result','end'];
+ function settle(a,r){
+    a.phase='result';a.points+=r.value;a.shots++;
+    if(r.value===3)a.hits++;
+    a.last=r.note+(r.value?' +'+r.value:'');
+    if(rolling){a.x=r.x;a.z=r.z}
+ }
+ function next(a,r){
+    if(a.shots>=limitShots||rolling&&a.hits===3){a.phase='end';return}
+    a.round=rolling?a.hits:v===3?0:a.shots%3;
+    if(v===3)a.x=[0,-.77,1.43,-1.33,.92][a.shots];
+    if(v===4&&r.value)[a.x,a.z]=tees[a.round];
+    if(!rolling||r.value){a.angle=0;a.power=initial}
+    a.phase='aim'
+ }
+ const fire=a=>rolling?roll(a):fly(a);
+ const court=Number(lot.code.slice(1));
+ const spare=rolling?object.clone():null,spareShade=rolling?shadow.clone():null;
+ if(spare){
+    spare.material=plain.clone();spare.material.vertexColors=false;
+    spare.material.color.set(0x1989bd);spare.name=title+' · 待击球';
+    group.add(spare,spareShade)
+ }
+ let series=0;
+ function serial(seat){
+    series=max(series+1,Math.floor(Trips.clock()*1000));
+    return series*2+seat+1
+ }
+ function session(invite=null){
+   let me=state.seat===1?1:0,other=1-me;
+   if(invite&&!meadowSportOffer10(invite,lot))return false;
+   let host=invite?other:me,turn=host,dual=!!invite,linked=false;
+   let link=invite?serial(me):0,cycle=invite?.cycle||0,seq=0,lastSeq=-1,lastSeen=0;
+   let records=[[],[]],players=[start(),start()],votes=[false,false];
+   let q=players[turn],shot=null,time=0,lastText='',pending=0,held=0,wasKey='';
+   let sent=false,lastFrame='',offline=false;
+   const count=()=>records[0].length+records[1].length;
+   const idle=()=>!dual||linked&&turn===me&&!sent&&!offline;
    const label=()=>['球门','木桩','圆门','斜板','球洞'][v];
    const mark=()=>targets[min(q.round,targets.length-1)];
    const setFocus=()=>{
@@ -725,41 +779,212 @@ function MeadowSport10(ctx){
      }
      dots.needsUpdate=true;guide.visible=true;setFocus();pitch([q.x,release,q.z],0);grip(.036)
    }
+   function showRest(){
+     if(!spare)return;
+     const idle=players[1-turn];
+     const visible=dual&&linked&&idle.phase!=='end'&&(!object.visible||
+       hypot(idle.x-object.position.x,idle.z-object.position.z)>ball*2.14);
+     spare.visible=spareShade.visible=!!visible;
+     if(visible){
+        spare.position.set(idle.x,release,idle.z);
+        spareShade.position.set(idle.x,.021,idle.z);
+        spareShade.scale.copy(shadow.scale)
+     }
+   }
    function change(key){
-     if(q.phase!=='aim')return;
+     if(!idle()||q.phase!=='aim')return;
      if(key==='KeyA'||key==='KeyD'){
        const a=q.angle+(key==='KeyD'?1:-1)*(v===2||v===3||v===1?1:2);
        q.angle=rolling?wrap(a+180,360)-180:limit(v===2?-26:-25,a,v===2?26:25)
      }else q.power=+limit(minSetting,q.power+unit*(key==='KeyW'?1:-1),maxSetting).toFixed(3);
      drawAim();hud()
    }
-   function restart(){q=start();shot=null;pending=time=held=0;wasKey='';lastText='';drawAim();hud()}
+   function swap(who){
+      turn=who;q=players[who];wasKey='';held=0;time=pending=0;shot=null;sent=false;
+      if(q.phase==='aim')drawAim();
+      else{if(club)club.visible=false;guide.visible=focus.visible=false}
+      lastText='';hud()
+   }
+   function reset(){
+      cycle++;records=[[],[]];players=[start(),start()];votes=[false,false];
+      swap(dual&&cycle%2!==0?1-host:host)
+   }
+   function vote(){
+      if(!dual){reset();return}
+      if(!linked||offline)return;
+      votes[me]=!votes[me];hud();
+      if(host===me&&votes[0]&&votes[1])reset()
+   }
+   function shoot(){
+      records[turn].push(code(q));shot=fire(q);time=0;
+      q.phase='play';guide.visible=false;hud()
+   }
    function launch(){
-     if(q.phase==='end'){restart();return}
-     if(q.phase!=='aim')return;
-     shot=rolling?roll(q):fly(q);time=0;
-     q.phase='play';guide.visible=false;hud()
+      if(q.phase==='end'){
+         if(!dual||!votes[me])vote();
+         return
+      }
+      if(!idle()||q.phase!=='aim')return;
+      // Only the host commits the stroke. A guest keeps publishing one
+      // request until the matching turn number is acknowledged.
+      if(dual&&host!==me){sent=true;hud();return}
+      shoot()
    }
    function land(){
      if(club)club.visible=false;
      if(shot.note==='越出投区'){object.visible=false;shadow.visible=false}
-     q.phase='result';q.points+=shot.value;q.shots++;
-     if(shot.value===3)q.hits++;
-     q.last=shot.note+(shot.value?' +'+shot.value:'');
-     if(rolling){q.x=shot.x;q.z=shot.z}
-     pending=1.268;gleam();hud()
+     settle(q,shot);pending=1.268;gleam();hud()
    }
    function advance(){
-     if(q.shots>=limitShots||rolling&&q.hits===3){
-       q.phase='end';guide.visible=false;focus.visible=false;hud();return
-     }
-     q.round=rolling?q.hits:v===3?0:q.shots%3;
-     if(v===3){q.x=[0,-.77,1.43,-1.33,.92][q.shots]}
-     if(v===4&&shot.value){[q.x,q.z]=tees[q.round];q.angle=0;q.power=initial}
-     if(v===0&&shot.value){q.angle=0;q.power=initial}
-     if(!rolling){q.angle=0;q.power=initial}
-     q.phase='aim';shot=null;time=0;drawAim();hud()
+     next(q,shot);
+     if(dual&&players[1-turn].phase!=='end'){swap(1-turn);return}
+     if(q.phase==='end'){guide.visible=false;focus.visible=false;hud();return}
+     swap(turn)
    }
+   function animate(){
+     if(rolling&&time<.264){grip(.434*sin(PI*time/.264)-.074*time/.264);return false}
+     if(club){
+       const u=(time-.264)/.21;
+       if(u<1)grip(-.073-.621*u);else club.visible=false
+     }
+     const t=max(0,time-(rolling?.264:0)),i=min(shot.trail.length-1,Math.floor(t*120));
+     pitch(shot.trail[i],t);
+     return i===shot.trail.length-1
+   }
+   function packet(){
+      const a=players[0],b=players[1];
+      const data={
+        index:v,route:court,seat:me,host,token:link,mode:dual?(linked?2:1):0,
+        revision:++seq,cycle,driver:turn,leg:count(),action:phases.indexOf(q.phase),
+        time:Trips.clock(),age:time,hold:pending,ready:+votes[me],pick:+sent,
+        angle:q.angle,power:q.power,left:records[0].length,right:records[1].length,
+        x:a.x,z:a.z,u:b.x,v:b.z,score:a.points,points:b.points,hit:a.hits,found:b.hits,
+        // A third join (including pressing Y again) must not replace a
+        // live pair. "closed" denotes the actual end of the match.
+        done:+(dual||q.phase==='end'),closed:+(q.phase==='end')
+      };
+      for(let i=0;i<max(data.left,data.right);i++)data[lanes[i]]=(records[0][i]||0)*base+(records[1][i]||0);
+      return data
+   }
+   function valid(p){
+      return p&&p.id===s.token&&p.index===v&&p.route===court&&p.seat===other&&p.host===host&&
+       [p.revision,p.cycle,p.leg,p.token].every(a=>Number.isSafeInteger(a)&&a>=0)&&
+       p.leg<=2*limitShots&&p.revision>lastSeq&&[0,1,2].includes(p.mode)&&
+       (p.driver===1||p.driver===0)&&phases[p.action]&&
+       Number.isFinite(p.power)&&Number.isFinite(p.angle)&&Number.isInteger(p.angle)&&
+       Number.isFinite(p.age)&&p.age>=0&&p.age<=6&&Number.isFinite(p.hold)&&p.hold<=1.269&&
+       Number.isFinite(p.time)&&commandOf(p)
+   }
+   // Reconstruct both club faces, tee selections and exact rest positions
+   // from the complete, bounded stroke history. Never trust remote scores.
+   function rebuild(p){
+      if(!Number.isInteger(p.left)||!Number.isInteger(p.right)||min(p.left,p.right)<0||
+         max(p.left,p.right)>limitShots||p.left+p.right!==p.leg)return false;
+      const board=[start(),start()],log=[[],[]];
+      let result=null;
+      for(let n=0;n<2;n++){
+         const who=board[n],size=n===0?p.left:p.right;
+         for(let j=0;j<size;j++){
+            const pair=p[lanes[j]];
+            if(!Number.isSafeInteger(pair)||pair<=0||pair>=base*base||who.phase==='end')return false;
+            const raw=n===0?Math.floor(pair/base):pair%base,command=controls(raw);
+            if(!command)return false;
+            Object.assign(who,command);log[n].push(raw);
+            const play=fire(who),active=n===p.driver&&j===size-1;
+            if(active)result=play;
+            if(active&&p.action===1){who.phase='play';continue}
+            settle(who,play);
+            if(!active||p.action!==2)next(who,play)
+         }
+      }
+      const active=board[p.driver];
+      if(active.phase!==phases[p.action]||p.action!==0&&!result)return false;
+      if(p.action===0)Object.assign(active,controls(code(p)));
+      players=board;records=log;turn=p.driver;q=active;shot=p.action===0?null:result;
+      cycle=p.cycle;sent=false;time=p.age;pending=max(0,p.hold);held=0;wasKey='';
+      if(q.phase==='aim')drawAim();
+      else{
+         guide.visible=false;if(club)club.visible=false;
+         setFocus();
+         if(q.phase==='play'){pitch([q.x,release,q.z],0);animate()}
+         else{
+           pitch(shot.trail.at(-1),max(0,time-(rolling?.264:0)));
+           if(shot.note==='越出投区')object.visible=shadow.visible=false;
+           if(q.phase==='end')focus.visible=false;else gleam()
+         }
+      }
+      return true
+   }
+   function receive(p){
+      if(p.token!==link||p.mode!==2||p.cycle<cycle||p.cycle===cycle&&p.leg<count())return false;
+      const signature=[p.cycle,p.leg,p.driver,p.action].join('/');
+      if(signature!==lastFrame){
+         const previous=cycle;
+         if(!rebuild(p))return false;
+         lastFrame=signature;if(previous!==cycle)votes[me]=false
+      }else if(q.phase==='aim'&&turn!==me&&(q.angle!==p.angle||q.power!==p.power)){
+         Object.assign(q,controls(code(p)));drawAim()
+      }
+      if(q.phase==='play'){
+         const stamp=p.age+limit(0,Trips.clock()-p.time,.186);
+         time=max(time,stamp);animate()
+      }
+      votes[other]=!!p.ready;linked=true;return true
+   }
+   function accept(p){
+      if(!dual){
+         if(p.mode!==1||!p.token)return false;
+         link=p.token;dual=linked=true;votes=[false,false];
+         // If a solo round is already under way, let its current throw
+         // land first, then give the newcomer an uninterrupted first turn.
+         if(q.phase==='end'||q.phase==='aim'&&q.shots)swap(other)
+      }
+      if(p.token!==link||p.mode!==1&&p.mode!==2)return false;
+      if(p.mode===2&&p.cycle===cycle){
+         votes[other]=!!p.ready;
+         if(votes[0]&&votes[1])reset();
+         else if(turn===other&&q.phase==='aim'&&p.driver===other&&p.leg===count()&&p.action===0){
+            const command=controls(code(p));
+            if(q.angle!==command.angle||q.power!==command.power){Object.assign(q,command);drawAim()}
+            if(p.pick===1)shoot()
+         }
+      }
+      return true
+   }
+   function separate(){
+      const keep=turn===me;
+      dual=linked=offline=sent=false;link=0;lastFrame='';votes=[false,false];
+      players[other]=start();records[other]=[];
+      host=me;cycle=0;seq=0;lastSeq=-1;s.token=serial(me);
+      if(!keep)swap(me);
+      if(q.phase==='end'){
+         object.visible=shadow.visible=false;object.position.set(q.x,release,q.z);
+         if(club)club.visible=false
+      }
+      if(spare)spare.visible=spareShade.visible=false;
+      lastText='';hud();toast('同伴已离场，保留你的进度，继续单人挑战。',2.8)
+   }
+   function exchange(){
+      // A reconnect may assign the sole returning device the other seat.
+      // Retain its record, close the old link and issue a fresh invitation.
+      if(state.joined&&state.seat!==me){
+         if(dual)separate();
+         players.reverse();records.reverse();votes.reverse();
+         me=state.seat;other=1-me;host=turn=me;
+         lastSeq=-1;seq=0;cycle=0;s.token=serial(me);lastText='';hud()
+      }
+      const p=Trips.together(s);
+      if(valid(p)&&(host===me?accept(p):receive(p))){
+         lastSeq=p.revision;lastSeen=s.t;offline=false
+      }
+      if(!dual)return;
+      const absent=s.t-lastSeen;
+      offline=absent>.986;
+      // Allow a dropped response or a reconnect without forfeiting a turn.
+      if(absent>4.86||linked&&state.joined&&state.peer&&!p&&absent>.493)separate();
+      else hud()
+   }
+
    function hud(){
      const done=q.phase==='end',aiming=q.phase==='aim';
      let row=q.shots+'/'+limitShots+(rolling?' 杆':' 投')+' · '+q.points+' 分';
@@ -774,33 +999,69 @@ function MeadowSport10(ctx){
          v===3?' · 进洞 3 分，留板 1 分':' · 距金圈 '+metres+' m';
        hint=(v===3?'投位 '+(q.shots+1)+'/5':label()+' '+(q.round+1)+'/3')+note+'　'+(q.last||['向前依次过门','套住亮圈木桩','逆风修正','落板后还会滑动','慢速入洞'][v])
      }else hint=q.phase==='result'?q.last:['滚动中','绳环下落','飞盘滑翔','沙包落板','果岭滚动'][v];
+     showRest();
+     if(dual){
+       const mine=players[me],theirs=players[other],unit=rolling?'杆':'投';
+       const scores='我 '+mine.points+' 分 '+mine.shots+unit+'　同伴 '+theirs.points+' 分 '+theirs.shots+unit;
+       let msg=turn===me?'轮到我':'同伴回合';
+       const joined=linked&&!offline;
+       if(!joined){
+          msg=linked?'重连中':'加入中';hint='保留双方球位，等待同伴确认。'
+       }else if(done){
+          const result=mine.points-theirs.points||mine.hits-theirs.hits||(rolling?theirs.shots-mine.shots:0);
+          msg=result===0?'平局':result>0?'我获胜':'同伴获胜';
+          hint='命中 '+mine.hits+' 比 '+theirs.hits+' · '+(rolling?'同分时比较杆数':'同分时比较命中数')+' · 空格再赛'
+       }else if(aiming){
+          const a=q.angle===0?'正前':(q.angle<0?'左':'右')+abs(q.angle)+'°';
+          const info=v===2?'仰角 '+q.power+'°':(rolling?'滚距 ':'射程 ')+(+q.power.toFixed(2))+'m';
+          const t=v===2?(wind[q.shots]>0?'右':'左')+'侧风 · ':'';
+          const r=v===3?'投位 '+(q.shots+1)+'/5':label()+' '+(q.round+1)+'/3';
+          hint=sent?'已出手，正在同步。':r+' · '+t+a+' · '+info+' · '+(turn===me?'空格'+verb:'观看中');
+          if(rolling&&spare.visible)hint+=' · 蓝球待击'
+       }
+       if(joined&&(votes[me]||votes[other]))hint=votes[me]?'已请求重玩 · 等待同伴 · R 取消':'同伴想重玩 · 按 R 同意';
+       row=msg+'　'+scores
+     }
+     const progress=dual?(players[0].shots+players[1].shots)/(2*limitShots):q.shots/limitShots;
      if(row+hint!==lastText){
-       Trips.status(row,hint,done?1:q.shots/limitShots);lastText=row+hint
+       Trips.status(row,hint,done?1:progress);lastText=row+hint;
+       for(const button of buttons)if(button.element){
+          const key=button[0];
+          const on=key==='KeyE'||(key==='KeyR'||key==='Space'&&done?(!dual||linked&&!offline):idle()&&aiming);
+          button.element.disabled=dual&&!on
+       }
      }
    }
    const buttons=[['KeyA','向左'],['KeyD','向右'],['KeyS',v===2?'压低':'减力'],['KeyW',v===2?'抬高':'加力']].map(([key,text])=>[key,text,()=>change(key)]);
-   buttons.push(['Space',()=>q.phase==='end'?'再来':verb,launch,'main'],['KeyR','重玩',restart],['KeyE','离开',()=>Trips.leave(true)]);
-   const s={kind:'meadowSport10',title,buttons,enter:restart,
-     get match(){return q},
+   const labelShoot=()=>q.phase==='end'?dual?(votes[me]?'已邀再赛':'再赛'):'再来':sent?'同步中':dual&&!idle()?'观看中':verb;
+   const labelVote=()=>!dual?'重玩':votes[me]?'撤回':votes[other]?'同意重玩':'邀重玩';
+   buttons.push(['Space',labelShoot,launch,'main'],['KeyR',labelVote,vote],['KeyE','离开',()=>Trips.leave(true)]);
+   const s={kind:'meadowSport10',title,buttons,token:invite?.id||serial(me),
+     get match(){return q},get turn(){return turn},get seat(){return me},
+     get players(){return players},get cycle(){return cycle},get paired(){return dual&&linked},
+     get waiting(){return sent||dual&&(!linked||offline)},
+     net:packet,enter(){if(!invite)drawAim();hud()},
      tick(dt){
+       exchange();
+       if(dual&&(!linked||offline))return;
        if(q.phase==='aim'){
+         if(!idle())return;
          const key=keys.has('KeyA')?'KeyA':keys.has('KeyD')?'KeyD':keys.has('KeyW')?'KeyW':keys.has('KeyS')?'KeyS':'';
          if(key!==wasKey){held=.316;wasKey=key}
          if(key){held-=dt;if(held<0){change(key);held=.072}}
          return
        }
-       if(q.phase==='result'){pending-=dt;gleam();if(pending<=0)advance();return}
+       if(q.phase==='result'){
+          pending=max(0,pending-dt);gleam();
+          if(!pending&&me===host)advance();
+          return
+       }
        if(q.phase!=='play')return;
        time+=dt;
-       if(rolling&&time<.264){grip(.434*sin(PI*time/.264)-.074*time/.264);return}
-       if(club){
-         const u=(time-.264)/.21;
-         if(u<1)grip(-.073-.621*u);else club.visible=false
-       }
-       const t=max(0,time-(rolling?.264:0)),i=min(shot.trail.length-1,Math.floor(t*120));
-       pitch(shot.trail[i],t);
-       if(i===shot.trail.length-1)land()
+       if(animate()&&me===host)land();
+       if(dual)showRest()
      },
+
      lens(){
        const [u,w]=mark(),a=aim(q),p=object.position;
        const portrait=innerWidth<innerHeight;
@@ -813,9 +1074,14 @@ function MeadowSport10(ctx){
        const target=ctx.at(rolling?x+sin(angle)*1.158:lerp(x,u,.528),v===2?1.427:rolling?.181:.748,rolling?z-cos(angle)*1.158:lerp(z,w,.528));
        Trips.gaze(eye,target,rolling?63:60)
      },
-     free(){if(vane)vane.rotation.y=0;for(let o of [object,shadow,focus,guide,club])if(o)o.visible=false}
+     free(){if(vane)vane.rotation.y=0;for(let o of [object,shadow,focus,guide,club,spare,spareShade])if(o)o.visible=false}
    };
-   Trips.begin(s)
+   if(invite){
+     if(!commandOf(invite)||!rebuild(invite)){
+        toast('未能还原球局，请让同伴重新邀请。');return false
+     }
+   }
+   Trips.begin(s);return true
  }
  const spot={x:0,y:0,z:z0+.463,r:1.927,label:title+' · 开始挑战'};
  routes.push(spot);ctx.action(spot.x,spot.y,spot.z,spot.r,spot.label,session);
@@ -824,3 +1090,22 @@ function MeadowSport10(ctx){
    {id:'detail',eye:[targets[0][0]+2.201,v===2?2.434:1.514,targets[0][1]+2.718],target:[targets[0][0],v===2?1.84:v===4?.321:.578,targets[0][1]],fov:48});
  return {title,desc,surface:v===1?'wood':'grass',actions:routes,views}
 }
+
+// Only the five surveyed sport pads accept this activity. The native
+// shortcut checks both the warp and the final standing position.
+function meadowSportOffer10(p,lot){
+  return p?.kind==='meadowSport10'&&!p.done&&p.mode===0&&p.token===0&&
+    Number.isSafeInteger(p.id)&&p.id>0&&p.host===p.seat&&p.seat===1-state.seat&&
+    p.driver===p.host&&p.index===lot.index&&p.route===Number(lot.code.slice(1))&&
+    [p.cycle,p.revision,p.left,p.right,p.leg].every(n=>Number.isSafeInteger(n)&&n>=0)&&
+    p.leg===p.left+p.right&&p.leg<=9&&[0,1,2].includes(p.action)&&
+    Number.isFinite(p.age)&&p.age>=0&&p.age<=6&&Number.isFinite(p.hold)&&
+    Number.isInteger(p.angle)&&Number.isFinite(p.power)
+}
+Trips.receivers.meadowSport10=p=>{
+  const field=MeadowParks10.byId.get('meadowG'+String(p?.route).padStart(2,'0'));
+  if(!field||field.lot.group!=='Sport'||!meadowSportOffer10(p,field.lot)){
+     toast('这场比赛已结束，请等同伴重新开局。',2.53);return false
+  }
+  return Trips.play(field.id,p)&&Trips.active?.token===p.id
+};

@@ -9,9 +9,9 @@ const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
  atlas:['landmarks10'],
- meadow:['checkMeadowLines10','checkMeadowAccess10','checkMeadowSport10','checkMeadowBotany10','checkMeadowRide10','checkMeadowWorkshop10','checkMeadowPicnic10'],
+ meadow:['checkFieldGuests10','checkMeadowShortcuts10','checkMeadowLines10','checkMeadowAccess10','checkMeadowSport10','checkMeadowBotany10','checkMeadowRide10','checkMeadowWorkshop10','checkMeadowPicnic10'],
  wild:['checkAnchorPlants10','valeCheck10','checkSward10'],
- mirrors:['reflection10'],
+ mirrors:['reflection10','checkVisibleWorld10'],
  connections:['itineraries10','network10'],
  riverbank:['checkPearlBanks10','checkPearlParks10','checkPearlCruise10','checkPearlNetwork10'],
  riverfront:['checkPearlA10','checkPearlB10','checkPearlD10','checkPearlP10'],
@@ -85,6 +85,12 @@ function verify(key,out){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
+  if(key==='checkFieldGuests10')assert(out.parks===25&&out.gardens===8&&out.lanes>=85&&out.duo>2500&&out.talking===4);
+  if(key==='checkVisibleWorld10')assert(out.frames===14&&out.aliases>=660&&out.matrices>1000&&out.covers>100);
+  if(key==='checkSward10')assert(out.views===24&&out.checked>5000&&out.longRange>=4);
+  if(key==='checkMeadowShortcuts10')assert(out.places===25&&out.starts===50&&out.cameras===150);
+  if(key==='checkMeadowLines10')assert(data.entries===25&&data.walkEdges===158&&data.paintSamples>12000);
+  if(key==='checkAnchorPlants10')assert(out.groups===542&&out.roots>=6200&&out.views===4878);
   if(key==='checkMeadowAccess10')assert(out.parks===25&&out.warps===50&&out.walks===150&&out.scooters===150);
   if(key==='checkMeadowSport10')assert(out.throws>=54&&out.cases>=6700);
   if(key==='checkMeadowBotany10')assert(out.wins===5&&out.checks>=275);

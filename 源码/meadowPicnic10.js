@@ -20,6 +20,8 @@ function MeadowPicnic10(ctx){
  const view=(id,eye,target,fov)=>views.push({id:lot.code+id,eye,target,fov});
  const aim=(eye,target,fov)=>Trips.gaze(at(...eye),at(...target),fov);
  const exit=()=>Trips.leave(true);
+ const integer=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+ const bounded=(n,r)=>Number.isFinite(n)&&abs(n)<=r;
  const controls=reset=>[['KeyQ','重来',reset],['KeyE','离开',exit]];
  const field=(w,h,d,fov)=>max(fov,360/PI*Math.atan(max(h,w*innerHeight/innerWidth)/(2*d))-(innerWidth<innerHeight?11:0));
  function action(x,z,label,fn,r=1.68){
@@ -146,10 +148,13 @@ function MeadowPicnic10(ctx){
      for(let j=-2;j<=2;j++)f.panel(1.263*s,.547,z+j*.301,.914,.012,.279,j%2?cream:cloth,wool);
      m.panel(2.453*s,.142,z,.977,.241,1.024,s>0?jade:apricot,wool,.091);
      box(2.453*s,z,1.027,1.044,.01,.276,'cushion');
-     f.disc(s*1.249,.586,z,.386,.073,ivory,plain,18);
-     ring(f,s*1.249,.627,z,.339,.029,brass,metal,20);
-     f.disc(s*1.356,.66,z-.657,.119,.212,s>0?sea:berry,plain,12);
-     f.disc(s*1.356,.77,z-.657,.091,.012,0x6c3622,plain,11);
+     f.disc(s*1.249,.584,z,.386,.072,ivory,plain,42);
+     f.disc(s*1.249,.619,z,.383,.016,0xf6ead3,plain,42);
+     ring(f,s*1.249,.628,z,.361,.005,0x356b75,plain,44);
+     ring(f,s*1.249,.628,z,.339,.009,brass,metal,44);
+     f.disc(s*1.356,.66,z-.657,.119,.212,s>0?sea:berry,plain,30);
+     f.disc(s*1.356,.77,z-.657,.095,.014,0x5e3423,plain,32);
+     ring(f,s*1.356,.776,z-.657,.105,.012,0xd8bb6e,metal,30);
      f.panel(s*1.609,.591,z+.446,.042,.036,.518,brass,metal);
      f.hoop(s*1.489,.659,z-.653,.071,.015,s>0?sea:berry,plain,'z',12);
      for(let k=-1;k<=1;k++)f.panel(s*1.609+k*.028,.593,z+.147,.012,.02,.133,brass,metal);
@@ -176,24 +181,118 @@ function MeadowPicnic10(ctx){
      f.disc(x,.238,-.041,.132,.088,cream,plain,12);
      box(x,-.041,.263,.264,.01,.55,'flask')
    }
+   // All four servings turn with the physical tray. Rounded stoneware,
+   // edible layers and garnishes stay separate even in close portrait view.
+   function leaf(q,x,h,v,size,a,k){
+      const u=sin(a),w=cos(a),point=(t,j,z)=>[x+(u*t+w*j)*size,h+z*size,v+(w*t-u*j)*size];
+      const stem=point(0,0,0),tip=point(1,0,.23);
+      for(let side of sides){
+         const i=point(.429,side*.33,.043),j=point(.808,side*.211,.213);
+         q.face(stem,i,j,tip,side<0?0x407138:k,plain)
+      }
+      pole(q,stem,tip,.00105,0x9eba52,plain,4)
+   }
+   function berryTop(q,x,h,v,s,j){
+      q.bulb(x,h,v,s,s*.892,s,[0x343563,0x414774,0x414066,0x2d3560][j%4]);
+      const a=j*.44;
+      q.disc(x,h+s*.866,v,s*.35,.0025,0x282539,plain,8);
+      for(let k=0;k<5;k++){
+         const r=a+tau*k/5;
+         const stripe=(t,d,y)=>[x+s*d*sin(t),h+y*s,v+s*d*cos(t)];
+         const p=stripe(r-.44,.251,.876);
+         q.face(p,stripe(r,.427,.952),stripe(r+.44,.251,.876),p,0x665173)
+      }
+      q.bulb(x-s*.391,h+s*.606,v+s*.574,.132*s,.092*s,.141*s,0x929bbc)
+   }
+   function strawberry(q,x,h,v,r,n){
+      const top=h+2.26*r,point=(a,t,s)=>[x+r*s*cos(a)+.218*r*(t-.5),h+t*2.26*r,v+r*s*sin(a)];
+      const profile=[.062,.43,.764,.961,.942,.776,.445,.04];
+      for(let j=0;j<profile.length-1;j++)for(let m=0;m<12;m++){
+         const a=(m+n*.3)*PI/6,b=a+PI/6;
+         q.face(point(a,j/7,profile[j]),point(a,(j+1)/7,profile[j+1]),
+             point(b,(j+1)/7,profile[j+1]),point(b,j/7,profile[j]),j===0?0xf67956:j<3?0xe94940:0xca192a);
+         if(j>=1&&j<=5&&(j+m)%2===0){
+            const seed=(u,y)=>point(a+.262+u,(j+y)/7,L(profile[j],profile[j+1],y)*.974);
+            q.face(seed(-.059,.44),seed(0,.729),seed(.059,.44),seed(0,.303),0xffc56b)
+         }
+      }
+      for(let k=0;k<6;k++)leaf(q,x+.119*r,top-.368*r,v,r*.872,k*PI/3+.1,0x588644);
+      pole(q,[x+.092*r,top-.26*r,v],[x+.41*r,top+.29*r,v],.0046,pine)
+   }
    function portion(q,j,x,h,v){
      if(!j){
-       for(let i=0;i<3;i++)q.panel(x,h+.036+i*.054,v,.292,.04,.211,i===1?pine:0xe9bb82,plain,0,[0,.245,0])
+       // Cut across the layers, so both the crust and the crumb are visible.
+       const tri=[[-.153,.102],[.143,.119],[.106,-.149]];
+       const layer=(base,t,r,c,cut)=>{
+          const vertex=(i,y)=>[x+tri[i][0]*r,h+y,v+tri[i][1]*r];
+          for(let k=0;k<3;k++)q.face(vertex(k,base),vertex((k+1)%3,base),vertex((k+1)%3,base+t),vertex(k,base+t),k===1?c:cut);
+          q.face(vertex(0,base+t),vertex(1,base+t),vertex(2,base+t),vertex(0,base+t),c)
+       };
+       layer(.003,.031,1,0xe7b178,0xf7cf94);
+       for(let k=0;k<12;k++)leaf(q,x+.041,h+.034,v+.032,.169+.039*hash(k,337),k*2.4,0x78a547);
+       layer(.048,.013,.961,0xde5543,0xd13525);layer(.061,.015,1.065,0xffd66a,0xf9ad23);
+       layer(.076,.027,.992,0xde9d55,0xefbc88);
+       layer(.103,.004,.93,0xf3c37e,0xfcebaf);
+       for(let k=1;k<17;k++){
+          const u=hash(6,k),w=(1-u)*hash(k,34);
+          q.disc(x+u*.207+w*.226-.117,h+.108,v+.088-u*.176,.0038,.002,0xcb8946,plain,5)
+       }
+       pole(q,[x+.036,h+.1,v+.026],[x+.035,h+.181,v+.026],.0031,bark);
+       q.bulb(x+.034,h+.151,v+.026,.031,.031,.032,0xda4631);
+       leaf(q,x+.032,h+.179,v+.026,.035,.858,0x83a23a)
      }else if(j===1){
-       q.disc(x,h+.059,v,.138,.108,cream,plain,12);
-       q.disc(x,h+.132,v,.139,.057,berry,plain,12);
-       for(let k=0;k<3;k++)q.disc(x+.062*cos(k*2.094),h+.183,v+.062*sin(k*2.094),.039,.056,plum,plain,6)
+       const body=(h0,r,d,c)=>q.disc(x,h+h0,v,r,d,c,plain,32);
+       body(.016,.144,.03,0xb57641);body(.035,.146,.015,0xe9c282);
+       body(.063,.143,.043,0xffe4b4);body(.092,.146,.017,0xa50e32);
+       body(.119,.144,.04,0xffe3c1);body(.148,.146,.021,0xc23842);
+       for(let k=0;k<16;k++){
+          const a=tau*k/16;
+          q.bulb(x+.118*sin(a),h+.158,v+.118*cos(a),.024,.017,.026,0xfff1d8)
+       }
+       for(let k=0;k<5;k++){
+          const a=tau*k/5;
+          berryTop(q,x+.064*cos(a),h+.19,v+.064*sin(a),.034+k*.001,k)
+       }
+       strawberry(q,x-.017,h+.163,v-.006,.042,3);
+       leaf(q,x+.038,h+.211,v,.106,1.664,0x67a628);
+       leaf(q,x+.04,h+.21,v-.013,.093,2.806,0x92be52)
      }else if(j===2){
-       q.disc(x,h+.126,v,.107,.238,apricot,plain,11);
-       q.disc(x,h+.256,v,.113,.027,ivory,plain,11);
-       pole(q,[x,h+.255,v],[x+.05,h+.381,v],.014,jade,plain,5)
-     }else for(let k=0;k<4;k++)q.disc(x+.079*sin(k*1.571),h+.077,v+.079*cos(k*1.571),.071,.141,k%2?coral:berry,plain,7)
+       const body=(h0,r,d,c,mat=plain)=>q.disc(x,h+h0,v,r,d,c,mat,26);
+       body(.018,.101,.024,0xf9eac3);
+       body(.127,.096,.21,0xf29536);body(.225,.098,.03,0xeeb337);
+       body(.143,.104,.262,0xd4e9eb,R8.softGlass);
+       ring(q,x,h+.274,v,.102,.008,0xffefd6,plain,32);
+       for(let k=0;k<4;k++){
+          const a=1.96*k;
+          q.panel(x+.058*cos(a),h+.239,v+.051*sin(a),.043,.038,.045,0xffe7b9,plain,0,[.12*k,.72*k,.1])
+       }
+       pole(q,[x-.021,h+.223,v],[x+.057,h+.402,v-.041],.009,jade,plain,9);
+       for(let k=0;k<4;k++){
+          const a=k*.25;
+          pole(q,[x+.022+a*.034,h+.319+a*.077,v-.022-.017*a],[x+.028+a*.034,h+.333+a*.077,v-.025-.017*a],.0095,cream,plain,7)
+       }
+       const c=x-.093,d=v+.02,k=h+.292;
+       const sector=(a,r,z)=>[c+r*cos(a),k+r*sin(a),d+z];
+       for(let i=0;i<24;i++){
+          const a=i*PI/12,b=a+PI/12;
+          q.face(sector(a,.051,0),sector(b,.051,0),sector(b,.067,0),sector(a,.067,0),0xe9891b);
+          q.face(sector(a,.006,0),sector(b,.006,0),sector(b,.052,0),sector(a,.052,0),0xffbc42);
+          if(i%3===0)pole(q,sector(a,.003,.002),sector(a,.052,.002),.00173,cream,plain,4)
+       }
+       leaf(q,x+.023,h+.243,v+.017,.071,.723,0x71aa3f)
+     }else{
+       for(let k=0;k<5;k++)strawberry(q,x+.087*sin(k*tau/5),h+.012,v+.087*cos(k*tau/5),.055,k);
+       for(let k=0;k<3;k++)berryTop(q,x+.038*cos(k*2.094),h+.133,v+.038*sin(k*2.094),.038,k+1)
+     }
    }
    const tray=moving('丹霞 · 四味转盘',0,.539,z,q=>{
-     q.disc(0,.052,0,.761,.092,sea,plain,30);
+     q.disc(0,.052,0,.761,.092,sea,plain,58);
+     ring(q,0,.099,0,.721,.013,brass,metal,58);
+     ring(q,0,.099,0,.244,.011,brass,metal,40);
      for(let i=0;i<4;i++){
        const x=.481*sin(i*PI/2),v=.481*cos(i*PI/2);
-       q.disc(x,.116,v,.243,.041,ivory,plain,14);portion(q,i,x,.136,v)
+       q.disc(x,.116,v,.229,.041,ivory,plain,34);
+       ring(q,x,.138,v,.207,.004,sea,plain,32);portion(q,i,x,.136,v)
      }
    });
    const servings=sides.map((s,j)=>moving('野餐盘 '+j,1.249*s,.626,z,q=>portion(q,j===0?1:2,0,0,0)));
@@ -203,7 +302,7 @@ function MeadowPicnic10(ctx){
    box(0,z,3.657,1.913,.493,.643,'rim');
    function resetDesk(){tray.rotation.y=0;for(const o of servings)o.visible=false;litRing.visible=false}
    resetDesk();
-   function play(){
+   function play(guest=null){
      let step,angle,index,feedback,phase,last,order=[1,2];
      function status(){
        Trips.status(step===2?'两份都齐了！':(step?'右边':'左边')+'想要'+mouths[order[step]-1]+' · 当前是'+foods[(index%4+4)%4],
@@ -233,7 +332,16 @@ function MeadowPicnic10(ctx){
           aim([0,.558+.688*d,z+.726*d],[0,.558,z],field(4.32,2.94,d,53))
        },free(){litRing.visible=false;for(let o of servings)o.scale.setScalar(1)}
      };
-     Trips.begin(s)
+     PicnicLink10.share(idx,s,guest,()=>({leg:step,angle:index,choice:order[0],closed:+(step===2)}),p=>{
+        if(!integer(p.leg,0,2)||!integer(p.angle,-1e7,1e7)||!integer(p.choice,1,2))return false;
+        order[0]=p.choice;order[1]=3-p.choice;step=p.leg;index=p.angle;angle=-index*PI/2;
+        servings.forEach((o,i)=>{
+           const pos=order.indexOf(i+1);
+           if(!o.visible&&pos<step)o.scale.setScalar(.01);
+           o.position.x=(pos*2-1)*1.249;o.visible=pos<step
+        });
+        litRing.position.x=step?1.249:-1.249;litRing.visible=step<2;status();return true
+     })
    }
    action(0,.848,'转盘 · 两人分点心',play);
    for(let s of sides)watch(2.556*s,1.369,[s*2.452,1.106,z],[0,.619,z],s<0?'杏黄坐垫 · 小坐':'青绿坐垫 · 小坐',[s*2.7,1.762,.007]);
@@ -362,7 +470,7 @@ function MeadowPicnic10(ctx){
      moon.position.y=won?3.658:3.171+.29*sin(.26*t);
      light.rotation.z=t*.33
    });
-   function play(){
+   function play(guest=null){
      let j,u,v,reply,flashTime=0;
      const status=()=>Trips.status(j===3?'谢幕 · 船已靠岸':scenes[j]+'　'+(j+1)+' / 3',j===3?'月亮已升起。按 Q 重演。':reply||'移船、换潮位，让桅顶进入星环，再打灯。',j/3);
      function paint(){
@@ -382,7 +490,7 @@ function MeadowPicnic10(ctx){
        else reply=u!==dx[j]?(u<dx[j]?'船向右靠一点。':'船向左靠一点。'):'换个潮位，让桅顶和星环一样高。';
        paint()
      }
-     Trips.begin({kind:'rest9',title,spin:()=>{},buttons:[
+     const s={kind:'rest9',title,spin:()=>{},buttons:[
        ['KeyA','左移',()=>move(-1)],['KeyD','右移',()=>move(1)],
        ['KeyW','换潮位',()=>{if(j<3){v=(v+1)%3;reply='';paint()}}],
        ['Space','打灯',flash,'main'],...controls(reset)
@@ -396,7 +504,14 @@ function MeadowPicnic10(ctx){
      },lens:()=>{
        const d=max(7.611,min(11.234,5.23*innerHeight/innerWidth));
        aim([0,2.662,z+d*.797],[0,2.408,z],field(8.441,4.717,d*.797,48))
-     },free(){playing=false;boat.position.x=0;light.visible=!won}})
+     },free(){playing=false;boat.position.x=0;light.visible=!won}};
+     PicnicLink10.share(idx,s,guest,()=>({leg:j,x:u,y:v,closed:+won}),p=>{
+        if(!integer(p.leg,0,3)||!integer(p.x,-1,1)||!integer(p.y,0,2))return false;
+        if(p.leg!==j||p.x!==u||p.y!==v){
+           j=p.leg;u=p.x;v=p.y;won=j===3;reply='';paint()
+        }
+        return true
+     })
    }
    action(0,1.147,'三幕影戏 · 操船与打灯',play,1.874);
    view('stage',[1.438,2.137,6.69],[0,2.407,z],54);
@@ -518,7 +633,7 @@ function MeadowPicnic10(ctx){
      for(let s of sides)q.panel(.527*s,.01,0,.201,.024,.063,lemon,lit)
    });mark.visible=false;
    let record=0,prior=null;
-   const game=()=>{
+   const game=(guest=null)=>{
      let index,dir,time,points,air,ready,stacks,reply,comparison;
      const angle=()=>dir*.098;
      const distance=()=>6.193-1.504*cos(time*2.018);
@@ -585,7 +700,25 @@ function MeadowPicnic10(ctx){
          for(let i=index;i<3;i++)hoops[i].position.set(3.061,.769+.096*i,z0)
        }
      };
-     Trips.begin(s)
+     const xyz=['x','y','z','a','b','c','f','k','s'];
+     function snapshot(){
+        const p={leg:index,closed:+(index===3),power:dir,age:time,score:points,hold:+ready,vector:record,
+           u:air?.dx||0,v:air?.dz||0,d:air?.t||0,r:air?.T||0,hit:air?.hit??-1,
+           left:stacks[0],target:stacks[1],right:stacks[2]};
+        hoops.forEach((o,i)=>{for(let j=0;j<3;j++)p[xyz[3*i+j]]=o.position.getComponent(j)});
+        return p
+     }
+     PicnicLink10.share(idx,s,guest,snapshot,p=>{
+        if(!integer(p.leg,0,3)||!integer(p.power,-6,6)||!integer(p.score,0,9)||!integer(p.vector,0,9)||
+            !bounded(p.age,1e6)||![p.left,p.target,p.right].every(v=>integer(v,0,3))||
+            !xyz.every(k=>bounded(p[k],15))||!bounded(p.r,2)||!bounded(p.d,2)||!bounded(p.u,14)||
+            !bounded(p.v,14)||!integer(p.hit,-1,2))return false;
+        dir=p.power;time=p.age;ready=!!p.hold;points=p.score;record=max(points,p.vector);index=p.leg;
+        air=p.r>0&&index<3?{t:p.d,T:p.r,dx:p.u,dz:p.v,hit:p.hit,vy:4.146}:null;
+        stacks=[p.left,p.target,p.right];reply='';comparison='三投结束';mark.visible=index<3&&!air;
+        for(let i=0;i<3;i++)hoops[i].position.set(p[xyz[i*3]],p[xyz[i*3+1]],p[xyz[i*3+2]]);
+        cue();return true
+     })
    };
    action(0,3.181,'双人飞环 · 三投轮换',game);
    view('ibis',[-9.295,3.115,1.327],[-3.819,1.173,-3.499],66);
@@ -689,7 +822,7 @@ function MeadowPicnic10(ctx){
      next.visible=finder.visible=i<7;if(i<7)next.position.set(...xyz(...stars[i],.079))
    }
    set(0,0,0);
-   function play(){
+   function play(guest=null){
      let x,y,n;
      const reset=()=>{x=y=n=0;set(n,x,y);status()};
      function status(){
@@ -700,7 +833,7 @@ function MeadowPicnic10(ctx){
        if(hypot(stars[n][0]-x,stars[n][1]-y)>.266){Trips.status(null,'移近金环中心，再按一次。');return}
        [x,y]=stars[n++];set(n,x,y);status()
      }
-     Trips.begin({kind:'rest9',title,pad:true,spin:()=>{},enter:reset,buttons:[['Space','连星',link,'main'],...controls(reset)],
+     const s={kind:'rest9',title,pad:true,spin:()=>{},enter:reset,buttons:[['Space','连星',link,'main'],...controls(reset)],
        tick(dt,a){
          if(n===7)return;
          x+=a.h*dt*1.748;y+=a.v*dt*1.748;
@@ -709,7 +842,11 @@ function MeadowPicnic10(ctx){
        },lens:()=>{
          const d=min(8.44,max(6.763,3.618*innerHeight/innerWidth));
          aim(xyz(0,0,d),xyz(0,0,0),field(6.274,6.44,d,54))
-       },free(){if(n<7)set(0,0,0)}})
+       },free(){if(n<7)set(0,0,0)}};
+     PicnicLink10.share(idx,s,guest,()=>({leg:n,x,y,closed:+(n===7)}),p=>{
+        if(!integer(p.leg,0,7)||!bounded(p.x,2.17)||!bounded(p.y,2.17))return false;
+        n=p.leg;x=p.x;y=p.y;set(n,x,y);status();return true
+     })
    }
    action(0,.774,'转动寻星环 · 连出星帆',play);
    view('stars',[1.366,3.798,4.418],[0,h,z],53);
@@ -841,7 +978,7 @@ function MeadowPicnic10(ctx){
    let complete=false;
    ctx.tick((t,dt)=>wind.forEach((a,j)=>{a.rotation.z=(a.rotation.z+dt*(complete?1.941:.29)*(j?1:-1))%tau}));
    let best=Infinity;
-   function play(){
+   function play(guest=null){
      let x,v,dx,dv,tx,tz,i,elapsed,running;
      function pose(){
        board.rotation.set(tx,0,tz);ball.position.set(x,R+.013,v);
@@ -876,7 +1013,7 @@ function MeadowPicnic10(ctx){
            if(i===4){complete=true;best=min(best,elapsed)}
         }
      }
-     Trips.begin({kind:'rest9',title,pad:true,spin:()=>{},buttons:controls(reset),enter:reset,
+     const s={kind:'rest9',title,pad:true,spin:()=>{},buttons:controls(reset),enter:reset,
        tick(dt,a){
          if(abs(a.h)+abs(a.v)>.024)running=true;
          if(!running||complete)return;
@@ -887,7 +1024,17 @@ function MeadowPicnic10(ctx){
        lens:()=>{
          const d=max(7.074,min(10.781,5.272*innerHeight/innerWidth));
          aim([0,y+d*.96,z+d*.28],[0,y,z],field(8.035,6.714,d,51))
-       },free(){board.rotation.set(0,0,0)}})
+       },free(){board.rotation.set(0,0,0)}};
+     PicnicLink10.share(idx,s,guest,()=>({
+         x,z:v,u:dx,v:dv,leg:i,r:tx,d:tz,hold:+running,age:elapsed,closed:+complete
+     }),p=>{
+        if(!integer(p.leg,0,4)||!bounded(p.x,W)||!bounded(p.z,D)||!bounded(p.u,9)||!bounded(p.v,9)||
+           !bounded(p.r,.12)||!bounded(p.d,.12)||!bounded(p.age,1e6))return false;
+        ball.rotation.x+=(p.z-v)/R;ball.rotation.z-=(p.x-x)/R;
+        x=p.x;v=p.z;dx=p.u;dv=p.v;tx=p.r;tz=p.d;i=p.leg;elapsed=p.age;running=!!p.hold;complete=i===4;
+        if(complete)best=min(best,elapsed);
+        pose();status();return true
+     })
    }
    light.position.set(beacons[0][0],.023,beacons[0][1]);
    action(0,2.038,'双人倾斜 · 滚珠入港',play);

@@ -321,7 +321,25 @@ const MeadowParks10=(()=>{
        if(o.material?.transparent||o.material===QuayPlant10.foliage||o.material===pebble||o.material===R8.frameMat)continue;
        TownLight10.glaze(o,1)
     }
+    // The primary activity is distinct from the optional seats and
+    // lookout actions. Walking still uses the normal proximity test.
+    const sideActivity={G09:2,G04:1,G07:1,G13:1,G18:1,G25:1,G23:2,G24:2,G31:2,G32:2};
+    p.button=p.actions[sideActivity[code]??0];
+    Trips.shortcuts[id]=guest=>play(id,guest);
     index(p)
+ }
+ function play(id,guest=null){
+    const p=byId.get(id),a=p?.button;
+    if(!a||Trips.active)return false;
+    // A visitor or partner may be at the centre of the action marker.
+    // Keep the arrival in range. Never place a person in the equipment.
+    const near=safeSite(a.x,a.z,a.y,false,max(.48,a.range-.35),state.peer);
+    if(!near||hypot(near.x-a.x,near.z-a.z)>a.range||abs(near.y-a.y)>.25){
+       toast('这里有人在用，走到活动台边再试。',2.21);return false
+    }
+    place(near.x,near.z,-p.a,-.083,near.y);
+    a.fn(guest);
+    return !!Trips.active
  }
  function map(path,rect,inside){
     for(const p of places){
@@ -343,7 +361,7 @@ const MeadowParks10=(()=>{
     }
  }
  detailCallbacks.push(update);
- return {root,places,byId,revision:1,update,reserved,tyre,map,location}
+ return {root,places,byId,revision:1,update,reserved,tyre,map,location,play}
 })();
 partial9.meadowParks=MeadowParks10;
 partial9.meadowMarkings=meadowMarkings10();

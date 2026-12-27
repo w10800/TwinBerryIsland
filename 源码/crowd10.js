@@ -579,7 +579,8 @@ const Crowd10=(()=>{
    for(let o of background)o.count=0;
    for(let o of nearSlots)o.actor.root.visible=false;
    const ward=Boroughs10.districtAt(P.x,P.z,67);
-   const shore=typeof ShoreLife10!=='undefined'?ShoreLife10.near(P):null;
+   const docks=typeof ShoreLife10!=='undefined'?ShoreLife10.near(P):null;
+   const shore=partial9.fieldGuests?.near(P,docks)??docks;
    if(!state.started||state.travel==='wing'&&P.y>(ward?.G||0)+112||!ward&&!shore&&(P.z< -969||P.z>285||P.x>3104||P.x< -487)){root.visible=false;return}
    const simple=liteDevice||fxPreference==='light',limit=simple?16:36,range=simple?57:P.x>850?126:88;
    let time=IslandClock.visual,quiet=time<350||time>1366;

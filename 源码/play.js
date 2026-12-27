@@ -328,13 +328,15 @@ function updateHUD(tm){
    (nearby&&closest<max(9,nearby.r)?nearby.name:abs(P.x)<53&&P.z>-32&&P.z<83?'月牙湾':coast(P.x,P.z)>5?'外潟湖':P.z< -225&&abs(P.x)<169?'中央港':P.x< -300?'草莓岛':P.x>862&&P.z< -418&&P.z> -616?'汐光集':P.x>446&&P.z< -212&&P.z> -812?'榕荫里':P.x<0?'草莓岬':'蓝莓岸');
   if($('region').textContent!==area)$('region').textContent=area;
   let angle=((Math.round(P.yaw/rad)%360)+360)%360;
-  $('compass').textContent=compassNames[Math.round(angle/45)%8]+'　'+angle+'°　'+(state.boat?'划艇':state.swim?'游泳':IslandClock.name())
+  const heading=compassNames[Math.round(angle/45)%8]+'　'+angle+'°　'+(state.boat?'划艇':state.swim?'游泳':IslandClock.name());
+  if($('compass').textContent!==heading)$('compass').textContent=heading
  }
  const goal=navTarget(),el=$('navPoint');el.hidden=!goal;
  if(goal){
   let a=shortAngle(bearing(goal.x,goal.z)-P.yaw),d=rangeOf(goal),b=Math.atan(Math.tan(cam.fov*rad*.5)*cam.aspect);
   el.className='waypoint';
-  el.textContent=(a<-.8*b?'◀　':'')+goal.name+' · '+Math.round(d)+' m'+(a>.8*b?'　▶':'');
+  const routeText=(a<-.8*b?'◀　':'')+goal.name+' · '+Math.round(d)+' m'+(a>.8*b?'　▶':'');
+  if(el.textContent!==routeText)el.textContent=routeText;
   let w=innerWidth,m=min(w*.32,111);
   el.style.left=clamp(w*(.5+.5*clamp(a/b,-1,1)),m,w-m)+'px';
   el.style.top=(abs(a)>b*.8?'45%':'35%')

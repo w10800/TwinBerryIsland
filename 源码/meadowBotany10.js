@@ -145,7 +145,7 @@ function MeadowBotany10(ctx){
  // next attempt. No profile writes, inventory, payment or album snapshots.
  function begin(label,eye,target,fov,buttons,reset,update,finish){
   const s={kind:'rest9',title:label,exit:{...P},botany:lot.id,stage:0,won:false,pad:false,
-   buttons:[...buttons,['KeyR','重来',a=>reset(a)],['KeyQ','离开',()=>Trips.leave(true)]]};
+   buttons:[...buttons,['KeyR','重来',a=>reset(a)],['KeyE','离开',()=>Trips.leave(true)]]};
   s.enter=()=>reset(s);
   s.tick=dt=>update(s,dt);
   s.lens=t=>{

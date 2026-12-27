@@ -57,9 +57,29 @@ const R8=(()=>{
  const wool=finish('棉麻细纹',islandTextures.fabric,[1.22,1.74,1.21],2.26,.139,16,0x181713,.77);
  const asphalt=finish('磨砂路面',boulders.paint.grit,[.24,.34,.24],3.8,.11,14,0x101312,.92);
  const frameMat=finish('板岩',boulders.paint.crag,[.3,.27,.3],4.22,.22,39,0x323637,.536);
- const sphere=new T.SphereGeometry(1,18,12),smallS=new T.SphereGeometry(1,9,7),cyls=new Map();
+ // R8 panels, bulbs and poles use triplanar finishes, never primitive
+ // UVs. Share coincident vertices only when their final position and
+ // normal are identical. In particular, preserve hard edges on cylinders.
+ function jointMesh(g,bevel=false){
+   const pos=g.attributes.position,norm=g.attributes.normal;
+   const keys=new Map(),ids=[],p=[],n=[],indices=[];
+   for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+      const u=norm.getX(i),v=norm.getY(i),w=norm.getZ(i);
+      const key=bevel?[x,y,z].join():[x,y,z,u,v,w].join();
+      if(!keys.has(key)){keys.set(key,p.length/3);p.push(x,y,z);n.push(u,v,w)}
+      ids.push(keys.get(key))
+   }
+   for(const i of g.index.array)indices.push(ids[i]);
+   const result=new T.BufferGeometry();
+   result.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   result.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+   result.setIndex(indices);g.dispose();
+   return result
+ }
+ const sphere=jointMesh(new T.SphereGeometry(1,18,12)),smallS=jointMesh(new T.SphereGeometry(1,9,7)),cyls=new Map();
  function cyl(n=16){
-  if(!cyls.has(n))cyls.set(n,new T.CylinderGeometry(1,1,1,n,1));
+  if(!cyls.has(n))cyls.set(n,jointMesh(new T.CylinderGeometry(1,1,1,n,1)));
   return cyls.get(n)
  }
  function draw(parent,geom,mat,name,cast=true){
@@ -68,7 +88,8 @@ const R8=(()=>{
  }
  const color8=new T.Color(),tmp8=new V(),q8=new T.Quaternion(),ev=new T.Euler(),m8=new T.Matrix4(),n8=new T.Matrix3(),pt=new V();
  const qIdentity=new T.Quaternion();
- const softUnit=new T.BoxGeometry(1,1,1,5,5,5);
+ // Bevels derive their smooth normals analytically from the position.
+ const softUnit=jointMesh(new T.BoxGeometry(1,1,1,5,5,5),true);
  function model(parent=group('构件'),cast=true){
   const sets=new Map();
   const get=m=>{
@@ -144,21 +165,17 @@ const R8=(()=>{
   let card=draw(parent,new T.PlaneGeometry(w,h),m,'面板',false);card.position.set(x,y,z);card.rotation.set(rx,a,0,'YXZ');
   return card
  }
- const plaqueStore=new Map(),cards=[],dummy=document.createElement('canvas');
+ const plaqueStore=new Map(),resident=new Set(),dummy=document.createElement('canvas');
  dummy.width=dummy.height=1;
- let lastRead=-1,eye9=new V(5000,5000,5000),centre9=new V();
- detailCallbacks.push((camera,q,always)=>{
+ // Placards now test distance during their parent's visibility pass. A
+ // remote street no longer walks its full group hierarchy for each sign.
+ let nextSweep=0;
+ detailCallbacks.push(()=>{
    const t=state.time;
-   if(!always&&eye9.distanceToSquared(camera.position)<3.82&&abs(t-lastRead)<2)return;
-   eye9.copy(camera.position);lastRead=t;
-   for(const item of cards){
-     const {card,record,reach}=item;
-     const d2=card.getWorldPosition(centre9).distanceToSquared(eye9);
-     card.visible=d2<reach*reach;
-     if(card.visible)record.last=t
-   }
-   for(const {tex,last} of plaqueStore.values()){
-     if(tex.image!==dummy&&t-last>38){tex.dispose();tex.image=dummy}
+   if(t<nextSweep&&nextSweep-t<3)return;
+   nextSweep=t+2.17;
+   for(const record of resident)if(abs(t-record.last)>38){
+     record.tex.dispose();record.tex.image=dummy;resident.delete(record)
    }
  });
  function plaque(parent,x,y,z,title,english,w=2.2,a=0,options={}){
@@ -172,9 +189,11 @@ const R8=(()=>{
    }
    const tex=record.tex;
    const card=printOn(parent,tex,x,y,z,w,w*198/768,a);
-   cards.push({card,record,reach:clamp(w*51,83,290)});
+   card.userData.signRange10=clamp(w*51,83,290)**2;
    card.onBeforeRender=()=>{
+    record.last=state.time;
     if(tex.image!==dummy)return;
+    resident.add(record);
     const canvas=document.createElement('canvas'),W=768,H=198;
     canvas.width=W;canvas.height=H;
     const p=canvas.getContext('2d');

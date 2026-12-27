@@ -769,6 +769,6 @@
  // Allow a new survey or a changed reservation to discard old roots without
  // restarting the world. The camera stream owns no collision or action state.
  root.visible=false;
- partial9.sward10={root,stats,invalidate};
+ partial9.sward10={root,stats,invalidate,update};
  detailCallbacks.push(update)
 })();

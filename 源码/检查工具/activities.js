@@ -1,5 +1,5 @@
 (()=>{
- let tests=[],bad=[],seen=[];
+ let tests=[],bad=[],seen=new Set(),buffers=new Set();
  function assert(test,name,msg=''){if(!test)bad.push(name+': '+msg);else tests.push(name)}
  const near=(a,b,d)=>abs(a-b)<d;
  const jump=(x,z,foot=1.63,yaw=0)=>{state.ride=null;place(x,z,yaw,-.052,foot);P.y=surfaceAt(x,z);viewY=P.y;cam.position.set(x,P.y+1.63,z);cam.rotation.set(P.pitch,-P.yaw,0,'YXZ');cam.updateMatrixWorld();ticks.forEach(f=>f(state.time,.0167));actorsUpdate(state.time,.0167);discover()};
@@ -24,16 +24,25 @@
  let mo=0,tri=0;
  scene.traverse(o=>{
   if(!o.isMesh||!o.geometry)return;
-  let g=o.geometry;if(seen.includes(g))return;seen.push(g);
+  let g=o.geometry;if(seen.has(g))return;seen.add(g);
   let n=g.attributes.position.count;
   for(let [k,a] of Object.entries(g.attributes)){
-   if(a.isInstancedBufferAttribute){
-     const required=o.isInstancedMesh?o.count:(Number.isFinite(g.instanceCount)?g.instanceCount:0);
-     if(!a.meshPerAttribute||a.count*a.meshPerAttribute<required)bad.push('instance count '+k+' '+o.name)
+   // Interleaved attributes share a stride, divisor and instance capacity.
+   // A blade vertex and the location of one entire tuft have different counts.
+   const storage=a.isInterleavedBufferAttribute?a.data:a;
+   if(a.isInterleavedBufferAttribute&&(a.offset<0||a.offset+a.itemSize>storage.stride||
+      !Number.isInteger(storage.count)))bad.push('attribute stride '+k+' '+o.name);
+   if(storage.isInstancedBufferAttribute||storage.isInstancedInterleavedBuffer){
+     const required=o.isInstancedMesh?o.count:g.instanceCount;
+     const divisor=storage.meshPerAttribute;
+     if(!Number.isInteger(required)||required<0||!Number.isInteger(divisor)||divisor<1||
+        storage.count*divisor<required)bad.push('instance count '+k+' '+o.name)
    }else if(a.count!==n)bad.push('attribute count '+k+' '+o.name);
-   if(!a.array.every(Number.isFinite))bad.push('nonfinite attribute '+k+' '+o.name)
+   if(!buffers.has(a.array)&&!a.array.every(Number.isFinite))bad.push('nonfinite attribute '+k+' '+o.name);
+   buffers.add(a.array)
   }
   if(g.index&&!g.index.array.every(v=>v>=0&&v<n))bad.push('invalid index '+o.name);
+  if(g.index)buffers.add(g.index.array);
   mo+=n;tri+=(g.index?.count||n)/3
  });
  assert(!bad.length,'geometry checks',bad.join(' '));
@@ -77,6 +86,6 @@
   if(!ok)actsNear.push(label0);
  }
  assert(actsNear.length===0,'trigger access',actsNear);
- let geomCPU=seen.reduce((total,g)=>total+Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0)+(g.index?.array.byteLength||0),0);
- return JSON.stringify({count:tests.length,failed:bad,status:o,sites:spots.length,actions:acts.length,models:seen.length,vertices:mo,uniqueTriangles:tri,meshMB:Math.round(geomCPU/1048576),lamps:recorded.accents.length,ready:mapLoad.length})
+ let geomCPU=0;for(let a of buffers)geomCPU+=a.byteLength;
+ return JSON.stringify({count:tests.length,failed:bad,status:o,sites:spots.length,actions:acts.length,models:seen.size,vertices:mo,uniqueTriangles:tri,meshMB:Math.round(geomCPU/1048576),lamps:recorded.accents.length,ready:mapLoad.length})
 })()
