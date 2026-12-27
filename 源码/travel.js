@@ -55,6 +55,7 @@ const airspace=(()=>{
   return max(3.45,(partial9.scarp10?.top(x,z,4.6)??-100)+1.2,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
  }
  function open(x,z,y,pad=.604){
+  if(Skins10.support(x,z,Infinity,pad,-Infinity)>y+.055)return false;
   if(max(partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0)>max(.05,y+.12))return false;
   for(let r of walls.get(locKey(x,z))||blank){
    if(r.top<=y+.055||!hit(r,x,z,pad))continue;
@@ -197,7 +198,7 @@ const Flight10=(()=>{
        if(b.top>y+.017&&b.kind!=='stair'&&b.kind!=='slab')continue;
        foot=b.top
     }
-    return foot
+    return Skins10.support(x,z,y+step,r,foot)
  }
  const floor=(x,z,y,walking)=>max(y> -1.521?0:-9,base(x,z,y,walking));
  function blockedJet(x,z,y){
@@ -264,6 +265,13 @@ const Flight10=(()=>{
  function finish(y){
     // Headroom and room key are rechecked at touchdown. Do not displace
     // another visitor or force the player through a locked door.
+    // The pack is wider than the player's feet. Its outside edge can
+    // brush a parapet even when the player would step straight into air.
+    if(y>0&&supportAt(P.x,P.z,y,bodyRadius)<y-.399){
+      state.autoLand=false;flight.liftSpeed=0;flight.alt=P.y;
+      toast('脚下是边缘，已悬停。往里移一点再降落。',2.12);
+      return false
+    }
     if(blocked(P.x,P.z,y,.268)||!permitted9(P.x,y,P.z)){
       state.autoLand=false;
       flight.liftSpeed=0;flight.alt=P.y;
@@ -397,6 +405,7 @@ function switchView(){
 }
 function cameraClear(x,y,z,r=.196){
  if(!permitted9(x,y-.96,z))return false;
+ if(Skins10.overlaps(x,z,y-r,y+r,r))return false;
  for(const b of walls.get(locKey(x,z))||blank)
   if(y+r>b.bottom&&y-r<b.top&&hit(b,x,z,r))return false;
  if(y<stoneTop(x,z,r)+r||y<Ridge.height(x,z)+r)return false;

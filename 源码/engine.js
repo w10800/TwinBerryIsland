@@ -39,6 +39,78 @@ function hit(r,x,z,pad=0){
 }
 function block(x,z,w,d,angle=0,bottom=-2,top=5.2,kind='wall'){addRect(walls,x,z,w,d,angle,bottom,top,kind)}
 function floorArea(x,z,w,d,angle,y){addRect(floors,x,z,w,d,angle,y,y,'floor')}
+// Two-sided, sloping or irregular sheets. Each layer is a single height
+// surface, sampled on the same face diagonals as R8.model.face. A point
+// inside a triangle always wins over a neighbouring edge. At an outer lip
+// only the closest point within the requested foot radius can support it.
+const Skins10=(()=>{
+ const cells=new Map();
+ function create(x0,y0,z0,depth){
+   const sheet={depth},local=new Map();
+   function tri(a,b,c){
+     const x=x0+a[0],y=y0+a[1],z=z0+a[2];
+     const dx=b[0]-a[0],dz=b[2]-a[2],dy=b[1]-a[1],ex=c[0]-a[0],ez=c[2]-a[2],ey=c[1]-a[1];
+     const det=dx*ez-dz*ex;if(abs(det)<1e-9)return;
+     const lo=x+min(0,dx,ex),hi=x+max(0,dx,ex),back=z+min(0,dz,ez),front=z+max(0,dz,ez);
+     const f={x,y,z,dx,dy,dz,ex,ey,ez,inv:1/det,lo,hi,back,front};
+     for(let i=Math.floor((lo-1)/5);i<=Math.floor((hi+1)/5);i++)
+     for(let j=Math.floor((back-1)/5);j<=Math.floor((front+1)/5);j++){
+       const k=locKey(i*5,j*5);
+       if(!local.has(k)){
+         const faces=[];local.set(k,faces);
+         if(!cells.has(k))cells.set(k,[]);
+         cells.get(k).push({sheet,faces})
+       }
+       local.get(k).push(f)
+     }
+   }
+   return (a,b,c,d)=>{tri(a,b,c);if(d)tri(a,c,d)}
+ }
+ function sample({sheet,faces},x,z,r){
+   if(sheet.x===x&&sheet.z===z&&sheet.r===r)return sheet.h;
+   let h=-Infinity,best=r*r+1e-10;
+   function edge(u,v,y,du,dv,dy){
+     const l=du*du+dv*dv;
+     if(l<1e-14)return;
+     const t=clamp((u*du+v*dv)/l,0,1),d=(u-t*du)**2+(v-t*dv)**2;
+     if(d<best){best=d;h=y+dy*t}
+   }
+   for(const f of faces){
+     if(x<f.lo-r||x>f.hi+r||z<f.back-r||z>f.front+r)continue;
+     const u=x-f.x,v=z-f.z,a=(u*f.ez-v*f.ex)*f.inv,b=(v*f.dx-u*f.dz)*f.inv;
+     if(a>=-1e-8&&b>=-1e-8&&a+b<=1.00000001){h=f.y+a*f.dy+b*f.ey;break}
+     edge(u,v,f.y,f.dx,f.dz,f.dy);
+     edge(u,v,f.y,f.ex,f.ez,f.ey);
+     edge(u-f.dx,v-f.dz,f.y+f.dy,f.ex-f.dx,f.ez-f.dz,f.ey-f.dy)
+   }
+   sheet.x=x;sheet.z=z;sheet.r=r;sheet.h=h;return h
+ }
+ function support(x,z,limit,r,h){
+   const layers=cells.get(locKey(x,z));if(!layers)return h;
+   for(const layer of layers){
+     const top=sample(layer,x,z,r);
+     if(top<=limit&&top>h)h=top
+   }
+   return h
+ }
+ function underside(x,z,head,r,h){
+   const layers=cells.get(locKey(x,z));if(!layers)return h;
+   for(const layer of layers){
+     const y=sample(layer,x,z,r)-layer.sheet.depth;
+     if(y>=head-.011&&y<h)h=y
+   }
+   return h
+ }
+ function overlaps(x,z,foot,head,r){
+   const layers=cells.get(locKey(x,z));if(!layers)return false;
+   for(const layer of layers){
+     const top=sample(layer,x,z,r);
+     if(top>foot+.012&&top-layer.sheet.depth<head-.003)return true
+   }
+   return false
+ }
+ return {create,support,underside,overlaps}
+})();
 const inLagoon=Province.bounds;
 function groundLevel(x,z,ref){
  for(let i=surfaces.length-1;i>=0;i--){let h=surfaces[i](x,z,ref);if(Number.isFinite(h))return h}
@@ -59,7 +131,7 @@ function surfaceAt(x,z,ref=P.y){
  for(let r of walls.get(locKey(x,z))||blank){
   if(r.kind==='slab'&&r.top>y&&r.top<=ref+stepLimit&&hit(r,x,z,.062))y=r.top
  }
- return y
+ return Skins10.support(x,z,ref+stepLimit,.062,y)
 }
 function stoneTop(x,z,pad){
  if(x< -4870&&x> -5500&&z< -2850&&z> -3486)return partial9.scarp10?.top(x,z,pad)??-100;
@@ -68,6 +140,7 @@ function stoneTop(x,z,pad){
 }
 function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true){
  if(!inLagoon(x,z))return 'boundary';
+ if(Skins10.overlaps(x,z,y,y+height,radius))return 'canopy';
  if(partial9.harbor?.contact(x,z,y,radius,height)||partial9.ferries?.contact(x,z,y,radius,height))return 'ferry';
  if(partial9.road?.contact(x,z,y,radius,height)||partial9.greenway?.contact(x,z,y,radius,height)||partial9.liner?.contact(x,z,y,radius,height)||partial9.coastRide?.contact(x,z,y,radius,height)||partial9.riverRide?.contact(x,z,y,radius,height))return 'bus';
  if(!permitted9(x,y,z))return 'private';
@@ -111,7 +184,7 @@ function supportAt(x,z,feet,radius=bodyRadius){
   if(r.top<=h||r.top>feet+allowance||!hit(r,x,z,radius))continue;
   h=r.top
  }
- return h
+ return Skins10.support(x,z,feet+stepLimit,radius,h)
 }
 // A floorArea has no side volume. Keep a toe on its edge during take-off
 // and landing, without widening floors for spawn, navigation or vehicles.
@@ -131,7 +204,7 @@ function headroom(x,z,feet=P.y,radius=bodyRadius){
  let top=1000;
  for(let r of walls.get(locKey(x,z))||blank)
   if(r.bottom>=feet+bodyHeight-.011&&r.bottom<top&&hit(r,x,z,radius))top=r.bottom;
- return min(top-bodyHeight,Cladding.headroom(x,z,feet,bodyHeight))
+ return min(Skins10.underside(x,z,feet+bodyHeight,radius,top)-bodyHeight,Cladding.headroom(x,z,feet,bodyHeight))
 }
 let stepPrep10=null,waterJump10=false;
 let accumulatedRise=0,fall=0,viewY=P.y,velX=0,velZ=0,walkTime=0,tilt=0,grounded=true,grace=.1,jumpQueue=0,landingDip=0;

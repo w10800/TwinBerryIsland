@@ -318,6 +318,13 @@ const Mall10=(()=>{
      return [x+dx/q*r,z+dz/q*r]
    });
    const t=line(.48),lip=line(.532),shadeLine=line(.31);
+   // The tide band projects substantially beyond the floor plate. Leave
+   // the inside of the ring hollow, especially at the atrium and stairs.
+   const ledge=Skins10.create(X,F,Z,.756);
+   both(t,(a,b,i)=>{
+     const j=(i+1)%t.length;
+     ledge(v(a,y+.151),v(outer[i],y+.151),v(outer[j],y+.151),v(b,y+.151))
+   });
    band(m,t,y-.51,.67,pearl,stone);band(m,lip,y+.139,.098,gold,metal);
    band(m,shadeLine,y-.608,.105,reed,wood);band(m,t,y-.548,.038,champ,light);
    flange(m,t,outer,y+.151,sand,stone);flange(m,shadeLine,outer,y-.605,reed,wood,.044);
@@ -335,12 +342,14 @@ const Mall10=(()=>{
        pad(m,-40.29,-.289,-13.25,5.404,.288,9.304,1.693,sand,stone);
        slab(-40.26,-13.25,5.39,9.31,0,.287);
        pad(m,-40.31,3.975,-13.25,4.868,.233,8.317,1.397,reed,wood);
+       canopyPlate(-40.31,-13.25,4.868,8.317,1.397,4.208,.233,6);
        band(m,round(-40.31,-13.25,4.899,8.36,1.397,6),3.958,.051,champ,light);
        for(let z of [-10.53,-15.97]){
          m.panel(-39.13,2.06,z,.497,4.12,.197,bronze,metal);
          m.panel(-39.389,1.976,z,.036,3.935,.089,champ,light)
        }
        m.panel(-42.569,4.681,-13.25,.402,1.091,4.741,ink,metal);
+       inside(-42.569,-13.25,.402,4.741,4.136,5.226,'sign');
        label(live,-42.82,4.671,-13.25,3.834,-PI/2,'潮汐 · 西门','W E S T   E N T R Y');
        label(live,-38.71,3.87,-13.25,2.667,PI/2,'西门','W E S T')
      }else glassWall(m,a,b,y,H,2.66,shade)
@@ -370,6 +379,10 @@ const Mall10=(()=>{
      }
    }
  }
+ function canopyPlate(x,z,w,d,r,y,h,n){
+   const seal=Skins10.create(X,F,Z,h);
+   both(round(x,z,w,d,r,n),(a,b)=>seal([x,y,z],v(a,y),v(b,y)))
+ }
  function canopy(m){
    pad(m,0,4.72,28.4,17.9,.33,5.6,2.5,reed,wood,12);
    const brim=round(0,28.4,17.96,5.65,2.5,12);
@@ -391,7 +404,7 @@ const Mall10=(()=>{
        m.pipe([[x,4.91,30.46],[x,5.77,29.66],[x,6.45+ht,27.15]],.055,gold,metal,5,9)
      }
    }
-   inside(0,28.38,17,.5,4.6,5.03,'canopy');
+   canopyPlate(0,28.4,17.9,5.6,2.5,5.05,.408,12);
    pad(m,0,-.274,28.91,19.74,.274,6.23,2.9,sand,stone,12);
    slab(0,29.08,18.3,5.877,0,.272);
    for(let i=0;i<2;i++){
@@ -406,6 +419,7 @@ const Mall10=(()=>{
    const entry=group('南入口 · 切金字',live);
    label(entry,0,6.65,30.66,8.42,0,'潮  汐  商  场','T I D A L     A R C A D E','#fff0ce',2.086);
    pad(m,0,5.17,30.369,10.77,2.726,.5,.213,ink,metal);
+   inside(0,30.369,10.77,.5,5.17,7.896,'sign');
    m.panel(0,5.29,30.642,9.73,.031,.051,gold,metal)
  }
  function towerShape(n,e=0,k=10){
@@ -825,7 +839,7 @@ const Mall10=(()=>{
      let n=Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/2.3);
      for(let j=0;j<n;j++)line.push(interp(a,b,j/n))
    });
-   const bands=8;
+   const bands=8,glazing=Skins10.create(X,F,Z,.117);
    function node(i,j){
      const u=j/bands,k=1-.872*u,[x,z]=line[(i+line.length)%line.length];
      return [x*k,Y+.39+4.793*(1-k*k),7+(z-7)*k]
@@ -833,9 +847,14 @@ const Mall10=(()=>{
    for(let i=0;i<line.length;i++)for(let j=0;j<bands;j++){
      let a=node(i,j),b=node(i+1,j),c=node(i+1,j+1),d=node(i,j+1);
      m.face(a,b,c,d,0xb7dcdf,glass);
+     glazing(a,b,c,d);
      m.pole(a,b,j?.038:.118,gold,metal,4);m.pole(a,d,i%3?.032:.071,pearl,metal,4);
      if(j<5)m.pole(i%2?a:b,i%2?c:d,.021,gold,metal,4);
-     if(j===7){m.pole(c,d,.112,champ,light,5);m.face(c,d,[0,c[1],7],[0,c[1],7],sea,glass)}
+     if(j===bands-1){
+       const tip=[0,c[1],7];
+       m.pole(c,d,.112,champ,light,5);m.face(c,d,tip,tip,sea,glass);glazing(c,d,tip);
+       far.face(c,d,tip,tip,0x7ab8bb,shade)
+     }
      if(i%4===0)far.pole(a,d,.102,gold,flat,4);
      far.face(a,b,c,d,0x80a39d,shade)
    }
@@ -1906,13 +1925,14 @@ const Mall10=(()=>{
  function roof(m,far){
    let y=H*12;
    const g=part('风帆顶层 · 观景长廊',0,y,0,11,71),q=model(g,false);
-   const r=11.41;
+   const r=11.41,sail=Skins10.create(X,F,Z,.142);
    // Timber ribs and alternating tension cloth span the west seating area.
    const node=(u,w)=>[-15.11+u*r,y+3.79+1.419*sin(u*PI*1.32+w*.64)+.361*w*w,-15.17+w*6.31];
    for(let i=0;i<35;i++){
      let a=-1+i/17,b=a+.041;
      for(let j=0;j<8;j++){
        let c=-1+j*.25,d=c+.25;
+       if(i<34)sail(node(a,c),node(a+1/17,c),node(a+1/17,d),node(a,d));
        if(i!==34){m.face(node(a,c),node(b,c),node(b,d),node(a,d),i%5?pearl:gold,i%5?cloth:metal);
          if(i%2===0)far.face(node(a,c),node(a+.117,c),node(a+.117,d),node(a,d),pearl,flat)}
        if(i%2===0)m.pole(node(a,c),node(a,d),.066,reed,wood,6)
@@ -2044,16 +2064,6 @@ const Mall10=(()=>{
      sky.pipe(curve.map(([x,y,z])=>[x,y-.108,z]),.022,white,light,5,36);
      far.pipe(curve,.137,gold,flat,5,18)
    }
-   // Close the projecting eaves above the approach for wing clearance.
-   for(let i=0;i<16;i++){
-     let u=-1+(i+.5)/8;
-     for(let j=0;j<4;j++){
-       let v=-1+(j+.5)/2,y=H*12+3.79+1.419*sin(u*PI*1.32+v*.64)+.361*v*v;
-       inside(-15.11+11.41*u,-15.17+6.31*v,1.441,3.17,y-.084,y+.084,'roof')
-     }
-   }
-   // Never offer the glass canopy as an ordinary touchdown through the courtyard.
-   canopyAt(X,Z+7,16.89,F+6*H+.204,F+6*H+5.38);
    const ripples=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});
    ripples.name='潮庭 · 环形涟漪';
    ripples.customProgramCacheKey=()=>'tide-pool-10';

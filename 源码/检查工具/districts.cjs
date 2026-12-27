@@ -15,6 +15,7 @@ const groups={
  villas:['villa-walk10','villa-links10','villa-close10','villa-pair10'],
  hotel:['bay-routes','bay-hotel','bay-suiteAct','bay-heads','bay-cordial','court10','bay-shoreMenu'],
  mall:['mall-access','mall-walktest'],
+ landing:['mallLanding10'],
  studios:['mall-stories'],
  port:['port-paths','port-regress','port-crowd','port-journey'],
  lake:['lake10'],
@@ -76,6 +77,7 @@ function verify(key,out){
   if(key==='jetflight10')assert(out.doors>=12&&out.sweeps>=10000&&out.speeds.length===5);
   if(key==='bay10')assert(out.cases>7000);
   if(key==='port-journey')assert(data.pass&&data.purchases.length>=5);
+  if(key==='mallLanding10')assert(out.samples>=20000&&out.flights>=69&&out.edgeStable>0&&out.edgeStable+out.edgeHover>=14&&out.maxDrop<.295);
   if(key==='mall-walktest')assert(out.pass&&out.guestRoutes>=30);
   if(key==='port-crowd')assert(data.all>=150&&data.valid===data.all&&data.crowdChat);
   if(key==='palms10')assert(out.count>3000&&out.sections===4*out.count&&out.matchedCards===out.count);
