@@ -34,6 +34,9 @@ function permitted9(x,y,z){
  return (!partial9.resort||partial9.resort.allowedAt(x,y,z))&&(!partial9.plots||partial9.plots.allowed(x,y,z))
 }
 function hit(r,x,z,pad=0){
+ // A shoe rests on the step under its centre. The full capsule radius
+ // would put it on the next stair for almost the entire travel cycle.
+ if(r.tread)return abs(x-r.x)<=r.w+pad&&abs(z-r.z)<=r.d+min(.004,pad);
  const dx=x-r.x,dz=z-r.z,u=max(0,abs(dx*r.c-dz*r.s)-r.w),v=max(0,abs(dx*r.s+dz*r.c)-r.d);
  return u*u+v*v<=pad*pad
 }

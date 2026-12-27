@@ -151,23 +151,33 @@ function seek(dt){
   if(state.travel==='foil')return rideWave(x,z);
   return traverseGround(x,z,startFoot)
  }
+ let rideZ=0;
  for(let i=0;i<slices;i++){
   velX+=(dx-velX)*smooth;velZ+=(dz-velZ)*smooth;
+  const time=state.time-(slices-i)*step;
+  const belt=!state.boat&&!state.travel&&grounded&&P.x>58&&P.x<92&&P.z> -320&&P.z< -306?
+    partial9.escalator?.(P.x,P.y,P.z,time):null;
   if(!state.boat&&state.travel!=='foil')riseAndFall(step);
-  const x=P.x+velX*step,z=P.z+velZ*step,y0=P.y;
-  if(abs(velX)+abs(velZ)<.0001)continue;
+  if(belt)belt.advance(time+step);
+  const carry=belt&&grounded?belt.velocity*step:0;
+  const x=P.x+velX*step,z=P.z+velZ*step+carry,y0=P.y;
+  if(!carry&&abs(velX)+abs(velZ)<.0001)continue;
+  const z0=P.z;
   const moved=tryMove(x,z);
   if(onBoard&&!state.travel)break;
-  if(moved)continue;
-  if(abs(velX)>.0001&&!tryMove(x,P.z))velX*=.64;
-  if(onBoard&&!state.travel)break;
-  if(abs(velZ)>.0001&&!tryMove(P.x,z,y0))velZ*=.64;
+  if(!moved){
+    if(abs(velX)>.0001&&!tryMove(x,P.z))velX*=.64;
+    if(onBoard&&!state.travel)break;
+    if((carry||abs(velZ)>.0001)&&!tryMove(P.x,z,y0))velZ*=.64
+  }
+  if(carry&&abs(P.z-z0)>.000001)rideZ+=carry;
   if(onBoard&&!state.travel)break
  }
  if(state.boat){myBoat.yaw+=shortAngle(P.yaw-myBoat.yaw)*(1-Math.exp(-6*dt));if(hypot(P.x-20,P.z-31)>10)stamp('paddle')}
  state.swim=P.y<-.12&&!game.inside()&&!state.boat&&state.travel!=='foil'&&grounded;
  if(state.swim&&state.travel==='scooter'){state.travel='';toast('滑板车已收好 · 按 R 换冲浪板',2)}
- state.speed=hypot(P.x-oldX,P.z-oldZ)/dt;
+ // A standing passenger should neither bob nor play walking sounds.
+ state.speed=hypot(P.x-oldX,P.z-oldZ-rideZ)/dt;
  const t0=walkTime;walkTime+=state.speed*dt*1.36;
  if(!state.swim&&grounded&&!state.boat&&!state.travel&&Math.floor(t0/PI)!==Math.floor(walkTime/PI))tone(76,.105,.068);
  if(!grounded||wasAir)viewY=P.y;

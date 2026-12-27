@@ -463,17 +463,47 @@ const Mall10=(()=>{
      m.panel(x,y+H/2,z,.82,H,.196,gold,metal,0,[0,-s*a,0])
    }
  }
+ // Moving treads retain their original grid memberships. A tread moves
+ // just .344 m before wrapping to the next index, within the 1.29 m pad
+ // used when indexing walls. The comb at either landing is stationary.
+ const treadRate=7.46;
+ function moveTreads(b,t){
+   if(t===b.last)return;
+   const phase=(t*treadRate*b.s%1+1)%1;
+   b.last=t;b.phase=phase;
+   b.t.position.z=b.a-b.d*phase;b.t.position.y=b.y+b.h*phase;
+   for(let j=0;j<b.mobile.length;j++){
+     const r=b.mobile[j];
+     r.z=Z+b.a-(j-.5+phase)*b.d;
+     r.top=F+b.y+(j+phase)*b.h+.005;
+     r.bottom=r.top-.54
+   }
+ }
+ // Only a grounded passenger in the belt between the rails is carried.
+ // Stepping off, jumping or going up in a jet pack releases it immediately.
+ partial9.escalator=(x,y,z,t)=>{
+   const u=x-X,w=z-Z,s=u<0?-1:1;
+   if(abs(abs(u)-14.15)>1.575||w<-.5-(s>0?.86:.31)||w>10.5+(s>0?.31:.86))return null;
+   const local=y-F-H*clamp((10.5-w)/11,0,1),n=Math.round(local/H);
+   if(n<0||n>=5||abs(local-n*H)>.34)return null;
+   const belt=escalators[2*n+(s>0?1:0)];
+   moveTreads(belt,t);return belt
+ };
  function escalator(m,n,s){
    const x=14.15*s,y=n*H,a=10.5,b=-.5,run=a-b,steps=32,h=H/steps,d=run/steps;
-   for(let j=0;j<steps;j++)slab(x,a-(j+.5)*d,3.73,d+.002,y+(j+1)*h,.54);
    let t=group((n+1)+'F · '+(s===1?'上行':'下行'),live,x,y,a),q=model(t,false);
+   const belt={s,t,y,a,h,d,mobile:[],phase:0,last:-1,velocity:-s*treadRate*d,advance:time=>moveTreads(belt,time)};
    for(let j=-1;j<steps-1;j++){
+     const y1=F+y+(j+1)*h+.005;
+     const r=addRect(walls,X+x,Z+a-(j+.5)*d,3.57,d+.001,0,y1-.54,y1,'slab');
+     r.tread=true;belt.mobile.push(r);
      q.panel(0,(j+.5)*h,-(j+.5)*d,3.335,h+.004,d+.002,0x576265,metal);
      q.panel(0,(j+1)*h,-(j+.5)*d,3.324,.009,d-.017,steel,metal);
      q.panel(0,(j+1)*h+.006,-(j+.05)*d,3.322,.011,.023,0xf3d08b,metal)
    }
    m.panel(x,y+H-.105,b+d*.5,3.33,.209,d+.013,steel,metal);
-   q.end();escalators.push({s,t,y,a,h,d});
+   addRect(walls,X+x,Z+b+d*.5,3.57,d+.001,0,F+y+H-.54,F+y+H,'slab').tread=true;
+   q.end();escalators.push(belt);
    function p(u,k,g){return [x+u,y+H*k+g,a-run*k]}
    for(let u of [-1.84,1.84]){
      for(let [l,r,c,mat] of [[-.61,.13,bronze,metal],[.13,1.071,sea,glass],[.18,.228,champ,light],[1.055,1.128,ink,metal]]){
@@ -505,12 +535,14 @@ const Mall10=(()=>{
      const end=safeSite(X+x,Z+(s>0?-2:12),Yf(dest),false,.89,state.peer);
      if(!end||abs(end.y-Yf(dest))>.12){toast('扶梯出口有人，请稍候。');return}
      clearKeys();
-     game.ride(5.6,(u,o)=>{
-       const k=clamp((u-.11)/.78,0,1),w=s>0?k:1-k;
-       const arrival=R8.smooth(.89,1,u);
-       o.x=L(L(q.x,X+x,R8.smooth(0,.115,u)),end.x,arrival);
-       o.z=L(L(q.z,Z+L(a,b,w),clamp(u/.11,0,1)),end.z,arrival);
-       o.y=Yf(n)+H*w+.062*sin(PI*k);
+     const runTime=steps/treadRate,seconds=runTime+1.24;
+     game.ride(seconds,(u,o)=>{
+       belt.advance(state.time);
+       const k=clamp((u*seconds-.62)/runTime,0,1),w=s>0?k:1-k;
+       const arrival=R8.smooth(seconds-.62,seconds,u*seconds),enter=R8.smooth(0,.62,u*seconds);
+       o.x=L(L(q.x,X+x,enter),end.x,arrival);
+       o.z=L(L(q.z,Z+L(a,b,w),enter),end.z,arrival);
+       o.y=supportAt(o.x,o.z,Yf(n)+H*w);
        o.yaw=q.yaw+shortAngle(face-q.yaw)*R8.smooth(0,.16,u)-s*.49*sin(k*PI);
        o.pitch=L(q.pitch,s>.1?.098:-.304,R8.smooth(0,.13,u))
      },()=>{place(end.x,end.z,face,-.062,end.y);toast((dest+1)+'F　'+stack[dest])},'扶梯 · '+(dest+1)+'F')
@@ -568,10 +600,7 @@ const Mall10=(()=>{
    });
    game.tick(t=>{
      if(!shell.visible)return;
-     for(let {s,t:g,y,a,h,d} of escalators){
-       const phase=(t*7.46*s%1+1)%1;
-       g.position.z=a-d*phase;g.position.y=y+h*phase
-     }
+     for(const belt of escalators)moveTreads(belt,t);
      for(let f of tide)f(t)
    })
  }
