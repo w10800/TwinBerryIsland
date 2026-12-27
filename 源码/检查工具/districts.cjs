@@ -9,6 +9,7 @@ const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
  atlas:['landmarks10'],
+ mirrors:['reflection10'],
  connections:['itineraries10','network10'],
  cove:['arcade10','jetflight10','bay10','tide10','water10','palms10','lugeClearance10','diorama10','skyline10'],
  villas:['villa-walk10','villa-links10','villa-close10','villa-pair10'],

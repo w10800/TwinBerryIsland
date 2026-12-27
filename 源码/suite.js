@@ -584,12 +584,13 @@ for(let k=0;k<5;k++){
 }
 const glowGeo=new T.BufferGeometry();glowGeo.setAttribute('position',new T.Float32BufferAttribute(cloudP.flatMap(o=>o.slice(0,3)),3));
 glowGeo.setAttribute('diam',new T.Float32BufferAttribute(cloudP.map(o=>o[3]),1));
-sub.add(new T.Points(glowGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+// Two emitters belong to the entrance lanterns above the waterline.
+// Leave the small light cloud available even when the dry room is hidden.
+const lampHalos=new T.Points(glowGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  vertexShader:`attribute float diam;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(384.,diam*480./max(.1,-p.z));}`,
  fragmentShader:`void main(){float f=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.49,.15,.19*pow(1.-smoothstep(.0,.5,f),2.5));}`
-})));
-
-
+}));
+lampHalos.name='月下眠 · 门廊光晕';porch.add(lampHalos);
 
 flush();tintRoom(sub);
 // A shallow, refracting ocean ceiling, with shafts estimated along the view ray.
@@ -908,13 +909,26 @@ function reefLife(t){
 }
 
 
+// The enclosure is entirely below the sea plane. From above it is
+// visible only down the stairs, through two parallel side walls. The
+// stair and its timber canopy belong to porch and are always present.
+sub.name='月下眠 · 海底影院和卧室';
+mirrorExcluded.push(sub);
+let closeToDoor=false;
+detailCallbacks.push(camera=>{
+ const eye=camera.position;
+ // Use a generous sight cone through the door, even in third person.
+ const throat=2.31+.53*max(0,-23.27-eye.z);
+ sub.visible=game.inside()||closeToDoor&&eye.z< -13.57&&abs(eye.x-X)<throat
+});
 sub.visible=false;
 game.poi('suite','海底卧室',X,-23.8,'朝海走下楼梯，穿过影音厅，进入玻璃穹顶下的卧室。',2.6);
 game.poi('lounge','地下影院',X-6,-5,'循海底卧室楼梯下到地下一层，向西走可播放海岛短片。',3.4);
 game.tick((t,dt)=>{
  let p=game.P;
- sub.visible=game.inside()||hypot(p.x-X,p.z+22)<14;
- if(!sub.visible)return;
+ closeToDoor=hypot(p.x-X,p.z+22)<14;
+ lampHalos.visible=game.inside()||closeToDoor;
+ if(!lampHalos.visible)return;
  
  reefUniforms.film.value=screen.material.uniforms.show.value;
  screen.material.uniforms.t.value+=dt*screen.material.uniforms.show.value;

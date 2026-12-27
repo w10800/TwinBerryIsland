@@ -516,6 +516,10 @@ function ring(coordinates,idx){
        const inv=1/sqrt(1+a*a+b*b);
        norm.setXYZ(p,a*inv,inv,b*inv)
      }
+     // Keep the actual extended bounds including the seam below the tile.
+     if(!geo.boundingBox)geo.boundingBox=new T.Box3();
+     geo.boundingBox.min.set(x0,lo-max(.18,min(17,s*1.01)),z0);
+     geo.boundingBox.max.set(x0+t,hi,z0+t);
      if(!geo.boundingSphere)geo.boundingSphere=new T.Sphere();
      geo.boundingSphere.center.set(x0+t/2,(hi+lo)*.5,z0+t/2);
      geo.boundingSphere.radius=hypot(t*.707107,(hi-lo)*.5+17);
@@ -585,6 +589,20 @@ function ring(coordinates,idx){
         q.land.geometry=generate(q.a,q.b,q.t,q.wanted,true)
       }
    }
+   // Use the final oblique view including its exact clipping planes.
+   // A shallow tile has far less height than width. A box is much
+   // tighter here than a sphere as wide as the 288 m tile.
+   const reflectedFrustum=new T.Frustum(),clipView=new T.Matrix4();
+   group.userData.reflection=(camera,waterY,omit)=>{
+      reflectedFrustum.setFromProjectionMatrix(clipView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      for(const e of tiles){
+         const o=e.land;if(!o.visible)continue;
+         const b=o.geometry.boundingBox;
+         if(b&&(b.max.y<waterY||!reflectedFrustum.intersectsBox(b))){
+            omit.push(o);o.visible=false;
+         }
+      }
+   };
    group.userData.stream=update;
    if(typeof detailCallbacks!=='undefined')detailCallbacks.push(update);
    return group

@@ -137,6 +137,7 @@ const optics=(()=>{
   }
   return result
  }
+ const omitted=[];
  function mirrorAt(camera,yNow,mirror,view,w){
   const eye=camera.position;
   mirror.setSize(max(2,w),max(2,Math.round(w/camera.aspect)));
@@ -160,13 +161,15 @@ const optics=(()=>{
   view.bounce.value=0;view.reflection.value=null;
   const prev=ren.getRenderTarget(),shadows=ren.shadowMap.needsUpdate;
   ren.shadowMap.needsUpdate=false;
+  const surface=sea.visible,pool=matPool.visible;
   sea.visible=false;matPool.visible=false;
-  for(let m of mirrorExcluded)m.visible=false;
+  for(const item of mirrorExcluded)if(item.visible){item.visible=false;omitted.push(item)}
   try{
+   landTiles.userData.reflection(reflected,yNow,omitted);
    ren.setRenderTarget(mirror);ren.clear();ren.render(scene,reflected)
   }finally{
-   ren.setRenderTarget(prev);sea.visible=true;matPool.visible=true;
-   for(let m of mirrorExcluded)m.visible=true;
+   ren.setRenderTarget(prev);sea.visible=surface;matPool.visible=pool;
+   while(omitted.length)omitted.pop().visible=true;
    ren.shadowMap.needsUpdate=shadows
   }
   view.reflection.value=mirror.texture;view.bounce.value=1;view.waterline.value=yNow
