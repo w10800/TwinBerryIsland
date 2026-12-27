@@ -157,21 +157,91 @@ const Nature10=(()=>{
     if(!th||y>D[n+1]+th*.817||y+h<D[n+1]-.442)return false;
     return (x-D[n])**2+(z-D[n+2])**2<(r+th*.0257)**2
  }
- function streetTree(x,y,z,h,k){
+ // Shallow, flush tree wells. Keep the root collar in dark earth, with
+ // recessed drainage channels, a bronze rim and stone trim outside it.
+ // The paving stays walkable. One mesh serves all visible paved streets.
+ const grates=new Map();
+ function rememberWell(key,x,y,z,h,rotation){
+    if(!grates.has(key))grates.set(key,[]);
+    grates.get(key).push({x,y,z,r:clamp(h*.061+.236,.734,.969),rotation})
+ }
+ function makeWell(){
+   const g=new T.Group(),m=R8.model(g,false),metal=R8.plain;
+   const point=(a,r,h)=>[sin(a)*r,h,cos(a)*r];
+   const arc=(a,b,start,end,h,colour,y=h)=>{
+      m.face(point(a,start,h),point(a,end,y),point(b,end,y),point(b,start,h),colour,metal)
+   };
+   const iron=0x374746,tea=0x685446,brass=0xb29262;
+   for(let j=0;j<48;j++){
+      const a=TAU*j/48,b=TAU*(j+1)/48,tone=j%2?0x354746:0x3e4d4a;
+      // Stone surround is slightly chamfered along the outside.
+      arc(a,b,.926,1,.019,0x998a71,.006);
+      arc(a,b,.856,.926,.019,j%6?0xc8bcaa:0xa59985);
+      arc(a,b,.844,.857,.016,brass,.019);
+      arc(a,b,.811,.844,.016,iron);
+      arc(a,b,.426,.812,.007,0x1a2422);
+      arc(a+.016,b-.016,.457,.81,.015,tone);
+      arc(a,b,.62,.645,.016,0x50615e);
+      arc(a,b,.431,.458,.016,0x63594b);
+      arc(a,b,.405,.431,.012,brass,.016);
+      arc(a,b,.208,.405,.009,j%3===0?0x47392d:0x4d4033);
+      arc(a,b,.001,.208,.013,0x28231b,.009);
+      if(j%6===0){
+        m.disc(.742*sin(a),.018,.742*cos(a),.022,.011,brass,metal,7)
+      }
+      if(j%2===0){
+        const d=.265+.122*R8.hash(j,476),v=R8.hash(35,j);
+        m.panel(d*sin(a),.014,d*cos(a),.025+.04*v,.009,.026, v>.8?0x927b58:tea,metal,0,[0,a+.184*v,0])
+      }
+   }
+   m.end();
+   const wells=new T.InstancedMesh(g.children[0].geometry,metal,144);
+   wells.name='铺装 · 青铜篦与树池';wells.visible=false;wells.count=0;
+   wells.frustumCulled=false;wells.receiveShadow=true;
+   wells.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   root.add(wells);
+   return wells
+ }
+ const wellBatch=makeWell(),wellPose=new T.Matrix4();
+ function displayWells(eye,q){
+   const limit=eye.y<300?(q===2?86:q===1?65:46):0;
+   const cap=wellBatch.instanceMatrix.count;
+   let n=0;
+   if(limit)for(let cell of scratch){
+      if(cell.r>(limit+138)**2||n===cap)break;
+      const wells=grates.get(tileKey(cell.i,cell.j));if(!wells)continue;
+      for(const p of wells){
+         if(n===cap)break;
+         const x=p.x-eye.x,z=p.z-eye.z;
+         if(x*x+z*z+(p.y-eye.y)**2>limit**2||horizon.outside(x,z,2.4,false))continue;
+         const a=p.rotation*TAU,c=p.r*cos(a),s=p.r*sin(a);
+         wellPose.set(c,0,s,p.x,0,1,0,p.y,-s,0,c,p.z,0,0,0,1);
+         wellBatch.setMatrixAt(n++,wellPose)
+      }
+   }
+   wellBatch.count=n;wellBatch.visible=n>0;
+   if(n){
+      const attr=wellBatch.instanceMatrix;attr.clearUpdateRanges();attr.addUpdateRange(0,n*16);attr.needsUpdate=true
+   }
+ }
+
+ function streetTree(x,y,z,h,k,paved=false){
     const key=tileKey(Math.floor(x/tile),Math.floor(z/tile));
     let t=streets.get(key);if(!t){t=[];streets.set(key,t)}
     if(t.some((v,i)=>i%6===0&&(v-x)**2+(t[i+2]-z)**2<11.19))return;
     const u=hash(Math.floor(x*413),Math.floor(z*83));
+    if(paved)rememberWell(key,x,y,z,h,u);
     if(k===4&&coast(x,z)>-432){
        avenuePalms.push([x,y,z,h,TAU*u]);
        t.push(x,y,z,0,k,u);++cityCount;return
     }
-    t.push(x,y,z,h,k,u);++cityCount;
+    // Street beds need a root flare contained inside the soil aperture.
+    t.push(x,y,z,h,paved?k+8:k,u);++cityCount;
     block(x,z,h*.046,h*.046,0,y-.27,y+h*.795,'trunk')
  }
  for(const q of town.areas)for(let [x,z,h,a] of q.trees){
     const k=hash(Math.floor(x*4),Math.floor(z*5));
-    streetTree(x,q.G+.047,z,h,a===2||a&&k<.445?4:(0|k*3.999))
+    streetTree(x,q.G+.047,z,h,a===2||a&&k<.445?4:(0|k*3.999),!q.marine)
  }
  for(let [x,z,h,t] of town.parkTrunks){
     const q=town.districtAt(x,z);
@@ -189,8 +259,33 @@ const Nature10=(()=>{
     const record={mesh,raw:mesh.instanceMatrix.array,tint:mesh.instanceColor.array,cap};
     batches.push(record);return record
  }
+ // Constrain the collar, keeping the natural forks, UVs and leaf joints.
+ // The source meshes are shared with forest and park trees and stay intact.
+ const kerbWood=[],streetBark=new T.Color(0xd5b581);
+ function streetStem(original){
+    const g=original.clone(),p=g.attributes.position;
+    if(original.userData.aerialRoots){
+       const trimmed=Array.from(original.index.array);
+       for(const [a,b] of original.userData.aerialRoots.slice().reverse())trimmed.splice(a,b-a);
+       g.setIndex(trimmed)
+    }
+    for(let j=0;j<p.count;j++){
+       const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+       if(y>=.201)continue;
+       const r=hypot(x,z);
+       if(r<.00001)continue;
+       const limit=.0241*Math.tanh(r/.0241);
+       const weight=1-S(.019,.201,y),f=1-weight*(1-limit/r);
+       p.setXYZ(j,x*f,y,z*f)
+    }
+    g.computeBoundingSphere();return g
+ }
  for(let i=0;i<4;i++){
     const o=Canopy10.bodies[i];
+    kerbWood[i]=[
+       bucket(streetStem(o.wood),Canopy10.bark,'街树 · 树脚',32,true),
+       bucket(streetStem(o.timber),Canopy10.bark,'街树 · 侧枝',116)
+    ];
     flora[i]=[
        bucket(o.near,Canopy10.leaf,'林间 · 叶簇',160,true),
        bucket(o.wood,Canopy10.bark,'林间 · 树皮',160,true),
@@ -220,7 +315,7 @@ const Nature10=(()=>{
        let x=data[i],y=data[i+1],z=data[i+2],dx=x-eye.x,dz=z-eye.z;
        const dy=eye.y-y-height*.46,r=dx*dx+dy*dy+dz*dz;
        if(r>far||horizon.outside(dx,dz,18,r<prox))continue;
-       const k=data[i+4],u=data[i+5],palm=k===4;
+       const paved=data[i+4]>=8,k=data[i+4]%8,u=data[i+5],palm=k===4;
        const band=r<prox?0:r<medium?2:4,plant=flora[k];
        const size=height*(.819+.291*u);
        let c=band===4?size:size*cos(u*TAU),s=band===4?0:size*sin(u*TAU);
@@ -231,7 +326,10 @@ const Nature10=(()=>{
        }else{
           colour.set(palettes[k]).multiplyScalar(energy);
           add(plant[band],x,y-(palm?.05:.012)*height,z,c,s,height,colour);
-          if(!palm&&band!==4)add(plant[band+1],x,y-.012*height,z,c,s,height,bark)
+          if(!palm&&band!==4){
+             const stem=paved?kerbWood[k][band/2]:plant[band+1];
+             add(stem,x,y-.012*height,z,c,s,height,paved?streetBark:bark)
+          }
        }
        submitted++
     }
@@ -261,6 +359,7 @@ const Nature10=(()=>{
           const block=getCell(i,j);fill(block.data,eye,detail*detail,medium*medium,far*far)
        }
     }else pending=false;
+    displayWells(eye,q);
     if(active.size>792){
        for(let [k,t] of active)if(t.frame<frame-88)active.delete(k)
     }
@@ -273,6 +372,6 @@ const Nature10=(()=>{
     }
  }
  detailCallbacks.push(update);
- return {root,guard,forTrees,protectedAt,update,avenuePalms,get cached(){return active.size},get drawn(){return submitted},cityCount}
+ return {root,guard,forTrees,wellBatch,protectedAt,update,avenuePalms,get cached(){return active.size},get drawn(){return submitted},cityCount}
 })();
 partial9.trees100=Nature10;

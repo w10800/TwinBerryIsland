@@ -40,9 +40,16 @@ function actorGeometry(parts){
  }
  bodyMeshes9.set(parts,geo);return geo
 }
-function makeActor(type,costume=null){
+function makeActor(type,costume=null,role=''){
+ if(role==='driver'&&!costume){
+   costume=type==='host'?['#e5e7db','#174752','#29394d',.968]:['#244c65','#d8c290','#243744',1.064]
+ }
+ if(type==='coach'&&!costume&&role==='visitor')costume=['#376274','#e5ce9d','#a98e63',1.064];
+ if(type==='coach'&&!costume&&role==='attendant')costume=['#477872','#f0d594','#253c45',1.064];
  const root=new T.Group(),asset=casts[type];root.name=type;
  root.userData.onHoliday=!!costume;
+ root.userData.staffRole=role;
+ root.userData.flotation=type==='coach'&&!costume;
  const [shirt,accent,shorts,scale]=costume||({
     guide:['#e4ac51','#a4462f','#1f665c',.983],
     ranger:['#6e7955','#704026','#65503b',1.038],

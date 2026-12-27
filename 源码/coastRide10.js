@@ -451,7 +451,7 @@ function scenicCoach10(options){
    o.wheel.rotation.z=-p.turn*1.832;
    const near=ride||distance<32**2;
    if(!o.driver&&near&&used<=2&&typeof makeActor==='function'){
-     const driver=o.driver=makeActor(code==='A3'?'coach':'host');
+     const driver=o.driver=makeActor(code==='A3'?'coach':'host',null,'driver');
      driver.root.position.set(.579,1.221-.49*driver.scale,2.283);driver.root.name=name+' · 驾驶员';
      o.g.add(driver.root)
    }

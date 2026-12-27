@@ -5768,7 +5768,7 @@ const Resort9=(()=>{
    for(let {a,d} of visible){
      let actor=staff.find(o=>o.anchor===a)||staff.find(o=>!o.anchor);
      if(!actor){
-       actor=makeActor(['host','coach','guide'][staff.length]);
+       actor=makeActor(['host','coach','guide'][staff.length],null,'attendant');
        world9.add(actor.root);staff.push(actor)
      }
      actor.anchor=a;

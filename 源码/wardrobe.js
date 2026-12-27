@@ -99,7 +99,11 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
     outgoingLight+=diffuseColor.rgb*(.027+edge*edge*.151);
     #include <opaque_fragment>`)
  };
- const patternKey=[type,+root.userData.onHoliday,shirt,accent,shorts].join('/');
+ // The same skeleton works at the boat dock, at a reception counter
+ // and in town. Only the water-sports instructor wears flotation gear.
+ const vestOn=!!root.userData.flotation;
+ const operator=root.userData.staffRole==='driver';
+ const patternKey=[type,+root.userData.onHoliday,+vestOn,+operator,shirt,accent,shorts].join('/');
  const known=garmentPatterns10.get(patternKey);
  if(known)return fitGarment10(known,dress,mat,phase);
  const geom=new T.BufferGeometry(),pos=[],cols=[],index=[],weights=[],ids=[],uvs=[],kinds=[];
@@ -171,7 +175,7 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
   return .974+f*.06+.041*cos(a)+.051*t*sin(45*y+1.57*cos(4*a)+4.*a)
  };
  let y0=joints[0].y;
- const topColor=coach&&!root.userData.onHoliday?'#27495d':shirt;
+ const topColor=vestOn?'#27495d':shirt;
  const tailored=(p)=>[1,0,clamp((p[1]-.934)*8.6,0,1)];
  bone=tailored;
  const sizes=[[.957,.143,.098,0,.002,.72],[.988,.149,.105],[1.021,.166,.13],[1.046,.155,.132],[1.063,.164,.125],[1.111,.15,.118],[1.152,.151,.125],[1.206,.164,.136],[1.244,.173,.149],[1.279,.178,.147],[1.32,.185,.126],[1.362,.187,.108],[1.398,.198,.102],[1.413,.188,.095],[1.424,.165,.088],[1.436,.141,.084],[1.448,.109,.08],[1.459,.072,.076],[1.46,.046,.06],[1.46,0,0]];
@@ -188,7 +192,7 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  contour([0,1.411,offset*.43],[[.0,.099,.093],[.012,.093,.085],[.044,.077,.076],[.062,.071,.076],[.066,.065,.071],[.067,.058,.068]],collar,46,(p,a)=>{
   p[1]-=.060*pow(max(cos(a),0),4);p[2]+=.012*max(.0,cos(a));return .81+.15*sin(2*a)
  });
- if(!coach){
+ if(!vestOn){
   for(let s of [-1,1]){
    let along=[[s*.006,1.363,.127*shirtW],[s*.015,1.369,.123*shirtW],[s*.033,1.41,.110*shirtW],[s*.054,1.46,.073*shirtW],[s*.064,1.473,.002]];
    let outer=[[s*.071,1.325,.144*shirtW],[s*.082,1.346,.130*shirtW],[s*.099,1.409,.094*shirtW],[s*.079,1.451,.057*shirtW],[s*.073,1.461,-.021]];
@@ -203,14 +207,14 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
    layer=4;bulb(0,edge[i][1],edge[i][2]+.005,.0056,.0056,.0027,i===4?gold:linen,12)
   }
   layer=0;
-  if(guide||blue||ranger){
+  if(guide||blue||ranger||coach){
    const px=.104*shirtW;
    panel([[px-.04,1.17,.125*shirtW],[px-.05,1.226,.141*shirtW],[px-.053,1.274,.154*shirtW]],[[px+.037,1.178,.084*shirtW],[px+.039,1.227,.104*shirtW],[px+.038,1.27,.111*shirtW]],c1(shirt,.93),5,.005);
    panel([[px-.054,1.251,.151*shirtW],[px-.052,1.276,.155*shirtW]],[[px+.041,1.248,.105*shirtW],[px+.04,1.277,.112*shirtW]],c1(shirt,1.084),6,.009);
    layer=4;bulb(px,1.251,.142*shirtW,.005,.005,.003,gold,10);layer=0
   }
  }
- if(guide||ranger||red||blue){
+ if(guide||ranger||red||blue||operator||coach&&!vestOn){
   // Woven name tab with an enamel island mark and two small brass fasteners.
   const X=.118*shirtW,Y=1.26,Z=.137*shirtW+offset*.27;
   const A=(x,y,add=0)=>[X+x,Y+y,Z-.57*x+add];
@@ -233,7 +237,7 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  // Skirt panels flex with the gait. The hips keep the gathered waist anchored.
  bone=0;
  const skirtStart=pos.length/3,skirtEnd=female?(host?.484:red?.61:.573):.0;
- if(female){
+ if(female&&!operator){
   const skew=(p,a,y)=>{
    const k=clamp((.954-y)/(.954-skirtEnd),0,1.09);
    const offset=.007*(.48+.87*k)*(sin(16*a+y*3)+.63*sin(a*27-y*4)+.29*cos(34*a+6*y));
@@ -295,9 +299,9 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
     layer=4;bulb(pt[0]+.034,pt[1]+.037,pt[2],.006,.016,.016,gold);
     bulb(pt[0]+.039,pt[1]+.037,pt[2],.005,.013,.013,'#203e46')
    }
-   if(!female){
+   if(!female||operator){
     layer=0;bone=p=>[id+3,0,clamp((.969-p[1])*6.,0,1.)];
-    const bottom=coach?.627:.575;
+    const bottom=operator?.546:coach?.627:.575;
     const cut=[ [bottom,.098,.128],[bottom+.013,.099,.129],[bottom+.041,.095,.124],[.684,.101,.14],[.738,.102,.146],[.815,.098,.155],[.914,.106,.149],[.948,.088,.13],[.969,.074,.105] ];
     const a=[.098*s,0,.005];
     contour(a,cut,shorts,50,(p,k,y)=>{let f=cos(13*k-7*y)+.4*sin(23*k+y*17);p[2]+=.004*f*cos(k);p[0]+=.003*f*sin(k);return .94+.06*f});
@@ -340,7 +344,7 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
   piping([...panelA,...panelB.reverse()],.00155,rope);
   layer=4;bulb(-.164,.901,.177,.012,.012,.005,gold)
  }
- if(coach){
+ if(vestOn){
   bone=1;layer=0;
   // The padded flotation panels follow the chest in cross-section. Webbing,
   // retroreflective tape and edging are sampled on the same curved surface.
@@ -495,7 +499,7 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  }
  for(let [attr,a,k] of [['position',pos,3],['color',cols,3],['uv',uvs,2],['sewing',kinds,1],['skinWeight',weights,4]])geom.setAttribute(attr,new T.Float32BufferAttribute(a,k));
  geom.setAttribute('skinIndex',new T.Uint8BufferAttribute(ids,4));geom.setIndex(index);geom.computeVertexNormals();
- const pattern={source:geom,start:skirtStart*3,end:skirtCount*3,y0,female};
+ const pattern={source:geom,start:skirtStart*3,end:skirtCount*3,y0,female:female&&!operator};
  if(garmentPatterns10.size>=12)garmentPatterns10.delete(garmentPatterns10.keys().next().value);
  garmentPatterns10.set(patternKey,pattern);
  return fitGarment10(pattern,dress,mat,phase)

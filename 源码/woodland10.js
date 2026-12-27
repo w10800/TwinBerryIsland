@@ -204,7 +204,7 @@ const Canopy10=(()=>{
  ];
  function skeleton(o,n){
    const r=stream(21172+n*0x173122);
-   const near=buffers(),mid=buffers(),wood=buffers(),timber=buffers(),tips=[],segments=[];
+   const near=buffers(),mid=buffers(),wood=buffers(),timber=buffers(),tips=[],segments=[],aerialRoots=[];
    const shape=(pts,rads,d,c='#736751',prune=0)=>{
       branch(wood,pts,rads,d,r(1,93),color(c,r(.628,1.056)));
       if(!prune){
@@ -239,7 +239,9 @@ const Canopy10=(()=>{
          const end=translate(q,a+.24,.036,-q.y-.082);
          const arr=[q,blend(q,end,.37),blend(q,end,.73),end];
          arr[1].x-=.018;arr[2].z-=.006;
-         shape(arr,[.0032,.002,.002,.003],5,'#6e5733',1)
+         const start=wood.ix.length;
+         shape(arr,[.0032,.002,.002,.003],5,'#6e5733',1);
+         aerialRoots.push([start,wood.ix.length])
       }
       for(let k=-1;k<=1;k++){
          const turn=a+k*r(.736,1.318)+r(-.16,.17);
@@ -275,6 +277,9 @@ const Canopy10=(()=>{
       }
    }
    const g=[near,wood,mid,timber].map((g,i)=>g.finish(o.name+[' · 新枝',' · 树皮',' · 外枝',' · 分杈'][i]));
+   // Forest banyans keep their long aerial roots. Only the copies
+   // grown in a street grate prune these index ranges.
+   if(aerialRoots.length)g[1].userData.aerialRoots=aerialRoots;
    return {name:o.name,near:g[0],wood:g[1],mid:g[2],timber:g[3],segments,tips}
  }
  const bodies=forms.map(skeleton);

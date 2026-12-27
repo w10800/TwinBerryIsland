@@ -595,7 +595,7 @@ const Guests9=(()=>{
  }
 
  function newGuest(){
-   const i=pool.length,actor=makeActor(cast[i]),shadow=diskShadow();
+   const i=pool.length,actor=makeActor(cast[i],null,'visitor'),shadow=diskShadow();
    const s={actor,shadow,name:names[i],slot:i,ankle:casts[cast[i]].joints[9][1],lane:null,prop:null,materials:[]};
    actor.root.name='双莓游客 · '+s.name;
    actor.root.traverse(o=>{

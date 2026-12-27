@@ -21,7 +21,7 @@ const groups={
  shore:['lakeside10','shoreLifeCheck','scarpCheck'],
  links:['coastRideCheck','riverRideCheck','coastlink100','checkFerry10','grotto10','express10'],
  south:['blueport10','walking100','walkingLinks100'],
- region:['arteries10','boroughs10','coastlink100','roomsCheck'],
+ region:['arteries10','boroughs10','coastlink100','roomsCheck','streets10'],
  archipelago:['checkFerry10','express10','grotto10','checkIslets10','rivercity10'],
  delta:['foil10','checkSteps10','checkNight10','altitude10','silverCreek','forestwalk10','shuttleCheck10'],
  lifts:['lift10','arcade10','villa-walk10','lake10','court10','mall-walktest','port-journey'],

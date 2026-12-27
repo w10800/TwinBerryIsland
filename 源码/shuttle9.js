@@ -526,7 +526,7 @@ const Shuttle9=(()=>{
    const riders=[],worldPos=new V();
    let view='exterior';
    function spawn(driver){
-     const actor=makeActor(driver?(index===1?'coach':'host'):(index===1?'host':'guide'));
+     const actor=makeActor(driver?(index===1?'coach':'host'):(index===1?'host':'guide'),null,driver?'driver':'visitor');
      const node=actor.root;
      node.name=driver?'接驳驾驶员':'观光乘客';
      node.position.set(driver?.569:-.569,.517,driver?1.941:-1.043);

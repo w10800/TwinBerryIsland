@@ -285,6 +285,18 @@ function streetFace10(){
        float focus100=1.-smoothstep(17.,73.,length(vViewPosition));
        outgoingLight*=mix(.918,1.107,cloud100.g)-lines100*.113*focus100;
        outgoingLight+=diffuseColor.rgb*.067*dusk100;
+       if(kind100< -2.5&&focus100>.0){
+          vec2 stoneUv100=(kind100< -3.5?outside100.zx:outside100.xz)/vec2(.92,.473);
+          stoneUv100.x+=mod(floor(stoneUv100.y),2.)*.5;
+          vec2 end100=abs(fract(stoneUv100)-.5);
+          vec2 bevel100=smoothstep(vec2(.486,.478),vec2(.502),end100);
+          float stoneNoise100=streetNoise(floor(stoneUv100));
+          float slit100=max(bevel100.x,bevel100.y);
+          float mineral100=texture2D(grain100,outside100.xz*.344).r;
+          float light100=.974+.077*(stoneNoise100-.5)+.141*(mineral100-.5);
+          float grout100=.286*slit100*(1.-smoothstep(7.,32.,length(vViewPosition)));
+          outgoingLight*=mix(1.,light100-grout100,focus100);
+       }
      }else if(tint100.y>.5){
        outgoingLight+=diffuseColor.rgb*dusk100*.513;
      }
@@ -527,7 +539,7 @@ const Boroughs10=(()=>{
       const top=q.G+(h?0:.0026);
       const run=(offset,wide,high,tone,A=a,B=b)=>{
         const x=h?(A+B)/2:cross+offset,z=h?cross+offset:(A+B)/2;
-        kit.horizontal(x,top+high,z,h?B-A:wide,h?wide:B-A,tone,-2)
+        kit.horizontal(x,top+high,z,h?B-A:wide,h?wide:B-A,tone,tone===streetPaving?(h?-3:-4):-2)
       };
       block(dx,dz,width,depth,0,q.y-.168,q.G,'slab');
       allRoads.push(r);
