@@ -50,7 +50,7 @@
       guard(aim,'路线缺失',G.active?.index,G.active?.cursor,state.nav);
       const x=P.x,z=P.z;
       keys.add('KeyW');P.yaw=Math.atan2(aim.x-x,z-aim.z);
-      const dt=.041;state.time+=dt;seek(dt);
+      const dt=.041;state.time+=dt;partial9.traffic?.tick(state.time,dt);seek(dt);
       const w=hypot(P.x-x,P.z-z);steps++;d+=w;control++;
       wait=w<.013?wait+1:0;
       if(wait>34){

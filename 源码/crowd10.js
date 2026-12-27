@@ -609,7 +609,7 @@ const Crowd10=(()=>{
        if(close)used++
      }
      drawOne(s,t,close);
-     if(focus||s.d>2.17||s.l.kind==='观众'||abs(P.y-s.y)>1.12)continue;
+     if(focus||s.d>2.17||s.l.client?.inRoad||s.l.client?.waiting||s.l.kind==='观众'||abs(P.y-s.y)>1.12)continue;
      let ok=true;
      for(let j=1;j<6;j++){
        let f=j/6;

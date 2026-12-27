@@ -248,14 +248,16 @@ const Clients10=(()=>{
          c.time=time;
          if(!recent)c.delay=0;
          else if(c.blocked||t<l.wait)c.delay+=t-l.last;
-         const p=sample(l,t-c.delay);
+         let p=sample(l,t-c.delay);
+         c.recent=recent;
+         if(c.crosswalk)p=c.crosswalk(p,t);
          if(recent&&l.stopHere&&t<l.wait){
             p.x=l.stopHere.x;p.z=l.stopHere.z;p.y=prev.y;p.speed=0;p.yaw=l.stopHere.yaw
          }
          if(abs(P.y-p.y)>8.28)continue;
          const d=(p.x-P.x)**2+(p.z-P.z)**2;
          if(d>limit*limit)continue;
-         c.recent=recent;c.p=p;
+         c.p=p;
          const dy=abs(p.y-P.y);
          l.distance=sqrt(d+dy*dy)+1.672*dy-c.priority-(recent?1.96:0);
          options.push(l)

@@ -97,7 +97,7 @@ const ShoreVenues10=(()=>{
  detailCallbacks.push(update);
  // Local names take priority over the containing lake or city.
  function location(x,y,z){
-    if(x<44||x>8031||z< -3565||z> -627)return '';
+    if(x<44||x>8480||z< -3565||z> -627)return '';
     if((z> -3550&&z< -2620&&x>4690&&x<5561)||(x>3630&&x<4870&&z> -1425&&z< -689)){
        for(const p of places){
           const u=x-p.x,v=z-p.z;

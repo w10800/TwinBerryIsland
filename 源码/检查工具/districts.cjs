@@ -25,6 +25,8 @@ const groups={
  townPlan:['checkDogleg10','checkCircles10','checkDoubleWay10'],
  traffic:['checkTraffic10','checkSlowStreets10','checkFootbridge10'],
  crossings:['m1Crossing10'],
+ bankTraffic:['checkBankTraffic10'],
+ channel:['riverChannel10','gradeSeams10'],
  underground:['passroad10','passForest10','passLinks10','passRoute10','karstCheck','karstRoute10'],
  civic:['civicCentres10','civicBridges10','civicSky10'],
  ward:['wardAudit10','rimCheck10','crownLand10'],
@@ -77,6 +79,9 @@ function verify(key,out){
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
   if(key==='network10')assert(out.stations>=293&&out.walks>=576&&out.landmarks>=616&&out.steps>565000&&out.paid===15);
+  if(key==='riverChannel10')assert(out.lines.length===4&&out.samples>=17000&&out.distance>35400&&out.treeRoots>30000&&out.area===100000000);
+  if(key==='checkBankTraffic10')assert(out.stats.cars===40&&out.stats.loops===5&&out.stats.frames>9200&&out.stats.crossings===18&&out.checks>550000);
+  if(key==='gradeSeams10')assert(out.centres===7168&&out.slots>=76000&&out.air>9000&&out.falls>=6);
   if(key==='checkJadeLinks10')assert(out.doors===33&&out.views===3&&out.samples>135000&&out.plans>=216);
   if(key==='checkPearlNetwork10')assert(out.journeys.length===18&&out.boardings>=6&&out.steps>=20000);
   if(key==='checkPearlBanks10')assert(out.door===33&&out.steps>=208000&&out.rides>=207000&&out.R16>=15);

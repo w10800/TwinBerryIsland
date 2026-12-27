@@ -3,6 +3,10 @@
  const fmt=x=>+x.toFixed(5),position=()=>[P.x,P.y,P.z].map(fmt),v=p=>[p.x,p.y,p.z];
  const fail=(...args)=>{if(errors.length<64)errors.push(args)};
  const old={...P},peer=state.peer,started=state.started,snd=sound.enabled;
+ // This clearance survey probes the occupied traffic lanes. The live
+ // simulation and parallel walking audit are in checkBankTraffic10.
+ const parked=partial9.traffic;partial9.traffic=null;
+ try{
  state.started=true;state.peer=null;sound.enabled=false;clearKeys();
  function walk(name,pts,reverse=false,align=.266){
    if(reverse)pts=pts.slice().reverse();
@@ -115,4 +119,5 @@
  clearKeys();place(old.x,old.z,old.yaw,old.pitch,old.y);state.peer=peer;state.started=started;sound.enabled=snd;
  metrics.metres=fmt(metrics.metres);
  return {metrics,traces,errors}
+ }finally{partial9.traffic=parked}
 })()

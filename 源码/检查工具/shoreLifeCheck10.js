@@ -3,6 +3,10 @@
  // collision surfaces drive simulation, rendering and this independent
  // half-stride survey. Restore the player and clock before returning.
  const S=ShoreLife10,C=Clients10,B=Crowd10,clock=IslandClock;
+ if(state.joined||state.modal||Trips.active)return {failed:['请在离线测试页内静止验收']};
+ const zones=[...Traffic10.cities,...BankTraffic10.sectors],times=zones.map(q=>q.clock);
+ const cars=zones.flatMap(q=>q.visibleCars.map(c=>[c,{...c}]));
+ const traffic=partial9.traffic,zebra={frames:0,stripes:0,delay:0,brakes:0,stopped:0,shops:[]};
  const old={...P},eye=cam.position.clone(),saved={started:state.started,time:state.time,peer:state.peer,travel:state.travel,ride:state.ride,seat:state.seat,nav:state.nav,nearest:state.nearest,boat:state.boat,airborne:state.airborne,dark:state.dark,sky:state.sky};
  const minutes=clock.minutes,rate=clock.rate;
  const {abs,min,max,hypot,ceil}=Math,f=n=>Math.round(n*1000)/1000,pos=p=>[f(p.x),f(p.y),f(p.z)];
@@ -47,6 +51,14 @@
    }
    if(g.kind==='market'||g.kind==='slope'){
      const u=(p.x-b.x)*b.c-(p.z-b.z)*b.s,v=(p.z-b.z)*b.c+(p.x-b.x)*b.s;
+     if(bank&&bank.drives.some(d=>p.x>d.start-7.171&&p.x<d.end+7.171)){
+       const v=bank.e*(p.z-bank.center(p.x,true).z);
+       if(v< -2.936)check(v> -bank.UW+.413,'人行道外缘',l.to,pos(p));
+       else if(v<4.146){
+          const t=b.crossing,side=t&&abs((p.x-t.x)*t.tx+(p.z-t.z)*t.tz);
+          check(t&&side<.792&&l.kind==='进店看看','误入车道',l.to,l.kind,pos(p),f(side))
+       }
+     }
      const good=bank?abs(bank.center(p.x,true).z-p.z)<bank.UW-.304:
        v>=b.front+.274&&v<=b.front+2.67;
      if(!good)check(abs(u)<(bank?3.834:2.51)&&v>b.d/2-3.54,'店门连接',g.s.id,l.i,f(u),f(v),pos(p));
@@ -124,7 +136,7 @@
        }
      }
    }
-   check(visitor===33&&slope===33&&sites.size===66&&gate>=50,'沿岸覆盖',visitor,slope,sites.size,gate);
+   check(visitor===33&&slope===33&&sites.size===66&&gate===66,'沿岸覆盖',visitor,slope,sites.size,gate);
    check(bridges.size===3&&counts.audience>=2&&counts.garden>=40&&counts.hill>12&&counts.river>=62,'公共区客流',counts);
    check(day>=lanes.size*.85&&morning>16&&evening>24&&day>morning&&day>evening&&!midnight,'分时客流',morning,day,evening,midnight);
  }
@@ -228,14 +240,95 @@
    state.travel='';
    check(!floating&&!S.near({x:0,z:0,y:3}),'远离街区',floating);
  }
+ // Start a real guest near each shop's own threshold and run the normal
+ // game order. Cars receive the newly emitted crowd in that same frame.
+ function trade(){
+    clockTo(1000);state.travel='';state.peer=null;
+    const dt=.054;
+    for(let g of S.groups){
+       const {b,bank}=g.details;
+       if(!bank||!b?.crossing)continue;
+       const l=g.rows.find(a=>a.kind==='进店看看'),axis=b.crossing;
+       check(l?.client.crosswalk,'缺横道感应',b.id);if(!l?.client.crosswalk)continue;
+       const loop=BankTraffic10.loops.find(v=>v.crossings?.includes(axis));
+       let outdoors=0,inStore=0,wait=0,held=0,over=0,prior=null,passes='',gap=1e5;
+       const station=b.at(2.335,0,b.d/2+1.314);
+       move(station,true);
+       // Begin with a real car on the zebra. Advance its whole loop
+       // together, preserving order and headway. An arriving visitor
+       // must wait visibly at the curb, then cross in both directions.
+       const zone=BankTraffic10.sectors.find(v=>v.loops.includes(loop));
+       const gate=bank.footway(b.axis),plan=l.client.plan;
+       const begin=plan.segments.find(v=>dist(v.a,gate)<.002&&dist(v.b,b.entry)<dist(v.a,b.entry));
+       let car=null;
+       for(let k=0;k<840&&!car;k++){
+          BankTraffic10.move(zone,[],dt);
+          if(k<28)continue;
+          car=loop.cars.find(a=>a.vel>2.7&&abs((a.x-axis.x)*axis.tx+(a.z-axis.z)*axis.tz)<.43&&hypot(a.x-axis.x,a.z-axis.z)<11)
+       }
+       check(car&&begin,'未遇到过街车辆',b.id);
+       if(car&&begin){
+          const onset=begin.t-l.phase*plan.total+.245;
+          state.time=onset+ceil((state.time-onset)/plan.total)*plan.total
+       }
+       const n=ceil((plan.total*1.172+7)/dt);
+       for(let j=0;j<n;j++){
+          state.time+=dt;B.update(state.time,dt);Traffic10.tick(state.time,dt);
+          const now=B.list,row=now.find(a=>a.lane===l.i);
+          zebra.frames++;
+          check(!!row,'车前消失',b.id,j);
+          if(!row)continue;
+          if(!j&&car&&begin)check(l.client.waiting&&dist(row,gate)<.167,'未在路缘等车',b.id,pos(row),pos(gate));
+          for(let a of now)if(lanes.has(a.lane)){
+            check(!Traffic10.contact(a.x,a.z,a.y,.39,1.879),'人车相交',b.id,a.lane,j,pos(a))
+          }
+          check(!hit(row.x,row.z,row.y)&&C.free(l,row.x,row.z,row.y),'过街净空',b.id,j,pos(row));
+          if(prior)check(dist(prior,row)<.206,'过街跳变',b.id,j,f(dist(prior,row)));
+          prior=row;
+          const v=(row.z-bank.center(row.x,true).z)*bank.e;
+          if(v< -2.916){outdoors++;if(!passes.endsWith('步'))passes+='步'}
+          if((row.x-b.entry.x)*b.s+(row.z-b.entry.z)*b.c< -1.04){
+             inStore++;if(!passes.endsWith('店'))passes+='店'
+          }
+          if(v> -2.497&&v<3.751){
+             const side=abs((row.x-axis.x)*axis.tx+(row.z-axis.z)*axis.tz);
+             check(side<.791&&row.speed>.17,'横道位置或停留',b.id,j,f(side),f(row.speed));
+             over++;zebra.stripes++;
+          }
+          if(l.client.waiting){held+=dt;zebra.delay++;wait=max(wait,held)}else held=0;
+          for(let car of loop.cars){
+             const x=row.x-car.x,z=row.z-car.z;
+             if(abs(x)>13||abs(z)>13)continue;
+             gap=min(gap,hypot(max(0,abs(x*car.tx+z*car.tz)-car.spec.hl),max(0,abs(x*car.tz-z*car.tx)-car.spec.hw)));
+             if(car.brake)zebra.brakes++;
+             if(car.stopped>.062)zebra.stopped++
+          }
+       }
+       zebra.shops.push([b.id,passes,f(wait),f(gap)]);
+       check(inStore&&outdoors&&passes.length>=3&&over>=60&&wait>=dt&&wait<9,'往返不畅',b.id,passes,f(wait),over);
+    }
+    check(zebra.shops.length===9&&zebra.stripes>900&&zebra.delay>=9&&zebra.brakes>40&&zebra.stopped>8,'沿街交通覆盖',zebra)
+ }
  try{
    state.time=0;state.airborne=false;state.boat=false;state.started=true;state.ride=null;state.travel='';state.nav='';state.peer=null;state.seat=0;
-   clockTo(1015);test();exercise();
+   clockTo(1015);
+   for(let g of S.groups)C.build(g);
+   // Only park moving contacts for the fixed walkability audit. Keep
+   // all real surface and structure collisions, including shop walls.
+   partial9.traffic=null;
+   try{test()}finally{partial9.traffic=traffic}
+   exercise();trade();
  }finally{
+   partial9.traffic=traffic;
+   for(const [c,prior] of cars){
+      for(const k of Object.keys(c))if(!(k in prior))delete c[k];
+      Object.assign(c,prior)
+   }
+   zones.forEach((q,i)=>q.clock=times[i]);
    state.peer=null;clockTo(minutes);clock.send({rate},false,true);
    Object.assign(state,saved);Object.assign(P,old);cam.position.copy(eye);B.update(state.time,0)
  }
- return {failed,checked,counts,sites:sites.size,bridges:bridges.size,lanes:lanes.size,gate,stops,steps,pathLength:f(pathLength),
+ return {failed,zebra,checked,counts,sites:sites.size,bridges:bridges.size,lanes:lanes.size,gate,stops,steps,pathLength:f(pathLength),
    deckError:f(deckError),step:f(step),landing:f(shortest),fast:f(fast),road:f(road),edge:f(walk),morning,day,evening,midnight,
    paired,noon,quiet,conversation,frames,active,nearCount,maximum,maxShift:f(maxShift),avoid,duo,floating,seen:seen.size,town,ctrl,action:f(action),sample}
 })()

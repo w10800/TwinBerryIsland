@@ -77,7 +77,7 @@
 
    // Test right of way with the streets empty. The moving-vehicle cases
    // below and in itineraries10 exercise the driver, kerbs and boarding.
-   const modes=['road','greenway','liner','coastRide','riverRide'];
+   const modes=['road','greenway','liner','coastRide','riverRide','traffic'];
    try{
      for(const k of modes){saved[k]=partial9[k];partial9[k]=null}
      for(const path of network.walks){

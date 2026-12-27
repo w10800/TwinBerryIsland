@@ -68,6 +68,63 @@ function arterialCuts100(height,grid,towns){
      if(((X+s*u-x)/w)**2+((Z+s*v-z)/d)**2<=.91**2)cells[v*W+u]=1
    }
  }
+ // Rebuild a continuous dry foothill below the three southern city
+ // connections. Work on the base grid only: street, highway and airport
+ // levels stay fixed, and the final road profile still cuts the running bed.
+ function shoulder(){
+   const left=2864,right=5296,back=184,front=1208;
+   const w=(right-left)/s+1,h=(front-back)/s+1,fill=new Float32Array(w*h);
+   const radius=new Float32Array(w*h).fill(999);
+   const crest=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+   for(let r of routes){
+     if(!['arts','pier'].includes(r.a)&&!['arts','pier'].includes(r.b))continue;
+     for(let [x,z,y] of r.points){
+        if(x<left-16||x>right+16||z<back+16||z>front-16)continue;
+        const x0=max(0,floor((x-left-121)/s)),x1=min(w-1,ceil((x-left+121)/s));
+        const z0=max(0,floor((z-back-121)/s)),z1=min(h-1,ceil((z-back+121)/s));
+        for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+           const d=sqrt((left+i*s-x)**2+(back+j*s-z)**2);
+           if(d>121)continue;
+           const k=i+j*w,t=max(0,d-11.73);
+           radius[k]=min(radius[k],d);
+           fill[k]=max(fill[k],(y-2.058-t*t/(1.484*t+19.37))*crest((121-d)/32))
+        }
+     }
+   }
+   for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
+      const x=left+i*s,z=back+j*s,k=(z-Z)/s*W+(x-X)/s;
+      const old=height[k],target=min(fill[i+j*w],.843*(sqrt((z-185)**2+196)-14));
+      if(target<=old||cells[k]===1)continue;
+      let edge=min(x-left,right-x,front-z);
+      for(let [,name,cx,cz,rx,rz] of towns)if(abs(cx-x)<rx+125&&abs(cz-z)<rz+125){
+         edge=min(edge,(sqrt(((x-cx)/rx)**2+((z-cz)/rz)**2)-.91)*min(rx,rz))
+      }
+      height[k]=old+(target-old)*crest(edge/37)*crest((target-old)/3.2)
+   }
+   // Relax opposing cuts where the return lanes form a saddle.
+   // Keep enough full survey cells beneath the deck for *both*
+   // diagonals of an 8 m triangle to retain their exact support.
+   return ()=>{
+      const blend=new Float32Array(fill.length);
+      const offset=(back-Z)/s*W+(left-X)/s;
+      for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
+         const n=i+j*w,d=radius[n];
+         if(cells[offset+i+j*W]===1||d<=21.87||d>97)continue;
+         blend[n]=.79*crest((d-21.87)/8)*crest((97-d)/31)*crest((back+j*s-185)/48)*
+           crest(min(i,w-1-i,j,h-1-j)/3.5)
+      }
+      for(let pass=0;pass<15;pass++){
+         for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
+            const n=i+j*w;if(!blend[n])continue;
+            const k=offset+i+j*W;
+            fill[n]=height[k]+blend[n]*((height[k-1]+height[k+1]+height[k-W]+height[k+W])*.25-height[k])
+         }
+         for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++)
+            if(blend[i+j*w])height[offset+i+j*W]=fill[i+j*w]
+      }
+   }
+ }
+ const settle=shoulder();
  for(let line of routes){
    const p=line.points;
    for(let j=1;j<p.length;j++){
@@ -94,6 +151,7 @@ function arterialCuts100(height,grid,towns){
      }
    }
  }
+ settle();
  arterialCuts100.cells=count
 }
 
@@ -272,8 +330,17 @@ const Arteries10=(()=>{
    // The deck bears on a transverse cap and a tapered pair of piers.
    const two=h>17.4||special,spread=two?3.716:0;
    for(let side of two?[-1,1]:[0]){
-      const pos=at(p,spread*side,0),X=pos[0],Z=pos[2],base=groundY(X,Z)-.512;
-      const H=y-1.228-base;if(H<.48)continue;
+      const pos=at(p,spread*side,0),X=pos[0],Z=pos[2];
+      let base=groundY(X,Z)-.512;
+      if(y-1.228-base<.48)continue;
+      // A steep bank can fall metres across a single footing. Keep
+      // the cap, deck and route in place and key the full caisson into it.
+      const dx=(w+.773)/6,dz=2.433/6,c=cos(a),s=sin(a);
+      for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){
+         const u=dx*j,v=dz*k;
+         base=min(base,groundY(X+c*u+s*v,Z-s*u+c*v)-.315)
+      }
+      const H=y-1.228-base;
       g.box(X,base+H*.5,Z,w,H,1.752,a,edge);
       g.box(X,base+.663,Z,w+.773,1.391,2.421,a,zinc);
       bodyAt(X,Z,w+.066,1.788,base,y-1.135,'pier',a/rad);

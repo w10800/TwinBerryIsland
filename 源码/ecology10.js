@@ -286,24 +286,7 @@ const Nature10=(()=>{
  // Constrain the collar, keeping the natural forks, UVs and leaf joints.
  // The source meshes are shared with forest and park trees and stay intact.
  const kerbWood=[],streetBark=new T.Color(0xd5b581);
- function streetStem(original){
-    const g=original.clone(),p=g.attributes.position;
-    if(original.userData.aerialRoots){
-       const trimmed=Array.from(original.index.array);
-       for(const [a,b] of original.userData.aerialRoots.slice().reverse())trimmed.splice(a,b-a);
-       g.setIndex(trimmed)
-    }
-    for(let j=0;j<p.count;j++){
-       const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
-       if(y>=.201)continue;
-       const r=hypot(x,z);
-       if(r<.00001)continue;
-       const limit=.0241*Math.tanh(r/.0241);
-       const weight=1-S(.019,.201,y),f=1-weight*(1-limit/r);
-       p.setXYZ(j,x*f,y,z*f)
-    }
-    g.computeBoundingSphere();return g
- }
+ const streetStem=Canopy10.streetStem;
  for(let i=0;i<4;i++){
     const o=Canopy10.bodies[i];
     kerbWood[i]=[

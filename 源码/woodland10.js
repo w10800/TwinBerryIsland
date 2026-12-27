@@ -283,6 +283,32 @@ const Canopy10=(()=>{
    return {name:o.name,near:g[0],wood:g[1],mid:g[2],timber:g[3],segments,tips}
  }
  const bodies=forms.map(skeleton);
+ // The full buttress roots stay on forest trees. Urban grates and raised
+ // planters share a pruned copy at each of the two bark detail levels.
+ const pots=new WeakMap();
+ function streetStem(original,limitRadius=.0241){
+    const g=original.clone(),p=g.attributes.position;
+    if(original.userData.aerialRoots){
+       const trimmed=Array.from(original.index.array);
+       for(const [a,b] of original.userData.aerialRoots.slice().reverse())trimmed.splice(a,b-a);
+       g.setIndex(trimmed)
+    }
+    for(let j=0;j<p.count;j++){
+       const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+       if(y>=.201)continue;
+       const r=hypot(x,z);
+       if(r<.00001)continue;
+       const limit=limitRadius*Math.tanh(r/limitRadius);
+       const weight=1-S(.019,.201,y),f=1-weight*(1-limit/r);
+       p.setXYZ(j,x*f,y,z*f)
+    }
+    g.computeBoundingSphere();g.computeBoundingBox();return g
+ }
+
+ function rimStem(source){
+    if(!pots.has(source))pots.set(source,streetStem(source,.046));
+    return pots.get(source)
+ }
  // Render independent views of the generated foliage, rather than a disc
  // at the top of a line. A steep sightline selects the upper face and
  // recedes towards a foreshortened trunk without disturbing the horizon.
@@ -370,7 +396,7 @@ const Canopy10=(()=>{
  });
  const proxy=new T.PlaneGeometry(1,1);
  proxy.boundingSphere=new T.Sphere(new V(0,.59,0),1.016);
- function plant(emit,create,x,y,z,h,k,depth,angle,tint,shade,species,near=36,far=128,range=1111){
+ function plant(emit,create,x,y,z,h,k,depth,angle,tint,shade,species,near=36,far=128,range=1111,inPot=false){
    const o=bodies[species];
    // The crown spread and bole are part of a single continuous mesh with
    // one pivot. All LOD switches therefore happen at the same distance.
@@ -385,9 +411,9 @@ const Canopy10=(()=>{
    if(y>79)tint.lerp(color(0x6e9278,.713),.287*S(79,322,y));
    const tr=create(x,y,z,h*spread,h,h*spread*clamp(depth,.76,1.24),angle);
    emit(o.near,leaf,tr,tint,0,near,true);
-   emit(o.wood,bark,tr,shade,0,near,true);
+   emit(inPot?rimStem(o.wood):o.wood,bark,tr,shade,0,near,true);
    emit(o.mid,leaf,tr,tint,near,far);
-   emit(o.timber,bark,tr,shade,near,far);
+   emit(inPot?rimStem(o.timber):o.timber,bark,tr,shade,near,far);
    emit(proxy,skyline[species],tr,tint,far,range)
  }
 
@@ -474,5 +500,5 @@ const Canopy10=(()=>{
    // only visible shadow divergence lies inside this soft contact area.
  }
 
- return {bodies,leaf,bark,sprays,plant,skyline,silhouette,proxy,alignRoots,frame:frame10,clump,crag}
+ return {bodies,leaf,bark,sprays,plant,streetStem,rimStem,skyline,silhouette,proxy,alignRoots,frame:frame10,clump,crag}
 })();

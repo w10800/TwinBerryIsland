@@ -260,6 +260,7 @@ function gradePearlBanks10(plan,tiles){
     }else{
        for(const p of connector)if(p.x<5164||p.z<-803)lid(p.x,p.z,p.y,3.75,3.75)
     }
+    if(typeof serviceAlignments10==='function')serviceAlignments10(bank,change);
     commit()
  }
  return data
@@ -411,8 +412,9 @@ const PearlBanks10=(()=>{
        low(-LW,-1.813,oyster,stone);low(-1.813,1.813,north?0x4e8b89:0x8e6654,asphalt);low(1.813,LW,style,stone);
        for(let t of [-1.81,1.81])stripe(m,band(a,t),band(b,t),salt,.087,plain);
        if(j%3)stripe(f,band(a,0),band(b,0),0xf8e097,.062,plain);
-       deck(m,top(a,-UW),top(b,-UW),top(b,UW),top(a,UW),j%9===0?0xb5ad99:0xc8c1b1,stone);
-       for(let t of [-UW+.197,UW-.179])stripe(m,top(a,t),top(b,t),brass,.119);
+       const service=typeof servicePaving10==='function'&&servicePaving10(bank,j,m,f,deck,top,stripe);
+       if(!service)deck(m,top(a,-UW),top(b,-UW),top(b,UW),top(a,UW),j%9===0?0xb5ad99:0xc8c1b1,stone);
+       for(let t of [-UW+.197,UW-.179])if(t<0||!service)stripe(m,top(a,t),top(b,t),brass,.119);
        const l0=band(a,LW),l1=band(b,LW),t0=top(a,-UW),t1=top(b,-UW);
        const q0=band(a,-LW),q1=band(b,-LW);
        wall(m,q0,q1,.093,ash);
@@ -439,7 +441,7 @@ const PearlBanks10=(()=>{
           const dz=.5*(abs(p[2]-w[2])+abs(q[2]-v[2]));
           const h=.5*(abs(p[1]-w[1])+abs(q[1]-v[1]));
           const lush=dz>h*1.18;
-          deck(m,p,q,v,w,lush?(north?0x749768:0x80955c):north?0xb1b09d:0xc6b697,lush?plain:rock,pavement,false);
+          deck(m,p,q,v,w,lush?(north?0x749768:0x80955c):north?0xb1b09d:0xc6b697,quayFinish10(lush?plain:rock,lush),pavement,false);
           if(!lush&&h>1.03){
              for(let k of [.23,.595,.86]){
                 const u=mix(p,w,k),t=mix(q,v,k);
@@ -475,7 +477,7 @@ const PearlBanks10=(()=>{
        far.face(band(a,-1.813),band(b,-1.813),band(b,1.813),band(a,1.813),north?0x4e8b89:0x996553,plain);
        far.face(band(a,1.813),band(b,1.813),l1,l0,style,plain);
        far.face(l0,l1,t1,t0,0x6e8055,plain);
-       far.face(t0,t1,top(b,UW),top(a,UW),0xc2b79f,plain);
+       far.face(t0,t1,top(b,UW),top(a,UW),service?0x817d76:0xc2b79f,plain);
        wall(far,q0,q1,.097,ash);
        if((j%2===0||b.x-a.x>1.4)&&!isStair){
           const xz=(pt,v)=>[pt.x,pt.ly+.012,pt.lz+v*e];
@@ -617,6 +619,7 @@ const PearlBanks10=(()=>{
     route(b.id+' · 入场',b.path,2*width,'door')
  }
  lots.forEach(house);
+ if(typeof serviceForecourt10==='function')serviceForecourt10(banks,deck,rail,batches,reserve);
 
 
  // Recessed river rooms. Their landing is the exact outer edge of the
@@ -649,9 +652,11 @@ const PearlBanks10=(()=>{
  }
  function plant(m,f,x,y,z,seed,height,small=false){
     const r=small?.664:.883;
-    m.disc(x,y+.292,z,r,.597,0xaaa08b,stone,10);
-    f.disc(x,y+.61,z,r+.021,.07,brass,metal,12);
-    f.disc(x,y+.656,z,r*.941,.053,0x4e4c3a,plain,12);
+    m.disc(x,y+.287,z,r,.603,0xb9b39f,stone,22);
+    f.disc(x,y+.088,z,r+.022,.032,0x827158,metal,24);
+    f.disc(x,y+.529,z,r+.012,.012,0x947547,metal,24);
+    f.disc(x,y+.61,z,r+.021,.07,brass,metal,24);
+    f.disc(x,y+.656,z,r*.941,.053,0x4e4c3a,plain,24);
     block(x,z,1.863*r,1.863*r,0,y-.026,y+.688,'planter');
     for(let j=0;j<13;j++){
        const a=j*2.399,v=hash(seed,j),w=r*(.45+.539*v);
@@ -661,10 +666,10 @@ const PearlBanks10=(()=>{
     }
     const rise=height*(.86+.292*hash(seed,123)),w=rise*(.284+.068*hash(seed,28));
     Canopy10.plant(flora.add,Canopy10.frame,x,y+.612,z,rise,w,.946,hash(77,seed)*TAU,
-       color(seed%5?0xdbe4c6:0xeed3ac,.922),color(0xd5c6a7,.856),seed%4,34,127,2010);
+       color(seed%5?0xdbe4c6:0xeed3ac,.922),color(0xd5c6a7,.856),seed%4,34,127,2010,true);
     block(x,z,.046*rise,.046*rise,0,y+.596,y+rise*.811,'trunk');
     canopyAt(x,z,w*.864,y+rise*.438,y+rise+.41);
-    trees.push({x,y,z,r,rise})
+    trees.push({x,y,z,r,rise,w,species:seed%4})
  }
  function quay(bank,x,w,id){
     const {e,center,LW}=bank;

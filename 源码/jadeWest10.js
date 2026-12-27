@@ -252,6 +252,36 @@ function jadeWestForm10(plan,terrain,ground,shore){
    D[k]=delta;
    metrics.knots++;metrics.cut=min(metrics.cut,delta);metrics.fill=max(metrics.fill,delta)
  }
+ // Blend only the unoccupied margins between adjacent terrace cuts.
+ // Lock the entire 4 m cell diagonal around foundations, paths and
+ // landing pads, and do not move the active shoreline or trail reserve.
+ const bed=new Float32Array(D.length).fill(NaN),next=new Float32Array(D.length);
+ const apron=[],buffer=new Uint8Array(D.length);
+ for(let j=1;j<N-1;j++)for(let i=1;i<W-1;i++){
+   if(abs(D[i+j*W])<1.18)continue;
+   for(let u=max(0,j-5);u<=min(j+5,N-1);u++)
+     buffer.fill(1,u*W+max(0,i-5),u*W+min(i+6,W))
+ }
+ function sample(k){
+   if(!Number.isFinite(bed[k])){
+      const x=x0+(k%W)*4,z=z0+Math.floor(k/W)*4;
+      bed[k]=ground(x,z)+prior(x,z)
+   }
+   return bed[k]+D[k]
+ }
+ for(let j=2;j<N-2;j++)for(let i=2;i<W-2;i++){
+   const k=i+j*W;if(!buffer[k]||weights[k]>.9999)continue;
+   const x=x0+i*4,z=z0+j*4;
+   if(x>5492||shore(x,z)>-16||reserved(x,z,5.82)||Province.star10.reserve(x,z,7.21))continue;
+   apron.push(k);sample(k);sample(k-1);sample(k+1);sample(k-W);sample(k+W)
+ }
+ for(let pass=0;pass<22;pass++){
+   for(const k of apron){
+      const target=.25*(bed[k-1]+D[k-1]+bed[k+1]+D[k+1]+bed[k-W]+D[k-W]+bed[k+W]+D[k+W]);
+      next[k]=min(2.79,D[k]+.841*(target-bed[k]-D[k]))
+   }
+   for(const k of apron)D[k]=next[k]
+ }
  const delta=(x,z)=>{
    if(x<x0||z<z0||x>=x0+4*(W-1)||z>=z0+4*(N-1))return 0;
    const u=(x-x0)/4,v=(z-z0)/4,i=u|0,j=v|0,k=j*W+i,a=u-i,b=v-j;

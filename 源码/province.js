@@ -138,7 +138,8 @@ function ring(coordinates,idx){
     [4287,-1028,223],[4450,-1045,236],[4622,-1068,221],[4800,-1098,192],
     [4960,-1149,162],[5161,-1197,138],[5420,-1227,116],[5666,-1191,106],
     [5915,-1150,87],[6130,-1144,79],[6365,-1180,82],[6570,-1211,91],
-    [6790,-1317,115],[7050,-1364,139],[7310,-1327,143],[7564,-1359,151],[8032,-1406,190]
+    [6790,-1317,115],[7050,-1364,139],[7310,-1327,143],[7564,-1359,151],[7930,-1392,171],
+    [8128,-1438,190],[8314,-1480,211],[8460,-1513,270],[8672,-1515,322]
    ];
    const axis=[],north=[],south=[],len=knots.length;
    const tangent=(i,c)=>{
@@ -179,7 +180,7 @@ function ring(coordinates,idx){
    const isleArea=islets.reduce((v,p)=>v+size(p),0);
    // Restore the area displaced by the river with new headlands on
    // the outer seaboard, keeping homes and every current pier in place.
-   const fill=490.9926;
+   const fill=527.440352;
    rocks[1]=rocks[1].map(([x,z])=>{
      const w=smooth(6000,7260,x)*smooth(-5070,-3660,z)*(1-smooth(-1105,259,z));
      return [x+fill*w*(.977+.141*sin(z*.003)+.073*cos(z*.008)),z]
@@ -360,7 +361,9 @@ function ring(coordinates,idx){
  const districts=cfg.towns||[],civicTable=new Map();
  const plots=[...districts,['airport','双莓国际机场',3350,-197,1574,357,0],
     ['eastBridge','机场通道',1630,-134,275,61,0],
-    ['prairie','杏林道',3299,223,1486,86,0]];
+    // Retain the actual airport and campus connector. The eastern
+    // grassland beyond the airfield apron is the foot of the hills.
+    ['apron','南坪',3299,160,1486,16,0],['prairie','杏林道',2377,223,554,60,0]];
  // Reserve continuous terraces for construction. The outer skirt blends
  // to the adjacent hill instead of leaving a cylindrical hole or plinth.
  for(const [id,name,x,z,w,d,kind,y=0] of plots){
@@ -374,27 +377,52 @@ function ring(coordinates,idx){
  function civicPad(x,z,natural=1,drift=.5,grain=.5){
     const row=civicTable.get(Math.floor(x/512)*128+Math.floor(z/512));
     if(!row)return natural;
-    let best=1,base=0;
+    let best=1,base=0,distance=0,flat=1,margin=0;
     for(let i=0;i<row.length;i++){
        const p=row[i],a=abs(x-p.x),b=abs(z-p.z);
        if(a>p.w+616||b>p.d+616)continue;
-       let t;
+       let t,gap;
        if(!p.kind){
           const m=max(a-p.w,b-p.d);
-          if(m<15)return 0;
-          t=smooth(17,298,m)
+          if(m<=17)return 0;
+          gap=m-17;t=smooth(17,298,m);
+          // The university access road meets the old flat shoulder at
+          // z=344. Keep the crest, including the 8 m survey's last knot.
+          if(z>336&&abs(x-2440)<112)
+             t+=(1-t)*(1-smooth(27,112,abs(x-2440)))*smooth(336,344,z);
+          if(t<flat){flat=t;margin=gap}
+          continue
        }else{
-          // Inhabited basins follow the contour. Beyond the inner civic
-          // quarter the terrain falls away to a curved, eroded margin.
+          // Flat surveyed city centres stay at precisely their old height.
           const radius=sqrt((a/p.w)**2+(b/p.d)**2);
-          const edge=(radius-.904)*min(p.w,p.d);
-          if(edge<0)return p.y;
+          gap=(radius-.904)*min(p.w,p.d);
+          if(gap<=0)return p.y;
           const variation=(grain-.5)*119+(drift-.5)*174;
-          t=smooth(0,317+variation,edge)
+          t=smooth(0,317+variation,gap)
        }
-       if(t<best){base=p.y;best=t}
+       if(t>=1)continue;
+       if(best===1||base===p.y){
+          if(t<best){best=t;base=p.y;distance=gap}
+          continue
+       }
+       // Partition the zone where both margins meet. The two lone
+       // weights reproduce their original mountain profiles. The overlap
+       // changes continuously with the two distances, not a winner's ID.
+       const f=smooth(0,distance+gap,distance);
+       const old=(1-best)*(1-f*(1-t)),next=(1-t)*(best+f*(1-best));
+       const weight=next/(old+next);
+       base+=(p.y-base)*weight;
+       distance+=(gap-distance)*weight;
+       best*=t
     }
-    return base+(natural-base)*best
+    if(flat===1)return base+(natural-base)*best;
+    if(!base||flat<.008)return natural*min(flat,best);
+    // Treat the whole airfield as one formation, even where the
+    // runway, approach road and campus shoulder overlap.
+    const a=margin/(distance+margin),fan=smooth(0,1,a);
+    const fade=fan+(a-fan)*.22*smooth(18,77,base);
+    const bridge=natural*flat*best+base*(1-best)*(flat+(1-flat)*fade);
+    return natural*flat+(bridge-natural*flat)*smooth(.008,.024,flat)
  }
  // Eroded watersheds, long folded ridges and valley fans. Avoid costly
  // per-frame procedural displacements; the collision grid stores the
@@ -675,10 +703,10 @@ function ring(coordinates,idx){
  // The alpha channel carries the salt-water fraction. Both atlas levels
  // sample the same river survey, including the tapered mixing zones at sea.
  function estuary(x0,z0,spacing,height,start){
-    const xmin=max(0,Math.floor((16-x0)/spacing)),xmax=min(W-1,Math.ceil((8032-x0)/spacing));
+    const xmin=max(0,Math.floor((pearl10.axis[0].x-x0)/spacing)),xmax=min(W-1,Math.ceil((pearl10.axis.at(-1).x-x0)/spacing));
     for(let i=xmin;i<=xmax;i++){
        const x=x0+i*spacing,{n,s}=pearl10.at(x);
-       const river=smooth(16,902,x)*(1-smooth(6760,8032,x));
+       const river=smooth(113,925,x)*(1-smooth(7060,8510,x));
        const lo=max(0,Math.floor((n-118-z0)/spacing)),hi=min(height-1,Math.ceil((s+118-z0)/spacing));
        for(let j=lo;j<=hi;j++){
           const z=z0+j*spacing,bank=max(n-z,z-s);

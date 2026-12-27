@@ -230,6 +230,7 @@ const Traffic10=(()=>{
    return loop
  }
  function pose(l,d,p){
+   if(l.bank10)return BankTraffic10.at(l,d,p);
    p.y=l.q.G;
    const a=l.table,k=mod(d,l.length)/l.step,j=floor(k),i=j*6%a.length,n=(i+6)%a.length,u=k-j;
    p.x=l.q.x+a[i]+(a[n]-a[i])*u;p.z=l.q.z+a[i+1]+(a[n+1]-a[i+1])*u;
@@ -332,6 +333,7 @@ const Traffic10=(()=>{
     city.express=typeof Elevated10!=="undefined"?Elevated10.assign(city.q,types):null;
     city.visibleCars=city.express?city.cars.concat(city.express.cars):city.cars
  }
+ const activeZones=typeof BankTraffic10==='undefined'?cities:cities.concat(BankTraffic10.attach(types,palette));
  // Vehicles use the same oriented footprint for collision and braking.
  function touches(c,p,x,z,r){
    const dx=x-p.x,dz=z-p.z;
@@ -344,7 +346,7 @@ const Traffic10=(()=>{
    return abs(q.x-x)<q.w*.826+margin&&abs(q.z-z)<q.d*.826+margin
  }
  function contact(x,z,y,radius=.31,height=1.79){
-   for(const city of cities){
+   for(const city of activeZones){
      const q=city.q;
      if(y>q.G+18||y+height<q.G-12||!around(q,x,z,radius+4))continue;
      for(const c of city.visibleCars)if(y<c.y+c.spec.height+.02&&y+height>c.y-.04&&touches(c,c,x,z,radius))return true
@@ -353,7 +355,7 @@ const Traffic10=(()=>{
  }
  function ceiling(x,z){
    let high=0;
-   for(const city of cities)if(around(city.q,x,z,8))
+   for(const city of activeZones)if(around(city.q,x,z,8))
      for(const c of city.visibleCars)if(touches(c,c,x,z,3.42))high=max(high,c.y+c.spec.height+.35);
    return high
  }
@@ -392,6 +394,7 @@ const Traffic10=(()=>{
      if(a.y-c.y>c.spec.height+.095||a.y+1.9<c.y||abs(dx)>range+8||abs(dz)>range+8)continue;
      const side=abs(dx*c.tz-dz*c.tx),s=dx*c.tx+dz*c.tz;
      if(s< -c.spec.hl-a.r-.45||side>range+3.6)continue;
+     if(c.loop.bank10&&BankTraffic10.beside(c,a,s,side,testPose,touches))continue;
      if(touches(c,c,a.x,a.z,a.r+.055))return 0;
      if(s<-.35&&side>c.spec.hw+a.r+1)continue;
      // A 0.55m advance is smaller than the bumper's swept guard width.
@@ -459,11 +462,12 @@ const Traffic10=(()=>{
  function tick(t,dt){
    if(!(dt>0))return;
    const n=ceil(min(.16,dt)/.055),delta=min(.16,dt)/n,eye=cam.position;
-   for(const city of cities){
+   for(const city of activeZones){
      const q=city.q;
      if(!around(q,eye.x,eye.z,min(1104,737+max(0,eye.y-q.G)*1.52))&&!around(q,P.x,P.z,128)&&
         !(state.peer&&around(q,state.peer.x,state.peer.z,128)))continue;
      const actors=pedestrians(city,t);
+     if(city.bank10){for(let j=0;j<n;j++)BankTraffic10.move(city,actors,delta,clearAhead);continue}
      for(let j=0;j<n;j++){step(city,actors,delta);if(city.express)Elevated10.move(city.express,actors,delta)}
    }
  }
@@ -738,7 +742,7 @@ const Traffic10=(()=>{
  // The weighted coverage maximum lies at a pair of lower bounds. Avoid
  // allocating four spinning wheels and four glows for the whole island.
  function capacity(reach,spec){
-   const rects=cities.map(({q,visibleCars:cars})=>{
+   const rects=activeZones.map(({q,visibleCars:cars})=>{
      const x=q.w*.826+reach,z=q.d*.826+reach;
      return {x0:q.x-x,x1:q.x+x,z0:q.z-z,z1:q.z+z,n:spec?cars.filter(c=>c.spec===spec).length:cars.length}
    });
@@ -878,7 +882,7 @@ const Traffic10=(()=>{
    camera.getWorldQuaternion(viewRotation);
    close=distant=0;beam.material.opacity=night*1.12;
    for(const o of batches)o.count=0;
-   for(const city of cities){
+   for(const city of activeZones){
      const q=city.q,dy=q.G-eye.y;
      const reach=quality===0?min(805,554+max(0,-dy)):min(1075,699+max(0,-dy)*1.52);
      if(abs(dy)>reach||!around(q,eye.x,eye.z,reach+3))continue;

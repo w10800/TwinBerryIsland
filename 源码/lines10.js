@@ -446,8 +446,9 @@ const IslandLines10=(()=>{
              return q
           }
           // Keep the measured four-metre frontage bends at both levels.
+          const verge=bank.footway||(p=>p);
           const ribbons=bank.rows.map(p=>[
-             {x:p.x,y:p.ly,z:p.lz},{x:p.x,y:p.uy,z:p.uz}
+             {x:p.x,y:p.ly,z:p.lz},verge({x:p.x,y:p.uy,z:p.uz})
           ]);
           function section(a,b,i){
              const x=min(a.x,b.x),end=max(a.x,b.x),path=[];
@@ -463,8 +464,8 @@ const IslandLines10=(()=>{
              if(road.style!=='ramp'&&road.style!=='stairs')continue;
              const pts=road.pts,l=pts[0],h=pts.at(-1);
              if(gap(l,bank.center(l.x,false))>1.213)continue;
-             const u=anchor(l,low,tag+'滨江步道'),v=anchor(h,high,tag+'临江商街');
-             pair(u,v,pts,road.style==='ramp'?'沿无障碍缓坡上街':'沿观江台阶上街',
+             const u=anchor(l,low,tag+'滨江步道'),v=anchor(verge(h),high,tag+'临江商街');
+             pair(u,v,pts.slice(0,-1),road.style==='ramp'?'沿无障碍缓坡上街':'沿观江台阶上街',
                 road.style==='ramp'?'沿无障碍缓坡下堤':'沿观江台阶下堤')
           }
           if(north){
@@ -497,14 +498,14 @@ const IslandLines10=(()=>{
           // access points. No visit requires crossing a second shop lobby.
           const shops=bank.slots.slice().sort((a,b)=>a.axis.x-b.axis.x);
           for(let i=0;i<shops.length;i++){
-             const b=shops[i],door=stop(b.id),p=b.axis;
+             const b=shops[i],door=stop(b.id),p=verge(b.axis);
              const a=high.findLast(n=>n.x<=p.x),c=high.find(n=>n.x>=p.x);
              for(const end of new Set([a,c]))if(end){
                 pair(end,door,[...section(end,p,1),p,b.entry],tag+'商街 · 从正门进入','出门转上'+tag+'商街')
              }
              if(i){
                 const prior=shops[i-1];
-                pair(stop(prior.id),door,[prior.axis,...section(prior.axis,p,1),p],tag+' · 沿街步行')
+                pair(stop(prior.id),door,[verge(prior.axis),...section(prior.axis,p,1),p],tag+' · 沿街步行')
              }
           }
        }
