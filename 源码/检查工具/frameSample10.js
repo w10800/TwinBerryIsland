@@ -10,6 +10,8 @@ function frameStart10(ts){
   sample10.dt=ts-a.last;sample10.age=elapsed;a.last=ts;
   if(a.k==='marina'||a.k==='quay')P.yaw=elapsed*.54+.441;
   if(a.k==='turn'||a.k==='business'||a.k==='podium'||a.k==='inn'||a.k==='courtyard')P.yaw=elapsed*.57;
+  if(a.k==='riverside')P.yaw=PI*.74+.73*cos(elapsed*.41);
+  if(a.k==='terraces'||a.k==='pearlTower'||a.k==='pearlPier')P.yaw=a.yaw+.484*elapsed;
   if(a.k==='bridge')P.yaw=1.475+.28*sin(elapsed*.447);
   if(a.k==='jet'){
     P.yaw=2.064+.45*cos(elapsed*.365);P.pitch=-.598+.116*sin(elapsed*.62)
@@ -36,9 +38,10 @@ function record10(ts,cost){
 }
 window.profile10=(k,mode,t)=>new Promise(resolve=>{
  if(state.modal)closeSheet();
+ if(Trips.active)Trips.leave(true);
  clearKeys();introDone();state.started=true;state.third=false;state.peer=null;sound.enabled=false;
  fxPreference=mode;resFactor=1;measured=frameBudget=0;resize();
- IslandClock.send({minutes:k==='market'?1218:841,rate:1},false,true);
+ IslandClock.send({minutes:['market','pearlPier','riverside','pearlCruise'].includes(k)?1218:841,rate:1},false,true);
  if(k==='flyover'){
     place(1420,-1010,PI/2,-.39,171);
     toggleWing();state.climbing=false;flight.alt=P.y;
@@ -58,6 +61,18 @@ window.profile10=(k,mode,t)=>new Promise(resolve=>{
  else if(k==='courtyard')warpTo('citystep_walk0',{silent:true});
  else if(k==='marina'){place(2442,2154,.155,-.127,37);state.travel='wing';state.climbing=state.autoLand=false;Flight10.reset();flight.alt=P.y}
  else if(k==='quay')warpTo('azureYacht',{silent:true});
+ else if(k==='riverside'){
+    place(4519,-998,PI*.7,-.264,82.37);
+    state.travel='wing';state.climbing=state.autoLand=false;Flight10.reset();flight.alt=P.y
+ }
+ else if(k==='terraces')warpTo('jwP1',{silent:true});
+ else if(k==='pearlTower')place(4437.93,-1039.90,0,-.38,190.37);
+ else if(k==='pearlPier')warpTo('pearlNorthArch',{silent:true});
+ else if(k==='pearlCruise'){
+    warpTo('pearlCruiseNorth',{silent:true});
+    if(!PearlCruise10.board(0,1))throw Error('游船载入失败');
+    Trips.press('KeyC');Trips.press('KeyC');Trips.press('KeyC');Trips.press('KeyF')
+ }
  else if(k==='skybridge'){place(2452,2054,-PI*.5,-.12,Azure10.SH);keys.add('KeyW')}
  else if(k==='airport')warpTo('airportHall',{silent:true});
  else if(k==='mall')warpTo('mall',{silent:true});
@@ -65,5 +80,5 @@ window.profile10=(k,mode,t)=>new Promise(resolve=>{
  else if(k==='market'){place(905,-500,PI/2,-.05,1.783);keys.add('KeyW')}
  else place(1.523,-23.619,PI-.18,-.089);
  ren.info.autoReset=false;optics.reset();
- active10={k,t,resolve,start:0,rows:[],last:0}
+ active10={k,t,resolve,start:0,rows:[],last:0,yaw:P.yaw}
 })

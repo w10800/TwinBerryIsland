@@ -15,7 +15,7 @@ const Stage10=(()=>{
     scene.traverse(o=>{
        if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh)return;
        const g=o.geometry,p=g?.attributes.position;
-       if(!p||p.count<1050||!g.index||!g.boundingSphere||seen.has(g)||g.morphAttributes.position||
+       if(!p||p.count<1050||!g.index||seen.has(g)||g.morphAttributes.position||
           p.usage!==T.StaticDrawUsage||g.index.usage!==T.StaticDrawUsage)return;
        seen.add(g);
        let size=0;
@@ -24,6 +24,7 @@ const Stage10=(()=>{
           size+=a.array.byteLength
        }
        if(size<43008)return;
+       if(!g.boundingSphere)g.computeBoundingSphere();
        o.updateWorldMatrix(true,false);
        const r=g.boundingSphere.radius*o.matrixWorld.getMaxScaleOnAxis();
        const {x,y,z}=v.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
@@ -76,12 +77,30 @@ const Stage10=(()=>{
        await new Promise(done=>setTimeout(done,serial?14:0))
     }
  }
+ // Large road and skyline meshes can enter the view together during
+ // a flight. Use a slice of the existing GPU upload allowance for the
+ // nearest regional skylines while other resources are being decoded.
+ function skyline(x,z){
+   const choices=[];
+   for(const t of records){
+      const d=hypot(t.x-x,t.z-z),outside=d-t.r;
+      if(outside<=655||outside>3100||t.r<119||t.size<320000||sent.has(t.g))continue;
+      const weight=(t.r+min(t.size/12000,490))/(d+335);
+      choices.push({t,weight})
+   }
+   return choices.sort((a,b)=>b.weight-a.weight)
+ }
  function start(){
     if(!enabled||fxPreference==='light')return;
     // The microtask follows the other synchronous layout and LOD passes.
     mapLoad.push(Promise.resolve().then(()=>{
        collect();
-       return send(rank(P.x,P.y,P.z,true),112*1048576,9*1048576,0)
+       const x=P.x,y=P.y,z=P.z;
+       return send(rank(x,y,z,true),112*1048576,9*1048576,0).then(()=>{
+          const size=min(allowance,36*1048576);
+          allowance-=size;
+          return send(skyline(x,z),size,8*1048576,0)
+       })
     }).catch(()=>{}))
  }
  function focus(id){

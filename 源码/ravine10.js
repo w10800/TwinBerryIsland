@@ -46,40 +46,14 @@ function Ravine10(ctx){
     const f=(t-z[i])/(z[i+1]-z[i]),a=line[i],b=line[i+1],c=line[max(0,i-1)],d=line[min(7,i+2)];
     return a+.5*f*((b-c)+f*(2*c-5*a+4*b-d+f*(3*(a-b)+d-c)))
  }
- // Shared low-cost water. The reflected sky gradient turns with the eye.
- // Street shadows, reed shallows and the daylight clock stay island-local.
- if(!Ravine10.water){
-    const surface=R8.phong('城中溪谷 · 清流',0xffffff,117,0x9fc4ca,{vertexColors:true});
-    surface.userData.islandLight=true;
-    surface.customProgramCacheKey=()=>'ravinewater.1';
-    surface.onBeforeCompile=s=>{
-       Object.assign(s.uniforms,{rTime:waveTime,rNight:nightMix});
-       s.vertexShader='varying vec3 rivWorld;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-          rivWorld=(modelMatrix*vec4(transformed,1.)).xyz;`);
-       s.fragmentShader='varying vec3 rivWorld;uniform float rTime,rNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-         vec3 ray=normalize(cameraPosition-rivWorld);
-         vec2 p=rivWorld.xz;
-         float w=sin(1.84*p.x-.79*p.y+.85*rTime)+.52*sin(3.72*p.y+.81*p.x-1.32*rTime);
-         float v=cos(.92*p.x-1.21*p.y-.71*rTime)+.35*sin(6.78*p.x+.86*p.y+1.14*rTime);
-         vec3 slope=normalize(cross(dFdx(rivWorld),dFdy(rivWorld)));
-         float falls=1.-smoothstep(.17,.83,abs(slope.y));
-         float view=clamp(ray.y+.046*v+.054*w,0.,1.);
-         vec3 sky=mix(vec3(.43,.705,.879),vec3(.038,.093,.167),rNight);
-         float gloss=pow(1.-view,2.)*.73+.096;
-         float glint=smoothstep(1.59,2.018,w+v*.708);
-         outgoingLight=mix(outgoingLight*.63+diffuseColor.rgb*(.28-.21*rNight),sky,gloss);
-         outgoingLight+=vec3(.58,.75,.81)*glint*(.43-.276*rNight);
-         float rush=.64+.19*sin(12.3*rivWorld.y+rTime*4.9+3.64*w)+.16*v;
-         outgoingLight=mix(outgoingLight,vec3(.65,.89,.95)*rush*(1.-.667*rNight),falls);
-         #include <opaque_fragment>`)
-    };
-    Ravine10.water=surface
- }
- const waterMat=Ravine10.water;
+ const liquid={p:[],c:[],i:[]};
  const laneZ=s=>s>0?cross:([26,36,32,32,26,30,28,36][k]);
  function row(v){
     const s=v>0?1:-1,t=abs(v),bay=t<=52,bridge=t<=10;
-    const cx=spline(s>0?xc:xn,t),r=max(.32,spline(s>0?rw:rn,t));
+    const shift=ctx.town.index*2.42;
+    const free=S(14,23,t)*(1-S(41,50,t));
+    const cx=spline(s>0?xc:xn,t)+free*(.794*sin(shift+s*.128*v)+.381*cos(1.71*shift+.44*v));
+    const r=max(.32,spline(s>0?rw:rn,t)+free*(.218*sin(shift*.74+v*.33)));
     const creek=bay?lake:0,center=[cx,bay?-1.133:0,v],map={s,t,v,cx,r};
     for(let e of both){
        const rim=cx+e*r;
@@ -99,8 +73,8 @@ function Ravine10(ctx){
        // Raised folds are set back from the water. Open buffers berth
        // the pavilion, protect the street and soften the outside edges.
        const lift=S(17,35,t)*(1-S(38,54,t));
-       const shoulder=relief*lift*(.553+.409*sin(k*.847+e*s*1.421+.152*t)**2);
-       const spur=high&&e===s?1.181:1;
+       const shoulder=relief*(high?.481:.616)*lift*(.553+.409*sin(k*.847+e*s*1.421+.152*t)**2);
+       const spur=high&&e===s?1.04:1;
        const ridge=max(level*.914,shoulder*spur);
        const edge=lane+walkWidth,inner=lane-walkWidth;
        const shelf=inner-e*rim;
@@ -109,7 +83,7 @@ function Ravine10(ctx){
        const lands=[
           center,[rim,creek,v],[rim+e*min(.58,.318*shelf),ledge,v],
           [rim+e*.72*shelf,raised,v],[inner*e,level,v],
-          [edge*e,level,v],[e*L(edge,27,.455),ridge,v],[e*L(edge,27,.796),ridge*.474,v],[e*27,0,v]
+          [edge*e,level,v],[e*L(edge,27,.455),ridge,v],[e*L(edge,27,.796),ridge*.22,v],[e*27,-.131,v]
        ];
        if(t>=54){
           for(let p of lands)p[1]=0
@@ -118,9 +92,9 @@ function Ravine10(ctx){
           for(let j=4;j<lands.length;j++)lands[j][1]=0
        }
        const drop=(k===2||k===3||k===7),focus=k===2?40:k===3?42:46;
-       if(drop&&e===-s&&abs(focus-t)<6){
-          const peak=(s>0?1:.747)*(k===2?9.921:k===3?5.719:4.14);
-          lands[3][1]+=peak*S(0,6,6-abs(focus-t))
+       if(drop&&e===-s&&abs(focus-t)<9){
+          const peak=(s>0?1:.824)*(k===2?2.742:k===3?2.119:1.72);
+          lands[3][1]+=peak*S(0,8.7,8.7-abs(focus-t))
        }
        map[e]=lands
     }
@@ -140,60 +114,144 @@ function Ravine10(ctx){
        if(!high)b[3][1]=min(b[3][1],b[4][1]+.081);u+=2*d
     }
  }
- // The foreground and walking samples share one triangle diagonal. In
- // the far model a ribbon replaces the detailed shoulders and joints.
- for(let j=0;j<rows.length-1;j++){
-    const p=rows[j],q=rows[j+1];
-    const under=abs(p.v+q.v)<20,wet=p.t<=52&&q.t<=52;
-    for(const e of both){
-       const a=p[e],b=q[e];
-       for(let i=0;i<8;i++){
-          const A=a[i],B=b[i],C=b[i+1],D=a[i+1];
-          earth(A,B,C,D);
-          if(under&&i>2)continue;
-          const sand=urban?ash:0xbcb196;
-          let col=[water,sand,urban?0xb29672:0x7f9a65,ash,
-             urban?0xc4a88b:0xd6c8ad,grass,grass,grass][i],mat=i===4?(urban?timber:limestone):i===1||urban&&i===2?rock:plain;
-          if(min(p.t,q.t)>=54&&max(p.t,q.t)<=56){
-             if(i<=4){col=0xd6c8ad;mat=limestone}
-          }
-          if(i<4&&!wet&&p.t>=56&&q.t>=56)col=grass;
-          if(i===0&&wet){
-             const shade=under?.267:p.t<14||q.t<14?.637:1;
-             col=color(water,shade*.69);
-             const a0=vertical(A,lake-A[1]+.012),b0=vertical(B,lake-B[1]+.012);
-             const c0=vertical(C,.012),d0=vertical(D,.012);
-             m.face(a0,b0,c0,d0,color(water,shade),waterMat);
-             far.face(a0,b0,c0,d0,col)
-          }
-          if(high&&(i===2||i===3)&&max(a[3][1]-a[4][1],b[3][1]-b[4][1])>1.02){col=0x878980;mat=rock}
-          const tint=i>=5?.82+.241*rand(31*j+e,i):1;
-          m.face(A,B,C,D,color(col,tint),mat);
-          if(i===4&&!under&&min(p.t,q.t)>=10&&max(p.t,q.t)<=54){
-             for(let s of [0,1]){
-                const a=s?D:A,b=s?C:B;
-                const c=s?B:C,d=s?A:D;
-                m.face(vertical(a,.015),vertical(b,.015),vertical(mix(b,c,.066),.015),vertical(mix(a,d,.066),.015),s?slate:cedar,timber)
-             }
-             fine.face(vertical(A,.016),vertical(D,.016),vertical(mix(D,C,.013),.016),vertical(mix(A,B,.013),.016),ash,limestone)
-          }
+ // Sample a continuous cross-section. Use the same triangles at the
+ // feet, at each tree's root and at the surface drawn from the air.
+ const columnCount=[1,2,6,3,1,4,4,3];
+ const endAt=[0];for(let n of columnCount)endAt.push(endAt.at(-1)+n);
+ const terrain={},fallZ=k===2?40:k===3?42:46,decorSeed=(ctx.town?.index||0)*23;
+ const emit=!!m.parent;
+ function surveyPoint(p,e,i,t){
+    const left=p[e][i],right=p[e][i+1],res=mix(left,right,t);
+    const x=res[0],z=p.v,u=abs(z);
+    if(i===4||i===0||u<=10||u>=54)return res;
+    const clear=S(10,15,u)*(1-S(49,54,u));
+    const fineR=R8.noise(x*.33+decorSeed,z*.42)-.5,broad=R8.noise(x*.136,z*.179+decorSeed)-.5;
+    if(i>=5){
+       const start=p[e][5];
+       const d=(x-start[0])/(27*e-start[0]);
+       const ridge=S(0,.513,d)*(1-S(.468,1,d));
+       const top=max(start[1],p[e][6][1]);
+       const lobe=sin(PI*d);
+       const height=L(start[1],-.149,S(.06,.98,d));
+       res[1]=height+ridge*max(.0,top-height)*(.837+.254*broad);
+       res[1]+=clear*lobe*(.33*fineR+.827*broad+.071*sin(x*.846+z*.713));
+       if(e>0&&p.s>0&&u<=22)res[1]=0;
+       else if(d>.211&&typeof groundY==='function'){
+          const w=ctx.at(x,0,z),existing=groundY(w.x,w.z)-w.y;
+          const soft=max(res[1],existing+.025);
+          res[1]=L(res[1],soft,S(.211,.445,d));
+          res[1]=L(res[1],existing-.092,S(.876,.999,d))
        }
-       if(!under&&(j%2===0||p.v===10)){
-          const c=rows[j+(abs(p.v)===10||p.v===-12?1:2)][e];
-          for(const [u,v,colour] of [[1,4,grass],[4,5,0xc6b59c],[5,6,grass],[6,8,grass]])far.face(a[u],c[u],c[v],a[v],colour);
-          if(!wet)far.face(a[0],c[0],c[1],a[1],grass)
+    }else if(i===2||i===3){
+       const drop=high&&e===-p.s&&abs(u-fallZ)<8;
+       const grassRise=S(0,1,t);
+       const steep=drop?1.:.447;
+       let blend=L(t,grassRise,steep);
+       if(drop&&i===2){
+          const bias=S(7.98,2,abs(u-fallZ));
+          const beds=.276*S(.09,.279,t)+.337*S(.377,.568,t)+.387*S(.733,.897,t);
+          blend=L(blend,beds,bias)
+       }
+       res[1]=L(left[1],right[1],blend)+clear*sin(t*PI)*(.21*broad+.13*fineR);
+    }
+    return res
+ }
+ function wet(s,e,z){
+    return high&&e===-s?S(6.17,2.54,abs(abs(z)-fallZ)):0
+ }
+ for(const e of both){
+    const dense=terrain[e]=[],n=endAt.at(-1)+1;
+    const points=[],colours=[],ix=[];
+    for(const p of rows){
+       const list=[];
+       for(let i=0;i<8;i++){
+          for(let j=0;j<columnCount[i];j++)list.push(surveyPoint(p,e,i,j/columnCount[i]))
+       }
+       list.push(surveyPoint(p,e,7,1));dense.push(list)
+    }
+    // Use shared vertices for the rolling ground, while keeping hard
+    // construction joints at the timber path and the bridge abutments.
+    if(emit)for(let j=0;j<rows.length;j++){
+       const list=dense[j],p=rows[j];
+       for(let i=0;i<n;i++){
+          const [x,y,z]=list[i];
+          points.push(x,y,z);
+          const a=min(abs(x-p[e][4][0]),abs(x-p[e][5][0]));
+          const stoneFade=i>=endAt[2]&&i<=endAt[3]?wet(p.s,e,z):0;
+          colours.push(stoneFade,min(1,.273*a),.35+.493*rand(i+35,j))
        }
     }
+    for(let j=0;j<rows.length-1;j++){
+       const p=rows[j],q=rows[j+1],a=dense[j],b=dense[j+1];
+       const under=abs(p.v+q.v)<20,wetBed=p.t<=52&&q.t<=52;
+       for(let i=0;i<n-1;i++){
+          const strip=endAt.findIndex(u=>u>i)-1;
+          if(strip===4||strip===0||under&&strip>=3)continue;
+          const A=a[i],B=b[i],C=b[i+1],D=a[i+1];
+          earth(A,B,C,D);
+          if(!emit)continue;
+          const t=j*n+i;
+          if(e>0)ix.push(t,t+n,t+n+1,t,t+n+1,t+1);
+          else ix.push(t,t+n+1,t+n,t,t+1,t+n+1)
+       }
+       // A graded, shallow edge for a transparent-looking margin.
+       if(wetBed){
+          const source=(p,t)=>[L(p.cx,p[e][1][0],t),lake+.013,p.v];
+          const depth=(p,t)=>new T.Color().setRGB(min(1,(1-t)*p.r*.539),
+              wet(p.s,e,p.v)*S(.09,1,t),t*t*(.13+.69*S(12,13,p.t)));
+          const a0=source(p,0),a1=source(q,0),a2=source(q,1),a3=source(p,1);
+          far.face(a0,a1,a2,a3,0x345f5c);
+          // Vertex values are packed below so each fragment gets its
+          // actual distance from the bank and a local splash mask.
+          if(emit){
+            for(let t=0;t<=6;t++){
+              const a=source(p,t/6),b=source(q,t/6),A=depth(p,t/6),B=depth(q,t/6),j=liquid.p.length/3;
+              liquid.p.push(...a,...b);liquid.c.push(A.r,A.g,A.b,B.r,B.g,B.b);
+              if(t)liquid.i.push(j-2,j-1,j+1,j-2,j+1,j)
+            }
+          }
+       }
+       for(const i of [0,4]){
+          const A=p[e][i],B=q[e][i],C=q[e][i+1],D=p[e][i+1];
+          earth(A,B,C,D);
+          if(i===4&&under)continue;
+          if(!i&&wetBed)continue;
+          const path=i===4;
+          const tint=path?(urban?0xad896b:0xd2bf9f):0x90996a;
+          m.face(A,B,C,D,tint,path?(urban?timber:limestone):limestone);
+          if(!path)continue;
+          for(let side of [0,1]){
+             const low=side?D:A,hi=side?C:B,op=side?B:C,oq=side?A:D;
+             m.face(vertical(low,.011),vertical(hi,.011),vertical(mix(hi,op,.054),.011),vertical(mix(low,oq,.054),.011),side?0x86705a:0x927859,timber)
+          }
+          const k=urban?6:3;
+          for(let h=0;h<k;h++){
+             const a=h/k,b=a+.0042;
+             fine.face(vertical(mix(A,B,a),.015),vertical(mix(D,C,a),.015),vertical(mix(D,C,b),.015),vertical(mix(A,B,b),.015),0x7a6855,limestone)
+          }
+       }
+       if(!under){
+          for(const [u,v,tone] of [[1,4,0x768d58],[4,5,0xb89f7a],[5,6,0x648148],[6,8,0x5e754a]])
+             far.face(p[e][u],q[e][u],q[e][v],p[e][v],tone);
+          if(!wetBed)far.face(p[e][0],q[e][0],q[e][1],p[e][1],0x859851)
+       }
+    }
+    if(emit)finishTerrain(points,colours,ix,StreamGarden10.bank,'坡面 · 草丛与矿脉')
  }
-
- // Point-on-triangle height query. The water and bridges are separate
- // levels. Plant bases and step heights use the ruled landscape itself.
+ if(emit)finishTerrain(liquid.p,liquid.c,liquid.i,StreamGarden10.water,'溪流 · 浅滩');
+ function finishTerrain(points,colours,ix,mat,label){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+    g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();
+    const mesh=R8.draw(m.parent,g,mat,label,false);
+    mesh.receiveShadow=true
+ }
  function base(x,z){
-    const i=clamp(Math.floor((z+60)/2),0,rows.length-2);
-    const a=rows[i],b=rows[i+1],t=(z-a.v)*.5;
-    const e=x>L(a.cx,b.cx,t)?1:-1;
-    const A=a[e],B=b[e];
-    for(let j=0;j<8;j++){
+    const i=clamp(Math.floor((z+60)/2),0,rows.length-2),t=(z-rows[i].v)*.5;
+    const e=x>L(rows[i].cx,rows[i+1].cx,t)?1:-1;
+    const A=terrain[e][i],B=terrain[e][i+1];
+    for(let j=0;j<A.length-1;j++){
        const u=A[j],v=B[j],w=B[j+1],l=A[j+1];
        if(e*(x-L(l[0],w[0],t))>.00001)continue;
        const diag=L(u[0],w[0],t),h=L(u[1],w[1],t);
@@ -287,6 +345,16 @@ function Ravine10(ctx){
        far.face(vertical(u,-.114),vertical(v,-.114),low(v,j+1),low(u,j),slate)
     }
  }
+ for(const side of both){
+   // Carry the path across the end terrace, past the covered seating.
+   const z=side*55.11;
+   P(m,0,.011,z,27.49,.039,2.899,0xc1ac8c,limestone);
+   P(m,0,.007,side*57.397,14.53,.032,2.97,0xab8966,timber);
+   for(let t of [-1,1]){
+      P(fine,0,.035,z+t*1.309,27.34,.012,.071,brass,metal);
+      for(let j=0;j<12;j++)P(fine,t*(j+.5)*1.088,.035,z,.018,.011,2.611,0x7e715e,timber)
+   }
+ }
  // Open shelter over the long view. Only end columns land on the garden
  // path so one can walk across the court even during a photo session.
  function pavilion(s,id){
@@ -355,59 +423,187 @@ function Ravine10(ctx){
  spot('shop',kioskX,0,18.326,0,'园路小站 · 选购',select);
  paths.push([[20.04,0,18],[kioskX,0,18.326]]);
 
- // Ground cover, shallow beaches and layered rock walls.
- function boulder(x,z,w,h,d,key,main=false){
-    const y=base(x,z)-.083;
-    const q=main?m:fine;
-    const N=main?7:6,phase=rand(43,key)*tau;
-    const pt=(i,j)=>{
-       const a=i*tau/N+phase-.147*j,scale=(j?.656:1)*(.751+.374*rand(i%N,key));
-       return [x+w*scale*cos(a),y+h*(j?.689+.235*rand(key,i%N):-.377),z+d*scale*sin(a)]
-    };
-    for(let i=0;i<N;i++){
-       const p=pt(i,1),r=pt(i+1,1);
-       q.face(pt(i,0),pt(i+1,0),r,p,0x777e73,rock);
-       q.face(p,r,[x,y+h,z],p,0x979a87,rock);
-       if(main)q.face(mix(pt(i,0),p,.71),mix(pt(i+1,0),r,.67),r,p,0x92978a,rock)
+ // A real UV-mapped rock scan is reused at a different attitude, size
+ // and embed depth along the channel. The collision is set once per lot.
+ const pieces=new Map();
+ const vector=new V(),rot=new T.Euler(),turn=new T.Quaternion(),matrix=new T.Matrix4();
+ const instances=(g,mat,tier,tag,pose,tone)=>{
+   if(!emit)return;
+   const id=g.id+'/'+tier.name;
+   let t=pieces.get(id);
+   if(!t){t={g,mat,tier,tag,entries:[]};pieces.set(id,t)}
+   t.entries.push([pose.clone(),tone])
+ };
+ function boulder(x,z,w,h,d,key,main=false,y0=null){
+    const y=(y0??base(x,z))-.076,seed=rand(key,12),az=seed*tau;
+    const l=StreamGarden10.stones[Math.floor(2.999*rand(121,key))];
+    if(emit){
+       const r=vector.set(w*2/l.size.x,1.615*h/l.size.y,d*2/l.size.z);
+       const q=turn.setFromEuler(rot.set(.279*sin(key*1.173),az,.293*cos(key*5.12),'YXZ'));
+       const p=l.c.clone().multiply(r).applyQuaternion(q).multiplyScalar(-1);
+       p.x+=x;p.y+=y+.162*h;p.z+=z;
+       matrix.compose(p,q,r);
+       const tone=color(seed>.72?0x9d866d:seed<.13?0x9caaa1:0x858780,.854+.326*rand(key+41,13));
+       instances(l.g,StreamGarden10.igneous,main?m.parent:fine.parent,'石栏 · 花岗片岩',matrix,tone)
     }
-    if(main){solid(x,z,1.56*w,1.52*d,y-.489,y+h*.81,'rock')}
+    if(main){
+       const kind=h<.44?'slab':'rock';
+       solid(x,z,1.455*w,1.422*d,y-.62*h,y+.813*h,kind,az)
+    }
  }
- if(high)for(let s of both){
-    const focus=k===2?40:k===3?42:46;
-    const bank=(v,j)=>at(v*s)[-s][j];
-    for(let sector=-1;sector<=0;sector++){
-       const v=focus+sector*2;
-       const stream=(u,t)=>{
-          const top=mix(bank(v,3),bank(v+2,3),u),foot=mix(bank(v,1),bank(v+2,1),u);
-          return [L(top[0],foot[0]+.477*s,Math.pow(t,.698)),L(top[1]+.067,lake+.037,t*t),
-             top[2]+.111*s*sin(t*5.34+u*7.221)*t]
-       };
-       for(let j=0;j<6;j++){
-          const a=j/6,b=(j+1)/6;
-          const A=stream(0,a),B=stream(0,b),C=stream(1,b),D=stream(1,a);
-          m.face(A,B,C,D,0x9ccbce,waterMat);
-          if(j%2===0)far.face(A,stream(0,b+1/6),stream(1,b+1/6),D,0x8fc8c9);
-          for(let i=0;i<11;i++){
-             const u=i*.09+.013,c=stream(u,a),d=stream(u,b);
-             const x=.047*s,z=.014+.031*rand(i,34);
-             fine.face([c[0]+x,c[1],c[2]],[d[0]+x,d[1],d[2]],[d[0]+x,d[1],d[2]+z],[c[0]+x,c[1],c[2]+z],
-                i%3?0xb2d8d7:0xe7f4ed,glass)
-          }
+ const fronds=(x,z,size,i,middle=false)=>{
+    if(!emit)return;
+    const y=base(x,z);
+    if(y<lake-.021)return;
+    const j=Math.floor(rand(i,223)*4),g=flowers.geo['fern'+j];
+    const t=size*(1.413+.382*rand(i,45));
+    matrix.makeRotationY(rand(i,91)*tau).scale(vector.set(t,t*(.821+.38*rand(i,507)),t)).setPosition(x,y-.083*t,z);
+    const tone=color(i%3===0?0xc9db9f:0xd8e6ac,.713+.343*rand(i,14));
+    instances(g,StreamGarden10.ferns,middle?m.parent:fine.parent,'水岸 · 盾蕨',matrix,tone)
+ };
+ const flushing=()=>{
+    for(let {g,mat,tier,tag,entries} of pieces.values()){
+       if(!entries.length)continue;
+       const inst=new T.InstancedMesh(g,mat,entries.length);
+       for(let i=0;i<entries.length;i++){
+          inst.setMatrixAt(i,entries[i][0]);inst.setColorAt(i,entries[i][1])
        }
-       for(let i=0;i<12;i++){
-          const p=stream(i/12,.999);
-          fine.bulb(p[0]+s*rand(i,38)*.331,lake+.071,p[2],.382,.089,.137,0xdbefed,glass)
+       inst.name=tag;inst.computeBoundingSphere();inst.castShadow=false;inst.receiveShadow=true;tier.add(inst)
+    }
+    pieces.clear()
+ };
+ function shore(e,z,i){
+    const u=clamp((z+60)*.5,0,59.99999),j=Math.floor(u);
+    return L(rows[j][e][i][0],rows[j+1][e][i][0],u-j)
+ }
+ // Follow the transect between the upper spring and the littoral pebbles.
+ // The different streams coalesce on the middle ledge, then fork again.
+ if(high)for(const sign of both){
+    const e=-sign,focus=fallZ*sign;
+    const w0=k===2?2.816:k===3?2.579:2.176;
+    const island=rand(71,k);
+    const xAt=(z,t)=>{
+       const a=shore(e,z,3),b=shore(e,z,1);
+       return L(a,b,t)+sign*.683*Math.pow(t,3)
+    };
+    const strand=(u,t)=>{
+       const w=w0*(.809+.528*t+.133*sin(9.41*t));
+       const z=focus+u*w+(.052+.16*t)*sin(4.1*t+1.892*u+island)-sign*(1.76*t*t+.134*sin(t*5.3));
+       const x=xAt(z,t);
+       const y=base(x,z),rockY=y+.163;
+       const f0=base(shore(e,z,3),z);
+       // A sheet skims the upper lip and detaches from the vertical
+       // runs, then thins to a shallow, fast riffle on the last shelf.
+       const h=rockY+.157*sin(27*t+u*.837)**2+.039*sin(u*19.51+t*5.831);
+       return [x,L(min(f0+.254,max(h,lake+.076)),lake+.038,S(.898,1.,t)),z]
+    };
+    const fallPts=[],fallColor=[],fallIndices=[];
+    const flows=k===2?[[-1,-.851],[-.799,-.302],[-.27,.134],[.235,.724],[.831,.93]]:
+       k===3?[[-.924,-.571],[-.46,.37],[.413,.979]]:[[-.897,-.314],[-.249,.219],[.246,.814]];
+    for(const [l,r] of flows){
+       const n=Math.ceil((r-l)*12),threads=27;
+       for(let j=0;j<=threads;j++)for(let i=0;i<=n;i++){
+          const t=j/threads,g=i/n;
+          const u=L(l,r,g)+.027*sin(t*19+g*3.7)+.043*sin(l*133+t*10.55);
+          const p=strand(u,t),index=fallPts.length/3;
+          fallPts.push(...p);
+          const froth=clamp(.48*Math.pow(sin(t*PI*3.7),4)+.21+.271*S(.71,.956,t),0,1);
+          fallColor.push(u+1,Math.sqrt(t+.015),froth);
+          if(j&&i)fallIndices.push(index-n-2,index-n-1,index,index-n-2,index,index-1)
        }
     }
-    for(let i of [-2,-1,1,2]){
-       const p=mix(bank(focus+2*i,2),bank(focus+2*i,3),.297);
-       boulder(p[0],p[2],.667,.887+rand(i,11),.747,i+9,true)
+    if(emit)finishTerrain(fallPts,fallColor,fallIndices,StreamGarden10.fall,'簇泉 · 叠瀑');
+    if(emit){
+       // Spray starts at the point where a strand enters the pool. A
+       // ballistic arc, gravity and fade are evaluated entirely on the GPU.
+       const points=[],seeds=[];
+       for(let i=0;i<237;i++){
+          const u=rand(i,147)*1.84-.92,drop=strand(u,.967+.03*rand(i,779));
+          points.push(drop[0],lake+.061,drop[2]);
+          seeds.push(rand(i,552),rand(i,334),rand(i,812),sign)
+       }
+       const surf=new T.BufferGeometry();
+       surf.setAttribute('position',new T.Float32BufferAttribute(points,3));
+       surf.setAttribute('eject10',new T.Float32BufferAttribute(seeds,4));
+       surf.computeBoundingSphere();surf.boundingSphere.radius+=2.49;
+       const drops=new T.Points(surf,StreamGarden10.spray);
+       drops.name='跌水 · 溅沫';drops.renderOrder=5;fine.parent.add(drops);
+       const p=(u,v)=>{
+          const a=strand(u,1.);
+          const size=.773+.827*(1-u*u);
+          return [a[0]+sign*(v*size-.104),lake+.021,a[2]-.325*v*sign]
+       };
+       const x=[],tone=[],ix=[];
+       for(let i=0;i<=33;i++)for(let j=0;j<=7;j++){
+          const u=i/16.5-1,v=j/7,n=x.length/3;
+          x.push(...p(u,v));
+          tone.push(.233+.431*v,.943*(1-v)*Math.pow(max(0,1-u*u),.44),0);
+          if(i&&j)ix.push(n-9,n-8,n,n-9,n,n-1)
+       }
+       finishTerrain(x,tone,ix,StreamGarden10.foam,'泉尾 · 白水')
+    }
+    // Crag groups overlap each other beneath the water, opening only
+    // the slots followed by the ribbons. No path or boat gate is blocked.
+    for(const bank of both){
+       for(let j=0;j<10;j++){
+          const t=j/10;
+          const z=focus+bank*(w0*(.906+.448*t)+.337+.326*rand(j,39))-sign*1.76*t*t;
+          const x=xAt(z,t),scale=min(1.126,abs(x-shore(e,z,4))*.57);
+          if(scale<.35)continue;
+          boulder(x,z,scale,.39+rand(12,j+bank)*.635,.752+.273*rand(j,11),311+j+31*bank,true);
+          if(j%3!==1)fronds(x,z+bank*.42,2.332,j+118,true)
+       }
+       for(let j=0;j<13;j++){
+          const z=focus+bank*(w0+1.284+rand(18,j)*2.641);
+          const x=xAt(z,.14+rand(22,j)*.771);
+          if(abs(x-shore(e,z,4))>.933)boulder(x,z,.539,.415+.481*rand(j,5),.82,58+j+31*bank)
+       }
+    }
+    for(let j=0;j<7;j++){
+       const z=focus+1.678*(rand(51,j)*2-1),x=xAt(z,.306+.064*j);
+       boulder(x,z,.473,.29,.356,331+j,false,base(x,z)-.103);
+       const p=strand(.297*sin(21.1*j),.947);
+       fine.bulb(p[0],lake+.035,p[2],.324,.033,.52,0x9dcebb,glass)
+    }
+    if(emit){
+       for(let i=-4;i<4;i++){
+          const a=strand(i/4,.037),b=strand(i/4,.872),c=strand((i+1)/4,.872),d=strand((i+1)/4,.037);
+          far.face(a,b,c,d,0x84aeab)
+       }
+    }
+ }
+ // Reeds interrupt the wet toe, backed by low mounds and irregular
+ // boulders. Keep circulation clear around sculpture seating and stairs.
+ for(const s of both)for(const e of both)for(let j=0;j<33;j++){
+    const t=14.68+.985*j+rand(j+3,s),z=s*t;
+    const outer=shore(e,z,5),available=27-abs(outer);
+    const cast=s>0&&e>0&&t<23.413;
+    if(!cast&&available>2.4){
+       const x=outer+e*(.811+(available-1.72)*rand(j+11,417));
+       if(j%4===1)fronds(x,z,1.212+.784*rand(14,j),j+11,true);
+       if(j%4===2&&abs(t-laneZ(s))>3.77){
+          const size=min(.681,abs(x-outer)*.516);
+          boulder(x,z,size,1.1*size,.68,j+50,false)
+       }
+       fronds(x,z,.643+.60*rand(j+14,e),98+j)
+    }
+    if(abs(t-laneZ(s))<3.447||cast||high&&e===-s&&abs(t-fallZ)<4.332)continue;
+    const bank=shore(e,z,1),limit=shore(e,z,4),dist=abs(limit-bank);
+    if(dist<1.463)continue;
+    const x=bank+e*(.222+.552*rand(j,364));
+    const scale=.334+.379*rand(51,j+3);
+    if(j%5===0)boulder(x,z,scale,.286+.217*rand(j,114),scale*1.212,62+j,true);
+    if(j%2===0)fronds(x+.338*e,z+.183,1.169+rand(j,42)*.643,j+37,j%6===0);
+    if(j%2===1)boulder(x,z,.31,.261,.252,627+j);
+    for(let n=0;n<2;n++){
+       const xx=L(bank,limit,.254+.413*rand(j+34*n,62));
+       fronds(xx,z+.226*sin(4.63*j+n*17),.719+.524*rand(j+17,n),351+j+n)
     }
  }
  // Places beyond the path, never on the sightline to the road.
  function spray(x,z,w,col,key,bloom=false){
     const y=base(x,z);
-    for(let i=0;i<10;i++){
+    for(let i=0;i<5;i++){
        const t=i*2.399+key*.761,r=.482+.519*rand(i,key);
        const dx=cos(t)*w*r,dz=sin(t)*w*r,h=w*(.397+rand(i,821)*.496);
        const u=[x+dx*.367+.14*dz,y+h*.741,z+dz*.367-.14*dx],v=[x+dx*.407-.176*dz,y+h*.794,z+dz*.407+.176*dx];
@@ -428,13 +624,18 @@ function Ravine10(ctx){
        const t=14+5*j,v=s*(t+.63*rand(j,41*e));
        if(s===1&&e===1&&t<23)continue;
        const p=at((t-t%2)*s)[e],x=L(p[5][0],27*e,.468+.176*rand(j+32,e*13));
-       const h=base(x,v),size=4.815+4.67*rand(j+25*k,e*10+s)+(high?.85:0);
+       const size=4.815+4.67*rand(j+25*k,e*10+s)+(high?.85:0);
        if(abs(x)>25.594||abs(x-p[5][0])<1.09)continue;
-       trees.push([x,h,v,size,(j+k+(s>0?1:2))%4,rand(157,j+e)*tau])
+       for(const u of [x,L(x,p[5][0],.163),L(x,p[5][0],.281)]){
+          const h=base(u,v),w=ctx.at(u,0,v);
+          if(typeof groundY==='function'&&groundY(w.x,w.z)>w.y+h+.01)continue;
+          if(abs(u-p[5][0])<.92)continue;
+          trees.push([u,h,v,size,(j+k+(s>0?1:2))%4,rand(157,j+e)*tau]);break
+       }
     }
     for(let j=0;j<18;j++){
        const t=13+2.28*j,v=t*s,p=at(Math.round(t/2)*2*s)[e];
-       if(abs(t-laneZ(s))<3.3||s>0&&e>0&&t<23)continue;
+       if(abs(t-laneZ(s))<3.3||s>0&&e>0&&t<23||high&&e===-s&&abs(t-fallZ)<4.538)continue;
        const u=L(p[5][0],p[6][0],.261+.549*rand(j,64+s));
        const hue=[0xe69f9d,0xeee8df,0xaec3dd,0xd9ba83,0xd383a0,0xf1c959,0xeae2b9,0x996e9c][k];
        spray(u,v,.636+.426*rand(j,e+18),hue,j,k===4||j%4===1);
@@ -450,18 +651,17 @@ function Ravine10(ctx){
        for(let t=22;t<=46;t+=2){
           const p=at(t*s)[e],q=at((t+2)*s)[e];
           const A=mix(p[5],p[6],.18),B=mix(p[5],p[6],.74),C=mix(q[5],q[6],.74),D=mix(q[5],q[6],.18);
-          const tone=k!==4?0x597e54:[0xb56278,0xc68193,0xd6a455,0xab776c][Math.floor((t-22)/8)];
-          dual(vertical(A,.116),vertical(B,.116),vertical(C,.116),vertical(D,.116),tone,plain);
-          for(let i=0;i<5;i++){
-             const u=i/5,v=u+.141;
-             m.face(vertical(mix(A,D,u),.123),vertical(mix(B,C,u),.123),vertical(mix(B,C,v),.221),vertical(mix(A,D,v),.203),
-                k===4?(i%2?0xecce9a:0xec88a4):leafTone(i),plain)
+          const p0=mix(A,C,.47);fronds(p0[0],p0[2],1.014,t+13);
+          for(let i=0;i<3;i++){
+             const u=.157+i*.33,v=.143+rand(t,i+51)*.633;
+             const p=mix(mix(A,B,u),mix(D,C,u),v);
+             fronds(p[0],p[2],1.07+rand(t,67)*.947,t*8+i);
+             if(k===4)spray(p[0],p[2],.447,0xf1b4a9,51+t*i,true)
           }
        }
     }
-    function leafTone(i){return i%2?0x628c52:0x8b9f69}
     for(let t=22;t<=48;t+=2){
-       if(abs(t-laneZ(s))<=4)continue;
+       if(abs(t-laneZ(s))<=4||high&&e===-s&&abs(t-fallZ)<4.61)continue;
        const a=at(t*s)[e][1];
        for(let j=0;j<8;j++){
           const x=a[0]+e*rand(j,66)*.321,z=a[2]+(rand(j,t)-.5)*.878,h=.38+.566*rand(t,j);
@@ -471,6 +671,7 @@ function Ravine10(ctx){
        }
     }
  }
+ flushing();
  // South court: open elliptical halo, urban folded arcade, hillside
  // timber shelter or a fan of broad tensile sails according to the town.
  function lookout(){

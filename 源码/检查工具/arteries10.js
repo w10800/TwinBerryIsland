@@ -29,11 +29,25 @@
    partial9.traffic=null;
    try{
    const t=districts.towns.find(q=>q.key===id),z=[t.x,t.z,t.G],s=reverse?pt:z,d=reverse?z:pt;
-   const n=Math.ceil(hypot(d[0]-s[0],d[1]-s[1])/.41);
+   const paired=t.circles10?.find(c=>c.wells.length===2);
+   const horizontal=abs(d[0]-s[0])>abs(d[1]-s[1]);
+   const main=paired&&(horizontal?paired.n.h:paired.n.v);
+   const dir=Math.sign(horizontal?d[0]-s[0]:d[1]-s[1]);
+   const n=Math.ceil(hypot(d[0]-s[0],d[1]-s[1])/(paired?.164:.41));
    place(s[0],s[1],Math.atan2(d[0]-s[0],s[1]-d[1]),0,s[2]);
    state.travel='scooter';grounded=true;fall=0;
    for(let j=1;j<=n;j++){
-      const u=s[0]+(d[0]-s[0])*j/n,v=s[1]+(d[1]-s[1])*j/n;
+      let u=s[0]+(d[0]-s[0])*j/n,v=s[1]+(d[1]-s[1])*j/n;
+      if(main){
+         const p=Circles10.through(t,main,horizontal?u:v,dir);
+         if(p){
+            // Join the actual centre from the opening between the two
+            // islands. Neither endpoint is offset or teleported.
+            const f=R8.smooth(0,2.73,hypot(u-t.x,v-t.z));
+            u+=(p.x-u)*f;v+=(p.z-v)*f
+         }
+         P.yaw=Math.atan2(u-P.x,P.z-v)
+      }
       if(!traverseGround(u,v)||abs(P.y-t.G)>.153){
         const h=solidAtFoot(u,v,t.G,.378,1.99);check(false,'城区接线',[id,reverse,j,round(u),round(v),h?.kind,h?.x,h?.z]);return
       }

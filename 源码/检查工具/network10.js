@@ -34,6 +34,47 @@
       assert(route&&Number.isFinite(route.metres+route.fare)&&route.legs.every(e=>m.points(e).length>=2),'目的地',id);
       report.landmarks++
    }
+   // Every river terminal is part of the same pedestrian graph as the
+   // 33 shop doors and the tower. Choosing a boat must remain optional.
+   {
+      const ship=partial9.pearlCruise,parks=partial9.pearlParks,banks=partial9.pearlBanks;
+      const has=ship&&parks&&banks;
+      assert(!!has,'缺少澜江站点、滨河道路或江心岛');
+      if(has){
+         const ids=['wardaero','wardwork','pearlTower10',...parks.places.map(p=>p.id),
+            ...banks.lots.map(p=>p.id),...ship.stops.map(p=>p.id)];
+         const graph=network.stops;
+         const connected=new Set(['wardaero']);
+         for(const id of connected){
+            for(const e of graph.get(id)?.edges||[]){
+               if(!e.line&&/^(?:pearl|pb[A-EP]|ward(?:aero|work))/.test(e.to.id))connected.add(e.to.id)
+            }
+         }
+         for(const id of ids){
+            const p=graph.get(id);
+            assert(p&&p.edges.length&&connected.has(id),'澜江步行断点',id);
+            if(!p)continue;
+            if(/^pb[A-EP]/.test(id)){
+               const lot=banks.lots.find(l=>l.id===id);
+               assert(lot&&m.gap(p,lot.entry)<.045&&abs(p.y-lot.y)<.123,'临江商铺入口错位',id)
+            }
+         }
+         let count=0;
+         for(const a of ship.stops)for(const b of ship.stops){
+            if(a===b)continue;
+            const e=graph.get(a.id)?.edges.find(v=>v.to.id===b.id&&v.line?.kind==='pearlCruise10');
+            const r=ship.route(a.n,b.n);
+            assert(e&&e.line.fare===0&&typeof e.board==='function'&&abs(e.metres-r.length)<.061&&
+               abs(e.seconds-r.duration)<.078&&m.points(e).length>27,'游船登记',a.id,b.id);
+            if(e)count++
+         }
+         const traces=network.traces.filter(e=>e.line?.kind==='pearlCruise10');
+         assert(count===6&&traces.length===3&&banks.lots.length===33&&parks.bridges.length===3,'澜江服务范围',count,traces.length);
+         report.river={walkable:connected.size,calls:ids.length,crossings:parks.bridges.length,
+            doors:banks.lots.length,sailings:count,traces:traces.length}
+      }
+   }
+
    // Test right of way with the streets empty. The moving-vehicle cases
    // below and in itineraries10 exercise the driver, kerbs and boarding.
    const modes=['road','greenway','liner','coastRide','riverRide'];

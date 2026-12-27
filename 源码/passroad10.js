@@ -145,7 +145,7 @@ function mountainPass10(height){
  const gap=(x,z)=>z>Z-10&&z<Z+10&&(x>W-2&&x<W||x>E&&x<E+2);
  const omit=(x,z)=>(x===W-2||x===E)&&z>=Z-10&&z<Z+10;
  const precise=(x,z,w,d)=>z<=Z+10&&z+d>=Z-10&&(x<=W&&x+w>=W-2||x<=E+2&&x+w>=E);
- const openJunction=i=>abs(i+.5-exitW)<3.1||abs(i+.5-exitE)<3.1;
+ const openJunction=i=>abs(i+.5-exitW)<6||abs(i+.5-exitE)<6;
  return mountainPass10.cache={W,E,C,Z,width,west,east,westLen,boreEnd,stopE,turnE,bend,first,last,points,length,
     grade,half,widen,shaft,spring,vault,at,near,reserved,cut,gap,omit,precise,openJunction}
 }
@@ -167,11 +167,11 @@ const PassRoad10=(()=>{
  const base=phong('雨洗玄武岩 · 公路',0xffffff,19,0x292c31);
  base.customProgramCacheKey=()=>'passRoad:running-surface';
  base.onBeforeCompile=sh=>{
-   Object.assign(sh.uniforms,{passNoise:{value:lut},passNight:nightMix});
-   sh.vertexShader='attribute vec3 passEdge; varying vec3 passLane;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+   Object.assign(sh.uniforms,{passNoise:{value:lut},passNight:nightMix,passGrit:{value:boulders.paint.grit}});
+   sh.vertexShader='attribute vec3 passEdge; varying vec3 passLane,passWorld;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
-    passLane=passEdge;`);
-   sh.fragmentShader='uniform sampler2D passNoise;uniform float passNight;varying vec3 passLane;\n'+sh.fragmentShader
+    passLane=passEdge;passWorld=position;`);
+   sh.fragmentShader='uniform sampler2D passNoise,passGrit;uniform float passNight;varying vec3 passLane,passWorld;\n'+sh.fragmentShader
     .replace('#include <color_fragment>',`
     #include <color_fragment>
     float lateralP=abs(passLane.y),chainP=passLane.x,shelterP=passLane.z;
@@ -185,7 +185,14 @@ const PassRoad10=(()=>{
     float yellowP=1.-smoothstep(.062,.079+pw,abs(lateralP-.148));
     float reflectP=(1.-smoothstep(.079,.096+pw,abs(lateralP-4.79)))*(1.-smoothstep(.115,.14+pt,abs(mod(chainP,6.)-3.)));
     float slabP=1.-smoothstep(.006,.013+pt,abs(mod(chainP,1.396)-.698));
-    vec3 rockP=vec3(.093,.108,.12)*(.936+.173*dustP.r);
+    // Continue the same stone aggregate and world-scale projection
+    // across the joint before transitioning to the tunnel's dark courses.
+    float rimDistance=min(chainP,${A.length.toFixed(4)}-chainP);
+    float mountainP=smoothstep(43.,147.,rimDistance);
+    vec3 scarpP=texture2D(passGrit,passWorld.xz*vec2(.073,.072)).rgb;
+    float grainP=dot(scarpP,vec3(.314,.516,.17));
+    vec3 edgeStoneP=vec3(.09084,.12477,.18447)*clamp(mix(vec3(1.),mix(scarpP,vec3(grainP),.62)*2.346,.78),.21,1.88);
+    vec3 rockP=mix(edgeStoneP,vec3(.093,.108,.12)*(.936+.173*dustP.r),mountainP);
     vec3 tileP=mix(vec3(.412,.381,.319),vec3(.059,.228,.246),trackP);
     tileP*=1.-.281*slabP*detailP;
     vec3 tintP=mix(rockP,tileP,kerbP);
@@ -194,7 +201,7 @@ const PassRoad10=(()=>{
     tintP=mix(tintP,vec3(.88,.574,.194),yellowP*(.37+.614*detailP));
     float crossP=abs(chainP-${chainCross.toFixed(4)});
     float crossMaskP=(1.-smoothstep(1.694,1.742+pt,crossP))*(1.-kerbP);
-    float rampP=smoothstep(29.,34.,min(chainP,${A.length.toFixed(4)}-chainP));
+    float rampP=smoothstep(11.,18.,rimDistance);
     tintP=mix(rockP,tintP,clamp(rampP+kerbP,0.,1.));
     float barP=1.-smoothstep(.214,.249+pw,abs(mod(lateralP,.817)-.406));
     tintP=mix(tintP,mix(rockP,vec3(.923,.879,.74),barP),crossMaskP*detailP);
@@ -273,30 +280,142 @@ const PassRoad10=(()=>{
    g.setAttribute('passEdge',new T.Float32BufferAttribute(uv,3));g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();
    R8.draw(parent,g,base,'山路 · 行车与步行铺装',false)
  }
- // The two turnout aprons terminate on the exact six consecutive edges
- // of the existing road instead of covering its carriageway.
+ // A T-junction, not a square plate placed over both verges. The centre
+ // edge follows the twelve real, graded survey segments of the coast road.
+ // Concentric quarter curves are carried all the way out to the guard.
  function stitch(end,westward){
-   const g=group('西峡景观线 · '+(westward?'红杉合流':'海门合流'),root),m=model(g,false);
-   const old=CoastLink100.routes.find(r=>r.key==='west');
-   const edge=i=>{const t=old.rows[end.i+i];return [t.x-t.w*t.u,t.h+.034,t.z-t.w*t.v]};
-   const row=rows[westward?1:rows.length-2],sign=westward?-1:1;
-   // On the west approach local positive width is opposite the old
-   // station tangent. East is its mirror.
-   const meet=i=>pos(row,sign*i*width/3);
-   for(let j=-3;j<3;j++){
-     const a=edge(j),b=edge(j+1),c=meet(j+1),d=meet(j);
-     m.face(a,b,c,d,0x65707b,plain);
-     roadSkin(a,b,c,d)
+   const g=group('西峡景观线 · '+(westward?'红杉路口':'海门路口'),root);
+   const m=model(g,false),f=model(visibility(group('转向导引',g),end.x,end.y,end.z,470),false);
+   const main=CoastLink100.routes.find(r=>r.key==='west').rows;
+   const outer=main[end.i],sign=westward?-1:1;
+   let cut=westward?1:rows.length-2;
+   const along=i=>westward?rows[i].d:A.length-rows[i].d;
+   while(along(cut)<23)cut-=sign;
+   const finish=along(cut),H=outer.w*.667,D=outer.w-H;
+   const T=6*(main[end.i+1].d-main[end.i-1].d)*.5;
+   const radius=9.16,mouth=T-radius,reach=H+radius-10;
+   const seam=(o,u)=>[o.x-o.u*u,o.h,o.z-o.v*u];
+   const raised=(p,k)=>[p[0],p[1]+k,p[2]];
+   const xyz=p=>({x:p[0],y:p[1],z:p[2]});
+   const walkS=12.2;
+   function road(j,r){
+      const i=Math.floor(j),t=j-i,o=main[end.i+i],p=main[end.i+i+1];
+      const a=seam(o,o.w*r),b=seam(p,p.w*r);
+      return [L(a[0],b[0],t),L(a[1],b[1],t),L(a[2],b[2],t)]
    }
-   for(let j of [-3,3]){
-     const p=edge(j),q=meet(j);
-     m.pole([p[0],p[1]+1.072,p[2]],[q[0],q[1]+1.072,q[2]],.057,steel,brushed,6);
-     link(p,q,.152,min(p[1],q[1])-.18,max(p[1],q[1])+1.141)
+   function branch(d,u){
+     const b=A.at(westward?d:A.length-d,sign*u);
+     return [b.x,b.y,b.z]
    }
-   const p=old.rows[end.i];
-   tieIns.push({centre:{x:p.x,z:p.z,y:p.h},entry:{x:end.x,z:end.z,y:end.y}});
-   m.end()
+   // Extend normal to the kerb, then align with the branch centreline.
+   // The transition includes the banked east approach and its swept bend.
+   function fan(u,v){
+      const k=S(D+.093,radius,v);
+      if(k===1)return branch(v+H-10,u);
+      const a=road(u*6/T,.667+v/outer.w),b=branch(max(0,H+v-10),u);
+      return [L(a[0],b[0],k),L(a[1],b[1],k),L(a[2],b[2],k)]
+   }
+   const decay=d=>1-S(reach,finish,d);
+   const crossW=d=>L(5.299,mouth,decay(d));
+   const crossD=d=>L(width-5.299,D,decay(d));
+   function arc(t,bank,r){
+      const theta=PI*t*.5;
+      return fan(bank*(T-(radius-r)*sin(theta)),radius-(radius-r)*cos(theta))
+   }
+   const asphalt=CoastLink100.asphalt,cement=R8.travertine,tone=0x556377;
+   const ivory=0xf2efdc,teal=0x3e827d,kerb=0xd9cdb7;
+   const band=(obj,a,b,c,d,tone,mat,dy)=>obj.face(raised(a,dy),raised(b,dy),raised(c,dy),raised(d,dy),tone,mat);
+   const hooks={centre:{x:outer.x,z:outer.z,y:outer.h},entry:{x:end.x,z:end.z,y:end.y},
+     walkS,finish,mouth,cut,rails:{},kerbs:{},walks:{},crossW};
+   tieIns.push(hooks);
+   for(const k of [-1,1]){
+      const lanes=[];
+      // The ramp and the old carriageway use identical boundary vertices.
+      for(let i=0;i<=18;i++){
+         const t=i/18,v=radius*(1-cos(PI*t*.5)),u=T-radius*sin(PI*t*.5);
+         lanes.push({centre:r=>fan(k*u*r,v),verge:r=>arc(t,k,r*D),edge:u})
+      }
+      const stations=[reach,walkS-2,walkS,walkS+2,walkS+3,walkS+4,walkS+6,walkS+8,finish];
+      for(let i=westward?0:rows.length-1;westward?i<cut:i>cut;i-=sign){
+         const d=along(i);if(d>reach)stations.push(d)
+      }
+      for(const d of stations.sort((a,b)=>a-b)){
+         if(d<reach+.0001||d>finish||abs(d-lanes.at(-1).d)<1e-4)continue;
+         const w=crossW(d),e=crossD(d);
+         lanes.push({d,centre:r=>branch(d,k*r*w),verge:r=>branch(d,k*(w+r*e)),edge:w})
+      }
+      hooks.rails[k]=lanes.map(s=>xyz(s.verge(1)));
+      hooks.kerbs[k]=lanes.map(s=>xyz(s.verge(0)));
+      hooks.walks[k]=lanes.map(s=>xyz(s.verge(.578)));
+      for(let i=0;i<lanes.length-1;i++){
+        const p=lanes[i],q=lanes[i+1];
+        for(let j=0;j<6;j++){
+           const a=p.centre(j/6),b=q.centre(j/6),c=q.centre((j+1)/6),d=p.centre((j+1)/6);
+           m.face(a,b,c,d,tone,asphalt);roadSkin(a,b,c,d);
+           m.face(raised(a,-.886),raised(d,-.886),raised(c,-.886),raised(b,-.886),steel,plain)
+        }
+        const edge=(l,r,h,col,mat=plain)=>band(m,p.verge(l),q.verge(l),q.verge(r),p.verge(r),col,mat,h);
+        const stripe=(u,v,c,h=.019)=>band(f,p.centre(1-u/p.edge),q.centre(1-u/q.edge),q.centre(1-v/q.edge),p.centre(1-v/p.edge),c,plain,h);
+        const strips=[[0,.018,kerb,cement],[.018,.06,ivory,plain],[.06,.452,teal,plain],[.452,.475,ivory,plain],[.475,1,kerb,cement]];
+        for(const [a,b,c,mat] of strips){
+           edge(a,b,.034,c,mat);
+           roadSkin(p.verge(a),q.verge(a),q.verge(b),p.verge(b))
+        }
+        const crossing=p.d>=walkS-2&&q.d<=walkS+2;
+        if(!crossing)stripe(.293,.451,ivory);
+        if(!crossing&&i>=17){
+           const a=.067,b=.239;
+           band(f,p.centre(a/p.edge),q.centre(a/q.edge),q.centre(b/q.edge),p.centre(b/p.edge),0xedb243,plain,.014)
+        }
+        const x=p.verge(1),b=q.verge(1),y=raised(x,1.079),z=raised(b,1.079);
+        m.face(x,b,raised(b,-.893),raised(x,-.893),grey,plain);
+        m.face(raised(x,-.31),raised(b,-.31),raised(b,-.59),raised(x,-.59),steel,plain);
+        m.face(raised(x,-.095),raised(b,-.095),raised(b,-.151),raised(x,-.151),gold,lit);
+        band(m,p.verge(0),p.verge(1),q.verge(1),q.verge(0),steel,plain,-.885);
+        m.pole(y,z,.061,steel,plain,6);
+        f.pole(raised(x,.358),raised(b,.358),.031,grey,plain,5);
+        f.face(raised(x,.211),y,z,raised(b,.211),0x8ab9cc,R8.shadedGlass);
+        if(i%3===0||i>18)m.pole(x,y,.064,steel,brushed,6);
+        link(x,b,.153,min(x[1],b[1])-.173,max(x[1],b[1])+1.108)
+      }
+      // A pair of advance crossings on the main road. Each stripe
+      // follows the actual longitudinal slope and is split at the seam.
+      for(let j=0;j<17;j++){
+         const l=(j-8)*.876/11.6;
+         band(f,road(k*6.54,l-.021),road(k*7.74,l-.021),road(k*7.74,l+.021),road(k*6.54,l+.021),ivory,plain,.023)
+      }
+      const halfStop=k>0?-.59:.59;
+      band(f,road(k*8.32,.025*k),road(k*8.45,.025*k),road(k*8.45,halfStop),road(k*8.32,halfStop),ivory,plain,.026);
+      // Bypass the old centre paint inside the junction, using short
+      // guide dashes to indicate the two straight-through lanes.
+      for(let j=-5;j<=5;j+=2)band(f,road(j,k*.312),road(j+.69,k*.312),
+        road(j+.69,k*.323),road(j,k*.323),0xeee9d6,plain,.014);
+      const paint=(a,b,l,r,c=ivory)=>band(f,branch(a,l),branch(b,l),branch(b,r),branch(a,r),c,plain,.031);
+      for(let j=0;j<7;j++){
+        const u=(j+.5)*.914;
+        for(let d=walkS-1.81;d<walkS+1.8;d+=.905)paint(d,d+.905,k*(u-.255),k*(u+.255))
+      }
+      if(k>0)paint(walkS+2.41,walkS+2.78,.28,crossW(walkS+2.6)-.59);
+      const v=walkS+6.63;
+      // Forked arrow in the exit lane, a single arrow for arrivals.
+      if(v+2.52<finish){
+         paint(v-1.402,v+2.301,k*2.751,k*3.036);
+         const chevron=(d,u,a,b)=>m.face(raised(branch(d-a,u-b),.032),raised(branch(d+a,u+b),.032),
+              raised(branch(d+a*.742,u+b+.419),.032),raised(branch(d-a*.748,u-b+.419),.032),ivory);
+         if(k<0)for(let s of [-1,1])chevron(v+1.487,-3.104+s*.493,.747,-s*.496);
+         else{
+            paint(v-1.401,v-1.125,1.069,4.771);
+            for(let s of [-1,1])for(let j of [-1,1]){
+              const x=2.903+s*1.548;
+              chevron(v-1.317+j*.333,x,-j*.392,s*.387)
+            }
+         }
+      }
+   }
+   hooks.crossing=[-1,1].map(k=>xyz(branch(walkS,k*(crossW(walkS)+crossD(walkS)*.578))));
+   m.end();f.end();return cut
  }
+
  function pier(p,m,near,high=false){
    const foot=(w,d=0)=>{
      const a=pos(p,w,0,d);
@@ -600,16 +719,16 @@ const PassRoad10=(()=>{
    const m=model(g,false);
    const spot=(r,h,t=0)=>[p.x+r*cos(a)-t*sin(a),p.y+h,p.z-r*sin(a)-t*cos(a)];
    for(let k of [-1,1]){
-     const r=k*8.143,lo=spot(r,-.09),hi=spot(r,7.793);
+     const r=k*8.432,lo=spot(r,-.09),hi=spot(r,7.793);
      m.pole(lo,hi,.137,steel,brushed,9);
      m.pole(lo,spot(r,.473),.216,blue,brushed,10);
      wall(lo[0],lo[2],.362,.369,p.y-.122,p.y+7.849,'post');
      m.pole(spot(r,6.171),spot(k*6.352,7.723),.084,steel,brushed,6);
-     m.pole(spot(-8.143,7.51+.172*k),spot(8.143,7.51+.172*k),.089,steel,brushed,6);
+     m.pole(spot(-8.432,7.51+.172*k),spot(8.432,7.51+.172*k),.089,steel,brushed,6);
      m.pole(spot(k*2.739,6.89),spot(k*2.739,7.75),.066,grey,brushed,6);
      m.pole(spot(k*6.415,7.616),spot(k*7.761,7.616),.063,ice,cold,6)
    }
-   wall(p.x,p.z,16.312,.201,p.y+7.231,p.y+7.834,'beam',a);
+   wall(p.x,p.z,16.934,.201,p.y+7.231,p.y+7.834,'beam',a);
    const q=spot(0,6.48);
    sign(g,q,a,6.883,title,note);
    const r=spot(0,6.48,.089);
@@ -619,10 +738,10 @@ const PassRoad10=(()=>{
 
  function build(){
    const road=group('云岭山线',root);
-   stitch(A.west,true);stitch(A.east,false);
+   const westCut=stitch(A.west,true),eastCut=stitch(A.east,false);
    // A single filled apron joins each pre-existing deck. The two cut
    // rows follow the road's surveyed edge, including the changing grade.
-   for(let [first,last,inHill] of [[1,A.first,false],[A.first,A.last,true],[A.last,rows.length-2,false]]){
+   for(let [first,last,inHill] of [[westCut,A.first,false],[A.first,A.last,true],[A.last,eastCut,false]]){
      for(let i=first;i<last;){
        const j=min(last,i+(inHill?32:48));
        const a=rows[i],b=rows[j],mid=rows[(i+j)>>1];
@@ -647,8 +766,8 @@ const PassRoad10=(()=>{
       m.end();n.end()
    }
    mouth(W,-1);mouth(E,1);geode();
-   gantry(17.26,'↑ 北岭隧道   ·   M1 红杉北坡','M1   /   REDWOOD    28 m','西峡景观线   ·   红杉谷 ←','SCENIC ROAD    /    MERGE');
-   gantry(A.length-19.1,'西峡景观线   ·   岚谷山门 →','SCENIC ROAD    /    MERGE','↑ 北岭隧道   ·   M1 西峡海门','M1   /   STRAIT    61 m');
+   gantry(24.571,'↑ 北岭隧道   ·   M1 红杉北坡','M1   /   REDWOOD    21 m','西峡景观线   ·   红杉谷 ←','SCENIC ROAD    /    MERGE');
+   gantry(A.length-25.23,'西峡景观线   ·   岚谷山门 →','SCENIC ROAD    /    MERGE','↑ 北岭隧道   ·   M1 西峡海门','M1   /   STRAIT    57 m');
    for(let k of [-1,1]){
       for(let x of [W+49,W+261,C-89,C+89,E-262,E-49]){
          const near=group('北岭 · 里程提示',root);
@@ -772,7 +891,12 @@ const PassRoad10=(()=>{
  function tyre(x,z,y){
    if(x< -1340||x> -132||z< -1820||z> -994||A.near(x,z)>18.48)return false;
    const b=A.near(x,z,true);
-   if(abs(b-y)>.674)return false;
+   if(abs(b-y)>.674){
+      // At the curve the old centreline's nearest height describes
+      // the fork, not the main road under the approaching rear axle.
+      const through=CoastLink100.surface(x,z,y+.141);
+      if(through==null||abs(through-y)>.155)return false
+   }
    const h=Skins10.support(x,z,y+.141,.166,y);
    return h>y&&h-y<=.141&&!solidAtFoot(x,z,h,.166,1.22)
  }

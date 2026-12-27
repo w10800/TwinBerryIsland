@@ -578,17 +578,18 @@ const Crowd10=(()=>{
    for(let o of background)o.count=0;
    for(let o of nearSlots)o.actor.root.visible=false;
    const ward=Boroughs10.districtAt(P.x,P.z,67);
-   if(!state.started||state.travel==='wing'&&P.y>(ward?.G||0)+112||!ward&&(P.z< -969||P.z>285||P.x>3104||P.x< -487)){root.visible=false;return}
+   const shore=typeof ShoreLife10!=='undefined'?ShoreLife10.near(P):null;
+   if(!state.started||state.travel==='wing'&&P.y>(ward?.G||0)+112||!ward&&!shore&&(P.z< -969||P.z>285||P.x>3104||P.x< -487)){root.visible=false;return}
    const simple=liteDevice||fxPreference==='light',limit=simple?16:36,range=simple?57:P.x>850?126:88;
    let time=IslandClock.visual,quiet=time<350||time>1366;
    options.length=0;
-   for(let l of ward?neighbours(ward):lanes){
+   if(ward||!shore)for(let l of ward?neighbours(ward):lanes){
      if(abs(l.x-P.x)>range+32||abs(l.z-P.z)>range+32)continue;
      if(abs(l.h-P.y)>max(8,P.y*.9)&&P.y<35||quiet&&!l.night&&l.i%4!==0)continue;
      const d=hypot(P.x-(l.x+l.u)*.5,P.z-(l.z+l.v)*.5,(P.y-l.h)*.64);
      if(d<range&&survey(l)){l.distance=d;options.push(l)}
    }
-   if(ward&&typeof Clients10!=='undefined')Clients10.collect(ward,t,time,range,options);
+   if((ward||shore)&&typeof Clients10!=='undefined')Clients10.collect(ward,t,time,range,options,shore);
    options.sort((a,b)=>a.distance-b.distance);
    others.length=0;
    for(const s of Guests9.travellers)others.push(s);

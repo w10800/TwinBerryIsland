@@ -25,7 +25,7 @@ const CitySquares10=(()=>{
     const at=(u,h,v)=>new V(x+c*u+sn*v,y+h,z+c*v-sn*u);
     const root=R8.group(name,city,x,y,z,a);
     const group=R8.group('庭院 · 互动',root),actions=[],updates=[],counters=[];
-    const key=type+'/'+variant,reuse=models.get(key);
+    const key=type+'/'+variant+(park?'/'+q.key:''),reuse=models.get(key);
     const holder=reuse?reuse.clone(true):new T.Group();root.add(holder);
     const [main,close,distant]=reuse?holder.children:['主体','近处陈设','轮廓'].map(t=>R8.group(t,holder));
     const batch=p=>reuse?silent:R8.model(p,false);
@@ -112,7 +112,7 @@ const CitySquares10=(()=>{
        const r=s.type==='twin'&&s.q.eastCourt?clamp(x-s.x,0,84):0;
        const d=(s.x+r-x)**2+(s.z-z)**2+(s.y+11-y)**2;
        s.root.visible=d<2680**2;if(!s.root.visible)continue;
-       const close=d<(quality===0?67:85)**2,primary=d<(quality===0?363:487)**2;
+       const close=d<(s.type==='ravine'?(quality===0?87:137):(quality===0?67:85))**2,primary=d<(quality===0?363:487)**2;
        s.main.visible=primary;s.distant.visible=!primary;s.close.visible=close;
        s.group.visible=close||s.type==='oasis'&&primary;
        const tower=s.type==='twin'||s.type==='podium';

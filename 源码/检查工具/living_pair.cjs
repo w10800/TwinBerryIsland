@@ -1,6 +1,6 @@
 // Run after python3 源码/build.py. A disposable copy of the built game is served
 // by 本机房间.py. All account, hotel, editor and shop mutations go through UI clicks.
-// Optional: ONLY=hotel,land,shop,clock   OUT=<capture directory>   --static-only
+// Optional: ONLY=hotel,land,shop,clock  HOTEL_ID=brisa  OUT=<capture directory>  --static-only
 'use strict';
 const assert = require('node:assert/strict');
 const {randomBytes} = require('node:crypto');
@@ -20,7 +20,7 @@ const only = (process.env.ONLY || stages.join(',')).split(',').map(v=>v.trim()).
 assert(only.length && only.every(v=>stages.includes(v)), 'ONLY 可选 '+stages.join(','));
 const limit = Number(process.env.PAIR_TIMEOUT_MS || 35000);
 assert(Number.isFinite(limit) && limit>=3000, 'PAIR_TIMEOUT_MS 至少应为 3000');
-const house='A01', store='B01', stay='tide', room='3';
+const house='A01', store='B01', stay=process.env.HOTEL_ID||'tide', room='3';
 const catalog=JSON.parse(fs.readFileSync(path.join(src,'civic.json'),'utf8'));
 
 // The only probe is a read-only snapshot. It cannot trigger actions or move
@@ -96,7 +96,7 @@ function preflight(){
   assert.equal(server.split('ip,subnet=address()').length,2,'服务器的启动接口已改变');
   assert(runner.includes('127.0.0.1')&&runner.includes('TemporaryDirectory')&&runner.includes('TWINBERRY_DATA'),
          '请先核对测试房间的本机地址和临时存档');
-  assert(catalog.hotels[stay].rooms.includes(room) && catalog.start.inventory.water>=2);
+  assert(Object.hasOwn(catalog.hotels,stay) && catalog.hotels[stay].rooms.includes(room) && catalog.start.inventory.water>=2);
   console.log('静态检查通过，已核对生成网页、控件、游戏接口及本机测试房间。');
   return end;
 }

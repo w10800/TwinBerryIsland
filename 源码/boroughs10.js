@@ -354,6 +354,7 @@ const Boroughs10=(()=>{
  const plan=cityBlocks10(neighbourhoodPlan10(groundY,coast,Province.towns),groundY,coast);
  if(typeof TownWays10==='function')TownWays10(plan,groundY,coast);
  const terrain=gradeTowns10(plan);
+ if(typeof jadeWestForm10==='function')jadeWestForm10(plan,terrain,groundY,coast);
  if(typeof landTiles!=='undefined')landTiles.userData.earthworks(terrain);
  const {towns,lots,ST,FH,storeNames}=plan;
  const reef=blueReefPlan10(plan),areas=[...towns,reef];

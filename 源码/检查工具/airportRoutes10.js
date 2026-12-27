@@ -1,6 +1,9 @@
 {
  const errors=[];let count=0,steps=0,metres=0;
  const check=(ok,...notes)=>{count++;if(!ok&&errors.length<18)errors.push(notes)};
+ // The root of an external plant batch must be in airport world space.
+ check(fernPositions.length>=40,'航站楼花坛数量');
+ for(const [x,y,z] of fernPositions)check(abs(x-2700)<380&&abs(z)<380&&y>1.6,'机场绿化坐标',x,y,z);
  function route(name,pts,y=1.704){
    for(let side of [-1,1]){
      const list=side===1?pts:pts.slice().reverse();let [x,z]=list[0];

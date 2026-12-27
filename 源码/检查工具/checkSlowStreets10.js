@@ -57,7 +57,7 @@
      arms+=Number(!!s.prev)+Number(!!s.next);
      zebras+=s.zebras.length;
      check(s.b>s.a&&api.section(q,s.road,(s.a+s.b)/2)===s,'missing segment',q.key,s.a,s.b);
-     check(s.road.j||s.kind==='main'&&s.driveWidth===12,'arterial width',q.key);
+     check(s.mall10?!s.motor&&!s.bus&&!s.traffic&&s.kind==='promenade':s.shift10?s.motor&&s.kind==='main'&&s.driveWidth===Dogleg10.width(s):s.road.j||s.kind==='main'&&s.driveWidth===12,'arterial width',q.key);
      if(s.kind==='street')check(s.driveWidth>=6&&s.driveWidth<=8,'local width',s.driveWidth);
      if(s.motor)check(!s.beds.length,'planter in drive lane',q.key);
      else{

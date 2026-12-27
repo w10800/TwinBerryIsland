@@ -130,6 +130,15 @@ const CoastLink100=(()=>{
  for(let [id,path] of road.routes.entries()){
     gradeCoast100(path,groundY,Massif.height);
     const {rows,n,length,key,name}=path;
+    // Bell mouths on the two M1 arms. Preserve the surveyed centre
+    // line and its grade. The travelled surface, guard and map all
+    // use the widened cross section, including the approach taper.
+    const joins=key==='west'&&typeof mountainPass10==='function'?mountainPass10():null;
+    if(joins)for(let j=0;j<=n;j++){
+       const a=rows[j],d=min(abs(j-joins.west.i),abs(j-joins.east.i));
+       if(d>=32)continue;
+       a.w=10+1.6*(1-R8.smooth(11,32,d))
+    }
     let m=null,f=null,u=0,lastPier=-1e6,lastLamp=-1e6;
     let endpoint=0;
     for(let j=1;j<=n;j++){
@@ -143,18 +152,22 @@ const CoastLink100=(()=>{
        const deck=max(a.h-a.low,b.h-b.low)>1.52;
        const width=a.w+b.w,angle=Math.atan2(a.rx,a.rz);
        const strip=(g,l,r,t,c,mix=plain,repeat=1)=>g.face(span(a,l*a.w,t),span(b,l*b.w,t),span(b,r*b.w,t),span(a,r*a.w,t),c,mix);
-       strip(m,-1,1,0,0x556377,surface);
+       const mouth=joins&&joins.openJunction(j-1);
+       const stop=joins&&min(abs(j-.5-joins.west.i),abs(j-.5-joins.east.i));
+       strip(m,mouth?-.667: -1,1,0,0x556377,surface);
        for(let k of [-1,1]){
-          strip(m,k*.667,k,.034,0xd9cdb7,R8.travertine);
-          strip(f,k*.673,k*.691,.046,ivory);
-          strip(f,k*.619,k*.633,.013,ivory);
-          strip(f,k*.011,k*.021,.013,amber);
-          strip(f,k*.674,k*.814,.043,0x3e827d);
-          if(j%2&&width>15)strip(f,k*.318,k*.329,.019,0xf2efe3);
+          if(!mouth||k>0){
+             strip(m,k*.667,k,.034,0xd9cdb7,R8.travertine);
+             strip(f,k*.673,k*.691,.046,ivory);
+             strip(f,k*.619,k*.633,.013,ivory);
+             strip(f,k*.674,k*.814,.043,0x3e827d)
+          }
+          if(!mouth)strip(f,k*.011,k*.021,.013,amber);
+          if(j%2&&width>15&&(!joins||stop>8))strip(f,k*.318,k*.329,.019,0xf2efe3);
           const e=k*a.w,v=k*b.w,p0=span(a,e),p1=span(b,v);
           const d=deck?.888:max(.411,h-min(a.low,b.low)+.27);
-          m.face(p0,p1,span(b,v,-d),span(a,e,-d),deck?chalk:0x847760,plain);
-          if(deck&&!(key==='west'&&k===-1&&typeof mountainPass10==='function'&&mountainPass10().openJunction(j-1))){
+          if(!mouth||k>0)m.face(p0,p1,span(b,v,-d),span(a,e,-d),deck?chalk:0x847760,plain);
+          if(deck&&!(mouth&&k===-1)){
              const left=span(a,e-k*.117,1.049),right=span(b,v-k*.117,1.049);
              m.face(span(a,e,.116),left,right,span(b,v,.116),0x91b8bd,R8.shadedGlass);
              m.pole(left,right,.062,slate,brushed,5);
@@ -185,7 +198,7 @@ const CoastLink100=(()=>{
             piers.push([a.x,a.z,anchor,base])
           }
        }
-       if(min(a.d,length-a.d)>12.41&&a.d-lastLamp>34.46){
+       if(min(a.d,length-a.d)>12.41&&a.d-lastLamp>34.46&&(!joins||stop>8)){
           lastLamp=a.d;
           const k=++u%2?1:-1,w=k*(a.w-.518),base=span(a,w,.03),top=span(a,w,6.642);
           const roof=span(a,w-k*1.55,6.042);
@@ -228,5 +241,5 @@ const CoastLink100=(()=>{
  game.surface(surfaceAt100);
  detailCallbacks.push(()=>{glow.emissiveIntensity=.13+nightMix.value*1.789});
  frame.copy(saved);
- return {...road,surface:surfaceAt100,root,lights,piers}
+ return {...road,surface:surfaceAt100,asphalt:surface,root,lights,piers}
 })();

@@ -11,6 +11,9 @@ const groups={
  atlas:['landmarks10'],
  mirrors:['reflection10'],
  connections:['itineraries10','network10'],
+ riverbank:['checkPearlBanks10','checkPearlParks10','checkPearl10','checkPearlCruise10','checkPearlNetwork10'],
+ riverfront:['checkPearlA10','checkPearlB10','checkPearlD10','checkPearlP10'],
+ terraces:['checkJadeWest10','checkJadeAB10','checkJadeCD10','checkJadeE10','checkJadeP10','checkJadeLinks10'],
  cove:['arcade10','jetflight10','bay10','slides10','tide10','water10','palms10','lugeClearance10','diorama10','skyline10'],
  villas:['villa-walk10','villa-links10','villa-close10','villa-pair10'],
  inn:['innCheck10'],
@@ -19,17 +22,20 @@ const groups={
  mall:['mall-access','mall-walktest'],
  landing:['mallLanding10','movingStairs10','wheelSky10'],
  flyovers:['elevatedCheck10'],
+ townPlan:['checkDogleg10','checkCircles10','checkDoubleWay10'],
  traffic:['checkTraffic10','checkSlowStreets10','checkFootbridge10'],
+ crossings:['m1Crossing10'],
  underground:['passroad10','passForest10','passLinks10','passRoute10','karstCheck','karstRoute10'],
  civic:['civicCentres10','civicBridges10','civicSky10'],
  ward:['wardAudit10','rimCheck10','crownLand10'],
  grades:['gradeCheck10','ravineCheck10','checkGroves10','courtWalk10'],
  studios:['mall-stories'],
  retail:['retail10'],
- customers:['clients10'],
+ customers:['clients10','clientDoors10','shoreLifeCheck10'],
+ showcase:['checkShoreFit10','checkShoreLanding10'],
  port:['port-paths','port-regress','port-crowd','port-journey'],
  lake:['lake10'],
- shore:['lakeside10','shoreLifeCheck','scarpCheck'],
+ shore:['lakeside10','shoreLifeCheck','scarpCheck','starParks10'],
  links:['coastRideCheck','riverRideCheck','coastlink100','checkFerry10','grotto10','express10'],
  south:['blueport10','walking100','walkingLinks100'],
  region:['arteries10','boroughs10','coastlink100','roomsCheck','streets10'],
@@ -70,9 +76,20 @@ function verify(key,out){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
-  if(key==='network10')assert(out.stations>=123&&out.walks>=94&&out.landmarks>=340&&out.steps>70000&&out.paid===15);
+  if(key==='network10')assert(out.stations>=293&&out.walks>=576&&out.landmarks>=616&&out.steps>565000&&out.paid===15);
+  if(key==='checkJadeLinks10')assert(out.doors===33&&out.views===3&&out.samples>135000&&out.plans>=216);
+  if(key==='checkPearlNetwork10')assert(out.journeys.length===18&&out.boardings>=6&&out.steps>=20000);
+  if(key==='checkPearlBanks10')assert(out.door===33&&out.steps>=208000&&out.rides>=207000&&out.R16>=15);
+  if(key==='checkPearlParks10')assert(out.landings>=12&&out.actions>=29&&out.sessions>=29&&out.steps>=150000);
+  if(key==='checkPearl10')assert(out.rides>=21&&out.checks>=9700&&out.openings===6&&out.activities===9);
+  if(key==='checkPearlCruise10')assert(out.cases>23500&&out.clearance>=10.72&&out.frames>410);
+  if(key==='checkShoreLanding10')assert(out.sites===66&&out.rays===528&&out.glides>=500&&out.hovered+out.touch===out.glides&&out.drop<.295);
+  if(key==='checkShoreFit10')assert(out.places===67&&out.arrivals===134&&out.racks===92&&out.products===414&&out.labels===414&&out.types===32);
+  if(key==='clientDoors10')assert(out.towns===28&&out.ways===out.doors*2&&out.columns>=5000&&out.checks>=18000);
+  if(key==='shoreLifeCheck10')assert(out.sites===66&&out.bridges===3&&out.lanes>=340&&out.duo>5600);
+  if(key==='checkJadeWest10')assert(out.metrics.coverage>22000&&out.metrics.landings===33&&out.metrics.steps>=400000);
   if(key==='itineraries10')assert(out.journeys.length>=26&&out.steps>35000&&out.boardings>=38);
-  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops>=340&&out.views===34);
+  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops>=616&&out.views===53);
   if(key==='walkingLinks100')assert(out.samples>25000&&out.count>900&&out.links.length===2);
   if(key==='coastRideCheck'||key==='riverRideCheck')assert(out.rides.length>=8&&out.checks.clearance>90000&&out.walks.length>=10);
   if(key==='scarpCheck')assert(out.engine&&out.rocks>=40&&out.count>9000&&out.minRoad>5.5&&out.support>100);
@@ -99,6 +116,7 @@ function verify(key,out){
   if(key==='karstRoute10')assert(out.checks>48000&&out.runs.length===6);
   if(key==='elevatedCheck10')assert(out.bridges===5&&out.landings===10&&out.ramps===20&&out.cars===40&&out.under>=25);
   if(key==='clients10')assert(out.sites===126&&out.streets>=48&&out.routes>=700&&out.controls>=40);
+  if(key==='starParks10')assert(out.parks===5&&out.locked===3&&out.photos===5&&out.steps>110000&&out.kayak>8700);
   if(key==='wheelSky10')assert(out.poses===3840&&out.seconds===240&&out.held===1440&&out.clearance>7.8&&out.terrace===120);
   if(key==='podium10')assert(out.sites===4&&out.rides===160&&out.counters===144&&out.items===412&&out.skywalks===8&&out.gardens===4&&out.paid>0);
   if(key==='innCheck10')assert(out.rooms===8&&out.inns===2&&out.stairs>=48&&out.lifts>=18&&out.expired>=2);

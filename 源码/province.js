@@ -125,7 +125,69 @@ function ring(coordinates,idx){
     }
     return {outlines,area,hill}
  })();
- const union10=rocks.concat(star10.outlines);
+ // The long tidal channel passes through both airport districts' old
+ // footprints. Control points have world X, thalweg Z and half span.
+ // North and south banks share chainage, so a crossing can be surveyed
+ // without flooring the meanders or producing a second, cosmetic water mesh.
+ const pearl10=(()=>{
+   const knots=[
+    [16,-1866,148],[335,-1819,128],[670,-1708,113],[1080,-1547,115],
+    [1370,-1508,99],[1760,-1480,103],[2070,-1510,96],[2412,-1548,91],
+    [2724,-1631,82],[2976,-1666,81],[3152,-1634,78],[3347,-1461,84],
+    [3512,-1299,98],[3672,-1190,120],[3886,-1107,162],[4118,-1045,199],
+    [4287,-1028,223],[4450,-1045,236],[4622,-1068,221],[4800,-1098,192],
+    [4960,-1149,162],[5161,-1197,138],[5420,-1227,116],[5666,-1191,106],
+    [5915,-1150,87],[6130,-1144,79],[6365,-1180,82],[6570,-1211,91],
+    [6790,-1317,115],[7050,-1364,139],[7310,-1327,143],[7564,-1359,151],[8032,-1406,190]
+   ];
+   const axis=[],north=[],south=[],len=knots.length;
+   const tangent=(i,c)=>{
+      const a=knots[max(i-1,0)],b=knots[min(i+1,len-1)];
+      return (b[c]-a[c])/(b[0]-a[0])
+   };
+   let d=0;
+   for(let i=1;i<len;i++){
+      const p=knots[i-1],q=knots[i],dx=q[0]-p[0],n=Math.ceil(dx/4);
+      for(let j=i===1?0:1;j<=n;j++){
+         const t=j/n,s=1-t,x=p[0]+t*dx;
+         const blend=c=>p[c]*s*s*(1+2*t)+q[c]*t*t*(3-2*t)+dx*s*t*(s*tangent(i-1,c)-t*tangent(i,c));
+         const z=blend(1),w=blend(2);
+         const city=smooth(3590,3810,x)*(1-smooth(5130,5590,x));
+         const A=(1-.88*city)*(5.66*sin(.0218*x)+2.927*sin(.047*x+.451)+1.768*sin(.078*x+.511));
+         const B=(1-.88*city)*(5.351*sin(.0242*x-1.78)-3.621*cos(.0363*x)+1.963*sin(.0912*x));
+         const old=axis.at(-1);if(old)d+=hypot(x-old.x,z-old.z);
+         axis.push({x,z,d,n:z-w+A,s:z+w+B});north.push([x,z-w+A]);south.push([x,z+w+B])
+      }
+   }
+   const at=x=>{
+      let i=0,j=axis.length-1;
+      while(j-i>1){const k=(i+j)>>1;if(axis[k].x<x)i=k;else j=k}
+      const a=axis[i],b=axis[j],t=max(0,min(1,(x-a.x)/(b.x-a.x)));
+      return {x,z:a.z+t*(b.z-a.z),d:a.d+t*(b.d-a.d),n:a.n+t*(b.n-a.n),s:a.s+t*(b.s-a.s)}
+   };
+   const islets=[
+      [[4210,-1002],[4248,-1058],[4303,-1092],[4378,-1119],[4456,-1125],[4544,-1117],
+       [4614,-1107],[4660,-1084],[4646,-1053],[4586,-1013],[4493,-973],[4403,-955],
+       [4348,-951],[4260,-961],[4221,-980]],
+      [[3964,-974],[4009,-1002],[4074,-1008],[4112,-980],[4098,-953],[4020,-939],[3976,-946]]
+   ].map(q=>{
+      const curve=new T.CatmullRomCurve3(q.map(p=>new T.Vector3(p[0],0,p[1])),true,'centripetal');
+      curve.arcLengthDivisions=672;
+      return curve.getSpacedPoints(Math.ceil(curve.getLength()/3.55)).slice(0,-1).map(v=>[v.x,v.z])
+   });
+   const size=q=>.5*abs(q.reduce((v,p,i)=>v+(q[(i+1)%q.length][0]-p[0])*(q[(i+1)%q.length][1]+p[1]),0));
+   const isleArea=islets.reduce((v,p)=>v+size(p),0);
+   // Restore the area displaced by the river with new headlands on
+   // the outer seaboard, keeping homes and every current pier in place.
+   const fill=490.9926;
+   rocks[1]=rocks[1].map(([x,z])=>{
+     const w=smooth(6000,7260,x)*smooth(-5070,-3660,z)*(1-smooth(-1105,259,z));
+     return [x+fill*w*(.977+.141*sin(z*.003)+.073*cos(z*.008)),z]
+   });
+   rocks.push(north.concat(south.slice().reverse()));
+   return {axis,north,south,islets,isleArea,at,length:d}
+ })();
+ const union10=rocks.concat(star10.outlines,pearl10.islets);
 
  function grid(points,x0,z0,width,height,cell){
    const s=1/cell,B=new Float32Array(width*height).fill(6000);
@@ -234,7 +296,7 @@ function ring(coordinates,idx){
  }
  const within=(x,z,d)=>x>limits[0]&&x<limits[1]&&z>limits[2]&&z<limits[3]&&d<440;
  const bounds=(x,z)=>within(x,z,coast(x,z));
- const dry=dryArea()+Math.round(star10.area);
+ const dry=dryArea()+Math.round(star10.area+pearl10.isleArea);
  const side=1825,rows=1345,riseTable=new Float32Array(side*rows),highTiles=new Set();
  // Geological base of the two islands. The highland mesh shares the pads
  // and thresholds below; at the coast it gives way to pocket beaches.
@@ -340,6 +402,10 @@ function ring(coordinates,idx){
  function ridgeHeight(x,z,c){
     if(c<=13)return 0;
     const cay=star10.hill(x,z,c);if(cay>=0)return cay;
+    if(x>3930&&x<4689&&z> -1140&&z< -903){
+       if(x<4160)return .82*smooth(12,28,c);
+       return 2.534*smooth(12,28,c)
+    }
 
     const outside=smooth(0,404,max(abs(x)-1406,-z-1410,z-324));
     if(outside<=0)return 0;
@@ -397,7 +463,7 @@ function ring(coordinates,idx){
        apron+=smooth(0,334,400-basin)*(natural-apron+(disturbed-natural)*bluffs)
     }
     let full=hill*apron;
-    if(x>1530&&z>-592&&z< -170)full*=smooth(0,129,max(z+281,-z-476));
+    if(x>1530&&x<4930&&z>-592&&z< -170)full*=smooth(0,129,max(z+281,-z-476));
     // The northern pasture rests on a low shelf behind its landing.
     if(x> -176&&x<96&&z> -2450&&z< -2220)
        full*=smooth(0,77,max(0,-99-x,x-11,-2351-z,z+2265));
@@ -606,6 +672,21 @@ function ring(coordinates,idx){
    const t=Math.round(clamp(d+95.5,0,511)*128);
    pack[k*4]=t>>8;pack[k*4+1]=t&255;pack[k*4+3]=255
  }
+ // The alpha channel carries the salt-water fraction. Both atlas levels
+ // sample the same river survey, including the tapered mixing zones at sea.
+ function estuary(x0,z0,spacing,height,start){
+    const xmin=max(0,Math.floor((16-x0)/spacing)),xmax=min(W-1,Math.ceil((8032-x0)/spacing));
+    for(let i=xmin;i<=xmax;i++){
+       const x=x0+i*spacing,{n,s}=pearl10.at(x);
+       const river=smooth(16,902,x)*(1-smooth(6760,8032,x));
+       const lo=max(0,Math.floor((n-118-z0)/spacing)),hi=min(height-1,Math.ceil((s+118-z0)/spacing));
+       for(let j=lo;j<=hi;j++){
+          const z=z0+j*spacing,bank=max(n-z,z-s);
+          pack[4*(start+j*W+i)+3]=Math.round(255*(1-river*(1-smooth(32,118,bank))))
+       }
+    }
+ }
+ estuary(X0,Z0,step,H,0);estuary(outer.x,outer.z,outer.step,outer.h,W*H);
  const beachTex=new T.DataTexture(pack,W,H+outer.h);
  beachTex.minFilter=beachTex.magFilter=T.LinearFilter;beachTex.needsUpdate=true;
 
@@ -775,6 +856,6 @@ function ring(coordinates,idx){
    if(typeof detailCallbacks!=='undefined')detailCallbacks.push(update);
    return group
  }
- return {star10,rings:rocks,landCount,coast,groundY,riseAt,bounds,beachTex,mesh,rx,rz,cx,cz,
+ return {star10,pearl10,rings:rocks,landCount,coast,groundY,riseAt,bounds,beachTex,mesh,rx,rz,cx,cz,
          islands:isletBounds,towns:districts,civicPad,outer,chart:{x:X0,z:Z0,w:W,h:H,step,limits},dry,water,area:dry+water}
 }

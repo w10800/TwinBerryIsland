@@ -155,7 +155,7 @@ function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true)
  if(!inLagoon(x,z))return 'boundary';
  if(x> -73&&x< -33&&partial9.wheelGuard?.(x,z,y,radius,height))return 'wheel';
  if(Skins10.overlaps(x,z,y,y+height,radius))return 'canopy';
- if(partial9.harbor?.contact(x,z,y,radius,height)||partial9.ferries?.contact(x,z,y,radius,height))return 'ferry';
+ if(partial9.harbor?.contact(x,z,y,radius,height)||partial9.ferries?.contact(x,z,y,radius,height)||partial9.pearlCruise?.contact(x,z,y,radius,height))return 'ferry';
  if(partial9.traffic?.contact(x,z,y,radius,height)||partial9.road?.contact(x,z,y,radius,height)||partial9.greenway?.contact(x,z,y,radius,height)||partial9.liner?.contact(x,z,y,radius,height)||partial9.coastRide?.contact(x,z,y,radius,height)||partial9.riverRide?.contact(x,z,y,radius,height))return 'bus';
  if(partial9.passRoad?.contact(x,z,y,radius,height))return 'bus';
  if(!permitted9(x,y,z))return 'private';

@@ -52,12 +52,12 @@ const airspace=(()=>{
      const tile=field.get(pageKey(i,j));
      if(tile)h=max(h,tile[(j&63)*64+(i&63)])
   }
-  return max(3.45,(partial9.scarp10?.top(x,z,4.6)??-100)+1.2,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
+  return max(3.45,(partial9.scarp10?.top(x,z,4.6)??-100)+1.2,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.pearlCruise?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
  }
  function open(x,z,y,pad=.604){
   if(Skins10.support(x,z,Infinity,pad,-Infinity)>y+.055)return false;
   if((partial9.passRoad?.ceiling(x,z)??0)>max(.05,y+.12))return false;
-  if(max(partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0)>max(.05,y+.12))return false;
+  if(max(partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.pearlCruise?.ceiling(x,z)??0,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0)>max(.05,y+.12))return false;
   for(let r of walls.get(locKey(x,z))||blank){
    if(r.top<=y+.055||!hit(r,x,z,pad))continue;
    if(r.kind==='stair'&&r.top<y+.34)continue;

@@ -203,6 +203,7 @@ function mobilityHUD(){
 }
 $('action').onclick=interact;
 function location10(x,y,z){
+  const bank=partial9.shoreVenues?.location(x,y,z);if(bank)return bank;
   // A waiting passenger may stand a few metres across the ward boundary.
   // Prefer the local platform name over the district behind the sign.
   if(x>836&&x<2770&&z> -434&&z<1954){

@@ -44,7 +44,7 @@ function decodeModels(data){
 }
 // Compact visible instances into batches shared by all three cameras. Distance falls
 // back to a less dense version of the same mesh, retaining the UVs and silhouette.
-function landscapeGroup(label){
+function landscapeGroup(label,horizon=825){
  const batches=new Map();
  function add(g,m,worldMatrix,tint=0xffffff,start=0,end=1e5,casts=true,anchor=null){
   const key=g.uuid+m.uuid+(casts?'s':'n');
@@ -78,7 +78,7 @@ function landscapeGroup(label){
     for(let i=0;i<list.length;i++){
      const entry=list[i];
      let d2=((eye.x-entry.x)**2+(eye.z-entry.z)**2+(eye.y-entry.y)**2)/(f*f);
-     if(d2<entry.start*entry.start||d2>825*825||d2>=entry.end*entry.end)continue;
+     if(d2<entry.start*entry.start||d2>horizon*horizon||d2>=entry.end*entry.end)continue;
      if(sight.outside(entry.x-eye.x,entry.z-eye.z,entry.radius,o.castShadow))continue;
      if(visible.set(n,i)){o.setMatrixAt(n,entry.worldMatrix);o.setColorAt(n,entry.tint)}
      n++

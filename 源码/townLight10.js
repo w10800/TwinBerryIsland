@@ -134,5 +134,5 @@ const TownLight10=(()=>{
     for(let m of glows)m.visible=night>.027;
     for(let m of bulbs)m.visible=night>.027
  });
- return {glows,bulbs}
+ return {glows,bulbs,glaze,lit}
 })();

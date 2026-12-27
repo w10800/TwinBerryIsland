@@ -48,7 +48,7 @@ function describe(records){
    await p.waitForTimeout(1500);
    console.log('Output',out,w,h,tag,T);
    let summary={};
-   const scenes=['home','turn','jet','market','bridge','mall','airport','coast','marina','quay','skybridge','business','podium','inn','courtyard'];
+   const scenes=['home','turn','jet','market','bridge','mall','airport','coast','marina','quay','skybridge','business','podium','inn','courtyard','riverside','terraces','pearlTower','pearlPier','pearlCruise'];
    const chosen=process.argv.length>2?process.argv.slice(2):scenes.slice();
    scenes.push('flyover');
    for(let s of chosen){

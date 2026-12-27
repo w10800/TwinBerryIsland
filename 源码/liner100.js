@@ -408,7 +408,13 @@ const Liner100=(()=>{
      }
      const sx=x<0?-arm:arm,sz=z<0?-arm:arm;
      const [X,Z]=corner(a);push(sx,sz);
-     if(X!==sx&&Z!==sz)push(sx,Z);
+     // Cross via the opening between the paired planted islands.
+     const dual=q.circles10?.find(row=>row.wells.length===2);
+     if(dual){
+        if(dual.n.junction10.paired==='vertical'){
+           if(X!==sx){push(sx,0);push(X,0)}
+        }else if(Z!==sz){push(0,sz);push(0,Z)}
+     }else if(X!==sx&&Z!==sz)push(sx,Z);
      push(X,Z)
    }
    push(dest.x-q.x,dest.z-q.z);

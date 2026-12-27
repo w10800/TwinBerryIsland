@@ -77,6 +77,7 @@ function cityBlocks10(plan,ground,coastline){
          const a=p+14.8,b=l-14.8;
          curves.push({a,b,bow,inv:1/(b-a)})
       }
+      if((q.key==='red'||q.key==='riverbend')&&typeof Dogleg10!=='undefined')Dogleg10.align(q,r,curves);
       r.curves=curves;
       r.bend=d=>{
         for(let c of curves)if(d>c.a&&d<c.b){
@@ -118,6 +119,11 @@ function cityBlocks10(plan,ground,coastline){
    const formerly=q.buildings;
    function equip(b,form,u,v,dist,road){
       const w=sx[form],d=sz[form],rx=b.c?w:d,rz=b.c?d:w;
+      // The outer bay of Ibis's north-west block faces its quieter
+      // parallel street. Survey the entrance apron on that same side.
+      const rear=q.key==='resort'&&b.c===1&&road.j===-1&&u<x-q.sx&&v<road.cross?
+         q.streets.find(r=>r.orientation&&r.j===-2&&u>r.a+w&&u<r.b-w):null;
+      if(rear){road=rear;dist=v-road.cross-road.bend(u)-road.width*.5}
       if(!centreFree(u,v,max(rx,rz)+1.2))return false;
       const bounds={x:u,z:v,rx,rz};
       if(dist-d<2.7||!gapToRoad(bounds,1.21))return false;
@@ -125,8 +131,9 @@ function cityBlocks10(plan,ground,coastline){
       if(buffers.some(p=>test(bounds,p)<(p.park?3.8:4.81)))return false;
       // Front approach must reach its own street without going through
       // another plot. Courtyards are not used as shortcuts.
-      const aw={x:u+b.s*(d+dist)/2,z:v+b.c*(d+dist)/2,rx:b.c?3.27:(dist-d)*.5,rz:b.c?(dist-d)*.5:3.27};
+      const aw={x:u+b.s*(d+dist)/2,z:v+(rear?-1:b.c)*(d+dist)/2,rx:b.c?3.27:(dist-d)*.5,rz:b.c?(dist-d)*.5:3.27};
       if(accepted.some(p=>test(aw,p)<1.06||test(bounds,p.aw)<1.06))return false;
+      if(rear){b.c=-1;b.a=PI}
       const serial=b.index,hand=hash(serial,12)>.5?1:-1;
       const theme=(form+floor(hash(39,serial)*11)+k)%12;
       const style=floor(8*hash(serial,21));

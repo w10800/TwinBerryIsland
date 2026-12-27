@@ -182,6 +182,7 @@ function gradeTowns10(plan){
        tiles.get(k).push(patch)
     }
  }
+ if(typeof gradePearlBanks10==='function')gradePearlBanks10(plan,tiles);
  const delta=(x,z)=>{
     const rows=tiles.get(bucket(x,z));if(!rows)return 0;
     for(const {left,back,W,H,heights:t} of rows){

@@ -154,8 +154,15 @@ const Littoral9=(()=>{
    let a=point(0);
    for(let j=1;j<=4;j++){
      const b=point(j/4),w=h*(.052-.0049*j);
-     bodyAt((a.x+b.x)/2,(a.z+b.z)/2,w+abs(b.x-a.x),w+abs(b.z-a.z),a.y-.073,b.y+.08,'trunk');
-     a=b
+     // Only refine a bend which can project across a walker's head.
+     // Both pieces retain the full measured width and overlap at the join.
+     const split=heading!=null&&a.y<y+2.27&&
+       abs((b.x-a.x)*sin(heading)-(b.z-a.z)*cos(heading))>w*.46;
+     for(let part=split?0:1;part<2;part++){
+       const p=part?b:point((j-.5)/4);
+       bodyAt((a.x+p.x)/2,(a.z+p.z)/2,w+abs(p.x-a.x),w+abs(p.z-a.z),a.y-.073,p.y+.08,'trunk');
+       a=p
+     }
    }
    canopyAt(a.x,a.z,h*.368,a.y-h*.249,a.y+h*.282);
    send(card,palmCard,around((x+a.x)/2,y+h*.528,(z+a.z)/2,h*1.096,h*1.293,h*1.096,0),color(0x67964a,rand(.817,1.187)),183,988);

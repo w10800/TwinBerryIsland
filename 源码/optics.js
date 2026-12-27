@@ -283,9 +283,15 @@ const optics=(()=>{
  }
  // The first coastal view needs six large cliff maps. Decode and upload
  // them one at a time during the existing load, before the player moves.
- function primeRock(){
+ function primeTextures(){
    if(!ren.initTexture)return;
    const maps=['wall','bank','wallN','bankN','wallA','bankA'].map(k=>boulders.paint[k]);
+   maps.push(...Shopfront10.prepare());
+   const portraits=new Set();
+   for(const q of partnerModels)q.root.traverse(o=>{
+      if(o.material?.defines?.PORTRAIT_9&&o.material.map)portraits.add(o.material.map)
+   });
+   maps.push(...portraits);
    const loaded=Promise.all(mapLoad);
    mapLoad.push(loaded.then(async()=>{
       for(const t of maps){
@@ -301,14 +307,16 @@ const optics=(()=>{
  // laminated glass and the water and foam groups share a mesh.
  function prime(){
    if(!web2||liteDevice)return;
-   primeRock();
+   primeTextures();
    if(!ren.extensions.has('KHR_parallel_shader_compile'))return;
    const last=ren.getRenderTarget(),variants=new Set(),used=new WeakMap();
-   const representatives=[],shadowVariants=new Set();
+   const representatives=[],shadowVariants=new Set(),silhouettes=new Map(),sunDepth=[];
    function newVariant(m,flags){
-     const mask=1<<flags,known=used.get(m)||0;
-     if(!m||known&mask)return false;
-     used.set(m,known|mask);
+     if(!m)return false;
+     let known=used.get(m);
+     if(!known){known=new Set();used.set(m,known)}
+     if(known.has(flags))return false;
+     known.add(flags);
      const shader=m.isShaderMaterial?m.id:m.customProgramCacheKey();
      const id=[m.type,flags,m.side,+m.transparent,+m.vertexColors,+m.flatShading,+!!m.forceSinglePass,
                +!!m.map,+!!m.normalMap,+!!m.alphaMap,+!!m.alphaTest,+!!m.emissiveMap,
@@ -318,9 +326,16 @@ const optics=(()=>{
    }
    function inspect(o){
      const g=o.geometry,m=o.material;
-     if(!g||!m||(!o.isMesh&&!o.isPoints&&!o.isLine))return;
-     const batch=o.isInstancedMesh?(o.instanceColor?3:2):1;
-     const flags=batch+(g.attributes.color?.itemSize===4?4:0)+(g.attributes.tangent?8:0)+(o.isSkinnedMesh?16:0);
+     if(!g||!m||(!o.isMesh&&!o.isPoints&&!o.isLine&&!o.isSprite))return;
+     const batch=o.isInstancedMesh?(o.instanceColor?3:2):o.isSprite?0:1;
+     const morph=g.morphAttributes?.position?.length||0;
+     const flags=batch+(g.attributes.color?.itemSize===4?4:0)+(g.attributes.tangent?8:0)+(o.isSkinnedMesh?16:0)+32*morph;
+     // The character depth camera uses a dedicated layer, without any
+     // scene lights. Compile that combination separately from the sun.
+     if(o.isMesh&&o.layers.isEnabled(4)&&!silhouettes.has(flags)){
+        const material=new T.MeshDepthMaterial({side:T.DoubleSide,depthPacking:T.BasicDepthPacking});
+        silhouettes.set(flags,Object.assign(Object.create(o),{material}))
+     }
      if(Array.isArray(m)){
        let fresh=false;
        for(const part of m)if(newVariant(part,flags))fresh=true;
@@ -330,13 +345,13 @@ const optics=(()=>{
      // during flight. These permutations are absent from a colour compile.
      if(!o.castShadow||!o.isMesh||Array.isArray(m)||o.customDepthMaterial)return;
      const side=m.shadowSide??(m.side===T.DoubleSide?T.DoubleSide:m.side===T.FrontSide?T.BackSide:T.FrontSide);
-     const id=[batch,side,+!!m.map,+!!m.alphaMap,+!!m.alphaTest,+!!o.isSkinnedMesh].join('/');
+     const id=[batch,side,+!!m.map,+!!m.alphaMap,+!!m.alphaTest,+!!o.isSkinnedMesh,morph].join('/');
      if(shadowVariants.has(id))return;
      shadowVariants.add(id);
      const depth=new T.MeshDepthMaterial({side,depthPacking:T.RGBADepthPacking,map:m.map||null,
         alphaTest:m.alphaTest||0,alphaMap:m.alphaMap||null});
      // A representative borrows geometry, rig and instance layout only.
-     representatives.push(Object.assign(Object.create(o),{material:depth}))
+     sunDepth.push(Object.assign(Object.create(o),{material:depth}))
    }
    scene.traverse(inspect);
    partial9.boroughs?.prepareRooms?.(inspect);
@@ -346,7 +361,24 @@ const optics=(()=>{
    set.traverse=fn=>representatives.forEach(fn);
    try{
       if(quality()>0)ren.setRenderTarget(target);
-      ren.compile(set,cam,scene)
+      ren.compile(set,cam,scene);
+      // The shadow atlas has no scene fog. Its first caster can arrive
+      // directly after the character pass (no lights) or the colour pass.
+      // Both light lists and the fog flag are part of Three's program key.
+      const clear=new T.Scene(),unlit=new T.Scene();
+      clear.traverseVisible=fn=>scene.traverseVisible(fn);
+      set.traverse=fn=>sunDepth.forEach(fn);
+      // Depth writes after a contact pass retain shadow mapping but
+      // consume no direct illumination. A zero-power generic light
+      // supplies that flag to the compiler, never to the playable scene.
+      const shadowOnly=new T.Scene(),caster=new T.Light(0,0);
+      caster.castShadow=true;shadowOnly.add(caster);
+      ren.compile(set,cam,clear);ren.compile(set,cam,shadowOnly);
+      if(silhouettes.size){
+         unlit.fog=scene.fog;
+         set.traverse=fn=>silhouettes.forEach(fn);
+         ren.compile(set,cam,unlit)
+      }
    }finally{ren.setRenderTarget(last)}
    // This bundled Three.js build resolves active uniforms on first use.
    // Do that work in short batches during loading. Each driver can finish

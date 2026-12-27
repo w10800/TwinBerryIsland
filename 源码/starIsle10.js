@@ -83,6 +83,77 @@ const StarIsle10=(()=>{
    return {id,n,samples,length,beam,half}
  }
  const routes=trails.map((line,i)=>survey(i,line));
+ // On the bridge and the longer hill paths the fixtures are far apart.
+ // Bake their pools of light onto the actual triangles of the wood, stone
+ // and beach. A single translucent pass follows the island's twilight.
+ const walkGlow10=(()=>{
+    const a=[],c=[],uv=[],ix=[];
+    function face(A,B,C,D,tint,st){
+       const index=a.length/3;
+       for(const p of [A,B,C,D]){
+          a.push(p[0],p[1]+.017,p[2]);c.push(...tint)
+       }
+       uv.push(...st);ix.push(index,index+1,index+2,index,index+2,index+3)
+    }
+    function pathLight(line,j,side,beam){
+       const q=line[j],length=beam?8.9:6.8;
+       const tint=beam?[.84,.422,.147]:[.539,.332,.163];
+       // Follow grade breaks on the same seam as the physical route.
+       // No layer is drawn beneath or across open water.
+       let i=j;
+       while(i&&q.l-line[i].l<length)i--;
+       for(;i<line.length-1;i++){
+          const p=line[i],n=line[i+1];if(p.l-q.l>length)break;
+          const x=(p.l-q.l)/length,z=(n.l-q.l)/length;
+          const near=side>0?1.449:.008,far=side>0?.008:1.449;
+          face(edge(p,-p.r),edge(n,-n.r),edge(n,n.r),edge(p,p.r),tint,[x,near,z,near,z,far,x,far]);
+       }
+    }
+    function circle(x,y,z,r,tint,floor=true){
+       // A subdivided patch follows the relief near a tree or a waterside
+       // lantern. The height of a pavilion comes from its plinth instead.
+       const n=floor?1:4;
+       const p=(u,v)=>{
+          const X=x+u*r,Z=z+v*r;
+          return [X,floor?y:groundY(X,Z)+.037,Z]
+       };
+       for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+          const u=i*2/n-1,v=j*2/n-1,b=u+2/n,d=v+2/n;
+          face(p(u,v),p(b,v),p(b,d),p(u,d),tint,[u,v,b,v,b,d,u,d])
+       }
+    }
+    function finish(){
+       const g=new T.BufferGeometry();
+       g.setAttribute('position',new T.Float32BufferAttribute(a,3));
+       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+       g.setAttribute('wash',new T.Float32BufferAttribute(c,3));
+       g.setIndex(ix);g.computeBoundingSphere();a.length=c.length=uv.length=ix.length=0;
+       const m=new T.ShaderMaterial({uniforms:{light10:nightMix},
+          transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+          polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+          vertexShader:`attribute vec3 wash; varying vec3 tint; varying vec2 local;
+            void main(){
+              vec4 eye=modelViewMatrix*vec4(position,1.);
+              float range=length(eye.xyz);
+              float level=mix(.53,.87,smoothstep(20.,218.,range))*(1.-smoothstep(940.,1850.,range));
+              tint=wash*level; local=uv;
+              gl_Position=projectionMatrix*eye;
+            }`,
+          fragmentShader:`uniform float light10;varying vec3 tint;varying vec2 local;
+            void main(){
+              float e=dot(local,local);
+              float w=max(0.,1.-e);
+              float power=w*w*(.241+.312*exp(-8.12*e));
+              gl_FragColor=vec4(tint,power*smoothstep(.016,.814,light10));
+            }`
+       });
+       m.forceSinglePass=true;
+       const mesh=new T.Mesh(g,m);mesh.name='回澜 · 低灯下的木纹与石岸';mesh.renderOrder=5;
+       mesh.visible=false;root.add(mesh);
+       return mesh
+    }
+    return {pathLight,circle,finish}
+ })();
  function path({id,n,samples,beam}){
    const mat=beam?wood:stone,cap=beam?cedar:0xc1b59e;
    let m,o,t;
@@ -159,7 +230,10 @@ const StarIsle10=(()=>{
             strut(t,u,xyz(u,1.041),.033,ink);
             lip(xyz(u,1.052),xyz(v,1.052),.116,beam?0xd6c4a1:ink,plain);
             for(const h of [.411,.738])lip(xyz(u,h),xyz(v,h),.031,0x8a9696,alloy,t);
-            if(beam&&p.depth>.3)lip(xyz(a,-.077),xyz(b,-.077),.054,0xffcf8e,lit)
+            if(beam){
+               lip(xyz(u,.964),xyz(v,.964),.031,amber,lit);
+               if(p.depth>.3)lip(xyz(a,-.077),xyz(b,-.077),.081,0xffcf8e,lit)
+            }
          }
          const light=beam?j%6===3:id===4?j%9===5:j%8===3&&e===(j%16===3?1:-1);
          if(light&&!inside){
@@ -170,7 +244,8 @@ const StarIsle10=(()=>{
             }
             panel(t,xyz(v,h+.087),.167,.182,.166,beam?amber:0xffe2b5,lit,yaw);
             panel(t,xyz(v,h+.18),.212,.049,.203,ink,alloy,yaw);
-            Skyline9.lamp(v[0],v[1]+h+.094,v[2],beam?.755:.588,beam?.138:.237,beam?1.043:.871);
+            walkGlow10.pathLight(samples,j,e,beam);
+            Skyline9.lamp(v[0],v[1]+h+.094,v[2],beam?1.12:.867,beam?.138:.237,beam?1.323:1.048);
             if(beam&&p.depth>8&&j%12===3)waters.push([v[0],v[2],v[1]+h,e*.044+.214,1])
          }
       }
@@ -205,6 +280,12 @@ const StarIsle10=(()=>{
       box(0,.396,-.234,l*.84,.025,.034,amber,lit);
       solid(origin,l,.812,1,a,'bench')
    };
+   const tone=id===2?[.224,.427,.663]:[.492,.259,.108];
+   for(let j=0;j<8;j++){
+      const a=j*PI/4+.17;
+      walkGlow10.circle(X+R*.676*cos(a),Y,Z+R*.676*sin(a),R*.32,j%2?tone:[.351,.231,.124])
+   }
+   walkGlow10.circle(X,Y,Z,R*.63,id===2?[.227,.321,.468]:[.259,.155,.09]);
    const paving=id===1?wood:stone;
    m.disc(0,-.244,0,R,.485,id===1?0xb08b66:0xd6cab2,paving,n);
    for(let i=0;i<n;i++){
@@ -401,7 +482,7 @@ const StarIsle10=(()=>{
          vec2 w=position.xz+v*(uv.y*reach)+vec2(-v.y,v.x)*uv.x*spread*(.82+.92*uv.y);
          world=w;st=uv;
          float gate=(1.-smoothstep(480.,1390.,d))*(1.-smoothstep(.21,.96,cameraPosition.y/d));
-         tint=vec4(mix(vec3(1.,.52,.21),vec3(.32,.72,1.),glint.y),.49*glint.z*evening*gate);
+         tint=vec4(mix(vec3(1.,.52,.21),vec3(.32,.72,1.),glint.y),.685*glint.z*evening*gate);
          gl_Position=projectionMatrix*modelViewMatrix*vec4(w.x,.046,w.y,1.);
        }`,
      fragmentShader:`varying vec4 tint;
@@ -469,7 +550,10 @@ const StarIsle10=(()=>{
        color(seed%6?0xbacdc5:0xf8c889,.98),color(0xebddbe,.873),seed%4,29,108,1485);
     block(x,z,2*r,2*r,0,y-.212,y+h*.721,'trunk');
     canopyAt(x,z,w*.766,y+h*.517,y+h*.979);treePlots.push([x,z,h]);
-    if(seed%8===0)Skyline9.lamp(x+.286,y+.931,z+.11,.415,.535,.859)
+    if(seed%8===0){
+       Skyline9.lamp(x+.286,y+.931,z+.11,.76,.535,1.046);
+       walkGlow10.circle(x,y,z,4.877,[.111,.218,.142],false)
+    }
  }
  const clearTrail=(x,z,pad)=>routes.slice(5).every(r=>r.samples.every(p=>(p.x-x)**2+(p.z-z)**2>pad**2));
  for(let id of [1,2]){
@@ -532,7 +616,8 @@ const StarIsle10=(()=>{
           t.disc(X-o.x,y+h,Z-o.z,.274,.628,i%8?amber:ice,lit,8);
           t.disc(X-o.x,y+h+.371,Z-o.z,.386,.128,gold,alloy,8);
           block(X,Z,.533,.533,0,y-.373,y+h+.392,'post');
-          Skyline9.lamp(X,y+h,Z,1.187,i%8?.109:.792,1.278);
+          Skyline9.lamp(X,y+h,Z,1.427,i%8?.109:.792,1.38);
+          walkGlow10.circle(X-u*1.76,y,Z-v*1.76,5.159,i%8?[.524,.281,.109]:[.153,.317,.419],false);
           waters.push([x+u*2.483,z+v*2.483,h,i%8?.218:.79,.914])
        }else if(i%4===0||hash(i,313)>.418){
           const w=.489+1.312*hash(i,615),X=x-u*1.138,Z=z-v*1.138,y=groundY(X,Z)-.092;
@@ -547,10 +632,11 @@ const StarIsle10=(()=>{
     t.end()
  }
  greens.finish();
- const glow=reflections(),bugs=fireflies();
+ const glow=reflections(),bugs=fireflies(),patches=walkGlow10.finish();
  detailCallbacks.push(camera=>{
     const {x,z,y}=camera.position;
     const d=(x-3836)**2+(z+3091)**2+y*y,night=nightMix.value>.016;
+    patches.visible=night&&d<2920**2;
     glow.visible=night&&y>.141&&d<1540**2;
     bugs.visible=night&&topo.some(o=>(x-o.x)**2+(z-o.z)**2+(y-o.y)**2<163**2)
  });

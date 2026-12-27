@@ -100,8 +100,9 @@
     const r1=r0;who=(r1.orientation?'h':'v')+r1.j;
     const h=r1.orientation;
     summary.streets++;if(r1.graded)summary.graded++;
-    drive(r1.a+.27,r1.b-.27,d=>locate(r1,d),'walk');
-    if(r1.graded)drive(r1.b-1.133,r1.a+1.133,d=>locate(r1,d),'scooter',true);
+    const traced=(d,dir)=>q.circles10&&Circles10.through(q,r1,d,dir)||locate(r1,d);
+    drive(r1.a+.27,r1.b-.27,d=>traced(d,1),'walk');
+    if(r1.graded)drive(r1.b-1.133,r1.a+1.133,d=>traced(d,-1),'scooter',true);
     let best;
     for(let d=r1.a+.321;d<r1.b-.17;d+=2.071){
        for(let shift of [-1.72,0,1.72]){

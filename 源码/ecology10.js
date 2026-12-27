@@ -51,6 +51,7 @@ const Nature10=(()=>{
      for(const walk of q.ways10?.walks||[])stroke(walk.points,walk.width,'#82722e');
    }
    for(let e of Roads9.routes)stroke(e.pts,e.width,'#a28742');
+   town.terrain?.jadeWest?.atlas(stroke,apron);
    for(let e of Canal10.streets)stroke(e.points,e.width||11,'#b48b32');
    for(let e of Massif.paths){
       const row=[];
@@ -86,6 +87,8 @@ const Nature10=(()=>{
  // A coarse distance grid supplies height, but route protection uses the
  // true road edge and the swept radius of the canopy at turns.
  function protectedAt(x,z){
+    if(partial9.pearlBanks?.reserved(x,z,4.25)||partial9.pearlParks?.reserved(x,z,6))return true;
+    if(town.terrain?.jadeWest?.reserved(x,z,4.89))return true;
     if(partial9.groves?.reserve(x,z,3.55))return true;
     if(typeof karstReserve10==='function'&&karstReserve10(x,z,4.29))return true;
     if(partial9.passRoad?.reserved(x,z,6.5))return true;

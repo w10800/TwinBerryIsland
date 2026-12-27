@@ -457,7 +457,9 @@ const facetWater=`
  vec2 mirrorR=abs(uSea-vec2(-4780.,-3310.))/vec2(720.,740.);
  vec2 starR=abs(uSea-vec2(4120.,-3405.))/vec2(1330.,1395.);
  float mirrorLake=1.-step(1.,max(mirrorR.x,mirrorR.y));
- float fresh10=mirrorLake+1.-step(1.,max(starR.x,starR.y));
+ vec4 coastField10=atlasCoast10(uSea);
+ float inland10=1.-coastField10.a;
+ float fresh10=max(inland10,mirrorLake+1.-step(1.,max(starR.x,starR.y)));
  float tSea=moment*(1.-.273*fresh10);
  vec2 wn=swell(uSea,tSea,farF);
  vec2 longWaves=texture2D(seaTiles,uSea*.037+vec2(.005,.0038)*tSea).gr-.5;
@@ -480,7 +482,7 @@ const facetWater=`
  float surfGlow=impulse*max(.0,ripPhase-.38)*.15;
 `;
 const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
- vec2 sd=atlasCoast10(uSea).rg;
+ vec2 sd=coastField10.rg;
  float d=sd.x*510.+sd.y*1.9921875-95.5;
  vec3 n=texture2D(turbulence,uSea/161.).rgb;
  vec3 g=texture2D(turbulence,uSea/12.+wn*.014).rgb;
@@ -593,7 +595,7 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
  // Fine silt, shadowed vegetation and slate gravel replace the coral
  // tint. Grazing angles travel farther through the water column. The
  // true reflection, contact wake, sky and sunset still come from above.
- if(fresh10>.5){
+ if(fresh10>.001){
     float reeds10=smoothstep(.275,.746,.563*n.g+.267*g.b+.17*bedLight.g);
     float ripple10=(trough.g-.5)*.17+(bedLight.g-.364)*.492+(quartz.r-.164)*.417;
     vec3 silt10=mix(vec3(.767,.729,.584),vec3(.451,.496,.354),reeds10);
@@ -601,15 +603,25 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
     float dark10=smoothstep(15.,134.,d+39.*patchiness);
     vec3 deep10=mix(vec3(.068,.394,.43),vec3(.079,.326,.282),mirrorLake);
     deep10=mix(deep10,vec3(.053,.201,.254),.797*dark10);
+    // Long ribbons of current run across the channel. Narrow western
+    // reaches breathe with the tide, away from the quiet lake water.
+    if(inland10>.001){
+       vec2 currentUV=vec2(uSea.x-.546*tSea,uSea.y+10.*sin(.0082*uSea.x)+6.51*n.r);
+       float flow=texture2D(turbulence,currentUV*vec2(.00293,.0293)).g;
+       vec3 pool=mix(vec3(.155,.444,.434),vec3(.054,.244,.321),smoothstep(5.,104.,d+15.*n.g));
+       pool*=.972+.113*(flow-.44)+.092*rough;
+       deep10=mix(deep10,pool,inland10);
+       silt10=mix(silt10,silt10*vec3(.728,.856,.873),inland10);
+    }
     deep10*=.936+.146*n.b+.141*(n.r-.5);
     float path10=max(.0,d+.306*(g.r-.49))*(.593+.692*n.r)/(1.-.27*(1.-flatness));
     vec3 trans10=exp(-path10*vec3(.132,.073,.098));
     vec3 lake10=mix(deep10,silt10,trans10);
     lake10+=.061*(caustic-.17)*shallowView;
     lake10+=vec3(.54,.78,.77)*(.064*rough+.043*(g.r-.5)+.061*wn.y);
-    c=mix(c,lake10,.915);
-    glance=clamp(glance+.055*smoothstep(.0,11.,d)*(1.-drone10),.014,.95);
-    surfGlow=mix(surfGlow,impulse*max(.0,ripPhase-.38)*.15,.884);
+    c=mix(c,lake10,(.915+.062*inland10)*fresh10);
+    glance=clamp(glance+fresh10*(.055+.063*inland10)*smoothstep(.0,11.,d)*(1.-drone10*.78),.014,.95);
+    surfGlow=mix(surfGlow,impulse*max(.0,ripPhase-.38)*.15,.884*fresh10);
  }
  diffuseColor.rgb=pow(clamp(c,.005,1.),vec3(2.2));
 `,'lagoon');
@@ -720,7 +732,15 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  float beyond100=smoothstep(253.,1590.,distCam);
  turf=mix(turf,vec3(.242,.284,.181)*(.643+.676*moss.g),beyond100*guide100.g*.732);
  turf=mix(turf,mix(vec3(.186,.194,.178),vec3(.38,.346,.271),drainage100.b),beyond100*guide100.r*.936);
- float canopyShade9=atlasCoast10(uv).b;
+ vec4 shoreSample10=atlasCoast10(uv);
+ float bank10=1.-shoreSample10.a;
+ float canopyShade9=shoreSample10.b;
+ if(bank10>.001){
+    float gravel10=smoothstep(.18,1.47,wPos.y+.5*(moss.g-.5)+.28*(granule.x-.5));
+    sand=mix(sand,mix(vec3(.128,.133,.107),vec3(.292,.263,.183),gravel10)
+                   *max(.42,irregularity)*(.68+.48*moss.r),bank10);
+    grass=max(grass,bank10*smoothstep(.615,1.711,wPos.y+.467*(moss.r-.41)+.247*(granule.g-.41)));
+ }
  turf*=1.-.793*canopyShade9*(1.-.962*layer100);
  sand*=1.-.661*canopyShade9;
  vec3 bumps=mix(texture2D(sandN,duneCoord).rgb,texture2D(lawnN,duneDetail).rgb,grass)*2.-1.;

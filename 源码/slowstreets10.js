@@ -88,7 +88,9 @@ const SlowStreets10=(()=>{
    const {q}=city,loop={folded,seed:seed+q.index*901,q,cars:[],legs:[],gates:[],knots:[],length:0};
    // At a right turn even a shuttle's outer front corner must remain
    // inside its own block: R + lane > hypot(R + halfWidth, halfLength).
-   const cut=t=>core&&t.j?t.cross-8.6*Math.sign(t.j):t.cross;
+   const shifted=core&&typeof Dogleg10!=='undefined'&&Dogleg10.enabled(q);
+   const cut=t=>shifted?t.cross+(t===sides[3]?1:-1)*Dogleg10.inset(t):
+     core&&t.j?t.cross-8.6*Math.sign(t.j):t.cross;
    const R=6.32,N=loop.knots,rows=sides.map((r,i)=>r.cross+nearStreet(r)*(i===0||i===3?1:-1));
    const [north,east,south,west]=rows;
    function point(x,z){
@@ -104,13 +106,13 @@ const SlowStreets10=(()=>{
      const road=sides[i],h=road.orientation,s=i<2?1:-1,line=rows[i];
      const a=folded?cut(sides[i?1:3]):[west,north,east,south][i]+s*R;
      const b=folded?cut(sides[i?3:1]):[east,south,west,north][i]-s*R;
-     const turn=road.j?3.17:3.82,sign=h?1:-1;
-     const lane=folded?road.cross+sign*s*nearStreet(road):line;
+     const turn=shifted?2.856:road.j?3.17:3.82,sign=h?1:-1;
+     const lane=folded?road.cross+sign*s*(shifted?2.146:nearStreet(road)):line;
      function across(d){
        const offset=road.bend?road.bend(d):0;
        const edge=min(abs(d-a),abs(b-d)),f=min(1,edge/4);
        const flare=folded?max(0,1-edge/9.76):0;
-       return lane+offset*f*f*(3-2*f)+sign*s*(turn-nearStreet(road))*flare*flare*(3-2*flare)
+       return lane+offset*f*f*(3-2*f)+sign*s*(turn-(shifted?2.146:nearStreet(road)))*flare*flare*(3-2*flare)
      }
      const begin=point(h?a:across(a),h?across(a):a),count=ceil(abs(b-a)/.53);
      const leg={road,a,b,s,line:lane,d:begin.d,first:N.length-1};
@@ -122,7 +124,7 @@ const SlowStreets10=(()=>{
      leg.end=loop.length;leg.last=N.length-1;loop.legs.push(leg);
      for(const t of q.streets){
        if(h===t.orientation||road.cross<t.a||road.cross>t.b)continue;
-       const stop=t.cross-s*(t.width*.5+3.978);
+       const stop=t.cross-s*(shifted?Dogleg10.inset(t)+4.12:t.width*.5+3.978);
        if(s*(stop-a)<0||s*(b-stop)<0)continue;
        const u=(stop-a)/(b-a)*count,j=min(count-1,floor(u)),p=N[leg.first+j],r=N[leg.first+j+1];
        const d=p.d+(r.d-p.d)*(u-j);
@@ -166,6 +168,7 @@ const SlowStreets10=(()=>{
  function coreRoute(city){
    const q=city.q;
    if(q.key==='woods'||q.key==='red')return null;
+   if(typeof Dogleg10!=='undefined'&&Dogleg10.enabled(q))return Dogleg10.service(city,survey,821);
    for(const port of ['W','S','N','E']){
      if(city.busy.has(port))continue;
      const h=port==='W'||port==='E',sign=port==='W'||port==='N'?-1:1;
@@ -195,13 +198,15 @@ const SlowStreets10=(()=>{
  }
 
 
- const city=network(town),core=coreRoute(city);
+ const city=network(town);
+ if(typeof DoubleWay10!=='undefined'&&DoubleWay10.enabled(town))DoubleWay10.route(city,survey);
+ const core=city.doubleWay?.stem||coreRoute(city);
  if(core)city.loops.push(core);
  // Only retain the lane spans used for classification, not kinematics.
  const lanes=[];
  for(const l of city.loops)for(const leg of l.legs)
    lanes.push({road:leg.road,a:min(leg.a,leg.b),b:max(leg.a,leg.b),dir:leg.s,seed:l.seed,folded:l.folded,core:l===core});
- return {ports:[...city.busy],lanes,service:!!core,routes:city.loops.length}
+ return {ports:[...city.busy],lanes,service:!!core,routes:city.loops.length,doubleWay:city.doubleWay}
  // END static survey
  }
  function approaches(q){
@@ -263,6 +268,9 @@ const SlowStreets10=(()=>{
    // Work out the least extra paved distance from service ends to the
    // moving network. Keep cross-street links, but don't pave both ends of
    // a whole street just because one remote terminal has parking.
+   if(typeof Dogleg10!=='undefined')Dogleg10.plan(q,segments);
+   if(typeof Circles10!=='undefined')Circles10.prepare(q,nodes,terminals);
+   if(routes.doubleWay)DoubleWay10.retain(routes.doubleWay,segments);
    const todo=new Set(nodes);
    for(const n of nodes)if(n.edges.some(s=>s.motor))n.cost=0;
    while(todo.size){
@@ -271,6 +279,7 @@ const SlowStreets10=(()=>{
      if(!Number.isFinite(here.cost))break;
      todo.delete(here);
      for(const s of here.edges){
+       if(s.mall10)continue;
        const dest=here===s.prev?s.next:s.prev;
        const cost=here.cost+s.b-s.a;
        if(dest&&cost<dest.cost){
@@ -290,17 +299,18 @@ const SlowStreets10=(()=>{
      const {road:r,a,b,frontage}=s;
      const key=(r.j+8)*37+(r.orientation?17:0)+q.index*113;
      s.seed=mod(key*19+Math.round(a*.31),191);
-     if(!s.motor){
+     if(!s.motor&&!s.mall10){
        const pair=frontage.some(b=>b.c+b.s>0)&&frontage.some(b=>b.c+b.s<0);
        const near=abs(r.j)===1&&abs((a+b)/2-(r.orientation?q.x:q.z))<(r.orientation?q.sx:q.sz)*1.33;
        s.kind=pair?'court':frontage.length>=2||near||frontage.length&&q.dense?'promenade':'grove';
        if(s.roomB-s.roomA>=18&&s.prev&&s.next)courtyards.push(s)
      }
-     s.driveWidth=s.kind==='main'?12:s.kind==='street'?min(7.96,r.width-5.76):s.kind==='access'?5.35:0;
+     s.driveWidth=s.kind==='main'?(s.shift10?Dogleg10.width(s):12):s.kind==='street'?min(7.96,r.width-5.76):s.kind==='access'?5.35:0;
      s.width=s.motor?s.driveWidth:s.kind==='grove'?2.66:s.kind==='court'?5.34:4.42
    }
    for(const n of nodes){
      n.motor=n.edges.some(s=>s.motor);n.main=!n.h.j||!n.v.j;
+     if(n.edges.some(s=>s.shift10||s.mall10)){n.dogleg10=true;n.main=true}
      n.traffic=n.edges.some(s=>s.traffic);
      n.walk=n.edges.some(s=>!s.motor);
      n.turnHead=n.edges.some(s=>{
@@ -310,7 +320,9 @@ const SlowStreets10=(()=>{
      n.shop=n.edges.some(s=>s.kind==='promenade'||s.kind==='court');
      n.seed=mod((n.h.j+7)*31+(n.v.j+5)*13+q.index*37,97)
    }
-   return {segments,nodes,byRoad,junctions,courtyards,terminals,routes}
+   const network={segments,nodes,byRoad,junctions,courtyards,terminals,routes};
+   if(routes.doubleWay)DoubleWay10.apply(q,network);
+   return network
  }
  // All widths are visual. The full surveyed support remains intact for
  // walking, scooter tyres, street-tree grates, porches and the two seats.
@@ -364,7 +376,7 @@ const SlowStreets10=(()=>{
    const {road:r,a,b,kind,seed}=s,half=r.width/2;
    const h=r.orientation,stone=h?-3:-4,green=greens[seed%greens.length];
    const main=kind==='main',access=kind==='access';
-   const concrete=walks[seed%4],track=colors[kind];
+   const concrete=walks[seed%4],track=s.doubleWay?DoubleWay10.asphalt(s):colors[kind];
    const ds=slices(s),m=r.j?half-2.08:7.31;
    let [x,w]=shape(s,a);
    for(let i=1;i<ds.length;i++){
@@ -379,7 +391,7 @@ const SlowStreets10=(()=>{
          track,s.motor&&!access?-2:stone);
        if(!near)continue;
        if(s.motor){
-         const edge=half-(main?1.63:1.284);
+         const edge=half-(s.shift10?.946:main?1.63:1.284);
          for(const dir of [-1,1]){
            band(kit,r,u,v,dir>0?w:-edge,dir>0?edge:-w,
              dir>0?k:-edge,dir>0?edge:-k,.038,concrete,stone);
@@ -414,7 +426,7 @@ const SlowStreets10=(()=>{
    }
  }
  function crossings(n,s,dir){
-   if(!n||!s.motor||s.kind==='access'||s.b-s.a<13)return false;
+   if(!n||n.junction10||!s.motor||s.kind==='access'||s.b-s.a<13)return false;
    if(!n.h.j&&!n.v.j)return true;
    const primary=n.main&&!s.road.j;
    // A street receives a zebra at a crossing to a shopping walk or an
@@ -425,6 +437,7 @@ const SlowStreets10=(()=>{
    return k<(primary?(n.shop?7:4):3)&&dir===(n.seed%2?1:-1)
  }
  function markings(q,s,kit){
+   if(s.doubleWay)return DoubleWay10.markings(s,kit);
    const {a,b,road:r,seed,kind}=s,L=b-a;
    if(!s.motor||L<2)return;
    const h=r.orientation,R=s.driveWidth*.5;
@@ -462,7 +475,7 @@ const SlowStreets10=(()=>{
    }
    for(const side of [-1,1]){
      const n=side===1?s.next:s.prev;
-     if(!crossings(n,s,side))continue;
+     if(n?.doubleWay||!crossings(n,s,side))continue;
      const d=side===1?b-1.98:a+1.98;
      const count=floor((R-.215)/.871);
      for(let k=-count;k<=count;k++)line(d-1.096,d+1.096,k*.871,.384,.027,paint);
@@ -530,6 +543,8 @@ const SlowStreets10=(()=>{
  // A single piece of paving per intersection. Incoming arms determine
  // its silhouette; a footpath never punches a full road-width hole.
  function crossing(q,n,kit,past){
+   if(n.doubleWay)return DoubleWay10.crossing(n.doubleWay,kit,past);
+   if(n.dogleg10&&Dogleg10.centre(q,n,kit,past))return;
    const {x,z,h,v}=n,y=max(h.grade(x),v.grade(z));
    const X=v.width/2,Z=h.width/2;
    const arm=(r,dir)=>n.edges.find(s=>s.road===r&&(dir>0?s.prev:s.next)===n);
@@ -596,11 +611,16 @@ const SlowStreets10=(()=>{
    if(!plan)return;
    for(const s of plan.segments){
      s.beds=[];s.zebras=[];
+     if(s.mall10){Dogleg10.square(q,s,kit,past);continue}
      paving(q,s,kit,past);
-     markings(q,s,kit);
+     if(s.shift10)Dogleg10.lines(q,s,kit);else markings(q,s,kit);
      garden(q,s,kit)
    }
-   for(const n of plan.nodes)crossing(q,n,kit,past)
+   for(const n of plan.nodes){
+      if(n.junction10)Circles10.draw(q,n,kit,past);
+      else crossing(q,n,kit,past)
+   }
+   if(plan.doubleWay)DoubleWay10.signage(plan.doubleWay,kit,past)
  }
  const tints={main:'#f6cf85',street:'#e5d4ac',access:'#c6ae86',
    promenade:'#e6ae7f',grove:'#99b889',court:'#e9bc93'};
@@ -621,7 +641,7 @@ const SlowStreets10=(()=>{
            const p=at(s.road,d,shape(s,d)[0]);points.push([p.x,p.z])
          }
          if(s.next)points.push([s.next.x,s.next.z]);
-         plan.lines.push({points,width:s.width,color:tints[kind]})
+         plan.lines.push({points,width:s.width,color:s.doubleWay?'#f1c379':tints[kind]})
        }
    }
    for(const a of plan.lines)path(a.points,a.width,a.color)

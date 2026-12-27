@@ -116,6 +116,7 @@ const Traffic10=(()=>{
      }
      orderLane(loop)
    }
+   if(typeof DoubleWay10!=='undefined'&&DoubleWay10.enabled(q))DoubleWay10.route(city,survey,{pose,orderLane,initialSpeed});
    cities.push(city)
  }
 
@@ -137,7 +138,9 @@ const Traffic10=(()=>{
    const {q}=city,loop={folded,seed:seed+q.index*901,q,cars:[],legs:[],gates:[],knots:[],length:0};
    // At a right turn even a shuttle's outer front corner must remain
    // inside its own block: R + lane > hypot(R + halfWidth, halfLength).
-   const cut=t=>core&&t.j?t.cross-8.6*Math.sign(t.j):t.cross;
+   const shifted=core&&typeof Dogleg10!=='undefined'&&Dogleg10.enabled(q);
+   const cut=t=>shifted?t.cross+(t===sides[3]?1:-1)*Dogleg10.inset(t):
+     core&&t.j?t.cross-8.6*Math.sign(t.j):t.cross;
    const R=6.32,N=loop.knots,rows=sides.map((r,i)=>r.cross+nearStreet(r)*(i===0||i===3?1:-1));
    const [north,east,south,west]=rows;
    function point(x,z){
@@ -153,13 +156,13 @@ const Traffic10=(()=>{
      const road=sides[i],h=road.orientation,s=i<2?1:-1,line=rows[i];
      const a=folded?cut(sides[i?1:3]):[west,north,east,south][i]+s*R;
      const b=folded?cut(sides[i?3:1]):[east,south,west,north][i]-s*R;
-     const turn=road.j?3.17:3.82,sign=h?1:-1;
-     const lane=folded?road.cross+sign*s*nearStreet(road):line;
+     const turn=shifted?2.856:road.j?3.17:3.82,sign=h?1:-1;
+     const lane=folded?road.cross+sign*s*(shifted?2.146:nearStreet(road)):line;
      function across(d){
        const offset=road.bend?road.bend(d):0;
        const edge=min(abs(d-a),abs(b-d)),f=min(1,edge/4);
        const flare=folded?max(0,1-edge/9.76):0;
-       return lane+offset*f*f*(3-2*f)+sign*s*(turn-nearStreet(road))*flare*flare*(3-2*flare)
+       return lane+offset*f*f*(3-2*f)+sign*s*(turn-(shifted?2.146:nearStreet(road)))*flare*flare*(3-2*flare)
      }
      const begin=point(h?a:across(a),h?across(a):a),count=ceil(abs(b-a)/.53);
      const leg={road,a,b,s,line:lane,d:begin.d,first:N.length-1};
@@ -171,7 +174,7 @@ const Traffic10=(()=>{
      leg.end=loop.length;leg.last=N.length-1;loop.legs.push(leg);
      for(const t of q.streets){
        if(h===t.orientation||road.cross<t.a||road.cross>t.b)continue;
-       const stop=t.cross-s*(t.width*.5+3.978);
+       const stop=t.cross-s*(shifted?Dogleg10.inset(t)+4.12:t.width*.5+3.978);
        if(s*(stop-a)<0||s*(b-stop)<0)continue;
        const u=(stop-a)/(b-a)*count,j=min(count-1,floor(u)),p=N[leg.first+j],r=N[leg.first+j+1];
        const d=p.d+(r.d-p.d)*(u-j);
@@ -273,8 +276,10 @@ const Traffic10=(()=>{
  // Find a free spoke between the square and the first street. A partial
  // arm may already be part of another loop, even without a liner stop.
  function coreRoute(city){
+   if(city.doubleWay)return city.doubleWay.stem;
    const q=city.q;
    if(q.key==='woods'||q.key==='red')return null;
+   if(typeof Dogleg10!=='undefined'&&Dogleg10.enabled(q))return Dogleg10.service(city,survey,821);
    for(const port of ['W','S','N','E']){
      if(city.busy.has(port))continue;
      const h=port==='W'||port==='E',sign=port==='W'||port==='N'?-1:1;

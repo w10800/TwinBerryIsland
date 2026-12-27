@@ -55,7 +55,9 @@ const Frontage10=(()=>{
      const x=side*(b.w-1.94);
      for(let k of [-1,1])draw(x,k*min(7.57,b.d-.54),.256,side);
      if(b.form%3===0)draw(side*8.756,b.d-.78,.292,side);
-     if(b.form%3===1)draw(side*4.04,b.d-1.088,.232,side)
+     // The shallow rounded shopfront has a shorter interior recess. Keep
+     // its paired piers inside the apron and clear of rotated displays.
+     if(b.form%3===1)draw(side*(b.form===4?3.48:4.04),b.d-1.088,.232,side)
    }
  }
  function walls(b,shops,topFixtures,garden){

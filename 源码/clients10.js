@@ -91,6 +91,7 @@ const Clients10=(()=>{
      const title=rack.name.split(' · ').slice(1).join(' · ')||rack.name;
      route('店员',[pos],u,{story:'欢迎来'+title+'。走到柜台前可以看看陈列的商品，选中喜欢的那件再确认购买。',...options})
    }
+   if(mode==='shore'){ShoreLife10.compose(g,route);return rows}
    const side=i%2?1:-1;
    if(isStreet){
       const {r,from,to}=s;
@@ -213,6 +214,7 @@ const Clients10=(()=>{
        speed:moving?l.speed:0}
  }
  function free(l,x,z,y){
+    if(l.client.bound)return l.client.bound(x,z,y);
     for(const a of l.client.g.guards){
        if(abs(a.y-y)>.811)continue;
        if((a.x-x)**2+(a.z-z)**2<.857**2)return false
@@ -220,11 +222,14 @@ const Clients10=(()=>{
     return true
  }
  function available(l,time){return time>=l.client.open&&time<l.client.close}
- function collect(q,t,time,range,options){
-   if(!q||q.marine||P.y>q.G+33)return;
+ function collect(q,t,time,range,options,shore=null){
+   const city=q&&!q.marine&&P.y<=q.G+33?districts(q):null;
+   if(!city&&!shore)return;
    track(guests[0],P,t);track(guests[1],state.peer,t);
    const limit=min(range,75);
-   for(const g of districts(q)){
+   const n=shore?.length||0;
+   for(let j=0;j<n+(city?.length||0);j++){
+      const g=j<n?shore[j]:city[j-n];
       if(abs(g.y-P.y)>8.16||abs(g.x-P.x)>limit+31||abs(g.z-P.z)>limit+31)continue;
       const rows=build(g);
       if(g.mode==='street'){

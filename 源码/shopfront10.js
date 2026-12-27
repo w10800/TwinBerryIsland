@@ -107,6 +107,14 @@ const Shopfront10=(()=>{
    marker=new T.Mesh(new T.RingGeometry(.274,.283,44).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xffcb6f,transparent:true,depthWrite:false,opacity:.9,side:T.DoubleSide}));
    marker.visible=false;root.add(marker)
  }
+ // Make each family of counter materials available to the renderer's
+ // one-time shader survey, before the first walk up to a physical display.
+ // Other meshes are still created only when their stock is within range.
+ function prepare(){
+   trim();
+   for(const k of ['breeze','lamp','coffee','lens'])product(k);
+   return [atlas,shadow.m.map]
+ }
  let ix=-5000,iz=-5000,viewWarp=-1;
  function gather(x,z){
    const u=Math.floor(x/24),v=Math.floor(z/24);
@@ -364,7 +372,7 @@ const Shopfront10=(()=>{
    };
    Trips.begin(session);return true
  }
- return {register,browse,stock,tables,materialize,render,product,point,activate,aimAt,root,
+ return {register,browse,prepare,stock,tables,materialize,render,product,point,activate,aimAt,root,
     get selection(){return focus?.item||looking},get session(){return focus},get drawn(){return drawn}}
 })();
 partial9.shopfront=Shopfront10;

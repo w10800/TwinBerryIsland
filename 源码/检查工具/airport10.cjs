@@ -11,7 +11,7 @@ src('scene').split('const canv=')[0],
  const ren={capabilities:{isWebGL2:true,getMaxAnisotropy:()=>1}};
  const scene=new T.Scene(),frame=new T.Matrix4(),Y=new V(0,1,0),boxG=new T.BoxGeometry(),bushG=new T.IcosahedronGeometry(1,1),stoneG=new T.IcosahedronGeometry(1,0),shadowMat={map:null};
  const islandTextures={},boulders={paint:{},geo:{}},lut=null;
- const nursery={pot(){},boxPlant(){},fern(){},finish(){}},outcrops={materials:{stone:{}},finish(){},boulder(){}};
+ const fernPositions=[],nursery={pot(){},boxPlant(){},fern(x,y,z){fernPositions.push([x,y,z])},finish(){}},outcrops={materials:{stone:{}},finish(){},boulder(){}};
  const Canopy10={frame:{},plant(){},crag:[{},{},{}],clump(){}},leaf={},palms=[0,1,2,3].map(()=>({userData:{trunk:{lean:.064,h:.815,sw:.04}}})),pinnate=palms,archipelagoPlants={shrubs:[]};
  function landscapeGroup(){return {add(){},finish(){}}}
  const setFrame=(x=0,z=0)=>frame.makeTranslation(x,0,z),Citizen={catalog:{items:{}},profile:{luggage:{}}},touchMode=false;
