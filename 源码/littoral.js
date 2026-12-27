@@ -40,7 +40,7 @@ const Littoral9=(()=>{
      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.instanceColor.setUsage(T.DynamicDrawUsage);
      mesh.receiveShadow=true;mesh.castShadow=cast;
      root.add(mesh);
-     batches.push({raw,mesh,end})
+     batches.push({raw,mesh,end,visible:packScene9.selected(mesh)})
    }
    bundles.clear();
    let before=new V(6500,0,0),last=-1,priorLot=null;const sight=packScene9.horizon();
@@ -52,7 +52,7 @@ const Littoral9=(()=>{
      const toX=lot?lot.x-eye.x:0,toZ=lot?lot.z-eye.z:0,len=max(.01,hypot(toX,toZ));
      before.copy(eye);last=q;
      const ratio=q===0?1.56:q===1?1.211:1,r2=ratio*ratio;
-     for(const {raw,mesh,end} of batches){
+     for(const {raw,mesh,end,visible} of batches){
        let n=0;
        const overhead=mesh.geometry===card&&eye.y>486&&eye.y<2150;
        if(overhead||eye.y<end+84)for(let j=0;j<raw.length;j+=21){
@@ -66,17 +66,12 @@ const Littoral9=(()=>{
          const d2=(dx*dx+dz*dz+dy*dy)*r2;
          if(overhead?dx*dx+dz*dz>3420**2:d2<raw[j+19]||d2>=raw[j+20])continue;
          if(sight.outside(dx,dz,18.26,mesh.castShadow))continue;
+         if(!visible.set(n,j)){n++;continue}
          const mat=mesh.instanceMatrix.array,col=mesh.instanceColor.array,k=16*n;
          for(let i=0;i<16;i++)mat[k+i]=raw[j+i];
          col[3*n]=raw[j+16];col[3*n+1]=raw[j+17];col[3*n+2]=raw[j+18];n++
        }
-       mesh.count=n;mesh.visible=n>0;
-       if(n>0){
-         for(let attr of [mesh.instanceMatrix,mesh.instanceColor]){
-            attr.clearUpdateRanges?.();attr.addUpdateRange?.(0,n*attr.itemSize);attr.needsUpdate=true
-         }
-         mesh.computeBoundingSphere()
-       }
+       visible.flush(n)
      }
    })
  }

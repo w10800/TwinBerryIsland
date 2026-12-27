@@ -62,13 +62,14 @@ function surfaceAt(x,z,ref=P.y){
  return y
 }
 function stoneTop(x,z,pad){
+ if(x< -4870&&x> -5500&&z< -2850&&z> -3486)return partial9.scarp10?.top(x,z,pad)??-100;
  if(x> -119&&x<118||z> -21||z< -71)return -100;
  return rockBed.at(x,z,pad)
 }
 function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true){
  if(!inLagoon(x,z))return 'boundary';
  if(partial9.harbor?.contact(x,z,y,radius,height)||partial9.ferries?.contact(x,z,y,radius,height))return 'ferry';
- if(partial9.road?.contact(x,z,y,radius,height)||partial9.greenway?.contact(x,z,y,radius,height)||partial9.liner?.contact(x,z,y,radius,height))return 'bus';
+ if(partial9.road?.contact(x,z,y,radius,height)||partial9.greenway?.contact(x,z,y,radius,height)||partial9.liner?.contact(x,z,y,radius,height)||partial9.coastRide?.contact(x,z,y,radius,height)||partial9.riverRide?.contact(x,z,y,radius,height))return 'bus';
  if(!permitted9(x,y,z))return 'private';
  if(partial9.massif?.contains(x,z)&&partial9.massif.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';
  if(partial9.orchard&&partial9.orchard.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';

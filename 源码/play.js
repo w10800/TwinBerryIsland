@@ -193,6 +193,13 @@ function mobilityHUD(){
 }
 $('action').onclick=interact;
 function location10(x,y,z){
+  // A waiting passenger may stand a few metres across the ward boundary.
+  // Prefer the local platform name over the district behind the sign.
+  if(x>836&&x<2770&&z> -434&&z<1954){
+     for(const s of RiverRide10.platforms)if(abs(s.y-y)<2.64&&hypot(x-s.x,z-s.z)<7.32)return 'T4 · '+s.name;
+     for(const s of CoastRide10.platforms)if(abs(s.y-y)<2.64&&hypot(x-s.x,z-s.z)<7.32)return 'A3 · '+s.name;
+     for(const s of Express10.stations)if(abs(s.y-y)<2.64&&hypot(x-s.x,z-s.z)<8.64)return '快线 · '+s.name
+  }
   if(x>2234&&x<2646&&z>1924&&z<2164){
      if(abs(z-2054)<4.53&&x>2364&&x<2516&&abs(y-Azure10.SH)<2.57)return '蓝礁湾 · 25F 高廊';
      if(z>2137.9&&abs(abs(x-2440)-141)<27)return '蓝礁湾 · 海风露台';
@@ -247,6 +254,7 @@ function discover(){
  let underground=game.inside();state.nearest=null;let score=Infinity;
  if(Trips.active){$('action').hidden=true;$('ride').hidden=true;return}
  if(!state.ride&&!state.boat&&!dialogueNPC&&!state.airborne&&state.travel!=='wing'){
+  if(state.nav==='@line10')Connections10.update();
   const streetAction=Boroughs10.forPlayer();
   if(streetAction){
      const d=hypot(streetAction.x-P.x,streetAction.z-P.z,streetAction.y-P.y);
@@ -270,6 +278,7 @@ function discover(){
    }
   }
  }
+ if(state.nav==='@line10'&&!state.modal&&!dialogueNPC)state.nearest=Connections10.action()||state.nearest;
  const near=state.nearest,visible=!!(near||state.boat)&&!state.ride&&!state.modal&&!dialogueNPC;
  $('action').hidden=!visible;
  if(visible){const str=state.boat?'下艇':typeof near.label==='function'?near.label():near.label;if($('action').lastElementChild.textContent!==str)$('action').lastElementChild.textContent=str}
@@ -391,6 +400,7 @@ function run(tm){
 window.addEventListener('resize',resize);
 $('arrivalState10').textContent='正在准备水面、树影和室内灯光…';
 optics.prime();
+Stage10.start();
 packScene9.finish();
 resize();place(1.523,-23.619,PI-(innerHeight>innerWidth?.367:.18),-.089);
 Promise.all([...mapLoad,Citizen.init()]).then(()=>{

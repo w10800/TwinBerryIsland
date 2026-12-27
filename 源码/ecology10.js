@@ -106,20 +106,43 @@ const Nature10=(()=>{
        const z=(b+.139+.722*hash(a+671,191*b-222))*cell;
        const wet=noise(x*.00534+12.62,z*.00473+.63);
        const wind=noise(x*.0156-13.444,z*.0172);
-       const chance=S(.207,.638,.69*wet+.31*wind);
+       // A lakeside canopy gives way to scrub and then exposed rock.
+       // Reduce height and density by grade instead of cutting a straight
+       // tree line along a single contour. No additional collision grid.
+       const shore=z< -1950&&(x>2710&&x<5580&&z> -4960||x< -4060&&x> -5710&&z> -4160);
+       const humidity=shore?1-S(91,226,-coast(x,z)):0;
+       const chance=S(.207,.638,.69*wet+.31*wind+.176*humidity);
        const spec=hash(a+3261,b*187+2);
        if(spec>.91*chance||protectedAt(x,z))continue;
        const y=groundY(x,z),grade=abs(groundY(x-3,z)-groundY(x+3,z))+abs(groundY(x,z-3)-groundY(x,z+3));
-       if(y<.82||grade>6.66||grade>3.96&&spec>.18)continue;
+       if(y<.82)continue;
+       if(humidity>0){
+          const tolerance=1-S(2.55+humidity*1.357,6.66+humidity*(6.91+3.46*wind),grade);
+          if(spec>.91*chance*tolerance)continue
+       }else if(grade>6.66||grade>3.96&&spec>.18)continue;
        const seaward=-coast(x,z),m=hash(329+b,-667+a*331);
        const h=(9.36+8.433*hash(a*3-41,b+89)+wet*5.48)*(1-.46*S(1.46,6.33,grade))*(.76+.24*S(0,36,seaward));
-       const kind=seaward<36&&m<.72?4:floorKind(y,wind,m);
+       const kind=seaward<36&&m<.72-.32*humidity&&grade<4.3?4:floorKind(y,wind,m);
        out[n]=x;out[n+1]=y;out[n+2]=z;out[n+3]=h;out[n+4]=kind;
        out[n+5]=hash(a*43+7,b*761+6);
        parcel.count++
     }
     if(parcel.count>0)parcel.data=out;
     return parcel
+ }
+ // Small scenery patches query the same tree origins used for rendering.
+ // Do not keep a terrain cell pinned simply because a garden consulted it.
+ function forTrees(x,z,r,fn){
+    if(!(r>=0&&Number.isFinite(x+z+r)))return;
+    for(let i=Math.floor((x-r)/tile);i<=Math.floor((x+r)/tile);i++)
+    for(let j=Math.floor((z-r)/tile);j<=Math.floor((z+r)/tile);j++){
+       const data=getCell(i,j,false).data;
+       if(!data)continue;
+       for(let n=0;n<data.length;n+=6){
+         if(!data[n+3]||(data[n]-x)**2+(data[n+2]-z)**2>r*r)continue;
+         fn(data[n],data[n+1],data[n+2],data[n+3],data[n+4],data[n+5])
+       }
+    }
  }
  function floorKind(y,r,t){
     if(y>168)return t<.55?2:3;
@@ -250,6 +273,6 @@ const Nature10=(()=>{
     }
  }
  detailCallbacks.push(update);
- return {root,guard,protectedAt,update,avenuePalms,get cached(){return active.size},get drawn(){return submitted},cityCount}
+ return {root,guard,forTrees,protectedAt,update,avenuePalms,get cached(){return active.size},get drawn(){return submitted},cityCount}
 })();
 partial9.trees100=Nature10;

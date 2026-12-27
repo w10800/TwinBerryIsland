@@ -1,0 +1,363 @@
+// Public transport shares its stations, directions, tracks and fare actions
+// with the vehicles. The route graph is built only when the guide is opened.
+const IslandLines10=(()=>{
+ 'use strict';
+ const gap=(a,b)=>hypot(b.x-a.x,b.z-a.z);
+ const station=id=>{
+    const e=entries[id],q=bySpot(id);
+    return e&&q?{id,name:q.name,x:e[0],z:e[1],y:e[2]}:null
+ };
+ const short=t=>String(t).replace(/^(接驳|机场快线|T3|海风号机场巴士)\s*·\s*/,'').split('（')[0];
+ const meters=n=>n<1000?Math.round(n)+' 米':(n/1000).toFixed(1)+' 公里';
+ const distance=pts=>pts.slice(1).reduce((d,p,k)=>d+hypot(p.x-pts[k].x,p.z-pts[k].z,(p.y??0)-(pts[k].y??0)),0);
+ const xy=p=>[p.x,p.z];
+ const sample=(len,at,stride=12)=>{
+    const pts=[],n=max(1,Math.ceil(len/stride));
+    // The last sample must be exactly on the terminus. Computing
+    // (len * n) / n can round upward and leave the spline's domain.
+    for(let i=0;i<=n;i++)pts.push(xy(at(len*(i/n))));
+    return pts
+ };
+ let graph=null;
+ function survey(){
+    if(graph)return graph;
+    const stops=new Map(),lines=[],traces=[],walks=[];
+    function stop(id,name,point=null){
+       if(stops.has(id))return stops.get(id);
+       const pos=station(id);if(!pos)throw Error('站点尚未开放 '+id);
+       const q={...pos,...(point?{x:point.x,y:point.y,z:point.z}:{}),name:name||short(pos.name),edges:[]};
+       stops.set(id,q);return q
+    }
+    function link(a,b,line,metres,seconds,board,curve,options={}){
+       const e={from:a,to:b,line,metres,seconds,board,curve,...options};
+       a.edges.push(e);
+       return e
+    }
+    function service(code,name,tint,kind,fare=0){
+       const line={code,name,tint,kind,fare};lines.push(line);return line
+    }
+    // Walk links are surveyed by foot. They never invoke a vehicle,
+    // reserve a ticket or move the player.
+    function walk(from,to,points=[],label='',two=true,reverse=label){
+       const a=stops.get(from),b=stops.get(to);
+       if(!a||!b)return;
+       const all=[a];
+       for(const p of points){
+          const q=Array.isArray(p)?{x:p[0],z:p[1],y:p[2]??a.y}:p;
+          if(gap(q,all.at(-1))>.18&&gap(q,b)>.18)all.push(q)
+       }
+       all.push(b);
+       const len=distance(all);
+       const add=(u,v,path,label)=>{
+          const edge=link(u,v,null,len,len/3.84,null,()=>path.map(xy),{points:path,label});
+          walks.push(edge)
+       };
+       add(a,b,all,label);if(two)add(b,a,all.slice().reverse(),reverse)
+    }
+    const bay=service('T1','海湾接驳','#006e67','bus9');
+    const north=service('T2','北岸接驳','#966031','bus9');
+    const town=service('T3','榕岸电车','#7d4e8c','greenBus');
+    const express=service('快线','晴川机场快线','#174a86','airportRail');
+    const ferry=service('快艇','乘风号','#007f9a','isletFerry10');
+    const harbor=service('客船','海燕号','#8b5737','harborFerry',15);
+    const bus=Transit9.stations;
+    for(const a of bus){
+       const from=stop(a.key,a.title);
+       for(const b of bus){
+          if(a===b)continue;
+          const to=stop(b.key,b.title),len=Transit9.metres(a,b);
+          if(!Number.isFinite(len))continue;
+          const line=a.num>=13||b.num>=13?north:bay;
+          link(from,to,line,len,len/12.8+5.1,()=>Transit9.ride(a,b),()=>{
+             const route=Transit9.trace(a,b);
+             return sample(route.length,d=>route.curve.getPointAt(clamp(d/route.length,0,1)))
+          })
+       }
+    }
+    const trolley=Greenway10;
+    for(const a of trolley.stops){
+       const from=stop(a.key,a.title);
+       for(let j=a.j+a.dir;j>=0&&j<=5;j+=a.dir){
+          const b=trolley.stops[a.dir>0?j:11-j],to=stop(b.key,b.title);
+          const d=(b.d-a.d+trolley.length)%trolley.length;
+          const seconds=((b.index-a.index+12)%12)*trolley.period;
+          link(from,to,town,d,seconds,()=>trolley.board(a.index,b.index),()=>sample(d,l=>trolley.pose(a.d+l),5))
+       }
+    }
+    const rail=Express10;
+    for(const [i,a] of rail.stations.entries()){
+       const b=rail.stations[1-i];
+       link(stop(a.id,a.name),stop(b.id,b.name),express,rail.length,rail.total,()=>rail.ride(i),
+         ()=>sample(rail.length,d=>{const [x,z]=rail.axis(i?rail.length-d:d);return {x,z}}))
+    }
+    function shuttle(s,code,title,color,kind){
+       const line=service(code,title,color,kind);
+       for(const [i,a] of s.stations.entries())for(const [j,b] of s.stations.entries()){
+          if(i===j)continue;
+          const sub=[];
+          for(let k=s.departure(i,j);sub.length<s.routes.length;k=(k+1)%s.routes.length){
+             const r=s.routes[k];sub.push(r);
+             if(r.to===j)break
+          }
+          const metres=sub.reduce((n,v)=>n+v.length,0),duration=sub.reduce((n,v)=>n+v.duration,0);
+          const from=stop(a.id,a.name),to=stop(b.id,b.name);
+          const platforms=s.platforms.filter(v=>v.idx===i),arrival=s.platforms[(sub.at(-1).leg+1)%s.platforms.length];
+          const e=link(from,to,line,metres,duration,()=>s.board(i,j),()=>sub.flatMap(r=>r.points.map(xy)),
+           {platforms,arrival,via:sub.length>1?s.stations[sub[0].to].name:''});
+          if(sub.length===1)traces.push(e)
+       }
+    }
+    shuttle(CoastRide10,'A3','海风号','#096588','coastRide10');
+    const river=partial9.riverRide;
+    if(river)shuttle(river,'T4','银帆观光线','#ae5129','riverRide10');
+    for(const l of Liner100.lines){
+       const line=service(l.code,'城际观光车','#37674c','townLiner');
+       for(const a of [l.a,l.b]){
+          const b=a.to,from=stop(a.q.id,a.q.name),to=stop(b.q.id,b.q.name);
+          const edge=link(from,to,line,a.length,a.time,()=>Liner100.board(a.index),()=>{
+             const pts=l.road.points.map(q=>[q[0],q[1]]);
+             return a===l.a?pts:pts.reverse()
+          },{town:a,arrival:b,via:a.dir+'口'});
+          if(a===l.a)traces.push(edge)
+       }
+    }
+    for(const [hub,ids] of [[0,Ferry10.north],[12,Ferry10.south]]){
+       const a=Ferry10.docks[hub],pier=stop(a.id,a.name,a.landing);
+       for(const n of ids){
+          const b=Ferry10.docks[n],islet=stop(b.id,b.name.split('·')[0].trim(),b.landing);
+          islet.islet=true;
+          const r=Ferry10.route(n);
+          for(const [f,t,u,v] of [[hub,n,pier,islet],[n,hub,islet,pier]]){
+             link(u,v,ferry,r.length,r.duration,()=>Ferry10.sail(f,t),()=>sample(r.length,d=>r.at(f===hub?d:r.length-d),14))
+          }
+       }
+    }
+    for(const r of Harbor9.routes){
+       for(const [i,j] of [[r.a,r.b],[r.b,r.a]]){
+          const a=stop(Harbor9.stationIds[i]),b=stop(Harbor9.stationIds[j]);
+          // Always use the normal ticket menu. No direct sail() or charge
+          // during planning, including for a shared voyage.
+          link(a,b,harbor,r.length,r.duration,()=>Harbor9.choose(i),
+           ()=>sample(r.length,d=>r.curve.getPointAt(i===r.a?d/r.length:1-d/r.length)))
+       }
+    }
+    const mountain=service('山轨','望海号','#955933','summitRail');
+    for(let k=0;k<2;k++){
+       const r=Massif.rails[k];
+       for(const [i,j] of [[k,k+1],[k+1,k]]){
+          const from=stop(Trails.stations[i]),to=stop(Trails.stations[j]);
+          const e=link(from,to,mountain,r.length,5+r.length/15.88,()=>Trails.rail(i,j),
+             ()=>sample(r.length,d=>r.at(i===k?d:r.length-d,0,0),6));
+          if(i===k)traces.push(e)
+       }
+    }
+    const canopy=service('穿林','穿林缆车','#854c58','cable'),ids=['cable','middle','high'];
+    for(let k=0;k<2;k++)for(const [i,j] of [[k,k+1],[k+1,k]]){
+       const a=stop(ids[i]),b=stop(ids[j]);
+       link(a,b,canopy,hypot(gap(a,b),a.y-b.y),k===0?17:14,()=>Tram.travel(i,j),()=>[xy(a),xy(b)])
+    }
+    const gondola=service('连山','云瀑连山索道','#7b5288','skyCable');
+    for(const i of [0,1]){
+       const a=stop(Cable10.stops[i].id),b=stop(Cable10.stops[1-i].id);
+       link(a,b,gondola,Cable10.length,Cable10.total,()=>Cable10.board(i),()=>[xy(a),xy(b)])
+    }
+    walk('buswest1','crestGate',[],'沿步道到岚谷山门',true,'去岚谷山门接驳站');
+    for(const [i,id] of ['high','crestTop'].entries()){
+       const points=Cable10.access[i].map(([x,y,z])=>({x,y,z}));
+       if(i)points.unshift({x:-672.734,y:540,z:-706.427});
+       else points.unshift({x:-144.595,y:78,z:-68.724},{x:-144.595,y:78,z:-71.784});
+       walk(id,Cable10.stops[i].id,points,'沿索道连廊换乘')
+    }
+    for(const id of ['airportHall','airportGate','azurePier','azureFlight','nightGate','canalJade'])stop(id);
+    // From the default beach, pass through the public atrium and take
+    // the curved timber footbridge rather than pointing across the inlet.
+    stop('start');
+    const entry=[[-1,-29,2],[-1,-36.4,2],[2,-38,2],[3,-42,2],[7,-45,2],
+       [7,-64,2],[11,-85,2],[11,-112,2],[11,-126.91,2],[29.179,-127,2],[29.52,-128.828,2]];
+    const board=Roads9.byId.board;
+    for(let d=board.length-4;d>0;d-=5)entry.push(board.at(d,0));
+    entry.push([0,-220,1.998],[-3.24,-226,1.971],[-6.677,-231,1.882]);
+    walk('start','bushub4',entry,'沿引桥到迎宾湾',true,'沿引桥到月牙湾');
+    walk('buseast4','busGreen0',[[491.11,-444]],'沿站外斑马线换乘');
+    walk('buseast4','busGreen11',[[479.85,-444]],'沿站前人行道换乘');
+    walk('busGreen0','busGreen11',[[491.11,-444],[479.85,-444]],'从斑马线到对面站台');
+    for(let k=1;k<=4;k++){
+       const a=stops.get('busGreen'+k),b=stops.get('busGreen'+(11-k));
+       walk(a.id,b.id,[[a.x+5.928,a.z],[b.x+5.928,b.z]],'沿斑马线过街')
+    }
+    for(const k of [5,6])walk('busGreen'+k,'nightGate',[[858.7,k===5?-494.44:-505.56],[858.7,-500]],'从西门进入市集',true,'沿西门走到站台');
+    if(river?.paths)for(const p of river.paths)walk(p.from,p.to,p.points,'沿银帆线步行换乘',false);
+    walk('coastAirport10','airportRailHall',[[2700,70.125,1.704],[2700,135.32,9.704]],'沿蓝色坡道换乘');
+    walk('coastAirport10','airportHall',[[2700,70.125,1.704]],'沿航站楼前斑马线');
+    walk('airportRailHall','airportHall',[[2700,135.32,9.704],[2700,75.3,1.704]],'经北侧坡道和站前广场');
+    walk('airportHall','airportGate',[],'沿航站楼中轴步行');
+    walk('coastCampus10','wardsouth',[[2446.39,746.1],[2446.39,734.911]],'到十字路口换乘',true,'向南到大学城站');
+    walk('coastReef10','azurePier',[[2448.984,1956.2]],'沿广场中央步道');
+    walk('azurePier','azureFlight',[[2440,1975.91]],'沿双帆广场步道');
+    // Both towers are open to visitors. Walk to the car on the correct
+    // floor, then use the real moving lift. A high-level route never uses
+    // the public transfer point in the street below it.
+    stop('azureBridge');
+    const lift=service('电梯','观景电梯','#735583','lift10');
+    for(const [id,b,name] of [['azureWest',Azure10.west,'西帆塔'],['azureEast',Azure10.east,'东帆塔']]){
+       const front=stop(id),wide=b===Azure10.west?2375.339:2504.661;
+       walk('azureFlight',id,[[2440,2011.87],[wide,2011.87],[wide,2054]],'沿港湾步道去'+name,true,'沿步道回双帆广场');
+       const bank=new Map();
+       const rooms=b===Azure10.west?Azure10.rooms:[];
+       for(const k of [0,b.bridgeLevel,...rooms.map(r=>r.floor)]){
+          const key=id+'-lift-'+k,y=b.level[k];
+          const room=rooms.find(q=>q.floor===k),lobby=b.at(5.3,-4.63,y);
+          const level={id:key,...lobby,edges:[],side:true,building:b,
+            name:name+' '+(k+1)+'F',floor:k};
+          stops.set(key,level);bank.set(k,level);
+          const turn=b.at(0,-4.63,y);
+          if(k===0)walk(id,key,[b.at(0,8.2,y),b.at(0,0,y),turn],'进门到后方候梯厅',true,'从大堂走到港湾');
+          else if(room){
+             stop(room.id,name+' · '+room.name);
+             walk(key,room.id,[turn,b.at(0,3.83,y)],'走进'+room.name,true,'到后方候梯厅')
+          }else walk(key,'azureBridge',[turn,b.at(0,0,y)],'沿空中连廊赏海')
+       }
+       for(const [i,a] of bank)for(const [j,z] of bank)if(i!==j){
+          const metres=abs(a.y-z.y);
+          link(a,z,lift,metres,8+metres/6.35,()=>Boroughs10.door(b,j),()=>[xy(a),xy(z)],{vertical:true})
+       }
+    }
+    walk('bushub1','harborHub',[[4.63,-522],[4.63,-540]],'沿客运港入口步行');
+    walk('busharbor1','harborEast',[[239,-747]],'沿港区步道换乘');
+    walk('bushub1','ferryNorth10',[[6.6,-534.08],[-42,-534.08]],'穿过北岸候船区');
+    const sandwalk=[[602,-163.4],[556,-164.8],[556,-120],[556,Beach9.shore(556)-49]];
+    for(let x=551;x>466;x-=12)sandwalk.push([x,Beach9.shore(x)-49]);
+    sandwalk.push([466,Beach9.shore(466)-49],[466,42]);
+    walk('buseast7','ferrySouth10',sandwalk,'沿榕荫海滨步道转椰林步道',true,'沿椰林步道转榕荫海滨步道');
+    for(const site of LakeWalk100.sites){
+       const line=LakeLinks100.links.find(a=>a.entry===site.start);
+       if(!line)continue;
+       const start=stop(site.start),end=stop(site.end);
+       const simplify=(raw,d)=>raw.filter((p,i)=>i===raw.length-1||i%d===0);
+       walk(start.id,end.id,simplify(site.track,6),'沿湖岸木栈道');
+       const reach=site.start==='starTrail100'?'wardlake':'wardhearth';
+       const path=simplify(line.points,8);
+       const hinge=path[0],key='trail-'+site.start;
+       const point={id:key,x:hinge.x,y:hinge.y,z:hinge.z,name:line.id,edges:[],side:true};
+       stops.set(key,point);
+       walk(key,start.id,path,'沿林间接驳步道');
+       // Complete the way from town on the paved street or the genuine
+       // sidewalk of the mountain viaduct. Keep the coach lanes free.
+       if(reach==='wardhearth'){
+          const road=Arteries10.routes.find(r=>r.a==='hearth'&&r.b==='quiet');
+          if(road){
+             const d=(road.row[150].d+road.row[151].d)*.5;
+             const edge=road.at(d,-9.869);
+             const run=[[stops.get(reach).x,road.at(0,-7.03).z]];
+             for(let i=0;i<d;i+=9)run.push(road.at(i,i<14?-7.03:-8.15));
+             run.push(road.at(d,-8.15),edge);
+             walk(reach,key,run,'沿镜湖公路人行道')
+          }
+       }else walk(reach,key,[[hinge.x,stops.get(reach).z]],'沿星环湖畔北街')
+    }
+    // A trip can start and end at any visitor destination, even when the
+    // final leg lies beyond the signed network.
+    graph={stops,lines,traces,walks};
+    return graph
+ }
+
+
+ // Pick the closest *reachable side* of a platform, including a small
+ // landing on an islet. A dock's map attraction can be inland of its berth.
+ function approach(q){
+    const all=survey().stops;
+    if(q.id&&all.has(q.id))return [all.get(q.id)];
+    if(q.id?.startsWith('azure'))return [all.get('azurePier')];
+    if(q.id?.startsWith('airport'))return [all.get('airportHall')];
+    const a=[];
+    let nearest=Infinity;
+    for(const p of all.values()){
+       const d=gap(p,q),v=abs(p.y-q.y);
+       if(p.islet){
+          const island=station(p.id);
+          if((d<48||gap(island,q)<93)&&v<38)return [p];
+          continue
+       }
+       if(p.id==='harborCay'&&d<268&&q.x<99&&q.x> -145&&q.z< -680)return [p];
+       if(d<3.54&&v<1.06)return [p];
+       if(p.building&&(v>1.22||d>14.72))continue;
+       if(!p.building&&p.side&&d>74||v>18&&v>max(14,d*.387))continue;
+       const range=d+3.4*v;
+       a.push([range,p]);nearest=min(nearest,range)
+    }
+    a.sort((a,b)=>a[0]-b[0]);
+    return a.filter(([r])=>r<=nearest+min(178,4+nearest*.617)).slice(0,5).map(a=>a[1])
+ }
+ function foot(a,b){
+    const d=gap(a,b),len=hypot(d,abs((a.y||0)-(b.y||0)));
+    return {from:a,to:b,metres:len,seconds:len/3.84,points:[a,b],heading:true,label:'方位指引',curve:()=>[xy(a),xy(b)]}
+ }
+ function objective(id){
+    if(id==='pin'&&customSpot)return {...customSpot,y:customSpot.level};
+    return station(id)
+ }
+ function find(id,origin=P){
+    const dest=objective(id);
+    if(!dest)return null;
+    const start={name:'当前位置',x:origin.x,y:origin.y,z:origin.z,id:origin.id},travel=foot(start,dest);
+    const {stops}=survey(),open=new Set(stops.values()),prior=new Map(),score=new Map();
+    const first=approach(start),last=approach(dest);
+    const walkWeight=e=>e.seconds*1.47+max(0,e.metres-156)*.245+abs(e.from.y-e.to.y)*1.6;
+    for(const a of first){
+       const e=foot(start,a);
+       score.set(a,walkWeight(e));prior.set(a,e)
+    }
+    let best=Infinity,finalEdge;
+    while(open.size){
+       let a=null,n=Infinity;
+       for(const b of open){
+          const c=score.get(b);
+          if(c<n){a=b;n=c}
+       }
+       if(!a||n>=best)break;
+       open.delete(a);
+       if(last.includes(a)){
+          const end=foot(a,dest),v=n+walkWeight(end);
+          if(v<best){best=v;finalEdge=end}
+       }
+       for(const e of a.edges){
+          if(!open.has(e.to))continue;
+          const v=n+(e.line?e.seconds+12+e.line.fare*.57:e.seconds*1.22);
+          if(v<(score.get(e.to)??Infinity)){prior.set(e.to,e);score.set(e.to,v)}
+       }
+    }
+    let legs=[];
+    if(finalEdge){
+       let u=finalEdge.from;legs.push(finalEdge);
+       while(u!==start){
+          const step=prior.get(u);if(!step)break;
+          legs.unshift(step);u=step.from
+       }
+    }
+    const direct=travel.metres<6||!legs.length||legs.length===2&&legs.every(a=>a.heading)||
+       (!origin.id&&!stops.has(id)&&travel.metres<165&&abs(dest.y-start.y)<9&&!first[0]?.islet);
+    if(direct)legs=[travel];
+    else legs=legs.filter(e=>!e.heading||e.metres>2.49);
+    if(!legs.length)legs=[travel];
+    const lastLeg=legs.at(-1);
+    if(lastLeg.line&&lastLeg.arrival&&gap(lastLeg.arrival,dest)>3.12){
+       // The physical alighting kerb can face away from the guide post.
+       // Keep the final crosswalk visible after leaving the bus.
+       const a=lastLeg.to,len=gap(lastLeg.arrival,dest);
+       legs.push({from:a,to:dest,metres:len,seconds:len/3.84,points:[a],
+          label:lastLeg.town?'沿人行道到街区导览':'沿斑马线到目的站台',
+          curve:()=>[xy(lastLeg.arrival),xy(dest)]})
+    }
+    let fare=0,metres=0,seconds=0,walk=0;
+    for(const e of legs){
+       metres+=e.metres;seconds+=e.seconds;
+       if(e.line)fare+=e.line.fare;
+       else walk+=e.metres
+    }
+    return {start,dest,legs,metres,walk,seconds,fare,direct,services:legs.filter(e=>e.line)}
+ }
+ function points(e){
+    return e.rendered||(e.rendered=e.curve())
+ }
+ return {survey,find,meters,points,station,objective,short,gap}
+})();

@@ -8,6 +8,18 @@
  const priorSeat=state.seat;
  try{
    state.seat=0;state.peer=null;
+   const all=new Set(atlasOrder);
+   check(all.size===atlasOrder.length,'duplicate destinations');
+   for(const id of ['coastAirport10','coastCampus10','coastReef10','riverMarket10','riverJade10','riverRail10','airportGate','airportRailCity','airportRailHall','starLens100','skipStone100'])
+      check(all.has(id),'required place',id);
+   for(const room of Azure10.rooms){
+      check(all.has(room.id)&&bySpot(room.id)?.name.includes((room.floor+1)+'F'),'楼层入口',room.id);
+      const [x,z,y]=entries[room.id];
+      check(abs(Azure10.west.level[room.floor]-y)<.005&&location10(x,y,z).includes(room.name),'楼层',room.id)
+   }
+   for(const stop of [...RiverRide10.stations,...CoastRide10.stations]){
+      check(location10(stop.x,stop.y,stop.z).includes(stop.name),'车站',stop.id)
+   }
    for(let k of atlasOrder){
       const landing=warpSite(k);check(!!landing,'missing',k);
       if(!landing)continue;
@@ -38,5 +50,5 @@
    if(Trips.active)Trips.leave(true);if(state.modal)closeSheet();
    hash(original||'#');place(home.x,home.z,home.yaw,home.pitch,home.y);state.seat=priorSeat
  }
- return {stops,views,failed}
+ return {stops,expected:atlasOrder.length,views,failed}
 })()

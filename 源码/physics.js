@@ -78,7 +78,11 @@ function traverseGround(x,z,startFoot=P.y){
  if(state.travel==='scooter'){
   for(let i of [-.38,.515]){
    const u=x+i*sin(P.yaw),v=z-i*cos(P.yaw);
-   if(solidAtFoot(u,v,y,.166,1.22))return false
+   const wheel=solidAtFoot(u,v,y,.166,1.22);
+   // One wheel meets a low kerb before the deck does. Raise only that
+   // probe and recheck the tyre and fork, leaving the rider at deck level.
+   if(wheel&&!(wheel.kind==='slab'&&wheel.top<=y+.104&&
+       wheel.bottom<y+.012&&!solidAtFoot(u,v,wheel.top,.166,1.22)))return false
   }
  }
  accumulatedRise=climbStep;P.x=x;P.z=z;P.y=y;

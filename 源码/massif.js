@@ -1696,7 +1696,7 @@ const Massif=(()=>{
       const o=new T.InstancedMesh(g,m,entries.length);
       o.name='望海峰 · '+m.name;o.receiveShadow=true;o.castShadow=cast;
       o.setColorAt(0,hue);o.instanceColor.setUsage(T.DynamicDrawUsage);o.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      o.count=0;o.visible=false;grove.add(o);patches.push({o,entries})
+      o.count=0;o.visible=false;grove.add(o);patches.push({o,entries,visible:packScene9.selected(o)})
    }
    let previous=new V(1e6,1e6,0),prevQ=-1;const sight=packScene9.horizon();
    detailCallbacks.push((camera,q,always)=>{
@@ -1704,20 +1704,17 @@ const Massif=(()=>{
      if(!sight.moved(camera,always)&&prevQ===q&&previous.distanceToSquared(eye)<11.93)return;
      previous.copy(eye);prevQ=q;
      let f=q===2?1:q===1?.837:.643,scale=1/(f*f);
-     for(let {o,entries} of patches){
+     for(let {o,entries,visible} of patches){
        let n=0;const overhead=o.geometry===Canopy10.proxy&&eye.y>693&&eye.y<1900;
        for(let i=0;i<entries.length;i++){
          const e=entries[i];
          let dd=((eye.x-e.x)**2+(eye.y-e.y)**2+(eye.z-e.z)**2)*scale;
          if(!overhead&&(dd<e.a||dd>=e.b))continue;
          if(sight.outside(e.x-eye.x,e.z-eye.z,18.2,o.castShadow))continue;
-         o.setMatrixAt(n,e.tr);o.setColorAt(n++,e.tint)
+         if(visible.set(n,i)){o.setMatrixAt(n,e.tr);o.setColorAt(n,e.tint)}
+         n++
        }
-       o.count=n;o.visible=n>0;
-       if(n){
-         o.instanceColor.needsUpdate=o.instanceMatrix.needsUpdate=true;
-         o.computeBoundingSphere()
-       }
+       visible.flush(n)
      }
    });
    return {planted,blocks,grove}

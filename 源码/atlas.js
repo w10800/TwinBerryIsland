@@ -1,5 +1,6 @@
 let miniTime=-1,selID='suite';
 function navTarget(){
+ if(state.nav==='@line10')return Connections10.target();
  let dest=state.nav==='peer'&&state.peer?{...state.peer,id:'peer',name:peerNow()}:bySpot(state.nav);
  if(state.nav==='pin')return customSpot;
  if(state.travel==='wing')return dest;
@@ -20,7 +21,7 @@ function navTarget(){
  if(dest?.id==='coral'&&P.x>35&&P.z<26)return {...dest,x:33,z:31,name:'从船屋沿折桥向南'};
  return dest
 }
-function navigateTo(id){state.nav=id;closeSheet();let target=navTarget();if(target)toast('跟随金色指引　·　'+target.name,2.3)}
+function navigateTo(id){Connections10.cancel();state.nav=id;closeSheet();let target=navTarget();if(target)toast('跟随金色指引　·　'+target.name,2.3)}
 function renderStamps(){
  const count=village.filter(k=>state.seen.has(k)).length;
  $('progress').textContent=count+' / '+village.length;
@@ -35,7 +36,9 @@ function closeSheet(){if(state.modal==='preview')Land9.endPreview();state.modal=
 function showMap(given){
  if(state.modal==='map'){closeSheet();return}
  if(state.modal==='build9'||state.full)return;
- if(typeof given==='string'&&bySpot(given))selID=given;
+ Connections10.resetPreview();
+ if(typeof given==='string'&&(bySpot(given)||given==='pin'&&customSpot))selID=given;
+ else if(Connections10.active)selID=Connections10.active.plan.dest.id;
  else if(bySpot(state.nav)||state.nav==='pin'&&customSpot)selID=state.nav;
  else selID=state.travel==='wing'?'crestTop':state.midnight>.5?'peak':'mistLake';
  const {view,draw,fit,focus,viewOf,listed,category,departments}=Chart9;
@@ -45,7 +48,8 @@ function showMap(given){
    <div id="chartFrame"><canvas id="atlas" width="1440" height="960" aria-label="全岛地图，点选地标，拖动平移，空白处选落点"></canvas>
     <button id="overfly10" title="在空中查看两座岛"><svg class="ico" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4-8 4-8-4Zm0 4 8 4 8-4M4 16l8 4 8-4"/></svg>航拍</button>
     <div id="chartButtons"><button id="closer" aria-label="放大地图">＋</button><button id="wider" aria-label="缩小地图">−</button>
-    <button id="here9" aria-label="定位自己"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M1 12h4m14 0h4M12 1v4m0 14v4"/></svg></button></div></div>
+    <button id="here9" aria-label="定位自己"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M1 12h4m14 0h4M12 1v4m0 14v4"/></svg></button>
+    <button id="routeButton10" title="前往所选地点的公交与换乘路线"><svg class="ico" viewBox="0 0 24 24"><circle cx="5" cy="19" r="2.3"/><circle cx="19" cy="5" r="2.3"/><path d="M7.3 19H16a3.5 3.5 0 1 0 0-7H8a3.5 3.5 0 1 1 0-7h8.7"/></svg>路线</button></div></div>
    <div id="goal" aria-live="polite"></div><p id="moveError" hidden></p>
    <div id="goto" class="row"><button class="principal" id="warp"><svg class="ico"><use href="#flash"/></svg>立即传送</button><button id="targetGo">开始指引</button><button id="removePin">取消指引</button><button id="tryHere">体验</button></div>
    <div class="row" id="friends"><button id="joinPeer">传到同伴身边</button><button id="follow">跟随同伴</button></div>
@@ -64,6 +68,9 @@ function showMap(given){
   const b=document.createElement('b'),span=document.createElement('span'),desc=document.createElement('div');
   b.textContent=p.name;span.textContent=Math.round(rangeOf(p))+' m'+(p.level>=4?'　↑ '+Math.round(p.level)+' m':'');desc.textContent=p.desc;
   $('goal').replaceChildren(b,span,desc);
+  const go=$('targetGo');
+  go.classList.remove('lineReady10');go.textContent='开始指引';
+  go.onclick=()=>navigateTo(selID);
   const quick=$('tryHere'),lot=selID.startsWith('lot');
   quick.hidden=!lot&&!Trips.shortcuts[selID];quick.textContent=lot?'地块':'体验';
   quick.onclick=()=>lot?Life9.parcel(selID.slice(3)):Trips.play(selID);
@@ -74,7 +81,8 @@ function showMap(given){
   $('moveError').hidden=true;draw(atlas,true)
  }
  function choose(k,move=true){
-   selID=k;if(move)viewOf(k);
+   Connections10.resetPreview();
+   selID=k;if(move)viewOf(k);Stage10.focus(k);
    updateGoal()
  }
  function directory(){
@@ -97,6 +105,7 @@ function showMap(given){
    updateGoal()
  }
  function zone(k,setFirst=true){
+  Connections10.resetPreview();
   fit(k);search.value='';
   if(setFirst&&k!=='whole')selID=listed()[0]||selID;
   directory()
@@ -104,6 +113,7 @@ function showMap(given){
  for(let b of document.querySelectorAll('[data-zone]'))b.onclick=()=>zone(b.dataset.zone);
  $('all9').onclick=()=>zone('whole',false);
  search.oninput=()=>{
+   Connections10.resetPreview();
    view.search=search.value.trim().toLowerCase();
    if(!view.search)fit(view.zone);
    else{const first=listed()[0];if(first){selID=first;viewOf(first)}}
@@ -149,6 +159,8 @@ function showMap(given){
  $('closer').onclick=()=>zoom(.625);$('wider').onclick=()=>zoom(1.6);
  $('overfly10').hidden=!!(Trips.active||state.ride||state.boat||state.airborne||game.inside()||state.travel);
  $('overfly10').onclick=()=>Lookout.survey();
+ $('routeButton10').hidden=!!(Trips.active||state.ride||state.full);
+ $('routeButton10').onclick=()=>Connections10.open(selID);
  $('here9').onclick=()=>{focus(P.x,P.z,352);draw(atlas,true)};
  $('targetGo').onclick=()=>navigateTo(selID);$('removePin').onclick=()=>navigateTo('');
  $('removePin').hidden=!state.nav;$('warp').onclick=()=>warpTo(selID);
@@ -163,7 +175,7 @@ function showPass(){
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.go));$('seeMap').onclick=showMap;$('friend').onclick=showRoom
 }
 function help(){
- sheet('help','一起度假','<p><b>第十版 · 山海双城</b>　按 <kbd>L</kbd> 打开岛上生活，选择账号、背包、钱包、建造或度假指南。按 <kbd>K</kbd> 调整时间。每 24 分钟为一个岛上日，入住、生产和商店结账按现实时间推进。</p><p><b>探索与建造</b>　在地图搜岚湾里、潮汐商场、林荫书房、星湾湖或云瀑主峰。按 <kbd>B</kbd> 查看背包。到地块前按 E，选择一键建造、按房间组装或自由绘制。登录后可将地块授权给另一位岛民。按 <kbd>Y</kbd> 查看云瀑山的八处体验。点「前往」后靠近设施按 E，也可以直接点「开始玩」。活动中可用 Esc 退出。选择「实机取景」可以换机位看山海，「纪念册」里能找到星图和鱼类图鉴。</p><p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 启动喷射背包，可在室内起飞，遇到楼板、实墙、玻璃时会停住。空格上升，<kbd>Q</kbd> 下降，松开方向悬停。按 <kbd>＋</kbd> / <kbd>−</kbd>、滚轮或屏幕按钮调速（3 至 140 米/秒）。按住 Shift 极速飞行，<kbd>X</kbd> 刹车。低速过门洞更方便。再按 F 原地降落。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。冲浪同样能用加减键、滚轮或按钮调速（3 至 44 米/秒），Shift 提速，X 刹车。再按 R 收起。皮艇在湾口低平台。<br>想试试穿环飞行，在地图搜「潮风航线」。也能从晴川东街搭快线到机场，在航站楼一号门乘观光航班。各镇路口有城际接驳，码头有跨岛快艇。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>Shift + B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>/</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。对方开始山间体验后，按 Y 加入。住进山居后，按 E 打开邀请。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
+ sheet('help','一起度假','<p><b>10.1 · 海风与湖岸</b>　按 <kbd>L</kbd> 打开岛上生活，选择账号、背包、钱包、建造或度假指南。按 <kbd>K</kbd> 调整时间。每 24 分钟为一个岛上日，入住、生产和商店结账按现实时间推进。</p><p><b>公交与换乘</b>　用 <kbd>M</kbd> 选目的地，点「路线」查步行与乘车顺序。到站按 <kbd>E</kbd>，下车后继续跟随指引。T4 从汐光集过银帆大桥，换快线到机场，再坐 A3 去蓝礁湾。想看展览，可以直接搜「西帆塔」。</p><p><b>探索与建造</b>　在地图搜岚湾里、潮汐商场、林荫书房、星湾湖或云瀑主峰。按 <kbd>B</kbd> 查看背包。到地块前按 E，选择一键建造、按房间组装或自由绘制。登录后可将地块授权给另一位岛民。按 <kbd>Y</kbd> 查看云瀑山的八处体验。点「前往」后靠近设施按 E，也可以直接点「开始玩」。活动中可用 Esc 退出。选择「实机取景」可以换机位看山海，「纪念册」里能找到星图和鱼类图鉴。</p><p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 启动喷射背包，可在室内起飞，遇到楼板、实墙、玻璃时会停住。空格上升，<kbd>Q</kbd> 下降，松开方向悬停。按 <kbd>＋</kbd> / <kbd>−</kbd>、滚轮或屏幕按钮调速（3 至 140 米/秒）。按住 Shift 极速飞行，<kbd>X</kbd> 刹车。低速过门洞更方便。再按 F 原地降落。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。冲浪同样能用加减键、滚轮或按钮调速（3 至 44 米/秒），Shift 提速，X 刹车。再按 R 收起。皮艇在湾口低平台。<br>想试试穿环飞行，在地图搜「潮风航线」。也能从晴川东街搭快线到机场，在航站楼一号门乘观光航班。各镇路口有城际接驳，码头有跨岛快艇。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>Shift + B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>/</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。对方开始山间体验后，按 Y 加入。住进山居后，按 E 打开邀请。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
  $('rescue').onclick=()=>warpTo('start');$('continue').onclick=closeSheet
 }
 $('close').onclick=closeSheet;$('shade').onclick=e=>{if(e.target===$('shade'))closeSheet()};

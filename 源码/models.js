@@ -64,7 +64,7 @@ function landscapeGroup(label){
    o.castShadow=casts;o.receiveShadow=true;o.frustumCulled=true;
    o.instanceMatrix.setUsage(T.DynamicDrawUsage);
    o.setColorAt(0,entries[0].tint);o.instanceColor.setUsage(T.DynamicDrawUsage);
-   o.count=0;o.visible=false;scene.add(o);patches.push([o,entries]);
+   o.count=0;o.visible=false;scene.add(o);patches.push([o,entries,packScene9.selected(o)]);
   }
   let prev=new V(1e6,1e6,0),prevQ=-1;const sight=packScene9.horizon();
   detailCallbacks.push((camera,q,always)=>{
@@ -73,16 +73,17 @@ function landscapeGroup(label){
    prev.copy(eye);prevQ=q;
 
    let f=q===2?1:q===1?.78:.53;
-   for(let [o,list] of patches){
+   for(let [o,list,visible] of patches){
     let n=0;
-    for(let entry of list){
+    for(let i=0;i<list.length;i++){
+     const entry=list[i];
      let d2=((eye.x-entry.x)**2+(eye.z-entry.z)**2+(eye.y-entry.y)**2)/(f*f);
      if(d2<entry.start*entry.start||d2>825*825||d2>=entry.end*entry.end)continue;
      if(sight.outside(entry.x-eye.x,entry.z-eye.z,entry.radius,o.castShadow))continue;
-     o.setMatrixAt(n,entry.worldMatrix);o.setColorAt(n++,entry.tint);
+     if(visible.set(n,i)){o.setMatrixAt(n,entry.worldMatrix);o.setColorAt(n,entry.tint)}
+     n++
     }
-    o.count=n;o.visible=n>0;
-    if(n){o.instanceColor.needsUpdate=o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere()}
+    visible.flush(n)
    }
   });
   batches.clear()

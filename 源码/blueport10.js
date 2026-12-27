@@ -535,8 +535,10 @@ const Azure10=(()=>{
     }
     for(let k=0;k<2;k++)bedPlanter(tx(109.926+k*34),2096.438,2.07,11.043,k,true);
     for(let j=0;j<10;j++){
-       const z=1936.827+j*8.18;
-       if(abs(z-1968)>5.916)chandelier(tx(5.14),z,5.36)
+       // The avenue opens into the A3 turning bay. Each luminaire,
+       // post and collision footprint moves together with the kerb.
+       const z=j===0?1938.05:1936.827+j*8.18;
+       if(abs(z-1968)>5.916)chandelier(tx(j===0?11.46:j===1?10.07:5.14),z,5.36)
     }
     for(let j=0;j<7;j++)chandelier(tx(62.332+j*20.391),2015.767,4.24)
  }
@@ -842,6 +844,24 @@ const Azure10=(()=>{
  Trips.shortcuts.azureBridge=deckPhoto;
  Trips.point('azureWest','西帆塔 · 海洋影像实验室',west.x+13.11,west.F-.082,west.z,-PI*.5,.153,'进门后向右后方走，乘电梯到 25 楼高廊，或上屋顶花园。',3.7);
  Trips.point('azureEast','东帆塔 · 晴浪户外装备',east.x-13.11,east.F-.082,east.z,PI*.5,.14,'朝向港湾的运动装备店。可步行到西帆塔。',3.7);
+ // A week of different rooms along the west tower's guest lift. The
+ // live floor labels, visit links and wayfinding all use the same layout.
+ const rooms=[
+    ['azureSalon10','窗边可双人落座，茶几上有花茶与点心。'],
+    ['azureLibrary10','翻开旅人画册，去印品柜台给同伴寄一张明信片。'],
+    ['azureCeramics10','沿展柜看陶器，左侧柜台可选购手作材料。'],
+    ['azurePhoto10','绕过柔光箱，按 E 用相机拍摄港湾天际线。'],
+    ['azureWork10','从办公桌边挑选镜头和设备，或在窗边休息。'],
+    ['azureTea10','尝一份海岛茶点，坐在靠窗双人席看夕阳。'],
+    ['azureGarden10','沿花架欣赏山姜、蕨叶和盆栽，选购鲜花。']
+ ].map(([id,note],i)=>{
+    const floor=west.level.findIndex((_,j)=>j>=11&&j<west.bridgeLevel&&(west.variant+j-1)%7===i);
+    const name=Boroughs10.label(west,floor);
+    const p=west.at(-1.5,3.968,west.level[floor]),q=west.at(-4.631,1.108);
+    Trips.point(id,'西帆塔 · '+(floor+1)+'F '+name,p.x,p.y,p.z,Math.atan2(q.x-p.x,p.z-q.z),-.105,note,1.893);
+    const spot=bySpot(id);spot.indoor10=true;
+    return {id,name,floor,p}
+ });
  Trips.point('azureBasin','蓝礁湾 · 下水平台',2407,.621,2032.97,PI,-.128,'沿阶梯回到岸上。下水后按 R 试试冲浪板。',3.69);
  detailCallbacks.push(camera=>{
     const e=camera.position;const d=(e.x-CX)**2+(e.z-CZ)**2;
@@ -963,5 +983,5 @@ const Azure10=(()=>{
  Trips.shortcuts.azureFlight=chooseLap;
  touch(...start,3.671,'潮风航线 · 喷射背包',chooseLap);
  frame.copy(state0);
- return {root:base,points,district,polygons,moorings,quays,decks,dining,west,east,SH,H,course,rings,checkRing,startLap,leave,advance,get active(){return lap}}
+ return {root:base,points,district,polygons,moorings,quays,decks,dining,rooms,west,east,SH,H,course,rings,checkRing,startLap,leave,advance,get active(){return lap}}
 })();

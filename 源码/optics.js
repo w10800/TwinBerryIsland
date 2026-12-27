@@ -278,28 +278,65 @@ const optics=(()=>{
    uniforms.aoStep.value.set(1/softContact.rt.width,1/softContact.rt.height);
    ren.render(postScene,postCam)
  }
- // A location may first become visible in the middle of a turn. Link
- // one material per shader variant while the scene assets are decoding.
- // No second world, extra frame or texture upload is required. On drivers
- // without parallel compilation the ordinary first-draw path remains.
+ // The first coastal view needs six large cliff maps. Decode and upload
+ // them one at a time during the existing load, before the player moves.
+ function primeRock(){
+   if(!ren.initTexture)return;
+   const maps=['wall','bank','wallN','bankN','wallA','bankA'].map(k=>boulders.paint[k]);
+   const loaded=Promise.all(mapLoad);
+   mapLoad.push(loaded.then(async()=>{
+      for(const t of maps){
+        if(!t?.image||ren.getContext().isContextLost())continue;
+        try{
+           if(t.image.decode)await t.image.decode();
+           ren.initTexture(t)
+        }catch(err){/* A normal first draw can retry a deferred image. */}
+      }
+   }))
+ }
+ // Link each shader variant once. In particular the two sides of
+ // laminated glass and the water and foam groups share a mesh.
  function prime(){
-   if(!web2||liteDevice||!ren.extensions.has('KHR_parallel_shader_compile'))return;
+   if(!web2||liteDevice)return;
+   primeRock();
+   if(!ren.extensions.has('KHR_parallel_shader_compile'))return;
    const last=ren.getRenderTarget(),variants=new Set(),used=new WeakMap();
-   const representatives=[];
-   scene.traverse(o=>{
-     const g=o.geometry,m=o.material;
-     if(!g||!m||Array.isArray(m)||o.isSkinnedMesh||(!o.isMesh&&!o.isPoints&&!o.isLine))return;
-     const batch=o.isInstancedMesh?(o.instanceColor?3:2):1;
-     const flags=batch+(g.attributes.color?.itemSize===4?4:0)+(g.attributes.tangent?8:0);
+   const representatives=[],shadowVariants=new Set();
+   function newVariant(m,flags){
      const mask=1<<flags,known=used.get(m)||0;
-     if(known&mask)return;
+     if(!m||known&mask)return false;
      used.set(m,known|mask);
      const shader=m.isShaderMaterial?m.id:m.customProgramCacheKey();
-     const id=[m.type,flags,m.side,+m.transparent,+m.vertexColors,+m.flatShading,
-               +!!m.map,+!!m.normalMap,+!!m.alphaMap,+!!m.alphaTest,+!!m.emissiveMap,shader].join('/');
-     if(variants.has(id))return;
-     variants.add(id);representatives.push(o)
-   });
+     const id=[m.type,flags,m.side,+m.transparent,+m.vertexColors,+m.flatShading,+!!m.forceSinglePass,
+               +!!m.map,+!!m.normalMap,+!!m.alphaMap,+!!m.alphaTest,+!!m.emissiveMap,
+               +!!m.fog,+!!m.envMap,+!!m.premultipliedAlpha,+!!m.alphaToCoverage,shader].join('/');
+     if(variants.has(id))return false;
+     variants.add(id);return true
+   }
+   function inspect(o){
+     const g=o.geometry,m=o.material;
+     if(!g||!m||(!o.isMesh&&!o.isPoints&&!o.isLine))return;
+     const batch=o.isInstancedMesh?(o.instanceColor?3:2):1;
+     const flags=batch+(g.attributes.color?.itemSize===4?4:0)+(g.attributes.tangent?8:0)+(o.isSkinnedMesh?16:0);
+     if(Array.isArray(m)){
+       let fresh=false;
+       for(const part of m)if(newVariant(part,flags))fresh=true;
+       if(fresh)representatives.push(o)
+     }else if(newVariant(m,flags))representatives.push(o);
+     // A shadow pass can first meet an alpha-cut leaf or a posed player
+     // during flight. These permutations are absent from a colour compile.
+     if(!o.castShadow||!o.isMesh||Array.isArray(m)||o.customDepthMaterial)return;
+     const side=m.shadowSide??(m.side===T.DoubleSide?T.DoubleSide:m.side===T.FrontSide?T.BackSide:T.FrontSide);
+     const id=[batch,side,+!!m.map,+!!m.alphaMap,+!!m.alphaTest,+!!o.isSkinnedMesh].join('/');
+     if(shadowVariants.has(id))return;
+     shadowVariants.add(id);
+     const depth=new T.MeshDepthMaterial({side,depthPacking:T.RGBADepthPacking,map:m.map||null,
+        alphaTest:m.alphaTest||0,alphaMap:m.alphaMap||null});
+     // A representative borrows geometry, rig and instance layout only.
+     representatives.push(Object.assign(Object.create(o),{material:depth}))
+   }
+   scene.traverse(inspect);
+   partial9.boroughs?.prepareRooms?.(inspect);
    // Iterate only the representatives, leaving their real parents and
    // visibility unchanged. Three obtains the light list from the scene.
    const set=new T.Group();

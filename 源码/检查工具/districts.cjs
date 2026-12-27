@@ -9,6 +9,7 @@ const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
  atlas:['landmarks10'],
+ connections:['itineraries10','network10'],
  cove:['arcade10','jetflight10','bay10','tide10','water10','palms10','lugeClearance10','diorama10','skyline10'],
  villas:['villa-walk10','villa-links10','villa-close10','villa-pair10'],
  hotel:['bay-routes','bay-hotel','bay-suiteAct','bay-heads','bay-cordial','court10','bay-shoreMenu'],
@@ -16,10 +17,10 @@ const groups={
  studios:['mall-stories'],
  port:['port-paths','port-regress','port-crowd','port-journey'],
  lake:['lake10'],
- shore:['lakeside10'],
- links:['coastlink100','checkFerry10','grotto10','express10'],
+ shore:['lakeside10','shoreLifeCheck','scarpCheck'],
+ links:['coastRideCheck','riverRideCheck','coastlink100','checkFerry10','grotto10','express10'],
  south:['blueport10','walking100','walkingLinks100'],
- region:['arteries10','boroughs10','coastlink100'],
+ region:['arteries10','boroughs10','coastlink100','roomsCheck'],
  archipelago:['checkFerry10','express10','grotto10','checkIslets10','rivercity10'],
  delta:['foil10','checkSteps10','checkNight10','altitude10','silverCreek','forestwalk10','shuttleCheck10'],
  lifts:['lift10','arcade10','villa-walk10','lake10','court10','mall-walktest','port-journey'],
@@ -57,9 +58,15 @@ function verify(key,out){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
-  if(key==='landmarks10')assert(out.stops===327&&out.views===34);
+  if(key==='network10')assert(out.stations>=123&&out.walks>=94&&out.landmarks>=340&&out.steps>70000&&out.paid===15);
+  if(key==='itineraries10')assert(out.journeys.length>=26&&out.steps>35000&&out.boardings>=38);
+  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops>=340&&out.views===34);
   if(key==='walkingLinks100')assert(out.samples>25000&&out.count>900&&out.links.length===2);
+  if(key==='coastRideCheck'||key==='riverRideCheck')assert(out.rides.length>=8&&out.checks.clearance>90000&&out.walks.length>=10);
+  if(key==='scarpCheck')assert(out.engine&&out.rocks>=40&&out.count>9000&&out.minRoad>5.5&&out.support>100);
+  if(key==='shoreLifeCheck')assert(out.bedrock>=100&&out.animals>0&&out.trees>0);
   if(key==='walking100')assert(out.checks>11000&&out.walked>=400&&out.reports.length===2);
+  if(key==='roomsCheck')assert(out.rooms===7&&out.pages===7&&out.seats===14&&out.portals===2&&out.steps>5000);
   if(key==='blueport10')assert(out.pass===16&&out.steps>11000&&out.doors===20&&out.lifts===4);
   if(key==='bay-routes')assert.deepEqual(out.anchors,[]);
   if(key==='court10')assert.equal(out.anchors.length,26);

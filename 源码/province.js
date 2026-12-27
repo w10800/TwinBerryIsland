@@ -321,7 +321,33 @@ function ring(coordinates,idx){
     const micro=noise(x*.022-151,z*.021+65);
     const across=max(0,33*(drift-.114)+22*(grain-.446)+13*(seam-.32)+7*(micro-.5));
     const texture=.798+.286*drift+.126*(grain-.47)-.166*ravine**4+.037*(micro-.5);
-    let full=civicPad(x,z,(rise*texture+across)*outside,drift,grain)*smooth(12,82,c);
+    // The two inland lakes cut through ridges of very different heights.
+    // Run the foot of each hill out into a fan. A smooth minimum lets
+    // natural valleys survive, and the street terraces retain their datum.
+    let land=(rise*texture+across)*outside;
+    const basin=x<0?max(abs(x+4833)-589,abs(z+3284)-608):max(abs(x-4121)-1238,abs(z+3390)-1322);
+    if(c<853&&basin<425){
+       const wet=smooth(0,425,425-basin)*smooth(0,288,853-c);
+       const shelf=(c-12)*(.278+.249*drift+.173*seam+.076*(grain-.5));
+       const cap=shelf*(.52+.48*smooth(8,105,c))+.83;
+       const ratio=land/cap;
+       const shaped=land/sqrt(sqrt(1+ratio*ratio*ratio*ratio));
+       land+=(shaped-land)*wet
+    }
+    const hill=civicPad(x,z,land,drift,grain);
+    let apron=smooth(12,82,c);
+    if(basin<400&&c<82){
+       // Moraine spurs and gullies break the edge of a high civic terrace.
+       // Retain the exact surveyed beach toe and the buildable plateau.
+       const t=apron*(1-apron)*4;
+       const ledge=noise(x*.0162+grain*1.87,z*.0179+drift*2.61)-.5;
+       const cleft=noise(x*.049+seam,z*.036-2*grain)-.5;
+       const disturbed=smooth(12,82,c+(53*ledge+16*cleft+4.7*sin(.156*c+3.8*grain))*t);
+       const natural=smooth(8,68,c);
+       const bluffs=smooth(24,87,hill);
+       apron+=smooth(0,334,400-basin)*(natural-apron+(disturbed-natural)*bluffs)
+    }
+    let full=hill*apron;
     if(x>1530&&z>-592&&z< -170)full*=smooth(0,129,max(z+281,-z-476));
     // The northern pasture rests on a low shelf behind its landing.
     if(x> -176&&x<96&&z> -2450&&z< -2220)
@@ -355,7 +381,51 @@ function ring(coordinates,idx){
    const y=table[k],m=table[k+1+w];
    return a>b?y*(1-a)+table[k+1]*(a-b)+m*b:y*(1-b)+table[k+w]*(b-a)+m*a
  }
- const regionY=(x,z)=>interpolate(regional,W,outer.h,(x-outer.x)/8,(z-outer.z)/8);
+ const broadY=(x,z)=>interpolate(regional,W,outer.h,(x-outer.x)/8,(z-outer.z)/8);
+ // Four neighbouring terrain tiles include the exposed scarp below
+ // Mirror Lake town. A 2 m survey of the broken cap supplies the same
+ // triangle heights to walkers, the jetpack, tree roots and the renderer.
+ const esc={x:-5472,z:-3456,n:289,span:576};
+ const escarpment=new Float32Array(esc.n*esc.n);
+ function carveScarp(){
+    const n=esc.n;
+    const protection=new Uint8Array(n*n);
+    if(typeof arterySurvey100==='function'){
+       for(const path of arterySurvey100())for(const [x,z] of path.points){
+          const cx=Math.round((x-esc.x)*.5),cz=Math.round((z-esc.z)*.5);
+          if(cx< -12||cz< -12||cx>n+12||cz>n+12)continue;
+          for(let j=max(0,cz-12);j<min(n,cz+13);j++)
+          for(let i=max(0,cx-12);i<min(n,cx+13);i++){
+             const k=i+j*n;
+             protection[k]=max(protection[k],Math.round(255*(1-smooth(53,144,(cx-i)**2+(cz-j)**2))))
+          }
+       }
+    }
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+       const x=esc.x+i*2,z=esc.z+j*2,k=i+n*j;
+       const h=broadY(x,z),depth=-coast(x,z);
+       escarpment[k]=h;
+       if(h<1||depth<12||depth>113||protection[k]===255)continue;
+       const a=broadY(x-6,z)-broadY(x+6,z),b=broadY(x,z-6)-broadY(x,z+6);
+       const grade=smooth(3.1,14.7,hypot(a,b));
+       const edge=smooth(1,27,min(i,j,n-1-j,n-1-i));
+       const weight=grade*smooth(11,29,depth)*(1-smooth(73,113,depth))*edge*(1-protection[k]/255);
+       if(weight<=0)continue;
+       const fault=noise(.047*x+29,.045*z+74);
+       const column=noise(.128*x-12+.81*fault,.136*z+4-.23*fault);
+       const strata=sin(h*.274+1.34*fault+.067*x-.023*z);
+       const joint=1-abs(2*noise(.082*x+.007*h,.09*z-122)-1);
+       const talus=(1-smooth(9,39,h))*(1.5+3.7*column);
+       const displacement=(fault-.48)*9.28+(column-.5)*4.36+strata*2.69-4.83*joint**5+talus;
+       escarpment[k]=max(.12,h+weight*displacement)
+    }
+ }
+ carveScarp();
+ function regionY(x,z){
+    if(x>esc.x&&x<esc.x+esc.span&&z>esc.z&&z<esc.z+esc.span)
+       return interpolate(escarpment,esc.n,esc.n,(x-esc.x)*.5,(z-esc.z)*.5);
+    return broadY(x,z)
+ }
 
  for(let j=0;j<rows;j++)for(let i=0;i<side;i++){
    const x=i*2+X0,z=j*2+Z0,rise=naturalBase(x,z);
@@ -440,8 +510,9 @@ function ring(coordinates,idx){
      }
      for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
        const p=i+j*stride;
-       const a=(pos.getY(i?p-1:p)-pos.getY(i<n?p+1:p))/((i===0||i===n?s:s*2));
-       const b=(pos.getY(j?p-stride:p)-pos.getY(j<n?p+stride:p))/((j===0||j===n?s:s*2));
+       const x=pos.getX(p),z=pos.getZ(p);
+       const a=i&&i<n?(pos.getY(p-1)-pos.getY(p+1))/(s*2):(groundY(x-4,z)-groundY(x+4,z))*.125;
+       const b=j&&j<n?(pos.getY(p-stride)-pos.getY(p+stride))/(s*2):(groundY(x,z-4)-groundY(x,z+4))*.125;
        const inv=1/sqrt(1+a*a+b*b);
        norm.setXYZ(p,a*inv,inv,b*inv)
      }
@@ -462,7 +533,8 @@ function ring(coordinates,idx){
       const land=new T.Mesh(g,mat);land.receiveShadow=true;
       land.name=(core?'岸线 ':'群岛 ')+i+'/'+j;group.add(land);
       const h=g.boundingSphere.center.y;
-      const entry={x:x+t/2,h,z:z+t/2,a:x,b:z,t,n,core,sandy,land,g,low:null};
+      const scarp=!core&&x>=esc.x&&x<esc.x+esc.span&&z>=esc.z&&z<esc.z+esc.span;
+      const entry={x:x+t/2,h,z:z+t/2,a:x,b:z,t,n,core,sandy,scarp,land,g,low:null};
       if(core&&n>16)entry.low=generate(x,z,96,n===80?16:12);
       tiles.push(entry)
    }
@@ -493,9 +565,10 @@ function ring(coordinates,idx){
             land.geometry=e.low&&range>(quality===0?301:564)**2?e.low:e.g;
             continue
          }
-         const near=range<(land.geometry===e.g?658:738)**2;
+         const near=range<((land.geometry===e.g?658:738)+(e.scarp?272:0))**2;
          const fine=near&&e.sandy&&range<(land.geometry.userData.grid===72?442:390)**2;
-         const wanted=fine?72:near?36:e.n;
+         const close=e.scarp&&range<(quality===0?277:quality===1?555:738)**2;
+         const wanted=close?144:fine||e.scarp&&near?72:near?36:e.n;
          if(wanted===land.geometry.userData.grid)continue;
          if(!near){
            recycle(e);land.geometry=e.g;continue

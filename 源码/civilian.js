@@ -458,10 +458,12 @@ const Life9=(()=>{
  page('guide',(tab='mountain')=>{
    const chosen=circuits[tab]?tab:'mountain';
    let list=circuits[chosen][1];
-   const extra={azure:/^azure/,wards:/^ward/,north:/^(harbor|orchard)/,port:/^portW/,canal:/^canal/,islets:/^(islet|islandTrip|ferry10|outlying)/,
-      townArt:/^hoodTide/,air:/^airport/,mountain:/^forest10/,fair:/^east/,bay:/^splash/};
+   const extra={azure:/^(azure|coastReef10)/,wards:/^ward/,north:/^(harbor|orchard)/,port:/^portW/,canal:/^(canal|river(Jade|Rail)10)/,islets:/^(islet|islandTrip|ferry10|outlying)/,
+      townArt:/^hoodTide/,air:/^(airport|coastAirport10)/,mountain:/^forest10/,fair:/^(east|riverMarket10)/,bay:/^splash/};
    list=[...new Set([...list,...atlasOrder.filter(id=>extra[chosen]?.test(id))])];
    let html=row(button('生活服务',()=>open('directory'))+button('度假酒店',()=>open('hotels'))+button('岛上委托',()=>open('work'))+button('地图传送',showMap,'main9'));
+   html+=row(button('公交与换乘',()=>Connections10.open(),'main9','transitGuide10')+
+      button('车站与码头',()=>{showMap();document.querySelector('[data-zone="traffic"]')?.click()}));
    html+=block('游玩分区','可随时退出或换乘');
    html+=`<div class="choice9 tours9">${Object.entries(circuits).map(([k,v])=>button(v[0],()=>open('guide',k),k===chosen?'main9':'','','data-tour="'+k+'"')).join('')}</div>`;
    for(const id of list){

@@ -33,6 +33,31 @@ const packScene9=(()=>{
    partial9.compress=compact
  }
 
+ // A changed view can select exactly the same static trees and rocks.
+ // Track immutable source indices, not floating-point matrix values.
+ // Only the active prefix is sent, even if the previous update was culled.
+ function selected(o){
+   const ids=new Uint32Array(o.instanceMatrix.count);
+   let dirty=false;
+   function set(n,id){
+      if(!o.userData.split10&&ids[n]===id+1)return false;
+      ids[n]=id+1;dirty=true;
+      return true
+   }
+   function flush(n){
+      const changed=dirty||o.count!==n;
+      dirty=false;o.count=n;o.visible=n>0;
+      if(!n||!changed)return;
+      for(const a of [o.instanceMatrix,o.instanceColor]){
+         a.clearUpdateRanges?.();
+         a.addUpdateRange?.(0,n*a.itemSize);
+         a.needsUpdate=true
+      }
+      if(o.frustumCulled)o.computeBoundingSphere()
+   }
+   return {set,flush}
+ }
+
  // Conservative horizontal cone shared by direct and reflected cameras.
  // The water reflection can see height reversed, never the opposite shore
  // behind the camera. Leave a separate margin for nearby shadow casters.
@@ -64,5 +89,5 @@ const packScene9=(()=>{
  }
 
 
- return {compact,finish,horizon}
+ return {compact,finish,horizon,selected}
 })();

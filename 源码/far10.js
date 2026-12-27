@@ -389,6 +389,9 @@ const Far10=(()=>{
     if(!secondary.has(g))secondary.set(g,rocks?distantStone(g):blades(g));
     const geometry=secondary.get(g);
     if(!geometry||geometry===g)return;
+    // split() rewrites a near prefix. Re-select these sources on every
+    // distance refresh even when their original indices are unchanged.
+    o.userData.split10=true;
     const capacity=o.instanceMatrix.count,far=new T.InstancedMesh(geometry,o.material,capacity);
     far.name='远景 · '+(o.name||'叶丛');
     far.castShadow=o.castShadow;far.receiveShadow=o.receiveShadow;

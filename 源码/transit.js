@@ -259,6 +259,12 @@ const Transit9=(()=>{
  }
  Trips.receivers.bus9=p=>ride(stations[p.from],stations[p.to],p);
  game.tick(traffic);
- return {stations,trace,ride,contact,ceiling,nearest,group,fleet,traffic}
+ // The map asks for service costs before anyone has boarded. Survey the
+ // road graph only, and construct the spline just for the chosen journey.
+ function metres(a,b){
+   const route=shortest(a,b);
+   return route.length?route.reduce((n,v)=>n+v.weight,0):Infinity
+ }
+ return {stations,trace,metres,ride,contact,ceiling,nearest,group,fleet,traffic}
 })();
 partial9.road=Transit9;

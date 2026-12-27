@@ -64,6 +64,41 @@ const ready=new Promise((resolve,reject)=>{
     assert(Math.abs(data(a).age-data(d).age)<4.24);
     await screen(a,'express');await screen(d,'express');await reset()
   }
+  if(enabled('riverRide10')){
+    await go('riverMarket10','银帆观光线');await next(a,1);await step('riverRide10',520);
+    assert.equal(data(d).from,0);assert.equal(data(d).to,2);
+    await session(a,'KeyF');await until(()=>data(a).rate===2&&data(d).rate===2,12000);
+    await until(()=>data(d).ready&&data(a).ready,54500);await time(2356);
+    await session(a,'KeyC');await session(d,'KeyC');await session(d,'KeyC');
+    await until(()=>pack.get(d).peer.x>1043&&pack.get(d).peer.x<1212,93000);
+    await screen(d,'silver');await screen(a,'silver');
+    assert.equal(data(a).slot,data(d).slot);
+    assert(Math.abs(data(a).age-data(d).age)<3.1);
+    assert(pack.get(d).peer.y>8.34);
+    await until(()=>!data(d).kind&&!data(a).kind,82000);
+    for(const p of [a,d])assert(Math.hypot(pack.get(p).peer.x-1304.958,pack.get(p).peer.z+179.57)<4);
+    console.log('银帆大桥 · 两人同车抵达晴川东街')
+  }
+  if(enabled('coastRide10')){
+    await go('coastAirport10','海风号');await next(a,1);await step('coastRide10',574);
+    assert.equal(data(d).from,0);assert.equal(data(d).to,2);
+    await session(a,'KeyF');await until(()=>data(a).rate===2&&data(d).rate===2,12000);
+    await until(()=>data(d).ready&&data(a).ready,57000);await time(2784);
+    assert.equal(data(a).slot,data(d).slot);
+    const error=Math.abs(data(a).age-data(d).age);
+    assert(error<3.3);
+    await session(d,'KeyC');await session(a,'KeyC');await session(a,'KeyC');await time(644);
+    await screen(a,'coast');await screen(d,'coast');
+    await session(a,'KeyE');await until(()=>data(a).to===1&&data(d).to===1,12500);
+    await until(()=>!data(d).kind&&!data(a).kind,112000);
+    for(const p of [a,d]){
+       const peer=pack.get(p).peer;
+       assert(Math.hypot(peer.x-2432.945,peer.z-750.3)<4.1);
+       assert(!/海风号/.test(peer.mode));
+    }
+    await screen(a,'campus');await screen(d,'campus');
+    console.log('海风号 · 共同下车',pack.get(a).peer.x,pack.get(d).peer.x)
+  }
   if(enabled('airTour10')){
     await go('airportGate','登机口');await step('airTour10');
     await session(a,'KeyF');await until(()=>data(a).rate===2,12000);

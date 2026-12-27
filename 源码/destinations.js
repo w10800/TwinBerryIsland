@@ -91,7 +91,7 @@ function warpTo(id,options={}){
  const label=id==='peer'?peerNow()+'身边':id==='pin'?'自选落点':bySpot(id).name;
  if(state.ride){const ride=state.ride;state.ride=null;ride.done?.()}
  const alreadySeen=state.seen.has(id);
- game.cancelRace?.();state.nav='';clearKeys();closeTalk();
+ game.cancelRace?.();partial9.connections?.cancel();state.nav='';clearKeys();closeTalk();
  place(site.x,site.z,site.yaw,site.pitch,site.y);
  introDone();closeSheet();optics.reset();flight.aim=null;flight.unfold=0;
  if(site.flying){

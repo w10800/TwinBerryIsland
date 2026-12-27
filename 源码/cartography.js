@@ -11,7 +11,7 @@ const Chart9=(()=>{
    ['peak','云瀑山',-766,-621,1622],['town','榕荫里',594,-531,901],['lake','星湾湖',838,-931,509],
    ['beach','贝帆海滩',598,-12,509],['fair','汐光集',1001,-502,324],['north','果丘海峡',221,-1030,1530],
    ['starV','望星湖',3855,-2720,494],['mirrorV','镜山湖',-4715,-2958,533],
-   ['lodging','度假酒店',44,-363,1224],['build','建造区',428,-682,1330],['traffic','交通',124,-615,1700]
+   ['lodging','度假酒店',44,-363,1224],['build','建造区',428,-682,1330],['traffic','交通',1235,304,6112]
  ];
  const lookup=Object.fromEntries(departments.map(row=>[row[0],row]));
  const view={x:-132,z:-2741,width:17920,zone:'whole',pins:[],search:'',pressed:null};
@@ -212,6 +212,18 @@ const Chart9=(()=>{
      c.fillStyle=h>10?'#1c674662':'#3281594d';
      c.beginPath();c.arc(x,z,h*.375,0,TAU);c.fill()
    }
+   c.restore();
+   // Fade the high-resolution relief into the regional survey. A long
+   // route can cross the chart edge without a rectangular colour seam.
+   c.save();c.globalCompositeOperation='destination-in';
+   for(const [x,z] of [[W,0],[0,H]]){
+     const gradient=c.createLinearGradient(0,0,x,z);
+     const margin=156/(x||z);
+     gradient.addColorStop(0,'rgba(0,0,0,0)');
+     gradient.addColorStop(margin,'black');gradient.addColorStop(1-margin,'black');
+     gradient.addColorStop(1,'rgba(0,0,0,0)');
+     c.fillStyle=gradient;c.fillRect(0,0,W,H)
+   }
    c.restore()
  }
  make();
@@ -231,7 +243,7 @@ const Chart9=(()=>{
    if(k==='skyCrest')return 'peak';
    if(/^bay/.test(k)||k==='crescent')return 'bay';
    if(/^lot/.test(k))return 'build';
-   if(/^(bus|transfer|airportRail|ferry)/.test(k))return 'traffic';
+   if(/^(bus|transfer|airportRail|coast(Airport|Campus|Reef)10|river(Market|Jade|Rail)10|ferry)/.test(k))return 'traffic';
    if(/^(harbor|orchard)/.test(k))return 'north';
    if(/^night/.test(k))return 'fair';
    if(/^beach/.test(k))return 'beach';
@@ -260,7 +272,7 @@ const Chart9=(()=>{
     if(view.zone==='core')return listedCore10;
     if(view.zone==='lodging')return lodging10.filter(k=>entries[k]);
     if(view.zone==='whole')return [...new Set([...recent,...atlasOrder])].filter(k=>entries[k]&&k!=='pin'&&k!=='peer');
-    if(view.zone==='traffic')return atlasOrder.filter(k=>['shuttle','cable','crestGate','L','skyCable','skyCrest','coveBridge','lakeBoat10','airportGate','azureFlight'].includes(k)||/^(bus|harbor|airportRail|ferry|transfer|ward)/.test(k));
+    if(view.zone==='traffic')return atlasOrder.filter(k=>IslandLines10.survey().stops.has(k)||['shuttle','cable','crestGate','L','skyCable','skyCrest','coveBridge','lakeBoat10','airportGate','azureFlight'].includes(k)||/^(bus|harbor|airportRail|coast(Airport|Campus|Reef)10|river(Market|Jade|Rail)10|ferry|transfer|ward)/.test(k));
     return atlasOrder.filter(k=>category(k)===view.zone)
  }
  function fit(zone){
@@ -289,7 +301,7 @@ const Chart9=(()=>{
    ctx.save();ctx.fillStyle='#2c7f8b';ctx.fillRect(0,0,w,h);
    ctx.imageSmoothingEnabled=true;
    if(!broad){
-     if(X-w/(2*zoom)<left||X+w/(2*zoom)>left+W/scale||Z-h/(2*zoom)<top||Z+h/(2*zoom)>top+H/scale)
+     if(X-w/(2*zoom)<left+209||X+w/(2*zoom)>left+W/scale-209||Z-h/(2*zoom)<top+209||Z+h/(2*zoom)>top+H/scale-209)
         ctx.drawImage(wide,px(chartBox.x),pz(chartBox.z),chartBox.w*zoom,chartBox.h*zoom);
      ctx.drawImage(land,px(left),pz(top),W*zoom/scale,H*zoom/scale)
    }
@@ -555,10 +567,12 @@ const Chart9=(()=>{
       ctx.restore()
    }
 
+   Connections10.overlay(ctx,big,px,pz,stroke,view);
    const chosen=selID==='pin'?customSpot:bySpot(selID),list=big?listed():atlasOrder;
    const positions=[];
    const drawPin=(id,i,selected=false)=>{
       const p=id==='pin'?customSpot:bySpot(id);if(!p||!inside(p.x,p.z,2.64))return;
+      if(p.indoor10&&!selected&&!view.search&&goal?.id!==id)return;
       const u0=px(p.x),v0=pz(p.z);
       let u=u0,v=v0;
       if(!big){
@@ -584,7 +598,7 @@ const Chart9=(()=>{
    };
    if(broad&&goal)stroke([[P.x,P.z],[goal.x,goal.z]],3.3,'#fff2b9',[5,8]);
    if(big&&chosen&&(list.includes(selID)||selID==='pin'))drawPin(selID,list.indexOf(selID),true);
-   for(let i=0;i<list.length;i++)if(!big||list[i]!==selID)drawPin(list[i],i);
+   for(let i=0;i<list.length;i++)if(!big||!Connections10.preview&&list[i]!==selID)drawPin(list[i],i);
    if(!big&&customSpot&&state.nav==='pin')drawPin('pin',7);
    if(!big&&goal){
     const gx=px(goal.x)-w/2,gz=pz(goal.z)-h/2;
