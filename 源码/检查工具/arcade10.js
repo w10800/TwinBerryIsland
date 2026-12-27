@@ -60,7 +60,13 @@
       let {x,z,d}=s;
       visit(x,z-d/2-3);walk(x,z);walk(x,z+d/2+2.371);walk(x,z+1.932);
       walk(x-4.469,z+1.932);target(s.name)?.fn?.();
-      ok(services.includes(s.shop),'商店功能',s.name,services.slice());
+      const session=Shopfront10.session;
+      ok(session&&session.table.name.includes(s.name)&&!state.modal,'商店功能',s.name,session?.table.id);
+      if(session){
+        services.push(session.table.id);
+        ok(!!civicSpec.items[session.item.key],'柜面商品',session.item.key);
+        Trips.leave(true)
+      }
       walk(x,z+1.932);walk(x,z-d/2-3)
    }
    for(let [t,v] of a.lots.entries()){

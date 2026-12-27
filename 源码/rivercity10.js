@@ -60,7 +60,7 @@ const RiverCity10=(()=>{
     wall(x,z,.057*h,.057*h,base-.106,h*.719,'trunk');
     canopyAt(x,z,r*1.117,base+.417*h,base+h*1.164)
  }
- function pots(m,x,z,r,y){
+ function pots(m,x,y,z,r){
     spin(m,x,y,z,[[0,.01],[r*.692,.01],[r,r*1.28],[r*1.019,r*1.439],[r*.96,r*1.489],[.92*r,r*1.452]],shell,stone,16);
     m.disc(x,y+r*1.37,z,r*.958,.093,shade,walnut,14);
     for(let i=0;i<10;i++){
@@ -284,7 +284,32 @@ const RiverCity10=(()=>{
    }
    const game={play,config,get done(){return solved}};pictures.push(game);return play
  }
+ // The river reverses the public side on the east bank. Register once,
+ // outside fixtures(), whose meshes are recycled when the player leaves.
+ const rangeByRole={
+   bakery:['bread','bun','loaf','cake','milk'],cafe:['coffee','juice','tea','cake','bun'],
+   restaurant:['meal','fish','juice','water','cake'],florist:['flowers','postcard','shell','jam'],
+   market:['water','berry','bread','milk','fish'],pharmacy:['kit','sunscreen'],
+   mall:['lamp','soap','tea','towel','shell']
+ };
+ const paid={bakery:'下午茶',restaurant:'海鲜套餐',cafe:'手冲体验',market:'野餐篮',pharmacy:'旅行补给',florist:'包扎花束'};
+ function stock(b,q){
+   const role=q.role,id='riverShop'+b.id+'F'+(q.j+1),keys=rangeByRole[role];
+   const [x,z]=xz(b,-5.71,-2.063);
+   const goods=keys.map((key,k)=>({key,x:(k-(keys.length-1)/2)*.717,y:1.199,z:.073,tagZ:.35}));
+   partial9.shopfront?.register({id,name:b.name+' · '+(q.j+1)+'F '+services[role],x,y:q.y,z,a:b.a,goods});
+   if(paid[role])active(...xyz(b,-3.19,q.y,-.298),1.19,b.name+' · '+paid[role],()=>Life9.open('service',role),.41);
+   if(role==='market'){
+     const key=id+'Pantry',[u,v]=xz(b,-5.21,-6.862);
+     partial9.shopfront?.register({id:key,name:b.name+' · 材料架',x:u,y:q.y,z:v,a:b.a,
+       goods:['oil','salt','glass','wood'].map((key,k)=>({key,x:-2.858+k*1.906,y:1.5705,z:0,scale:.73,tagZ:.342}))});
+     active(...xyz(b,-5.21,q.y,-5.63),3.155,'桥南生活馆 · 材料架',()=>partial9.shopfront?.browse(key),.49)
+   }
+   q.shop=id;
+   return ()=>partial9.shopfront?.browse(id)
+ }
  function go(b,q,role){
+   if(rangeByRole[role])return stock(b,q);
    if(role==='art')return mural(b,q);
    if(role==='view')return ()=>look(b,q);
    if(role==='pier')return ()=>Trips.pick('晴川游河','从任一艇埠出发。',[['上游艇埠','沿河向北',()=>navigateTo('canalNorth')],['南湾艇埠','沿河向南',()=>navigateTo('canalSouth')]]);
@@ -299,7 +324,7 @@ const RiverCity10=(()=>{
         (k+1)+'F　'+services[level.role],(k===b.floors?'屋顶花园':'晴川河畔')+'　·　+'+Math.round(level.y)+' 米',
         ()=>Lift10.ride({id:b.id,title:b.name,stops:b.levels.map(v=>v.landing),from:j+1,to:k+1,depth:1.663,half:1.143,clearance:6.7}),j===k]));
     active(...xyz(b,liftKey,y,Z),2.296,'乘电梯 · '+b.name,q.lift,.751);
-    const u=roof?0:-5.21,v=roof?5.743:role==='art'?-.321:-.197;
+    const u=roof?0:rangeByRole[role]?-5.71:-5.21,v=roof?5.743:role==='art'?-.321:-.197;
     q.use=go(b,q,role);q.target=pose(b,u,y,v);
     active(...xyz(b,u,y,v),roof?2.538:2.611,b.name+' · '+services[role],q.use,.417);
     if(roof)return;
@@ -351,6 +376,7 @@ const RiverCity10=(()=>{
       const H=.731+.793*j;
       box(-5.21,H,-7.014,7.77,.093,.853,sand,walnut);
       box(-5.21,H-.061,-6.661,7.499,.029,.041,shell,lit);
+      if(role==='market'&&j===1)continue;
       for(let i=0;i<11;i++){
         const x=-8.448+i*.643,k=hash(i,j+7*q.j);
         const c=[mint,sea,porcelain,coral,bronzeTint,pearl][(i+j+q.j)%6];
@@ -377,18 +403,11 @@ const RiverCity10=(()=>{
          box(-3.219,1.642,-2.191,1.36,.873,.609,metal,polished,.067);
          box(-3.219,1.651,-1.858,1.125,.592,.14,night,polished);
          for(let s of both)stem(-3.219+.281*s,1.431,-1.733,.092,.219,porcelain,stone);
-         for(let i=0;i<7;i++){
-           let x=-7.573+i*.391;
-           stem(x,1.226,-1.936,.177,.033,sand,stone);
-           m.bulb(x,h+1.318,-1.936,.131,.078,.129,i%3?0xd59859:coral,linen)
-         }
-       }else if(role==='florist'){
-         for(let j=0;j<5;j++)pots(m,-7.215+j*1.016,h+1.21,-2.046,.299)
        }else{
          box(-3.161,1.481,-2.156,.361,.597,.123,metal,bronze);
          box(-3.161,1.834,-2.097,1.134,.678,.096,night,polished);
          for(let j=0;j<4;j++)box(-3.343,1.704+j*.081,-2.041,.593-j*.093,.037,.01,pearl,lit);
-         for(let j=0;j<7;j++)box(-7.693+j*.45,1.282,-2.031,.389,.162,.469,j%3?sea:coral,linen)
+         if(!q.shop)for(let j=0;j<7;j++)box(-7.693+j*.45,1.282,-2.031,.389,.162,.469,j%3?sea:coral,linen)
        }
        pots(m,-8.017,h+1.211,-2.161,.261)
     }
@@ -476,7 +495,8 @@ const RiverCity10=(()=>{
    const desc=services[roles[0]]+' · '+floors+' 层室内与屋顶花园。电梯在进门后的右后方。';
    Trips.point(b.id,name,u,A,v,-a,-.043,desc,4.527);
    b.menu=()=>Trips.pick(name,desc,[
-      ['一层 · '+services[roles[0]],'也可从大门进入，在左侧服务台互动。',b.levels[0].use],
+      ['一层 · '+services[roles[0]],'从大门进入，在左侧服务台互动。',b.levels[0].shop?
+       ()=>toast('进门后向左，靠近柜台上的价签即可挑选。'):b.levels[0].use],
       ['楼层指南',b.levels.map(q=>(q.j+1)+'F '+services[q.role]).join('　'),()=>toast('走到右后方门厅，按互动键选楼层。',3.41)],
       ['临河漫步','在大地图标出最近的公园',()=>navigateTo(z< -303?'canalJade':z< -157?'canalWind':'canalLake')]
    ]);

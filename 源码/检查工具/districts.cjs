@@ -11,12 +11,21 @@ const groups={
  atlas:['landmarks10'],
  mirrors:['reflection10'],
  connections:['itineraries10','network10'],
- cove:['arcade10','jetflight10','bay10','tide10','water10','palms10','lugeClearance10','diorama10','skyline10'],
+ cove:['arcade10','jetflight10','bay10','slides10','tide10','water10','palms10','lugeClearance10','diorama10','skyline10'],
  villas:['villa-walk10','villa-links10','villa-close10','villa-pair10'],
+ inn:['innCheck10'],
+ podium:['podium10'],
  hotel:['bay-routes','bay-hotel','bay-suiteAct','bay-heads','bay-cordial','court10','bay-shoreMenu'],
  mall:['mall-access','mall-walktest'],
  landing:['mallLanding10','movingStairs10'],
+ flyovers:['elevatedCheck10'],
+ traffic:['checkTraffic10','checkSlowStreets10','checkFootbridge10'],
+ underground:['passroad10','passForest10','passLinks10','passRoute10','karstCheck','karstRoute10'],
+ civic:['civicCentres10','civicBridges10','civicSky10'],
+ ward:['wardAudit10','rimCheck10','crownLand10'],
+ grades:['gradeCheck10','ravineCheck10','checkGroves10','courtWalk10'],
  studios:['mall-stories'],
+ retail:['retail10'],
  port:['port-paths','port-regress','port-crowd','port-journey'],
  lake:['lake10'],
  shore:['lakeside10','shoreLifeCheck','scarpCheck'],
@@ -78,7 +87,20 @@ function verify(key,out){
   if(key==='bay10')assert(out.cases>7000);
   if(key==='port-journey')assert(data.pass&&data.purchases.length>=5);
   if(key==='movingStairs10')assert(out.rides===150&&out.leaps===10&&out.reverse===10&&out.maxGap<.011);
+  if(key==='checkTraffic10')assert(data.integrated&&data.towns===28&&data.cars>=900&&data.corners>300000);
+  if(key==='civicCentres10')assert(out.towns===28&&out.sites===92&&out.walks>=1400&&out.spawns===184&&out.actions>=600);
+  if(key==='civicBridges10')assert(out.groups===8&&out.bridges>=48&&out.northLinks>=16&&out.solved===8);
+  if(key==='civicSky10')assert(out.sites===92&&out.roofs>=104&&out.landed+out.hovered===out.roofs);
+  if(key==='wardAudit10')assert(out.buildings===out.portals&&out.buildings>=840&&out.nookSessions>=85);
+  if(key==='rimCheck10')assert(out.vertical>132000&&out.orientations===64);
   if(key==='mallLanding10')assert(out.samples>=20000&&out.flights>=69&&out.edgeStable>0&&out.edgeStable+out.edgeHover>=14&&out.maxDrop<.295);
+  if(key==='passForest10')assert(out.cleared>1600&&out.preserved>170);
+  if(key==='karstRoute10')assert(out.checks>48000&&out.runs.length===6);
+  if(key==='elevatedCheck10')assert(out.bridges===5&&out.landings===10&&out.ramps===20&&out.cars===40&&out.under>=25);
+  if(key==='podium10')assert(out.sites===4&&out.rides===160&&out.counters===144&&out.items===412&&out.skywalks===8&&out.gardens===4&&out.paid>0);
+  if(key==='innCheck10')assert(out.rooms===8&&out.inns===2&&out.stairs>=48&&out.lifts>=18&&out.expired>=2);
+  if(key==='checkFootbridge10')assert(out.count>=14);
+  if(key==='retail10')assert(out.models===32&&out.tenants===24&&out.visits===168&&out.shelfBays===48&&out.buys===3&&out.declines===1);
   if(key==='mall-walktest')assert(out.pass&&out.guestRoutes>=30);
   if(key==='port-crowd')assert(data.all>=150&&data.valid===data.all&&data.crowdChat);
   if(key==='palms10')assert(out.count>3000&&out.sections===4*out.count&&out.matchedCards===out.count);

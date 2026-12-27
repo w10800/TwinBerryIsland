@@ -2554,7 +2554,7 @@ const Quarters9=(()=>{
       const w=4.123;
       solid(x,z,w,.941,0,.925,F.wood,walnut,'cabinet');
       hit(x,z-.132,w,.718,1.909,2.771,'cabinet');
-      action(x-.473,z+1.186,1.518,'泡一杯咖啡',()=>Life9.service('cafe'));
+      action(x-.473,z+1.186,1.518,'泡一杯咖啡',()=>Life9.open('service','cafe'));
       if(!m)return;
       box(x,.937,z,w+.099,.076,1.044,pale,lime,.024);
       box(x,1.641,z-.48,w+.109,1.526,.167,soft,plaster);
@@ -3982,7 +3982,7 @@ function conservatory(q){
 
 
  // The five interiors share a joinery kit but have independent layouts, palettes and signs.
- function shopFit(q,k){
+ function shopFit(q,k,shopName,X,H,Z){
   const {m,g,solid,lamp}=q,{panel:b,disc:d,pole,face}=m;
   const {oak,wool,travertine:stone,brushed:steel,plain,hash}=R8;
   const gold=0xc18a51,milk=0xffefce,ink=0x243737,ash=0xb18158,white=0xf6f2e6;
@@ -4022,12 +4022,14 @@ function conservatory(q){
    d(x,y-.098,z,.323,.025,gold,steel,16);
    d(x,y-.122,z,.272,.041,milk,lamp,16)
   }
+  // Use the same slab dimensions for modelling, collision and the catalogue.
+  const topY=.938,thickness=.099,halfDepth=.51,counterHeight=topY+thickness/2;
   function desk(x,z,w,register=false){
    b(x,.464,z,w-.23,.928,.868,wall,oak);
    for(let i=.22;i<w-.14;i+=.148)b(x-w/2+i,.47,z+.448,.055,.779,.065,ash,oak);
    b(x,.115,z+.45,w-.196,.058,.053,gold,steel);
-   b(x,.938,z,w,.099,1.02,white,stone);
-   hitBox(x,z,w,1.02,.988);
+   b(x,topY,z,w,thickness,2*halfDepth,white,stone);
+   hitBox(x,z,w,2*halfDepth,counterHeight);
    if(register){
     b(x+.45,1.017,z,.38,.06,.26,ink,steel);
     b(x+.45,1.139,z,.102,.24,.074,ink,steel);
@@ -4035,6 +4037,31 @@ function conservatory(q){
     b(x+.45,1.26,z+.026,.444,.27,.014,0x95cac8,plain,0,[-.22,0,0]);
     b(x+.45,1.25,z+.041,.268,.041,.011,milk,lamp,0,[-.22,0,0])
    }
+  }
+  // All shop fronts face +Z. Anchor each run at the floor directly below
+  // the stone top. Products, labels and purchases belong to Shopfront10.
+  let bouquetStand;
+  function showcase(id,title,en,x,z,w,keys){
+   const step=w/keys.length;
+   const goods=keys.map((key,i)=>({
+    key,x:(i-(keys.length-1)/2)*step,y:counterHeight,z:-.065,tagZ:.36
+   }));
+   const cx=X+x,cz=Z+z;
+   const stand=partial9.shopfront?.register({id,name:shopName+' · '+title,x:cx,y:H,z:cz,a:0,goods})??id;
+   // Trim stays behind the goods and below the price tags.
+   b(x,counterHeight+.034,z-.46,w,.068,.038,gold,steel);
+   b(x,.864,z+.483,w-.18,.027,.018,milk,lamp);
+   b(x,.53,z+.499,1.97,.528,.032,gold,steel);
+   R8.plaque(g,x,.53,z+.517,title,en,1.9,0,{bg:'#'+wall.toString(16).padStart(6,'0')});
+   // Feet stand on the customer's side. Matching by nearest article lets
+   // the same counter open on a different item after a short sidestep.
+   if(partial9.shopfront)for(const item of goods){
+    const label=typeof civicSpec==='undefined'?title:civicSpec.items[item.key].name;
+    R8.action(cx+item.x,H,cz+1.26,1.04,'挑选 · '+label,
+     ()=>partial9.shopfront?.browse(stand,item.key),
+     ()=>abs(P.y-H)<.42&&P.z>cz+halfDepth&&P.z<Z+5.94&&abs(P.x-cx)<w/2+.12,.52)
+   }
+   return stand
   }
   function bottles(x,y,z,count){
    for(let i=0;i<count;i++){
@@ -4176,8 +4203,12 @@ function conservatory(q){
     hitBox(s*4.564,-4.77,6.54,1.4,2.58);
     b(s*4.562,2.638,-4.836,6.58,.102,1.34,ash,oak);
     desk(s*4.55,-.421,4.35);
-    towels(s*3.59,.988,-.34);towels(s*4.52,.988,-.43);
-    bottles(s*5.68-.29,.988,-.6,5);
+    if(s>0)showcase('hoodWashCare','洗护用品','LAUNDRY ESSENTIALS',4.55,-.421,4.35,['soap','towel','socks']);
+    else{
+     // The other island is for folding laundry.
+     towels(-3.59,counterHeight,-.34);towels(-4.52,counterHeight,-.43);
+     R8.plaque(g,-4.55,.53,.076,'叠衣台','FOLDING TABLE',1.85)
+    }
     pendant(s*4.55,-.42,2.696);
     bench(s*7.76,3.098,s);
     // Shirts drying on the wall rail above the waiting bench.
@@ -4243,15 +4274,22 @@ function conservatory(q){
      hitBox(s*5.55,z,5.69,1.01,y+.5);
      for(let i=0;i<3;i++)bouquet(s*(3.638+1.915*i+.199*(j%2)),y,z,(j*2+i+(s+1))%6)
     }
-    desk(s*4.28,.177,4.36);bottles(s*4.28-.46,.988,.2,6);
-    for(let j of sides)bouquet(s*4.28+1.406*j,.988,.177,(s+2*j+6)%6);
+    desk(s*4.28,.177,4.36);
     pendant(s*4.28,.21,2.652);
-    // Ribbon spools and rolled kraft paper.
-    for(let i=0;i<3;i++){
-     pole([s*4.77,1.046,.479-i*.141],[s*5.333,1.046,.479-i*.141],.058,i%2?tint:0xcca474,plain,8);
-     d(s*3.67,1.032+i*.088,.434,.106,.086,[milk,accent,wall][i],wool,8)
+    if(s>0)showcase('hoodBloomGifts','伴手礼','ISLAND GIFTS',4.28,.177,4.36,['jam','tea','lamp']);
+    else{
+     // Keep a wrapping station and the stepped flower garden as scenery.
+     bouquet(-5.68,counterHeight,.177,3);
+     for(let i=0;i<3;i++){
+      pole([-4.77,1.046,.479-i*.141],[-4.118,1.046,.479-i*.141],.058,i%2?tint:0xcca474,plain,8);
+      d(-3.67,1.032+i*.088,.434,.106,.086,[milk,accent,wall][i],wool,8)
+     }
+     R8.plaque(g,-4.28,.53,.674,'包装台','GIFT WRAP',1.85);
+     // Replace the two inner window plinths with a reachable pickup counter.
+     desk(-3.46,3.76,3.24);pendant(-3.46,3.76,2.68);
+     bouquetStand=showcase('hoodBouquets','鲜花与心意','FLOWERS & CARDS',-3.46,3.76,3.24,['shell','postcard','flowers'])
     }
-    for(let j=0;j<4;j++){
+    for(let j=2;j<4;j++){
      const x=s*(2.71+1.526*j),z=3.83+.433*(j%2),h=.42+.259*(j%3);
      d(x,h/2,z,.532,h,j%2?wall:tint,stone,10);
      d(x,h-.054,z,.541,.075,gold,steel,10);
@@ -4304,8 +4342,13 @@ function conservatory(q){
     b(a,.693,.076,.772,.828,.155,accent,wool,.067,[-.42,0,0]);
     hitBox(a,.014,.971,2.024,1.1);
     const x=s*3.934;
-    desk(x,2.061,3.04);bottles(x-.97,.988,1.889,6);towels(x+.697,.988,2.116);
-    pendant(x,2.061,2.369);
+    desk(x,2.061,3.04);pendant(x,2.061,2.369);
+    if(s<0){
+     showcase('hoodSalonCare','居家护理','AFTERCARE',x,2.061,3.04,['oil','soap','sunscreen']);
+     continue
+    }
+    // The east counter, polishes and stools are a working manicure station.
+    bottles(x-.97,.988,1.889,6);towels(x+.697,.988,2.116);
     b(x,1.008,2.342,1.521,.039,.244,wall,oak);
     for(let i=0;i<10;i++){
      const u=x-.636+.142*i;
@@ -4336,6 +4379,10 @@ function conservatory(q){
    b(0,.982,-4.991,15.708,.077,1.047,milk,stone);
    hitBox(0,-4.99,15.71,1.05,1.024);
    desk(0,-2.676,12.61,true);
+   // Centre till is for dine-in orders. Each side has its own product run.
+   showcase('hoodTableMarket','生鲜与面包','FRESH MARKET',-3.59,-2.676,4.96,['fish','berry','milk','water','bread']);
+   showcase('hoodTableTakeout','外带餐点','TAKEAWAY',3.59,-2.676,4.96,['meal','coffee','juice','cake']);
+   R8.plaque(g,0,.53,-2.179,'堂食点餐','DINE IN',1.78);
    for(let i=-3;i<=3;i++)pendant(i*1.84,-2.67,2.217);
    for(const s of sides){
     for(let i=0;i<3;i++){
@@ -4345,7 +4392,6 @@ function conservatory(q){
      d(x,1.559,-4.922,.34,.066,gold,steel,16);
      d(x,1.64,-4.922,.063,.097,ink,steel,8);
      for(const j of sides)b(x+j*.341,1.439,-4.922,.17,.072,.198,ink);
-     bowl(x,.988,-2.677)
     }
     bottles(s*6.86-.38,1.021,-5.077,6);
     for(let i=0;i<2;i++)for(let j=0;j<2;j++){
@@ -4515,17 +4561,9 @@ function conservatory(q){
     hitBox(x,-.987,3.11,.766,1.779);hitBox(x,.316,.729,1.933,.602)
    }
    desk(5.228,3.808,5.885);
-   towels(3.397,.988,3.718);towels(4.297,.988,3.719);
-   bottles(5.655,.988,3.847,8);
-   // Protein shaker, insulated flask and a folded set of class cards.
-   for(let i=0;i<2;i++){
-    const u=4.949+i*.273;
-    d(u,1.131,3.802,.089,.285,i?tint:wall,steel,10);
-    d(u,1.295,3.802,.093,.052,i?ink:accent,steel,10);
-    d(u,1.344,3.802,.054,.049,ink,steel,8)
-   }
-   for(let i=0;i<4;i++)b(5.42+i*.033,1.001+i*.008,4.089,.193,.007,.318,i%2?accent:milk,plain,0,[0,.126*i,0])
+   showcase('hoodFitnessGear','运动补给','TRAINING ESSENTIALS',5.228,3.808,5.885,['water','juice','towel','socks','sun'])
   }
+  return bouquetStand
  }
 
  const flat=room('南庭 · 101',617,1.8,-453,47,'flat');
@@ -4768,7 +4806,7 @@ function courtLife({x,z,w,d,st,mirror,twice,G,gate,rear,wing,side,m}){
  bike(681.61,-509.61,0x228778);bike(683.82,-509.59,0xbb5839);
  bike(762.71,-510.16,0x246876);bike(765,-510.11,0xd4a04d);
  // The shopfronts share a deep colonnade, but each has its own canopy,
- // bilingual fascia and fitting plan. Payments belong to Life9.
+ // bilingual fascia and fitting plan. Leave the centre aisle for services.
  const stores=[
   ['Laundry','白沫自助洗衣','FOAM   /   LAUNDRY','laundry','洗衣与烘干',0x356e80],
   ['Florist','一枝花房','STEM   /   BOTANICALS','florist','挑选一束花',0x36644c],
@@ -4813,11 +4851,16 @@ function courtLife({x,z,w,d,st,mirror,twice,G,gate,rear,wing,side,m}){
     if(i===1)bed(u,-512.5,4.02,1.6);
     else if(i!==3)bed(u,-512.5,2.11,1.25,.54)
    }
-   shopFit(q,i);q.end();
-   const engage=()=>Life9.service(service);
-   R8.action(x,h,-515.3,3.26,label,engage,()=>abs(P.y-h)<.49,.35);
-   R8.action(x,h,-522.1,3.69,label,engage,()=>abs(P.y-h)<.49,.24);
-   Trips.point('hood'+suffix,title,x,1.71,-513,0,-.045,'从条纹雨棚下进店，按 E '+label+'。',3.2)
+   const flowerCounter=shopFit(q,i,title,x,h,z);q.end();
+   // Open the restaurant's dine-in service directly. Takeaway purchases
+   // use the counters on either side of its till.
+   const engage=service==='florist'?()=>partial9.shopfront?.browse(flowerCounter,'flowers'):
+    service==='restaurant'?()=>Life9.open('service','restaurant'):()=>Life9.service(service);
+   const inAisle=()=>abs(P.y-h)<.49&&abs(P.x-x)<1.62;
+   R8.action(x,h,-515.3,3.26,label,engage,inAisle,.35);
+   R8.action(x,h,-522.1,3.69,label,engage,inAisle,.24);
+   const hint=['右边是洗护用品柜。','左边挑鲜花，右边选伴手礼。','左边是护理用品柜。','两侧可买外带食品，中间点堂食。','进门右手边可挑运动补给。'][i];
+   Trips.point('hood'+suffix,title,x,1.71,-513,0,-.045,'从条纹雨棚下进店，按 E '+label+'。'+hint,3.2)
  }
  for(let [x,w,f,s] of [[695,36,3,0],[722,18,4,2],[749,36,3,1]])apartment(x,-523,w-.12,12.12,f,s,5.97,0,false);
  for(let x of [686,706,722,740,757]){
@@ -4954,7 +4997,7 @@ function courtLife({x,z,w,d,st,mirror,twice,G,gate,rear,wing,side,m}){
    let person=people[people.length-1];person.ground=diskShadow();person.act.range=2.98
  }
  resident('host','阿禾 · 花艺师',709,-509.46,[
-   ['今天新到的洋桔梗在门口，可以挑一束带回家。','hoodFlorist'],
+   ['进门左手边有海风花束，也有可以夹在花里的明信片。','hoodFlorist'],
    ['我午休常去琉光温室。坐在长椅上就能看见睡莲。','hoodGarden']]);
  resident('guide','小桐 · 社区管家',612,-438.95,[
    ['南庭一〇一开着门。进去向左拐，窗边能看见院子里的树。','hoodHome'],

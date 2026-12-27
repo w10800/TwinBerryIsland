@@ -11,15 +11,17 @@
  at(-28.486,-103.414,7.4);start=me().cash;$('choice1')?.click();
  check(me().cash===start&&!!Trips.active,'免费静坐');Trips.press('KeyE');
  at(-26.321,-110.373,2);
- const menu=document.querySelector('[data-svc9="bakery"]');
- check(!!menu,'西点购买按钮');if(menu){start=me().cash;await menu.onclick();await wait();check(me().cash===start-Citizen.catalog.services.bakery.price,'真实购买西点')}
- at(-10.682,-88,2);$('choice3')?.click();
- const florist=document.querySelector('[data-svc9="florist"]');
- check(!!florist,'花店服务按钮');
- if(florist){
-  const had=me().inventory.flowers||0;start=me().cash;await florist.onclick();await wait();
-  check(me().cash===start-Citizen.catalog.services.florist.price&&me().inventory.flowers===had+1,'花束实际进背包')
+ async function purchase(key){
+   const ok=!!Shopfront10.session&&!state.modal&&Shopfront10.selection.key===key;
+   check(ok,'柜面挑选 '+key);if(!ok)return;
+   const had=me().inventory[key]||0,amount=me().cash;
+   Trips.press('KeyE');await wait();
+   check(me().cash===amount-Citizen.catalog.items[key].price&&me().inventory[key]===had+1,'实物入包 '+key);
+   Trips.leave(true)
  }
+ await purchase('cake');
+ at(-10.682,-88,2);$('choice3')?.click();
+ at(-6.185,-88.93,2);await purchase('flowers');
  at(-24.131,-113.659,12.8);$('choice0')?.click();check(!!Trips.active,'屋顶坐席');Trips.press('KeyE');
  at(-24.131,-113.659,12.8);$('choice1')?.click();check(!!state.modal,'屋顶时间设置');if(state.modal)closeSheet();
  return JSON.stringify({checks,bad})

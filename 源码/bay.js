@@ -778,7 +778,7 @@ const MoonBay10=(()=>{
  }
  function bounce(){
    const from={...P},target={x:tx,y:.5,z:tz,yaw:.478,pitch:-.111};
-   const phases=[6.869,3.937,1.837,.556].map(H=>({H,dt:2*sqrt(2*H/18.41)}));
+   const phases=[9.829,5.221,2.252,.831].map(H=>({H,dt:2*sqrt(2*H/18.41)}));
    const reach=.728,seconds=reach+phases.reduce((t,b)=>t+b.dt+.19,0);
    game.ride(seconds,(u,p)=>{
     let t=u*seconds;
@@ -826,19 +826,19 @@ const MoonBay10=(()=>{
    if(race.next===5){
      const best=!race.record||race.elapsed<race.record;race.running=false;
      if(best){race.record=Trips.book.circuit10=+race.elapsed.toFixed(2);Trips.store()}
-     game.notice((best?'新纪录！':'完赛！')+' 用时 '+race.elapsed.toFixed(2)+' 秒 · 向西登上双层水滑塔。',4.01)
+     game.notice((best?'新纪录！':'完赛！')+' 用时 '+race.elapsed.toFixed(2)+' 秒 · 向西登上三层水滑塔。',4.01)
    }else game.notice('已通过 '+race.next+' / 5 · 下一道是 '+(race.next+1)+' 号门。')
  }
  startJetty();course();
  game.cancelRace=()=>{race.running=false};
- game.poi('park','浮桥乐园',-22,44,'双旗台向东出发，穿过五道光门。第四站是弹网，终点以西是双层水滑塔。',6.8);
+ game.poi('park','浮桥乐园',-22,44,'双旗台向东出发，穿过五道光门。三号门后有飞鱼跳板，第四站是弹网，终点以西是三层水滑塔。',6.8);
  action(-22,deckY,44,3.238,()=>race.running?'重新开始浮桥赛':race.record?'再跑浮桥赛 · 最佳 '+race.record.toFixed(2)+' 秒':'开始 30 秒浮桥赛',triggerRace);
  game.action(tx,.517,tz,2.307,'海上蹦床 · 弹向天空',bounce);
  game.tick(raceTick);Trips.shortcuts.park=triggerRace;
  entries.park[4]=.066;
  // Sea-bath tower. The broad first stair retains its exact original pitch.
  // A two-flight return stair turns behind it to reach the new prospect.
- const lower=4.49,mid=6.442,upper=8.394;
+ const lower=4.49,mid=6.442,upper=8.394,summit=17.634,halfWay=13.014;
  function stair(a,b,z,h0,h1,width,count,m,n,first=false){
    const dx=(b-a)/count,dh=(h1-h0)/count;
    const riser=abs(dx),step=x=>L(h0,h1,clamp((x-a)/(b-a),0,1));
@@ -958,8 +958,120 @@ const MoonBay10=(()=>{
    stop(x,z,.614*r,.614*r,-.821,1.112,'post');
    glowAt(x,h-.772,z,2.186,.562,true)
  }
+ // The upper return flights stand east of the two original eaves. The
+ // outermost edge of the new deck is kept clear of the binocular sightline.
+ function skyDeck(st,build){
+   const {m,n}=st,A=-25.848,B=-19.348,C=-17.142,lowerRun=65.701,upperRun=63.491,W=1.956;
+   build(-27.432,A,64.618,66.79,upper);
+   stair(A,B,lowerRun,upper,halfWay,W,26,m,n);
+   build(B,C,62.372,66.794,halfWay);
+   stair(B,A,upperRun,halfWay,summit,W,26,m,n);
+   build(-35.181,-28.721,57.317,64.589,summit);
+   build(-28.722,A,62.373,64.589,summit);
+   for(let [u,v,x,z,h] of [
+     [-27.55,64.707,A,64.707,upper],[-27.55,66.69,A,66.69,upper],
+     [B,62.485,C-.102,62.485,halfWay],[C-.102,62.485,C-.102,66.68,halfWay],[B,66.68,C-.102,66.68,halfWay],
+     [-35.081,58.064,-35.081,57.431,summit],[-35.081,57.431,-28.842,57.431,summit],
+     [-28.842,57.431,-28.842,62.482,summit],[-28.842,62.482,A,62.482,summit],
+     [A,64.482,-35.081,64.482,summit],[-35.081,64.482,-35.081,60.414,summit]
+   ])rail(m,[u,v],[x,z],h,1.095,'glass');
+   // Three feet clear the route to the trampoline and the old finish line.
+   for(let [x,z] of [[-17.445,66.431],[-19.044,66.431],[-17.439,62.761]]){
+     pedestal(m,n,x,z,halfWay,1.234);
+     m.disc(x,halfWay-2.028,z,.236,.377,metal,patina);
+     m.disc(x,halfWay-1.883,z,.247,.049,porcelain,light)
+   }
+   for(let y of [1.356,6.025]){
+     for(let s of [-1,1]){
+       const p=[-17.45,y,s<0?62.76:66.431],q=[-17.45,y+4.514,s<0?66.431:62.76];
+       m.pole(p,q,.046,pewter,patina,9);
+       n.pole(p,[p[0],p[1]+.61,p[2]-.49*s],.082,bronze,patina,9)
+     }
+   }
+   stop(-17.447,64.597,.126,3.741,1.363,10.543,'brace');
+   // Short cantilevers tie into the original four canopy piers. Columns do
+   // not descend through an older terrace or a portion of the lower flume.
+   for(let [x,z] of [[-34.746,57.812],[-34.736,63.994],[-28.883,57.741],[-29.673,64.001]]){
+     const h=summit-.421;
+     const base=[x,upper+.018,z];
+     m.pole(base,[x,h,z],.143,deep,smooth,14);
+     stop(x,z,.324,.324,upper-.081,h,'post');
+     shadow(x,upper,z,.871,.857);
+     for(let y of [upper+.114,upper+.391,12.14,summit-1.877,h-.153]){
+       n.disc(x,y,z,.176,.172,bronze,patina,16);
+       n.disc(x,y+.056,z,.184,.028,champagne,patina,16)
+     }
+     const u=x< -31?1:-1;
+     m.pole([x,14.145,z],[x+1.539*u,h,z],.102,bronze,patina,10);
+     m.pole([x,14.145,z],[x,h,z+(z<61?1.47:-1.47)],.077,pewter,patina,10);
+     m.pole([x+.134*u,13.24,z],[x+.134*u,h-.173,z],.023,porcelain,light,7);
+     glowAt(x,16.986,z,3.617,.474,true)
+   }
+   // Twin transfer beams carry the return landing beyond the old canopy.
+   for(let v of [62.579,64.339]){
+     frameBetween(m,[-29.673,summit-.524,v],[A,summit-.524,v],.259,.244,deep,smooth);
+     m.pole([-29.673,14.443,64.001],[A-.175,summit-.542,v],.101,bronze,patina,11);
+     n.pole([-29.673,summit-.659,v],[A,summit-.659,v],.022,champagne,patina,8);
+     for(let j=0;j<4;j++){
+       const t=(j+.5)/4;
+       stop(L(-29.673,A-.175,t),L(64.001,v,t),1.09,.519,L(14.324,summit-.653,j/4),L(14.566,summit-.428,(j+1)/4),'brace')
+     }
+   }
+   // Handrails, floor inlays and two-sided directions point to the real stairs.
+   for(let [x,z,y,a] of [[-28.313,65.697,upper,1],[-18.224,63.502,halfWay,-1],
+     [-27.134,63.522,summit,-1],[-31.465,59.245,summit,-1]]){
+     for(let u of [-.226,.167])for(let s of [-1,1]){
+       n.pole([x+u-a*.17,y+.021,z+.227*s],[x+u+a*.063,y+.021,z],.02,champagne,patina,7)
+     }
+   }
+   plaque(st.details,-27.973,9.119,68.654,'三层  ↗  环湾','S K Y    R U N    /    0 3',1.652,PI);
+   plaque(st.details,-17.289,halfWay+.827,64.651,'03　云帆','S K Y    R U N',1.851,-PI/2,true);
+   plaque(st.details,-34.946,summit+.762,62.34,'环湾长滑道','0 3    /    9 6    M',2.206,PI*.5);
+   m.panel(-34.991,summit+.127,62.34,.205,.248,2.576,deep,smooth);
+   for(let s of [-1,1])signPost(m,-34.95,62.344+s*.864,summit,.779);
+   rescueRing(n,-32.696,summit+.679,64.362,PI);
+   // Sailcloth is tensioned between four dissimilar corner heights. A
+   // sampled contact mesh leaves both the roof edges and west lip open.
+   const fabricAt=(u,v)=>{
+     const a=sin(PI*u),b=sin(PI*v);
+     return [-32.931+4.357*u+(.58-1.119*u)*b,
+       summit+3.764+.936*(1-2*u)*(1-2*v)-.579*a-.265*b,
+       57.018+7.654*v+(.398-.834*v)*a]
+   };
+   sheet(st.shell,'高台 · 贝白张拉风帆',fabric,16,20,fabricAt,linen);
+   const skin=Skins10.create(0,0,0,.137);
+   for(let j=0;j<10;j++)for(let i=0;i<8;i++){
+     const f=(a,b)=>fabricAt((i+a)/8,(j+b)/10);
+     skin(f(0,0),f(1,0),f(1,1),f(0,1))
+   }
+   for(let a of [0,1])for(let b of [0,1]){
+     const q=fabricAt(a,b),x=a?-29.121:-32.442,z=b?64.024:57.775;
+     m.pole([x,summit,z],q,.077,bronze,patina,12);
+     for(let i=0;i<4;i++){
+       const u=i/4,v=(i+1)/4;
+       stop(L(x,q[0],u+.125),L(z,q[2],u+.125),.312,.373,L(summit,q[1],u),L(summit,q[1],v),'post')
+     }
+     n.disc(x,summit+.039,z,.159,.077,metal,patina,14);
+     m.disc(...q,.137,.149,champagne,patina,14);
+     n.disc(q[0],q[1]+.085,q[2],.099,.044,porcelain,light,13);
+     glowAt(q[0],q[1]-.14,q[2],3.262,.587,true);
+     wash(x,summit,z,4.033,4.061,0,.218)
+   }
+   for(let k of [0,1])for(let side of [0,1]){
+     const edge=Array.from({length:17},(_,i)=>side?fabricAt(i/16,k):fabricAt(k,i/16));
+     m.pipe(edge,.062,deep,smooth,8,20);
+     n.pipe(edge.map(([x,y,z])=>[x,y-.055,z]),.019,porcelain,light,6,20)
+   }
+   for(let i=1;i<7;i++){
+     n.pipe(Array.from({length:13},(_,j)=>fabricAt(i/7,j/12)),.012,biscuit,fabric,6,12)
+   }
+   const tip=fabricAt(1,1);
+   flutter(st.details,tip[0],tip[1]+1.327,tip[2],-.253,indigo);
+   m.pole(tip,[tip[0],tip[1]+1.449,tip[2]],.036,pewter,patina,9);
+   stop(tip[0],tip[2],.086,.086,tip[1],tip[1]+1.489,'post')
+ }
  function tower(){
-   const st=sector('云帆 · 双层水滑塔',-31.48,6.76,62.31,102,632),{m,n}=st;
+   const st=sector('云帆 · 三层水滑塔',-31.48,6.76,62.31,102,632),{m,n}=st;
    const build=(x0,x1,z0,z1,y)=>{
       const x=(x0+x1)*.5,z=(z0+z1)*.5,w=x1-x0,d=z1-z0;
       patio(m,n,x,z,w,d,y,.356,false);
@@ -1027,7 +1139,7 @@ const MoonBay10=(()=>{
    stop(-29.263,61.251,.168,4.397,.571,4.094,'wall');
    m.panel(-31.126,2.247,58.681,3.462,3.36,.226,0xcfc6b1,stone);
    stop(-31.126,58.681,3.461,.248,.531,3.968,'wall');
-   plaque(st.details,-31.09,2.466,58.495,'海湾滑梯','S L I D E S    /    0 1   —   0 2',2.611,PI);
+   plaque(st.details,-31.09,2.466,58.495,'海湾滑梯','S L I D E S    /    0 1   —   0 3',2.611,PI);
    for(let j=0;j<13;j++){
      let x=-35.542+.434*j;
      m.panel(x,3.417,68.754,.128,5.768,.167,j%3?tobacco:bronze,j%3?walnut:patina,0,[0,.184,0])
@@ -1041,14 +1153,13 @@ const MoonBay10=(()=>{
       [-28.757,66.682,-30.142,66.682,lower],
       [-35.673,64.637,-35.673,68.768,mid],[-35.628,64.639,-33.697,64.639,mid],[-35.628,68.789,-33.707,68.789,mid],
       [-35.076,57.361,-31.551,57.361,upper],[-31.571,57.366,-31.571,52.958,upper],
-      [-31.571,52.958,-27.552,52.958,upper],[-27.552,52.958,-27.552,57.366,upper],[-35.071,57.416,-35.071,58.116,upper],
-      [-35.071,60.438,-35.071,64.361,upper],[-35.019,64.364,-30.21,64.364,upper],
-      [-27.554,57.368,-27.554,68.776,upper],[-27.536,68.796,-30.187,68.796,upper],
+      [-31.571,52.958,-27.552,52.958,upper],[-27.552,52.958,-27.552,57.366,upper],[-35.071,57.416,-35.071,64.361,upper],[-35.019,64.364,-30.21,64.364,upper],
+      [-27.554,57.368,-27.554,64.707,upper],[-27.554,66.69,-27.554,68.776,upper],[-27.536,68.796,-30.187,68.796,upper],
       [-30.116,64.428,-30.116,66.806,upper]
    ])rail(m,[u,v],[x,z],y,1.056,'glass');
    for(let i of [-1,1]){
      bollard(m,-35.454,66.678+1.497*i,mid,.117,.741);
-     bollard(m,-27.868,67.024+1.021*i,upper,.131,.796)
+     if(i>0)bollard(m,-27.868,68.265,upper,.131,.796)
    }
    // A real slatted spandrel conceals the stair turn on the marine side.
    for(let j=0;j<27;j++){
@@ -1059,7 +1170,7 @@ const MoonBay10=(()=>{
    // Spandrel bays on the two sides deliberately skip the full entrance width.
    stop(-27.761,59.219,.133,2.886,4.59,7.961,'wall');
    stop(-27.761,63.505,.133,1.121,4.59,7.961,'wall');
-   plaque(st.details,-27.509,6.791,61.271,'云 帆 海 浴 场','M O O N   B A Y    /    0 1   —   0 2',3.611,PI*.5);
+   plaque(st.details,-27.509,6.791,61.271,'云 帆 海 浴 场','M O O N   B A Y    /    0 1   —   0 3',3.611,PI*.5);
    plaque(st.details,-30.217,6.423,58.716,'01　内湾','B A Y    /    + 4 . 5   M',1.722);
    plaque(st.details,-28.773,5.49,65.038,'观海台　↑','U P P E R    /    0 2',1.442,-PI*.5,true);
    for(let s of [-1,1]){
@@ -1085,14 +1196,14 @@ const MoonBay10=(()=>{
        glowAt(u,11.858,v,4.467,.881,true);wash(u,upper,v,5.851,6.771,0,.387);
       }
    }
-   plaque(st.details,-34.17,9.196,62.842,'02　回湾','S E A    /    + 8 . 4   M',1.479,PI*.5);
+   plaque(st.details,-34.17,9.196,62.842,'环湾直达','0 3    /    E X P R E S S',1.479,PI*.5);
    stop(-34.746,62.842,.39,3.783,upper,9.844,'wall');
    m.panel(-34.824,9.083,62.842,.248,1.381,3.478,deep,smooth,.061);
    n.panel(-34.643,9.823,62.842,.047,.028,3.369,porcelain,light);
    for(let i=0;i<13;i++)n.panel(-34.661,9.107,61.379+i*.247,.077,1.406,.084,ash,oak);
    n.panel(-34.42,9.166,62.842,.334,.276,.116,bronze,patina);
    rescueRing(n,-31.878,5.012,64.456);
-   canopy(st);st.finish()
+   canopy(st);skyDeck(st,build);st.finish()
  }
  tower();
 
@@ -1100,40 +1211,85 @@ const MoonBay10=(()=>{
  // transverse collars, hull clearance and the rider's acceleration.
  const channels=[];
  const wetLiner=phong('瓷白 · 湿式航槽',0xffffff,117,0xb0c9c3,{vertexColors:true});
+ const wake={value:new T.Vector2(-30,-30)};
  const flumeFilm=new T.ShaderMaterial({
    transparent:true,depthWrite:false,side:T.DoubleSide,
-   uniforms:{tiles10:{value:seaTiles},washTime:waveTime,bathSun:fx.dir,night10:nightMix,late10:midnight9},
+   uniforms:{tiles10:{value:seaTiles},washTime:waveTime,bathSun:fx.dir,night10:nightMix,late10:midnight9,rides10:wake},
    vertexShader:`uniform float washTime;
-    varying vec2 slip;varying vec3 waterPoint,axis;
+    uniform vec2 rides10; attribute vec4 crest10;
+    varying vec4 slip;varying vec3 waterPoint,axis;
     void main(){
       vec3 p=position;
-      p.y+=.0067*sin(uv.x*158.-washTime*14.4+cos(uv.y*15.2));
-      p.y+=.0039*sin(uv.x*248.-washTime*19.+uv.y*11.4);
-      slip=uv;waterPoint=p;axis=normal;
+      float s=crest10.x,v=uv.y*2.-1.,lead=mix(rides10.x,rides10.y,crest10.w)-s;
+      float rider=smoothstep(-.66,.45,lead)*(1.-smoothstep(.45,3.78,lead));
+      float curl=max(0.,crest10.y*v);
+      float crest=.18*curl+.059*rider;
+      p.y+=(.0067+crest*.085)*sin(s*5.4-washTime*14.4+cos(v*6.17));
+      p.y+=.0039*sin(s*9.25-washTime*19.+v*5.64);
+      p.y+=crest*smoothstep(.13,.88,abs(v))*(.763+.237*sin(s*7.91-washTime*8.84));
+      slip=vec4(s,v,crest10.z,crest);waterPoint=p;axis=normal;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
    fragmentShader:`uniform sampler2D tiles10;uniform vec3 bathSun;
     uniform float washTime,night10,late10;
-    varying vec2 slip;varying vec3 waterPoint,axis;
+    varying vec4 slip;varying vec3 waterPoint,axis;
     void main(){
-      float side=abs(slip.y-.5)*2.;
-      vec4 wave=texture2D(tiles10,vec2(slip.x*2.681-.392*washTime,slip.y*.494));
-      vec4 foam=texture2D(tiles10,vec2(slip.x*4.93-.751*washTime,slip.y*.89)+wave.rg*.029);
+      float side=abs(slip.y);
+      vec4 wave=texture2D(tiles10,vec2(slip.x*.131-.492*washTime,slip.y*.263));
+      vec4 foam=texture2D(tiles10,vec2(slip.x*.419-.965*washTime,slip.y*.593)+wave.rg*.079);
       float haze=smoothstep(.18,.72,mix(wave.z,foam.z,.56)+.22*wave.a);
-      float bands=pow(abs(sin(37.39*slip.y+9.*wave.r+foam.b)),2.);
+      float bands=pow(abs(sin(16.39*slip.y+9.*wave.r+foam.b)),2.);
       vec3 eye=normalize(cameraPosition-waterPoint);
       vec3 n=normalize(axis*sign(dot(axis,eye))+vec3(wave.r-.5,.22*foam.a,wave.g-.5)*.47);
       float shine=pow(max(0.,dot(reflect(-eye,n),bathSun)),64.);
       float rim=pow(1.-clamp(dot(eye,n),0.,1.),2.);
-      vec3 colour=mix(vec3(.36,.754,.822),vec3(.823,.974,.978),haze*.56+bands*.136+rim*.229);
+      vec3 colour=mix(vec3(.264,.712,.794),vec3(.842,.973,.977),haze*.5+bands*.136+rim*.229);
       colour=mix(colour,vec3(.381,.624,.767),.27*night10);
       colour=mix(colour,vec3(.171,.49,.637),.64*late10);
       float outer=smoothstep(.54,.993,side+.123*(wave.b-.5));
+      float lace=smoothstep(.49,.86,foam.g*.647+wave.a*.592+.32*bands);
+      float froth=clamp((slip.w*14.+.227*outer)*lace,0.,1.);
       colour+=vec3(.26,.19,.17)*(outer*.463+shine+.23*rim);
-      gl_FragColor=vec4(colour,(.63+.29*haze+.12*outer)*(1.-smoothstep(.92,1.,side)));
+      colour=mix(colour,vec3(.969,.998,1.)*(1.-.267*night10),froth);
+      float opacity=mix(.621+.29*haze,.152+.124*haze+.224*rim,slip.z);
+      gl_FragColor=vec4(colour,clamp(opacity+.148*outer+froth*.51,0.,1.)*(1.-smoothstep(.892,1.,side)));
     }`
  });
- function splashSite(st,x,z,yaw,r=1){
+ // Only the active lane emits this tiny local bow wave. No CPU particles.
+ function sprayBow(st){
+   const g=new T.BufferGeometry(),seeds=[];
+   for(let i=0;i<136;i++)seeds.push(hash(i,27),hash(i,212),hash(737,i));
+   g.setAttribute('position',new T.Float32BufferAttribute(seeds,3));
+   const m=new T.ShaderMaterial({
+     uniforms:{phase:waveTime,pixel:{value:620},dusk:nightMix,force:{value:0}},
+     transparent:true,depthWrite:false,
+     vertexShader:`uniform float phase,pixel,force;varying float a;
+      void main(){
+       float side=sign(position.z-.5);
+       float u=fract(position.x+phase*(2.64+.72*position.y));
+       float r=position.y*(.66+.34*force);
+       vec3 p=vec3(side*(.31+.392*u+.12*r),.092+.141*u+.439*r*4.*u*(1.-u),-.49+1.17*u+.257*position.z);
+       vec4 eye=modelViewMatrix*vec4(p,1.);
+       gl_Position=projectionMatrix*eye;
+       gl_PointSize=clamp(pixel*(.006+.018*r)/max(.24,-eye.z),1.,14.);
+       a=(1.-smoothstep(.427,1.,u))*(.172+.524*force);
+      }`,
+     fragmentShader:`uniform float dusk;varying float a;
+      void main(){
+       float f=1.-smoothstep(.05,.485,length(gl_PointCoord-.5));
+       gl_FragColor=vec4(mix(vec3(.932,.984,1.),vec3(.578,.804,.883),dusk),f*a);
+      }`
+   });
+   const bow=new T.Points(g,m);bow.name='滑行 · 近身水花';bow.visible=false;
+   bow.frustumCulled=false;bow.renderOrder=7;st.details.add(bow);mirrorExcluded.push(m);
+   detailCallbacks.push(()=>{if(bow.visible)m.uniforms.pixel.value=canv.height*.823});
+   return (p=null,index=0,d=0,angle=0)=>{
+     if(!p){bow.visible=false;wake.value.set(-30,-30);return}
+     bow.position.copy(p);bow.rotation.y=-angle;bow.visible=true;
+     wake.value.setComponent(index,d);m.uniforms.force.value=S(.13,8.917,d)
+   }
+ }
+ function splashSite(st,x,z,yaw,r=1,onDemand=false){
    const mist=new T.BufferGeometry(),data=[];
    for(let j=0;j<327;j++)data.push(hash(j,13),hash(j,22),hash(727,j));
    mist.setAttribute('position',new T.Float32BufferAttribute(data,3));
@@ -1158,12 +1314,12 @@ const MoonBay10=(()=>{
    }));
    droplets.position.set(x,.113,z);droplets.rotation.y=-yaw;droplets.renderOrder=6;droplets.frustumCulled=false;
    st.details.add(droplets);mirrorExcluded.push(droplets.material);
-   const mat=new T.ShaderMaterial({uniforms:{foamT:waveTime,seaTex:{value:seaTiles},grain:{value:lut},night10:nightMix},
+   const mat=new T.ShaderMaterial({uniforms:{foamT:waveTime,seaTex:{value:seaTiles},grain:{value:lut},night10:nightMix,impact10:onDemand?delta:{value:1}},
      depthWrite:false,transparent:true,
      vertexShader:`varying vec2 q;void main(){
       q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
      }`,
-     fragmentShader:`uniform float foamT,night10;uniform sampler2D seaTex,grain;varying vec2 q;
+     fragmentShader:`uniform float foamT,night10,impact10;uniform sampler2D seaTex,grain;varying vec2 q;
       void main(){
        vec2 uv=vec2(q.x,q.y-.356*foamT);
        vec4 a=texture2D(seaTex,uv*.633);
@@ -1171,38 +1327,196 @@ const MoonBay10=(()=>{
        float g=length((q-.5)*vec2(2.32,2.128));
        float t=smoothstep(.281,.79,a.b*.41+b.g*.76+a.a*.381);
        float shape=1.-smoothstep(.34,.96,g+.27*(b.r-.5));
-       gl_FragColor=vec4(mix(vec3(.826,.947,.936),vec3(.497,.671,.729),night10),shape*(.217+.621*t));
+       gl_FragColor=vec4(mix(vec3(.826,.947,.936),vec3(.497,.671,.729),night10),shape*(.217+.621*t)*impact10);
       }`
    });
    const foam=draw(st.details,plane,mat,'出水口 · 泡沫',false);
    foam.position.set(x+sin(yaw)*1.498,.113,z-cos(yaw)*1.498);foam.rotation.y=-yaw;foam.scale.set(3.944*r,1,5.242*r);
    foam.renderOrder=2;mirrorExcluded.push(mat);
    detailCallbacks.push(()=>{droplets.material.uniforms.pixels.value=canv.height*.946});
-   game.tick((t,dt)=>{delta.value*=Math.exp(-3.173*dt)});
+   if(onDemand)foam.visible=droplets.visible=false;
+   game.tick((t,dt)=>{
+     if(delta.value>.001)delta.value*=Math.exp(-3.173*dt);
+     if(onDemand)foam.visible=droplets.visible=delta.value>.031
+   });
    return delta
  }
+ // A separate south-east branch starts on the float after the third arch.
+ // A swimmer returns via a second, lower flight outside the launching lane.
+ function flyingFish(){
+   const st=sector('飞鱼 · 海上跳板',-.45,1.997,60.586,86,312),{m,n}=st;
+   const z=61.309,H=2.488,tip=3.264,target=6.464,topX=.862;
+   const floatStart=[-11.876,56.449],floatEnd=[-5.137,z];
+   steppingPad(m,n,floatStart,floatEnd,1.13,-.285,3);
+   patio(m,n,-3.845,60.863,3.214,7.032,deckY);
+   patio(m,n,-.262,58.758,3.958,2.826,deckY);
+   // The side lane is deliberately below the diving flight: its final tread
+   // sits below the mean waterline so a player can swim up and walk out.
+   for(let i=0;i<5;i++){
+     const x=1.921+.394*i,y=deckY-.175*(i+1);
+     m.panel(x,y-.093,58.773,.402,.184,2.379,ash,oak);
+     n.panel(x+.141,y-.014,58.772,.047,.035,2.383,champagne,patina);
+     n.panel(x+.201,y-.061,58.769,.015,.043,2.016,porcelain,light);
+     game.floor(x,58.773,.408,2.379,0,y);
+     shape(x,58.773,.413,2.379)
+   }
+   for(let s of [-1,1]){
+     const u=58.769+s*1.091;
+     m.pipe([[1.262,deckY,u],[1.422,1.379,u],[2.184,1.194,u],[3.422,.68,u],[3.608,-.317,u]],.039,pewter,patina,9,16);
+     stop(2.411,u,2.464,.106,-.758,1.362,'rail');
+     pier(m,1.422,u,deckY,.133,0);
+     n.disc(1.418,.837,u,.081,.397,bronze,patina,12);
+     glowAt(1.41,1.233,u,1.767,.587)
+   }
+   stair(-2.252,.488,z,deckY,H,1.964,11,m,n);
+   patio(m,n,1.037,z,1.113,2.104,H,.298,false);
+   for(let s of [-1,1]){
+     const u=z+s*.926;
+     pedestal(m,n,1.382,u,H,.947);
+     rail(m,[.498,u],[1.459,u],H,1.048,'glass');
+     m.pole([1.396,1.214,u],[2.121,2.257,z+s*.386],.057,bronze,patina,11);
+     n.pole([1.328,1.228,u],[2.04,2.235,z+s*.386],.019,pewter,patina,8);
+     stop(1.814,z+s*.636,.618,.474,1.367,2.312,'brace');
+     m.panel(.586,H-.347,u,.977,.077,.082,bronze,patina)
+   }
+   const board=make('弹性跳板',st.shell,1.561,H,z),b=model(board);
+   b.panel(.926,-.079,0,1.928,.151,1.041,shell,smooth,.037);
+   b.panel(.936,-.003,0,1.843,.018,.937,0x529591,fabric);
+   for(let s of [-1,1]){
+     b.panel(.922,-.086,s*.516,1.851,.038,.019,deep,smooth);
+     b.panel(.926,-.077,s*.532,1.819,.022,.015,porcelain,light)
+   }
+   for(let j=0;j<17;j++)b.panel(.117+.102*j,.011,0,.028,.009,.844,j>13?linen:0x427878,fabric);
+   b.end();slab(2.484,z,1.939,1.053,H,.159);
+   shape(1.083,z,4.825,2.137);
+   for(let s of [-1,1]){
+     const x=-3.824+1.274*s;
+     bollard(m,x,64.086,deckY,.104,.619);
+     pier(m,x,57.679,deckY,.109,.14)
+   }
+   rail(m,[-5.324,64.258],[-2.379,64.258],deckY,.994);
+   rail(m,[-2.379,64.258],[-2.379,62.375],deckY,.994);
+   rail(m,[-5.327,57.499],[-.074,57.499],deckY,.996);
+   rescueRing(n,-4.617,1.083,57.645);
+   plaque(st.details,-3.885,1.399,64.177,'飞鱼跳台','F L Y I N G   F I S H',1.887,PI,true);
+   rescueRing(n,-2.556,1.086,63.327,-PI/2);
+   medallion(n,-3.799,.589,z,.561,-PI/2);
+   wash(-3.867,deckY,z,4.122,5.32,0,.259);
+   // Soft floating foam segments yield to the swimmer, just like the
+   // existing bath rope. The gap is large enough to land inside the ring.
+   const buoy=make('跳水浮圈',st.shell,target,.062,z),r=model(buoy,false);
+   for(let j=0;j<32;j++){
+     const a=j*TAU/32,b=(j+1)*TAU/32;
+     const pick=j%8;
+     r.pole(roundVec(0,0,0,1.321,a),roundVec(0,0,0,1.321,b),.121,
+         pick===0||pick===7?linen:pick===1||pick===6?champagne:indigo,smooth,9);
+     if(pick===0)r.disc(1.32*cos(a),.111,1.32*sin(a),.059,.04,porcelain,light,12)
+   }
+   r.hoop(0,.016,0,1.47,.021,rope,fabric,'y',46);r.end();
+   shape(target,z,3.636,3.636);
+   const splash=splashSite(st,target-1.27,z,PI/2,.648,true);
+   const elapsed=3.982,step=(u,p,start)=>{
+     const t=u*elapsed;
+     if(t<.76){
+       rideLerp(p,start,{x:1.976,y:H,z,yaw:PI/2,pitch:-.311},t/.76);
+       return
+     }
+     if(t<1.364){
+       const f=(t-.76)/.604,dip=sin(PI*f)**2;
+       board.rotation.z=-.074*dip;
+       p.x=L(1.976,tip,f*f);p.y=H-.147*dip;p.z=z;
+       p.pitch=L(-.311,.079,f);p.yaw=PI/2;
+       return
+     }
+     board.rotation.z=0;
+     const f=clamp((t-1.364)/1.281,0,1),v=S(2.645,2.914,t);
+     p.x=L(tip,target,f)+.274*v;p.z=z;p.y=H*(1-f)+4*2.532*f*(1-f)-.607*f- .553*v;
+     p.pitch=.079-.621*S(.097,.886,f)+.489*S(2.457,2.997,t);p.yaw=L(PI/2,-.916,S(2.573,elapsed,t));
+     if(f>.931&&v<.824)splash.value=1
+   };
+   const jump=()=>{
+     const start={...P};
+     game.ride(elapsed,(u,p)=>step(u,p,start),()=>{
+       board.rotation.z=0;
+       const q=atEnd({x:target+.274,y:-1.16,z},2.389);
+       place(q.x,q.z,-.916,-.053,q.y);chime()
+     },'飞鱼跳台')
+   };
+   const near=()=>abs(P.y-H)<.292&&P.x>.146&&abs(P.z-z)<.951;
+   action(1.842,H,z,2.136,'飞鱼跳台 · 跃入浮圈',jump,near,.566);
+   Trips.point('bayDive','飞鱼跳台',topX,H,z,PI/2,-.299,'浮桥赛三号门后接东侧浮台。沿短梯上跳板，跃入蓝白浮圈，从旁边的亲水踏步上岸。',2.374);
+   Trips.shortcuts.bayDive=jump;
+   detailCallbacks.push(camera=>{
+     if(!st.details.visible||!st.shell.visible)return;
+     const time=waveTime.value;
+     buoy.position.y=.062+.031*sin(2.644*time)-.119*splash.value;
+     buoy.rotation.set(.016*sin(2.39*time),.061*sin(.783*time),.023*cos(2.94*time))
+   });
+   st.finish();
+   return {floatStart,floatEnd,tip,target,z,height:H,landing:[target+.274,-1.16,z],elapsed,jump}
+ }
+ const dive=flyingFish();
  function channel(st,title,nodes,r,outer=false){
    const {m,n}=st,curve=new T.CatmullRomCurve3(nodes.map(p=>new V(...p)),false,'centripetal');
    curve.arcLengthDivisions=681;curve.updateArcLengths();
-   const length=curve.getLength(),sectionCount=Math.ceil(length/.24);
+   const length=curve.getLength(),sectionCount=Math.ceil(length/(outer?.321:.243));
    function section(u){
      let p=curve.getPointAt(u),dir=curve.getTangentAt(u);
      let yaw=Math.atan2(dir.x,-dir.z),pitch=Math.atan2(dir.y,hypot(dir.x,dir.z));
      const v=curve.getTangentAt(clamp(u-.012,0,1)),w=curve.getTangentAt(clamp(u+.012,0,1));
-     const bend=clamp((w.x*v.z-v.x*w.z)*2.417,-.171,.171)*S(0,.104,u)*S(1,.891,u);
+     const bend=outer?.362*Math.tanh((w.x*v.z-v.x*w.z)*3.476)*S(0,.039,u)*S(1,.928,u):clamp((w.x*v.z-v.x*w.z)*2.417,-.171,.171)*S(0,.104,u)*S(1,.891,u);
      const edge=(a,rim=0,lift=0)=>{
        const X=(r+rim)*sin(a),h=p.y+r-(r+rim)*cos(a)+lift+bend*X;
        return [p.x+cos(yaw)*X,h,p.z+sin(yaw)*X]
      };
-     return {p,yaw,pitch,bend,edge}
+     return {p,yaw,pitch,bend,edge,u}
    }
    let sections=Array.from({length:sectionCount+1},(_,i)=>section(i/sectionCount));
    const p=(u,v)=>sections[Math.round(u*sectionCount)].edge(PI*(v-.5));
    const outerP=(u,v)=>sections[Math.round(u*sectionCount)].edge(PI*(v-.5),.09);
    const film=(u,v)=>sections[Math.round(u*sectionCount)].edge((v-.5)*1.719,-.027,.064*(1.-.864*(2*v-1)**2));
-   sheet(st.shell,title+' · 内槽',wetLiner,sectionCount,30,p,(u,v)=>abs(v-.5)>.46?indigo:porcelain);
-   sheet(st.shell,title+' · 外壳',smooth,sectionCount,26,outerP,(u,v)=>abs(v-.5)>.377?(outer?deep:ink):shell);
+   // Use the actual section indices on both sides of each glazing joint.
+   // In the clear spans the opaque ceramic and its backing are physically
+   // absent. A single shared water film runs continuously over the joints.
+   const windows=outer?[[.322,.531],[.619,.786]].map(ab=>ab.map(v=>Math.round(sectionCount*v))):[];
+   function surface(label,mat,fn,nv,tint,clear=false){
+     const geo=sheet(null,label,mat,sectionCount,nv,fn,tint);
+     if(windows.length){
+       const ix=geo.index.array,list=[];
+       for(let j=0;j<nv;j++)for(let i=0;i<sectionCount;i++){
+         if(clear!==windows.some(([a,b])=>i>=a&&i<b))continue;
+         const t=(i+j*sectionCount)*6;
+         for(let k=0;k<6;k++)list.push(ix[t+k])
+       }
+       geo.setIndex(list)
+     }
+     return draw(st.shell,geo,mat,title+' · '+label,!clear)
+   }
+   surface('内槽',wetLiner,p,26,(u,v)=>abs(v-.5)>.46?indigo:porcelain);
+   surface('外壳',smooth,outerP,22,(u,v)=>abs(v-.5)>.377?(outer?deep:ink):shell);
+   if(outer){
+     surface('夹层玻璃 · 内面',glass,p,26,0xc6edf1,true).renderOrder=2;
+     surface('夹层玻璃 · 外面',glass,outerP,22,0x82ced4,true).renderOrder=1;
+     for(const j of windows.flat()){
+       const q=sections[j],hoop=[];
+       for(let k=0;k<=26;k++){
+         const a=PI*(k/26-.5);
+         hoop.push(q.edge(a,.112));
+         if(!k)continue;
+         const b=a-PI/26;
+         m.face(q.edge(a),q.edge(b),q.edge(b,.095),q.edge(a,.095),champagne,patina)
+       }
+       m.pipe(hoop,.067,champagne,patina,8,28);
+       n.pipe(hoop.map(p=>[p[0],p[1]-.034,p[2]]),.04,porcelain,light,7,28)
+     }
+   }
    const filmFace=sheet(st.shell,title+' · 流水',flumeFilm,sectionCount,16,film,porcelain,false);
+   const pulses=[];
+   for(let j=0;j<=16;j++)for(let i=0;i<=sectionCount;i++){
+     const clear=windows.some(([a,b])=>i>=a&&i<=b);
+     pulses.push(length*i/sectionCount,sections[i].bend,clear?1:0,outer?1:0)
+   }
+   filmFace.geometry.setAttribute('crest10',new T.Float32BufferAttribute(pulses,4));
    filmFace.renderOrder=3;mirrorExcluded.push(flumeFilm);
    for(let j of [-1,1]){
       const cords=sections.map(q=>q.edge(j*PI*.5,.057));
@@ -1226,8 +1540,8 @@ const MoonBay10=(()=>{
       n.pipe(pts,.048,bronze,patina,7,24);
       for(let k of [-1,1]){
        const [x,y,z]=q.edge(k*1.432,.159);
-       n.bulb(x,y,z,.067,.124,.071,champagne,patina);
-       if(!(j%2))glowAt(x,y,z,1.437,.541)
+       n.bulb(x,y,z,.067,.119,.071,champagne,patina);
+       if(!(j%2))glowAt(x,y,z,outer?1.771:1.437,.541,false,outer&&j%4?0x7ac6d9:0xffc690)
       }
    }
    const y0=nodes[0][1],steps=Math.ceil(length/.347),ds=length/steps;
@@ -1236,14 +1550,14 @@ const MoonBay10=(()=>{
    for(let i=0;i<steps;i++){
     const a=section(i/steps),b=section((i+1)/steps),q=section((i+.5)/steps);
     const x=q.p.x,z=q.p.z;
-    const speed=sqrt(max(.979,1.061+17.937*(y0-b.p.y)-.436*(i+1)*ds));
+    const speed=sqrt(max(.979,outer?lastSpeed**2+17.937*(a.p.y-b.p.y)-ds*(.436+.0061*lastSpeed**2):1.061+17.937*(y0-b.p.y)-.436*(i+1)*ds));
     duration+=2*ds/(speed+lastSpeed);
     schedule.push(duration);lastSpeed=speed;
     const high=max(a.p.y,b.p.y)+r+.153+abs(q.bend)*r,lo=min(a.p.y,b.p.y)-.128;
     stop(x,z,2*r+.25,ds+.224,lo,high,'slide',-q.yaw);
     if(i%5===2)shape(x,z,r*2+.251,1.784,-q.yaw)
    }
-   const supports=outer?[.096,.218,.344,.463,.579,.687,.81,.929]:[.054,.221,.427,.612,.792,.917];
+   const supports=outer?[.089,.148,.279,.362,.447,.539,.621,.703,.777,.856,.935]:[.054,.221,.427,.612,.792,.917];
    for(let f of supports){
     const q=section(f),p=q.p,low=groundY(p.x,p.z);
     if(p.y-low<.117)continue;
@@ -1251,16 +1565,40 @@ const MoonBay10=(()=>{
       const close=channels[0].sections.some(v=>hypot(v.p.x-p.x,v.p.z-p.z)<2.52);
       if(close)continue
     }
-    const h=p.y-.109;
-    m.pole([p.x,low-.627,p.z],[p.x,h,p.z],.156,bronze,patina,12);
-    m.disc(p.x,h-.104,p.z,.264,.215,metal,patina,14);
-    n.disc(p.x,h-.241,p.z,.191,.047,champagne,patina,14);
-    if(h>.487)m.disc(p.x,.028,p.z,.281,.831,0x867969,stone,14);
-    stop(p.x,p.z,.381,.381,low-.627,h-.137,'post');
+    const h=p.y-.109,tall=outer&&h>4.34,R=tall?.174+.071*S(4,14,h):.156;
+    m.pole([p.x,low-.627,p.z],[p.x,h,p.z],R,tall?indigo:bronze,tall?smooth:patina,12);
+    m.disc(p.x,h-.104,p.z,R+.106,.215,metal,patina,14);
+    n.disc(p.x,h-.241,p.z,R+.035,.047,champagne,patina,14);
+    if(h>.487){
+      m.disc(p.x,.028,p.z,R+.125,.831,0x857e72,stone,14);
+      stop(p.x,p.z,2*R+.25,2*R+.25,-.392,.445,'post')
+    }
+    stop(p.x,p.z,R*2+.058,R*2+.058,low-.627,h-.148,'post');
     for(let k of [-1,1]){
       const end=q.edge(k*.881,.114);
       frameBetween(m,[p.x,max(-.075,h-.471),p.z],end,.106,.128,metal,patina)
     }
+    if(!tall)continue;
+    // Forks meet the changing pitch of the keel, not a horizontal line
+    // below it. The collision for each diagonal is split along its rise.
+    const rise=min(2.793,h*.337),reach=rise*.773;
+    for(let k of [-1,1]){
+      const base=[p.x,h-rise,p.z],to=section(f+k*reach/length).edge(0,.389);
+      m.pole(base,to,.084,bronze,patina,10);
+      m.disc(to[0],to[1]+.151,to[2],.102,.327,metal,patina,10);
+      n.disc(...to,.144,.103,pewter,patina,12);
+      for(let j=0;j<4;j++){
+        const a=j/4,b=(j+1)/4;
+        railBody([L(p.x,to[0],a),L(p.z,to[2],a)],[L(p.x,to[0],b),L(p.z,to[2],b)],.186,
+          L(base[1],to[1],a)-.091,L(base[1],to[1],b)+.069,'brace')
+      }
+    }
+    for(let y of [.466,1.144,h-rise]){
+      m.disc(p.x,y,p.z,R+.051,.171,bronze,patina,14);
+      n.disc(p.x,y+.059,p.z,R+.061,.022,champagne,patina,14)
+    }
+    n.disc(p.x,1.283,p.z,R+.01,.097,porcelain,light,16);
+    glowAt(p.x,1.271,p.z,2.561,.435,false,0xa0d5d7)
    }
    function sample(seconds){
      seconds=clamp(seconds,0,duration);
@@ -1270,19 +1608,25 @@ const MoonBay10=(()=>{
    }
    const head=section(0),last=section(1),yaw=last.yaw,entry=nodes[0];
    const spray=splashSite(st,last.p.x,last.p.z,yaw);
-   const landing={x:last.p.x+2.87*sin(yaw),y:-1.16,z:last.p.z-2.87*cos(yaw),yaw,pitch:-.031};
-   const axis={name:title,curve,length,sections,section,duration,sample,schedule,head,last,entry,landing,spray};
+   const endX=last.p.x+2.87*sin(yaw),endZ=last.p.z-2.87*cos(yaw);
+   const landing={x:endX,y:max(-1.16,groundY(endX,endZ)),z:endZ,yaw,pitch:-.031};
+   const axis={name:title,curve,length,sections,section,duration,sample,schedule,head,last,entry,landing,spray,windows:windows.map(ab=>ab.map(v=>v/sectionCount))};
    channels.push(axis);return axis
  }
  function channelsAtSea(){
-   const st=sector('海湾 · 双线滑道',-33,3.7,61.26,104,454);
+   const st=sector('海湾 · 双线滑道',-13,8.17,59.26,104,454);
    channel(st,'内湾',[
-     [-32.78,4.46,62],[-35.52,4.18,61.75],[-37.75,3.55,59.72],[-37.43,2.9,56.65],
-     [-35.5,1.79,54.48],[-32.2,.73,53.05],[-29.28,.25,52.39]],1.043);
+     [-32.78,4.46,62],[-35.43,4.1,61.861],[-37.46,3.627,60.564],
+     [-37.97,3.092,58.032],[-36.719,2.431,55.629],[-34.138,1.579,54.067],
+     [-30.812,.98,53.23],[-29.211,.57,51.704],[-28.753,.247,49.782]],1.043);
    channel(st,'回湾',[
-     [-35.181,8.349,59.244],[-37.673,8.081,59.069],[-40.216,7.466,59.899],
-     [-41.297,6.579,62.942],[-40.039,5.449,66.924],[-36.378,4.391,71.16],
-     [-31.775,3.453,71.967],[-26.863,2.476,70.301],[-21.292,1.362,68.954],[-17.761,.247,67.44]],1.081,true);
+     [-35.181,17.589,59.244],[-37.762,16.693,59.105],[-40.109,15.738,60.164],
+     [-40.731,14.681,62.873],[-38.427,13.375,65.863],[-33.736,12.221,67.194],
+     [-27.918,11.336,68.041],[-19.452,10.043,69.614],[-11.678,8.718,71.088],
+     [-4.235,7.391,73.644],[3.164,6.553,74.108],[9.964,5.637,70.097],
+     [11.701,4.796,64.027],[9.27,3.619,58.876],[4.786,2.196,53.741],
+     [2.415,1.052,48.958],[2.08,.526,45.212],[2.674,.247,41.877]],1.081,true);
+   const bow=sprayBow(st);
    for(let [i,q] of channels.entries()){
     const [x,y,z]=q.entry;
     const outer=i===1;
@@ -1307,20 +1651,24 @@ const MoonBay10=(()=>{
        const a=q.sample(travel),f=S(0,.325,travel),tilt=clamp(a.pitch-.123,-.542,.041);
        p.x=a.p.x+.267*(1-f);p.y=a.p.y-.411+.02*sin(travel*15);p.z=a.p.z;
        p.yaw=a.yaw;p.pitch=L(-.276,tilt,f);
+       bow(a.p,i,a.u*q.length,a.yaw);
        return a
      }
      const u=clamp((travel-q.duration)/.763,0,1),v=(1-pow(1-u,2.281));
-     if(u<.17)q.spray.value=1;
+     bow();if(u<.17)q.spray.value=1;
      p.x=L(last.p.x,q.landing.x,v);p.z=L(last.p.z,q.landing.z,v);
      p.y=L(last.p.y-.411,q.landing.y,S(0,1,u))-.162*sin(PI*u);
      p.yaw=last.yaw;p.pitch=-.112+.116*sin(PI*u);
      return last
     };
     const ride=()=>{
+     // The original second-floor entry is an express transfer. Never
+     // interpolate through the old canopy to reach the third-floor seat.
+     if(outer&&P.y<summit-1)place(-33.596,z,-PI/2,-.184,summit);
      const from={...P},span=.911+q.duration+.763;
      if(!outer){
        game.ride(span,(u,p)=>run(p,u*span,from),()=>{
-         const pos=atEnd(q.landing,3.24);
+         bow();const pos=atEnd(q.landing,3.24);
          place(pos.x,pos.z,q.landing.yaw,q.landing.pitch,pos.y);chime()
        },'海湾滑梯');
        return
@@ -1340,7 +1688,7 @@ const MoonBay10=(()=>{
        if(s.external){
           const v=S(0,.61,s.t);
           const angle=Math.atan2(P.x+31.175,P.z-63.115)+clamp(s.pan,-.53,.53);
-          const eye=new V(max(-46.168,P.x+sin(angle)*(6.177+1.643*v)),P.y+7.817+clamp(s.tilt,-.64,.598)*3.641,P.z+cos(angle)*7.239);
+          const eye=new V(max(-42.288,P.x+sin(angle)*(6.177+1.643*v)),P.y+7.817+clamp(s.tilt,-.64,.598)*3.641,P.z+cos(angle)*7.239);
           Trips.gaze(eye,new V(P.x,P.y+1.077,P.z),58)
        }else Trips.camera(P.x,P.y+1.622,P.z,P.yaw+s.pan,P.pitch+s.tilt,71,.311*a.bend)
      };
@@ -1350,13 +1698,14 @@ const MoonBay10=(()=>{
        actor.root.position.set(P.x,P.y+.141,P.z);actor.root.rotation.set(-.11,PI-P.yaw,0,'YXZ');
        actor.pose(t,0,false,'滑车')
      };
-     s.free=()=>{partnerModels[state.seat].root.visible=false};
+     s.free=()=>{bow();partnerModels[state.seat].root.visible=false};
      return Trips.begin(s)
     };
     q.start=ride;
     if(outer){
-      Trips.point('bayRun','回湾长滑道',-33.596,upper,59.244,-PI/2,-.184,'从云帆二层出发，环绕海湾滑入外侧水面。可以切换跟拍或在途中拍照。',3.461);
-      action(-33.596,upper,59.244,2.425,'环湾长滑道 · 从二层出发',ride,()=>abs(P.y-upper)<.824,.634);
+      Trips.point('bayRun','回湾长滑道',-33.596,summit,59.244,-PI/2,-.184,'从云帆三层出发，滑过悬海玻璃段，沿 96 米长弧环湾入海。可切换外景跟拍。',3.461);
+      action(-33.596,upper,59.244,2.425,'环湾长滑道 · 直达三层出发',ride,()=>abs(P.y-upper)<.824,.634);
+      action(-33.596,summit,59.244,2.425,'环湾长滑道 · 96 米',ride,()=>abs(P.y-summit)<.824,.634);
       Trips.shortcuts.bayRun=ride
     }else{
       action(-31.36,4.49,62,2.293,'沿弧形滑道入海',ride,()=>abs(P.y-lower)<.849,.539);
@@ -1390,7 +1739,7 @@ const MoonBay10=(()=>{
      head.pipe([[u*.8,-.055,.045],[u*2.461,-.071,.091],[u*2.589,-.286,.177]],.021,tobacco,walnut)
    }
    m.end();head.end();stop(x,z,.673,.783,upper-.041,upper+1.707,'equipment');
-   const views=[['三叠飞瀑',-141.253,42.746,-54.138,28,11],['月牙摩天轮',-53,22.74,52,67,29],
+   const views=[['三叠飞瀑',-141.253,42.746,-54.138,28,11],['月牙摩天轮',...Ridge.wheel,79,31],
      ['云顶观星台',-133,84,-69,27,10],['蓝莓岸珊瑚站',36.81,4.658,35.861,21,10]];
    const at=i=>{
     const a=views[i];return [Math.atan2(a[1]-x,z-a[3]),Math.atan2(a[2]-y-1.534,hypot(a[1]-x,a[3]-z))]
@@ -2287,7 +2636,7 @@ const MoonBay10=(()=>{
    }
  });
  batch();lights();nursery.finish();frame.copy(previous);
- return {root,bridges,gates,metrics,swings,race,settings,recliners,channels,netBeds,mooring,drink,get served(){return drinkCounter}}
+ return {root,bridges,gates,metrics,swings,race,settings,recliners,channels,dive,netBeds,mooring,drink,get served(){return drinkCounter}}
 })();
 partial9.moon=MoonBay10;
 

@@ -45,6 +45,7 @@ const Outfit9=(()=>{
    const done=()=>{
      const style=s.preview;
      Trips.leave(true);update();
+     if(typeof source==='function'){source(style);return}
      if(style&&!(Citizen.profile.inventory[style]>0)){
        Life9.open('store',{id:'mall',category:'wear'});
        Life9.notice('喜欢这款可以选购「'+name(style)+'」，在背包中换上。')

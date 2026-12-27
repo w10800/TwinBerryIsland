@@ -99,7 +99,7 @@
   route('shore-launch',[[21.97,35.1,-1.16],[21.97,33,.51]]);
   route('shore-lake-stair',[[842,-893,-1.16],[842,-889,.69]]);
   // Real barriers are independent of the route tests.
-  start(35.352,-317,1.622,1,0);held('KeyW',true);for(let i=0;i<62;i++)run(1/90);
+  start(35.352,-317,surfaceAt(35.352,-317,2.112),1,0);held('KeyW',true);for(let i=0;i<62;i++)run(1/90);
   check('mall-glass',P.x<36&&!blocked(P.x,P.z,P.y));
   start(...local(byId.E2,4.1,0),2.02,cos(byId.E2.rotation*rad),-sin(byId.E2.rotation*rad));held('KeyW',true);for(let i=0;i<37;i++)run(1/60);
   check('suite-bed',project(byId.E2,P.x,P.z)[0]<4.6&&abs(P.y-2.02)<.02);

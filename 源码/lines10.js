@@ -108,6 +108,7 @@ const IslandLines10=(()=>{
        }
     }
     shuttle(CoastRide10,'A3','海风号','#096588','coastRide10');
+    shuttle(PassRoad10,'M1','云脊号','#325882','passRoad10');
     const river=partial9.riverRide;
     if(river)shuttle(river,'T4','银帆观光线','#ae5129','riverRide10');
     for(const l of Liner100.lines){
@@ -162,6 +163,27 @@ const IslandLines10=(()=>{
        link(a,b,gondola,Cable10.length,Cable10.total,()=>Cable10.board(i),()=>[xy(a),xy(b)])
     }
     walk('buswest1','crestGate',[],'沿步道到岚谷山门',true,'去岚谷山门接驳站');
+    // M1. Follow sidewalks from the redwood visitor guide and the
+    // western T1 stop. Keep the three-dimensional road heights in routing.
+    if(partial9.passRoad){
+       const a=partial9.passRoad.alignment,r=CoastLink100.routes.find(q=>q.key==='west').rows;
+       const sidewalk=j=>{
+          const q=r[j],u=-.781*q.w;
+          return {x:q.x+u*q.u,z:q.z+u*q.v,y:q.h}
+       };
+       const valley=stops.get('wardwoods'),west=[{x:sidewalk(0).x,z:valley.z,y:valley.y}];
+       for(let j=0;j<a.west.i-3;j+=3)west.push(sidewalk(j));
+       west.push(sidewalk(a.west.i-3),a.at(0,6.31),a.at(4.62,6.31),a.at(19,6.31),a.at(30,6.31),a.at(41,6.31));
+       walk('wardwoods','passWest10',west,'沿红杉谷南大街西侧步道，右转到云脊号站台',true,'沿雾杉高架出口左转，北行到红杉谷街区导览');
+       const east=[];
+       for(let d=a.stopE+4;d<a.length-2;d+=4.75)east.push(a.at(d,-6.319));
+       east.push(a.at(a.length,-6.319),sidewalk(a.east.i-2));
+       for(let j=a.east.i;j<r.length-3;j+=3)east.push(sidewalk(j));
+       east.push(sidewalk(r.length-3),[-192.47,-529.17,1.73],[-197.33,-529.91,1.73],[-202.15,-531.25,1.734],
+          [-215.71,-531.25,1.734],[-215.71,-519.13,1.734],[-221.94,-519.13,1.734]);
+       walk('passEast10','buswest1',east,'出海门站向北，沿西峡景观线南行至 T1 岚谷山门',true,'向东转上西峡景观线，沿大桥西侧步道去海门站')
+    }
+
     for(const [i,id] of ['high','crestTop'].entries()){
        const points=Cable10.access[i].map(([x,y,z])=>({x,y,z}));
        if(i)points.unshift({x:-672.734,y:540,z:-706.427});
@@ -255,6 +277,34 @@ const IslandLines10=(()=>{
           }
        }else walk(reach,key,[[hinge.x,stops.get(reach).z]],'沿星环湖畔北街')
     }
+    // Pier 01 · via the existing covered walk, Fushui bridge and the cove's
+    // public service street. Keep the villa threshold and ferry channel clear.
+    stop('coveBridge','拂水桥');
+    stop('cove10','岚湾里');
+    stop('karstEast','地下河 · 泊云埠');
+    const oldBayWalk=groundRoutes[5].segments.filter(a=>a.x< -157.39&&a.x> -218.5)
+       .filter((a,i,arr)=>i%3===0||i===arr.length-1);
+    const canopyWay=[[-164,-14.44,4],[-164,-8.843,1.622],[-162.731,-5.084,1.622],[-157.473,-2.732,1.622],[-157.473,1.197,1.998],
+       ...oldBayWalk,[-219,4.54,1.998],...Arcade10.canal.filter(p=>p[1]>-34.61).map(p=>[p[0],p[1],1.956])];
+    walk('cable','coveBridge',canopyWay,'下山脚站南梯，沿落日水院外廊到拂水桥',true,'沿有顶廊桥去穿林缆车下站');
+    const pierStreet=[...Arcade10.canal.filter(p=>p[1]<-35.69).map(p=>[p[0],p[1],1.897]),
+       ...[[-226.46,-59.81],[-232.42,-59.81],[-232.42,-83.6],[-246.392,-84.702],[-246.392,-87.63],[-267,-87.63],[-282,-87.63],[-306,-87.63],[-326.07,-87.63]].map(([x,z])=>[x,z,1.84])];
+    walk('coveBridge','cove10',pierStreet,'沿桥抵达岚湾里，穿过临海长街',true,'沿临海长街向东到拂水桥');
+    const dockWalk=[[-326.07,-87.63,1.84],[-345,-87.63,1.84],[-360,-87.63,1.84],[-366.38,-87.63,1.84],[-375,-89.21,1.84],[-379.35,-93.68,1.84],[-385,-97.829,1.84],[-385,-101.375,1.84],[-393.05,-101.375,1.84],[-407.43,-99.314,1.84],[-406.231,-111.99,1.84],[-406.231,-124.61,1.62],[-406.231,-136,1.62],[-411.62,-136,1.62],[-413.35,-136,1.794],[-418,-136,1.71],[-425,-136,1.28],[-431.34,-136,.82],[-437.25,-136,.66]];
+    walk('cove10','karstEast',dockWalk,'绕过陶舍西廊，沿亲水栈桥进泊云埠',true,'从泊云埠上岸，沿陶舍外侧回岚湾里');
+    // The third speed setting includes boarding and disembarking.
+    {
+       const underground=service('游船','云瀑地下河','#216762','karst10');
+       const a=stop('karstEast','地下河 · 泊云埠'),b=stop('karstWest','地下河 · 西湾埠');
+       const c=Karst10.route;
+       for(const i of [0,1]){
+          const e=link(i?b:a,i?a:b,underground,c.length,i?121.05:121,()=>Karst10.start(i),
+             ()=>sample(c.length,d=>c.point(i?c.length-d:d),6));
+          if(!i)traces.push(e)
+       }
+    }
+
+    partial9.starIsle10?.connect(stop,walk);
     // A trip can start and end at any visitor destination, even when the
     // final leg lies beyond the signed network.
     graph={stops,lines,traces,walks};

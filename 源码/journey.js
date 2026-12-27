@@ -134,7 +134,7 @@ const Trips=(()=>{
    if(!warpTo(id,{silent:true}))return false;
    shortcuts[id](guest);return true
  }
- function nameOf(k){if(k==='riverRide10')return 'T4 银帆线';if(k==='coastRide10')return 'A3 海风号';if(k==='townLiner')return '城际观光接驳';if(k==='airportRail')return '晴川机场快线';if(k==='isletFerry10')return '离岛快艇';if(k==='airTour10')return '双莓航空观光航班';if(k==='lift10')return '观景电梯';if(k==='greenBus')return 'T3 榕岸电车';if(k==='blockPutt10')return '云石三洞推杆园';if(k==='skyCable')return '云瀑连山索道';if(k==='lantern')return '海上灯阵';if(k==='bus9')return '环岛班车';if(k==='harborFerry')return '双莓快船';if(k.startsWith('summit'))return ({summitRail:'山地列车',summitGlide:'高空滑翔',summitHike:'环山徒步',summitWatch:'临海悬廊'})[k]||'山间体验';if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
+ function nameOf(k){if(k==='passRoad10')return 'M1 云脊号';if(k==='karst10')return '云瀑地下河';if(k==='riverRide10')return 'T4 银帆线';if(k==='coastRide10')return 'A3 海风号';if(k==='townLiner')return '城际观光接驳';if(k==='airportRail')return '晴川机场快线';if(k==='isletFerry10')return '离岛快艇';if(k==='airTour10')return '双莓航空观光航班';if(k==='lift10')return '观景电梯';if(k==='greenBus')return 'T3 榕岸电车';if(k==='blockPutt10')return '云石三洞推杆园';if(k==='skyCable')return '云瀑连山索道';if(k==='lantern')return '海上灯阵';if(k==='bus9')return '环岛班车';if(k==='harborFerry')return '双莓快船';if(k.startsWith('summit'))return ({summitRail:'山地列车',summitGlide:'高空滑翔',summitHike:'环山徒步',summitWatch:'临海悬廊'})[k]||'山间体验';if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
  const snapshots=new Set();
  function snapshot(label,cb=()=>{}){shot={label,cb}}
  function afterFrame(){
@@ -209,7 +209,7 @@ const Trips=(()=>{
    if(state.modal)closeSheet();if(dialogueNPC)closeTalk();
    if(document.pointerLockElement)document.exitPointerLock();
    partial9.connections?.leaving(session);
-   if(['bus9','greenBus','townLiner','coastRide10','riverRide10','airportRail','isletFerry10','harborFerry','summitRail','skyCable'].includes(session.kind))session.transferGoal=state.nav;
+   if(['bus9','greenBus','townLiner','coastRide10','riverRide10','karst10','passRoad10','airportRail','isletFerry10','harborFerry','summitRail','skyCable'].includes(session.kind))session.transferGoal=state.nav;
    introDone();stopMotion();clearKeys();state.ride=null;state.boat=false;state.swim=false;state.travel='';state.nav='';state.nearest=null;
    game.cancelRace?.();$('toast').classList.remove('up');state.noticeUntil=0;
    session.origin={...P};active=session;
@@ -292,7 +292,7 @@ const Trips=(()=>{
  }
  function net(){return active?{kind:active.kind,id:active.token,...active.net?.()}:extras.net?.()||null}
  function together(s=active){const a=peer();return a&&s&&a.kind===s.kind&&a.id===s.token?a:null}
- function hiddenPeer(){return !!(active?.draw||['cave','coral','peak','bus9'].includes(peer()?.kind)||peer()?.kind==='race')}
+ function hiddenPeer(){return !!(active?.draw||['cave','karst10','coral','peak','bus9'].includes(peer()?.kind)||peer()?.kind==='race')}
  function init(){
    $('itinerary').onclick=()=>show();$('exitTrip').onclick=()=>leave();update();
    for(let fn of snapshots)fn()

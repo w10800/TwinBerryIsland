@@ -41,12 +41,14 @@
    actions.push([a.label,pos()]);press()
  }
  async function buy(id,price){
-   const p=Citizen.profile,item=document.querySelector('[data-action="buy"][data-item="'+id+'"]');
-   check(item,'item missing '+id);let cash=p.cash,count=p.inventory[id]||0;
-   item.click();for(let i=0;i<80&&Life9.pending;i++)await new Promise(r=>setTimeout(r,5));
+   const p=Citizen.profile;check(!!Shopfront10.session&&!state.modal,'柜台未开启 '+id);
+   for(let j=0;j<12&&Shopfront10.selection.key!==id;j++)press('KeyD');
+   check(Shopfront10.selection.key===id,'item missing '+id);let cash=p.cash,count=p.inventory[id]||0;
+   await snap('counter-'+id);
+   press('KeyE');for(let i=0;i<80&&Life9.pending;i++)await new Promise(r=>setTimeout(r,5));
    let now=Citizen.profile;check(now.cash===cash-price&&now.inventory[id]===count+1,'purchase '+id);
    await snap("receipt-"+id);bought.push([id,cash,now.cash,now.inventory[id]]);
-   press('Escape');check(!state.modal,'close store');update()
+   press('Escape');check(!state.modal&&!Trips.active,'close store');update()
  }
  function ride(n){
    check(state.ride,'not riding');let start=pos(),samples=[];
@@ -106,6 +108,8 @@
  }
  for(let name of ['mall','cafe']){
    check(Resort9.visit(name),'Resort9 '+name);update();discover();interactAt(name==='mall'?'礼宾':'中庭咖啡');
+   check(Shopfront10.session?.table.id.startsWith('tideShop'),'店内柜台');press('Escape');
+   Life9.service(name);
    const b=[...document.querySelectorAll('button')].find(v=>v.textContent==='乘电梯逛商场');check(b,'old lift');
    b.click();$('choice8').click();waitRide10(true);update();check(abs(P.y-h(8))<.012,'legacy lift')
  }

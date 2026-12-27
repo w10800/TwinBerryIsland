@@ -17,16 +17,22 @@
    for(let [i,y] of b.floorsY.entries()){
      present(b,i);const title=$('heading').textContent;
      log.push([b.id,i,title]);
-     check(state.modal&&title,'no menu',b.id,i);
+     if(b.locations[i].shop){
+       check(Shopfront10.session&&!state.modal&&!!civicSpec.items[Shopfront10.selection.key],'商品未显示',b.id,i)
+     }else check(state.modal&&title,'no menu',b.id,i);
      check(location10(P.x,P.y,P.z).includes((i+1)+'F'),'hud',b.id,i);
-     closeSheet()
+     if(Trips.active)Trips.leave(true);if(state.modal)closeSheet()
    }
    showMap(b.poi);check(state.modal==='map','map',b.poi);closeSheet()
  }
  const initial=Citizen.profile.cash;
- present(C.sites.find(b=>b.id==='cook'));$('choice0').click();
+ const had=Citizen.profile.inventory.meal||0;
+ present(C.sites.find(b=>b.id==='cook'));
+ for(let i=0;i<12&&Shopfront10.selection?.key!=='meal';i++)Trips.press('KeyD');
+ check(Shopfront10.selection?.key==='meal','挑选便当');Trips.press('KeyE');
  for(let i=0;i<45&&Life9.pending;i++)await new Promise(r=>setTimeout(r,11));
- check(Citizen.profile.cash===initial-civicSpec.items.meal.price&&Citizen.profile.inventory.meal===1,'purchase',initial,Citizen.profile.cash);
+ check(Citizen.profile.cash===initial-civicSpec.items.meal.price&&Citizen.profile.inventory.meal===had+1,'purchase',initial,Citizen.profile.cash);
+ Trips.leave(true);
  const chair=C.actions.find(a=>String(a.label).includes('廊下小坐'));
  place(chair.x,chair.z,0,0,chair.y);discover();state.nearest?.fn();check(Trips.active?.kind==='civicSeat','seat');
  Trips.leave(true);check(!blocked(P.x,P.z,P.y)&&abs(P.x-chair.x)<.1,'rise');

@@ -22,7 +22,7 @@ window.hotelAudit=async()=>{
  if(!Citizen.profile)await Citizen.register('临湾旅客','hotel-fixture-729!');
  const action=()=>typeof state.nearest?.label==='function'?state.nearest.label():state.nearest?.label;
  let accountNo=0;
- for(let id of ['tide','palm','crescent','laguna']){
+ for(let id of Object.keys(Citizen.catalog.hotels)){
    for(let n of Citizen.catalog.hotels[id].rooms.map(Number)){
      if(Citizen.profile.cash<Citizen.catalog.hotels[id].price){
        if(Citizen.profile.guest){
@@ -63,7 +63,7 @@ window.captureHotel=async q=>{
    const profile=Citizen.profile;
    Object.defineProperty(Citizen,'profile',{configurable:true,get:()=>({...profile,hotel:{id,room:String(n),until:Citizen.now()+220}})});
    spec.closed=!!closed;spec.lit=!dim;
-   if(id==='crescent'||id==='laguna')Resort9.enterHotel(id,n);
+   if(!['tide','palm'].includes(id))Resort9.enterHotel(id,n);
  }
  IslandClock.send({minutes:minute,rate:0},false,true);IslandClock.tick(performance.now(),.13);
  state.time=q.time||8.37;state.speed=0;state.peer=null;

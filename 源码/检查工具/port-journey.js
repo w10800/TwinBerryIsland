@@ -32,7 +32,7 @@
  function use(want){
    discover();check(state.nearest?.label?.includes(want),'E '+want);entered.push([state.nearest.label,...pos()]);press()
  }
- function close(){if(Trips.active)press();if(state.modal)press('Escape');frame();discover();check(!state.modal&&!Trips.active,'exit')}
+ function close(){if(Shopfront10.session)press('Escape');else if(Trips.active)press();if(state.modal)press('Escape');frame();discover();check(!state.modal&&!Trips.active,'exit')}
  function level(i){
    use('电梯');check($('choice'+i),'button');$('choice'+i).click();waitRide10();frame();discover();
    check(state.nearest?.label.includes('电梯'),'landing '+i);stops.push(pos())
@@ -45,8 +45,14 @@
  async function capture(name){draw();await window.snapProof(name);images.push(name)}
  async function buy(id,amount,service=false){
    let before=Citizen.profile.cash,qty=Citizen.profile.inventory[id]||0;
-   let b=document.querySelector(service?'[data-svc9="'+id+'"]':'[data-action=buy][data-item="'+id+'"]');
-   check(b,'item '+id);b.click();
+   if(service){
+      let b=document.querySelector('[data-svc9="'+id+'"]');
+      check(b,'service '+id);b.click()
+   }else{
+      check(Shopfront10.session&&!state.modal,'柜台 '+id);
+      for(let n=0;n<14&&Shopfront10.selection.key!==id;n++)press('KeyD');
+      check(Shopfront10.selection.key===id,'item '+id);press('KeyE')
+   }
    for(let i=0;i<90&&Life9.pending;i++)await new Promise(r=>setTimeout(r,5));
    check(Citizen.profile.cash===before-amount,'cash '+id);
    if(!service)check(Citizen.profile.inventory[id]===qty+1,'bag '+id);
@@ -78,18 +84,18 @@
  walk(-35.027,-252.079);for(let i=2;i<=5;i++)level(i);
  walk(-31.513,-252.192);use('躺椅');tick(4);await capture('play-sun');close();
  begin(-13.37,-253.045,-PI/2);walk(-23.463,-253.048);
- begin(25.642,-331.214,PI);walk(25.667,-315.637);walk(29.793,-315.603);use('海鲜');await buy('restaurant',56,true);
- walk(29.798,-308.742);use('饮品');await buy('juice',26);
+ begin(25.642,-331.214,PI);walk(25.667,-315.637);walk(29.793,-315.603);walk(30.137,-313.565);use('海鲜');await buy('restaurant',56,true);
+ walk(29.798,-308.742);use('果子汽水');await buy('juice',26);
  walk(29.798,-301.858);use('面包');await buy('loaf',17);
  walk(29.85,-318.402);walk(30.623,-318.503);level(1);
- walk(30.269,-314.312);walk(30.269,-307.521);walk(30.269,-300.862);use('茶桌');check(Life9.route.arg.id==='cafe','upper tea');close();
- begin(86.421,-280.638,PI);walk(86.407,-263.364);walk(94.379,-263.334);walk(94.429,-257.196);use('花店选购');await buy('flowers',32);
+ walk(30.269,-314.312);walk(30.269,-307.521);walk(30.269,-300.862);use('茶桌');check(!!Shopfront10.session,'upper tea');close();
+ begin(86.421,-280.638,PI);walk(86.407,-263.364);walk(94.379,-263.334);walk(94.429,-257.196);use('澜花温室');await buy('flowers',32);
  walk(98.16,-258.21);level(1);walk(91.698,-256.327);use('配花');tick(3);
  press('KeyQ');tick(2);await capture('play-flower');photo('手作花束');close();walk(98.14,-258.227);level(2);
- walk(91.638,-257.931);use('饮品');check(Life9.route.arg.id==='cafe','garden tea');close();
+ walk(91.638,-257.931);use('饮品');check(!!Shopfront10.session,'garden tea');close();
  begin(82.451,-256.673,PI/2);walk(91.032,-256.639);
  // Recheck both existing mall routes and the two closest legacy services.
- begin(75,-280.472,0);walk(75,-301.227);use('礼宾');check(Life9.route.arg.id==='mall','mall open');close();
+ begin(75,-280.472,0);walk(75,-301.227);use('礼宾');check(Shopfront10.selection?.key==='postcard','mall open');close();
  begin(25.681,-331.264,PI/2);walk(38.59,-331.241);walk(38.59,-334.868);
  for(let id of ['bank','visitor','hospital','mall','cafe']){
    check(warpTo(id),'old warp '+id);discover();check(!!state.nearest,'old action '+id)

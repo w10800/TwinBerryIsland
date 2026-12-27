@@ -534,14 +534,16 @@ const FallsHall=(()=>{
      for(let j=0;j<=53;j++)pts.push(run.at(j*run.len/53));
      lane(b,m,pts,.022,0xb46a49,.018)
    }
-   const base=spot(b,-53,52,23),pivot=group('微缩摩天轮',b.root,base.x,base.y,base.z,81*rad);
+   const [wx,wy,wz]=Ridge.wheel,{radius,yaw,count}=Ridge.wheelSpec;
+   const rr=radius*b.sy,base=spot(b,wx,wz,wy);
+   const pivot=group('微缩摩天轮',b.root,base.x,base.y,base.z,yaw*rad);
    const ring=model(pivot,false);
    for(let k of [-1,1]){
-     ring.hoop(0,0,k*.022,.182,.009,brass,brushed,'z',28);
-     m.pole([base.x,base.y,base.z],[base.x-.013,WATER,base.z+k*.094],.012,tile,cutStone,7)
+     ring.hoop(0,0,k*.018,rr,.009,brass,brushed,'z',80);
+     m.pole([base.x,base.y,base.z],[base.x-k*.024,WATER,base.z+k*.123],.012,tile,cutStone,7)
    }
-   for(let i=0;i<16;i++){
-     const a=TAU*i/16,u=.181*cos(a),v=.181*sin(a);
+   for(let i=0;i<count;i++){
+     const a=TAU*i/count,u=rr*cos(a),v=rr*sin(a);
      ring.pole([0,0,0],[u,v,0],.0026,tile,cutStone,5);
      ring.disc(u,v,0,.017,.029,i%2?0xa24e3c:0x3e7768,cutStone,7)
    }

@@ -67,9 +67,14 @@ canv.onpointerdown=e=>{
  introDone();canv.focus({preventScroll:true});
  oldX=e.clientX;oldY=e.clientY;mouseId=e.pointerId;
  downSpot=Trips.active?{x:oldX,y:oldY,trip:Trips.active}:null;
- if(typeof downSpot?.trip.down==='function')downSpot.trip.down(oldX/innerWidth*2-1,1-oldY/innerHeight*2);
+ if(!downSpot&&e.button===0&&!state.modal&&!state.travel&&!state.boat&&!state.ride&&!state.airborne&&!state.swim){
+   const locked=document.pointerLockElement===canv;
+   const pick=Shopfront10.aimAt(cam,locked?0:oldX/innerWidth*2-1,locked?0:1-oldY/innerHeight*2);
+   if(pick)downSpot={x:oldX,y:oldY,pick}
+ }
+ if(typeof downSpot?.trip?.down==='function')downSpot.trip.down(oldX/innerWidth*2-1,1-oldY/innerHeight*2);
  try{canv.setPointerCapture(e.pointerId)}catch(_){}
- if(!Trips.active&&e.pointerType==='mouse'&&!document.pointerLockElement&&canv.requestPointerLock&&!state.noLock&&e.button===0){
+ if(!downSpot?.pick&&!Trips.active&&e.pointerType==='mouse'&&!document.pointerLockElement&&canv.requestPointerLock&&!state.noLock&&e.button===0){
   try{let ret=canv.requestPointerLock();ret?.catch(()=>{state.noLock=true})}catch(_){state.noLock=true}
  }
 };
@@ -86,6 +91,11 @@ canv.onpointermove=e=>{
 canv.onlostpointercapture=canv.onpointerup=canv.onpointercancel=e=>{
  if(mouseId!==e.pointerId)return;
  mouseId=null;const q=downSpot;downSpot=null;
+ if(q?.pick){
+    if(!q.motion&&e.type==='pointerup'&&!Trips.active&&!state.modal&&!state.travel&&!state.airborne)
+       Shopfront10.browse(q.pick.table.id,q.pick.index);
+    return
+ }
  if(q&&q.trip===Trips.active&&!state.modal){
   const x=e.clientX/innerWidth*2-1,y=1-e.clientY/innerHeight*2;
   if(typeof q.trip.up==='function')q.trip.up(x,y,e.type!=='pointerup');
@@ -222,7 +232,7 @@ function location10(x,y,z){
   if(x>848&&x<1356&&z>-418&&z< -39)return '晴川河畔';
   if(x>850&&x<1138&&z> -566&&z< -435)return '汐光集 · 榕岸夜街';
   if(x>-101&&x<-38&&z>85&&z<152)return '月澜湾观景酒店';
-  if(x>65&&x<143&&z>46&&z<151)return '月牙湾 · 潮汐水庭';
+  if(Splash10.contains(x,z))return '月牙湾 · 潮汐水庭';
   if(x< -219&&x>-417&&z< -36&&z>-152){
     for(let a of Arcade10.lots){
       if(abs(x-a.x)>a.w/2+1||abs(z-a.z)>a.d/2+1)continue;
@@ -278,6 +288,8 @@ function discover(){
    }
   }
  }
+ const pointAt=Shopfront10.point();
+ if(pointAt)state.nearest=pointAt;
  if(state.nav==='@line10'&&!state.modal&&!dialogueNPC)state.nearest=Connections10.action()||state.nearest;
  const near=state.nearest,visible=!!(near||state.boat)&&!state.ride&&!state.modal&&!dialogueNPC;
  $('action').hidden=!visible;
@@ -337,13 +349,14 @@ function lighting(t,dt){
  hemi.groundColor.setRGB(.741-.35*night+.099*rose,.628-.37*night+.009*rose-.062*indigo,.484-.18*night+.094*rose+.185*indigo);
  sun.color.lerp(IslandClock.moonlight,deep);
  hemi.color.lerp(IslandClock.cobalt,deep);hemi.groundColor.lerp(IslandClock.navy,deep);
- sun.intensity=sun.intensity*(1-deep)+.53*deep;
- hemi.intensity=hemi.intensity*(1-deep)+.64*deep;
+ sun.intensity=sun.intensity*(1-deep)+.714*deep;
+ hemi.intensity=hemi.intensity*(1-deep)+.91*deep;
  lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*.28+deep*3.29;torch.position.set(P.x,P.y+2.5,P.z);
  scene.fog.color.setRGB(.69-night*.19+.19*rose-.023*indigo,.865-night*.50-.032*rose-.148*indigo,.914-night*.595+.179*rose+.189*indigo);
  scene.fog.color.lerp(IslandClock.mist,deep);
  const altitude=R8.smooth(510,1750,cam.position.y);
  scene.fog.density=inside?.0007:(.00146-.00091*clamp((cam.position.y-14)/144,0,1))*(1.-altitude)+min(.000132,.209/max(1400,cam.position.y))*altitude;
+ partial9.passRoad?.adapt(cam.position);
  if(altitude>0)sea.scale.setScalar(1.+altitude*max(.7,cam.position.y/1605));else sea.scale.set(1,1,1);
  if(sound.ctx&&sound.enabled){
  let wave=.5+.2*sin(t*.84)+.2*sin(t*1.2),boost=clamp((30-hypot(P.x+143,P.z+34))/27,0,1),co=coast(P.x,P.z);

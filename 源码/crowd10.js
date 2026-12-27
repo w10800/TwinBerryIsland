@@ -76,7 +76,7 @@ const Crowd10=(()=>{
  lane('portBloom',88.121,-256.983,92.98,-256.983,{h:1.84});
  stay('portBloom',97.36,-258.112,PI,1.84,'赏花');
  lane('portBloom',86.56,-274.099,86.56,-264.84,{night:true});
- lane('portBloom',91.351,-255.473,96.107,-255.473,{h:6.075});
+ lane('portBloom',91.351,-254.249,96.107,-254.249,{h:6.075});
  stay('portPost',22.075,-257.431,0,1.727,'休息',{sit:.501});
  stay('portSupper',24.322,-257.431,0,1.727,'聊天',{sit:.501,night:true});
  lane('portSupper',18.933,-254.232,26.819,-254.232,{night:true});
@@ -390,11 +390,20 @@ const Crowd10=(()=>{
    if(l.valid!=null)return l.valid;
    const n=max(1,Math.ceil(l.k/.362));let old=-99;
    for(let j=0;j<=n;j++){
-     let x=l.x+l.dx*(l.k*j/n),z=l.z+l.dz*(l.k*j/n),y=at(x,z,l.h,l.sit);
+     let {x,z}=lanePose(l,j/n),y=at(x,z,l.road?.grade?.(l.road.orientation?x:z)??l.h,l.sit);
      if(!Number.isFinite(y)||j&&abs(y-old)>.32||z<-220&&Roads9.distance(x,z)<.75){l.fail=[+x.toFixed(2),+z.toFixed(2),y,old,solidAtFoot(x,z,supportAt(x,z,l.h,.39),.39,1.879,false)?.kind];return l.valid=false}
      old=y
    }
    return l.valid=true
+ }
+ function lanePose(l,u){
+   let x=l.x+(l.u-l.x)*u,z=l.z+(l.v-l.z)*u,yaw=Math.atan2(l.dx,l.dz);
+   if(l.road?.bend){
+     const r=l.road,d=r.orientation?x:z,k=r.bend(d);
+     const tilt=Math.atan2(r.bend(d+.1)-r.bend(d-.1),.2);
+     if(r.orientation){z+=k;yaw-=tilt}else{x+=k;yaw+=tilt}
+   }
+   return {x,z,yaw}
  }
  function schedule(l,t){
    if(!l.k)return {x:l.x,z:l.z,yaw:l.face,speed:0};
@@ -402,14 +411,16 @@ const Crowd10=(()=>{
    let f=(t+l.phase*(2*end+2*pause))%(end*2+pause*2),out=f<end+pause;
    if(!out)f-=end+pause;
    const k=min(end,f)/end,u=out?k:1-k,turn=clamp((f-end)/pause,0,1);
-   return {x:l.x+(l.u-l.x)*u,z:l.z+(l.v-l.z)*u,yaw:Math.atan2(l.dx,l.dz)+(out?0:PI)+PI*turn*turn*(3-2*turn),speed:f<end?l.speed:0}
+   const p=lanePose(l,u);
+   return {x:p.x,z:p.z,yaw:p.yaw+(out?0:PI)+PI*turn*turn*(3-2*turn),speed:f<end?l.speed:0}
  }
  function away(o,x,y,z,r){
    return !o||abs(o.y-y)>1.66||(o.x-x)**2+(o.z-z)**2>=r*r
  }
  function emit(l,t,dt,others){
    const p=l.stopHere&&t<l.wait?{...l.stopHere,speed:0}:schedule(l,t);
-   let y=at(p.x,p.z,l.h,l.sit);
+   const ground=l.road?.grade?.(l.road.orientation?p.x:p.z)??l.h;
+   let y=at(p.x,p.z,ground,l.sit);
    if(!Number.isFinite(y))return;
    let a=p.x,b=p.z;
    function clear(x,z,r=.89){
@@ -422,15 +433,15 @@ const Crowd10=(()=>{
      const offset=Math.atan2(P.x-a,P.z-b);
      for(let i=0;i<9;i++){
        let j=offset+PI+(i%2?1:-1)*Math.ceil(i/2)*.63,r=i<4?.984:1.394;
-       let x=a+sin(j)*r,z=b+cos(j)*r,h=at(x,z,l.h);
+       let x=a+sin(j)*r,z=b+cos(j)*r,h=at(x,z,ground);
        if(clear(x,z)&&Number.isFinite(h)&&abs(h-y)<.213&&
-          Number.isFinite(at((a+x)*.5,(b+z)*.5,l.h))&&
+          Number.isFinite(at((a+x)*.5,(b+z)*.5,ground))&&
           (z> -220||Roads9.distance(x,z)>.749)){a=x;b=z;y=h;break}
      }
    }
    if(!clear(a,b,l.sit?.569:.638))return;
    if(l.draw&&abs(t-l.last)<.25&&!l.sit){
-     const u=1-Math.exp(-dt*11),x=l.draw.x+(a-l.draw.x)*u,z=l.draw.z+(b-l.draw.z)*u,h=at(x,z,l.h);
+     const u=1-Math.exp(-dt*11),x=l.draw.x+(a-l.draw.x)*u,z=l.draw.z+(b-l.draw.z)*u,h=at(x,z,ground);
      if(Number.isFinite(h)&&clear(x,z,.652)){a=x;b=z;y=h}
    }
    const d=hypot(P.x-a,P.z-b,P.y-y);
@@ -514,15 +525,15 @@ const Crowd10=(()=>{
           for(let d of [-1,1]){
              const offset=r.cross+d*m;
              if(r.j&&hash((a+q.x)|0,k*41+i+13*d)<.38)continue;
-             lane(q.id,h?s:offset,h?offset:s,h?t:offset,h?offset:t,{h:q.G,night:!r.j&&i%2===1})
+             lane(q.id,h?s:offset,h?offset:s,h?t:offset,h?offset:t,{h:q.G,night:!r.j&&i%2===1}).road=r
           }
        }
        if(across[k])a=across[k].cross+across[k].width*.5
      }
    }
    for(const b of q.buildings){
-     const p=b.at(-5.57,1.85);
-     stay(q.id,p.x,p.z,b.a,p.y,'店员',{night:true});
+     const home=b.shopPose?.(-5.57,1.85)||{x:-5.57,z:1.85},p=b.at(home.x,home.z);
+     stay(q.id,p.x,p.z,b.a+(b.shopAngle||0)*(b.hand||1),p.y,'店员',{night:true});
      if((b.no+q.index)%3!==1){
        const u=b.at(.314,5.292),v=b.at(.42,-3.29);
        lane(q.id,u.x,u.z,v.x,v.z,{h:b.F,night:b.no%3===2,kind:'顾客'})

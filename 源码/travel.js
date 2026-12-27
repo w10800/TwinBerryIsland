@@ -52,11 +52,12 @@ const airspace=(()=>{
      const tile=field.get(pageKey(i,j));
      if(tile)h=max(h,tile[(j&63)*64+(i&63)])
   }
-  return max(3.45,(partial9.scarp10?.top(x,z,4.6)??-100)+1.2,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
+  return max(3.45,(partial9.scarp10?.top(x,z,4.6)??-100)+1.2,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
  }
  function open(x,z,y,pad=.604){
   if(Skins10.support(x,z,Infinity,pad,-Infinity)>y+.055)return false;
-  if(max(partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0)>max(.05,y+.12))return false;
+  if((partial9.passRoad?.ceiling(x,z)??0)>max(.05,y+.12))return false;
+  if(max(partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0)>max(.05,y+.12))return false;
   for(let r of walls.get(locKey(x,z))||blank){
    if(r.top<=y+.055||!hit(r,x,z,pad))continue;
    if(r.kind==='stair'&&r.top<y+.34)continue;
@@ -188,7 +189,7 @@ const Flight10=(()=>{
  function base(x,z,y,allowStep=false){
     const natural=groundLevel(x,z,y);
     let foot=max(natural,stoneTop(x,z,.235),Ridge.mask(x,z,.205));
-    if(Massif.contains(x,z))foot=max(foot,Massif.mask(x,z,.23));
+    if(Massif.contains(x,z)&&!partial9.passRoad?.below(x,z,y))foot=max(foot,Massif.mask(x,z,.23));
     if(Orchard9.contains?.(x,z))foot=max(foot,Orchard9.mask(x,z,.238));
     // A floor is a two-sided slab. Only surfaces *below* the feet support
     // a landing. The underside of the next floor limits ascent separately.
@@ -404,7 +405,7 @@ function switchView(){
  toast(preferThird()?'跟随视角':'第一人称视角',1.2)
 }
 function cameraClear(x,y,z,r=.196){
- if(!permitted9(x,y-.96,z))return false;
+ if(!permitted9(x,y-.96,z)||partial9.wheelGuard?.(x,z,y-r,r,2*r))return false;
  if(Skins10.overlaps(x,z,y-r,y+r,r))return false;
  for(const b of walls.get(locKey(x,z))||blank)
   if(y+r>b.bottom&&y-r<b.top&&hit(b,x,z,r))return false;

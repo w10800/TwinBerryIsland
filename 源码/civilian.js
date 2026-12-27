@@ -51,7 +51,7 @@ const Life9=(()=>{
  function notice(msg,ok=true){
    receipt={msg,ok,until:performance.now()+5200};
    const out=$('receipt9');
-   if(out){out.hidden=false;out.className=ok?'':'failed';out.textContent=msg}
+   if(out&&(state.modal==='life'||state.modal==='preview')){out.hidden=false;out.className=ok?'':'failed';out.textContent=msg}
    else toast(msg,2.94)
  }
  function flush(){
@@ -115,21 +115,21 @@ const Life9=(()=>{
    bindUI();onload?.();flush()
  }
  function prepare(){bind.length=0;receipt=null}
- async function transact(call,next=null){
+ async function transact(call,next=null,report=notice){
    if(busy)return false;
    busy=true;
    const old=pageToken,modal=state.modal;
    $('sheet').classList.add('working9');let answer;
    try{answer=await call()}finally{busy=false;$('sheet').classList.remove('working9')}
    hud();
-   if(!answer?.ok){notice(answer?.message||'未能完成。',false);return false}
+   if(!answer?.ok){report(answer?.message||'未能完成。',false);return false}
    if(old===pageToken&&modal===state.modal){
      if(next)await next(answer);else back()
    }
-   if(answer.message)notice(answer.message,true);
+   if(answer.message)report(answer.message,true);
    return true
  }
- const tx=(key,p={},next=null)=>transact(()=>Citizen.act(key,p),next);
+ const tx=(key,p={},next=null,report=notice)=>transact(()=>Citizen.act(key,p),next,report);
  const saveAt=()=>{
    if(state.ride||state.airborne||state.boat||state.travel||Trips.active||state.swim){notice('先在岸上停稳，再记录位置。',false);return}
    return transact(()=>Citizen.save({x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch}))
@@ -180,7 +180,7 @@ const Life9=(()=>{
      [event[0],event[1],event[2]],['beachClub','贝帆海滩','潜水、冲浪、钓鱼和排球'],['visitor','中央港','购物、寄存和旅行服务'],['hoodHome','榕荫里','走进南庭住宅和玻璃温室']
     ].map(([id,t,n])=>button('<span>'+t+'<small>'+n+'</small></span><em>↗</em>',()=>runTo(id),'destination','','data-trip9="'+id+'"')).join(''));
    html+=block('在岛上生活');
-   html+=grid(go('directory','找服务','吃饭、洗衣、看诊、住店')+go('work','接委托','送行李、采购和给旅店送餐')+go('land','建造与经营',p0.length?'管理 '+p0.length+' 处建筑':'挑地块，设计小店和家')+go('hotels','选一家度假酒店','湾心、月澜湾、海镜和岩木温泉'));
+   html+=grid(go('directory','找服务','吃饭、洗衣、看诊、住店')+go('work','接委托','送行李、采购和给旅店送餐')+go('land','建造与经营',p0.length?'管理 '+p0.length+' 处建筑':'挑地块，设计小店和家')+go('hotels','选一家度假酒店','海湾套房、温泉旅馆和两家小客舍'));
    for(const q of p0){
     if(q.batch)html+=line(items[q.batch.item].name+' × '+q.batch.qty,countdown(q.batch.until)?'完工还需 '+live(q.batch.until):'可以收货了',button('去工坊',()=>open('parcel',q.id),'main9'));
     if(q.earnings)html+=line('商铺待结算',coins(q.earnings),button('查看',()=>open('parcel',q.id)))
@@ -303,6 +303,8 @@ const Life9=(()=>{
  });
  // The room key stays stable across changes to a wing's floor numbering.
  const lodging10={
+   brisa:{title:'碧海湾　 /　 BRISA',desc:'风帆下的早餐和独立阳台。四楼风物小店，五楼望潮露台。',groups:[['南向海风 · 二层',1,2],['书桌与茶席 · 三层',3,4]]},
+   ibis:{title:'朱鹭湾　 /　 IBIS',desc:'红铜折檐下的四间客房。四楼茶书馆，五楼晖庭。',groups:[['纸月与小庭 · 二层',1,2],['松影与晚霞 · 三层',3,4]]},
    laguna:{title:'MOON BAY　 /　 LAGUNA',desc:'海上套房朝向南湾。下午在花园泳池游泳，夜里去望月台看星星。',top:['lagunaRoof','去露台'],groups:[['浅湾 · 2 至 5 层',1,4],['远帆 · 6 至 9 层',5,8],['蓝月 · 10 至 13 层',9,12]]},
    crescent:{title:'BAY　 /　 CRESCENT',desc:'空桥连到湾顶餐厅。沿画廊走进酒店，上风庭看月牙湾。',top:['bayRoof','去风庭'],groups:[['茶叙 · 3 至 6 层',1,4],['藏书 · 7 至 10 层',5,8],['对弈 · 11 至 14 层',9,12],['写作 · 15 至 18 层',13,16]]},
    tide:{title:'BLUEBERRY　 /　 SEA GLASS',desc:'通透的海景套房、双床客房与角厅，顶层有露天泳池。',top:['rooftop','去海镜顶层'],groups:[['海镜主楼 · 海景套房',1,6],['主楼高区 · 行政套房',7,13],['晨光翼 · 双床客房',14,19],['蓝水翼 · 转角套房',20,24]]},
@@ -331,7 +333,7 @@ const Life9=(()=>{
  function roomInfo(id,room){
    const p=Resort9.hotelRooms.find(v=>v.id===id&&v.n===+room);
    const floor=id==='crescent'?p.n+2:p.floor;
-   const kind=id==='crescent'||id==='laguna'?p.label.split('·').at(-1).trim():
+   const kind=id==='brisa'||id==='ibis'?p.type:id==='crescent'||id==='laguna'?p.label.split('·').at(-1).trim():
      ({ocean:'海景大床',executive:'行政套房',twin:'晨光双床',soaking:'海景浴缸',reading:'山景窗榻',tatami:'庭院和室'})[p.plan];
    const h=me().hotel,mine=h?.id===id&&h.room===room,code=p.code;
    const taken=Citizen.rooms.some(t=>t.id===id&&t.room===room&&t.until>clock());
@@ -372,6 +374,10 @@ const Life9=(()=>{
        const a=roomInfo(id,room);
        const thumb=IslandPhotos10[id+'-'+room];
        const title=a.code+' 室 · '+a.kind;
+       if(!thumb&&(id==='brisa'||id==='ibis')){
+         html+='<div class="stay10"><span>'+title+'</span>'+roomButton(id,room,a)+'</div>';
+         continue
+       }
        html+='<div class="stay10">'+
          button('<img loading="lazy" width="420" height="252" alt="'+title+'" src="'+thumb+'"><span>'+a.kind+'</span>',
            ()=>open('roomPicture',{id,room}),'enlarge10','','data-peekroom="'+room+'" aria-label="预览'+title+'"')+
@@ -379,7 +385,7 @@ const Life9=(()=>{
      }
      html+='</div>'
    }
-   html+=row(arrive(id,'到大堂')+arrive(...info.top)+button('全部酒店',()=>open('hotels')));
+   html+=row(arrive(id,'到大堂')+(info.top?arrive(...info.top):'')+button('全部酒店',()=>open('hotels')));
    html+=serviceRow('breakfast');
    if(delivery?.to===id)html+=deliverLine();
    else if(!delivery)html+=line('旅店配送委托','从中庭咖啡接单，到海镜大堂交付。',button('查看委托',()=>open('work')));
@@ -391,7 +397,7 @@ const Life9=(()=>{
    sports:['beachBall','挑战五球定点赛'],surf:['beachSurf','开始穿标冲浪'],diving:['beachDive','去潜游摄影'],fishing:['beachFish','去栈桥海钓'],rescue:['beachRescue','开始救生圈训练']
  };
  const moves={laundry:'hoodLaundry',florist:'hoodFlorist',beauty:'hoodBeauty',wellness:'hoodGym',restaurant:'hoodTable',gym:'hoodGym',fishing:'beachFish',sports:'beachBall',diving:'beachDive',surf:'beachSurf',rescue:'beachRescue',refill:'beachWash',shower:'beachWash'};
- const serviceNames={laguna:'月澜湾观景酒店',bank:'海湾银行',visitor:'旅客中心',hospital:'双莓医院',shuttle:'岛际接驳',luggage:'行李寄存',mall:'潮汐商场',crescent:'湾心酒店',tide:'海镜大酒店',palm:'岩木温泉旅馆',market:'鲜市超市',cafe:'中庭咖啡',post:'双莓邮局',pharmacy:'海棠药房',bakery:'日出面包房',spa:'岩木水疗',rooftop:'天际酒廊',restaurant:'邻里食堂',florist:'一枝花房',wellness:'晨光健身',beauty:'南风沙龙',diving:'潜游摄影',surf:'追浪冲浪营',fishing:'栈桥海钓',sports:'沙滩排球',laundry:'白沫洗衣',rescue:'救护站',shower:'海岸淋浴',refill:'公共补水'};
+ const serviceNames={brisa:'风帆客舍',ibis:'栖霞别院',laguna:'月澜湾观景酒店',bank:'海湾银行',visitor:'旅客中心',hospital:'双莓医院',shuttle:'岛际接驳',luggage:'行李寄存',mall:'潮汐商场',crescent:'湾心酒店',tide:'海镜大酒店',palm:'岩木温泉旅馆',market:'鲜市超市',cafe:'中庭咖啡',post:'双莓邮局',pharmacy:'海棠药房',bakery:'日出面包房',spa:'岩木水疗',rooftop:'天际酒廊',restaurant:'邻里食堂',florist:'一枝花房',wellness:'晨光健身',beauty:'南风沙龙',diving:'潜游摄影',surf:'追浪冲浪营',fishing:'栈桥海钓',sports:'沙滩排球',laundry:'白沫洗衣',rescue:'救护站',shower:'海岸淋浴',refill:'公共补水'};
  function service(id){
    if(id==='sleep'){
      const h=me().hotel;
@@ -429,7 +435,7 @@ const Life9=(()=>{
     ['餐桌与购物',['market','bakery','mall','cafe','restaurant','florist']],
     ['空港与水岸',['airportHall','airportGate','airportTower','airportLounge','canalNorth','canalSouth','busGreen5']],
     ['蓝礁湾 · 海上商圈',['azurePier','azureBridge','azureFlight','azureBasin']],
-    ['岛居与康养',['laguna','crescent','palm','tide','spa','rooftop','laundry','beauty','wellness']],
+    ['岛居与康养',['brisa','ibis','laguna','crescent','palm','tide','spa','rooftop','laundry','beauty','wellness']],
     ['东岸市集',['nightSea','nightCraft','nightDye','nightShow']],
     ['海滩服务',['refill','shower','rescue','fishing','sports','surf','diving']]
    ];
@@ -444,15 +450,15 @@ const Life9=(()=>{
    return {title:'游客服务指南',tab:'guide',html}
  });
  const circuits={
-   mountain:['云瀑山',['skyCable','skyCrest','grottoWest','grottoPool','grottoEast','crestGate','mistLake','crestTop','cliffWalk','slopeTrail','lodge','hall','race','cave','peak']],
+   mountain:['云瀑山',['skyCable','skyCrest','grottoWest','grottoPool','grottoEast','passWest10','passCave10','passEast10','karstEast','karstWest','crestGate','mistLake','crestTop','cliffWalk','slopeTrail','lodge','hall','race','cave','peak']],
    cove:['岚湾里',['cove10','glaze10','roast10','bread10','windDeck10','paper10','sail10','arcade10','sky1arc','bloom10','coveBridge']],
    port:['中央港',['mall','mallGarden','mallSky','cafe','portFilm','portMotion','portPost','portSupper','portBloom','market','bank','visitor','hospital']],
    lake:['星湾湖',['lakeGallery10','lakeBoat10','lakeGlass10','lakeTable10','lakeSail10','lakeHide10']],
    sea:['贝帆海岸',['beachClub','beachSurf','beachDive','beachFish','beachBall','beachKids','beachRescue','beachCove','beachBar','beachWash']],
    fair:['汐光集',['nightGate','nightPier','eastTea','eastInk','eastTable','eastPond','eastInn','eastVeranda','busGreen5','nightSea','nightCraft','nightGrill','nightTea','nightGift','nightDye','nightShow','nightPier']],
    town:['岛居生活',['hoodPutt','hoodFamily','hoodPantry','hoodParcel','hoodSquare','hoodHome','hoodCourt','hoodGarden','hoodRoof','tide','rooftop','palm','spa']],
-   bay:['月牙湾',['laguna','lagunaPool','lagunaTable','lagunaRoof','splashFlow10','splashDrift10','splashZip10','crescent','bayClub','bayChapel','baySwim','bayCourt','bayGallery','bayLounge','bayView','J','libraryLoft','bayRun','baySky','tidePool','tideLoft','H','wheel','coral','paddle','lookout','terrace','E1','E','E3','G']],
-   lakes:['两岛湖径',['starTrail100','starLens100','mirrorTrail100','skipStone100']],azure:['蓝礁湾',[]],wards:['城镇街区',[]],islets:['近海离岛',[]],canal:['晴川河畔',[]],air:['双莓机场',[]],townArt:['潮汐文化里',[]],
+   bay:['月牙湾',['laguna','lagunaPool','lagunaTable','lagunaRoof','splashFlow10','splashDrift10','splashZip10','crescent','bayClub','bayChapel','baySwim','bayCourt','bayGallery','bayLounge','bayView','J','libraryLoft','bayRun','bayDive','baySky','tidePool','tideLoft','H','wheel','coral','paddle','lookout','terrace','E1','E','E3','G']],
+   lakes:['两岛湖径',['starTrail100','starLens100','starFork10','starPier10','starReed10','starDial10','starPine10','starEast10','mirrorTrail100','skipStone100']],azure:['蓝礁湾',[]],wards:['城镇街区',['brisa','ibis']],islets:['近海离岛',[]],canal:['晴川河畔',[]],air:['双莓机场',[]],townArt:['潮汐文化里',[]],
    north:['北部海峡',['harborHub','harborEast','harborCay','harborLab','harborLift','harborWatch']]
  };
  page('guide',(tab='mountain')=>{

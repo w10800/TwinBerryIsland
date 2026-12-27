@@ -493,7 +493,9 @@ const CivicQuarter10=(()=>{
      letters(g,X,Y,v+.062,b.floors[i],(i+1)+' F    /    '+(s*b.s>0?'EAST':'WEST'),1.765);
      letters(g,X,Y,v-.062,b.floors[i],(i+1)+' F    /    '+(s*b.s>0?'EAST':'WEST'),1.765,PI);
    };
-   const ctx={id:b.id,i,m,g,point,body};
+   const sale=(...args)=>display(b,i,y,m,body,...args);
+   const service=(u,v,key,name)=>register(...b.point(u,v,y),1.32,name,()=>Life9.open('service',key),.76);
+   const ctx={id:b.id,i,m,g,point,body,sale,service};
    if(['ocean','stage','cook'].includes(b.id))artRooms(ctx);else publicRooms(ctx);
    for(let side of signs){
      for(let x of [-11.5,-4.5,4.5,11.5]){
@@ -550,8 +552,8 @@ const CivicQuarter10=(()=>{
  const labels={
    ocean:['潜器采样','听鲸骨讲解','辨别航向','观察样本'],
    stage:['记忆灯序','排练灯光'],
-   sport:['挑战七个岩点','选购装备','休息与补水'],
-   cook:['双莓点单','烘焙试做','选一壶茶'],
+   sport:['挑战七个岩点','挑选装备','挑选饮品'],
+   cook:['挑选鲜食','烘焙试做','挑选茶点'],
    care:['亲子小故事','休养补给'],
    hall:['办理岛民事务','海岛读物','读绘本','查地名','点杯咖啡'],
    design:['看展指南','挑选建筑用地','搭配衣橱','查建筑图册','选购灯饰','查看委托','约同伴会面','制作版画']
@@ -565,18 +567,31 @@ const CivicQuarter10=(()=>{
  function directory(){
    Trips.pick('潮汐文化里','两列骑楼之间是东西向步行街。选场馆可在地图上指路或前往。',sites.map(b=>[b.title,(b.s>0?'北廊':'南廊')+'　'+b.floors.length+' 层　·　'+b.floors[0],()=>showMap(b.poi)]))
  }
- function kiosk(title,ids,services=[]){
-   const rows=[];
-   for(let id of ids){
-     const a=civicSpec.items[id];
-     rows.push([a.name,a.price+' 岛币　·　背包 '+(Citizen.profile.inventory[id]||0)+' 件',()=>Life9.tx('buy',{item:id,qty:1},()=>{})])
-   }
-   for(let id of services){
-     const a=civicSpec.services[id];
-     rows.push([a.name,(a.price?a.price+' 岛币':'免费')+'　'+Life9.energy(a),()=>Life9.pay(id)])
-   }
-   rows.push(['打开背包','使用、换装或出售物品',()=>Life9.open('bag')]);
-   Trips.pick(title,'可用 '+Life9.coins(Citizen.profile.cash)+'。选购一件即从钱包支付，物品收入背包。',rows)
+ // Coordinates for shopfronts are in the floor's own frame, just like
+ // the furniture. The south row has been turned 180 degrees in build().
+ function display(b,i,y,m,body,id,name,u,v,angle,top,keys,pitch,scale=1,newCase=false,extra=null){
+   const [x,level,z]=b.point(u,v,y),a=angle+(b.s<0?PI:0);
+   const goods=keys.map((key,j)=>({key,x:(j-(keys.length-1)*.5)*pitch,y:top,z:-.044,scale,tagZ:.366}));
+   const store='tidalDesk'+id;
+   partial9.shopfront?.register({id:store,name,x,y:level,z,a,goods});
+   const browse=()=>{
+     const side=(P.x-x)*cos(a)-(P.z-z)*sin(a);
+     const chosen=goods.reduce((p,q)=>abs(p.x-side)<=abs(q.x-side)+.0001?p:q);
+     partial9.shopfront?.browse(store,chosen.key)
+   };
+   if(extra)register(...b.point(extra[0],extra[1],y),1.823,name+' · 挑选实物',browse,.78);
+   else b.locations[i].shop=browse;
+   if(!newCase)return;
+   // Fluted sea-blue plinth with a recessed toe kick and a pale stone top.
+   const w=keys.length*pitch+.244,d=.978;
+   const plank=(k,h,l,W,H,D,tone,mat)=>m.panel(u+cos(angle)*k+sin(angle)*l,h,v-sin(angle)*k+cos(angle)*l,W,H,D,tone,mat,0,[0,angle,0]);
+   plank(0,.074,0,w-.268,.148,d-.171,navy,plain);
+   plank(0,top/2+.023,0,w-.115,top-.213,d-.114,blue,walnut);
+   for(let j=-8;j<=8;j++)plank(j*(w-.236)/16,top*.52,d*.5-.054,.058,top-.322,.064,sky,plain);
+   plank(0,.144,0,w-.132,.031,d-.108,glow,emit);
+   plank(0,top-.107,0,w-.041,.042,d-.052,brass,bronze);
+   plank(0,top-.046,0,w,.092,d,white,tile);
+   body(u,v,w,d,0,top,angle)
  }
  function read(title,rows){
    Trips.pick(title,'选一页翻阅。',rows.map(([name,summary,text])=>[name,summary,()=>Trips.pick(name,text,[['再读一页',title,()=>read(title,rows)]])]))
@@ -622,7 +637,7 @@ const CivicQuarter10=(()=>{
    const choices=[['牛奶','长棍','食盐'],['椰子油','双莓鲜果','山泉水'],['云岭花茶','椰香面包','回收玻璃']],correct=[0,1,1];
    const hints=['先选一份能打成奶泡的食材。','加一份带果香的红蓝馅料。','最后选一片与岛上蛋糕配方相同的面包。'];
    if(step===3)return Trips.pick('试做成功 · 奶香莓果蛋糕','试做免费。要在工厂正式生产，备好鲜奶、双莓鲜果、椰香面包各一份。也可以在学院购买成品。',[
-     ['选购成品与食材','按岛上统一价格结算',()=>kiosk('甜点橱窗',['cake','milk','berry','bread'])],
+     ['看成品与食材','在对面甜点橱窗挑选',()=>toast('转身走过中央通道，对面操作台是甜点橱窗。靠近价签挑选。',4)],
      ['查看工厂与用地','岛民建造手册',()=>Life9.open('land')],['再做一次','免费试做',()=>baking()]
    ]);
    Trips.pick('烘焙课堂　'+(step+1)+' / 3',hints[step],choices[step].map((name,i)=>[name,'加入试做盘',()=>i===correct[step]?baking(step+1):Trips.pick('再想想',hints[step],[['重新选食材','试做不扣除背包库存',()=>baking(step)]])]))
@@ -631,20 +646,22 @@ const CivicQuarter10=(()=>{
    const id=b.id;
    if(!i&&['ocean','stage','sport'].includes(id))return playQuarter(id);
    if(id==='stage')return playQuarter('stage');
-   if(id==='sport')return i===1?kiosk('运动装备',['socks','sun','goggles']):kiosk('训练恢复',['water','juice'],['wellness']);
-   if(id==='care')return i?kiosk('康体补给',['water','kit'],['wellness']):Trips.pick('贝芽亲子中心','坐下来读一则故事，或陪孩子在花园里休息。',[
+   if(b.locations[i].shop)return b.locations[i].shop();
+   if(id==='care')return Trips.pick('贝芽亲子中心','坐下来读一则故事，或陪孩子在花园里休息。',[
      ['读绘本','小鲸的回信',bedtime],['亲子花园','免费 · 恢复 15 精力',()=>Life9.pay('nursery')]
    ]);
-   if(id==='cook')return i===1?baking():i===2?kiosk('茶桌',['tea','jam','bun']):kiosk('开放厨房',['meal','juice','loaf','fish'],['farmers']);
-   if(id==='design')return [
-     ()=>guide(b),()=>Life9.open('land'),()=>Life9.open('store',{id:'mall',category:'wear'}),plate,
-     ()=>kiosk('设计商店',['lamp','shell','soap']),()=>Life9.open('work'),showRoom,plate
-   ][i]();
+   if(id==='cook')return baking();
+   if(id==='design'){
+     if(i===0)return guide(b);
+     if(i===1)return Life9.open('land');
+     if(i===5)return Life9.open('work');
+     if(i===6)return showRoom();
+     return plate()
+   }
    if(id==='hall')return [
      ()=>Trips.pick('市民服务','在这里办理岛上事务。',[['账户与位置','查看档案，记录当前位置',()=>Life9.open('profile')],['存取岛币','查看流水',()=>Life9.open('money')],['地块与共建','管理蓝图和协作人',()=>Life9.open('land')],['寄明信片','在邮政窗口写一封信',()=>Life9.open('post')]]),
      ()=>read('两岛小旅行',[['借一扇窗','云瀑山上的暮色','等到夕阳贴近山稜，去云瀑山的落日廊看海。带上海岬相机，能从远处看清蓝莓岛的轮廓。'],['顺着水走','月牙湾的白天','从湾内的皮艇船屋出发，划到水色由浅转深的地方，再回到栈桥。站在桥上看，浪尖把走过的水路一点点擦掉了。']]),
-     bedtime,()=>Trips.pick('地方志 · 沿路找地名','西面是中央港。北边沿海镜路可去酒店，南边翻过双莓大街便是帆影商街。',[['中央港','访客服务',()=>showMap('visitor')],['海镜大酒店','蓝莓岛度假区',()=>showMap('tide')],['帆影商街','岛民商铺地块',()=>showMap('lotB01')]]),
-     ()=>kiosk('天光书吧',['coffee','tea','cake','postcard'])
+     bedtime,()=>Trips.pick('地方志 · 沿路找地名','西面是中央港。北边沿海镜路可去酒店，南边翻过双莓大街便是帆影商街。',[['中央港','访客服务',()=>showMap('visitor')],['海镜大酒店','蓝莓岛度假区',()=>showMap('tide')],['帆影商街','岛民商铺地块',()=>showMap('lotB01')]])
    ][i]();
    if(id==='ocean')return [
      null,()=>read('展签 · 蓝鲸',[['长长的手指','看前鳍内侧','沿着前鳍看过去，肩部以下能找到上臂、前臂和指骨的形状。'],['一座弧形的拱廊','站到展台侧面','视线越过头骨，一对对肋骨朝下弯起。换个角度，能看见它们怎样接在脊柱上。']]),
@@ -1281,7 +1298,7 @@ function artRooms(c){
    }
  }
  if(id==='cook'){
-   c.point(4,3);
+   c.point(4,i===0?3.62:3);
    const cake=i===1,tea=i===2;
    const white=0xf8efe3,jade=0x468883,berry=0x684460;
    function pot(x,y,z,r,col){
@@ -1351,6 +1368,24 @@ function artRooms(c){
            B(a,.481,z+1.431,1.021,.712,.053,sea);
            B(a,.719,z+1.47,.286,.048,.043,brass,bronze)
          }
+         if(k===1&&s===(cake?-1:1)){
+           // One end of the teaching island doubles as the pass. The
+           // mixers, hobs and sample pastry stay on teaching stations only.
+           const name=cake?'甜点橱窗':'开放厨房';
+           c.sale(cake?'Pastry':'Kitchen',name,x-s*2.691,z,-s*tau/4,1.014,
+             cake?['cake','milk','berry','bread']:['meal','juice','loaf','fish'],.691,.946,false,cake?[-4,3.62]:null);
+           B(x-s*2.189,1.032,z,.056,.036,2.933,brass,bronze);
+           cap(x+.22*s,1.014,z,3.268,2.217,.11,.208,oak,walnut);
+           B(x-.781*s,1.389,z,.131,.526,2.008,blue);
+           sign(x-.86*s,1.396,z,name,cake?'PASTRY   /   PANTRY':'FRESH   /   DAILY',1.868,-s*tau/4);
+           for(let a of S){
+             pot(x+.847*s,1.124,z+.477*a,.315,a===1?jade:white);
+             pendant(x+.616*s,z+.896*a,4.5,2.911,.411,jade)
+           }
+           body(x+.22*s,z,3.27,2.23,1.014,1.664);
+           if(!cake)c.service(7.717,1.036,'farmers','开放厨房 · 食材篮');
+           continue
+         }
          if(cake){
            // Planetary mixer, steel bowl and a floured kneading board.
            const a=x-1.77;
@@ -1416,8 +1451,9 @@ function artRooms(c){
      body(6.76,1.32,2.73,11.49,.962,1.612);
      cap(6.76,.962,1.32,2.73,11.49,.101,.424,sand,tile);
      for(let k=0;k<39;k++)B(5.474,.526,-3.68+.26*k,.105,.811,.077,oak,walnut);
+     c.sale('Tea','听潮茶席',5.884,3,-tau/4,1.063,['tea','jam','bun'],.907,1.064);
      for(let z of [-2.6,.29,3,5.612]){
-       teaTray(6.41,z,1.066);
+       if(z!==3)teaTray(6.41,z,1.066);
        pendant(6.76,z,4.5,2.641,.468,jade)
      }
      B(6.71,3.683,1.315,.189,1.115,4.64,night,walnut);
@@ -1597,8 +1633,9 @@ function publicRooms(c){
    for(const j of [-1,0,1]){
      const u=x+j*2.61;
      pendant(u,z,2.42,.338,j===0?brass:ink);
-     if(!coffee||j===1)monitor(u,z-.212,1.164);
-     else{
+     if(!coffee)monitor(u,z-.212,1.164);
+     else if(j===1)monitor(u+.537,z-.212,1.164);
+     else if(j===-1){
        B(u,1.29,z,.88,.25,.57,coal,metal);
        B(u,1.612,z-.18,.88,.417,.23,sea,metal);
        B(u,1.84,z,.922,.141,.572,brass,metal);
@@ -1714,7 +1751,8 @@ function publicRooms(c){
        palm(x+s*4.539,4.283)
      }
    }else if(i===1){
-     c.point(6,2);
+     c.point(11.766,2.61);
+     c.sale('Train','体能馆装备柜',13.236,2.61,-pi/2,.924,['socks','sun','goggles'],.847,1,true);
      feature(-8.94,-8.47,'力量训练','STRENGTH   /   02',true);
      deck(-8.8,-3.66,11.41,5.82,0x536778);
      for(const u of [-11.836,-5.72])weights(u,-4.88);
@@ -1728,7 +1766,9 @@ function publicRooms(c){
      for(let j=0;j<3;j++)bench(12.493,-6+5.8*j,2.63);
      for(let j=-1;j<2;j++)pendant(7.04,j*5.541,3.53,.478,ink)
    }else{
-     c.point(-6,3);
+     c.point(-6,7.01);
+     c.sale('Hydrate','瑜伽补水台',-6,8.547,pi,.919,['water','juice'],.854,1,true);
+     c.service(-6,3,'wellness','瑜伽教室 · 休整');
      for(const s of sides){
        const x=8.674*s;
        feature(x,-8.611,s===-1?'潮息瑜伽':'舒展课',s===-1?'TIDE   /   BREATH':'TIDE   /   STRETCH');
@@ -1883,7 +1923,9 @@ function publicRooms(c){
        palm(13.351*s,-1.647)
      }
    }else{
-     c.point(-7,-2);
+     c.point(-8.577,-2.321);
+     c.sale('Books','天光书吧',-8.577,-3.974,0,1.164,['coffee','tea','cake','postcard'],.933,1.044);
+     c.service(-11.421,-2.34,'cafe','天光书吧 · 手冲体验');
      reception(-8.81,-4.063,'天光书吧','LIGHTWELL   /   COFFEE',true);
      for(const x of [6.2,11.53])library(x,-8.143,4);
      salon(8.94,-3.391);
@@ -2011,13 +2053,16 @@ function publicRooms(c){
        palm(13.211*s,6.428)
      }
    }else if(i===2){
-     c.point(-6,0);
+     c.point(-8.771,2.488);
+     c.sale('Loom','纺织工坊 · 试衣台',-8.771,4.058,pi,.8,['breeze','orchid','grove'],1.424,1);
      for(const s of sides){
        for(let j=-1;j<=1;j++)hanging(s*8.732+j*3.347,-8.43,1+j+(s===1?2:0));
        for(const x of [6.1,11.33])loom(s*x,-3.426,Math.floor(x)+s);
        const x=s*8.771;
        table(x,4.217,5.693,1.473);
-       for(let j=-4;j<=4;j++){
+       // The east bench still holds working fabric rolls. The west bench
+       // supports the three finished items on their own garment stands.
+       if(s>0)for(let j=-4;j<=4;j++){
          const u=x+j*.56;
          stroke([u,1.013,3.636],[u,1.013,4.812],.204,palette[j+4],fabric,10);
          stroke([u,1.013,3.604],[u,1.013,4.859],.086,oak,wood,7)
@@ -2036,7 +2081,8 @@ function publicRooms(c){
        drawers(s*12.607,-4.682)
      }
    }else if(i===4){
-     c.point(-6,1);
+     c.point(-5.511,1);
+     c.sale('Lights','设计商店',-5.511,-.604,0,.91,['lamp','shell','soap'],.856,1,true);
      for(const s of sides){
        deck(s*8.709,0,10.68,18.211,ink);
        for(let k=-1;k<=1;k++){
@@ -2152,6 +2198,8 @@ function publicRooms(c){
      }
    }else{
      c.point(6,3);
+     c.sale('Care','康体补给',7.557,2.772,-pi/2,.962,['water','kit'],.798,.985,true);
+     c.service(10.745,2.256,'wellness','海风休息室 · 休养');
      for(const s of sides){
        const x=s*8.516;
        feature(x,-8.339,s<0?'静心花园':'海风休息室',s<0?'QUIET   /   GARDEN':'COVE   /   LOUNGE',s>0);

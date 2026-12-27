@@ -154,7 +154,7 @@ const CoastLink100=(()=>{
           const e=k*a.w,v=k*b.w,p0=span(a,e),p1=span(b,v);
           const d=deck?.888:max(.411,h-min(a.low,b.low)+.27);
           m.face(p0,p1,span(b,v,-d),span(a,e,-d),deck?chalk:0x847760,plain);
-          if(deck){
+          if(deck&&!(key==='west'&&k===-1&&typeof mountainPass10==='function'&&mountainPass10().openJunction(j-1))){
              const left=span(a,e-k*.117,1.049),right=span(b,v-k*.117,1.049);
              m.face(span(a,e,.116),left,right,span(b,v,.116),0x91b8bd,R8.shadedGlass);
              m.pole(left,right,.062,slate,brushed,5);

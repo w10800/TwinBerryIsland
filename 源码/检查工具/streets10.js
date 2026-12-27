@@ -11,13 +11,13 @@
       for(let j=0;j<n;j++){
         const mat=new T.Matrix4();m.getMatrixAt(j,mat);
         const [x,y,z]=mat.elements.slice(12,15);
-        check(abs(y-b.G-.047)<.002,'高度',b.id,j,y,b.G);
+        check(abs(y-b.streetY(x,z)-.047)<.002,'高度',b.id,j,y,b.G);
         check(b.trees.some(([u,v])=>abs(u-x)+abs(v-z)<.0018),'没有对应行道树',b.id,j,x,z);
         const r=mat.getMaxScaleOnAxis();
         for(let k=0;k<16;k++){
            const u=x+1.012*r*sin(TAU*k/16),v=z+1.012*r*cos(TAU*k/16);
-           const h=surfaceAt(u,v,b.G);
-           if(abs(h-b.G)>.014)continue;
+           const h=surfaceAt(u,v,y-.047);
+           if(abs(h-(y-.047))>.197)continue;
            around++;
            const blocked=solidAtFoot(u,v,h,.266,1.822,false);
            if(blocked?.kind==='trunk')check(abs(blocked.x-x)+abs(blocked.z-z)>.01,'伸到边沿',b.id,j,u,v)

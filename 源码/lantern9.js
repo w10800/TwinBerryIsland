@@ -15,7 +15,7 @@ const Lantern9=(()=>{
  const rnd=(a,b)=>L(a,b,random()),pick=a=>a[Math.floor(random()*a.length)];
  const anchors=[['nightSea','朝汐鱼铺',938,-514,0,'farmers',blue,'F I S H   M A R K E T','买鲜鱼、椰子油和海盐，也可以选一篮本地食材。'],
    ['nightCraft','海盐手作',938,-486,PI,'craft',coral,'S A L T   A T E L I E R','在手作台做海盐皂，挑选岛上工坊的材料。'],
-   ['nightGrill','炭火小馆',970,-514,0,'restaurant',coral,'C H A R C O A L   G R I L L','烤虾和鲜鱼就在眼前。选一份海鲜套餐，晚点去看表演。'],
+   ['nightGrill','炭火小馆',970,-514,0,'restaurant',coral,'C H A R C O A L   G R I L L','在前台挑便当和饮品，或去左侧点海鲜套餐，晚点再去看表演。'],
    ['nightTea','莓屿茶饮',970,-486,PI,'cafe',jade,'B E R R Y   C A F É','喝咖啡、吃甜点，也可以打包去海边。'],
    ['nightGift','潮玩灯铺',1002,-514,0,'mall',jade,'L I G H T   S H O P','选一盏星图小夜灯或纪念品，带回岛上的家。'],
    ['nightDye','染灯工坊',1002,-486,PI,'dye',plum,'P A P E R   L A N T E R N','亲自为廊下的花灯配色、选纹样，试亮后挂上灯架。']];
@@ -23,7 +23,6 @@ const Lantern9=(()=>{
  const ceramic=phong('汐光集 · 盐釉',0xffffff,88,0x826f63);
  const pearl=phong('汐光集 · 擦纹黄铜',0xffffff,78,0x928064);
  const matt=phong('汐光集 · 泥坯',0xffffff,19,0x32362b);
- const ice=phong('汐光集 · 碎冰',0xe0fbff,108,0xc5e7f2,{transparent:true,opacity:.745});
  const coaster=phong('汐光集 · 船板',0xffffff,31,0x31322c);
  const box=new T.BoxGeometry(),round=new T.SphereGeometry(1,12,8),chip=new T.IcosahedronGeometry(1,0);
  const cylinder=new T.CylinderGeometry(1,1,1,16),tube=new T.CylinderGeometry(1,1,1,8),cone=new T.CylinderGeometry(1,.613,1,12);
@@ -407,6 +406,31 @@ const Lantern9=(()=>{
   inst(cylinder,pearl,x,y+.571,z,.19,.066,.19,brass);
   bodyAt(x,z,.254,.254,y-.056,y+h,'post')
  }
+ // Counter coordinates are in each stall's frame. Register only after
+ // region.end() so that the common renderer receives an identity build frame.
+ const stallStock={
+   farmers:['water','milk','berry','fish','salt','oil','bread'],
+   craft:['flowers','wood','salt','glass','soap','oil','shell','postcard','jam'],
+   restaurant:['water','milk','fish','bread','meal','juice','berry','coffee','cake'],
+   cafe:['loaf','bun','juice','coffee','cake','tea','meal'],
+   mall:['postcard','shell','flowers','lamp','jam','soap','tea']
+ };
+ const extras={farmers:'食材篮',craft:'制皂体验',restaurant:'海鲜套餐',cafe:'手冲体验',mall:'礼品包装'};
+ function salesFront(a,goods,back=false){
+   const [stall,title,x,z,angle]=a,dir=angle===0?1:-1;
+   const id=stall+(back?'Back':'Counter'),name=back?title+' · 里柜':title;
+   const centreZ=z+dir*(back?-4.598:4.632);
+   partial9.shopfront?.register({id,name,x,y:deck,z:centreZ,a:angle,goods});
+   // Each column has an approach on the customer side. At either end of a
+   // long counter E should focus the actual object beside the visitor.
+   for(const g of goods){
+     action(x+dir*g.x,deck,centreZ+dir*1.59,back?1.89:2.79,
+       ()=>name+' · '+civicSpec.items[g.key].name,
+       ()=>partial9.shopfront?.browse(id,g.key),
+       ()=>abs(P.y-deck)<1.076&&(P.z-centreZ)*dir>.63,.612)
+   }
+   return ()=>partial9.shopfront?.browse(id,goods[Math.floor(goods.length/2)].key)
+ }
  function buildStall(a){
    const [id,title,x,z,angle,service,tint,sub,desc]=a;
    const s=region(title,x,z,angle,344,89),{m,n,close}=s,y=deck;
@@ -474,13 +498,17 @@ const Lantern9=(()=>{
    for(let j=-15;j<=15;j++)inst(box,coaster,j*.258,2.297-lift*.5,5.307,.131,.87-lift,.048,j%2?ash:teak);
    n.panel(0,2.757-lift,5.341,8.182,.033,.052,brass,brushed);
    n.panel(0,2.717-lift,5.373,8.162,.033,.046,chalk,bulb);
-   const goods=({farmers:'码头鲜鱼',restaurant:'海鲜定食',craft:'手作盐皂',cafe:'莓果冰饮',mall:'星图夜灯',dye:'绢灯配色'})[service];
-   const price=({farmers:civicSpec.items.fish.price,restaurant:civicSpec.services.restaurant.price,craft:civicSpec.services.craft.price,cafe:civicSpec.items.juice.price,mall:civicSpec.items.lamp.price,dye:0})[service];
-   n.panel(3.175,3.596-lift,4.476,1.534,.47,.07,brass,brushed);
-   n.pole([3.175,2.822-lift,4.476],[3.175,3.598-lift,4.476],.031,brass,brushed,8);
-   plaque(close,3.175,3.596-lift,4.519,goods,price?'T B   /   '+price:'G U E S T    P A S S',1.476,0,
-     {bg:'#1a4339',rim:'#e3c491'});
-   bodyAt(3.175,4.476,1.54,.108,3.119-lift,3.847-lift,'goods');
+   // The original price pole is reserved for the dye workshop. Sales tags
+   // come from the live catalogue. A side sign points to the separate service.
+   if(service==='dye'){
+     n.panel(3.175,3.596,4.476,1.534,.47,.07,brass,brushed);
+     n.pole([3.175,2.822,4.476],[3.175,3.598,4.476],.031,brass,brushed,8);
+     plaque(close,3.175,3.596,4.519,'绢灯配色','G U E S T    P A S S',1.476,0,{bg:'#1a4339',rim:'#e3c491'});
+     bodyAt(3.175,4.476,1.54,.108,3.119,3.847,'goods')
+   }else{
+     n.panel(-6.173,2.654,4.212,1.419,.446,.061,brass,brushed,.023);
+     plaque(close,-6.173,2.654,4.248,extras[service],'S E R V I C E',1.362,0,{bg:'#193f3c',rim:'#f4c887'})
+   }
    for(let k of [-1,1]){
     n.pole([k*5.913,4.892,-1.781],[k*5.913,6.121,-1.781],.016,brass,brushed,6);
     n.panel(k*5.913,4.593,-1.781,1.472,1.147,.062,tint,wool);
@@ -501,9 +529,10 @@ const Lantern9=(()=>{
      shelf(n,4.057*k,-5.284,3.067,.735,3.785,.096,ash,oak);
      shelf(n,4.057*k,-5.284,3.067,.735,4.631,.096,ash,oak);
      for(let j=-1;j<=1;j++)inst(box,pearl,4.057*k+j*1.44,4.144,-5.644,.041,1.876,.116,brass);
+     // Glazed bottles stay on the high shelf as part of the room dressing.
      for(let j=0;j<4;j++){
        const u=k*(2.963+j*.704);
-       bottle(u,2.913,-4.824,.76+random()*.294,j%2?tint:chalk);
+       if(service!=='farmers'&&service!=='mall')bottle(u,2.913,-4.824,.76+random()*.294,j%2?tint:chalk);
        bottle(u,3.881,-5.281,.654+random()*.143,j%2?0x965432:0x658a6d)
      }
      tie(4.203*k,5.511,-3.523,.381,honey,false,y);
@@ -511,13 +540,19 @@ const Lantern9=(()=>{
    }
    n.panel(0,4.249,-5.652,3.987,1.237,.128,tint,plain);
    plaque(close,0,4.25,-5.576,title,'T I D A L    /    '+sub,3.774,0,{bg:'#18464a',rim:'#f0d199'});
-   display(a,s,lift);
+   const stock=display(a,s,lift);
    s.end();
    const dz=angle===0?1:-1;
    name(id,title,x,base,z+8.6*dz,angle,-.125,desc,4.84);
-   const visit=()=>service==='dye'?dye():Life9.service(service);
-   action(x,base,z+7.336*dz,4.269,title+' · '+(service==='dye'?'给花灯染色':'选购与体验'),visit,()=>abs(P.y-base)<1.076,.612);
-   Trips.shortcuts[id]=visit
+   if(service==='dye'){
+     action(x,base,z+7.336*dz,4.269,title+' · 给花灯染色',dye,()=>abs(P.y-base)<1.076,.612);
+     Trips.shortcuts[id]=dye
+   }else{
+     Trips.shortcuts[id]=salesFront(a,stock.front);
+     if(stock.back.length)salesFront(a,stock.back,true);
+     action(x-6.173*dz,deck,z+5.383*dz,1.61,title+' · '+extras[service],
+       ()=>Life9.open('service',service),()=>abs(P.y-deck)<1.076,.52)
+   }
  }
  function bottle(x,y,z,r,c){
    inst(cylinder,ceramic,x,y+.168*r,z,.116*r,.336*r,.116*r,c);
@@ -526,177 +561,74 @@ const Lantern9=(()=>{
    inst(cylinder,pearl,x,y+.534*r,z,.063*r,.059*r,.063*r,brass);
    inst(cylinder,matt,x,y+.186*r,z,.119*r,.137*r,.119*r,y>3?0xdfcba6:chalk)
  }
- function crate(x,y,z,w,d){
-   for(let k of [-1,1]){
-     for(let j of [0,1]){
-       inst(box,coaster,x,y+.083+.137*j,z+(d*.5-.034)*k,w,.098,.073,ash);
-       inst(box,coaster,x+(w*.5-.034)*k,y+.083+.137*j,z,.072,.098,d,teak)
-     }
-     for(let i of [-1,1])inst(box,coaster,x+i*(w/2-.11),y+.132,z+k*(d/2-.111),.105,.276,.109,cedar)
-   }
-   inst(box,coaster,x,y+.053,z,w,.077,d,teak)
- }
  function bowl(x,y,z,r,c=chalk){
    inst(cone,ceramic,x,y+.276*r,z,r,.556*r,r,c);
    inst(ring,ceramic,x,y+.548*r,z,r,.384*r,r,c);
    inst(cylinder,ceramic,x,y+.514*r,z,.973*r,.028*r,.973*r,0x998774)
  }
- // Seafood and household objects are small, reusable solids. The fish has
- // a forked tail and dorsal fin, a darker back, silver lateral line and eyes.
- const catchPaint=phong('朝汐鱼铺 · 银鳞',0xffffff,69,0x887e74,{vertexColors:true});
- const freshFish=(()=>{
-   const p=[],ix=[],rgb=[];
-   function add(x,y,z,c){
-     p.push(x,y,z);rgb.push(c.r,c.g,c.b);
-     return p.length/3-1
-   }
-   for(let i=0;i<=16;i++){
-    const u=i/16,x=u*1.676-.676;
-    let a=.071*(1-u)+.258*pow(sin(u*PI),.882)*(.76+.45*u);
-    for(let j=0;j<12;j++){
-     const t=j*TAU/12,shade=.83+.09*sin(9.458*i+6.316*j);
-     const tint=color(cos(t)>.31?0x5a8598:cos(t)<-.31?0xf0e7c9:0xd9ebed,shade);
-     const index=add(x,cos(t)*a,sin(t)*a*.653,tint);
-     if(i>0){
-       const b=i*12+(j+1)%12;
-       ix.push(index,b,b-12,b-12,index-12,index)
-     }
-    }
-   }
-   function fin(a,b,c,tint){
-     const i=add(...a,color(tint));add(...b,color(tint));add(...c,color(tint));ix.push(i,i+1,i+2)
-   }
-   for(let k of [-1,1]){
-     fin([-.601,0,0],[-1.027,.248*k,0],[-.913,0,0],0x7c8890);
-     fin([.56,0,k*.131],[.117,-.066,k*.264],[.317,-.134,k*.16],0xc6955e)
-   }
-   fin([.41,.219,0],[.2,.433,0],[-.32,.172,0],0x527483);
-   const g=new T.BufferGeometry();
-   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-   g.setIndex(ix);g.computeVertexNormals();return g
- })();
- function fish(x,y,z,l,a,skin){
-  inst(freshFish,catchPaint,x,y,z,l,l,l,skin,[-PI*.5,a,0]);
-  let u=x+.727*l*cos(a),v=z-.727*l*sin(a);
-  inst(round,ceramic,u,y+.117*l,v,.051*l,.022*l,.051*l,0xf3ce82);
-  inst(round,ceramic,u,y+.126*l,v,.037*l,.021*l,.037*l,0x253f42)
- }
+ // Shallow trays make separate bays without covering the individual tags.
  function display(a,s,lift){
-   const [id,title,x,z,angle,service,tint]=a,{m,n,close}=s,y=2.931-lift;
-   if(service==='farmers'){
-     for(let j=-1;j<=1;j++){
-       const u=j*2.636;
-       crate(u,y,4.674,2.456,1.282);
-       for(let i=0;i<109;i++){
-         const r=rnd(.073,.172);
-         inst(chip,ice,u+rnd(-1.1,1.1),3.074-lift+rnd(-.019,.081),4.674+rnd(-.48,.48),r,r*.844,r,
-            i%2?0xb4d3db:0xe3f0ee,[random(),random()*TAU,random()],false,37)
-       }
-       for(let q=-1;q<=1;q++)for(let k of [-1,1]){
-        let w=u+k*.578;
-        fish(w,3.251-lift-.078*q,4.637+.291*q,rnd(.378,.526),.196+q*.082,
-          [0xdef5ff,0xffab94,0xf8cc99][j+1])
+   const service=a[5],{n}=s,y=2.931-lift;
+   const front=[],back=[];
+   if(service!=='dye'){
+     const keys=stallStock[service],spacing=7.516/keys.length;
+     for(let j=0;j<keys.length;j++){
+       const u=(j-(keys.length-1)/2)*spacing,key=keys[j];
+       const h=2.925-lift,scale=keys.length>7?1.04:1.16;
+       const inlay=service==='farmers'?0xb1ccca:service==='restaurant'?slate:j%2?ash:teak;
+       n.panel(u,h+.024,4.647,spacing-.068,.048,1.144,inlay,service==='farmers'?travertine:ipe,.018);
+       n.panel(u,h+.027,5.221,spacing-.094,.019,.009,brass,brushed);
+       front.push({key,x:u,y:h+.048-deck,z:.021,scale,tagZ:.36})
+     }
+     bodyAt(0,4.647,7.453,1.144,2.925-lift,2.973-lift+.57*front[0].scale,'goods');
+     if(service==='farmers'||service==='mall'){
+       const keys=service==='farmers'?['wood','glass','flowers','jam','postcard','shell']:
+         ['lens','sun','goggles','socks','breeze','orchid','grove','glass','wood','salt','oil','towel'];
+       const slots=service==='farmers'?[-4.45,-2.67,-.89,.89,2.67,4.45]:
+         [-4.91,-4.037,-3.164,-2.291,-1.258,0,1.258,2.291,3.028,3.765,4.502,5.239];
+       for(let j=0;j<keys.length;j++){
+         const u=slots[j],key=keys[j],wear=key==='breeze'||key==='orchid'||key==='grove';
+         const scale=wear?.938:service==='farmers'?1.17:.989;
+         back.push({key,x:u,y:2.907-deck,z:.08,scale,tagZ:.36});
+         if(wear)bodyAt(u,-4.518,1.02,.502,2.91,2.907+1.17*scale,'goods')
        }
      }
-     for(let i=0;i<3;i++){
-       const u=2.354*(i-1),v=-4.504;
-       crate(u,2.916,v,2.196,1.181);
-       for(let k=0;k<25;k++){
-         inst(round,ceramic,u+rnd(-.923,.923),3.181+rnd(-.061,.147),v+rnd(-.427,.427),.127,.123,.128,
-             [0x8eaf56,0xfc9b39,0xc73e42][i],null,true,36)
-       }
+   }
+   if(service==='restaurant'){
+     // Keep the hot grill, extractor and rising embers on the preparation
+     // bench. The serving counter in front remains clear for boxed meals.
+     n.panel(0,3.015,-4.589,4.812,.216,1.158,grill,plain,.046);
+     n.panel(0,3.131,-4.589,4.609,.034,1.064,0xff8535,luminous);
+     for(let j=-17;j<=17;j++){
+       const u=j*.132;
+       inst(box,pearl,u,3.184,-4.589,.042,.052,1.09,grill);
+       for(let i=-1;i<=1;i++)inst(chip,matt,u,3.145,-4.589+i*.36,.138,.049,.166,
+         hash(i,j)>.51?0x5d3022:0xe67d38,[.011,hash(j,i)*4,.132])
      }
-     bodyAt(0,4.656,7.996,1.296,2.91-lift,3.391-lift,'goods')
-   }else if(service==='restaurant'){
-     for(let k of [-1,1]){
-       const u=2.248*k;
-       n.panel(u,3.046-lift,4.624,3.329,.203,1.082,grill,plain,.053);
-       n.panel(u,3.176-lift,4.623,3.189,.042,1.032,0xff8535,luminous);
-       for(let j=0;j<25;j++){
-         const v=u+(j-12)*.127;
-         inst(box,pearl,v,3.213-lift,4.623,.043,.052,1.064,grill);
-         for(let a=0;a<3;a++){
-           inst(chip,matt,v+rnd(-.07,.07),3.19-lift,4.223+a*.37,.141,.055,.186,
-            random()<.44?0xe07033:0x512d1d,[.011,random()*4,.138])
-         }
-       }
-       for(let j=-4;j<=4;j++){
-        const x=u+j*.344;
-        beam([x,3.317-lift,4.118],[x,3.317-lift,5.374],.014,brass,coaster);
-        for(let i=0;i<5;i++){
-         const c=[0xbb5d2e,0xe6a13f,0x848e3d,0xc34828,0xcc7238][(i+j+5)%5];
-         inst(chip,ceramic,x,3.337-lift,4.24+.166*i,.128,.105,.133,c,[.41,rnd(.183,.569),random()])
-        }
-       }
-       const v=world(u,3.395-lift,4.57);vapor.push(v);
-       halo(u,3.2-lift,4.789,3.812,.721,0xf88129)
-     }
-     n.panel(0,3.917,-4.728,4.65,1.019,.553,slate,brushed);
-     n.panel(0,3.904,-4.443,4.432,.846,.06,grill,plain);
-     for(let i=-6;i<=6;i++){
-      n.panel(.301*i,3.846,-4.401,.076,.677,.028,0x6c7971,brushed);
-      bowl(.363*i,2.917,-4.268,.172,chalk)
-     }
-     bodyAt(0,4.686,7.966,1.49,2.916-lift,3.474-lift,'goods')
+     vapor.push(world(0,3.201,-4.589));halo(0,3.232,-4.577,3.587,.713,0xff893a);
+     n.panel(0,3.917,-4.958,4.65,1.019,.553,slate,brushed);
+     n.panel(0,3.904,-4.673,4.432,.846,.06,grill,plain);
+     for(let i=-6;i<=6;i++)n.panel(.301*i,3.846,-4.631,.076,.677,.028,0x6c7971,brushed)
    }else if(service==='craft'){
-     for(let k of [-1,1]){
-      const x=k*2.014;
-      inst(box,coaster,x,3.017-lift,4.641,3.471,.166,1.171,teak);
-      for(let j=-2;j<=2;j++)for(let i=0;i<3;i++){
-       const u=x+j*.597,v=4.328+.342*i;
-       let c=[0xffe5aa,0xeabab0,0x89bda9,0x967491][(i+j+4)%4];
-       inst(box,matt,u,3.173-lift,v,.479,.159,.275,c);
-       inst(box,matt,u,3.176-lift,v,.125,.164,.28,chalk);
-       inst(round,pearl,u,3.261-lift,v,.046,.009,.041,brass)
-      }
-     }
-     for(let x of [-2.127,0,2.127]){
-       bowl(x,2.914,-4.376,.563,0xbab99e);
-       for(let j=0;j<33;j++){
-         let s=rnd(.05,.113);
-         inst(chip,matt,x+rnd(-.293,.293),3.26+rnd(-.04,.123),-4.376+rnd(-.254,.254),s,s,s,0xffeada,[random(),random(),random()],false,32)
+     // Salt bowls are workshop tools, not stock on the selling surface.
+     for(let u of [-1.827,0,1.827]){
+       bowl(u,2.914,-4.449,.503,0xbab99e);
+       for(let j=0;j<29;j++){
+         let r=rnd(.049,.107);
+         inst(chip,matt,u+rnd(-.277,.277),3.224+rnd(-.04,.123),-4.449+rnd(-.227,.227),r,r,r,0xffeada,[random(),random(),random()],false,32)
        }
      }
-     bodyAt(0,4.633,7.526,1.17,y,3.262-lift,'goods')
    }else if(service==='cafe'){
-     n.panel(-2.387,3.353-lift,4.561,2.288,.822,.86,jade,brushed,.094);
-     n.panel(-2.387,3.432-lift,4.996,2.041,.479,.033,slate,plain);
+     n.panel(0,3.318,-4.574,2.288,.822,.86,jade,brushed,.094);
+     n.panel(0,3.397,-4.139,2.041,.479,.033,slate,plain);
      for(let i=-2;i<=2;i++){
-       const u=-2.387+i*.386;
-       inst(cylinder,pearl,u,3.503-lift,5.031,.074,.167,.074,brass,[PI*.5,0,0]);
-       inst(cylinder,matt,u,3.279-lift,5.081,.039,.152,.039,grill);
-       bottle(u,3.773-lift,4.427,.812,i%2?0x914934:0x2d624d)
+       const u=i*.386;
+       inst(cylinder,pearl,u,3.468,-4.104,.074,.167,.074,brass,[PI*.5,0,0]);
+       inst(cylinder,matt,u,3.244,-4.054,.039,.152,.039,grill);
+       bottle(u,3.731,-4.708,.812,i%2?0x914934:0x2d624d)
      }
-     for(let i=0;i<7;i++)for(let k of [0,1,2]){
-       const u=.103+i*.574,v=4.217+.367*k;
-       const h=.31+random()*.127;
-       inst(cone,ceramic,u,y+h*.5,v,.117,h,.117,[0x9b3977,0xff9372,0xeebb5c,0x459c8d][(i+k)%4]);
-       inst(cylinder,matt,u,y+h+.018,v,.128,.051,.128,chalk);
-       inst(cylinder,matt,u+.032,y+h+.14,v,.014,.249,.014,i%2?jade:poppy,[.179,0,-.163])
-     }
-     for(let i=-3;i<=3;i++){
-       const u=i*.667;
-       inst(cylinder,ceramic,u,3.224,-4.429,.224,.627,.224,0x875b48);
-       inst(cylinder,pearl,u,3.572,-4.429,.247,.066,.247,brass)
-     }
-     bodyAt(-2.36,4.611,2.281,.986,y,4.236-lift,'goods');
-     bodyAt(1.831,4.651,3.876,1.011,y,3.641-lift,'goods')
-   }else if(service==='mall'){
-     for(let j=-4;j<=4;j++){
-       let u=.833*j,v=4.671;
-       inst(cylinder,coaster,u,2.992-lift,v,.287,.13,.287,cedar);
-       inst(cylinder,pearl,u,3.097-lift,v,.13,.146,.13,brass);
-       tie(u,3.719-lift,v,.265,[honey,0x71ded4,poppy,0xffccaa][(j+4)%4]);
-       inst(tube,pearl,u,3.754-lift,v,.044,.099,.044,brass);
-       inst(rope,pearl,u,3.857-lift,v,.094,.19,.094,brass,[PI*.5,0,0])
-     }
-     for(let j=-3;j<=3;j++){
-       let u=.669*j;
-       n.panel(u,3.09,-4.49,.56,.343,.478,j%2?plum:jade,oak);
-       n.panel(u,3.283,-4.49,.582,.036,.497,brass,brushed)
-     }
-     bodyAt(0,4.661,7.114,.613,y,3.923-lift,'goods')
-   }else{
+     bodyAt(0,-4.574,2.288,.861,2.907,4.202,'goods')
+   }else if(service==='dye'){
      n.panel(0,3.03,4.669,1.987,.19,.966,teak,oak,.044);
      n.panel(0,3.123,4.676,1.618,.065,.912,brass,brushed);
      n.panel(0,4.772,4.676,1.619,.091,.107,brass,brushed);
@@ -721,12 +653,16 @@ const Lantern9=(()=>{
        n.pole([u,4.293,-4.624],[u,5.866,-4.624],.019,brass,brushed,6)
      }
    }
-   bodyAt(0,-4.613,11.435,1.443,2.771,3.587,'goods')
+   bodyAt(0,-4.613,11.435,1.443,2.771,3.587,'goods');
+   return {front,back}
  }
  anchors.forEach(buildStall);
+ // Isolate the downstream planting and table layout from changes to stock.
+ // This is the pre-conversion state at the beginning of the steam pass.
+ seed=3929312831;
  function steam(){
    const g=new T.BufferGeometry(),p=[],a=[];
-   for(let o of vapor)for(let j=0;j<154;j++){
+   for(let o of vapor)for(let j=0;j<308;j++){
     p.push(o.x+rnd(-1.504,1.546),o.y,o.z+rnd(-.52,.52));
     a.push(random(),rnd(.71,1.33),rnd(.27,1))
    }
@@ -877,7 +813,7 @@ const Lantern9=(()=>{
    const s={kind:'supper',title:'听潮廊 · 海风长桌'};
    const angle=.36;
    s.lens=()=>Trips.camera(1037.35+1.265*sin(angle),base+1.265,z+1.265*cos(angle),-angle+s.pan,-.132+s.tilt,67);
-   s.buttons=[['KeyQ','点海鲜餐',()=>Life9.service('restaurant')],['KeyC','选饮品',()=>Life9.service('cafe')],
+   s.buttons=[['KeyQ','点海鲜餐',()=>Life9.open('service','restaurant')],['KeyC','手冲体验',()=>Life9.open('service','cafe')],
      ['KeyF','拍一张',()=>Trips.snapshot('听潮廊 · 树影与灯')],['KeyE','离座',()=>Trips.leave(true),'main']];
    s.enter=()=>Trips.status('海风长桌','拖动环顾，入夜后灯会亮起来。');
    return Trips.begin(s)
@@ -1156,7 +1092,7 @@ const Lantern9=(()=>{
     const replacements=new Map();
     root.traverse(o=>{
      const source=o.material;
-     if(!source?.isMeshPhongMaterial||source===bulb||source.transparent||source===catchPaint)return;
+     if(!source?.isMeshPhongMaterial||source===bulb||source.transparent)return;
      if(replacements.has(source)){o.material=replacements.get(source);return}
      const m=source.clone(),init=source.onBeforeCompile,key=source.customProgramCacheKey();
      replacements.set(source,m);o.material=m;

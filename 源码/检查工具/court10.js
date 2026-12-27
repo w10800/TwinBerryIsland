@@ -61,7 +61,9 @@
   if(Trips.active){
    Trips.tick(.016);Trips.lens(state.time,.016);
    verify(cameraClear(cam.position.x,cam.position.y,cam.position.z,.034),'休息视角 '+name,cam.position.toArray());
-   Trips.press('KeyE');verify(!Trips.active,'离开 '+name)
+   if(Shopfront10.session){verify(!!civicSpec.items[Shopfront10.selection.key],'实物 '+name);Trips.leave(true)}
+   else Trips.press('KeyE');
+   verify(!Trips.active,'离开 '+name)
   }
   if(state.modal)closeSheet()
  }

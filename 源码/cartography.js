@@ -10,7 +10,7 @@ const Chart9=(()=>{
    ['bay','月牙湾',-18,12,674],['cove','岚湾里',-315,-80,268],['port','中央港',0,-391,484],
    ['peak','云瀑山',-766,-621,1622],['town','榕荫里',594,-531,901],['lake','星湾湖',838,-931,509],
    ['beach','贝帆海滩',598,-12,509],['fair','汐光集',1001,-502,324],['north','果丘海峡',221,-1030,1530],
-   ['starV','望星湖',3855,-2720,494],['mirrorV','镜山湖',-4715,-2958,533],
+   ['starV','望星湖',3874,-3025,1242],['mirrorV','镜山湖',-4715,-2958,533],
    ['lodging','度假酒店',44,-363,1224],['build','建造区',428,-682,1330],['traffic','交通',1235,304,6112]
  ];
  const lookup=Object.fromEntries(departments.map(row=>[row[0],row]));
@@ -25,9 +25,9 @@ const Chart9=(()=>{
    ['lake',843,-881,'星湾湖',157,-77],['lodging',356,-576,'度假酒店',-68,71]
  ];
  const street10=new Set(['clay10','sail10','paper10','lens10','glaze10','roast10','coffee10','bread10','windDeck10','bloom10','cove10','coveBridge','arcade10','sky0arc','sky1arc','sky2arc']);
- const lodging10=['crescent','laguna','lagunaRoof','lagunaTable','lagunaPool','palm','tide','spa','rooftop','bayClub','baySwim','bayRoof','bayGallery','bayView','bayLounge','bayChapel','bayCourt'];
+ const lodging10=['brisa','ibis','crescent','laguna','lagunaRoof','lagunaTable','lagunaPool','palm','tide','spa','rooftop','bayClub','baySwim','bayRoof','bayGallery','bayView','bayLounge','bayChapel','bayCourt'];
  const labels10={
-   starV:'蓝莓岛 远山 湖畔 星辰 天文 望远镜',mirrorV:'草莓岛 山径 松亭 打水漂 湖面',wards:'城镇街区 楼房 市中心 公路 乡间',azure:'海上商圈 蓝礁高廊 穿环飞行 东西塔 观景',core:'双莓湾 两岛',islets:'海岛 快艇 码头 小岛 星环天文台 手作 飞羽 双桅',canal:'跨河立交 晴川河 公园 游艇 湖畔',airport:'双莓国际机场 机场 航班 观光 飞机 出发',cove:'草莓岛 岚湾里 临海商业街 陶艺 书店 露台 休闲',
+   starV:'蓝莓岛 远山 湖畔 星辰 天文 望远镜 星环山径 湖心岛 月轮岛 苇屿 回澜桥 松风岭 流霞坡',mirrorV:'草莓岛 山径 松亭 打水漂 湖面',wards:'城镇街区 楼房 市中心 公路 乡间 双塔 商场 商铺 高层 旅店 酒店 天桥 剧场 公园 连廊',azure:'海上商圈 蓝礁高廊 穿环飞行 东西塔 观景',core:'双莓湾 两岛',islets:'海岛 快艇 码头 小岛 星环天文台 手作 飞羽 双桅',canal:'跨河立交 晴川河 公园 游艇 湖畔',airport:'双莓国际机场 机场 航班 观光 飞机 出发',cove:'草莓岛 岚湾里 临海商业街 陶艺 书店 露台 休闲',
    port:'中央港 服务 商场 生活 中心 海风大道',peak:'草莓岛 登山 云瀑山 望海峰',town:'蓝莓岛 榕荫里 住宅',
    bay:'双莓湾 月牙湾 酒店 山居 度假村',lake:'蓝莓岛 星湾湖 星湾里',beach:'蓝莓岛 沙滩',fair:'蓝莓岛 夜市',north:'蓝莓岛 果丘 海峡',
    build:'蓝莓岛 自建 地块 盖房',traffic:'车站 交通 换乘',lodging:'度假酒店 入住 住宿'
@@ -135,6 +135,9 @@ const Chart9=(()=>{
        }
        ctx.restore()
     }
+    for(const c of Province.star10?.outlines||[]){
+       line(c,'#ffebbe',13,true);ctx.fillStyle='#739b82';ctx.fill()
+    }
     for(let route of [...Arteries10.routes,...CoastLink100.routes]){
       line(route.points,'#163a475c',41);
       line(route.points,'#fff0c5c7',17)
@@ -230,9 +233,9 @@ const Chart9=(()=>{
  function category(k){
    if(/^islet|^islandTrip|^ferry/.test(k))return 'islets';
    if(/^azure/.test(k))return 'azure';
-   if(k==='starTrail100'||k==='starLens100')return 'starV';
+   if(k==='starTrail100'||k==='starLens100'||/^star(Pier|Fork|Reed|Dial|Pine|East)10$/.test(k))return 'starV';
    if(k==='mirrorTrail100'||k==='skipStone100')return 'mirrorV';
-   if(/^ward/.test(k))return 'wards';
+   if(k==='brisa'||k==='ibis'||/^(ward|city)/.test(k))return 'wards';
    if(/^airport/.test(k))return 'airport';
    if(/^canal/.test(k))return 'canal';
    if(/^east/.test(k))return 'fair';
@@ -240,7 +243,7 @@ const Chart9=(()=>{
    if(street10.has(k))return 'cove';
    if(/^lake/.test(k))return 'lake';
    if(/^port/.test(k)||['mallGarden','mallSky','cafe','mall'].includes(k))return 'port';
-   if(k==='skyCrest')return 'peak';
+   if(k==='skyCrest'||/^karst|^pass(West|Cave|East)10/.test(k))return 'peak';
    if(/^bay/.test(k)||k==='crescent')return 'bay';
    if(/^lot/.test(k))return 'build';
    if(/^(bus|transfer|airportRail|coast(Airport|Campus|Reef)10|river(Market|Jade|Rail)10|ferry)/.test(k))return 'traffic';
@@ -333,7 +336,7 @@ const Chart9=(()=>{
     }
     stroke(Ridge.guideNodes.flat().map(([x,y,z])=>[x,z]),max(1.25,zoom),'#213e37',[4,3]);
     for(let [x,y,z] of Ridge.cable)rect(x,z,6.57,5,'#ecb873');
-    rect(-53,52,5.1,33,'#f7e4ca',-8);rect(36.92,35.5,11,8,'#f6dcb0');
+    rect(Ridge.wheel[0],Ridge.wheel[2],4.9,Ridge.wheelSpec.radius*2,'#f7e4ca',Ridge.wheelSpec.yaw-90);rect(36.92,35.5,11,8,'#f6dcb0');
     path([[-43,47],[-22,44],[-12,44],[-8,50],[-16,60],[-32,62]],3.6,'#e4984b');
     rect(12,50,10,7,'#e3a762');rect(24,71,16,13,'#d5a16e');
     for(let sp of Ridge.stages)path([[sp.x,sp.z-1.92],[sp.x+sp.dx,sp.z+sp.l+1.304]],6.24,'#a6edf2')
@@ -370,6 +373,7 @@ const Chart9=(()=>{
          path(b.mapTrail,3.34,'#f4deaf');
          rect(b.entryHut.x,b.entryHut.z,5.24,4.198,'#a56d4a')
       }
+      if(inside(4130,-3386,1428))partial9.starIsle10?.map(path,rect,inside);
       for(let a of LakeWalk100.sites){
          if(!inside(a.station.x,a.station.z,216))continue;
          if(!a.mapTrail)a.mapTrail=a.track.map(p=>[p.x,p.z]);
@@ -377,6 +381,20 @@ const Chart9=(()=>{
          rect(a.station.x,a.station.z,11.8,11.8,'#dfa359')
       }
    }
+   if(!broad&&inside(-747,-332,494)){
+      const course=Karst10.route,points=[];
+      for(let j=0;j<=82;j++){const p=course.point(course.length*j/82);points.push([p.x,p.z])}
+      stroke(points,max(1.78,6.31*zoom),'#135f7a',[6.22,3.05])
+   }
+   if(!broad&&inside(-768,-1323,902)){
+      const line=PassRoad10.alignment;
+      if(typeof line.at==='function'&&Number.isFinite(line.length)){
+         const pts=[];
+         for(let j=0;j<=225;j++){const p=line.at(j*line.length/225);pts.push([p.x,p.z])}
+         path(pts,16,'#c6dddf')
+      }
+   }
+   if(!broad&&inside(110,120,100))Splash10.planView(rect,path);
    if(!broad&&inside(1950,-15,958)){
      const rail=[];
      for(let d=0;d<Express10.length;d+=14){const p=Express10.at(d,0);rail.push([p[0],p[2]])}
@@ -388,12 +406,37 @@ const Chart9=(()=>{
        for(let b of q.buildings){
           if(!inside(b.x,b.z,21))continue;
           const color=b.h>60?'#2d536b':b.h>23?'#477e83':'#a57851';
-          rect(b.x,b.z,b.c?21:17,b.c?17:21,color);
-          rect(b.x+b.s,b.z+b.c,b.c?16:12,b.c?12:16,'#e3d7bf')
+          const w=b.rx*2||(b.c?21:17),d=b.rz*2||(b.c?17:21);
+          rect(b.x,b.z,w,d,color);
+          rect(b.x+b.s,b.z+b.c,w-5,d-5,'#e3d7bf')
        }
-       for(let r of q.streets){
-          const h=r.orientation;
-          path(h?[[r.a,r.cross],[r.b,r.cross]]:[[r.cross,r.a],[r.cross,r.b]],r.width,'#e9ddbc')
+       if(q.marine)for(const r of q.streets)path(r.orientation?[[r.a,r.cross],[r.b,r.cross]]:[[r.cross,r.a],[r.cross,r.b]],r.width,'#e9ddbc');
+       else SlowStreets10.map(q,path);
+       for(const link of q.ways10?.links||[])path(link.points,link.width,'#e9ddbc');
+       for(const link of q.express10?.links||[])path(link.points,link.width,'#92bac7');
+       for(const walk of q.ways10?.walks||[])path(walk.points,walk.width,'#dbb785');
+       if(zoom>.293){
+          partial9.footbridge?.map(q,rect,path);
+          for(const c of q.spines||[]){
+             const points=c.legs.map(d=>{const p=SlowStreets10.at(c.r,d);return [p.x,p.z]});
+             path(points,6.9,'#925447');path(points,4.2,'#f7c170')
+          }
+       }
+       if(q.ravine?.info){
+          const p=q.ravine;
+          rect(p.x,p.z,p.rx*2,p.rz*2,'#77ae83');
+          const a=p.at(0,0,-49),b=p.at(0,0,49);
+          path([[a.x,a.z],[b.x,b.z]],p.variant===0?21:10,'#54acbe');
+          const v=p.at(-27,0,0),w=p.at(27,0,0);path([[v.x,v.z],[w.x,w.z]],18,'#ead9ba')
+       }
+       if(q.eastCourt){
+         const p=q.eastCourt;
+         rect(p.x,p.z,58,48,'#d3dae3');rect(p.x,p.z,45,27,'#416e98');
+         path([[p.x-72,p.z],[p.x,p.z]],4.6,'#74b2d9')
+       }
+       for(const p of q.civicSites||[]){
+         rect(p.x,p.z,58,48,p.type==='oasis'?'#55a57c':'#e4c891');
+         rect(p.x,p.z,44,31,p.type==='oasis'?'#67bed2':p.type==='twin'||p.type==='podium'?'#356887':p.type==='inn'?'#b56653':p.type==='kite'||p.type==='terrace'?'#ad6a49':'#805776')
        }
      }
      for(let r of [...Arteries10.routes,...CoastLink100.routes]){

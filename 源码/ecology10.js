@@ -40,13 +40,15 @@ const Nature10=(()=>{
    }
    for(let q of town.areas){
      for(let b of q.buildings){
-       const w=b.c?21:17,d=b.c?17:21;
+       const w=b.rx*2||(b.c?21:17),d=b.rz*2||(b.c?17:21);
        apron(b.x,b.z,w+7,d+6,'#8a9b67')
      }
      for(let r of q.streets){
-       const p=r.orientation?[[r.a,r.cross],[r.b,r.cross]]:[[r.cross,r.a],[r.cross,r.b]];
+       const p=r.points?r.points().map(d=>r.orientation?[d,r.cross+r.bend(d)]:[r.cross+r.bend(d),d]):r.orientation?[[r.a,r.cross],[r.b,r.cross]]:[[r.cross,r.a],[r.cross,r.b]];
        stroke(p,r.width,'#ad9261')
      }
+     for(const link of q.ways10?.links||[])stroke(link.points,link.width,'#ad9261');
+     for(const walk of q.ways10?.walks||[])stroke(walk.points,walk.width,'#82722e');
    }
    for(let e of Roads9.routes)stroke(e.pts,e.width,'#a28742');
    for(let e of Canal10.streets)stroke(e.points,e.width||11,'#b48b32');
@@ -84,11 +86,16 @@ const Nature10=(()=>{
  // A coarse distance grid supplies height, but route protection uses the
  // true road edge and the swept radius of the canopy at turns.
  function protectedAt(x,z){
+    if(partial9.groves?.reserve(x,z,3.55))return true;
+    if(typeof karstReserve10==='function'&&karstReserve10(x,z,4.29))return true;
+    if(partial9.passRoad?.reserved(x,z,6.5))return true;
+    if(TownWays10.reserved(x,z,5.8))return true;
+    if(typeof Elevated10!=="undefined"&&Elevated10.reserved(x,z,6))return true;
     if(atlas(x,z)||coast(x,z)>-5.8)return true;
     if(Arteries10.distance(x,z)<6.79||CoastLink100.reserved(x,z,6.54))return true;
     const q=town.districtAt(x,z);
     if(q&&((x-q.x)/q.w)**2+((z-q.z)/q.d)**2<.79)return true;
-    if(partial9.walk100?.reserved(x,z,3.7))return true;
+    if(Province.star10?.reserve(x,z,4.12)||partial9.walk100?.reserved(x,z,3.7))return true;
     return false
  }
  function getCell(i,j,renew=true){
@@ -225,14 +232,28 @@ const Nature10=(()=>{
    }
  }
 
- function streetTree(x,y,z,h,k,paved=false){
+ function streetTree(x,y,z,h,k,paved=false,town=null){
     const key=tileKey(Math.floor(x/tile),Math.floor(z/tile));
     let t=streets.get(key);if(!t){t=[];streets.set(key,t)}
     if(t.some((v,i)=>i%6===0&&(v-x)**2+(t[i+2]-z)**2<11.19))return;
     const u=hash(Math.floor(x*413),Math.floor(z*83));
     if(paved)rememberWell(key,x,y,z,h,u);
     if(k===4&&coast(x,z)>-432){
-       avenuePalms.push([x,y,z,h,TAU*u]);
+       // Keep the palm's curving lower stem parallel to its street tree
+       // row. The crown can lean freely above the two pedestrian paths.
+       let heading=null;
+       if(paved&&town){
+          let best=.056;
+          for(const r of town.streets){
+             const d=r.orientation?x:z;if(d<r.a||d>r.b)continue;
+             const gap=abs(abs((r.orientation?z:x)-r.cross-r.bend(d))-(r.width*.5-1.041));
+             if(gap>=best)continue;
+             best=gap;
+             const turn=Math.atan2(r.bend(d+.53)-r.bend(d-.53),1.06);
+             heading=r.orientation?turn:PI/2-turn
+          }
+       }
+       avenuePalms.push([x,y,z,h,TAU*u,heading]);
        t.push(x,y,z,0,k,u);++cityCount;return
     }
     // Street beds need a root flare contained inside the soil aperture.
@@ -241,11 +262,11 @@ const Nature10=(()=>{
  }
  for(const q of town.areas)for(let [x,z,h,a] of q.trees){
     const k=hash(Math.floor(x*4),Math.floor(z*5));
-    streetTree(x,q.G+.047,z,h,a===2||a&&k<.445?4:(0|k*3.999),!q.marine)
+    streetTree(x,(q.streetY?.(x,z)??q.G)+.047,z,h,a===2||a&&k<.445?4:(0|k*3.999),!q.marine,q)
  }
- for(let [x,z,h,t] of town.parkTrunks){
+ for(let [x,z,h,t,base] of town.parkTrunks){
     const q=town.districtAt(x,z);
-    if(q)streetTree(x,q.G,z,h,t)
+    if(q)streetTree(x,base??q.G,z,h,t)
  }
  // Instance buffers are reused across the entire archipelago. Only the
  // leading, written range is sent to the GPU, including after teleport.

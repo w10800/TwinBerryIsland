@@ -55,11 +55,6 @@ const Mall10=(()=>{
        ()=>Lift10.ride({id:'mall',title:'潮汐商场',levels:stack.map((_,j)=>Yf(j)),to:n+1,x:X,z:Z-17.7,yaw:PI,pitch:-.035,depth:1.887,half:1.29,clearance:11.72,slack:1.96}),same]
    }))
  }
- function store(cat){
-   if(cat==='cafe'||cat==='restaurant')return Life9.service(cat);
-   if(cat==='bakery')return Life9.open('store',{id:'cafe',category:'bakery'});
-   return Life9.open('store',{id:'mall',category:cat})
- }
  // Shared local diffuse response. Artificial light is grouped along the shop lines,
  // the reveal under each cornice, the dining tables and the annular roof opening.
  function material(base,id,mode=0){
@@ -977,65 +972,7 @@ const Mall10=(()=>{
  }
  // The vitrines use the same anchors at every distance. Their contents switch
  // from fitted accessories to light shelf stock when seen from a bridge.
- const vitrineLOD=[],shellWear=material(R8.wool,'提花与包边');
- const weave=shellWear.onBeforeCompile;
- shellWear.onBeforeCompile=(sh,...args)=>{
-   weave(sh,...args);
-   sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-     vec2 uvL=tideP.xz;
-     float threadV=tideP.y;
-     float gL=fract(threadV*9.);
-     float pinL=smoothstep(.05,.095,gL)*(1.-smoothstep(.24,.283,gL));
-     float stitchL=1.-smoothstep(.009,.019,abs(gL-.39));
-     float edgeL=1.-smoothstep(.007,.034,fwidth(threadV));
-     vec3 dyedL=diffuseColor.rgb;
-     float indigoL=step(dyedL.r*1.25,dyedL.b)*step(dyedL.g,dyedL.b);
-     float checkL=step(dyedL.r*1.26,dyedL.g)*(1.-indigoL);
-     float linenL=smoothstep(.24,.31,fract(dot(uvL,vec2(15.1))))*(1.-smoothstep(.49,.56,fract(dot(uvL,vec2(15.1)))));
-     diffuseColor.rgb=mix(dyedL,vec3(.87,.81,.7),edgeL*((.77*pinL+.42*stitchL)*indigoL+(.19*linenL+.18*pinL)*checkL));
-   `)
- };
- function shirt(q,x,y,z,c){
-   const N=30;
-   function body(h,w,d,u){
-     let a=TAU*u,t=-h/.802;
-     return [x+cos(a)*(w+.013*t*cos(6*a)),y+h-.008*sin(6*a)*t,z+sin(a)*(d+.014*t*cos(10*a)-.008*cos(6*a))]
-   }
-   const profile=[[-.063,.093,.069],[-.089,.172,.091],[-.139,.257,.119],[-.209,.296,.122],[-.309,.269,.113],[-.48,.269,.121],[-.693,.303,.139],[-.762,.312,.148],[-.781,.308,.151],[-.79,.302,.146],[-.777,.301,.142]];
-   let prev;
-   for(let [j,row] of profile.entries()){
-     let next=Array.from({length:N},(_,i)=>body(...row,i/N));
-     if(prev)both(prev,(a,b,i)=>q.face(a,b,next[(i+1)%N],next[i],j===9?0xddd1b7:c,shellWear));
-     prev=next
-   }
-   // Shaped cuffs and tapered shoulder seams rather than straight sleeve blocks.
-   for(let s of sides){
-     let sleeve;
-     for(let [t,d,r] of [[.077,.135,.052],[.114,.178,.082],[.167,.206,.112],[.277,.273,.109],[.299,.299,.11],[.311,.311,.113],[.318,.317,.1]]){
-       let next=Array.from({length:16},(_,i)=>{
-          let a=i*TAU/16,f=cos(a)*r;
-          return [x+s*(.147+t+.525*f),y-d-.029+.81*f,z+.95*r*sin(a)]
-       });
-       if(sleeve)both(sleeve,(a,b,i)=>q.face(a,b,next[(i+1)%16],next[i],d===.311?0xe3d9c2:c,d===.311?cloth:shellWear));
-       sleeve=next
-     }
-     q.pipe([[x,y-.014,z],[x+s*.079,y-.056,z],[x+s*.219,y-.112,z],[x+s*.32,y-.168,z]],.014,reed,wood,6,7);
-     let A=[x+s*.009,y-.079,z+.141],B=[x+s*.091,y-.052,z+.115],C=[x+s*.151,y-.139,z+.162],D=[x+s*.063,y-.212,z+.161];
-     q.face(A,B,C,D,pearl,cloth);q.pole(C,D,.0045,gold,cloth,5);
-     for(let j=0;j<4;j++){
-       const i=3+j,[h1,,r1]=profile[i],[h2,,r2]=profile[i+1];
-       q.face([x,y+h1,z+r1+.009],[x+s*.015,y+h1,z+r1+.009],[x+s*.015,y+h2,z+r2+.014],[x,y+h2,z+r2+.014],c,cloth)
-     }
-   }
-   q.pipe([[x,y-.048,z],[x,y+.024,z],[x+.056,y+.091,z-.05],[x+.041,y+.147,z-.135],[x,y+.175,z-.15],[x-.031,y+.137,z-.174]],.008,gold,metal,5,13);
-   for(let j=0;j<5;j++){
-     let h=y-.214-j*.118,t=z+.133+.005*j;
-     q.pole([x,h,t],[x,h,t+.008],.0098,pearl,metal,7)
-   }
-   q.panel(x+.116,y-.343,z+.125,.123,.107,.011,c,shellWear);
-   q.panel(x+.116,y-.291,z+.132,.119,.007,.004,sand,cloth);
-   q.panel(x+.17,y-.314,z+.139,.026,.019,.005,gold,metal)
- }
+ const vitrineLOD=[];
  function baySilhouette(g,d,key,c){
    let index='mid-'+key;
    if(!kits.has(index)){
@@ -1067,24 +1004,6 @@ const Mall10=(()=>{
    }
    let mid=kits.get(index).clone();g.add(mid);vitrineLOD.push({mid,d})
  }
- function jewellery(q,x,y,z,i){
-   const accent=[0x78a8a6,0xcd9872,0x944451][i%3];
-   const p=(a,r)=>[x+r*cos(a),y+.289+r*.979*sin(a),z+.081-.24*r*sin(a)];
-   const rings=[[0,.153,.106],[.062,.124,.081],[.174,.218,.122],[.25,.213,.102],[.316,.121,.089],[.411,.088,.063]];
-   let last;
-   for(let [h,w,r] of rings){
-     let row=disk(x,z,w,r,16);
-     if(last)flange(q,last[0],row,y+last[1],ink,cloth,h-last[1]);last=[row,h]
-   }
-   plate(q,last[0],y+.411,ink,cloth);
-   for(let j=0;j<19;j++){
-     let u=PI*1.04+j*.153;
-     q.pole(p(u,.177),p(u+.153,.177),.004,gold,metal,4)
-   }
-   q.hoop(x,y+.119,z+.148,.036,.005,gold,metal,'z',14);
-   q.bulb(x,y+.121,z+.153,.029,.042,.016,accent,metal);
-   for(let s of sides)q.bulb(x+s*.028,y+.144,z+.152,.008,.011,.007,cream,light)
- }
  function boutique(q,key,x,z,c){
    const fabric=key==='wear',food=['restaurant','cafe','bakery'].includes(key);
    const tint=fabric?0xb59c79:food?0x91644c:key==='tech'?0x324b4f:0x696b5b;
@@ -1115,9 +1034,6 @@ const Mall10=(()=>{
      q.disc(u,.771+h*.5,z,.394,h,tint,cloth,22);
      q.disc(u,.773+h,z,.397,.007,gold,metal,22);
      q.disc(u,.779+h,z,.389,.008,fabric?sand:tint,cloth,22);
-     // A small pitched price rail below each item.
-     q.panel(u,.826,z+.374,.242,.102,.012,pearl,flat,0,[-.415,0,0]);
-     for(let j=0;j<3;j++)q.panel(u-.015,.803+j*.021,z+.393-j*.009,.129+.031*(j%2),.005,.004,j===2?bronze:ink,metal)
    }
  }
  function boutiqueArch(m,s,x,c){
@@ -1270,77 +1186,72 @@ const Mall10=(()=>{
    q.face([x+.006,y+.184,z],[x+.009,y+.213,z-.054],[x+.038,y+.211,z-.073],[x+.036,y+.181,z-.014],0x468550,flat);
    q.face([x-.018,y+.158,z-.06],[x+.022,y+.241,z-.076],[x+.031,y+.232,z-.081],[x-.011,y+.159,z-.061],0x6b4832,flat)
  }
- function hat(q,x,y,z,i){
-   q.disc(x,y+.027,z,.297,.034,reed,cloth,23);
-   q.disc(x,y+.107,z,.178,.148,0xd2af7c,cloth,18);
-   q.disc(x,y+.072,z,.18,.049,i%2?jade:clay,cloth,18);
-   q.hoop(x,y+.026,z,.293,.012,gold,metal,'y',22)
+ // The floor tenant, front window, display island and back shelf share
+ // real catalogue keys. Their order is deliberate: the shop's special
+ // item is at the till even when two tenants sell overlapping ranges.
+ const displays=[
+   [['breeze','orchid','grove'],['shell','flowers','postcard','jam'],['lens','postcard','lamp'],['lamp','tea','soap','towel']],
+   [['coffee','cake','juice','meal'],['loaf','bun','bread','cake'],['jam','berry','postcard','shell','flowers'],['soap','salt','oil','towel']],
+   [['goggles','sun','towel','sunscreen'],['grove','breeze','orchid'],['socks','sun','kit','water'],['lens','goggles','postcard']],
+   [['lamp','postcard','shell'],['shell','tea','soap','flowers'],['tea','jam','flowers','cake'],['orchid','grove','breeze']],
+   [['glass','lamp','shell'],['soap','towel','salt','oil'],['wood','glass','oil','salt'],['postcard','shell','flowers','jam']],
+   [['bread','bun','loaf','milk'],['meal','fish','water','juice'],['cake','juice','coffee','berry'],['juice','meal','water','coffee']]
+ ];
+ const places=[],adverts=[];
+ function sale(id,name,n,x,z,a,goods){
+   const spec={id:'tideShop'+id,name,x:X+x,z:Z+z,y:Yf(n),a,goods};
+   places.push(spec);partial9.shopfront?.register(spec);
+   return key=>partial9.shopfront?.browse(spec.id,typeof key==='string'?key:undefined)
  }
- function merch(q,key,x,y,z,i){
-   const c=[jade,blush,pearl,steel,0x6c848f,0xd6b993][abs(i)%6];
-   if(key==='tech')cameraUnit(q,x,y,z,c);
-   else if(key==='sport')hat(q,x,y,z,i);
-   else if(['cafe','bakery','restaurant'].includes(key))i%3?cloche(q,x,y,z,i):porcelain(q,x,y,z);
-   else if(key==='wear')shirt(q,x,y+.981,z,c);
-   else if(key==='gift'&&i%2===1)jewellery(q,x,y,z,i);
-   else if(key==='mall'&&i%2){
-     q.disc(x,y+.03,z,.166,.056,bronze,metal,14);
-     q.disc(x,y+.216,z,.027,.398,gold,metal,8);
-     q.disc(x,y+.412,z,.17,.197,champ,light,14);
-     band(q,disk(x,z,.173,.173,14),y+.49,.021,gold,metal)
-   }else if(key==='supply'){
-     for(let j=0;j<3;j++)q.panel(x,y+.06+j*.095,z,.381,.089,.291,j===1?sea:reed,j===1?glass:wood);
-     q.panel(x,y+.166,z,.059,.321,.303,sand,cloth)
-   }else vase(q,x,y,z,.163,.414+.164*sin(i),c,flat)
- }
- // One reusable fitted interior per department. Detail remains local to its floor.
- function fitted(key){
-   if(kits.has(key))return kits.get(key).clone();
-   const g=new T.Group(),q=model(g,false),c=swatches[key];
-   cash(q,.73,1.047,0);if(key==='cafe'){
-     espresso(q,-1.245,1.047,0);cloche(q,1.543,1.049,0,1);
-     for(let j=0;j<3;j++)iced(q,-.155+.189*j,1.049,.248,j)
-   }else bouquet(q,-1.376,1.047,0,.146);
-   for(let s of sides){
-     let x=s*4.71;
-     for(let z of [4.11,-.57])boutique(q,key,x,z,c);
-     const base=key==='wear'?.802:.84;
-     for(let j=0;j<3;j++)merch(q,key,x+(j-1)*1.09,base,4.11,3+j+2*s);
-     for(let j=0;j<3;j++)merch(q,key,x+(j-1)*1.204,base,-.57,j+1-s);
-     if(key==='wear'){
-       for(let z of [4.1,-.57]){
-         q.pole([x-1.69,1.941,z-.15],[x+1.69,1.941,z-.15],.019,gold,metal);
-         for(let u of sides)q.pole([x+1.653*u,.766,z-.15],[x+1.653*u,1.957,z-.15],.019,gold,metal)
+ function stockSpace(n,s,k,key,name){
+    const slot=(s>0?2:0)+k,list=displays[n][slot],prefix='_'+n+'_'+slot+'_';
+    const a=-s*PI/2,x=29*s,z=k?-6:10,isFabric=key==='wear';
+    const offer=(id,u,v,goods)=>sale(prefix+id,name,n,x-s*v,z+s*u,a,goods);
+    const goods=list.slice(0,isFabric?2:3).map((product,i)=>({
+       key:product,x:(isFabric?-.632:-.605)+i*(isFabric?1.29:.758),z:-.05,y:1.046,scale:isFabric?.812:1.016,tagZ:.353
+    }));
+    const atTill=offer('counter',0,0,goods);
+    adverts.push({n,s,k,key,name,slot,range:list});
+    action(n,s*22.97,z,name+' · 看招牌商品',()=>atTill(list[0]),3.367,.72);
+    action(n,s*27.436,z,name+' · 柜台选购',()=>atTill(list[0]),3.27,.927);
+    for(let side of sides){
+       const u=side*4.71;
+       const pick=i=>list[(i+list.length*6+(side>0?2:0))%list.length];
+       for(let j=0;j<2;j++){
+          const pos=j?-.57:4.11,spread=j?1.204:1.09;
+          const row=[-1,0,1].map(i=>({key:pick(1+i+j),x:i*spread,y:isFabric?.797:.837,z:0,
+             scale:isFabric?.954:key==='gift'?1.087:1,tagZ:isFabric?.32:.331}));
+          const see=offer((j?'isle':'window')+side,u,pos,row);
+          if(!j)action(n,s*21.831,z+s*u,name+' · 橱窗选购',()=>see(),2.792,.46);
+          action(n,x-s*(j?.958:2.723),z+s*u,name+(j?' · 展台':' · 窗边陈列'),()=>see(),1.946,.662)
        }
-     }
-     for(let j=0;j<4;j++){
-       let y=.552+j*.619;
-       for(let i=0;i<6;i++){
-         let u=x-1.65+i*.655;
-         if(key==='tech'&&(i+j)%4===2){cameraUnit(q,u,y,-4.651,i%2?steel:bronze);continue}
-         if(key==='cafe'||key==='bakery'||key==='restaurant'){
-           const body=i%3===1?0xdacbaf:(i+j)%2?0x566e67:0xc08065;
-           const h=.32+.096*sin(i*2.3+j);
-           if((i+j)%4){
-             q.disc(u,y+h*.5,-4.618,.154,h,body,flat,12);
-             q.disc(u,y+h+.018,-4.618,.158,.04,gold,metal,12);
-             q.disc(u,y+h*.524,-4.618,.155,.107,pearl,flat,12);
-             q.panel(u,y+h*.536,-4.46,.119,.028,.011,ink,metal)
-           }else{
-             for(let n=0;n<3;n++)q.disc(u,y+.066+n*.092,-4.599,.134,.127,pearl,flat,12);
-             q.disc(u,y+.312,-4.599,.128,.007,dark,flat,12)
-           }
-         }else if(key==='supply'||key==='gift'||key==='mall')vase(q,u,y,-4.633,.116,.351+.112*sin(i*2+j),[gold,c,sand,sea][(i+j)%4]);
-         else for(let t=0;t<3;t++){
-           q.panel(u,y+.047+t*.101,-4.626,.484,.092,.361,[pearl,reed,c,sea][(i+t+j)%4],key==='wear'?cloth:flat);
-           q.panel(u,y+.059+t*.101,-4.433,.158,.023,.012,champ,metal)
+       const rows=[];
+       for(let level=0;level<(isFabric?2:4);level++){
+         let count=isFabric||level===2?3:level===0?5:4;
+         for(let i=0;i<count;i++){
+            const product=pick(i+level),scale=isFabric?.915:count===3?.94:count===5?.753:.86;
+            rows.push({key:product,x:(i-(count-1)*.5)*(3.917/count),z:-.052,
+              y:.548+level*(isFabric?1.238:.619),scale,tagZ:isFabric?.286:.341})
          }
        }
-     }
-     for(let j=0;j<8;j++)q.panel(x-1.638+j*.47,.476,4.609,.033,.421,.018,gold,metal)
-   }
-   q.end();g.name='专柜 · '+key;kits.set(key,g);return g
+       const shelf=offer('rack'+side,u,-4.583,rows);
+       action(n,x+s*3.044,z+s*u,name+' · 货架选购',()=>shelf(),2.45,.654)
+    }
  }
+ function fitted(key){
+    if(kits.has(key))return kits.get(key).clone();
+    const g=new T.Group(),q=model(g,false),c=swatches[key];
+    cash(q,1.633,1.047,-.043);
+    if(key==='cafe'||key==='bakery')espresso(q,-1.613,1.047,-.053);
+    else bouquet(q,-1.644,1.047,-.114,.126);
+    for(let s of sides){
+      let x=s*4.71;
+      for(let z of [4.11,-.57])boutique(q,key,x,z,c);
+      for(let j=0;j<8;j++)q.panel(x-1.638+j*.47,.476,4.609,.033,.421,.018,gold,metal)
+    }
+    q.end();g.name='专柜 · '+key;kits.set(key,g);return g
+ }
+
  function shop(n,s,k){
    const [key,name,eng]=catalog[n][(s>0?2:0)+k],c=swatches[key],y=n*H,x=29*s,z=k?-6:10,a=-s*PI/2;
    let g=part(name,x,y,z,13.9,72),m=model(g,false),d=part(name+' · 细节',x,y,z,6.58,24);
@@ -1367,6 +1278,7 @@ const Mall10=(()=>{
      }
      seat(v,-4.588,4.39,.696,3.492);
      for(let j=0;j<=4;j++){
+       if(key==='wear'&&j%2)continue;
        let py=.507+j*.619;
        m.panel(v,py,-4.583,4.291,.082,.706,reed,wood);
        m.panel(v,py-.052,-4.281,4.156,.028,.041,champ,light)
@@ -1395,10 +1307,7 @@ const Mall10=(()=>{
    label(g,0,4.269,6.003,3.775,0,name,eng);
    label(d,0,.566,.576,1.764,0,name,eng);
    d.add(fitted(key));baySilhouette(g,d,key,c);m.end();
-   const fn=()=>store(key);
-   action(n,s*22.97,z,name+' · 进店选购',fn,3.367,.72);
-   action(n,s*27.436,z,name+' · 看'+(['cafe','restaurant','bakery'].includes(key)?'菜单':'选品'),fn,3.412,.927);
-   for(let j of sides)action(n,s*21.831,z+j*4.716,name+' · 橱窗选购',fn,2.792,.46);
+   stockSpace(n,s,k,key,name);
    if(key==='cafe'&&n===1)point('cafe','中庭咖啡',1,-27.011,10,-PI/2,-.052,'二层西廊。可选购咖啡、便当与甜点。')
  }
  function welcome(m){
@@ -1410,7 +1319,7 @@ const Mall10=(()=>{
    for(let j=0;j<12;j++)for(let s of sides)m.panel((1.21+j*.091)*s,.528,z+.669,.035,.751,.036,gold,metal);
    label(live,0,.521,z+.672,2.164,0,'礼  宾','C O N C I E R G E');
    for(let j of sides){
-     cash(m,j*1.112,1.049,z+.04);bouquet(m,j*2.266,1.049,z,.218);
+     if(j<0)cash(m,-1.581,1.049,z+.04);bouquet(m,j*2.536,1.049,z,.163);
      pot(m,j*6.136,0,17.84,.86);
      const x=j*8.418;
      pad(m,x,0,18.12,1.891,.174,.861,.371,bronze,metal);
@@ -1434,7 +1343,9 @@ const Mall10=(()=>{
    m.disc(.16,1.24,z+.224,.029,.011,gold,metal,11);
    clerk(-.722,0,z-1.271,0);
    inside(0,z,5.741,1.46,0,1.066,'desk');shadow(0,0,z,5.02,1.68);
-   action(0,0,15.568,'潮汐商场 · 礼宾与选购',()=>Life9.service('mall'),3.283,1.03);
+   const keepsake=sale('G','潮汐商场 · 礼宾台',0,0,z,0,
+     [{key:'postcard',x:.911,y:1.05,z:-.018,scale:1.02},{key:'shell',x:1.731,y:1.05,z:-.068}]);
+   action(0,0,15.568,'潮汐商场 · 礼宾与选购',()=>keepsake('postcard'),3.283,1.03);
    point('mall','潮汐商场',0,0,16.774,0,.102,'正前方为礼宾台。东廊上行、西廊下行，北厅电梯直达十三楼。');
    // Suspended calligraphic rings echo the nacre inlay around the pool.
    for(let i=0;i<3;i++){
@@ -1610,8 +1521,7 @@ const Mall10=(()=>{
      easyChair(q,s*1.056,0,0,s,c);
      q.disc(s*.411,.805,0,.253,.012,n===11?0xa18066:0x819280,cloth,20);
      q.disc(s*.411,.816,0,.196,.014,cream,flat,18);
-     if(n===11||n===5||n===12)tableSetting(q,s*.411,.824,0,s>0?1:2);
-     else porcelain(q,s*.411,.822,0);
+     // Each place setting is populated from the live catalogue below.
      q.panel(s*.364,.811,.296,.307,.024,.115,sand,cloth);
      q.panel(s*.364,.837,.296,.057,.023,.121,gold,metal);
      for(let k of sides){
@@ -1846,10 +1756,13 @@ const Mall10=(()=>{
    if(!diningRows.has(owner))diningRows.set(owner,{setting,frames:[]});
    diningRows.get(owner).frames.push(new T.Matrix4().makeTranslation(x,t,z));
    shadow(x,y,z,2.31,1.467);inside(x,z,3.021,1.301,y,y+.915,'seat');
+   const dishes=kind==='mall'?['tea','cake']:kind==='cafe'?['coffee','cake']:['meal','juice'];
+   const order=sale('meal'+places.length,stack[n]+' · 临窗双人座',n,x,z,0,
+     dishes.map((key,j)=>({key,x:j?.411:-.411,y:.823,z:0,scale:.589,tagZ:.36,tagY:-.006})));
    action(n,x,z+1.372,kind==='mall'?'听潮茶座 · 入座':'双人桌 · 入座或点餐',()=>{
      Trips.pick(n===11?'望海餐厅':n===10?'听潮茶室':n===12?'风帆露台':'临窗双人座','坐下后拖动视角，按空格把风景收进纪念册。',[
        ['入座','临窗观景',()=>linger(stack[n],x-1.057,y+1.319,z,n>=10?2.528:2.14,-.19),true],
-       [kind==='mall'?'挑选花茶':'看菜单',kind==='mall'?'岛上生活选品':'饮品与简餐',()=>store(kind)]
+       [kind==='mall'?'挑选花茶':'看桌上餐点','按桌上标价选购',()=>order(dishes[0])]
      ])
    },1.59)
  }
@@ -1887,16 +1800,18 @@ const Mall10=(()=>{
        q.disc(a,2.914,-19.644,.197,.219,champ,light,16)
      }
    }
-   cash(q,x+.812,1.094,-19.651);
-   if(n>=10||n===6){
-     espresso(q,x-1.868,1.092,-19.6);
-     cloche(q,x+1.573,1.091,-19.58,n);
-     for(let i=0;i<3;i++)iced(q,x+2.17+.225*i,1.091,-19.451,i);
+   cash(q,x+2.873,1.094,-19.651);
+   const food=n===6||n>=10;
+   if(food){
+     espresso(q,x-2.673,1.092,-19.6);
      for(let s of sides)lantern(q,x+s*4.283,1.091,-19.586,1.37)
    }
-   else for(let j=0;j<3;j++)merch(q,n===9?'tech':n===8?'supply':'gift',x-1.762-j*.467,1.092,-19.681,j);
    const key=['cafe','gift','wear','tech','mall','restaurant'][n-6];
-   action(n,x,-17.658,titles[n-6]+' · '+(n===11||n===6?'点餐':'选购'),()=>store(key),2.571,.893);
+   const offer=[['coffee','juice','cake','bun'],['postcard','shell','flowers'],['breeze','orchid','grove'],
+      ['lens','postcard','lamp'],['tea','jam','cake','coffee'],['meal','fish','cake','juice']][n-6];
+   const serve=sale('upper'+n,titles[n-6],n,x,-19.647,0,
+     offer.map((key,j)=>({key,x:(j-(offer.length-1)/2)*(n===8?1.42:1.063),y:1.09,z:.061,tagZ:.36})));
+   action(n,x,-17.658,titles[n-6]+' · '+(food?'挑选餐点':'柜台选购'),()=>serve(offer[0]),2.571,.893);
    const count=n>=10?4:3;
    for(let i=0;i<count;i++){
      const u=-23.04+i*(count===4?5.39:7.86),z=-10.915;
@@ -1910,15 +1825,8 @@ const Mall10=(()=>{
          q.panel(u,2.112,z,2.61,2.799,.096,bronze,metal);
          for(let s of sides)art(g,u,2.121,z+s*.059,2.497,2.693,s===1?0:PI,9+i*2)
        }else if(n===8){
-         for(let j=0;j<5;j++){
-           let f=(j-2)*.562,h=1.34+.126*cos(j+i);
-           q.pole([u+f,.831,z+.211],[u+f,h+1.081,z+.211],.025,gold,metal,8);
-           q.pole([u+f,h+1.081,z+.211],[u+f,h+1.081,z-.009],.025,gold,metal,8);
-           for(let k=0;k<14;k++){
-             let d=(b,w)=>[u+f+w*.254,1.01+b*h+.103*sin(j*1.82),z+.097*sin(j+b*8+w*.421)];
-             q.face(d(k/14,-1),d(k/14,1),d((k+1)/14,1),d((k+1)/14,-1),[sea,clay,sand,jade,blush][(i+j)%5],cloth)
-           }
-         }
+         for(let k of [-1,1])q.pole([u+1.61*k,.816,z+.191],[u+1.61*k,2.231,z+.191],.036,gold,metal,11);
+         q.pole([u-1.61,2.231,z+.191],[u+1.61,2.231,z+.191],.034,gold,metal,11)
        }else{
          for(let j=0;j<3;j++){
            let xx=u+(j-1)*.938;
@@ -1926,8 +1834,11 @@ const Mall10=(()=>{
            cameraUnit(q,xx,1.229,z,j%2?bronze:steel)
          }
        }
-       action(n,u,z-1.72,n===9?'试用观景镜 · Q 变焦':n===8?'试穿当季织物':'看画 · '+['落日','海岬','晚风'][i],
-         ()=>n===9?linger('镜头实验室',u,y+1.83,-8.215,PI,-.161,64,true):n===8?store('wear'):linger('潮纹版画馆',u,y+2.08,z-3.28,PI,0,51),2.17)
+       if(n===8){
+          const clothing=sale('loom'+i,'珊瑚织物展',n,u,z,PI,offer.map((_,j)=>({key:offer[(i+j)%3],x:(j-1)*1.065,y:.862,z:0,scale:.948})));
+          action(n,u,z-1.72,'试穿当季织物',()=>clothing(offer[i]),2.17)
+       }else action(n,u,z-1.72,n===9?'试用观景镜 · Q 变焦':'看画 · '+['落日','海岬','晚风'][i],
+          ()=>n===9?linger('镜头实验室',u,y+1.83,-8.215,PI,-.161,64,true):linger('潮纹版画馆',u,y+2.08,z-3.28,PI,0,51),2.17)
      }
    }
    // East promenades follow the actual end of each retreating tower.
@@ -2127,5 +2038,5 @@ const Mall10=(()=>{
    m.end();far.end();finishShadows();monitor()
  }
  build();
- return {lift,visit,stats,landmarks,features}
+ return {lift,visit,stats,landmarks,features,places,adverts}
 })();

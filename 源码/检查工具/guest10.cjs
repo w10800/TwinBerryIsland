@@ -34,13 +34,13 @@ fs.mkdirSync(out,{recursive:true});
      await p.waitForSelector('#experience',{state:'hidden'});
      await tap('#civil');await p.getByRole('button',{name:/选一家度假酒店/}).click();await shot('hotels');
      const ledger=await $('[data-stat9="wallet"]').textContent();
-     for(const [id,n] of [['tide',24],['palm',12],['crescent',16],['laguna',12]]){
+     for(const [id,n] of [['tide',24],['palm',12],['crescent',16],['laguna',12],['brisa',4],['ibis',4]]){
         await tap('[data-hotel="'+id+'"]');
         assert.equal(await p.locator('[data-room]').count(),n);
         assert.equal(await p.locator('[data-peekroom]').count(),n);
         await p.evaluate(async()=>{for(const o of document.querySelectorAll('img')){o.loading='eager';await o.decode()}});
         await shot(id);
-        const j=id==='tide'?14:id==='palm'?8:5;
+        const j=id==='tide'?14:id==='palm'?8:Math.min(n,5);
         await tap('[data-peekroom="'+j+'"]');await p.waitForSelector('#lifeBody .viewRoom10');await shot(id+'-picture');
         assert.equal(ledger,await $('[data-stat9="wallet"]').textContent());
         await tap('#returnList10');await p.getByRole('button',{name:'全部酒店',exact:true}).click()

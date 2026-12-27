@@ -146,18 +146,18 @@ const Far10=(()=>{
 
  // Keep one set of moving sockets. Beyond the point at which a cabin is
  // roughly 30 pixels wide, one lit, one glazed and one painted batch replace
- // sixteen full tea interiors. Use the original clock, positions and lamps.
+ // the distant tea interiors. Use the original clock, positions and lamps.
  function wheelBatches(){
     const {wheel,cars}=MoonWheel;
     const mats=cars[0].children.map(o=>o.material);
     const light=mats.find(m=>m?.name==='日落茶灯');
     const shell=mats.find(m=>m?.name==='烤漆金属');
-    if(!light||!shell||cars.length!==16)return null;
+    if(!light||!shell||!cars.length)return null;
     const group=new T.Group(),body=R8.model(group,false),glass=R8.softGlass;
     const gold=0xc79c64,milk=0xfff1cf,dark=0x896647;
     const arc=(a,r,h)=>[r*cos(a),h,r*sin(a)];
     const strips=[
-      [0,-1.422,.688,-1.29,dark],[.688,-1.29,1.109,-.956,0x896345],
+      [0,-1.207,.688,-1.18,dark],[.688,-1.18,1.109,-.956,0x896345],
       [1.109,-.956,1.221,-.839,gold],[1.221,-.839,1.314,0,0xc2dbde,glass],
       [1.314,0,1.187,.896,0xc7e3e2,glass],[1.187,.896,1.166,1.013,milk],
       [1.166,1.013,1.123,1.162,gold],[1.123,1.162,.613,1.406,milk],
@@ -180,28 +180,29 @@ const Far10=(()=>{
        const inst=new T.InstancedMesh(o.geometry,o.material,cars.length);
        inst.name='月牙湾 · 远距茶舱';inst.visible=false;
        inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
-       inst.boundingSphere=new T.Sphere(new V(),20.672);inst.receiveShadow=true;
+       inst.boundingSphere=new T.Sphere(new V(),MoonWheel.radius+2.67);inst.receiveShadow=true;
        wheel.add(inst);batches.push(inst)
     }
-    let simple=false;
-    const c=wheel.getWorldPosition(new V());
+    const local=new V();
+    wheel.updateWorldMatrix(true,false);
+    const inverse=wheel.matrixWorld.clone().invert();
     report.wheel=true;
     return (eye,focal)=>{
-      const radius=20+max(42,focal/(simple?11.6:10.2));
-      const next=eye.distanceToSquared(c)>radius*radius&&Trips.active?.kind!=='wheel'&&Trips.peer()?.kind!=='wheel';
-      if(simple!==next){
-        for(let mesh of batches)mesh.visible=next;
-        for(let car of cars)car.visible=!next;
-        simple=next
-      }
-      if(!simple)return;
+      // A larger wheel can have a cabin 1 m from the lens and another
+      // 110 m away. Switch each seat independently with hysteresis.
+      local.copy(eye).applyMatrix4(inverse);
       const template=batches[0].instanceMatrix.array;
+      let count=0;
       for(let i=0;i<cars.length;i++){
-       const o=cars[i];o.updateMatrix();o.matrix.toArray(template,i*16)
+         const o=cars[i],limit=clamp(focal/(o.visible?15:17),23,59);
+         o.visible=local.distanceToSquared(o.position)<limit*limit;
+         if(o.visible)continue;
+         o.updateMatrix();o.matrix.toArray(template,count++*16)
       }
       for(let o of batches){
-       if(o!==batches[0])o.instanceMatrix.array.set(template);
-       o.instanceMatrix.needsUpdate=true
+        o.visible=count>0;o.count=count;
+        if(o!==batches[0])o.instanceMatrix.array.set(template);
+        if(count)o.instanceMatrix.needsUpdate=true
       }
     }
  }
@@ -524,7 +525,7 @@ const Far10=(()=>{
      }
      return
    }
-   if(parent.children.length<3||!/(候车席|站台|吊顶|穿林观景舱|望海站|银涧站|岚谷站|桥梁 · |双肋拱桥|观景铁道|五金与边饰|观景镜|引桥|浮桥会所|逐潮|潮摆|双层水滑塔|海湾 · 双线|观潮茶吧|白沙 · |悬挑|檐口和主体|空中花园|立体花园|露庭|候船厅|迎宾门廊|褶幕|门庭|观景与风庭|风车|公路|连山峰顶厅|云顶换乘厅|桥墩|出发架|观景台|茶屋|观星|观景窗|珊瑚|幕厅|迎宾码头)/.test(parent.name))return;
+   if(parent.children.length<3||!/(候车席|站台|吊顶|穿林观景舱|望海站|银涧站|岚谷站|桥梁 · |双肋拱桥|观景铁道|五金与边饰|观景镜|引桥|浮桥会所|逐潮|潮摆|[双三]层水滑塔|飞鱼 · 海上跳板|海湾 · 双线|观潮茶吧|白沙 · |悬挑|檐口和主体|空中花园|立体花园|露庭|候船厅|迎宾门廊|褶幕|门庭|观景与风庭|风车|公路|连山峰顶厅|云顶换乘厅|桥墩|出发架|观景台|茶屋|观星|观景窗|珊瑚|幕厅|迎宾码头)/.test(parent.name))return;
    for(let cast of [true,false]){
       let sources=[],indices=0;
       for(let o of parent.children){

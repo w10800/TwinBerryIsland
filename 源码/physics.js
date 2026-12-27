@@ -79,6 +79,8 @@ function traverseGround(x,z,startFoot=P.y){
   for(let i of [-.38,.515]){
    const u=x+i*sin(P.yaw),v=z-i*cos(P.yaw);
    const wheel=solidAtFoot(u,v,y,.166,1.22);
+   if(wheel==='canopy'&&typeof TownWays10==='function'&&TownWays10.tyre(u,v,y))continue;
+   if(wheel==='canopy'&&partial9.passRoad?.tyre(u,v,y))continue;
    // One wheel meets a low kerb before the deck does. Raise only that
    // probe and recheck the tyre and fork, leaving the rider at deck level.
    if(wheel&&!(wheel.kind==='slab'&&wheel.top<=y+.104&&

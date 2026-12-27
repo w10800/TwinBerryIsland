@@ -1,15 +1,15 @@
-// A 36 m wheel with sixteen levelled cabins. Each visit takes ownership of
+// A 110 m wheel with thirty-two levelled cabins. Each visit takes ownership of
 // the next cabin at the loading deck. The photo book stays on this device.
 const MoonWheel=(()=>{
  const {group,model,phong,ipe,wool,softGlass,brushed,luminous,travertine,plain,oak,plaque,floor,fence,lerp:L,smooth:S,action}=R8;
- const angle=81*rad,s=sin(angle),c=cos(angle),[X,H,Z]=Ridge.wheel;
+ const {radius,count,yaw}=Ridge.wheelSpec,angle=yaw*rad,s=sin(angle),c=cos(angle),[X,H,Z]=Ridge.wheel;
  const title='月牙湾摩天轮',ivory=0xfff3d7,gold=0xca9058,bronze=0xc99458,pearl=0xe6e2d7,steel=0x5d685f,cedar=0x6e4731;
  const wheel=group(title,R8.root,X,H,Z,angle),platform=group('月湾茶屋',R8.root,X,0,Z,angle);
  function xyz(u,h,v){return new V(X+u*c+v*s,h,Z-u*s+v*c)}
  const rim=group('月轮',wheel),deck=model(platform);
- function seat(t){const a=t*PI/60;return xyz(-18*sin(a),H-18*cos(a),0)}
+ function seat(t){const a=t*PI/60;return xyz(-radius*sin(a),H-radius*cos(a),0)}
  function volume(x,z,w,d,lo,hi,kind='wall'){
-  const p=xyz(x,0,z);bodyAt(p.x,p.z,w,d,lo,hi,kind,81)
+  const p=xyz(x,0,z);bodyAt(p.x,p.z,w,d,lo,hi,kind,yaw)
  }
  function balustrade(a,b){
    fence(deck,a,b,3.758,1.036,false,cedar);const p=xyz(a[0],0,a[1]),q=xyz(b[0],0,b[1]);railBody([p.x,p.z],[q.x,q.z],.123,3.69,4.816)
@@ -20,30 +20,55 @@ const MoonWheel=(()=>{
  for(let j=0;j<37;j++)deck.panel(-7.193+j*.3995,3.754,.953,.013,.008,10.854,0x856042);
  for(let k of [-1,1]){
   balustrade([k*7.302,-4.412],[k*7.302,6.327]);balustrade([k*7.302,6.327],[k*2.306,6.327]);
-  balustrade([k*6.799,1.98],[k*1.23,1.98]);
-  volume(k*2.957,0,5.76,4.02,1.41,5.673,'wheel');
-  for(let j of [-1,1]){
-    let a=[k*5.71,3.653,3.062*j],b=[0,23,j*2.218];
-    deck.pole(a,b,.427,pearl,brushed,26);
-    deck.pole([k*6.156,3.77,3.162*j],b,.198,0xaa8e67,brushed,18);
-    deck.disc(a[0],3.91,a[2],.758,.56,steel,brushed,21);
-    deck.disc(a[0],4.214,a[2],.691,.094,gold,brushed);
-    for(let i=0;i<8;i++)deck.disc(a[0]+.591*sin(i*PI/4),4.285,a[2]+.591*cos(i*PI/4),.047,.061,0x625649,brushed,6);
-    volume(a[0],a[2],1.37,1.37,3.4,6.09,'post')
-  }
+  balustrade([k*6.799,3.61],[k*1.23,3.61]);
+  volume(k*3.645,.912,7.286,5.377,1.41,5.673,'wheel');
+   // The foundations stand outside the boarding deck. Wider, paired feet
+   // articulate a real load path, leaving the glass cabins a clear sweep.
+   for(const j of [-1,1]){
+     const a=[k*12.66,2.50,j<0?-4.68:6.77],b=[0,H,j<0?-2.85:4.91];
+     const pt=(u,side=0)=>[L(a[0],0,u)+k*side,L(a[1],H,u),L(a[2],b[2],u)];
+     const first=pt(0),last=pt(1);
+     deck.disc(a[0],1.182,a[2],1.661,2.676,0xccbba3,travertine,38);
+     deck.disc(a[0],2.72,a[2],1.386,.472,steel,brushed,36);
+     deck.disc(a[0],2.992,a[2],1.302,.097,gold,brushed,36);
+     deck.disc(a[0],3.059,a[2],1.101,.061,pearl,brushed,36);
+     for(let i=0;i<12;i++)deck.disc(a[0]+1.211*sin(i*PI/6),3.08,a[2]+1.211*cos(i*PI/6),.055,.118,steel,brushed,6);
+     deck.pole(first,last,.819,pearl,brushed,26);
+     deck.pole(pt(.009,.843),pt(.982,.842),.185,0xcfaf78,brushed,16);
+     deck.pole(pt(.01,-.795),pt(.982,-.795),.117,0xffe2a2,luminous,10);
+     for(let i=1;i<10;i++){
+       const f=i/10;
+       deck.pole(pt(f-.002),pt(f+.002),.863,i===1||i===9?gold:0xf8f1de,brushed,24);
+       deck.pole(pt(f-.005,.716),pt(f+.005,.716),.311,ivory,brushed)
+     }
+     volume(a[0],a[2],2.645,2.645,.02,3.108,'post');
+     for(let i=0;i<54;i++){
+       const q=pt((i+.5)/54);volume(q[0],q[2],1.932,1.671,q[1]-.55,q[1]+.55,'post')
+     }
+   }
   const u=k*2.39;
-  deck.panel(u,4.349,2.762,1.52,1.178,.883,0xa36646,ipe,.081);
-  for(let j=0;j<6;j++)deck.panel(u-.65+.26*j,4.39,3.224,.051,1.03,.053,gold,brushed,.012);
-  deck.panel(u,4.987,2.762,1.66,.138,.941,0xf1e4cb,travertine,.056);
-  volume(u,2.76,1.612,.914,3.749,5.06);
-  deck.panel(u,5.176,2.824,.401,.246,.085,steel,brushed,.018,[-.31,0,0]);
-  deck.panel(u,5.224,2.884,.343,.128,.018,0xa7f0df,luminous,0,[-.31,0,0]);
+  deck.panel(u,4.349,4.167,1.52,1.178,.883,0xa36646,ipe,.081);
+  for(let j=0;j<6;j++)deck.panel(u-.65+.26*j,4.39,4.629,.051,1.03,.053,gold,brushed,.012);
+  deck.panel(u,4.987,4.167,1.66,.138,.941,0xf1e4cb,travertine,.056);
+  volume(u,4.16,1.612,.914,3.749,5.06);
+  deck.panel(u,5.176,4.229,.401,.246,.085,steel,brushed,.018,[-.31,0,0]);
+  deck.panel(u,5.224,4.289,.343,.128,.018,0xa7f0df,luminous,0,[-.31,0,0]);
   deck.panel(k*3.78,5.68,4.752,.169,3.856,.172,cedar,ipe,.018);volume(k*3.78,4.752,.206,.199,3.74,7.64);
   deck.panel(k*3.78,5.792,4.848,.067,1.262,.026,0xffca68,luminous);
   deck.panel(k*3.781,4.312,4.752,.245,1.02,.24,0xb48656,brushed,.026)
  }
  balustrade([-7.26,-4.382],[7.232,-4.382]);
  deck.panel(0,7.421,4.758,8.498,.304,1.485,0x573727,ipe,.127);
+ volume(0,4.758,8.498,1.485,7.269,7.573,'roof');
+ // The glazed screen protects the boarding staff beneath the rim.
+ // Keep the moving drive and the public side of the platform separate.
+ for(const k of [-1,1]){
+   deck.panel(4.22*k,5.195,3.588,5.993,2.876,.052,0xb6d6db,softGlass);
+   deck.panel(4.22*k,6.648,3.588,6.02,.051,.099,bronze,brushed);
+   volume(k*4.22,3.588,6.02,.099,3.708,6.678,'glass')
+ }
+ deck.panel(0,6.923,3.704,13.52,.101,1.217,0xdde8e6,softGlass);
+ volume(0,3.704,13.52,1.217,6.872,6.974,'roof');
  deck.panel(0,7.222,5.278,8,.061,.046,0xffdda2,luminous);
  plaque(platform,0,7.469,5.524,'月牙湾摩天轮','SUNSET   /   TEA CABINS',3.31);
  for(let k=-5;k<=5;k++)if(abs(k)>2){
@@ -55,45 +80,90 @@ const MoonWheel=(()=>{
   deck.panel(x,7.691,4.822,.057,.135,2.18+.47*cos(i*.116),0xc39667,ipe)
  }
  // Stairs, rails, the cabin dock and the moving wheel all share the same frame.
- shifted(X,0,Z,81,()=>stairsBetween([0,1.622,10.65],[0,3.753,6.403],4.249));
- deck.pole([0,H,-2.996],[0,H,2.996],1.61,steel,brushed,48);
- for(let s of [-1,1]){
-  deck.pole([0,H,s*2.972],[0,H,s*3.114],1.537,gold,brushed,48);
-  deck.pole([0,H,s*3.11],[0,H,s*3.176],1.26,ivory,brushed,48);
-  deck.pole([0,H,s*3.17],[0,H,s*3.241],.931,0x3e6060,brushed,48)
+ shifted(X,0,Z,yaw,()=>stairsBetween([0,1.622,10.65],[0,3.753,6.403],4.249));
+ // Fixed hub caps. A pearl crescent over deep enamel marks both faces.
+ deck.pole([0,H,-3.74],[0,H,5.71],3.16,steel,brushed,56);
+ volume(0,1,5.9,9.48,H-3.14,H+3.14,'hub');
+ for(let d of [-1,1]){
+   const face=d>0?5.66:-3.69;
+   const cap=(u,v,t)=>[u,H+v,face+t*d];
+   for(const [a,b,r,col] of [[0,.37,3.34,ivory],[.36,.59,3.172,gold],[.58,.635,2.956,0x16464b]]){
+     deck.pole(cap(0,0,a),cap(0,0,b),r,col,brushed,64)
+   }
+   deck.hoop(0,H,face+d*.65,2.672,.043,0xffe4ab,luminous,'z',72);
+   for(let j=0;j<32;j++){
+      const a=TAU*j/32;
+      deck.pole(cap(2.83*sin(a),2.83*cos(a),.631),cap(2.83*sin(a),2.83*cos(a),.69),.067,ivory,brushed,8)
+   }
+   const arc=(j,inside)=>{const a=PI*j/42;return cap(d*(.31-1.985*sin(a)+(inside?1.23*pow(max(0,sin(a)),.61):0)),1.92*cos(a),.712)};
+   for(let i=0;i<42;i++)deck.face(arc(i,0),arc(i+1,0),arc(i+1,1),arc(i,1),0xffdc89,luminous);
+   for(const [u,w,r] of [[1.182,.624,.62],[.448,-.484,.372],[1.325,-.946,.216]]){
+     const at=i=>cap((u+r*(i%2?.286:1)*sin(.25*PI*i))*d,w+r*(i%2?.286:1)*cos(.25*PI*i),.71);
+     for(let j=0;j<8;j+=2)deck.face(cap(d*u,w,.71),at(j),at(j+1),at(j+2),ivory,luminous)
+   }
  }
  deck.end();
  const lights8=R8.phong('日落茶灯',0xffdc87,30,0x744327,{emissive:0xffbb5d,emissiveIntensity:.25,vertexColors:true});
  const frame=model(rim,false),bulbs=model(rim,false);
- for(let d of [-1,1]){
-  frame.hoop(0,0,1.935+d*.497,18,.172,ivory,brushed,'z',160);
-  frame.hoop(0,0,1.935+d*.497,17.35,.082,gold,brushed,'z',160);
-  frame.hoop(0,0,1.935+d*.472,2.92,.12,ivory,brushed,'z',56);
-  for(let j=0;j<64;j++){
-    let a=TAU*j/64,b=a+TAU/64;
-    const q=(r,t,v)=>[r*cos(t),r*sin(t),1.935+d*(v-1.107)];
-    frame.pole(q(17.35,a,1.606),q(18,b,1.606),.048,ivory,brushed,7);
-    if(j%2===0)frame.pole(q(1.59,a+.1,1.955),q(17.41,a,1.606),.038,0xd8b27a,brushed,8);
-    if(j%4===2&&d>0)frame.pole(q(17.73,a,.61),q(17.73,a,1.6),.092,steel,brushed,10);
-    if(j%4===0&&d>0){
-      frame.pole(q(18,a,.12),q(18,a,1.73),.164,steel,brushed,12);
-      frame.pole(q(18,a,.191),q(18,a,.44),.254,bronze,brushed,18)
-    }
-    if(j%4===2)frame.pole(q(2.9,a,1.097),q(17.33,a,1.606),.047,ivory,brushed,7);
-    bulbs.bulb(...q(18,a,1.79),.074,.074,.074,0xffeab9,lights8)
-  }
+ const inner=radius-1.92,front=2.953,rear=1.693,segments=count*4;
+ const at=(r,t,z)=>[r*cos(t),r*sin(t),z];
+ for(const d of [-1,1]){
+   const depth=d>0?front:rear;
+   frame.hoop(0,0,depth,radius,.246,ivory,brushed,'z',256);
+   frame.hoop(0,0,depth,inner,.169,gold,brushed,'z',256);
+   frame.hoop(0,0,depth,4.75,.17,ivory,brushed,'z',72);
+   bulbs.hoop(0,0,depth+d*.222,radius,.072,0xffdf9f,lights8,'z',256);
+   for(let j=0;j<segments;j++){
+     const a=TAU*j/segments,b=a+TAU/segments;
+     frame.pole(at(inner,a,depth),at(radius,(a+b)*.5,depth),.066,ivory,brushed,6);
+     frame.pole(at(radius,(a+b)*.5,depth),at(inner,b,depth),.066,ivory,brushed,6);
+     if(j%2===0){
+       frame.pole(at(2.71,a+d*.27,depth),at(4.75,a+d*.23,depth),.119,ivory,brushed,8);
+       frame.pole(at(4.75,a+d*.23,depth),at(inner,a,depth),.051,j%4?0xdac6a0:0xfff4dd,brushed,7)
+     }
+     if(j%2===0&&d>0)frame.pole(at(inner,a,rear),at(inner,a,front),.127,steel,brushed,8);
+     if(j%4===0&&d>0){
+       frame.pole(at(radius,a,1.242),at(radius,a,front+.249),.238,steel,brushed,12);
+       frame.pole(at(radius,a,front+.231),at(radius,a,front+.365),.424,bronze,brushed,17);
+       frame.pole(at(radius,a,1.251),at(radius,a,rear),.263,gold,brushed,14);
+       for(const k of [-1,1])frame.pole(at(radius,a,2.38),at(inner,a+k*TAU/segments,2.38),.12,ivory,brushed,9)
+     }
+     bulbs.bulb(...at(inner,a,depth+d*.186),.111,.111,.111,0xffebb2,lights8)
+   }
  }
  frame.end();bulbs.end();
- for(let i=0;i<32;i++){
-   let a=TAU*i/32,p=xyz(18*cos(a),H+18*sin(a),1.935);
-   Skyline9.lamp(p.x,p.y,p.z,.82,.18,.941)
+ for(let i=0;i<count*2;i++){
+   const a=TAU*i/(count*2),p=xyz(radius*cos(a),H+radius*sin(a),2.43);
+   Skyline9.lamp(p.x,p.y,p.z,.96,i%4?.187:.41,.98)
  }
- for(let i=-19;i<=19;i++){
-  const p=xyz(i,0,0);canopyAt(p.x,p.z,2.98,2,H+sqrt(max(0,19.35**2-i*i)))
+ // Conservative height for aerial surveying. Jet flight uses the hollow
+ // ring plus the support legs, not a solid wall across the whole wheel.
+ for(let i=-radius-1;i<=radius+1;i++){
+   const p=xyz(i,0,1);
+   canopyAt(p.x,p.z,2.71,3.75,H+sqrt(max(0,(radius+1.51)**2-i*i)))
  }
- for(let k of [-1,1])for(let h=1;h<21;h+=1.3){
-  const p=xyz(5.71*(1-h/23)*k,0,0);canopyAt(p.x,p.z,3.64,h,h+2.85)
- }
+ partial9.wheelGuard=(x,z,y,r,h)=>{
+   if(y>H+radius+1.51||y+h<3.74||abs(x-X)>19||abs(z-Z)>radius+3)return false;
+   const u=(x-X)*c-(z-Z)*s,v=(x-X)*s+(z-Z)*c;
+   if(v< -1.34-r||v>front+.41+r)return false;
+   const near=hypot(max(0,abs(u)-r),max(0,y-H,H-y-h)),far=hypot(abs(u)+r,max(abs(y-H),abs(y+h-H)));
+   if(v<=1.35+r&&near<radius+1.49&&far>radius-1.47)return true;
+   if(v<rear-r-.299)return false;
+   if(near<=radius+.38&&far>=inner-.21||near<=4.91)return true;
+   // Actual crossed tension cables, leaving the broad openings passable.
+   if(far>inner||near<4.23)return false;
+   const t=Math.atan2(y+.5*h-H,u)-rim.rotation.z,step=TAU/(segments/2);
+   for(let d of [-1,1]){
+     if(abs(v-(d>0?front:rear))>r+.074)continue;
+     const mid=Math.round((t-d*.23*(inner-(near+far)*.5)/(inner-4.75))/step);
+     for(let k=mid-2;k<=mid+2;k++){
+       const a=k*step+rim.rotation.z,x0=4.75*cos(a+d*.23),y0=4.75*sin(a+d*.23),dx=inner*cos(a)-x0,dy=inner*sin(a)-y0;
+       const depth=abs((u-x0)*dy-(y+.5*h-H-y0)*dx);
+       if(depth<=abs(dx)*.5*h+abs(dy)*r+.066*hypot(dx,dy))return true
+     }
+   }
+   return false
+ };
  const podBase=group('全景座舱',wheel),p=model(podBase,false);
  const goldBand=0xce9f64;
  const teakettle=phong('烤漆金属',0xffffff,67,0x877459,{vertexColors:true,emissive:0x542307,emissiveIntensity:.067});
@@ -149,8 +219,8 @@ const MoonWheel=(()=>{
    p.pole([.652*cos(a),-.183,-.232+.375*sin(a)],[.652*cos(b),-.183,-.232+.375*sin(b)],.011,0xd4ac71,teakettle,8)
  }
  p.end();
- const cars=[podBase,...Array.from({length:15},()=>{let car=podBase.clone();wheel.add(car);return car})];
- let eTime=0,courseStart=0,pendingReset=null;
+ const cars=[podBase,...Array.from({length:count-1},()=>{let car=podBase.clone();wheel.add(car);return car})];
+ let courseStart=0;
  const desk=group('双莓茶席',wheel),cups=[],teaNames=['山野红茶','青柠气泡水','桂花乌龙'],drinkColors=[0x814022,0xa3bf49,0xe9a236];
  const drinks=[];
  for(let s of [-1,1]){
@@ -194,9 +264,9 @@ const MoonWheel=(()=>{
  }
  Trips.snapshots.add(refreshPic);
  function rotate(t){
-  eTime=t;const a=t*PI/60;
+  const a=t*PI/60;
   rim.rotation.z=-a;
-  for(let i=0;i<16;i++){let phi=a+TAU*i/16;cars[i].position.set(-18*sin(phi),-18*cos(phi),0)}
+  for(let i=0;i<count;i++){let phi=a+TAU*i/count;cars[i].position.set(-radius*sin(phi),-radius*cos(phi),0)}
   desk.position.copy(cars[0].position);lights8.emissiveIntensity=.069+2.786*state.night;
   teakettle.emissiveIntensity=.073+.57*state.night;
   tableMat.emissiveIntensity=.053+.62*state.night;
@@ -209,7 +279,7 @@ const MoonWheel=(()=>{
   else rotate(now-courseStart);
   desk.visible=s?.kind==='wheel'||p?.kind==='wheel'
  });
- const land=xyz(0,3.753,3.416);
+ const land=xyz(0,3.753,4.515);
  Trips.point('wheel',title,land.x,3.753,land.z,-1.435,.062);
  function board(peer=null){
    const mine=state.seat,start=peer?.start??Trips.clock();
@@ -283,8 +353,9 @@ const MoonWheel=(()=>{
    s.lens=()=>{
     const pos=seat(s.clock);
     if(s.view===2&&s.salute<=0){
-      const a=angle+.34+s.pan,dist=innerWidth<innerHeight?75:47;
-      Trips.gaze(new V(X+sin(a)*dist,H+2.76+s.tilt*30,Z+cos(a)*dist),new V(X,H,Z),52)
+      const a=angle+.214+s.pan,ratio=innerWidth/innerHeight;
+      const dist=(radius+5.1)/(.39*min(1,ratio*(ratio<1?1.22:1)));
+      Trips.gaze(new V(X+sin(a)*dist,H+3.16+s.tilt*51,Z+cos(a)*dist),new V(X,H,Z),52)
     }else if(s.view===3||s.salute>0){
       const camP=pos.clone().add(new V(-sin(angle)*1.095,.327,-cos(angle)*1.095));
       Trips.gaze(camP,pos.clone().add(new V(0,.028,0)),s.salute>0?61:73)
@@ -324,6 +395,6 @@ const MoonWheel=(()=>{
  }
  action(land.x,land.y,land.z,3.32,'登上摩天轮 · 双人茶舱',()=>board(Trips.peer()?.kind==='wheel'?Trips.peer():null));
  Trips.shortcuts.wheel=board;Trips.receivers.wheel=board;
- furnishings.finish();flush();setFrame();return {board,seat,rotate,cars,platform,wheel}
+ furnishings.finish();flush();setFrame();return {board,seat,rotate,cars,platform,wheel,xyz,radius,count,angle,rim,land}
 })();
 

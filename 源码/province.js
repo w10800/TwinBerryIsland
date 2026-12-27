@@ -79,6 +79,54 @@ function ring(coordinates,idx){
 
  // Rasterise rings in bounded grids and merge their signed distances, never
  // adding a false beach at an overlap between the old and the new shoreline.
+ // 望星湖 • crescent shelf and its sheltered reed cay. Keep the old
+ // ring indices for all public docks. Only add earth *inside* this cut.
+ const star10=(()=>{
+    const outlines=[
+      [[3746,-3291],[3764,-3321],[3760,-3352],[3787,-3378],[3829,-3386],
+       [3867,-3420],[3914,-3429],[3949,-3404],[4000,-3397],[4048,-3350],
+       [4036,-3317],[4042,-3284],[4020,-3257],[3987,-3253],[3951,-3226],
+       [3921,-3227],[3895,-3246],[3861,-3239],[3826,-3204],[3803,-3212],
+       [3801,-3243],[3776,-3261]],
+      [[3651,-3060],[3658,-3084],[3688,-3097],[3714,-3124],[3749,-3121],
+       [3773,-3104],[3784,-3081],[3761,-3064],[3743,-3035],[3711,-3029],
+       [3692,-3040],[3666,-3039]]
+    ].map(row=>{
+      const path=new T.CatmullRomCurve3(row.map(([x,z])=>new T.Vector3(x,0,z)),true,'centripetal');
+      path.arcLengthDivisions=640;
+      return path.getSpacedPoints(Math.ceil(path.getLength()/2.3)).slice(0,-1).map(p=>[p.x,p.z])
+    });
+    const size=row=>Math.abs(.5*row.reduce((a,[x,z],i)=>{
+       const prev=row[(i+row.length-1)%row.length];return a+prev[0]*z-prev[1]*x
+    },0));
+    // Water displaced by the two cays is returned to three coves, in
+    // this same lake. Leave the original town shore and star trail alone.
+    const original=rocks[landCount+1],area=outlines.reduce((s,r)=>s+size(r),0);
+    const inlet=(x,l,r)=>smooth(l,l+(r-l)*.43,x)*(1-smooth(r-(r-l)*.43,r,x));
+    const widen=k=>original.map(([x,z])=>{
+       let dz=0;
+       if(x>3120&&x<4004&&z< -3810)dz-=inlet(x,3120,4004);
+       if(x>4590&&x<5260&&z> -3750&&z< -3026)
+          dz+=(z< -3370?-1:1)*inlet(x,4590,5260)*(.74+.26*sin(.031*x));
+       if(x<3352&&z< -3320&&z> -3900)x-=k*inlet(z,-3900,-3320);
+       return [x,z+k*dz]
+    });
+    rocks[landCount+1]=widen(area/(size(widen(1))-size(original)));
+    // A small summit court and a path across the saddle, with rolling
+    // headlands at either side. The coves themselves meet normal beaches.
+    function hill(x,z,c){
+       if(x<3641||x>4060||z< -3440||z> -3010)return -1;
+       if(z> -3168)return smooth(13,34,c)*(2.196+1.348*smooth(18,38,3714-x));
+       const creek=noise(.032*x,.032*z)-.5;
+       const shelf=22.875*smooth(13,61,c);
+       const r= Math.hypot(x-3890,z+3320);
+       const peak=12*inlet(x,3914,4044)*inlet(z,-3423,-3276)+8.63*inlet(x,3760,3870)*inlet(z,-3430,-3320);
+       return 22.875+(shelf+(peak+creek*5.76)*smooth(16,63,c)-22.875)*smooth(31,53,r)
+    }
+    return {outlines,area,hill}
+ })();
+ const union10=rocks.concat(star10.outlines);
+
  function grid(points,x0,z0,width,height,cell){
    const s=1/cell,B=new Float32Array(width*height).fill(6000);
    const edges=points.map(([x,z])=>[(x-x0)*s,(z-z0)*s]);
@@ -117,8 +165,8 @@ function ring(coordinates,idx){
  const limits=[-9180,9180,-9000,3220];
  function measure(x0,z0,w,h,step,gutter){
    const out=new Float32Array(w*h).fill(2000);
-   for(let j=0;j<rocks.length;j++){
-     const loop=rocks[j],lake=j>=landCount;
+   for(let j=0;j<union10.length;j++){
+     const loop=union10[j],lake=j>=landCount&&j<rocks.length;
      let left=1e4,right=-1e4,top=1e4,base=-1e4;
      for(let k=0;k<loop.length;k++){
         const p=loop[k];left=min(p[0],left);right=max(p[0],right);
@@ -186,7 +234,7 @@ function ring(coordinates,idx){
  }
  const within=(x,z,d)=>x>limits[0]&&x<limits[1]&&z>limits[2]&&z<limits[3]&&d<440;
  const bounds=(x,z)=>within(x,z,coast(x,z));
- const dry=dryArea();
+ const dry=dryArea()+Math.round(star10.area);
  const side=1825,rows=1345,riseTable=new Float32Array(side*rows),highTiles=new Set();
  // Geological base of the two islands. The highland mesh shares the pads
  // and thresholds below; at the coast it gives way to pocket beaches.
@@ -291,6 +339,7 @@ function ring(coordinates,idx){
  // height of each triangle, including the crest of the broad ridges.
  function ridgeHeight(x,z,c){
     if(c<=13)return 0;
+    const cay=star10.hill(x,z,c);if(cay>=0)return cay;
 
     const outside=smooth(0,404,max(abs(x)-1406,-z-1410,z-324));
     if(outside<=0)return 0;
@@ -375,6 +424,108 @@ function ring(coordinates,idx){
    if(distant[k]< -12)regional[k]=ridgeHeight(outer.x+i*8,outer.z+j*8,-distant[k])
  }
  if(typeof arterialCuts100==='function')arterialCuts100(regional,outer,cfg.towns);
+ // A graded path follows contour lines without re-routing the existing
+ // north street or the old telescope walk. The gap at the very ends
+ // straddles LakeLinks100's accessible, unguarded trailhead.
+ (function gradeStarTrail(){
+   const gate=[3830.5,-2640.19],fork=[3738,-2698],pier=[3754,-2776];
+   const west=[3424,-4065],east=[4826,-3102],reed=[3720,-3080],crown=[3890,-3320];
+   const rows=[
+    [gate,[3821,-2646],[3799,-2656],[3785,-2684],[3769,-2693],fork],
+    [fork,[3701,-2675],[3662,-2663],[3578,-2615],[3454,-2578],[3316,-2545],
+      [3167,-2531],[3031,-2551],[2930,-2585],[2887,-2708],[2957,-2814],
+      [3039,-2928],[3116,-3041],[3228,-3125],[3330,-3169],[3373,-3213],
+      [3369,-3272],[3338,-3373],[3248,-3466],[3161,-3577],[3120,-3693],
+      [3079,-3810],[3034,-3923],[3049,-4055],[3164,-4073],[3278,-4076],west],
+    [west,[3557,-4035],[3659,-4016],[3785,-3990],[3889,-3946],[3954,-3955],
+      [4004,-4020],[4073,-4117],[4126,-4242],[4167,-4391],[4208,-4516],
+      [4237,-4623],[4269,-4718],[4370,-4736],[4426,-4664],[4420,-4550],
+      [4430,-4412],[4431,-4266],[4422,-4143],[4426,-4016],[4448,-3898],
+      [4462,-3812],[4481,-3762],[4542,-3735],[4657,-3709],[4758,-3664],
+      [4879,-3639],[5032,-3593],[5171,-3536],[5276,-3485],[5364,-3410],
+      [5320,-3271],[5208,-3240],[5078,-3181],[4959,-3106],east],
+    [east,[4705,-3065],[4629,-3025],[4598,-3007],[4599,-2967],[4651,-2857],
+      [4685,-2721],[4684,-2597],[4702,-2460],[4705,-2312],[4662,-2187],
+      [4602,-2088],[4468,-2063],[4388,-2142],[4291,-2248],[4191,-2331],
+      [4095,-2421],[4017,-2522],[3941,-2623],[3902,-2657],[3876,-2658],
+      [3858,-2639],[3844,-2634],[3836,-2637],gate],
+    [fork,[3755,-2707],[3774,-2718],[3779,-2734],[3763,-2740],
+      [3732,-2738],[3722,-2750],[3732,-2761],pier],
+    [pier,[3752,-2797],[3737,-2834],[3705,-2872],[3694,-2912],
+      [3708,-2962],[3727,-3014],[3726,-3055],reed],
+    [reed,[3727,-3099],[3743,-3117],[3760,-3145],[3773,-3180],
+      [3813,-3217],[3846,-3246],[3847,-3287],[3866,-3308],crown]
+   ];
+   const trails=rows.map((row,id)=>{
+      const curve=new T.CatmullRomCurve3(row.map(([x,z])=>new T.Vector3(x,0,z)),false,'centripetal');
+      curve.arcLengthDivisions=row.length*32;
+      return curve.getSpacedPoints(Math.ceil(curve.getLength()/(id>3||!id?2.1:4.64))).map(p=>[p.x,p.z])
+   });
+   // Work from an immutable centreline survey. The one-cell shoulder
+   // becomes the roadbed, with a broad cut and fill on the uphill side.
+   const source=([x,z])=>read(regional,W,outer.h,(x-outer.x)/8,(z-outer.z)/8);
+   const parks=[pier,reed,crown,west,east],levels=parks.map(source);
+   levels[0]=.081;levels[1]=2.196;levels[2]=22.875;
+   const heights=trails.map(t=>t.map(source));
+   const cells=new Map(),key=(x,z)=>(Math.floor(x/32)+512)*1024+512+Math.floor(z/32);
+   for(const [id,line] of trails.entries()){
+      const h=heights[id],limit=id<4?.22:.255;
+      const delta=(i,j)=>limit*hypot(line[i][0]-line[j][0],line[i][1]-line[j][1]);
+      for(let i=1;i+1<h.length;i++){
+         let v=0;
+         for(let j=-4;j<=4;j++)v+=h[clamp(i+j,0,h.length-1)];
+         h[i]=v/9
+      }
+      for(let i=1;i<h.length;i++)h[i]=clamp(h[i],h[i-1]-delta(i,i-1),h[i-1]+delta(i,i-1));
+      for(let i=h.length-2;i>=0;i--)h[i]=clamp(h[i],h[i+1]-delta(i,i+1),h[i+1]+delta(i,i+1));
+      for(const [j,p]of line.entries()){
+         const [x,z]=p,k=key(x,z);
+         if(!cells.has(k))cells.set(k,[]);
+         cells.get(k).push([x,z,h[j],id])
+      }
+   }
+   function near(x,z){
+      let d=1500,hit=null;
+      const key0=key(x,z);
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+         const points=cells.get(key0+i*1024+j);
+         if(points)for(const p of points){
+            const d2=(x-p[0])**2+(z-p[1])**2;
+            if(d2<d){hit=p;d=d2}
+         }
+      }
+      return hit?[Math.sqrt(d),hit[2],hit[3]]:null
+   }
+   const visited=new Set();
+   for(const k of cells.keys())for(let i=-3;i<=6;i++)for(let j=-3;j<=6;j++){
+      const x=(Math.floor(k/1024)-512)*32+i*8,z=((k%1024)-512)*32+j*8;
+      const u=(x-outer.x)/8,v=(z-outer.z)/8,index=u+v*W;
+      if(x<2800||x>5500||z< -4900||z> -1950||distant[index]>-15)continue;
+      if(x>3793&&x<3868&&z> -2793&&z< -2596)continue;
+      if(visited.has(index))continue;
+      visited.add(index);
+      const n=near(x,z);if(!n)continue;
+      const [d,h,id]=n;
+      const a=smooth(0,18,25-d)*smooth(15,32,-distant[index]);
+      let y=regional[index];
+      if(id<=4||id===6)y+=a*(h-y);
+      for(let p=0;p<parks.length;p++){
+         if(p===1||p===2)continue;
+         const dist=hypot(x-parks[p][0],z-parks[p][1]);
+         const influence=p?smooth(0,14,35-dist):smooth(0,12,24-dist);
+         y+=influence*(levels[p]-y)
+      }
+      regional[index]=y
+   }
+   const reserve=(x,z,pad=0)=>{
+      if(x<2800||x>5500||z< -4900||z> -1950)return false;
+      if(x>3640&&x<4061&&z> -3444&&z< -3012)return true;
+      for(const p of parks)if((x-p[0])**2+(z-p[1])**2<(17+pad)**2)return true;
+      const q=near(x,z);return q!==null&&q[0]<4.1+pad
+   };
+   Object.assign(star10,{trails,parks,reserve})
+ })();
+
  function interpolate(table,w,h,u,v){
    if(u<0||u>=w-1||v<0||v>=h-1)return 0;
    const i=u|0,j=v|0,k=j*w+i,a=u-i,b=v-j;
@@ -440,9 +591,11 @@ function ring(coordinates,idx){
    const y=interpolate(riseTable,side,rows,(x-X0)/2,(z-Z0)/2);
    return border<=0?y:y+(regionY(x,z)-y)*smooth(0,82,border)
  }
+ let townTerrain=null;
  function groundY(x,z){
    let d=-coast(x,z);
-   return d<0?max(-1.5,.17*d):d<8?d*.169:d<11?1.352+(d-8)*.09:1.622+riseAt(x,z)
+   const h=d<0?max(-1.5,.17*d):d<8?d*.169:d<11?1.352+(d-8)*.09:1.622+riseAt(x,z);
+   return h+(townTerrain?townTerrain.delta(x,z):0)
  }
  const pack=new Uint8Array(W*(H+outer.h)*4);
  let water=0;
@@ -496,6 +649,7 @@ function ring(coordinates,idx){
      for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
        let p=i+j*stride,x=x0+s*i,z=z0+s*j,d=-coast(x,z);
        let y=d<0?max(-1.5,.17*d):d<8?d*.169:d<11?1.352+(d-8)*.09:1.622+riseAt(x,z);
+       if(townTerrain)y+=townTerrain.delta(x,z);
        pos.setXYZ(p,x,y,z);rgb.setXYZ(p,1,clamp((d-7.8)/13.4,0,1),1);
        lo=min(lo,y);hi=max(hi,y)
      }
@@ -572,7 +726,7 @@ function ring(coordinates,idx){
          const near=range<((land.geometry===e.g?658:738)+(e.scarp?272:0))**2;
          const fine=near&&e.sandy&&range<(land.geometry.userData.grid===72?442:390)**2;
          const close=e.scarp&&range<(quality===0?277:quality===1?555:738)**2;
-         const wanted=close?144:fine||e.scarp&&near?72:near?36:e.n;
+         const wanted=close?144:e.graded?72:fine||e.scarp&&near?72:near?36:e.n;
          if(wanted===land.geometry.userData.grid)continue;
          if(!near){
            recycle(e);land.geometry=e.g;continue
@@ -603,10 +757,24 @@ function ring(coordinates,idx){
          }
       }
    };
+   // City plans depend on the natural survey, then reshape just the
+   // affected tiles before the first draw. Every edge uses the same
+   // four-metre knots as the collision sampler, even in aerial view.
+   group.userData.earthworks=table=>{
+      townTerrain=table;
+      for(const e of tiles){
+         if(!table.contains(e.x,e.z))continue;
+         const t=e.t,count=t/4;
+         if(e.g.userData.grid===count)e.g=generate(e.a,e.b,t,count,e.g);
+         else {e.g.dispose();e.g=generate(e.a,e.b,t,count)}
+         if(e.low){e.low.dispose();e.low=null}
+         e.n=count;e.land.geometry=e.g;e.graded=true;e.h=e.g.boundingSphere.center.y
+      }
+   };
    group.userData.stream=update;
    if(typeof detailCallbacks!=='undefined')detailCallbacks.push(update);
    return group
  }
- return {rings:rocks,landCount,coast,groundY,riseAt,bounds,beachTex,mesh,rx,rz,cx,cz,
+ return {star10,rings:rocks,landCount,coast,groundY,riseAt,bounds,beachTex,mesh,rx,rz,cx,cz,
          islands:isletBounds,towns:districts,civicPad,outer,chart:{x:X0,z:Z0,w:W,h:H,step,limits},dry,water,area:dry+water}
 }

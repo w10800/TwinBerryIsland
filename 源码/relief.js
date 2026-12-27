@@ -69,7 +69,7 @@ const Ridge=(()=>{
     return y
  }
 
- const radio=[-133,82,-69],wheel=[-53,23,52];
+ const radio=[-133,82,-69],wheelSpec={radius:55,count:32,yaw:81},wheel=[-53,5+wheelSpec.radius,45];
  const tower=[-118,26,-36.291],base=[-118,2,-34.75];
  const zipEnd=[-113.1,2.21,-6.1];
  const lodge={x:-158.18,face:i=>-31.45-i*3.51,level:i=>14+6*i};
@@ -285,7 +285,7 @@ const Ridge=(()=>{
   if(abs(x+118)<5+gap&&z>-47-gap&&z<-34+gap||abs(x+116)<4+gap&&z>-44-gap)return true;
   return false
  }
- return {xStart,zStart,grid,w,h,topo,height,ravine,guides,guideNodes,cableFree,cableGap,clearCableTerrain,within,mask,roadDist,roadLevel:(x,z)=>field(course,x,z,-100),lowerLevel:(x,z)=>field(bore,x,z,-100),course,cable,tower,base,wheel,radio,runs,lodge,stages,path,canopy,protectedArea,zipEnd,entry,tail}
+ return {xStart,zStart,grid,w,h,topo,height,ravine,guides,guideNodes,cableFree,cableGap,clearCableTerrain,within,mask,roadDist,roadLevel:(x,z)=>field(course,x,z,-100),lowerLevel:(x,z)=>field(bore,x,z,-100),course,cable,tower,base,wheel,wheelSpec,radio,runs,lodge,stages,path,canopy,protectedArea,zipEnd,entry,tail}
 })();
 
 // Sparse overhangs at height. Capture the visible cliff triangles as columns.

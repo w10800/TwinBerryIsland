@@ -142,6 +142,6 @@ const IslandClock=(()=>{
  return {tick,light,sync,select,send,menu,time,name,packet:()=>request,
    shadowKey:bins=>Math.round(show*bins*.012)+5000*Math.round(midnight9.value*11),
    get total(){return total},get rate(){return rate},get minutes(){return day(total)},get visual(){return day(show)},
-   moonlight:new T.Color().setRGB(.435,.606,.99),cobalt:new T.Color().setRGB(.27,.39,.69),
-   navy:new T.Color().setRGB(.163,.175,.24),mist:new T.Color().setRGB(.014,.039,.091)}
+   moonlight:new T.Color().setRGB(.435,.606,.99),cobalt:new T.Color().setRGB(.317,.457,.765),
+   navy:new T.Color().setRGB(.193,.222,.316),mist:new T.Color().setRGB(.014,.039,.091)}
 })();

@@ -499,7 +499,22 @@ const Orchard9=(()=>{
    Trips.shortcuts[key]=()=>fn();
    R8.action(x,y,z,r,label,fn,()=>abs(P.y-y)<1.424)
  }
- const purchase=id=>()=>Life9.service(id);
+ // Basket offers and hands-on workshops have their own service panel. Neither
+ // uses the product catalogue. Stand by a tagged item to inspect that item.
+ const offer=id=>()=>Life9.open('service',id);
+ function produce(id,name,x,y,z,a,goods,aisle=1.54){
+   partial9.shopfront?.register({id,name,x,y,z,a,goods});
+   const c=cos(a),s=sin(a);
+   for(const item of goods){
+     const u=x+c*item.x+s*aisle,v=z-s*item.x+c*aisle;
+     R8.action(u,y,v,1.823,()=>name+' · '+civicSpec.items[item.key].name,
+       ()=>partial9.shopfront?.browse(id,item.key),
+       ()=>abs(P.y-y)<1.12&&s*(P.x-x)+c*(P.z-z)>.46,.67)
+   }
+ }
+ function row(keys,step,y,scale=1,z=0){
+   return keys.map((key,i)=>({key,x:(i-(keys.length-1)/2)*step,y,z,scale,tagZ:.36}))
+ }
  const jet=0x263931,brick=0xb55437,slate=0x3c6663;
  function label(m,x,y,z,w,title,sub,back=false,c=pine){
    m.panel(x,y,z,w+.143,w*.259+.117,.128,c,plain,.038);
@@ -662,12 +677,16 @@ const Orchard9=(()=>{
      pennants(n,[x+s*6,y+4.683,v-.512],[x+14.99*s,y+2.937,v-.512],11)
    }
    const vendors=[
-     [-10.679,4.11,'田野小铺','PICNIC',clay,'田野小铺 · 买野餐篮','market'],
-     [10.679,4.11,'每日鲜食','PRODUCE',teal,'农贸集市 · 买食材篮','farmers'],
-     [-10.679,-4.736,'麦香面包坊','BAKERY',gold,'面包坊 · 下午茶','bakery'],
-     [10.679,-4.736,'盐花手作间','SOAP',blue,'手作间 · 海盐皂','craft']
+     [-10.679,4.11,'田野小铺','PICNIC',clay,'田野小铺 · 买野餐篮','market','orchardPicnic',
+       ['wood','glass','water','bread','berry','milk','fish','oil','salt']],
+     [10.679,4.11,'每日鲜食','PRODUCE',teal,'农贸集市 · 买食材篮','farmers','orchardProduce',
+       ['flowers','jam','bread','milk','fish','berry','water','oil','salt']],
+     [-10.679,-4.736,'麦香面包坊','BAKERY',gold,'面包坊 · 下午茶','bakery','orchardBakery',
+       ['water','bread','coffee','bun','loaf','cake','juice','milk','berry']],
+     [10.679,-4.736,'盐花手作间','SOAP',blue,'手作间 · 海盐皂','craft','orchardSoap',
+       ['wood','glass','oil','salt','soap','shell','postcard','jam','flowers']]
    ];
-   for(let [j,[dx,dz,title,en,c,txt,id]] of vendors.entries()){
+   for(let [j,[dx,dz,title,en,c,txt,id,shop,keys]] of vendors.entries()){
      const u=x+dx,v=z+dz;
      m.panel(u,y+.564,v,6.536,1.127,1.531,c,ipe);
      m.panel(u,y+1.103,v,6.707,.15,1.663,cream,travertine);
@@ -675,29 +694,27 @@ const Orchard9=(()=>{
      for(let s of [-1,1])post(m,u+s*3.346,y,v-.816,2.943,.168);
      awning(m,u,y+2.981,v-.836,6.91,c,1.995);
      label(n,u,y+.686,v+.869,2.116,title,en,false,j===3?blue:pine);
-     for(let i=-2;i<=2;i++){
-       if(j<2)crate(n,u+i*1.234,y+1.178,v+.194,(i+2+j)%5);
-       else{
-         n.panel(u+i*1.208,y+1.221,v+.15,1.062,.079,.823,wood,ipe);
-         for(let h=0;h<4;h++){
-           const a=u+i*1.208+(h-1.5)*.224;
-           if(j===2){
-             n.bulb(a,y+1.346,v+.15,.131,.108,.336,0xd08940);
-             for(let p=-1;p<2;p++)n.primitive(gem,a,y+1.444,v+.15+p*.133,.072,.013,.031,0xfad989)
-           }else{
-             n.panel(a,y+1.331,v+.31,.205,.136,.281,h%2?0x92cbb0:0xf8c288);
-             n.disc(a,y+1.432,v-.087,.093,.337,cream,plain,9);n.disc(a,y+1.624,v-.087,.056,.067,pine,plain,8)
-           }
-         }
-       }
+     // Three raised, shallow boards replace the old dummy produce. Every
+     // price card is on its own board, in front of the corresponding item.
+     for(let k of [-1,0,1]){
+       const a=u+2.061*k;
+       n.panel(a,y+1.212,v,2.032,.068,1.22,j===1?0xb8d4cb:honey,j===1?travertine:oak,.022);
+       n.panel(a,y+1.209,v+.611,1.945,.021,.009,gold,plain)
      }
-     R8.action(u,y,v+1.931,3.481,txt,purchase(id))
+     produce(shop,title,u,y,v,0,row(keys,.687,1.246,.966,.056));
+     // A dedicated side sign keeps the fixed-price offer off the shop action.
+     label(n,u+2.452,y+.662,v+.869,1.167,txt.split(' · ')[1],'SERVICE',false,pine);
+     R8.action(u+3.217,y,v+1.547,1.213,txt,offer(id),()=>abs(P.y-y)<1.12&&P.z>v+.571,.653)
    }
    for(let i of [-1,1]){
      let u=x+i*3.65;
      n.panel(u,y+.412,z-.72,1.93,.831,4.014,wood,ipe,.071);
      bodyAt(u,z-.72,1.93,4.014,y,y+1.341,'crates');
-     for(let j=-1;j<2;j++)for(let k of [-1,1])crate(n,u+k*.472,y+.832,z-.73+j*1.092,(j+2+k)%5);
+     // Opposing island fixtures are read from the central north-south aisle.
+     const side=i<0?'orchardGifts':'orchardSupplies';
+     const keys=i<0?['postcard','shell','jam','flowers']:['wood','glass','oil','salt'];
+     n.panel(u,y+.849,z-.72,1.626,.043,3.861,i<0?cream:honey,oak,.019);
+     produce(side,i<0?'果丘伴手礼':'工坊材料',u,y,z-.72,-i*PI/2,row(keys,.94,.8705,1.16,.084),1.708);
      for(let v of [z-8.936,z+8.712]){
        n.disc(u,y+.382,v,.513,.766,clay,ipe,15);
        n.disc(u,y+.756,v,.58,.137,brick,plain,15);
@@ -706,7 +723,7 @@ const Orchard9=(()=>{
      }
    }
    for(let k of [-1,1]){
-     // A slatted farm cart and its produce crates flank the entrance.
+     // Rolling farm stands at either side of the entrance.
      const u=x+7.907*k,v=z+11.991,b=height(u,v);
      n.panel(u,b+.774,v,2.66,.126,1.292,cedar,ipe);
      for(let j of [-1,1]){
@@ -715,8 +732,12 @@ const Orchard9=(()=>{
        n.pole([u,b+.552,v+j*.531],[u,b+.552,v+j*.926],.085,honey,oak,7);
        for(let h=0;h<6;h++)n.pole([u,b+.552,v+j*.79],[u+.499*cos(h*PI/3),b+.552+.499*sin(h*PI/3),v+j*.79],.026,wood,ipe,6);
        n.pole([u,b+.697,v+.413*j],[u+2.62*k,b+.398,v+.413*j],.059,wood,ipe,7);
-       crate(n,u+.578*j,b+.832,v,k>0?0:2)
      }
+     // Clear the projecting wheels and rails before adding the display deck.
+     n.panel(u,b+.941,v,2.441,.207,.973,honey,ipe);
+     n.panel(u,b+1.086,v,2.576,.083,1.111,cream,oak,.029);
+     produce(k<0?'orchardFruitCart':'orchardBreadCart',k<0?'鲜果小车':'烘焙小车',u,b,v,0,
+       row(k<0?['berry','jam','water']:['bun','loaf','milk'],.838,1.1275,1.091),1.369);
      bodyAt(u,v,2.652,1.68,b,b+1.221,'cart');
      shadow(u,v,2.628,156);
      for(let h=0;h<8;h++){
@@ -736,11 +757,11 @@ const Orchard9=(()=>{
    m.primitive(bud,...end,.121,.102,.115,sin(a)>.1?gold:linen)
  }
  function marketMenu(){
-   Trips.pick('风车农贸集市','在西坡摘满六颗熟果，或从摊位直接买食材。双莓鲜果可送去自家工厂做果酱、果汁或蛋糕。',[
-    ['农贸食材篮','双莓鲜果、鲜奶和鱼',purchase('farmers')],
-    ['田野野餐篮','双莓鲜果、面包和饮用水',purchase('market')],
-    ['麦香面包坊','坐下享用下午茶',purchase('bakery')],
-    ['盐花手作间','体验海盐皂制作',purchase('craft')],
+   Trips.pick('风车农贸集市','单件食材请在柜前对着价签挑选。摊位右侧提供整篮、下午茶与海盐皂体验。西坡的鲜果可以送去工厂做果酱。',[
+    ['农贸食材篮','双莓鲜果、鲜奶和鱼',offer('farmers')],
+    ['田野野餐篮','双莓鲜果、面包和饮用水',offer('market')],
+    ['麦香面包坊','坐下享用下午茶',offer('bakery')],
+    ['盐花手作间','体验海盐皂制作',offer('craft')],
     ['西坡采摘园','采一篮成熟的草莓和蓝莓',()=>Trips.play('orchardPick')],
     ['果酱厨房','学配方，练习翻拌和装瓶',()=>Trips.play('orchardKitchen')],
     ['蜜蜂小乐园','亲子观光车与小风车',()=>warpTo('orchardKids')],
@@ -1183,19 +1204,26 @@ const Orchard9=(()=>{
      m.pole([x,y+6.791,z+5.92],[x+k*5.951,y+4.586,z+5.92],.091,honey,oak,8);
      m.panel(x+k*5.91,y+1.52,z-3.583,3.911,3.119,.317,sage,ipe);
      bodyAt(x+k*5.91,z-3.583,3.941,.348,y,y+3.142,'pantry');
+     const rackX=x+k*5.91,rackZ=z-3.241;
+     const stock=k<0?[['milk','water','juice'],['jam','tea','berry'],['oil','salt','glass']]:
+       [['bread','bun','loaf'],['cake','coffee','jam'],['flowers','tea','milk']];
+     const jars=[];
      for(let j=0;j<4;j++){
        const h=y+.628+.651*j;
-       n.panel(x+k*5.91,h,z-3.241,3.978,.106,.512,honey,ipe);
-       for(let i=-4;i<=4;i++){
-         const u=x+k*5.91+i*.386,c=(i+j)%2?berry:blue;
-         n.disc(u,h+.215,z-3.213,.123,.32,c,brushed,10);
-         n.disc(u,h+.221,z-3.213,.127,.141,cream,plain,10);
-         n.disc(u,h+.415,z-3.213,.13,.069,gold,brushed,10)
+       n.panel(rackX,h,rackZ,3.978,.106,.512,honey,ipe);
+       if(j===3)continue;
+       for(let [i,key] of stock[j].entries()){
+         jars.push({key,x:(i-1)*1.206+(j-1)*.386,y:.681+.651*j,z:.01,scale:.573,tagZ:.35,tagW:.488})
        }
      }
-     n.panel(x+k*4.96,y+.564,z+1.314,2.671,1.136,1.237,wood,ipe);
-     bodyAt(x+k*4.96,z+1.314,2.671,1.237,y,y+1.163,'table');
-     for(let j=0;j<2;j++)crate(n,x+k*(4.423+j*1.082),y+1.15,z+1.301,k<0?0:1);
+     produce(k<0?'orchardJamShelf':'orchardBakingShelf',k<0?'厨房原料架':'厨房茶点架',rackX,y,rackZ,0,jars,1.061);
+     // The centre pot, ingredients and three practice jars belong to the
+     // cooking game. Only the two side counters and shelves are for sale.
+     const u=x+k*4.96,v=z+1.314;
+     n.panel(u,y+.564,v,2.671,1.136,1.237,wood,ipe);
+     bodyAt(u,v,2.671,1.237,y,y+1.163,'table');
+     produce(k<0?'orchardJam':'orchardPastry',k<0?'手作果酱':'厨房烘焙',u,y,v,0,
+        row(k<0?['berry','jam','glass']:['milk','cake','bun'],.839,1.132,1.128,.021));
      lamp(n,x+k*2.85,y+4.51,z,.984)
    }
    label(m,x,y+4.123,z+5.963,3.754,'双 莓 果 酱 厨 房','PRESERVES    /    TASTING ROOM',true,brick);
@@ -1625,16 +1653,15 @@ const Orchard9=(()=>{
        let c=(i+j)%2?0xf8c8ae:i%2?0xdb6949:cream;
        picnic.panel(u+.231*i,y+.844,v+.213*j,.23,.018,.212,c,wool)
      }
-     crate(picnic,u-.496,y+.855,v,k>0?0:1);
-     for(let j of [-1,1]){
-       picnic.disc(u+.581,y+.893,v+.252*j,.202,.047,cream,plain,12);
-       picnic.disc(u+.829,y+.975,v+.138*j,.084,.227,j>0?berry:gold,plain,10)
-     }
+     // The checker cloth tops out at .853 m. Keep the cards on the cloth
+     // and leave both benches unobstructed.
+     produce(k<0?'orchardVillageWest':'orchardVillageEast',k<0?'野餐鲜食':'野餐甜点',u,y,v,0,
+        row(k<0?['water','bread','berry']:['milk','cake','jam'],.716,.853,.973),1.684)
    }
    for(let k of [-1,1])post(picnic,x+k*2.61,y,z-1.36,2.827);
    picnic.panel(x,y+2.797,z-1.36,5.852,.204,.18,cedar,ipe);
    label(picnic,x,y+2.441,z-1.277,2.84,'东 岭 野 餐 村','ORCHARD PICNIC',true);picnic.end();
-   point('Village','东岭野餐村',x,y,z+4.78,0,-.05,'红瓦村舍和苹果树，村外小路通往集市。',3.581,'野餐村 · 选一份野餐篮',purchase('market'))
+   point('Village','东岭野餐村',x,y,z+4.78,0,-.05,'红瓦村舍和苹果树，村外小路通往集市。',3.581,'野餐村 · 选一份野餐篮',offer('market'))
  }
  pickGarden();market();kitchen();family();pavilion();villages();farmPlanting();
  botany.end();tiles();

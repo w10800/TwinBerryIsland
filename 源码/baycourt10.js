@@ -405,20 +405,30 @@ const BayCourt10=(()=>{
    sign(d,-19.3,y+2.991,-103.971,'电 梯','L I F T   /   '+(i+1),0,1.644);
    call(-19.3,y,-102.27,1.988,'澜庭 · 电梯',ride)
   }
-  counter(d,-26.321,2,-112.196,7.943,'澜 庭','P Â T I S S E R I E');
+  const pastryX=-26.321,pastryZ=-112.196,pastryId='bayPastry';
+  counter(d,pastryX,2,pastryZ,7.943,'澜 庭','P Â T I S S E R I E');
+  // Open-front glass vitrines. Keep the existing vase and till in the gap.
+  const pastryGoods=[];
   for(let j of [-1,1]){
-   const x=-26.321+j*2.527;
-   d.panel(x,3.442,-112.21,1.843,.609,.817,foam,glass);
-   d.panel(x,3.756,-112.21,1.861,.048,.846,brass,metal);
-   for(let i=0;i<5;i++){
-    const u=x+(i-2)*.337;
-    d.disc(u,3.159,-112.07,.146,.023,white,stone,18);
-    lathe(d,u,3.176,-112.07,[[.097,.0],[.126,.024],[.113,.123],[.073,.147],[.013,.15]],i%2?0xdcb684:0xd8b6b4,solid,22);
-    for(let k=-1;k<=1;k++)d.disc(u+.044*k,3.342,-112.07,.029,.061,k===1?fig:0x3f4259,solid,10)
+   const u=pastryX+j*2.537;
+   d.panel(u,3.468,pastryZ-.458,2.198,.664,.029,foam,glass);
+   d.panel(u,3.818,pastryZ,2.261,.046,.961,brass,metal);
+   d.panel(u,3.785,pastryZ+.293,2.076,.018,.042,gold,light);
+   for(let k of [-1,1]){
+    d.panel(u+1.084*k,3.463,pastryZ,.024,.671,.916,foam,glass);
+    d.panel(u+1.084*k,3.463,pastryZ+.444,.029,.671,.029,brass,metal)
    }
+   const keys=j<0?['loaf','bread','bun']:['coffee','cake','juice'];
+   keys.forEach((key,i)=>pastryGoods.push({key,x:j*2.537+(i-1)*.683,y:1.018+.108,z:-.048,scale:.933,tagZ:.356}))
   }
-  for(let j=-2;j<=2;j++)lamp(d,-26.321+j*1.417,4.558-.166*cos(j),-112.003,6.91,.393);
-  call(-26.321,2,-110.373,2.814,'澜庭 · 选购西点',()=>Life9.service('bakery'));
+  for(let j=-2;j<=2;j++)lamp(d,pastryX+j*1.417,4.558-.166*cos(j),-112.003,6.91,.393);
+  partial9.shopfront?.register({id:pastryId,name:'澜庭 · 西点房',x:pastryX,y:2,z:pastryZ,a:0,goods:pastryGoods});
+  const pastrySale=call(pastryX,2,-110.373,4.284,'澜庭 · 选购西点',()=>{
+   const dx=P.x-pastryX;
+   const near=pastryGoods.reduce((a,b)=>abs(b.x-dx)<abs(a.x-dx)?b:a);
+   return partial9.shopfront?.browse(pastryId,abs(dx)<1.39?'cake':near.key)
+  });
+  pastrySale.when=()=>abs(P.y-2)<.631&&P.z>pastryZ+.61&&P.z<pastryZ+3.017;
   for(let x of [-31.286,-22.59]){
    for(let z of [-108.527,-104.783]){
     lathe(d,x,2,z,[[.331,.046],[.166,.143],[.076,.639],[.556,.714]],brass,metal,24);
@@ -436,7 +446,9 @@ const BayCourt10=(()=>{
      Haven.plate(d,x+k*.198,2.842,z+.244*k,brass)
     }
     lamp(d,x,4.458,z,6.924,.452);
-    call(x,2,z+1.07,1.591,'西点房 · 下午茶',()=>pause('澜庭 · 下午茶',x+.96,3.301,z,-PI/2,-.359))
+    call(x,2,z+1.07,1.591,'西点房 · 下午茶',()=>pause('澜庭 · 下午茶',x+.96,3.301,z,-PI/2,-.359,61,[
+     ['KeyR','下午茶套餐',()=>{Trips.leave(true);Life9.open('service','bakery')}]
+    ]))
    }
   }
   for(let x of [-27.47,-22.817]){
@@ -547,7 +559,8 @@ const BayCourt10=(()=>{
     body(u,2,v,2.341,1.044,.77)
    }
    for(let j of [-1,1])urn(d,x+k*5.783,2,z+4.746*j,.992);
-   for(let j=0;j<5;j++){
+   // Two east planters give way to a low counter facing the centre aisle.
+   for(let j=k===1?2:0;j<5;j++){
     const u=x+k*5.954,v=z-2.977+j*1.436;
     arc(d,u,2,v,1.276,.732,1.532,.421,pearl);
     needle(d,u,2.736,v,1.166,j+7,true);
@@ -555,6 +568,20 @@ const BayCourt10=(()=>{
    }
    call(x+k*3.27,2,z+3.619,1.516,'花房 · 观礼席',()=>pause('栖花 · 观礼席',x+k*3.32,3.459,z+2.076,-k*.427,.054))
   }
+  const florId='bayFlowers',florX=x+5.954,florZ=z-2.649;
+  arc(d,florX,2,florZ,1.077,.888,2.72,.213,pine,wood);
+  arc(d,florX,2.882,florZ,1.141,.117,2.796,.206,white,stone);
+  arc(d,florX,2.12,florZ,1.098,.053,2.761,.217,brass,metal);
+  body(florX,2,florZ,1.141,.999,2.796,'counter');
+  sign(d,florX-.581,2.571,florZ,'栖花 · 花礼','B O U Q U E T',-PI/2,1.54);
+  const gifts=['postcard','flowers','shell'];
+  partial9.shopfront?.register({id:florId,name:'栖花 · 花礼',x:florX,y:2,z:florZ,a:-PI/2,
+   goods:gifts.map((key,i)=>({key,x:(i-1)*.833,y:.882+.117,z:-.036,scale:1.083,tagZ:.356}))});
+  const flowerSale=call(florX-1.457,2,florZ,1.706,'栖花 · 选购花礼',()=>{
+   const i=clamp(Math.round((P.z-florZ)/.833)+1,0,2);
+   return partial9.shopfront?.browse(florId,gifts[i])
+  });
+  flowerSale.when=()=>abs(P.y-2)<.631&&P.x<florX-.571;
   const az=z-3.728;
   for(let k of [-1,1]){
    d.pole([x+k*2.162,2,az],[x+k*2.162,4.674,az],.054,brass,metal,10);
@@ -586,7 +613,7 @@ const BayCourt10=(()=>{
      scheme=i;petals.forEach((g,k)=>g.visible=k===i);
      pause('栖花 · '+name,x,4.23,z+3.781,0,.031,54)
     },i===scheme]),
-    ['花店服务','查看岛上的花艺服务',()=>Life9.service('florist')]
+    ['花礼柜台','花房东侧可挑选花束、挂坠和明信片',()=>toast('沿观礼席外侧走到东窗下的花礼柜台。',3)]
    ])
   }
   call(x,2,z-1.717,2.236,'花房 · 选花与取景',bouquet);

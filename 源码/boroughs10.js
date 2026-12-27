@@ -351,7 +351,10 @@ function streetKit10(parent,mat,name,shadow=false){
 
 const Boroughs10=(()=>{
  'use strict';
- const plan=neighbourhoodPlan10(groundY,coast,Province.towns);
+ const plan=cityBlocks10(neighbourhoodPlan10(groundY,coast,Province.towns),groundY,coast);
+ if(typeof TownWays10==='function')TownWays10(plan,groundY,coast);
+ const terrain=gradeTowns10(plan);
+ if(typeof landTiles!=='undefined')landTiles.userData.earthworks(terrain);
  const {towns,lots,ST,FH,storeNames}=plan;
  const reef=blueReefPlan10(plan),areas=[...towns,reef];
  const {group,model,hash,plain,oak,brushed,wool,shadedGlass}=R8;
@@ -435,7 +438,7 @@ const Boroughs10=(()=>{
     if(!q)return null;
     const a=q.cells.get(Math.floor(x/32)*1024+Math.floor(z/32));
     if(!a)return null;
-    for(let b of a)if(abs(x-b.x)<(b.c?W:D)+gap&&abs(z-b.z)<(b.s?W:D)+gap)return b;
+    for(let b of a)if(abs(x-b.x)<(b.rx||(b.c?W:D))+gap&&abs(z-b.z)<(b.rz||(b.s?W:D))+gap)return b;
     return null
  }
  // Sheet, balustrade and repeating fins, behind the close-up shopfront.
@@ -537,11 +540,33 @@ const Boroughs10=(()=>{
       const {a,b,cross,orientation:h,width:w}=r,t=(a+b)/2,span=b-a;
       const dx=h?t:cross,dz=h?cross:t,width=h?span:w,depth=h?w:span;
       const top=q.G+(h?0:.0026);
-      const run=(offset,wide,high,tone,A=a,B=b)=>{
+      const bend=r.curves?.length||r.graded?r.bend:null;
+      const run=(offset,wide,high,tone,A=a,B=b,target=kit)=>{
+        const style=tone===streetPaving?(h?-3:-4):-2;
+        if(bend){
+          const p=r.points(A,B);
+          const left=(d,k)=>{
+             const v=cross+bend(d)+offset+k*wide/2;
+             const level=r.grade(d)+top-q.G+high;
+             return h?[d,level,v]:[v,level,d]
+          };
+          for(let i=1;i<p.length;i++){
+             const a=p[i-1],b=p[i],v=h?1:-1;
+             target.face(left(a,v),left(b,v),left(b,-v),left(a,-v),tone,style)
+          }
+          return
+        }
         const x=h?(A+B)/2:cross+offset,z=h?cross+offset:(A+B)/2;
-        kit.horizontal(x,top+high,z,h?B-A:wide,h?wide:B-A,tone,tone===streetPaving?(h?-3:-4):-2)
+        target.horizontal(x,top+high,z,h?B-A:wide,h?wide:B-A,tone,style)
       };
-      block(dx,dz,width,depth,0,q.y-.168,q.G,'slab');
+      if(bend){
+         const points=r.points(a,b),sheet=Skins10.create(0,0,0,.28);
+         const edge=(d,k)=>h?[d,r.grade(d),cross+bend(d)+k*w/2]:[cross+bend(d)+k*w/2,r.grade(d),d];
+         for(let i=1;i<points.length;i++){
+            const l=points[i-1],t=points[i];
+            sheet(edge(l,1),edge(t,1),edge(t,-1),edge(l,-1))
+         }
+      }else block(dx,dz,width,depth,0,q.y-.168,q.G,'slab');
       allRoads.push(r);
       if(q.marine){
          // On the pedestrian pier use blue-grey granite with bronze joints.
@@ -556,30 +581,8 @@ const Boroughs10=(()=>{
          for(let p=a+3;p<b;p+=5.12)run(0,w-.47,.027,0x887968,p,p+.052);
          continue
       }
-      past.horizontal(dx,top+.014,dz,width,depth,0x8f9796);
-      run(0,w,0,avenueGrey);
-      const walk=r.j?2.9:4,lane=w/2-walk;
-      const crossings=q.streets.filter(e=>e.orientation!==h&&e.cross>a&&e.cross<b&&cross>e.a&&cross<e.b);
-      let last=a;
-      const segment=(u,v)=>{
-        if(u>=v-.12)return;
-        for(let dir of [-1,1]){
-           run((w/2-walk*.5)*dir,walk,.046,streetPaving,u,v);
-           run((lane+.055)*dir,.184,.052,0xecdfce,u,v);
-           run((lane-.363)*dir,.096,.012,0xe6e8df,u,v);
-           if(!r.j)run(.089*dir,.074,.014,0xe1be6c,u,v)
-        }
-        if(r.j)run(0,.074,.014,0xdcc88c,u,v);
-        else for(let x=u+.92;x<v-2.5;x+=5.84)for(let s of [-1,1])run(s*lane*.49,.116,.018,0xe1e8df,x,x+2.37);
-        for(let side of [-1,1]){
-           const m=side<0?u+1.91:v-1.91;
-           if((side<0?u===a:v===b)||v-u<7.83)continue;
-           for(let i=1-Math.floor(lane/.837);i<Math.floor(lane/.837);i++)run(i*.831,.438,.021,white,m-1.386,m+1.386)
-        }
-      };
-      for(let e of crossings){segment(last,e.cross-e.width*.5);last=e.cross+e.width*.5}
-      segment(last,b)
    }
+   if(!q.marine)SlowStreets10.draw(q,kit,past)
  }
  const tiers=['接待','会客室','旅行阅读室','海岛工艺展','摄影工作室','共享办公','茶点层','植物馆','塔顶花园'];
  function label(b,k){
@@ -597,13 +600,19 @@ const Boroughs10=(()=>{
     const kit=streetKit10(q.near,streetMat,q.name+' · 城市立面',true);
     const past=streetKit10(q.far,streetMat,q.name+' · 天际线',false);
     pavements(q,kit,past);
+    if(!q.marine&&typeof TownWays10==='function')TownWays10.build(q,kit,past);
+    if(!q.marine&&typeof Elevated10!=="undefined")Elevated10.build(q,kit,past,streetMat);
     for(let b of q.buildings){
        const ix=Math.floor(b.x/32),iz=Math.floor(b.z/32);
        for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++){
           const id=i*1024+j;if(!q.cells.has(id))q.cells.set(id,[]);
           q.cells.get(id).push(b)
        }
-       armature(b);skyline(q,b,kit,past);
+       if(q.marine){armature(b);skyline(q,b,kit,past)}
+       else{
+         Frontage10.walls(b,salons,upperShape,terraceShape);
+         Frontage10.building(q,b,kit,past)
+       }
        if(!q.marine)counts.floors+=b.level.length
     }
     counts.parks+=q.parks.length;
@@ -1322,7 +1331,7 @@ const Boroughs10=(()=>{
  }
 
 
- function highShell10(base,r){
+ function highShell10(base,r,wide=false){
    const {m,B,F,disc,ellipse,stems,S,floor,wood,cloth,accent,dark,bone,grey,bronzed,kind}=r;
    const panelTone=kind===3?0x414b55:kind===4?0xd0d9d9:kind===1?0xbba184:0xe2ddd0;
    B(0,.006,0,20.42,.012,16.57,floor,upperFloor10(kind));
@@ -1330,7 +1339,7 @@ const Boroughs10=(()=>{
    B(0,1.768,-8.08,20.351,3.536,.224,wood,walnut);
    // Shallow curtain pockets remain against the actual mullions. The
    // central glass is continuously clear from sill to head.
-   for(const side of S){
+   if(!wide)for(const side of S){
      B(side*10.083,1.797,0,.04,3.564,16.343,0xa9c9cd,privateGlass);
      B(side*9.978,.174,0,.226,.347,16.37,0xcfc7b8,stone);
      B(side*9.916,.361,0,.306,.049,16.32,brass,bronze);
@@ -1494,6 +1503,7 @@ const Boroughs10=(()=>{
       for(let i=0;i<4;i++){
         const h=.309+.501*i;
         if(i)shelf(h-.03);
+        if(i===2)continue; // Open shelf for the postcard collection.
         let u=x-1.917,j=0;
         while(u<x+1.71){
            const w=.09+.116*hash(j+23,i+121),height=.265+.134*hash(i,j+211);
@@ -1522,11 +1532,7 @@ const Boroughs10=(()=>{
       shelf(1.043);shelf(1.633);
       for(let j=0;j<3;j++)for(let k=0;k<5;k++){
         const u=x+.736*(k-2),h=[.31,1.079,1.669][j];
-        if(j===1){
-          B(u,h+.236,z,.576,.451,.238,bone,plain);
-          B(u,h+.251,z+.128,.474,.303,.025,k%2?0x7b9097:0x64747b);
-          B(u,h+.217,z+.151,.476,.137,.027,slate)
-        }else{
+        if(j!==1){
           const p=h+.169;
           B(u,p,z-.074,.508,.293,.227,k%2?0x67747a:ink,brushed);
           for(let n=0;n<3;n++){
@@ -1610,8 +1616,7 @@ const Boroughs10=(()=>{
           disc(u,.052,3.082,.317,.068,dark,bronze,17);
           disc(u,.333,3.082,.047,.639,brass,bronze,9);
           disc(u,.65,3.082,.493,.081,bone,stone,24);
-          if(s<0)tray(u,.697,3.08,.796);
-          else if(kind===5)r.cake(u,.692,3.076,.884);else stems(u,.689,3.096,.611,0)
+          // The two table tops carry retail goods and their own shelf tickets.
        }
     }else{
        for(let j of S){
@@ -1619,13 +1624,8 @@ const Boroughs10=(()=>{
          B(x+1.303*j,.053,3.113,.681,.044,.582,dark,bronze)
        }
        capsule(x,.471,3.129,3.639,.832,.067,.224,kind===3?0x7c838b:bone,stone);
-       tray(x-.691,.544,3.104,.942);
        folio(x+.829,.56,3.102,.668,.452,accent,.183);
        if(kind===0||kind===1)stems(x+1.438,.543,3.064,.519,1);
-       if(kind===4){
-          B(x+.4,.552,3.257,.326,.019,.126,slate);
-          B(x+.4,.565,3.276,.124,.011,.049,0xa8dcff,lamp)
-       }
     }
     // Suspended, low-glare fittings over the table do not enter head space.
     if(kind===4||kind===3){
@@ -1692,9 +1692,9 @@ const Boroughs10=(()=>{
      spin(x,.033,z,[[.427,0],[.461,.052],[.324,.134],[.246,.269],[.312,.395],[.616,.452]],wood,walnut,22);
      disc(x,.519,z,.941,.121,0xe6d7c6,stone,33);
      disc(x,.481,z,.963,.038,bronzed,bronze,30);
-     folio(x+.281,.593,z+.339,.631,.408,dark,-.241);
+
      stems(x-.468,.583,z+.151,.864);
-     tray(x+.197,.588,z-.316,.832);
+
      shadeRing(x,z,2.591,1.39,1.434);shadeRing(x,z,2.318,.924,.923)
    }else if(kind===1){
      // A two-sided atlas table. Page edges and a raised gutter read at eye height.
@@ -1732,6 +1732,10 @@ const Boroughs10=(()=>{
        }
      }
    }else if(kind===2){
+     // The narrow materials ledge is contained in the exhibition footprint.
+     B(-5.054,.506,z,.381,.496,3.718,wood,walnut);
+     B(-5.054,.767,z,.394,.046,3.794,bone,stone);
+     B(-4.862,.689,z,.012,.039,3.631,brass,bronze);
      // Stone islands, with three different wheel-thrown profiles under glass.
      capsule(x,.043,z,3.799,4.807,.218,.321,dark,walnut);
      for(let [j,u,v,a,h] of [[0,-.804,-1.163,.383,.763],[1,.834,-1.199,.441,.467],[2,-.832,1.074,.308,.549],[3,.804,1.196,.291,.992]]){
@@ -1826,10 +1830,12 @@ const Boroughs10=(()=>{
            const h=.076+.286*hash(j,k+13);
            B(x+(j-6.5)*.069,1.157+.5*h,screen+.058*k,.042,h,.01,j%3?0x65a7ab:0xc29c70)
         }
-        folio(x+1.053*k,.832,v,.42,.526,cloth,.121);
-        cup(x-.899*k,.818,v,white,.868);
-        disc(x-1.434*k,1.069,v,.143,.517,accent,bronze,9);
-        foliage(x-1.434*k,1.329,v,.488)
+        if(k<0)folio(x+1.053*k,.832,v,.42,.526,cloth,.121);
+        else{
+           cup(x-.899*k,.818,v,white,.868);
+           disc(x-1.434*k,1.069,v,.143,.517,accent,bronze,9);
+           foliage(x-1.434*k,1.329,v,.488)
+        }
      }
      B(x,1.083,z,3.477,.561,.066,cloth,linen);
      for(let j=-2;j<=2;j++){
@@ -1842,11 +1848,9 @@ const Boroughs10=(()=>{
      for(let i=0;i<26;i++)B(x+1.747,.502,z+(i-12.5)*.158,.066,.552,.067,bronzed,bronze);
      for(let k of S){
        const v=z+1.077*k;
-       r.cake(x+.797,.96,v,1.139);
-       cup(x+1.344,.966,v,bone,.926);
        spin(x-.815,.954,v,[[.166,0],[.256,.068],[.296,.378],[.11,.421],[.138,.593]],k>0?accent:cloth,stone,16);
        for(let i=0;i<3;i++){
-         const u=x-.177+i*.339;
+         const u=x-1.076+i*.339;
          disc(u,1.053,v+.581*k,.117,.191,colours10(i),stone,11);
          disc(u,1.164,v+.581*k,.12,.036,bronzed,bronze,11)
        }
@@ -1864,8 +1868,12 @@ const Boroughs10=(()=>{
        const u=x+2.966*(hash(j,18)-.5),v=z+3.945*(hash(j,61)-.5);
        ell(u,.656,v,.084+.043*hash(j,13),.056,.088,j%3?0x9b9788:0x5d6959,stone)
      }
+     // Leave the shallow central potting table clear for the florist.
+     B(-5.543,.819,z,1.033,.382,1.587,wood,walnut);
+     B(-5.543,1.031,z,1.128,.054,1.737,bone,stone);
      for(let k=-2;k<=2;k++){
        for(let j=-1;j<=1;j++){
+          if(j===1&&abs(k)<=1)continue;
           const u=x+j*1.116+.105*sin(k+1.7*j),v=z+k*.866;
           const t=.531+.461*hash(k+27,j);
           r.seal(u,.642,v,1.45,1.373);
@@ -1900,15 +1908,17 @@ const Boroughs10=(()=>{
      }
    }
  }
- function upperRoom(base,kind,portal=false){
-    let src=upstairs10.get(kind);
+ function upperRoom(base,kind,portal=false,wide=false){
+    const key=wide?kind+7:kind;
+    let src=upstairs10.get(key);
     if(!src){
       src=new T.Group();src.name='楼上 · '+tiers[kind+1];
       const r=upperTools10(src,kind);
       r.cake=(...args)=>tieredTea10(r,...args);
-      highShell10(src,r);upstairsCase10(r);upstairsLounge10(r);mainGallery10(r);
-      r.m.end();r.details.finish();upstairs10.set(kind,src)
+      highShell10(src,r,wide);upstairsCase10(r);upstairsLounge10(r);mainGallery10(r);
+      r.m.end();r.details.finish();upstairs10.set(key,src)
     }
+    if(wide){if(base)base.add(src.clone(true));return}
     if(!portals10.has(portal)){
        const frame=new T.Group();frame.name=portal?'蓝礁高廊 · 门框':'临街窗 · 三分格';
        highThreshold10(frame,portal);portals10.set(portal,frame)
@@ -1924,10 +1934,10 @@ const Boroughs10=(()=>{
     }
  }
 
- function skyDeck(g,k){
+ function skyDeck(g,k,wide=false){
     const m=model(g,false);
     m.panel(0,.019,0,W*2,.035,D*2,k%2?0xa48065:0xc9c3b5,k%2?oak:stone);
-    for(let s of [-1,1]){
+    if(!wide)for(let s of [-1,1]){
        m.panel(0,.609,s*D,W*2,1.071,.078,0x69a7be,privateGlass);
        m.panel(s*W,.609,0,.077,1.071,D*2,0x70a6c1,privateGlass);
        m.panel(0,1.145,s*D,W*2,.083,.067,slate,brushed);
@@ -2108,32 +2118,33 @@ const Boroughs10=(()=>{
  const parkTrunks=[],streetLights=[];
  for(let q of areas){
    const trim=streetKit10(q.near,streetMat,q.name+' · 外遮阳与立面檐口',false);
-   for(let b of q.buildings)fins(q,b,trim);
+   if(q.marine)for(let b of q.buildings)fins(q,b,trim);
    for(let [x,z,dir,s] of q.lights){
-      const h=q.dense?6.39:5.26;
+      const h=q.dense?6.39:5.26,y=q.streetY?.(x,z)??q.G;
       const east=dir?s:0,south=dir?0:s;
-      trim.box(x,q.G,z,.139,h,.139,slate);
-      trim.box(x-east*.338,q.G+h-.147,z-south*.338,dir?.925:.287,.106,dir?.287:.925,light,-1,1);
-      block(x,z,.168,.168,0,q.G,q.G+h,'post');
-      streetLights.push([x,q.G+h-.156,z]);
+      trim.box(x,y,z,.139,h,.139,slate);
+      trim.box(x-east*.338,y+h-.147,z-south*.338,dir?.925:.287,.106,dir?.287:.925,light,-1,1);
+      block(x,z,.168,.168,0,y,y+h,'post');
+      streetLights.push([x,y+h-.156,z]);
     }
     for(let p of q.parks){
-       const x=p.x,z=p.z,y=q.G;
-       trim.horizontal(x,q.G-.013,z,17.44,17.32,0xabb882,-2);
+       const x=p.x,z=p.z,y=p.G??q.G;
+       trim.horizontal(x,y-.013,z,17.44,17.32,0xabb882,-2);
+       if(!q.marine)block(x,z,17.44,17.32,0,y-.267,y-.013,'slab');
        const id=p.kind;
        if(id===0||id===3){
-         block(x,z,3.07,3.07,0,q.y,y+2.871,'grove');
+         block(x,z,3.07,3.07,0,y-.122,y+2.871,'grove');
          block(x,z,6.273,6.249,0,y+3.386,y+4.4,'sunshield');
          for(let i of [-1,1])for(let j of [-1,1])block(x+2.186*i,z+2.18*j,.197,.197,0,y,y+3.46,'post')
-       }else block(x,z,id===1||id===4?5.22:3.886,id===1||id===4?5.249:3.818,0,q.y,y+(id===1||id===4?.674:4.768),'sculpture');
+       }else block(x,z,id===1||id===4?5.22:3.886,id===1||id===4?5.249:3.818,0,y-.122,y+(id===1||id===4?.674:4.768),'sculpture');
        for(let k=0;k<3;k++){
           const t=TAU*k/3+.632;
-          block(x+6.48*cos(t),z+5.22*sin(t),2.872,.814,90-t/rad,q.y,y+.577,'bench')
+          block(x+6.48*cos(t),z+5.22*sin(t),2.872,.814,90-t/rad,y-.122,y+.577,'bench')
        }
        for(let j=0;j<8;j++){
           const u=signed(j)*7.32,v=((j%4)-1.5)*4.4;
           const px=j<4?u:v,pz=j<4?v:u;
-          parkTrunks.push([x+px,z+pz,8.5+feature((x*17)|0,j)*6.472,j%4])
+          parkTrunks.push([x+px,z+pz,8.5+feature((x*17)|0,j)*6.472,j%4,y])
        }
     }
     q.trim=trim.end()
@@ -2149,7 +2160,7 @@ const Boroughs10=(()=>{
  function closeDetail(q,x,y,z,r2,quality){
    if(q.trim)q.trim.visible=r2<446**2;
    if(r2>128**2||y>q.F+183)return;
-   for(let b of q.buildings){
+   if(q.marine)for(let b of q.buildings){
       const d2=(b.x-x)**2+(b.z-z)**2;if(d2>(quality===0?72:98)**2)continue;
       for(let j=1;j<b.n;j+=2){
          if(abs(b.level[j]-y)>65)continue;
@@ -2159,7 +2170,7 @@ const Boroughs10=(()=>{
    }
    if(y<q.F+65)for(let p of q.parks){
      if((p.x-x)**2+(p.z-z)**2>106**2)continue;
-     borrow('庭院 '+p.kind,g=>gardenDetail(g,p.kind),p.x,q.G,p.z)
+     borrow('庭院 '+p.kind,g=>gardenDetail(g,p.kind),p.x,p.G??q.G,p.z)
    }
  }
 
@@ -2183,28 +2194,58 @@ const Boroughs10=(()=>{
     if(b.n>5)list.splice(1,0,list.pop());
     Trips.pick(b.town.name+' · '+b.no+' 号 · 电梯','当前在 '+(k+1)+' 楼。',list)
  }
- function shop(b,key){
-    const store=(id,category)=>Life9.open('store',{id,category});
-    switch(key){
-      case 'photo':return showCamera();
-      case 'tea':return Trips.pick(b.name,'找个时间看看窗外的风景。',[
-        ['茶与伴手礼','用岛币购买云岭花茶',()=>store('mall','mall'),true],
-        ['甜点和饮品','补充体力',()=>store('cafe','cafe')]
-      ]);
-      case 'books':return Trips.pick(b.name,'印品柜台',[
-        ['海风邮局','给同伴写一张明信片',()=>Life9.service('post'),true],
-        ['购买明信片','岛上纪念品',()=>store('mall','gift')]
-      ]);
-      case 'tech':return store('mall','tech');
-      case 'meal':return store('restaurant','cafe');
-      case 'market':return store('market','market');
-      case 'flower':return store('florist','gift');
-      case 'sport':return store('outfit','sport');
-      case 'craft':return store('craft','supply');
-      case 'cafe':return store('cafe','cafe');
-      default:return store('mall','gift')
-    }
+ // Only the counter definition is shared. The id is specific to its
+ // building, physical floor and bay, including the two marine towers.
+ function townStock10(x,z,a,title,keys,h,pitch,scale){
+   const goods=keys.map((key,j)=>Object.freeze({key,x:(j-(keys.length-1)/2)*pitch,y:h,z:0,scale}));
+   return Object.freeze({x,z,a,title,goods:Object.freeze(goods)})
  }
+ const upstairsSales10=Array.from({length:7},(_,kind)=>{
+   const right=kind===2||kind===5||kind===6?
+     townStock10(5.73,3.082,0,'窗边茶席',['tea',kind===5?'cake':'coffee'],.6905,2.066,.936):
+     townStock10(5.075,3.071,0,'窗边茶席',['tea','cake','coffee','juice'],.538,.526,.726);
+   const main=[
+     ()=>townStock10(-6.482,1.04,PI*.5,'会客茶桌',['tea','cake'],.5795,.634,.815),
+     ()=>townStock10(-6.6,-5.396,0,'旅行读物架',['postcard','shell','jam','flowers'],1.3095,.882,.671),
+     ()=>townStock10(-5.054,1.04,PI*.5,'工艺材料台',['wood','glass','salt','oil'],.79,.881,.543),
+     ()=>townStock10(-6.6,-5.413,0,'影像器材柜',['lens','lamp'],1.0715,1.468,.844),
+     ()=>townStock10(-5.496,1.04,PI*.5,'随行设备台',['lens','lamp'],.811,.934,.983),
+     ()=>townStock10(-5.72,1.04,PI*.5,'手作茶点',['coffee','juice','meal','cake'],.952,.948,1),
+     ()=>townStock10(-5.543,1.04,PI*.5,'花房陈列',['flowers','postcard'],1.058,.731,.98)
+   ][kind]();
+   return Object.freeze([main,right])
+ });
+ const knownCounters10=new Map();
+ function liveCounters10(b,k){
+   const sf=partial9.shopfront;
+   if(!sf||!sf.register||k<0||k>=b.n)return null;
+   // One map lookup per *visible* address, never a scan of the region.
+   let floors=knownCounters10.get(b);
+   if(!floors)knownCounters10.set(b,floors=new Map());
+   if(floors.has(k))return floors.get(k);
+   const plan=k===0?salons[b.kind].racks:upstairsSales10[(b.variant+k-1)%7];
+   if(!plan)return null;
+   const ids=plan.map((v,i)=>{
+      const anchor=!k&&b.shopPose?b.shopPose(v.x,v.z):v;
+      const p=b.at(anchor.x,anchor.z,b.level[k]),id='borough_'+b.index+'_'+k+'_'+i;
+      return sf.register({id,name:b.town.name+' · '+(k?label(b,k):b.name)+' · '+v.title,
+         x:p.x,y:p.y,z:p.z,a:b.a+(v.a+(k?0:b.shopAngle||0))*(b.hand||1),goods:b.hand<0?v.goods.map(g=>({...g,x:-g.x,turn:-(g.turn||0)})):v.goods})||id
+   });
+   floors.set(k,ids);return ids
+ }
+ function shop(b,key,k=0,bay=0){
+   if(key==='photo')return showCamera();
+   if(key==='post')return Life9.service('post');
+   if(key==='album')return upperAlbum10(b,k,1);
+   const id=liveCounters10(b,k)?.[bay];
+   if(id)return partial9.shopfront?.browse(id)
+ }
+ function walkUp10(b){
+   const p=b.seat,u=safeSite(p.x,p.z,p.y,false,1.342,state.peer);
+   if(!u){toast('柜台前有人，请稍等片刻。');return}
+   place(u.x,u.z,-b.a,-.133,u.y);optics.reset();shop(b,salons[b.kind].actions[0].key)
+ }
+
  function rest(b){
    const p=b.at(-5.681,1.331,b.level[b.n]+1.938);
    Trips.begin({kind:'townSeat',title:b.town.name+' · 天空花园',buttons:[
@@ -2220,6 +2261,7 @@ const Boroughs10=(()=>{
  function guide(q){
    const b=q.hero;
    Trips.pick(q.name+' · 街区导览',q.theme+'街区　·　'+q.buildings.length+' 栋建筑。沿主街找店，进门后右后方有电梯。',[
+     ...[...(q.civicSites||[]),...(q.ravine?[q.ravine]:[])].filter(p=>p.entry).map(p=>[p.title,'步行指引 · '+Math.round(hypot(P.x-p.entry.x,P.z-p.entry.z))+' m',()=>navigateTo(p.id)]),
      ...(q.marine?[['蓝礁高廊','乘观景梯到 25 楼，走过两座塔之间的空中花园。',()=>warpTo('azureBridge')],
        ['潮风航线','在海港上空试飞，穿过八道光环。',()=>warpTo('azureFlight')],
        ['海风露台','到西南角的扇形海景露台坐坐。',()=>warpTo('azureDeck')],
@@ -2229,6 +2271,8 @@ const Boroughs10=(()=>{
      ...q.byShop.filter(rows=>rows.length).map(rows=>{
         const [a]=rows;return [storeNames[a.kind],a.no+' 号 · '+a.name,()=>go(a)]
      }),
+     ...(partial9.courts?.guide(q)||[]),
+     ...(partial9.footbridge?.guide(q)||[]),
      ['查看本区地图','道路、楼宇和附近设施',()=>showMap(q.id)]
    ])
  }
@@ -2245,43 +2289,190 @@ const Boroughs10=(()=>{
    }
    const k=relative(b,P.y),y=timeAt(b,k);
    if(abs(P.y-y)>1.098)return null;
-   const u=(P.x-b.x)*b.c-(P.z-b.z)*b.s,v=(P.z-b.z)*b.c+(P.x-b.x)*b.s;
+   const u=((P.x-b.x)*b.c-(P.z-b.z)*b.s)*(b.hand||1),v=(P.z-b.z)*b.c+(P.x-b.x)*b.s;
    let best=2.395**2,found=false;
    const candidate=(a,h,title,op)=>{
       let r=(u-a)**2+(v-h)**2;
       if(r>best)return;
-      best=r;found=true;prompt.x=b.x+b.c*a+b.s*h;prompt.z=b.z-b.s*a+b.c*h;
+      best=r;found=true;const p=b.at(a,h);prompt.x=p.x;prompt.z=p.z;
       prompt.y=y;prompt.label=title;prompt.fn=op
    };
    candidate(5.3,-4.63,'电梯 · '+b.no+' 号　'+(k+1)+'F',()=>elevator(b,k));
    if(k===0){
-     if(v>=6.63)candidate(0,8.814,b.name+' · 店铺与楼层',()=>Trips.pick(b.name,'欢迎走进店内。柜台和货架旁都有互动提示。',[
-       ['商店服务',storeNames[b.kind],()=>shop(b,salons[b.kind].actions[0].key),true],
+     if(v>=6.63)candidate(0,(b.d||D)+.531,b.name+' · 店铺与楼层',()=>Trips.pick(b.name,'欢迎走进店内。柜台和货架旁都有互动提示。',[
+       ['到柜台挑选',storeNames[b.kind]+' · 前往店内左侧收银台',()=>walkUp10(b),true],
        ['查看街区',town.name+' · 周边去处',()=>guide(town)]]));
-     if(v<7.95)for(let a of salons[b.kind].actions)candidate(a.x,a.z,a.label,()=>shop(b,a.key))
+     if(v<(b.d||D)-.33)for(let a of salons[b.kind].actions){
+       const spot=b.shopPose?b.shopPose(a.x,a.z):a;
+       candidate(spot.x,spot.z,a.label,()=>shop(b,a.key,0,a.bay))
+     }
    }else if(k===b.n){
      candidate(-5.68,.227,'天空花园 · 坐下',()=>rest(b));
      candidate(0,7.211,'露台 · 留影',()=>showCamera())
    }else{
-     const [title,desc,key]=layers[(b.variant+k-1)%7];
-     candidate(-3.537,1.048,title+' · '+label(b,k),()=>shop(b,key));
-     candidate(3.96,.46,'窗边茶室 · 茶点',()=>shop(b,'tea'));
+     const series=(b.variant+k-1)%7,[title,,key]=layers[series];
+     candidate(-3.537,1.048,title+' · '+label(b,k),()=>shop(b,series===1?'album':key,k));
+     candidate(3.96,.46,'窗边茶室 · 茶点',()=>shop(b,'tea',k,1));
+     candidate(4.036,4.726,'茶席 · 直接选购',()=>shop(b,'tea',k,1));
+     if(series===1||series===3){
+       candidate(-6.6,-3.477,series===1?'挑选明信片与礼物':'挑选镜头与小夜灯',()=>shop(b,series===1?'books':'tech',k));
+       if(series===1)candidate(-8.431,-3.442,'海风邮局 · 写明信片',()=>Life9.service('post'))
+     }
      candidate(0,-5.948,'岛民服务 · 存取行李',()=>Life9.service('luggage'));
-     const series=(b.variant+k-1)%7;
      candidate(-2.653,-6.284,'旅人画册 · '+upperThemes10[series][6],()=>upperAlbum10(b,k,series));
      candidate(5.736,4.773,'窗边落座 · 看景合影',()=>upperSeat10(b,k))
+   }
+   if(!b.town.marine&&k<b.n&&typeof Fitout10!=='undefined'){
+     const f=Frontage10.nook(b,k),ac=Fitout10.boxes(f.theme,!!k).action;
+     const at=([x,h,z])=>{const p=b.at(f.x-f.side*x,f.z-f.side*z,y+h);return new V(p.x,p.y,p.z)};
+     if(ac)candidate(f.x-f.side*ac.x,f.z-f.side*ac.z,ac.label,()=>{
+        const eye=at(ac.eye),target=at(ac.look),aim=target.clone().sub(eye);
+        const yaw=Math.atan2(aim.x,-aim.z),pitch=Math.atan2(aim.y,hypot(aim.x,aim.z));
+        const s={title:ac.label,kind:'townSeat',buttons:[['KeyF','拍照',()=>Trips.snapshot(b.name+' · '+ac.label)],['KeyE','离开',()=>Trips.leave(true),'main']]};
+        s.lens=()=>Trips.camera(eye.x,eye.y,eye.z,yaw+s.pan,pitch+s.tilt,60);
+        Trips.begin(s)
+     })
    }
    return found?prompt:null
  }
  function location(x,y,z){
    const q=districtAt(x,z);if(!q)return '';
    const b=lotAt(x,z,.1);
-   if(!b||y>b.level[b.n]+3)return q.name;
+   if(!b||y>b.level[b.n]+3)return (q.ravine&&abs(q.ravine.x-x)<q.ravine.rx&&abs(q.ravine.z-z)<q.ravine.rz?q.ravine.name:q.eastCourt&&abs(q.eastCourt.x-x)<29&&abs(q.eastCourt.z-z)<24?q.centres.find(p=>p.type==='twin')?.name:q.civicSites?.find(p=>abs(p.x-x)<29&&abs(p.z-z)<24)?.name)||q.name;
    const k=relative(b,y);
    if(k&&b.bridgeLevel)return (b.x<q.x?'西帆塔':'东帆塔')+' '+(k+1)+'F · '+label(b,k);
    return q.name+' · '+label(b,k)
  }
  const styles=[0x497d9b,0x216768,0xa46a42,0x274d67,0x464f5e,0x315471,0x587355,0x8a5442];
+ // A coloured light well and a true curved perimeter with open interiors.
+ // No stretching of the furniture, people, fixtures, menus or handrails.
+ function fitShell(g,b,up){
+    const {ring}=Frontage10.shape(b),[bone,blue,slate,timber]=Frontage10.colours(b);
+    const m=model(g,false),a=up?3.58:4.302;
+    const glass=privateGlass;
+    const tone=up?0xe9dfd1:[0x9b6b4e,0xc5ceaf,0xa47c57,0xc9c2ac,0xb6c2ca,0x92a3ad,0xabccb9,0x89654a][b.kind];
+    const cap=up?0xebdfce:bone;
+    const floor=(v,h)=>[v[0],h,v[1]];
+    const edge=(p,t,lo,hi,c,mat)=>m.face(floor(p,lo),floor(t,lo),floor(t,hi),floor(p,hi),c,mat);
+    function clear(p,t,door=false){
+       const len=hypot(p[0]-t[0],p[1]-t[1]),steps=Math.ceil(len/(1.923+(b.form%3)*.392));
+       const stub=door?.015:.188;
+       edge(p,t,stub,a,0x9ec8c8,glass);
+       edge(p,t,0,stub,0xcaba9d,stone);
+       edge(p,t,a-.139,a,slate,brushed);
+       m.pole(floor(p,a-.181),floor(t,a-.181),.027,0xffedbf,lamp,6);
+       m.pole(floor(p,stub+.021),floor(t,stub+.021),.038,timber,brushed,7);
+       for(let i=0;i<steps;i++){
+          let u=i/steps,x=p[0]*(1-u)+u*t[0],z=p[1]*(1-u)+u*t[1];
+          m.panel(x,a*.5,z,.114,a,.127,slate,brushed);
+          m.panel(.996*x,a*.5,.994*z,.05,a,.061,timber,brushed)
+       }
+    }
+    ring.forEach((p,j)=>{
+       let t=ring[(j+1)%ring.length];
+       m.face([0,.001,0],floor(p,.001),floor(t,.001),[0,.001,0],tone,up?stone:HallDetails10.floorMat(b.kind));
+       m.face([0,a,0],floor(t,a),floor(p,a),[0,a,0],cap,plain);
+       if(j||up)clear(p,t);
+       else{
+          clear(p,[-2.21,b.d],true);clear([2.21,b.d],t,true);
+          edge([-2.21,b.d],[2.21,b.d],3.503,a,slate,bronze)
+       }
+    });
+    // Keep columns in exactly the same positions as their collision posts.
+    Frontage10.columns(b,(x,z,r,side)=>{
+       const style=b.style%4;
+       const shaft=(t,h,w,c,mat)=>style===0?m.panel(x,t,z,w*1.72,h,w*1.72,c,mat):
+         m.disc(x,t,z,w,h,c,mat,style===1?8:16);
+       shaft(a*.5,a,r*.94,style===3?timber:bone,style===3?oak:stone);
+       for(let [y,w] of [[.176,.996],[a-.177,1.26]]){
+          shaft(y,.332,r*w,blue,brushed);
+          shaft(y+.089,.036,r*(w+.08),0xffdd9d,lamp)
+       }
+       if(style>0){
+         for(let j=0;j<8;j++)m.pole([x+.97*r*cos(j*PI/4),.288,z+.97*r*sin(j*PI/4)],
+           [x+r*cos(j*PI/4),a-.19,z+r*sin(j*PI/4)],.015,style===2?slate:timber,brushed,5);
+         if(style===3)for(let d of [-1,1])
+           m.pole([x,a-1.079,z],[x-.85*side,a-.03,z+d*.94],.106,timber,oak,7)
+       }
+    });
+    // A slim luminous strip in the return corridor, rather than a false
+    // view into the lift core. The lift remains visible on approach.
+    m.panel(0,a*.5,-8.114,19.99,a,.188,slate,oak);
+    m.panel(0,1.08,-8.221,19.89,.055,.035,0xffd69f,lamp);
+    m.panel(0,a-.062,-(b.d+8.23)*.5,20,.053,.176,light,lamp);
+    for(let t of [-1,1]){
+       const u=t*(b.w-2.26);
+       const n=up?5:9;
+       for(let j=0;j<n;j++){
+         const w=(j-(n-1)*.5)*.337;
+         m.panel(u+w,a-.075,0,.158,.147,13.114,j%4===2?light:timber,j%4===2?lamp:oak)
+       }
+       for(let j=-3;j<=3;j++){
+         m.disc(u,a-.188,1.724*j,.107,.071,slate,brushed,12);
+         m.disc(u,a-.229,1.724*j,.078,.022,light,lamp,12)
+       }
+    }
+    if(!up){
+       for(let k of [-1,1]){
+         m.panel(k*2.278,1.757,b.d,.161,3.514,.383,brass,bronze);
+         m.panel(k*2.379,1.151,b.d+.178,.064,.791,.133,timber,brushed);
+       }
+       m.panel(0,.019,b.d-.888,3.94,.032,1.624,slate,wool);
+       m.panel(0,.037,b.d-1.522,3.702,.006,.034,brass,bronze);
+       m.panel(0,4.061,b.d+.284,10.968,.821,.516,slate,brushed);
+       stairTrim(m,0,a);
+    }
+    m.end()
+ }
+ function address(g,b){
+   const bands=['SLOW  BREAD','THE  FLORIST','PAPER  PRESS','ISLAND  MART','OUTDOOR  SUPPLY','CAMERA  LAB','SEA  TABLE','TEA  ROOM'];
+   signFace(g,0,4.084,b.d+.562,b.name,bands[b.kind],4.739,Frontage10.colours(b)[2],0);
+   for(let s of [-1,1])signFace(g,s*4.733,3.102,b.d+.523,storeNames[b.kind],bands[b.kind],1.891,palette[b.kind],s*PI*.5)
+ }
+ function showRoom(b,k,near){
+    const {a,x,z,form,style,hand}=b,y=b.level[k],upper=k>0;
+    const display=(id,build)=>{const p=borrow(id,build,x,y,z,a);p.scale.x=hand;return p};
+    // Pool by the geometry that is actually shared. Colour, orientation,
+    // activity, room arrangement, facade and identity vary independently.
+    const key=[form,style,b.town.style,upper?'up':b.kind].join('-');
+    display('弧窗厅 '+key,g=>fitShell(g,b,upper));
+    if(!upper){
+       const pos=b.shopPose(0,0),p=b.at(pos.x,pos.z);
+       const shop=borrow('开间 '+b.kind,g=>g.add(salons[b.kind].root.clone(true)),p.x,y,p.z,a+b.shopAngle*hand);
+       shop.scale.x=hand;
+       display('檐厅 '+b.kind+' '+style+' '+form,g=>HallDetails10.build(g,b));
+       for(const [u,v] of b.piers){
+          const pt=b.at(u,v);
+          borrow('结构柱 '+(form%4)+' '+b.kind,g=>HallDetails10.pillar(g,form%4,b.kind,4.288),pt.x,y,pt.z,a)
+       }
+       borrow('门头 '+b.index,g=>address(g,b),x,y,z,a)
+    }else{
+       const kind=(b.variant+k-1)%7;
+       const shell=display('独立层 '+kind,g=>upperRoom(g,kind,false,true));
+       if(shell.userData.lettering!==hand){
+          shell.userData.lettering=hand;
+          shell.traverse(o=>{
+            if(!o.name.startsWith('旅人画册 · ')||!o.geometry)return;
+            if(!o.userData.baseMap)o.userData.baseMap=o.geometry;
+            if(hand>0){o.geometry=o.userData.baseMap;return}
+            if(!o.userData.readBack){
+              const g=o.userData.baseMap.clone(),uv=g.attributes.uv;
+              for(let j=0;j<4;j++)uv.setX(j,704/832-.00061-uv.getX(j));
+              o.userData.readBack=g
+            }
+            o.geometry=o.userData.readBack
+          })
+       }
+    }
+    if(!near)return;
+    liveCounters10(b,k);
+    if(typeof Fitout10!=='undefined'){
+       const p=Frontage10.nook(b,k),pt=b.at(p.x,p.z,y);
+       const obj=borrow('侧厅 '+p.theme+' '+(+upper),g=>Fitout10.make(g,p.theme,upper),pt.x,pt.y,pt.z,a+(p.side>0?PI:0));
+       obj.scale.x=hand
+    }
+ }
+
  function marker(q){
     const g=new T.Group(),m=model(g,false);
     m.panel(0,1.174,0,2.493,2.344,.188,styles[q.style-1],stone,.033);
@@ -2315,6 +2506,19 @@ const Boroughs10=(()=>{
        const openDeck=b.bridgeLevel&&r2<191**2&&abs(y-b.level[b.bridgeLevel])<27;
        if(!openDeck&&r2>113**2)continue;
        const {F,n,a}=b;
+       if(!q.marine){
+          if(r2<66**2&&y>F-5&&y<F+28)showRoom(b,0,r2<26**2&&y<F+ST+1);
+          if(abs(y-b.level[n])<62&&r2<91**2){
+             const roof=borrow('露台 '+b.style%4,g=>skyDeck(g,b.style%4,true),b.x,b.level[n],b.z,b.a);
+             roof.scale.x=b.hand
+          }
+          if(r2<23**2&&y>F+3.79&&y<b.level[n]+.31){
+             const k=relative(b,y-.51);
+             if(k>0&&k<n)showRoom(b,k,true)
+          }
+          continue
+       }
+       if(r2<19.6**2&&y>=F-1.1&&y<F+ST-.37)liveCounters10(b,0);
        if(r2<(quality===0?59:69)**2&&y-F<33&&y-F>-5)
           borrow('店面 '+b.kind,g=>streetDoor(g,b.kind),b.x,F,b.z,a);
        const up=b.level[n];
@@ -2329,6 +2533,7 @@ const Boroughs10=(()=>{
           const k=relative(b,y-.553);
           if(k>=1&&k<n){
              const kind=(b.variant+k-1)%7;
+             liveCounters10(b,k);
              borrow('内厅 '+kind+(b.bridgeLevel===k?' · 高廊':''),g=>upperRoom(g,kind,b.bridgeLevel===k),b.x,b.level[k],b.z,a)
           }
        }
@@ -2343,7 +2548,7 @@ const Boroughs10=(()=>{
    for(let [name,pool] of pools)for(let i=used.get(name)||0;i<pool.length;i++)pool[i].visible=false
  }
  detailCallbacks.push(refresh);
- return {towns,areas,reef,lots,root,counts,prepareRooms,salons,parkTrunks,streetLights,forPlayer,districtAt,lotAt,location,relative,guide,refresh,door,go,label,
+ return {towns,areas,reef,lots,root,counts,terrain,prepareRooms,salons,parkTrunks,streetLights,lightMaterial:bulbs.material,forPlayer,districtAt,lotAt,location,relative,guide,refresh,door,go,label,
     get inView(){return draws}}
 })();
 partial9.boroughs=Boroughs10;

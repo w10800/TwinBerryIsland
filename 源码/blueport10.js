@@ -174,11 +174,18 @@ const Azure10=(()=>{
     craft.panel(x,H+.622,z,7.222,1.247,1.439,0x537d82,bronze,.143);
     craft.panel(x,H+1.241,z,7.386,.119,1.553,pearl,stone);
     block(x,z,7.364,1.793,0,H,H+1.28,'counter');
-    for(let i=-2;i<=2;i++){
-       craft.disc(x+i,H+1.44,z,.133,.361,i%2?mint:pearl,plain,14);
-       craft.disc(x+i,H+1.626,z,.093,.021,plank,plain,12)
+    if(s===1){
+       // The front edge of this island bar faces north, towards the entry.
+       const id=partial9.shopfront?.register({id:'azure_arrival_bar',name:'蓝礁湾 · 东廊小厨',x,y:H,z,a:PI,
+         goods:['coffee','meal','juice','cake'].map((key,j)=>({key,x:(j-1.5)*1.284,y:1.3005,z:.154,scale:1.14}))});
+       touch(x,H,z-1.793,2.386,'东廊 · 午餐与点心',()=>partial9.shopfront?.browse(id))
+    }else{
+       for(let i=-2;i<=2;i++){
+          craft.disc(x+i,H+1.44,z,.133,.361,i%2?mint:pearl,plain,14);
+          craft.disc(x+i,H+1.626,z,.093,.021,plank,plain,12)
+       }
+       touch(x,H,z-1.793,2.386,'西廊 · 海岬旅行指南',()=>Boroughs10.guide(district))
     }
-    touch(x,H,z-1.793,2.386,s===1?'东廊 · 午餐与点心':'西廊 · 海岬旅行指南',s===1?()=>Life9.service('restaurant'):()=>Boroughs10.guide(district))
  }
 
 
@@ -440,6 +447,7 @@ const Azure10=(()=>{
           craft.panel(u+j*.223*cos(a),H+.217,v-j*.223*sin(a),.063,.423,.54,bronzeLiner,brushed,0,rot)
        }
        block(u,v,.643,.642,a/rad,H,H+1.01,'seat');
+       if(wide&&sin(a)>-.24)continue; // Leave the east half open for dining.
        craft.disc(...p(.694,.849),.204,.04,ivory(),plain,10);
        craft.disc(...p(.451,.965),.087,.247,i%2?0x458a8c:0xda9346,lowE,8);
        craft.disc(...p(.451,.933),.079,.191,i%2?0xcb8453:0xf1a647,plain,8)
@@ -448,8 +456,13 @@ const Azure10=(()=>{
     lightDots.push(new V(x,H+2.311,z));
     if(wide){
        const u=x+2.786;
+       const index=dining.length;
        dining.push([u,H,z]);
-       touch(u,H,z,1.927,'海风露台 · 餐饮',()=>Life9.service('restaurant'))
+       // Two place settings clear the parasol post and the rolled table edge.
+       const food=index%2?['cake','coffee']:['meal','juice'];
+       const id=partial9.shopfront?.register({id:'azure_deck_'+index,name:'海风露台 · '+(index+1)+' 号桌',x,y:H,z,a:PI/2,
+          goods:food.map((key,i)=>({key,x:i?.337:-.337,y:.8275,z:.445,scale:.738}))});
+       touch(u,H,z,1.927,'海风露台 · 餐饮',()=>partial9.shopfront?.browse(id))
     }
  }
  for(let s of [-1,1]){

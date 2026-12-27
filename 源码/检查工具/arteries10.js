@@ -22,7 +22,12 @@
  }
  const towns=Object.fromEntries(map.map(row=>[row[0],row]));
  let joins=0;
+ // These traces measure the permanent road geometry down the centre
+ // of the intersection. Active driver yielding is covered by checkTraffic10.
+ const moving=partial9.traffic;
  function enter(id,pt,reverse){
+   partial9.traffic=null;
+   try{
    const t=districts.towns.find(q=>q.key===id),z=[t.x,t.z,t.G],s=reverse?pt:z,d=reverse?z:pt;
    const n=Math.ceil(hypot(d[0]-s[0],d[1]-s[1])/.41);
    place(s[0],s[1],Math.atan2(d[0]-s[0],s[1]-d[1]),0,s[2]);
@@ -35,6 +40,7 @@
       checks++
    }
    state.travel='';joins++
+   }finally{partial9.traffic=moving}
  }
  for(let r of lines){
     const {length,points:p}=r;

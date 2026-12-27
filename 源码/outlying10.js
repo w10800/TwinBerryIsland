@@ -139,22 +139,33 @@ const Outlying10=(()=>{
       }
       s.trees++
    }
-   function shop(x,z,title,subtitle,id,w=3.628){
+   function shop(x,z,title,subtitle,id,keys,service,w=3.628){
       solid(x,z,w,.827,y,.981,tint,oak,'cabinet');
       m.panel(x,y+1.04,z,w+.09,.119,.943,bone,stone);
       label(x,y+.641,z+.424,title,subtitle,w*.583);
-      for(let j=-3;j<=3;j++){
-        const q=x+j*.321;
-        b.disc(q,y+1.226,z,.119,.297,j%2?cream:flax,plain,10);
-        b.disc(q,y+1.393,z,.121,.062,walnut,ipe,9)
-      }
+      const pitch=(w-.135)/keys.length;
+      const goods=keys.map((key,i)=>({key,x:(i-(keys.length-1)/2)*pitch,y:1.04+.119/2,z:-.043,scale:.932,tagZ:.356}));
+      // The narrow stock shelves carry smaller repeats of the tagged goods.
       for(let j=0;j<3;j++){
-        const a=y+.857+j*.741;
-        m.panel(x,a,z-1.337,w,.061,.419,tan,oak);
-        for(let k=0;k<8;k++)b.panel(x+.38*(k-3.5),a+.218,z-1.313,.263,.376,.243,[spruce,cream,clay,sage][(k+j)%4])
+        const h=.857+j*.741;
+        m.panel(x,y+h,z-1.337,w,.061,.419,tan,oak);
+        b.panel(x,y+h-.037,z-1.154,w-.114,.018,.039,cream,light);
+        for(let i=0;i<3;i++)goods.push({key:keys[(i+j)%keys.length],x:(i-1)*pitch*1.5,
+           y:h+.061/2,z:-1.337,scale:.61,label:false})
       }
       bodyAt(x,z-1.337,w,.511,y,y+2.784,'cabinet');
-      use(x,z+1.336,title,()=>Life9.service(id))
+      partial9.shopfront?.register({id,name:title,...pt(x,z),a:A,goods});
+      const browse=use(x,z+1.336,title+' · 选购',()=>{
+         const offset=c*(P.x-X)-x;
+         const nearest=clamp(Math.round(offset/pitch+(keys.length-1)/2),0,keys.length-1);
+         return partial9.shopfront?.browse(id,keys[nearest])
+      },w*.5+.474);
+      browse.when=()=>abs(P.y-y)<.588&&c*(P.z-Z)>z+.421&&c*(P.z-Z)<z+2.649;
+      if(service){
+         const [text,code]=service;
+         const side=use(x+w*.5+.432,z+.663,text,()=>Life9.open('service',code),1.066);
+         side.when=()=>abs(P.y-y)<.588&&c*(P.x-X)>x+w*.5-.072&&c*(P.z-Z)>z+.19
+      }
    }
    function dock(){
       const f=L0;
@@ -273,7 +284,8 @@ const Outlying10=(()=>{
     }
     m.panel(0,H+.019,1.364,6.335,.031,5.433,0x9e654e,wool);
     for(let k of S)b.panel(k*2.92,H+.044,1.364,.056,.014,5.253,flax,wool);
-    bench(-5.269,.874,'炉边休息');s.shop(5.331,-3.697,'营地小食','CAMP KITCHEN','restaurant');
+    bench(-5.269,.874,'炉边休息');s.shop(5.331,-3.697,'营地小食','CAMP KITCHEN','outerCamp',
+      ['bread','milk','meal','coffee','berry'],['营地厨房 · 海鲜套餐','restaurant']);
     let heat=.474;
     moving.push([s,t=>{flame.scale.y=(.46+.99*heat)*(1+.187*sin(t*11)+.071*cos(15*t));skillet.rotation.x=.025*sin(t*1.93)}]);
     s.play='添柴或调小风门，保持烤架温度。';s.note='松木火塘前试一炉烤饼。营帐在左右两条木径尽头。';
@@ -367,7 +379,8 @@ const Outlying10=(()=>{
        for(let i=0;i<7;i++)m.panel(k*10.341,H+1.719,-6.817+i*2.248,.17,3.397,.069,cream,brushed)
     }
     solid(0,-6.633,20.63,.226,H,3.49,indigo,brushed);
-    s.shop(-5.433,-4.672,'海岸装备','OCEAN KIT','outfit');
+    s.shop(-5.433,-4.672,'海岸装备','OCEAN KIT','outerReef',
+      ['socks','sun','goggles','sunscreen','kit']);
     s.bench(5.986,-3.86,'候潮休息');
     s.pot(8.239,-3.967);s.pot(-8.672,-3.967);
     for(let j=0;j<4;j++){
@@ -511,7 +524,8 @@ const Outlying10=(()=>{
       b.disc(3.946*k,H+3.002,-.351,.31,.06,cream,light,11);
       glow(3.946*k,H+2.915,-.35)
    }
-   s.shop(6.584,-4.396,'牧场鲜市','MILK   /   FARM','farmers',4.007);
+   s.shop(6.584,-4.396,'牧场鲜市','MILK   /   FARM','outerFarm',
+     ['berry','bread','milk','jam','flowers'],['牧场 · 食材篮','farmers'],4.007);
    s.bench(-6.519,-1.776,'织工休息椅');
    // Wooden handloom. The selected shuttle inserts one strip at a time.
    const yarn=[0xc46042,0x518879,0xf0cb74,0x2a5775],names=['陶红','草绿','麦黄','靛蓝'];
@@ -615,7 +629,16 @@ const Outlying10=(()=>{
       bodyAt(u,v,.79,1.296,1.613,2.723,'animal',i*2.565/rad)
    }
    moving.push([s,t=>{for(let [i,o] of lamb.entries())o.rotation.x=.371+.54*sin(t*1.211+i*1.781)}]);
-   use(14.863,0,'牧场 · 购买鲜牛奶',()=>Life9.service('farmers'));
+   // West-facing dairy hatch against the pasture fence, clear of the path.
+   const dairyX=16.038,dairyId='outerMilk';
+   solid(dairyX,0,.682,2.456,H,.864,spruce,oak,'cabinet',.042);
+   m.panel(dairyX,H+.913,0,.852,.109,2.538,cream,stone,.035);
+   b.panel(dairyX-.352,H+.782,0,.034,.023,2.341,copper,brushed);
+   for(let i=-6;i<=6;i++)b.panel(dairyX-.349,H+.437,.166*i,.022,.647,.043,tan,oak);
+   partial9.shopfront?.register({id:dairyId,name:'青牧屿 · 鲜奶站',...s.pt(dairyX,0),a:-PI/2,
+     goods:[-1,0,1].map(i=>({key:'milk',x:i*.716,y:.913+.109/2,z:-.044,scale:1.026,label:i===0,tagZ:.346}))});
+   const dairy=use(14.863,0,'牧场 · 购买鲜牛奶',()=>partial9.shopfront?.browse(dairyId,'milk'),1.561);
+   dairy.when=()=>abs(P.y-H)<.588&&P.x<s.hub.x+dairyX-.42;
    label(16.489,2.629,0,'牧 场','MEADOW',2.437,-PI/2);
    for(let j=0;j<5;j++){
       tree(41.163,-19.336+j*8.984,77+j);tree(-37.336,-18.612+j*9.181,69+j)

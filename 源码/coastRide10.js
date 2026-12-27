@@ -718,6 +718,7 @@ function scenicCoach10(options){
    s.lens=()=>{
      const p=first();
      if(outside()){
+       if(cfg.exterior?.(p,s))return;
        const a=p.yaw+s.pan+(.374*(p.leg<2?1:-1)),d=10.07;
        Trips.gaze(new V(p.x-d*sin(a),p.y+4.931+s.tilt*2.527-d*sin(p.pitch),p.z+d*cos(a)),new V(p.x,p.y+1.385,p.z),61)
      }else{

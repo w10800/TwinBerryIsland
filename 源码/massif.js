@@ -459,6 +459,8 @@ const Massif=(()=>{
    const y=relief(x,z,q);
    tops[q]=bank>0?L(bank,y,S(105,126,bank)):y
  }
+ const passSurvey=typeof mountainPass10==='function'?mountainPass10(height):null;
+ if(passSurvey)passSurvey.cells=passSurvey.cut(tops,x0,z0,width);
  function field(buf,x,z,other){
    if(!contains(x,z))return other;
    const a=(x-x0)*.5,b=(z-z0)*.5,m=min(width-2,a|0),n=min(rows-2,b|0),i=m+n*width;
@@ -569,6 +571,8 @@ const Massif=(()=>{
  function walkDistance(x,z){return field(trailDist,x,z,999)}
  const west10=forestSurvey10(height,rim);
  function unrestricted(x,z,r=0){
+   if(typeof karstReserve10==='function'&&karstReserve10(x,z,r))return false;
+   if(passSurvey?.reserved(x,z,r))return false;
    if(grottoReserve10(x,z,r)||coastalLinks100().reserved(x,z,r+3))return false;
    if(west10.clear(x,z,r))return false;
    if(x> -449-r&&x< -225+r&&z> -153-r||x> -330-r&&z>-384-r&&z< -230+r||x> -214-r&&z>-580-r&&z< -155+r)return false;
@@ -718,10 +722,12 @@ const Massif=(()=>{
      rgb[row]=light;rgb[row+1]=light*.966;rgb[row+2]=light*.914
    }
    if(top<1.69)return;
+   const hasPortal=passSurvey?.precise(x0+cell*u,z0+cell*v,w*cell,h*cell);
    function indices(inc){
      const list=[];
      for(let y=0;y<h;y+=inc)for(let x=0;x<w;x+=inc){
        let dx=min(inc,w-x),dy=min(inc,h-y),a=x+y*stride,b=a+dy*stride,c=b+dx,d=a+dx;
+       if(hasPortal&&passSurvey.omit(x0+(u+x)*cell,z0+(v+y)*cell))continue;
        let s0=u+x+(v+y)*width;
        if(max(tops[s0],tops[s0+dx],tops[s0+dy*width],tops[s0+dy*width+dx])<1.643&&inc===1)continue;
        let edge=inc>1&&min(dx,dy)>1&&(!x||!y||x+dx===w||y+dy===h);
@@ -738,7 +744,7 @@ const Massif=(()=>{
    }
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.BufferAttribute(n,3));g.setAttribute('color',new T.BufferAttribute(rgb,3));
-   const levels=[indices(1),indices(2),indices(5)];g.setIndex(levels[0]);g.computeBoundingSphere();
+   const fine=indices(1),levels=hasPortal?[fine,fine,fine]:[fine,indices(2),indices(5)];g.setIndex(levels[0]);g.computeBoundingSphere();
    const o=draw(root,g,basalt,'云瀑山 · 山体分片',false);
    terrainTiles.push({o,g,levels,px:x0+cell*(u+w*.5),pz:z0+cell*(v+h*.5),w:w*cell/2,d:h*cell/2,top,bottom})
  }

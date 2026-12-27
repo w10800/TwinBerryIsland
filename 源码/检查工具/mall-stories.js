@@ -26,18 +26,20 @@
  at('切换潮速');let a=$('toast').textContent;press();check('tempo change',a!==$('toast').textContent);
  at('试用观景镜');await capture('lab');press('KeyQ');view();check('lens zoom',cam.fov<47);press();
  at('看画');await capture('art');press();view();check('art exit',!Trips.active);
- at('试穿当季织物');document.querySelector('[data-fitting="breeze"]').click();await capture('fitting');
+ at('试穿当季织物');check('shirt rack',Shopfront10.selection?.key==='breeze');press('KeyF');await capture('fitting');
  check('fitting',Trips.active?.kind==='fitting9');press('KeyC');press('KeyQ');view();check('fabric swap',Trips.active.preview!=='breeze');press();
- check('fitting return',Life9.route.arg.category==='wear');press('Escape');
+ check('fitting return',!!Shopfront10.session&&!state.modal&&Shopfront10.selection.key==='orchid');press('Escape');
  at('双人桌');$('choice0').click();await capture('dining-seat');press();check('seat exit',!Trips.active);
- at('望海餐厅');check('restaurant',Life9.route.arg.id==='restaurant');press('Escape');
- at('听潮茶座');$('choice1').click();check('tea',!!document.querySelector('[data-item="tea"]'));press('Escape');
+ at('望海餐厅');check('restaurant',Shopfront10.selection?.key==='meal');press('Escape');
+ at('听潮茶座');$('choice1').click();check('tea',Shopfront10.selection?.key==='tea');press('Escape');
  at('东露台');view();press();check('balcony leave',!Trips.active);
  at('俯瞰潮贝庭');await capture('oculus');press();
  at('海岬相机');let stock=Citizen.profile.inventory.lens||0;
- if(!stock){document.querySelector('[data-item="lens"][data-action=buy]').click();await pending()}
- $('tryLens9').click();check('lens 4x activated',glassLens.zoom===4);press('Escape');glassLens.setZoom(1);
- check('mall warp',warpTo('mall'));press();
+ check('lens counter',Shopfront10.selection?.key==='lens');
+ if(!stock){press('KeyE');await pending()}
+ press('KeyF');check('lens 4x activated',glassLens.zoom===4);press('Escape');glassLens.setZoom(1);
+ check('mall warp',warpTo('mall'));press();check('lobby counter',!!Shopfront10.session);press('Escape');
+ Life9.service('mall');
  document.querySelector('button[data-travel="cafe"]').click();
  check('legacy to cafe',Life9.route.arg.id==='cafe'&&abs(P.y-7.4)<.09);
  document.querySelector('button[data-travel="mall"]').click();check('legacy to mall',Life9.route.arg.id==='mall'&&abs(P.y-1.9)<.09);press('Escape');

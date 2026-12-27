@@ -23,13 +23,13 @@
          record(ok,k,b.index,b.name,u,v,f(h),f(y),hit?.kind,hit?.x,hit?.z);
          return p
        };
-       checkPoint(0,b.dist-.298,q.G,'步行街');
-       checkPoint(0,10.16,b.F-.17,'入口外');
+       checkPoint(0,b.dist-.298,b.kerb,'步行街');
+       checkPoint(0,b.d+1.41,b.F-.17,'入口外');
        checkPoint(0,8.24,b.F,'入口');
        checkPoint(0,6.398,b.F,'门厅');
        entrances++;
        for(let t of city.salons[b.kind].actions){
-         checkPoint(t.x,t.z,b.F,t.key);shops++
+         const sc=b.shopPose(t.x,t.z);checkPoint(sc.x,sc.z,b.F,t.key);shops++
        }
        for(let i=0;i<b.level.length;i++){
           const y=b.level[i];
@@ -47,11 +47,11 @@
           record(!Flight10.fit(m.x,m.y,m.z),'楼板有洞',b.index,i);
           record(!Flight10.fit(p.x,p.y,p.z),'外窗有洞',b.index,i)
        }
-       if(!safe||seen.has(b.kind)&&b!==q.hero)continue;
+       if(seen.has(b.kind)&&b!==q.hero)continue;
        seen.add(b.kind);
        // Walk through the door with the same physical step solver as play.
-       let p=b.at(0,b.dist+1.18,q.G);
-       place(p.x,p.z,-b.a,-.08,q.G);
+       let p=b.at(0,b.dist+1.18,b.kerb);
+       place(p.x,p.z,-b.a,-.08,b.kerb);
        function trace(u,v,tag){
           const target=b.at(u,v);
           const ax=P.x,az=P.z;
@@ -65,9 +65,10 @@
           }
           record(walk,tag,b.index,b.name,[f(P.x),f(P.y),f(P.z)],id)
        }
-       trace(0,5.31,'从人行道进入');trace(-5.53,5.31,'走到柜台');discover();
+       const counter=b.shopPose(-5.53,5.31);
+       trace(0,counter.z,'从人行道进入');trace(counter.x,counter.z,'走到柜台');discover();
        record(state.nearest?.label===city.salons[b.kind].actions[0].label,'柜台互动',b.name,state.nearest?.label);
-       trace(0,5.31,'离柜');trace(0,-4.63,'大厅通行');trace(5.3,-4.63,'去电梯');
+       trace(0,counter.z,'离柜');trace(0,-4.63,'大厅通行');trace(5.3,-4.63,'去电梯');
        if(b===q.hero){
           for(let cf of [b.n,b.n>2?1:0,0]){
             if(abs(P.y-b.level[cf])<.218)continue;

@@ -43,7 +43,8 @@ const OutingLights=(()=>{
  for(let i=0;i<2;i++){
    const j=i?1:-1;
    add(-158.18+2.03*j,4.73,-29.891,4.497,.91);add(-118+1.43*j,4.239,-35.816,2.431,.74);
-   add(-53+j*2.66,7.019,51.749,4.49,.899);
+   const lamp=MoonWheel.xyz(j*2.66,7.019,4.823);
+   add(lamp.x,lamp.y,lamp.z,4.49,.899);
    add(36.863+3.856*j,5.457,32.412,2.863,.859);add(36.86+3.868*j,5.498,39.821,2.863,.859)
  }
  for(let [id,v] of Ridge.runs.entries()){
@@ -79,7 +80,7 @@ const OutingLights=(()=>{
  }
  const lights=cluster(o,positions,attr);
  const pointCloud=[],meta=[];
- for(let i=0;i<16;i++)for(let j=0;j<3;j++){
+ for(let i=0;i<MoonWheel.count;i++)for(let j=0;j<3;j++){
   pointCloud.push(0,0,0);meta.push(j===0?5.011:2.938,j===0?1.56:.737,j===0?.163:.553)
  }
  const wheelP=new T.Float32BufferAttribute(pointCloud,3);

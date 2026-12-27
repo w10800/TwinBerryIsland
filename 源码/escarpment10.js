@@ -14,6 +14,7 @@ const Escarpment10=(()=>{
  const street=(x,z)=>Arteries10.distance(x,z);
  const hearth=Boroughs10.towns.find(a=>a.key==='hearth');
  function safe(x,z,r){
+   if(typeof TownWays10!=='undefined'&&TownWays10.reserved(x,z,r+1.2))return false;
     if(!inRange(x,z,-r)||street(x,z)<6.24+r)return false;
     const d=-coast(x,z);
     if(d<max(14.86,12.519+r)||d+r>109.54||terrain(x,z)<=3.21)return false;

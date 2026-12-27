@@ -1,7 +1,7 @@
 (()=>{
  // check.cjs runs this expression synchronously on its disposable page.
  // Pause ambient simulation during warps, without advancing account time.
- const o=Orchard9,failed=[],services=[],awards=[],photos=[],arrivals=[];
+ const o=Orchard9,failed=[],services=[],browsed=[],awards=[],photos=[],arrivals=[];
  let cases=0,solids=0,land=0,triangles=0,peak=0,slope=0,edge=0,shoulder=0,steps=0,reject=false;
  function check(ok,label,...info){cases++;if(!ok&&failed.length<20)failed.push([label,...info])}
  const y=(x,z)=>max(groundY(x,z),o.height(x,z));
@@ -63,6 +63,12 @@
    check(second&&hypot(second.x-seats[0].x,second.z-seats[0].z)>1.2,'peer spacing',id);arrivals.push(id)
   }
   state.seat=0;
+  for(const [x,z,id,key] of [[369.321,-1211.35,'orchardPicnic','berry'],[390.679,-1211.35,'orchardProduce','fish'],
+       [369.321,-1220.196,'orchardBakery','loaf'],[390.679,-1220.196,'orchardSoap','soap']]){
+    place(x,z,0,-.2,surfaceAt(x,z,6.848));discover();state.nearest?.fn();
+    check(browsed.at(-1)===id+'/'+key,'counter selection',id,browsed.at(-1))
+  }
+  check(browsed.length===4&&!services.length,'no catalogue at counter');
   for(const label of ['农贸集市 · 买食材篮','田野小铺 · 买野餐篮','面包坊 · 下午茶','手作间 · 海盐皂']){
    const a=acts.find(v=>o.contains(v.x,v.z)&&v.label===label);
    check(!!a,'vendor',label);a?.fn()
@@ -155,7 +161,9 @@
   const idle=()=>{};
   swap(sound,'enabled',false);swap(game,'cancelRace',idle);swap(Lookout,'dismiss',idle);
   swap(optics,'reset',idle);swap(optics,'focus',idle);swap(Trips,'snapshot',k=>photos.push(k));swap(Trips,'store',idle);
-  swap(Life9,'service',k=>services.push(k));
+  swap(Life9,'service',k=>services.push('unexpected:'+k));
+  swap(Life9,'open',(pg,id)=>services.push(pg==='service'?id:'unexpected:'+pg));
+  swap(partial9,'shopfront',Object.create(partial9.shopfront||null,{browse:{value:(id,key)=>browsed.push(id+'/'+key)}}));
   // Throw before the await so the same failure handler can be checked synchronously.
   swap(Life9,'award',k=>{awards.push(k);if(reject)throw Error('offline');return Promise.resolve(true)});
   ticks.length=0;clearKeys();dialogueNPC=null;
@@ -171,5 +179,5 @@
   [accumulatedRise,fall,viewY,velX,velZ,walkTime,tilt,grounded,grace,jumpQueue,landingDip,forcedView,miniTime,highSpeed,stickId,mouseId,dialogueNPC]=prior.motion;
   $('sheet').scrollTop=prior.scroll;if(prior.focus===document.body)canv.blur();else prior.focus?.focus({preventScroll:true})
  }
- return JSON.stringify({cases,failed,land,triangles,solids,peak,slope,edge,shoulder,steps,arrivals,services,awards,photos})
+ return JSON.stringify({cases,failed,land,triangles,solids,peak,slope,edge,shoulder,steps,arrivals,services,browsed,awards,photos})
 })()

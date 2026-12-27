@@ -9,7 +9,7 @@ function frameStart10(ts){
   ren.info.reset();
   sample10.dt=ts-a.last;sample10.age=elapsed;a.last=ts;
   if(a.k==='marina'||a.k==='quay')P.yaw=elapsed*.54+.441;
-  if(a.k==='turn')P.yaw=elapsed*.57;
+  if(a.k==='turn'||a.k==='business'||a.k==='podium'||a.k==='inn'||a.k==='courtyard')P.yaw=elapsed*.57;
   if(a.k==='bridge')P.yaw=1.475+.28*sin(elapsed*.447);
   if(a.k==='jet'){
     P.yaw=2.064+.45*cos(elapsed*.365);P.pitch=-.598+.116*sin(elapsed*.62)
@@ -48,6 +48,14 @@ window.profile10=(k,mode,t)=>new Promise(resolve=>{
     state.travel='wing';state.climbing=state.autoLand=false;Flight10.reset();flight.alt=P.y;
     keys.add('KeyW');if(k==='jet')keys.add('ShiftLeft')
  }else if(k==='turn'){place(-346,-94,0,.25,1.84)}
+ else if(k==='business'){
+    place(2155,-773,0,-.22,94.37);state.travel='wing';Flight10.reset();flight.alt=P.y
+ }
+ else if(k==='podium'||k==='inn'){
+    const p=CitySquares10.extensions.find(s=>s.id===(k==='inn'?'ibis':'citywork_podium'));
+    place(p.x,p.z+10,0,k==='inn'?-.07:.16,p.y)
+ }
+ else if(k==='courtyard')warpTo('citystep_walk0',{silent:true});
  else if(k==='marina'){place(2442,2154,.155,-.127,37);state.travel='wing';state.climbing=state.autoLand=false;Flight10.reset();flight.alt=P.y}
  else if(k==='quay')warpTo('azureYacht',{silent:true});
  else if(k==='skybridge'){place(2452,2054,-PI*.5,-.12,Azure10.SH);keys.add('KeyW')}

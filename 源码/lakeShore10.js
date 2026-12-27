@@ -334,6 +334,8 @@ const LakeShore10=(()=>{
    return along>=-1-r&&along<68+r&&abs(side)<2.13+.507*max(0,along)+r
  }
  function clear(x,z,r){
+   if(typeof TownWays10!=='undefined'&&TownWays10.reserved(x,z,r+1.2))return false;
+    if(Province.star10?.reserve(x,z,r))return false;
     if(corridor(x,z,r))return false;
     if(Arteries10.distance(x,z)<r+1.071)return false;
     const k=pathKey(x,z);

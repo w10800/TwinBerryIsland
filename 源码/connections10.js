@@ -30,6 +30,8 @@ const Connections10=(()=>{
        return [[2432.945,750.3],[2433.09,738.91],[2446.91,738.91]].map(([x,z])=>({x,z,y:a.y}));
     if(a.id==='riverJade10'&&P.z> -304)
        return [[960.84,-296.542],[967.62,-296.866],[967.62,-311.134]].map(([x,z])=>({x,z,y:a.y}));
+    if(a.id==='passCave10'&&P.z> -1030)
+       return [[-744,-1023.527],[-734.636,-1023.527],[-734.636,-1036.473]].map(([x,z])=>({x,z,y:a.y}));
     if(a.id?.startsWith('ward')){
        const stop=Liner100.byTown.get(a.id.slice(4))?.find(p=>close(P,p,4.25));
        if(stop)return Liner100.access(stop,{...a,yaw:0}).path.slice().reverse().map(q=>({x:q.x,z:q.z,y:a.y}))
@@ -142,7 +144,7 @@ const Connections10=(()=>{
     const seen=new Set();
     for(const s of stops.values())for(const e of s.edges){
        const kind=e.line?.kind;
-       if(!kind||['lift10','coastRide10','riverRide10','townLiner','summitRail','bus9'].includes(kind))continue;
+       if(!kind||['lift10','coastRide10','riverRide10','karst10','passRoad10','townLiner','summitRail','bus9'].includes(kind))continue;
        if(kind==='greenBus'&&abs(e.seconds-Greenway10.period)>.01)continue;
        const key=[e.from.id,e.to.id].sort().join('-');
        if(!seen.has(key))network.push(e);

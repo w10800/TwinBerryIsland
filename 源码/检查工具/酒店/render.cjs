@@ -1,6 +1,6 @@
 
 'use strict';
-// Build a disposable copy to inspect the four hotels. Never attach the
+// Build a disposable copy to inspect the hotels. Never attach the
 // mock hotel key to the playable page, and do not read a personal profile.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {pathToFileURL}=require('node:url');
@@ -52,6 +52,14 @@ if(catalog)for(let [id,hotel] of Object.entries(civic.hotels))for(let n of hotel
      shot.eye=[-51.69,y+1.62,-69.681];shot.look=[-51.7,y+1.257,-74.831]
   }
   deck[id+'-'+n]=shot
+}
+if(catalog){
+  for(const [id,h] of Object.entries(civic.hotels)){
+    for(const key of [id,...h.rooms.map(n=>id+'-'+n)]){
+      if(shots[key])deck[key]=shots[key];
+      if(!deck[key])throw Error('缺少酒店机位 '+key)
+    }
+  }
 }
 const script=src('build.py'),parts=JSON.parse(script.match(/parts=(\[.*?\])/)[1].replaceAll("'",'"'));
 const JS=parts.map(key=>{

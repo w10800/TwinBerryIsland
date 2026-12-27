@@ -230,14 +230,6 @@ const Wharf10=(()=>{
        const v=z+k*1.095;
        B(x,.997,v,1.21,.09,.963,navy);
        B(x,1.042,v,1.105,.048,.861,ice);
-       for(let j=0;j<3;j++){
-         // Whole mackerel laid over ice with a silver belly and a split tail.
-         const q=v+(j-1)*.244,skin=k===1?0x589589:0x497395;
-         const P=(u,y,t)=>[x+u,1.071+y,q+t];
-         Q(P(-.427,0,0),P(-.174,.072,0),P(.34,.043,0),P(.069,.023,-.102),skin);
-         Q(P(-.427,0,0),P(.069,.023,.102),P(.34,.043,0),P(-.174,.072,0),paper);
-         Q(P(.335,.044,0),P(.476,.048,-.1),P(.426,.024,0),P(.476,.048,.1),skin)
-       }
      }
      solid(x,z,1.215,3.164,.951,1.149)
    }
@@ -647,6 +639,15 @@ const playWharf=(()=>{
    furnishWharf(b,i,dryModel,body,zero);
    const service=touch(b,i,-2,0,tasks[b.id]+' · '+b.floors[i],()=>playWharf(b,i),2.25,.56);
    const elevator=touch(b,i,0,-v+1.76,b.title+' · 电梯',()=>lift(b,i),1.915,.87);
+   // Keep the order puzzle on the left. The separate chilled counter
+   // faces the central aisle, with one item on each existing tray.
+   if(b.id==='shells'){
+     const id='wharfShellsF'+(i+1),X=(w*.5-1.16+2.6)*.5;
+     const keys=[['fish','berry','milk'],['juice','meal','water'],['coffee','cake','tea']][i];
+     partial9.shopfront?.register({id,name:b.title+' · '+b.floors[i],x:b.x+b.s*X,y,z:b.z,a:-b.s*PI/2,
+       goods:keys.map((key,k)=>({key,x:(k-1)*1.095,y:1.066,z:.09,tagZ:.35}))});
+     touch(b,i,X-1.796,0,'挑选 · '+b.floors[i],()=>partial9.shopfront?.browse(id),2.18,.57)
+   }
    b.stops.push({service,elevator})
  }
  // Only instantiate (and label) the floors being inspected. All physical

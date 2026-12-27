@@ -87,6 +87,7 @@ const Littoral9=(()=>{
    [853,-611,1137,-418],[144,-1416,766,-1137],[244,-243,352,-185],[-113,-1150,65,-687],
    [-280,-553,-216,-495],[-251,-51,-220,30],[-74,132,16,213],[342,-190,412,-167]];
  const vacant=(x,z,clearance)=>{
+   if(typeof karstReserve10==='function'&&karstReserve10(x,z,clearance))return false;
    if(coastalLinks100().reserved(x,z,clearance+1.43))return false;
    for(const [a,b,c,d] of occupied)if(x>=a-clearance&&x<=c+clearance&&z>=b-clearance&&z<=d+clearance)return false;
    for(const s of Land9.slots)if(abs(x-s.x)<17.12+clearance&&abs(z-s.z)<16.21+clearance)return false;
@@ -139,12 +140,17 @@ const Littoral9=(()=>{
    paint(x,z,k*1.66,.644);profile.broadleaf++
  }
 
- function palm(x,y,z,h,rot=rand(0,TAU)){
+ function palm(x,y,z,h,rot=rand(0,TAU),heading=null){
    const k=rand(0,5)|0,col=color(0xf4f6cb,rand(.715,1.092));
+   const shape=palms[k].userData.trunk;
+   if(heading!=null){
+      const v=Math.atan2(shape.sw*sin(PI*.25),shape.lean*.0625)-heading;
+      rot=v+(cos(rot-v)<0?PI:0)
+   }
    let m=around(x,y-.069*h,z,h,h,h,rot);
    send(pinnate[k],archipelagoPlants.solidLeaf,m,col,0,26,true);
    send(palms[k],leaf,m,col,26,186,true);
-   const shape=palms[k].userData.trunk,point=t=>new V(shape.lean*t*t,shape.h*t,shape.sw*sin(t*PI)).applyMatrix4(m);
+   const point=t=>new V(shape.lean*t*t,shape.h*t,shape.sw*sin(t*PI)).applyMatrix4(m);
    let a=point(0);
    for(let j=1;j<=4;j++){
      const b=point(j/4),w=h*(.052-.0049*j);
@@ -237,9 +243,9 @@ const Littoral9=(()=>{
  }
  // Preserve the core generator seed. These are registered street
  // positions, so the pier, store entrances and road cuts stay clear.
- for(const [x,y,z,h,a] of Nature10.avenuePalms){
+ for(const [x,y,z,h,a,heading] of Nature10.avenuePalms){
    seed=(Math.imul(Math.round(x*8),73856093)^Math.imul(Math.round(z*8),19349663))>>>0;
-   palm(x,y,z,h,a)
+   palm(x,y,z,h,a,heading)
  }
  profile.avenuePalms=Nature10.avenuePalms.length;
  finish();Province.beachTex.needsUpdate=true;frame.copy(saved);

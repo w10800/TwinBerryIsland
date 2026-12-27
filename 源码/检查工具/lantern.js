@@ -1,10 +1,10 @@
 (()=>{
  // Exercise the public interaction methods without making purchases, starting
  // the global animation loop, storing a journal or changing the room clock.
- const failed=[],services=[],photos=[],awards=[],times=[],m=Lantern9;
+ const failed=[],services=[],browsed=[],photos=[],awards=[],times=[],m=Lantern9;
  const saved={p:{...P},peer:state.peer,seat:state.seat,joined:state.joined,time:state.time,started:state.started,
   enabled:sound.enabled,clock:Trips.clock,store:Trips.store,snapshot:Trips.snapshot,award:Life9.award,service:Life9.service,
-  minute:Object.getOwnPropertyDescriptor(IslandClock,'minutes'),send:IslandClock.send,
+  shop:partial9.shopfront,open:Life9.open,minute:Object.getOwnPropertyDescriptor(IslandClock,'minutes'),send:IslandClock.send,
   journal:['paper9','lantern9','lanternShows'].map(k=>[k,Trips.book[k]])};
  let cases=0,minimum=Infinity,elapsed=0,counter=0,hour=891;
  const check=(pass,label,info=null)=>{cases++;if(!pass&&failed.length<20)failed.push({label,info})};
@@ -29,6 +29,8 @@
    exit();state.peer=null;state.joined=false;state.started=true;state.seat=0;sound.enabled=false;
    Trips.clock=()=>elapsed;Trips.store=()=>true;Trips.snapshot=v=>photos.push(v);
    Life9.award=k=>awards.push(k);Life9.service=k=>services.push(k);
+   Life9.open=(page,id)=>services.push(page+'/'+id);
+   partial9.shopfront=Object.create(saved.shop||null,{browse:{value:(id,key)=>browsed.push(id+'/'+key)}});
    IslandClock.send=q=>{times.push(q.minutes);hour=q.minutes};
    Object.defineProperty(IslandClock,'minutes',{get:()=>hour,configurable:true});
    for(let [k] of saved.journal)delete Trips.book[k];
@@ -43,9 +45,14 @@
    }
    state.seat=0;place(857,-500,PI/2,0,1.68);
    walk(902,-500);walk(1024,-500);walk(1092,-500);walk(1114,-500);walk(857.36,-500);
-   for(let [id,key] of [['nightSea','farmers'],['nightCraft','craft'],['nightGrill','restaurant'],['nightTea','cafe'],['nightGift','mall']]){
+   for(let [id,key] of [['nightSea','fish'],['nightCraft','soap'],['nightGrill','meal'],['nightTea','coffee'],['nightGift','lamp']]){
      const [x,z]=entries[id];place(x,-500,0,0,1.714);walk(x,z);discover();state.nearest?.fn();
-     check(services.at(-1)===key,id+' 实体交易',services.at(-1))
+     check(browsed.at(-1)===id+'Counter/'+key,id+' 柜前选品',browsed.at(-1))
+   }
+   check(browsed.length===5&&!services.length,'选品不先开生活页');
+   for(let [label,key] of [['朝汐鱼铺 · 食材篮','farmers'],['海盐手作 · 制皂体验','craft'],['炭火小馆 · 海鲜套餐','restaurant'],['莓屿茶饮 · 手冲体验','cafe'],['潮玩灯铺 · 礼品包装','mall']]){
+     const a=acts.find(q=>q.label===label);
+     a?.fn();check(a&&services.at(-1)==='service/'+key,'独立服务 '+key,services.at(-1))
    }
    start('nightDye');Trips.press('KeyC');Trips.press('KeyQ');Trips.press('KeyF');tick(.16);
    check(times.length===0,'试亮时不改全岛时间');Trips.press('KeyE');
@@ -87,12 +94,12 @@
    tick(m.duration);check(awards.length===1&&times.length===1,'观众不重复领奖或改时间');
    check([P.x,P.y,P.z,...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite),'镜头有效')
  }finally{
-   exit();Trips.clock=saved.clock;Trips.store=saved.store;Trips.snapshot=saved.snapshot;
+   exit();partial9.shopfront=saved.shop;Life9.open=saved.open;Trips.clock=saved.clock;Trips.store=saved.store;Trips.snapshot=saved.snapshot;
    Object.defineProperty(IslandClock,'minutes',saved.minute);IslandClock.send=saved.send;
    Life9.award=saved.award;Life9.service=saved.service;
    for(let [k,v] of saved.journal){if(v===undefined)delete Trips.book[k];else Trips.book[k]=v}
    state.peer=saved.peer;state.seat=saved.seat;state.joined=saved.joined;state.started=saved.started;
    state.time=saved.time;sound.enabled=saved.enabled;const p=saved.p;place(p.x,p.z,p.yaw,p.pitch,p.y)
  }
- return JSON.stringify({cases,failed,closest:+minimum.toFixed(3),pairs:counter,awards})
+ return JSON.stringify({cases,failed,closest:+minimum.toFixed(3),pairs:counter,awards,browsed,services})
 })()

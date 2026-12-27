@@ -37,10 +37,20 @@ function hit(r,x,z,pad=0){
  // A shoe rests on the step under its centre. The full capsule radius
  // would put it on the next stair for almost the entire travel cycle.
  if(r.tread)return abs(x-r.x)<=r.w+pad&&abs(z-r.z)<=r.d+min(.004,pad);
- const dx=x-r.x,dz=z-r.z,u=max(0,abs(dx*r.c-dz*r.s)-r.w),v=max(0,abs(dx*r.s+dz*r.c)-r.d);
- return u*u+v*v<=pad*pad
+ const dx=x-r.x,dz=z-r.z,U=dx*r.c-dz*r.s,Z=dx*r.s+dz*r.c;
+ const u=max(0,abs(U)-r.w),v=max(0,abs(Z)-r.d);
+ const e=r.rim10;if(!e)return u*u+v*v<=pad*pad;
+ if(u*u+v*v>pad*pad+1e-12)return false;
+ // Exact disc vs trapezoid. Clamp to the end cross-section first,
+ // then project onto the finite flank, including its two corners.
+ const X=U*e.hand,Y=Z+.5*e.d,t=clamp(Y/e.d,0,1);
+ const left=X<e.l+t*e.dl;
+ if(!left&&X<=e.r+t*e.dr)return abs(Z)<=.5*e.d+pad+1e-9;
+ const a=X-(left?e.l:e.r),b=left?e.dl:e.dr;
+ const k=clamp((a*b+Y*e.d)/(b*b+e.d*e.d),0,1);
+ return (a-b*k)**2+(Y-e.d*k)**2<=pad*pad+1e-12
 }
-function block(x,z,w,d,angle=0,bottom=-2,top=5.2,kind='wall'){addRect(walls,x,z,w,d,angle,bottom,top,kind)}
+function block(x,z,w,d,angle=0,bottom=-2,top=5.2,kind='wall'){return addRect(walls,x,z,w,d,angle,bottom,top,kind)}
 function floorArea(x,z,w,d,angle,y){addRect(floors,x,z,w,d,angle,y,y,'floor')}
 // Two-sided, sloping or irregular sheets. Each layer is a single height
 // surface, sampled on the same face diagonals as R8.model.face. A point
@@ -143,11 +153,13 @@ function stoneTop(x,z,pad){
 }
 function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true){
  if(!inLagoon(x,z))return 'boundary';
+ if(x> -73&&x< -33&&partial9.wheelGuard?.(x,z,y,radius,height))return 'wheel';
  if(Skins10.overlaps(x,z,y,y+height,radius))return 'canopy';
  if(partial9.harbor?.contact(x,z,y,radius,height)||partial9.ferries?.contact(x,z,y,radius,height))return 'ferry';
- if(partial9.road?.contact(x,z,y,radius,height)||partial9.greenway?.contact(x,z,y,radius,height)||partial9.liner?.contact(x,z,y,radius,height)||partial9.coastRide?.contact(x,z,y,radius,height)||partial9.riverRide?.contact(x,z,y,radius,height))return 'bus';
+ if(partial9.traffic?.contact(x,z,y,radius,height)||partial9.road?.contact(x,z,y,radius,height)||partial9.greenway?.contact(x,z,y,radius,height)||partial9.liner?.contact(x,z,y,radius,height)||partial9.coastRide?.contact(x,z,y,radius,height)||partial9.riverRide?.contact(x,z,y,radius,height))return 'bus';
+ if(partial9.passRoad?.contact(x,z,y,radius,height))return 'bus';
  if(!permitted9(x,y,z))return 'private';
- if(partial9.massif?.contains(x,z)&&partial9.massif.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';
+ if(partial9.massif?.contains(x,z)&&!partial9.passRoad?.below(x,z,y)&&partial9.massif.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';
  if(partial9.orchard&&partial9.orchard.mask(x,z,min(.24,radius))>max(1.797,y+.455))return 'slope';
  if(Ridge.within(x,z)&&(Ridge.mask(x,z,min(.205,radius))>max(1.74,y+.438)||Cladding.body(x,z,y,height)))return 'outcrop';
  for(let r of walls.get(locKey(x,z))||blank){
@@ -179,7 +191,7 @@ function supportAt(x,z,feet,radius=bodyRadius){
   const high=Ridge.mask(x,z,min(.205,radius));
   if(high>1.75)h=max(h,high-.021)
  }
- if(partial9.massif?.contains(x,z)){
+ if(partial9.massif?.contains(x,z)&&!partial9.passRoad?.below(x,z,feet)){
   const hill=partial9.massif.mask(x,z,min(.216,radius));if(hill>1.69)h=max(h,hill-.018)
  }
  for(let r of walls.get(locKey(x,z))||blank){
