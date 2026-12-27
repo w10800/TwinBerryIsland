@@ -235,7 +235,7 @@ const Lift10=(()=>{
    k.doorFrame[i].position.x=dir*s.half;
    k.leaves[i].position.x=dir*s.door*(s.half+.041);k.leaves[i].scale.x=s.half
   }
-  k.display(s.floor,s.to,s.phase==='cruise'?(s.up?'↑':'↓'):'·');
+  k.display(s.floor,s.to,s.phase==='cruise'?(s.ascending?'↑':'↓'):'·');
   const x=s.half+.119;
   for(let i=0;i<4;i++){
    const o=k.mask[i];
@@ -339,7 +339,7 @@ const Lift10=(()=>{
   const dot=(p,ax)=>({x:(p.x-ax.x)*cos(rot)-(p.z-ax.z)*sin(rot),z:(p.z-ax.z)*cos(rot)+(p.x-ax.x)*sin(rot)});
   const offset=dot(base,axis);
   if(offset.z<.211){toast('请让出入口，再试一次。');return false}
-  const s={kind:'lift10',title:'电梯 · '+(o.title||o.id||'观景厅'),from,to,stops,floor:from,door:0,phase:'approach',up:b.y>a.y,
+  const s={kind:'lift10',title:'电梯 · '+(o.title||o.id||'观景厅'),from,to,stops,floor:from,door:0,phase:'approach',ascending:b.y>a.y,
    half:clamp(o.half??1.19,.822,1.384),clearance:max(4.08,o.clearance??6.2),rot,localY:a.y,axis,localZ:depth,localX:0,eyeY:eyeH,
    buttons:[],exit:start,finished:false,transferGoal:state.nav};
   const boardingAngle=-rot,face=a.yaw;
@@ -375,8 +375,8 @@ const Lift10=(()=>{
    $('exitTrip').addEventListener('click',requestExit,true)
   };
   function status(label){
-   const text=s.floor+'F  '+(s.up?'↑':'↓')+'  '+s.to+'F';
-   s.title='电梯 · '+s.floor+'F '+(s.up?'↑':'↓')+s.to+'F';
+   const text=s.floor+'F  '+(s.ascending?'↑':'↓')+'  '+s.to+'F';
+   s.title='电梯 · '+s.floor+'F '+(s.ascending?'↑':'↓')+s.to+'F';
    Trips.status(text+'　'+label,'拖动环顾　·　门开后自动出梯',sat(s.t/s.seconds))
   }
   function finish(){
@@ -427,14 +427,14 @@ const Lift10=(()=>{
     pose(s,ax,eyeZ,y,yaw+pan,.08-.125*sin(PI*sat((t-cruise)/duration))+tilt0);
     s.floor=nearFloor(stops,y)+1;
     if(t>=land&&!ping){ping=true;chime()}
-    status(t<land?(s.up?'上行':'下行'):'平层')
+    status(t<land?(s.ascending?'上行':'下行'):'平层')
    }else{
     if(!unlatched){
      out=recheck();
      if(!out){
       waitTime+=dt;if(waitTime<2&&(!o.allow||o.allow())){s.t=unseal-.013;s.phase='level';status('等待出口');return}
       if(!s.returning){
-       s.returning=true;s.up=!s.up;s.to=from;s.t=cruise;waitTime=0;ping=false;
+       s.returning=true;s.ascending=!s.ascending;s.to=from;s.t=cruise;waitTime=0;ping=false;
        toast('出口或房卡状态已变，电梯将原路返回。');return
       }
       Trips.leave(true,available(a)||start);toast('请保持电梯出口畅通。');return

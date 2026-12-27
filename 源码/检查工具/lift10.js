@@ -31,7 +31,18 @@
   return {ok:true,label,seconds:s.seconds,from:s.from,to:s.to}
  };
 
- const records=[],bad=[];let checks=0,frames=0,served=0;
+ const records=[],bad=[];let checks=0,frames=0,served=0,pointers=0;
+ // A lift's direction used to collide with the optional pointer-up handler.
+ // Exercise both signs, low movement taps, full drags and lost capture.
+ function releasePointer(s){
+  const pitch=s.tilt,pan=s.pan;
+  for(const [pointerType,type,motion] of [['mouse','pointerup',false],['touch','pointerup',true],['pen','pointercancel',true],['mouse','lostpointercapture',false]]){
+   const send=(event,x)=>canv.dispatchEvent(new PointerEvent(event,{pointerId:31,pointerType,bubbles:true,clientX:x,clientY:160}));
+   send('pointerdown',246);if(motion)send('pointermove',270);send(type,motion?270:246);pointers++;
+   check($('err').hidden&&Lift10.state===s&&mouseId===null&&downSpot===null,'pointer release',[s.phase,pointerType,type])
+  }
+  s.pan=pan;s.tilt=pitch
+ }
  const check=(b,key,meta)=>{checks++;if(!b&&bad.length<48)bad.push({key,meta,P:[P.x,P.y,P.z]})};
  const stairs=[['tide',18],['dawn',10],['folio',10],['palm',4],['cedar',10],['crescent',20],['mall',13],['bayClub',3],['hospital',3]];
  const position=()=>[P.x,P.y,P.z];
@@ -51,6 +62,7 @@
     state.time+=.041;Trips.tick(.041);
     if(j%14===0||!Lift10.active){moveView(state.time,.041);Trips.cast(state.time,.041)}
     phases.add(s.phase);levels.add(s.floor);
+    if(i<=2&&(j===2||j===Math.ceil((s.cruise+s.duration/2)/.041)||j===Math.ceil(s.release/.041)))releasePointer(s);
     if(s.phase==='opening'&&s.door>.25&&s.door<.94)opened=true;
     if(s.phase==='closing'&&s.door>.25&&s.door<.94)closed=true;
     if(s.phase==='arriving'&&s.door>.25&&s.door<.94)landingOpen=true;
@@ -72,5 +84,5 @@
   }
   check(new Set(floors).size===n,'floor coverage',[id,floors])
  }
- return JSON.stringify({checks,served,frames,bad,records})
+ return JSON.stringify({checks,served,frames,pointers,bad,records})
 })()

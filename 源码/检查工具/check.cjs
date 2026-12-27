@@ -22,8 +22,9 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'berry-check-')),temp=path.join(d
   const page=await browser.newPage({viewport:{width:1024,height:618}});
   page.on('pageerror',e=>errors.push(e.stack));
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('解码失败'))errors.push(m.text().slice(-600))});
-  await page.goto(pathToFileURL(temp).href);
-  await page.waitForSelector('body[data-ready="true"]');
+  await page.goto(pathToFileURL(temp).href,{timeout:120000});
+  await page.waitForFunction(()=>document.body.dataset.ready==='true'||!document.getElementById('err').hidden,null,{timeout:90000});
+  assert.deepEqual(errors,[]);
   for(let test of suites){
    const raw=await page.evaluate(s=>window.suite[s](),test);
    const a=typeof raw==='string'?JSON.parse(raw):raw;
@@ -36,6 +37,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'berry-check-')),temp=path.join(d
    if(test==='ridgeRun')assert.ok(a.cases>300000);
    if(test==='apartments')assert.ok(a.cases>=70);
    if(test==='mountain')assert.equal(Object.keys(a.stamps).length,8);
+   if(test==='lift10')assert(a.pointers>=216&&a.served>=90);
    console.log('通过',test,a.cases??a.total??a.count??a.checks??a.samples??a.steps)
   }
   assert.deepEqual(errors,[]);

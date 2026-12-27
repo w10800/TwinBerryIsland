@@ -1,6 +1,6 @@
 const keys=new Set(),stick={x:0,y:0},touchMode=matchMedia('(pointer:coarse)').matches;
 let downSpot=null,stickId=null,mouseId=null,oldX=0,oldY=0,hintTime=0,highSpeed=false;
-function clearKeys(){keys.clear();stick.x=stick.y=0;stickId=null;mouseId=null;jumpQueue=0;$('knob').style.transform=''}
+function clearKeys(){downSpot=null;keys.clear();stick.x=stick.y=0;stickId=null;mouseId=null;jumpQueue=0;$('knob').style.transform=''}
 function introDone(){if(!state.started){state.started=true;hintTime=performance.now()+5000}unlock()}
 function interact(){
  introDone();
@@ -67,7 +67,7 @@ canv.onpointerdown=e=>{
  introDone();canv.focus({preventScroll:true});
  oldX=e.clientX;oldY=e.clientY;mouseId=e.pointerId;
  downSpot=Trips.active?{x:oldX,y:oldY,trip:Trips.active}:null;
- if(downSpot)downSpot.trip.down?.(oldX/innerWidth*2-1,1-oldY/innerHeight*2);
+ if(typeof downSpot?.trip.down==='function')downSpot.trip.down(oldX/innerWidth*2-1,1-oldY/innerHeight*2);
  try{canv.setPointerCapture(e.pointerId)}catch(_){}
  if(!Trips.active&&e.pointerType==='mouse'&&!document.pointerLockElement&&canv.requestPointerLock&&!state.noLock&&e.button===0){
   try{let ret=canv.requestPointerLock();ret?.catch(()=>{state.noLock=true})}catch(_){state.noLock=true}
@@ -79,7 +79,7 @@ document.addEventListener('pointerlockerror',()=>{state.noLock=true;toast('æŒ‰ä½
 canv.onpointermove=e=>{
  if(mouseId!==e.pointerId||document.pointerLockElement)return;
  if(downSpot&&Math.abs(downSpot.x-e.clientX)+Math.abs(downSpot.y-e.clientY)>9)downSpot.motion=true;
- if(Trips.active?.drag)Trips.active.drag(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2,e.clientX-oldX,e.clientY-oldY);
+ if(typeof Trips.active?.drag==='function')Trips.active.drag(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2,e.clientX-oldX,e.clientY-oldY);
  else spin(e.clientX-oldX,e.clientY-oldY,e.pointerType==='mouse'?.0048:.006);
  oldX=e.clientX;oldY=e.clientY
 };
@@ -88,8 +88,8 @@ canv.onlostpointercapture=canv.onpointerup=canv.onpointercancel=e=>{
  mouseId=null;const q=downSpot;downSpot=null;
  if(q&&q.trip===Trips.active&&!state.modal){
   const x=e.clientX/innerWidth*2-1,y=1-e.clientY/innerHeight*2;
-  q.trip.up?.(x,y,e.type!=='pointerup');
-  if(!q.motion&&e.type==='pointerup')q.trip.tap?.(x,y)
+  if(typeof q.trip.up==='function')q.trip.up(x,y,e.type!=='pointerup');
+  if(!q.motion&&e.type==='pointerup'&&Trips.active===q.trip&&typeof q.trip.tap==='function')q.trip.tap(x,y)
  }
 };
 const pad=$('movePad');

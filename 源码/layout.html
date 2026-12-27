@@ -64,8 +64,18 @@
 </div>
 <div id="dialogue"><div><b id="speaker"></b><span>岛民</span></div><p id="speech"></p><div><button id="route">标在地图上</button><button id="bye">再见　E</button></div></div>
 <div id="shade" hidden><section id="sheet"><header><div><small>双莓岛　/　一起度假</small><h2 id="heading"></h2></div><button id="close" aria-label="关闭">×</button></header><div id="content"></div></section></div>
-<div id="err" hidden></div>
-<script>window.addEventListener("error",e=>{const el=document.getElementById('err');el.hidden=false;el.textContent="游戏载入异常，请在支持 WebGL 的新版 Chrome 或 Safari 中打开。 "+e.message});</script>
+<div id="err" role="alert" hidden><span id="errorNote"></span><button id="closeError" type="button" hidden>关闭提示</button></div>
+<script>
+(()=>{
+ const box=document.getElementById('err'),note=document.getElementById('errorNote'),dismiss=document.getElementById('closeError');
+ dismiss.onclick=()=>{box.hidden=true};
+ window.addEventListener('error',e=>{
+   const ready=document.body.dataset.ready==='true';
+   box.hidden=false;dismiss.hidden=!ready;
+   note.textContent=(ready?'游戏操作异常　':'游戏载入异常　')+(e.message||'请重新载入游戏。')
+ });
+})();
+</script>
 <!--ROOM--><!--LIB-->
 <script>(()=>{'use strict';
 const data=/*data*/;
