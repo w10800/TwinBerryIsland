@@ -1,8 +1,18 @@
-第十版源码说明　·　山海双城
+双莓岛 10.1 源码说明　·　海风与湖岸
 
 【直接重建】
 在源码目录运行 python3 build.py 即可把当前版本写回上一层的「双莓岛_一起度假.html」。脚本只用 Python 标准库。
 处理过的模型、贴图与静态光照都已随源码提供。正常游玩和重建网页无需安装建模软件或联网下载素材。
+
+【10.1 的交通与图形更新】
+coastRide10.js 提供三站双向观光巴士及 A3 海风号。riverRide10.js 复用同一套车体和乘客控制，提供 T4 银帆线。两条车线都保留双向站台、车门、刹车和同伴换乘数据。新增车辆要同时接入 engine.js 的近身检查、travel.js 的上方检查、journey.js 及房间服务的活动名称。
+lines10.js 从站台、路网、渡船航道和电梯层高生成有方向的线路图。connections10.js 生成候选路线和途中路标。步行段沿实测的坡道、斑马线和栈道，站外方位段按直线估算。玩家在服务点执行原有上车、购票或乘梯动作。个人路线不写入账户，票价仍由原服务收取。
+province.js 在镜山湖西侧保留局部两米地形网格。escarpment10.js 的岩石三角形既参与渲染也用于足底和喷射背包检查。lakeShore10.js 根据实际树根和岸线摆放水鸟、近岸植物与碎石。scene.js 在两座内湖使用独立的水色和沉积层参数，掩膜边界位于陆地。
+boroughs10.js 的楼上空间共用七套会客、陈列及休息设施，按进入的楼层借用实例。blueport10.js 的西帆塔为七个楼层提供独立地图入口，25 层保留连廊开口。
+precision.js 按静态实例编号判断可见集合是否有变化。far10.js 中还要拆分近景和远景的批次仍会重选。optics.js 在支持并行编译的设备准备首批材质和楼层，staging10.js 在高配桌面加载与选点时分批准备静态顶点。低画质和轻量设备不启动顶点预载。
+水面反射使用与显示一致的斜裁切矩阵。province.js 按地形块真实边界判断可见性，suite.js 让海底房间和入口灯光独立显示。切换镜头后可运行 mirrors 分区检查水面、门灯与房间。
+ecology10.js 在铺装街边按树高放置齐平的排水篦子，woodland10.js 保留森林气根。actors.js 和 wardrobe.js 按人物职责选择常服、驾驶制服与救生装备。region 分区检查街树收边和人物服装。
+换乘与路线可运行 node 检查工具/districts.cjs connections links 和 node 检查工具/connections10.cjs。完整回归命令见仓库根目录 CONTRIBUTING.md。
 
 【第十版地形、建筑和交通】
 单位为米，水平轴 X 向东、Z 向南，Y 为高度。province.js 从 site.json 中的 districts 取得环线控制点，生成两座主岛和 12 座离岛，扣掉湖、河和公园水面。Province.dry 为积分得到的陆地面积。中央区和外围分别采用 1.5 米和 8 米采样，边缘混合。地表状态、步行、海水着色、航拍和地图共用坐标。
@@ -39,7 +49,7 @@ botany.js、nursery.js、understory.js、geology.js、gardens.js、spring.js 管
 suite.js、bay.js、kayak.js 管理海底套房、海上设施和皮艇。density.js、mobile.js 管理距离切换与部分设备上的数据精度。
 volumes.js、engine.js 和 physics.js 处理定向碰撞体、岩石表面、分层地面、角色高度与跳跃。P.y 是脚部世界高度，viewY 只做镜头平滑。
 vehicles.js、jet10.js、travel.js 和 foam.js 负责载具、喷射背包、降落、跟随视角和水花。步行参数在 physics.js。喷射背包和电动冲浪板各有独立的速度表和刹车。在联机协议里沿用旧的飞行模式标识。
-destinations.js、cartography.js 和 atlas.js 管理 327 个地标、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
+destinations.js、cartography.js 和 atlas.js 管理 340 个地标、自由选点与分层导航。修改落点时应同时检查对应的楼层和安全半径。
 play.js 和 camera.js 处理按键、触控、光照过渡、相机与照片。network.js 与上级目录的「房间服务.py」同步位置、高度、动作、晚霞、岛印与影院开关。
 新增晚霞数据保存在 horizon.js。scene.js 对不同高度的云面与背光面分别着色。天空、海水、泳池和玻璃使用同一组天空参数。
 textures.js、finishes.js、flowers.js、boulders.js、people.js 是打包后的数据文件。素材列表见上级目录的「材质来源.txt」。
