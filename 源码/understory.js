@@ -111,6 +111,7 @@
   batch.add(varieties[k],plantMat,pose,color('#ffffff',rng(.71,1.16)),0,s>1.24?65:44,s>.52)
  }
  function clear(x,z,s){
+  if(x> -46-s&&x< -35+s&&z>38.7-s&&z<51.95+s)return false;
   if((x<-85&&z<-20)||(abs(x+53)<10&&abs(z-52)<22))return false;let y=groundY(x,z);return y>1.12&&abs(surfaceAt(x,z)-y)<.09&&!blocked(x,z,y,s*.66)&&!groundRoutes.some(r=>r.segments.some(p=>abs(x-p.x)<s+r.width*.5+.3&&abs(z-p.z)<s+r.width*.5+.3))
  }
  for(let i=0;i<trees.length;i++){

@@ -448,6 +448,15 @@ function bridge({pts:route,width:w=2.6,kind},idx){
  if(roof)roofRoutes.push(crv);
  const segments=pts.map((p,i)=>{
   let [x,z]=[p.x,p.z],d=coast(x,z),t=crv.getTangentAt(i/N),y=roof||pier?1.998:1.68+.264*clamp((d+14)/12,0,1);
+  if(idx===27&&z>78.12){
+    // Enter the four-post pavilion between its columns, flush with the
+    // timber sill. The landing shares its centre with the hotel walk.
+    y+=(2.014-y)*clamp((z-78.12)/5.16,0,1)
+  }
+  if(idx===26&&x> -45){
+    // Ease into the level landing shared by the wheel and the west pier.
+    y+=(1.764-y)*clamp((x+45)/3.17,0,1)
+  }
   return {x,z,d,y,t,q:(side,h=y)=>[x+t.z*side,h,z-t.x*side],land:d<-9,under:data.sites.some(s=>footprint(s,x,z,.32))}
  });
  groundRoutes.push({segments,width:w,kind});
@@ -477,6 +486,9 @@ function bridge({pts:route,width:w=2.6,kind},idx){
     if(segments.some(v=>abs(v.x-cx)<margin&&abs(v.z-cz)<margin&&((v.x-cx)**2+(v.z-cz)**2<margin*margin)))crossing=true
    }
    if(roof&&(hypot(cx-177,cz+14)<2.77||hypot(cx-168,cz-13)<3.75||hypot(cx-175.1,cz-25.4)<3.1))crossing=true;
+   // Reserve a clear opening in both railings at the path junction.
+   if(idx===26&&(k<0&&hypot(cx+53.55,cz-54.91)<2.69||hypot(cx+41.165,cz-50.02)<1.136))crossing=true;
+   if(roof&&idx===6&&hypot(cx+42.735,cz-85.43)<1.95)crossing=true;
    // Northward connection at the existing covered Sunset Villa walk.
    if(roof&&idx===5&&k<0&&abs(cx+219)<2.646)crossing=true;
    if(roof&&abs(cx-9.0)<4&&cz> -77&&cz< -69)crossing=true;

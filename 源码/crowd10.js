@@ -418,8 +418,8 @@ const Crowd10=(()=>{
    return !o||abs(o.y-y)>1.66||(o.x-x)**2+(o.z-z)**2>=r*r
  }
  function emit(l,t,dt,others){
-   const p=l.stopHere&&t<l.wait?{...l.stopHere,speed:0}:schedule(l,t);
-   const ground=l.road?.grade?.(l.road.orientation?p.x:p.z)??l.h;
+   const p=l.client?l.client.p:l.stopHere&&t<l.wait?{...l.stopHere,speed:0}:schedule(l,t);
+   const ground=l.client?p.y:l.road?.grade?.(l.road.orientation?p.x:p.z)??l.h;
    let y=at(p.x,p.z,ground,l.sit);
    if(!Number.isFinite(y))return;
    let a=p.x,b=p.z;
@@ -429,7 +429,11 @@ const Crowd10=(()=>{
      for(let i=0;i<active.length;i++)if(!away(active[i],x,y,z,r))return false;
      return true
    }
-   if(!l.sit&&!clear(a,b,1.182)){
+   if(l.client){
+     const q=Clients10.steer(l,p,y,clear,at,dt);
+     if(!q)return;
+     a=q.x;b=q.z;y=q.y
+   }else if(!l.sit&&!clear(a,b,1.182)){
      const offset=Math.atan2(P.x-a,P.z-b);
      for(let i=0;i<9;i++){
        let j=offset+PI+(i%2?1:-1)*Math.ceil(i/2)*.63,r=i<4?.984:1.394;
@@ -440,7 +444,7 @@ const Crowd10=(()=>{
      }
    }
    if(!clear(a,b,l.sit?.569:.638))return;
-   if(l.draw&&abs(t-l.last)<.25&&!l.sit){
+   if(!l.client&&l.draw&&abs(t-l.last)<.25&&!l.sit){
      const u=1-Math.exp(-dt*11),x=l.draw.x+(a-l.draw.x)*u,z=l.draw.z+(b-l.draw.z)*u,h=at(x,z,ground);
      if(Number.isFinite(h)&&clear(x,z,.652)){a=x;b=z;y=h}
    }
@@ -501,7 +505,7 @@ const Crowd10=(()=>{
    if(!focus)return;
    const {l,x,y,z,yaw}=focus,dest=bySpot(l.to);
    l.wait=state.time+3.64;l.stopHere={x,z,yaw};
-   Trips.pick(l.name+' · '+(l.kind==='步行'?'散步的旅客':l.kind),stories[l.to]||'今天的海面很漂亮。',[
+   Trips.pick(l.name+' · '+(l.kind==='步行'?'散步的旅客':l.kind),l.story||stories[l.to]||'今天的海面很漂亮。',[
      ...(dest?[[ '标记'+dest.name,'在地图上指引方向',()=>navigateTo(l.to),true],['打开地图','查看附近地标',()=>showMap(l.to)]]:[]),
      ['下次见','继续散步',()=>{}]
    ])
@@ -584,6 +588,7 @@ const Crowd10=(()=>{
      const d=hypot(P.x-(l.x+l.u)*.5,P.z-(l.z+l.v)*.5,(P.y-l.h)*.64);
      if(d<range&&survey(l)){l.distance=d;options.push(l)}
    }
+   if(ward&&typeof Clients10!=='undefined')Clients10.collect(ward,t,time,range,options);
    options.sort((a,b)=>a.distance-b.distance);
    others.length=0;
    for(const s of Guests9.travellers)others.push(s);

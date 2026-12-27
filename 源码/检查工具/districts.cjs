@@ -17,7 +17,7 @@ const groups={
  podium:['podium10'],
  hotel:['bay-routes','bay-hotel','bay-suiteAct','bay-heads','bay-cordial','court10','bay-shoreMenu'],
  mall:['mall-access','mall-walktest'],
- landing:['mallLanding10','movingStairs10'],
+ landing:['mallLanding10','movingStairs10','wheelSky10'],
  flyovers:['elevatedCheck10'],
  traffic:['checkTraffic10','checkSlowStreets10','checkFootbridge10'],
  underground:['passroad10','passForest10','passLinks10','passRoute10','karstCheck','karstRoute10'],
@@ -26,6 +26,7 @@ const groups={
  grades:['gradeCheck10','ravineCheck10','checkGroves10','courtWalk10'],
  studios:['mall-stories'],
  retail:['retail10'],
+ customers:['clients10'],
  port:['port-paths','port-regress','port-crowd','port-journey'],
  lake:['lake10'],
  shore:['lakeside10','shoreLifeCheck','scarpCheck'],
@@ -97,6 +98,8 @@ function verify(key,out){
   if(key==='passForest10')assert(out.cleared>1600&&out.preserved>170);
   if(key==='karstRoute10')assert(out.checks>48000&&out.runs.length===6);
   if(key==='elevatedCheck10')assert(out.bridges===5&&out.landings===10&&out.ramps===20&&out.cars===40&&out.under>=25);
+  if(key==='clients10')assert(out.sites===126&&out.streets>=48&&out.routes>=700&&out.controls>=40);
+  if(key==='wheelSky10')assert(out.poses===3840&&out.seconds===240&&out.held===1440&&out.clearance>7.8&&out.terrace===120);
   if(key==='podium10')assert(out.sites===4&&out.rides===160&&out.counters===144&&out.items===412&&out.skywalks===8&&out.gardens===4&&out.paid>0);
   if(key==='innCheck10')assert(out.rooms===8&&out.inns===2&&out.stairs>=48&&out.lifts>=18&&out.expired>=2);
   if(key==='checkFootbridge10')assert(out.count>=14);

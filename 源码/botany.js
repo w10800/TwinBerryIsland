@@ -252,9 +252,16 @@ const archipelagoPlants=(()=>{
 
 
  function clump(x,z,y,s,k,rot=rng(0,TAU)){
-  put(shrubs[k],color('#ffffff',rng(.75,1.07)),[x,y-.08*s,z],[s,s*rng(.83,1.15),s],new T.Quaternion().setFromAxisAngle(Y,rot),shrub)
+  const tone=rng(.75,1.07),stretch=rng(.83,1.15);
+  if(x> -55&&x< -30&&z>33&&z<58){
+     if(x>=-47.8&&x<=-34&&z>38.88&&z<51.99)return;
+     const beach=groundY(x,z);if(beach<.194)return;
+     y=min(y,beach)
+  }
+  put(shrubs[k],color('#ffffff',tone),[x,y-.08*s,z],[s,s*stretch,s],new T.Quaternion().setFromAxisAngle(Y,rot),shrub)
  }
  function free(x,z,gap,shore=false){
+  if(x> -46-gap&&x< -35+gap&&z>38.7-gap&&z<51.95+gap)return false;
   if(x>=82-gap&&x<=117+gap&&z>=44-gap&&z<=74+gap||x>=95-gap&&x<=105+gap&&z>=37-gap&&z<=45+gap)return false;
   if(x>=-99-gap&&x<=-41+gap&&z>=86-gap&&z<=149+gap||x>=-80-gap&&x<=-64+gap&&z>=76-gap&&z<=88+gap)return false;
   if(x>=-60-gap&&x<=-12+gap&&z>=-119-gap&&z<=-95+gap)return false;
@@ -296,7 +303,7 @@ const archipelagoPlants=(()=>{
  function palm(x,z,h,a=rng(0,TAU)){
   put(pick(palms),color('#ffffff',rng(.8,1.09)),[x,groundY(x,z)-.07,z],[h,h,h],new T.Quaternion().setFromAxisAngle(Y,a),leaf);trees.push([x,z]);shadow(x,z,h*.43)
  }
- for(let [x,z,h,r] of [[10,-14.5,8.6,1.97],[13,-14.7,10.8,1.13],[-12,-22.4,9.33,1.95],[-16,-22,11.5,1.64],[29,-6.3,9.5,1.46],[32,-6.4,7.2,1.22],[38,2,10.8,.88],[-58,18,10,.55],[-46,34,8.1,1.44],[-41,40,10.5,1.65],[-26,81,9.6,.73],[4,91,7,1.27],[48,42,10.9,3.07],[49,37,8.5,3.62],[53,50,11,2.97],[65,61,8,2.65],[-15,82,8.55,2.75]]){
+ for(let [x,z,h,r] of [[10,-14.5,8.6,1.97],[13,-14.7,10.8,1.13],[-12,-22.4,9.33,1.95],[-16,-22,11.5,1.64],[29,-6.3,9.5,1.46],[32,-6.4,7.2,1.22],[38,2,10.8,.88],[-58,18,10,.55],[-46,34,8.1,1.44],[-41.8,37.75,10.5,1.65],[-26,81,9.6,.73],[4,91,7,1.27],[48,42,10.9,3.07],[49,37,8.5,3.62],[53,50,11,2.97],[65,61,8,2.65],[-15,82,8.55,2.75]]){
   if(coast(x,z)<-2.5&&free(x,z,.3,true))palm(x,z,h,r)
  }
  for(let i=0;i<11800&&trees.length<421;i++){

@@ -80,7 +80,38 @@ const MoonWheel=(()=>{
   deck.panel(x,7.691,4.822,.057,.135,2.18+.47*cos(i*.116),0xc39667,ipe)
  }
  // Stairs, rails, the cabin dock and the moving wheel all share the same frame.
- shifted(X,0,Z,yaw,()=>stairsBetween([0,1.622,10.65],[0,3.753,6.403],4.249));
+ const approach=1.764;
+ // Three paths converge before the first riser. One end follows the
+ // shoreline, one meets the baths, one descends onto the natural sand.
+ const sand=xyz(6.758,0,12.497);
+ const toeY=groundY(sand.x,sand.z);
+ deck.panel(0,approach-.212,12.497,6.704,.38,3.926,steel,brushed);
+ volume(0,12.497,6.704,3.927,approach-.404,approach,'slab');
+ for(let k=0;k<28;k++)deck.panel(-3.24+k*.24,approach-.022,12.497,.237,.044,3.941,
+   k%3?0xc39462:0xba8750,ipe);
+ for(const j of [-1,1]){
+   for(const sign of [-1,1]){
+     const u=j*3.207,v=12.497+sign*1.823;
+     deck.disc(u,.383,v,.137,2.248,steel,brushed,11);
+     deck.disc(u,1.423,v,.196,.309,gold,brushed,11);
+     volume(u,v,.294,.294,-.854,1.52,'post')
+   }
+   for(let k=0;k<3;k++){
+     const u=j*(2.36+.385*k);
+     deck.panel(u,approach+.003,12.497,.019,.016,3.747,bronze,brushed)
+   }
+   deck.panel(j*2.775,approach-.036,10.579,1.031,.092,.098,gold,brushed);
+   deck.panel(j*2.851,approach-.036,14.409,.901,.092,.098,gold,brushed)
+ }
+ for(const t of [10.818,14.168]){
+   deck.panel(0,approach+.005,t,6.524,.016,.058,bronze,brushed);
+   for(let k of [-1,1])deck.panel(k*2.639,approach+.009,t,.563,.021,.049,0xffda92,luminous)
+ }
+ // Stairs and their edge stringers use the same transform as the landings.
+ shifted(X,0,Z,yaw,()=>{
+    stairsBetween([0,approach,10.65],[0,3.753,6.403],4.249);
+    stairsBetween([6.758,toeY,12.497],[3.319,approach,12.497],3.088)
+ });
  // Fixed hub caps. A pearl crescent over deep enamel marks both faces.
  deck.pole([0,H,-3.74],[0,H,5.71],3.16,steel,brushed,56);
  volume(0,1,5.9,9.48,H-3.14,H+3.14,'hub');

@@ -413,7 +413,7 @@ const MoonBay10=(()=>{
  }
  function entryPier(){
    const st=sector('月湾 · 西引桥',-32,1,44);
-   gangway(st,'西引桥',[[-41.146,1.464,44.391],[-38.867,1.087,44.139],[-35.989,.676,44],[-33.16,.584,44],[-26.341,.56,44]],3.233,true);
+   gangway(st,'西引桥',[[-38.807,1.764,47.097],[-36.689,1.486,47.126],[-34.356,1.051,45.491],[-31.746,.681,44.176],[-26.341,.56,44]],3.233,true);
    st.finish()
  }
  entryPier();
@@ -1739,10 +1739,18 @@ const MoonBay10=(()=>{
      head.pipe([[u*.8,-.055,.045],[u*2.461,-.071,.091],[u*2.589,-.286,.177]],.021,tobacco,walnut)
    }
    m.end();head.end();stop(x,z,.673,.783,upper-.041,upper+1.707,'equipment');
-   const views=[['三叠飞瀑',-141.253,42.746,-54.138,28,11],['月牙摩天轮',...Ridge.wheel,79,31],
+   const views=[['三叠飞瀑',-141.253,42.746,-54.138,28,11],['月牙摩天轮',...Ridge.wheel,101,31],
      ['云顶观星台',-133,84,-69,27,10],['蓝莓岸珊瑚站',36.81,4.658,35.861,21,10]];
-   const at=i=>{
-    const a=views[i];return [Math.atan2(a[1]-x,z-a[3]),Math.atan2(a[2]-y-1.534,hypot(a[1]-x,a[3]-z))]
+   const at=(i,zoom=false)=>{
+    const a=views[i],range=hypot(a[1]-x,a[3]-z),height=a[2]-y-1.534;
+    if(i===1&&!zoom){
+       // From the observation terrace a nearby wheel is taller than
+       // the horizon. Bisect its lower and upper angles, not its height.
+       const half=Ridge.wheelSpec.radius+1.51;
+       const tilt=(Math.atan2(height+half,range)+Math.atan2(height-half,range))*.5;
+       return [-Ridge.wheelSpec.yaw*rad+.065,tilt]
+    }
+    return [Math.atan2(a[1]-x,z-a[3]),Math.atan2(height,range)]
    };
    function face(a){pivot.rotation.set(a[1],-a[0],0,'YXZ')}
    face(at(0));
@@ -1755,7 +1763,7 @@ const MoonBay10=(()=>{
      s.tick=()=>{Trips.status(views[s.index][0]+'　'+(s.index+1)+' / '+views.length,'拖动观景镜，轻点画面切换远近。')};
      s.tap=()=>s.zoom=!s.zoom;
      s.lens=()=>{
-       let [a,b]=at(s.index);a+=s.pan;b=clamp(b+s.tilt,-.731,1.177);
+       let [a,b]=at(s.index,s.zoom);a+=s.pan;b=clamp(b+s.tilt,-.731,1.177);
        face([a,b]);
        Trips.camera(x+.533*sin(a),y+1.534+.419*sin(b),z-.533*cos(a),a,b,views[s.index][s.zoom?5:4])
      };

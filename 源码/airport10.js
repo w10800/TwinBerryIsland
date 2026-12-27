@@ -894,7 +894,8 @@ const Airport10=(()=>{
    anchor(x,z,1.78*r,1.77*r,y,'planter',r*1.821);
    m.disc(x,y+.431*r,z,r,.831*r,white,stone,16);
    m.disc(x,y+.821*r,z,r*1.029,.069,gold,brushed,16);
-   nursery.fern(x,y+.817*r,z,2.963*r,.452,1);
+   // The nursery batches across the island, outside the terminal group.
+   nursery.fern(X+x,y+.817*r,z,2.963*r,.452,1);
    for(let j of signs){
       const mat=new T.Matrix4().makeRotationY(j*2.119).scale(new V(r*1.286,r*2.37,r*1.286)).setPosition(x+X+j*.326*r,y+.812*r,z);
       flora.add(archipelagoPlants.shrubs[j<0?3:1],archipelagoPlants.shrub,mat,color(0xefffe5,.926),0,67,false)
@@ -1147,7 +1148,7 @@ const Airport10=(()=>{
          color('#cadfae',.911),color('#ddcfbb',.905),j%4,29,103,561);
        canopyAt(X+x,z,r,5.622,12.1);
        anchor(x,z,.584,.584,1.653,'trunk',7.125);
-       for(let i=0;i<4;i++)nursery.fern(x+3.76*sin(i*1.567),2.329,z+2.9*cos(i*1.566),2.269,i,i%4)
+       for(let i=0;i<4;i++)nursery.fern(X+x+3.76*sin(i*1.567),2.329,z+2.9*cos(i*1.566),2.269,i,i%4)
      }
      for(let j=0;j<8;j++){
         const z=17.168+j*7.673,x=k*10.627;
