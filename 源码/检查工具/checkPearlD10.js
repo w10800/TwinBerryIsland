@@ -4,7 +4,7 @@
  const lots=PearlBanks10.lots.filter(q=>q.group==='D'||q.group==='E'),cases=[],failed=[];
  if(Trips.active||dialogueNPC||state.modal||state.travel||state.boat||state.ride||state.peer||state.airborne)throw Error('请用单人测试存档，空闲步行时运行');
  const initial={...P},eye=cam.position.clone(),rot=cam.quaternion.clone(),fov=cam.fov;
- const saved={nav:state.nav,localAvatar:state.localAvatar},before=Trips.pick,down=[...keys];
+ const saved={nav:state.nav,localAvatar:state.localAvatar,time:state.time},before=Trips.pick,down=[...keys];
  const axis=[stick.x,stick.y];
  const ensure=(ok,note)=>{if(!ok)throw Error(note+' @ '+[P.x,P.y,P.z].map(n=>n.toFixed(3)).join(','))};
  try{
@@ -19,7 +19,9 @@
      function walk(x,y,z){
        const pt=at(x,y,z),gap=()=>Math.hypot(P.x-pt.x,P.z-pt.z);
        const length=gap();P.yaw=Math.atan2(pt.x-P.x,P.z-pt.z);keys.add('KeyW');
-       for(let n=0;n<Math.ceil(19*length)+64&&gap()>.438;n++){
+       const street=y===0&&z>=lot.d*.5;
+       for(let n=0;n<Math.ceil(19*length)+(street?286:64)&&gap()>.438;n++){
+         if(street){state.time+=1/60;partial9.traffic?.tick(state.time,1/60)}
          seek(1/60);steps.walk++;
          ensure(!state.airborne&&!solidAtFoot(P.x,P.z,P.y,.25,1.805,false),'blocked')
        }
@@ -60,8 +62,10 @@
      }
      try{
        const start=at(0,0,lot.d/2);
-       const first=lot.axis||start;
-       place(first.x,first.z,-lot.a,0,first.y);
+       const bank=PearlBanks10.banks.find(b=>b.e===lot.e);
+       const first=lot.axis?bank.footway(lot.axis):start;
+       place(first.x,first.z,-lot.a,0,first.y);cam.position.set(P.x,P.y+1.64,P.z);
+       ensure(!blocked(P.x,P.z,P.y),'street entrance');
        if(lot.axis){walk(0,0,lot.d/2);steps.street=true}
        ensure(Math.abs(supportAt(P.x,P.z,P.y)-P.y)<.095,'street');
        walk(0,0,1.752);walk(-6.51,0,1.752);walk(-6.51,0,.481);

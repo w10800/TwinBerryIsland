@@ -40,12 +40,12 @@
  }
  try{
    clearKeys();stopMotion();state.peer=null;state.seat=0;state.third=false;
-   ok(venue.places.length===67,'场地数',venue.places.length);
+   ok(venue.places.length===75,'场地数',venue.places.length);
    for(const p of venue.places){
       results.places++;results.actions+=p.actions.length;
       ok(p.info&&p.desc&&p.title&&p.actions.length,p.id,'活动或导览缺失');
       ok(venue.byId.get(p.id)===p&&bySpot(p.id).name.includes(p.title),p.id,'导览');
-      const id=p.lot.id,category=id.startsWith('jw')?'jadeWest':'pearl';
+      const id=p.lot.id,category=id.startsWith('jw')?'jadeWest':id.startsWith('sq')?'feiting':'pearl';
       ok(Chart9.category(id)===category,p.id,'地图分区');
       Chart9.view.search=p.title.toLowerCase().replace(/\s/g,'');
       ok(Chart9.listed().includes(id),p.id,'搜索');

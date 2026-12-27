@@ -355,7 +355,7 @@ const PearlParks10=(()=>{
    const target=(n,h)=>{const q=b.at(n);return [q.x,q.y+h,q.z,b.title+'桥面']};
    const views=[
      [p.x-132*p.nx,8,p.z-132*p.nz,'江面'],
-     [X,87,Z,'望潮塔'],target(t<.6?.714:.284,5.492)
+     [X,18.74,Z,'海洋馆'],target(t<.6?.714:.284,5.492)
    ];
    const fn=seat(m,f,{...seatPos,nx:-p.nx,nz:-p.nz},'bridge',views,b.west?3.224:3.662);
    const span=b.west?4.42:5.81,over=b.west?3.387:4.362;
@@ -396,7 +396,7 @@ const PearlParks10=(()=>{
     for(let k of both){
        const x=base[0]+k*sin(angle)*.102,z=base[2]+k*cos(angle)*.102;
        R8.plaque(f,x,base[1]+1.698,z,b.title,b.west?'WIND GARDEN':b===north?'NORTH BANK':'SOUTH BANK',w-.095,angle+(k>0?0:PI),{bg:'#1b4453',rim:'#ba9b6e',ink:'#fff5d9'});
-       R8.plaque(f,x,base[1]+1.172,z,k>0?'望潮塔 ↑':b.west?'纸鸢岛 ↑':'滨江广场 ↑','  FAST LANE     /     WALK   ',w-.12,angle+(k>0?0:PI),{bg:'#22505a',rim:'#d5b580'})
+       R8.plaque(f,x,base[1]+1.172,z,k>0?'海洋馆 ↑':b.west?'风筝岛 ↑':'滨江广场 ↑','  FAST LANE     /     WALK   ',w-.12,angle+(k>0?0:PI),{bg:'#22505a',rim:'#d5b580'})
     }
  }
  // A distant crossing is one draw: keep the two arch profiles and the
@@ -442,7 +442,7 @@ const PearlParks10=(()=>{
     const focus=benches[benches.length-b.projections.length];
     const a=bearing(-p.nx,-p.nz);
     mark(b.id,b.title+' · 临江挑台',focus.p,a,.054,
-      '行人可在伸出水面的挑台坐下看江景。靠拱肋一侧是快行带，沿桥可去望潮塔。',take)
+      '行人可在伸出水面的挑台坐下看江景。靠拱肋一侧是快行带，沿桥可去海洋馆。',take)
  }
  // Park walks are separate ribbons, with a finished vertical edge keyed
  // into the measured bank. Their end cross-sections match all four doors.
@@ -648,7 +648,7 @@ const PearlParks10=(()=>{
                const t=(p[0]+p[1])*.5*k;
                const E=xyz(arc(r-.742,t,h));
                const eye=arc(r,t,h+1.33);
-               act(E,1.25,'潮生剧场 · 观众席',()=>look('潮生 · 观众席',eye,[[x,10,z,'花幕'],[X,68,Z,'望潮塔'],[4721,6,-1193,'澜江']]))
+               act(E,1.25,'潮生剧场 · 观众席',()=>look('潮生 · 观众席',eye,[[x,10,z,'花幕'],[X,18.74,Z,'海洋馆'],[4721,6,-1193,'澜江']]))
              }
           }
        }
@@ -878,7 +878,7 @@ const PearlParks10=(()=>{
      .736*cos(t*1.416)+.428*sin(PI*u)*sin(PI*t)
    ];
    // Three shaped gores on each side. Spar and trailing seams remain
-   // legible from below as well as from the tower-facing camera.
+   // legible from below as well as from the aquarium-facing camera.
    for(let k of both){
       for(let i=0;i<18;i++)for(let j=0;j<9;j++){
          const a=i/18,b=(i+1)/18,u=j/9,v=(j+1)/9;
@@ -1093,7 +1093,7 @@ const PearlParks10=(()=>{
                wall(x,z,3.396,5.415,p.y-.443,p.y-.011,'slab',yaw);
                const kview=-k;
                const target=[x+16*p.nx*kview,p.y+2,z+16*p.nz*kview,'花园'];
-               const views=[target,[X,78,Z,'望潮塔'],[4010,42,-1160,'两洲江景']];
+               const views=[target,[X,18.74,Z,'海洋馆'],[4010,42,-1160,'两洲江景']];
                seat(m,f,{x,y:p.y-.011,z,nx:p.nx*kview,nz:p.nz*kview},'park',views,3.219);
                obstacles.push({x,z,r:2.76});seats++
             }else{

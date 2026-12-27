@@ -11,7 +11,7 @@
  let steps=0,boardings=0;
  const stages=[
    ['wardaero','pearlCruiseNorth'],['wardwork','pearlCruiseSouth'],
-   ['pearlCruiseNorth','pearlTower10'],['pearlTower10','pearlCruiseSouth'],
+   ['pearlCruiseNorth','pearlAquarium10'],['pearlAquarium10','pearlCruiseSouth'],
    ['pearlCruiseSouth','pearlCruiseNorth'],['pearlCruiseNorth','pearlCruiseSouth'],
    ['pearlCruiseIsle','pearlCruiseSouth'],['pearlCruiseSouth','pearlCruiseIsle'],
    ['pearlCruiseIsle','pearlCruiseNorth'],['pearlNorthArch','pearlSouthArch'],

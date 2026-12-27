@@ -2,7 +2,7 @@
 // outside the test clock, screenshots, inventory writes or session networking.
 (()=>{
  const lots=PearlBanks10.lots.filter(q=>q.group==='A'||q.group==='C');
- const failed=[],stats={walked:0,street:0,entered:0,lifts:0,frames:0,workshops:0,products:0,views:0};
+ const failed=[],stats={walked:0,street:0,entered:0,lifts:0,frames:0,workshops:0,products:0,views:0,crossings:0,wait:0};
  if(lots.length!==12||Trips.active||state.peer||state.modal||state.travel||state.ride||state.boat||dialogueNPC||state.airborne)throw Error('需要空闲的单人步行测试页，加载 A/C 两组地块');
  const pose={...P},saved={time:state.time,started:state.started,third:state.third,nav:state.nav,localAvatar:state.localAvatar};
  const cp=cam.position.clone(),cq=cam.quaternion.clone(),fov=cam.fov,oldSound=sound.enabled;
@@ -20,7 +20,15 @@
        for(let i=1;i<=n;i++){
          const u=X+(x-X)*i/n,v=Z+(z-Z)*i/n;
          P.yaw=Math.atan2(x-X,Z-z);
-         ensure(traverseGround(u,v),'阻挡 '+(solidAtFoot(u,v,P.y)?.kind||'地形'));
+         let moved=false;
+         for(let wait=0;wait<144;wait++){
+            if(phase==='street'){state.time+=.023;partial9.traffic?.tick(state.time,.023)}
+            if(traverseGround(u,v)){moved=true;break}
+            const hit=solidAtFoot(u,v,supportAt(u,v,P.y),.266,1.822,false);
+            ensure(phase==='street'&&hit==='bus','阻挡 '+(hit?.kind||hit||'地形'));
+            stats.wait++
+         }
+         ensure(moved,'等待过街超时');
          riseAndFall(.013);stats.walked++
        }
      };
@@ -31,8 +39,12 @@
        Trips.camera(P.x,P.y+1.623,P.z,-lot.a,-.287);a.fn()
      };
      try{
-       const p=lot.axis||at(0,0,lot.d/2);
+       const bank=PearlBanks10.banks.find(b=>b.e===lot.e);
+       const p=lot.axis?bank.footway(lot.axis):at(0,0,lot.d/2);
+       if(lot.crossing)stats.crossings++;
        place(p.x,p.z,-lot.a,-.036,p.y);
+       cam.position.set(p.x,p.y+1.629,p.z);
+       ensure(!blocked(P.x,P.z,P.y),'街侧站位');
        if(lot.axis){local(0,lot.d/2);stats.street++}
        local(0,1.641);stats.entered++;
        phase='counter';local(-6.53,1.641);runPoint('挑选实物');

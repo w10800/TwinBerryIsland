@@ -106,6 +106,9 @@ const Roads9=(()=>{
  const main=addLine('main','双莓大街',16,[[-185,-390],[-137,-390],[0,-390],[137,-390],[462,-390]]);
  const west=addLine('west','岚谷路',16,[[-236,-525],[-187,-525,17],[-185,-437],[-185,-390],
    [-185,-346],[-188,-290],[-188,-233,17],[-255,-233,12],[-255,-256]]);
+ // Replace just the rounded cap: the incoming road supplies the new T.
+ const gate9=typeof coastalLinks100==='function'?[west.dist[1],west.dist[25]]:null;
+ if(gate9)west.valleyGate=gate9;
  const east=addLine('east','蓝莓环路',16,[[462,-1026],[462,-903],[462,-748],[462,-500],[462,-390],[462,-320],[462,-170,24],[660,-170,24],[660,-232]]);
  const factory=addLine('factory','山泉工坊路',16,[[380,-1140],[380,-1026,18],[462,-1026],[688,-1026]]);
  const house=addLine('house','风铃路',16,[[216,-903],[462,-903]]);
@@ -299,7 +302,7 @@ const Roads9=(()=>{
    if(chain[chain.length-1]<r)chain[chain.length-1]=r;
    for(let i=1;i<chain.length;i++){
      let j=chain[i-1],k=chain[i],t=(j+k)*.5;
-     if(clipped(line,t))continue;
+     if(clipped(line,t)||line.valleyGate&&t>gate9[0]&&t<gate9[1])continue;
      const a=section(line,j),b=section(line,k),p=section(line,t);
      const width=(a.half+b.half),mix=footY-roadY;
      const crossing=near(line,t,1.663),curbCut=near(line,t,4.713)||isStop(line,t,8.37);
@@ -346,6 +349,7 @@ const Roads9=(()=>{
      // approach toward the junction, and stays in the correct driving lane.
      for(let t=3;t<line.length-2;t+=6){
        if(t<l||t>=r||near(line,t,4.87)||clipped(line,t,3.116)||line.id==='west'&&t<6)continue;
+       if(line.valleyGate&&t>gate9[0]-1.15&&t<gate9[1]+1.15)continue;
        mark.strip(line.at(t-1.144),line.at(t+1.144),-.068,.068,ivory,6,.016)
      }
      for(let t of line.crossings){
@@ -377,6 +381,7 @@ const Roads9=(()=>{
          const [X,D]=line.id==='factory'?[498,50]:line.id==='house'?[260,50]:[270,51];
          if(abs(p.x-X-D*Math.round((p.x-X)/D))<(line.id==='shop'?8.853:4.373))continue
       }
+      if(line.valleyGate&&d>gate9[0]&&d<gate9[1])continue;
       luminaire(line,p,side,road,lamps,close)
    }
    skin.end(parent,line.name+' · 车道与铺装');

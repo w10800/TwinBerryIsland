@@ -47,12 +47,12 @@ fs.mkdirSync(out,{recursive:true});
      }
      await tap('#close');await tap('#pilotBag');await shot('bag');await tap('#close');await tap('#help');await shot('menu');
      await tap('[data-command="map"]');
-     for(const zone of ['pearl','jadeWest']){
+     for(const zone of ['pearl','jadeWest','feiting']){
         await tap('[data-zone="'+zone+'"]');
-        await p.waitForSelector(zone==='pearl'?'[data-place="pearlTower10"]':'[data-place="jwP1"]');
+        await p.waitForSelector(zone==='pearl'?'[data-place="pearlAquarium10"]':zone==='feiting'?'[data-place="sqA1"]':'[data-place="jwP1"]');
         await shot(zone)
      }
-     for(const [word,id] of [['望潮塔','pearlTower10'],['栖光号','pearlCruiseNorth'],['三泡云岭茶','pbB1'],['灯光秀','pearlTower10'],['水镜花园','jwP1'],['流晶西坡','jwA3'],['AERO','citywork_podium'],['星盘','starDial10'],['跨街连桥','citystep_twin'],['镜泉双庭','cityjade_podium'],['云脊号','passCave10'],['栖霞别院','ibis'],['玻璃工坊','lakeGlass10'],['推杆','hoodPutt'],['陶轮','glaze10'],['连山','skyCable'],['潮风航线','azureFlight'],['蓝礁高廊','azureBridge'],['镜山湖','skipStone100'],['望星湖','starLens100'],['帆船泊位','azureYacht'],['机场南门','airportRailHall'],['放映馆','portFilm']]){
+     for(const [word,id] of [['飞汀湾','sqA1'],['日轮','riverEast10'],['潮汐帆亭','riverWest10'],['花汀云廊','flowerAxis10'],['海洋馆','pearlAquarium10'],['栖光号','pearlCruiseNorth'],['三泡云岭茶','pbB1'],['灯光秀','pearlAquarium10'],['水镜花园','jwP1'],['流晶西坡','jwA3'],['AERO','citywork_podium'],['星盘','starDial10'],['跨街连桥','citystep_twin'],['镜泉双庭','cityjade_podium'],['云脊号','passCave10'],['栖霞别院','ibis'],['玻璃工坊','lakeGlass10'],['推杆','hoodPutt'],['陶轮','glaze10'],['连山','skyCable'],['潮风航线','azureFlight'],['蓝礁高廊','azureBridge'],['镜山湖','skipStone100'],['望星湖','starLens100'],['帆船泊位','azureYacht'],['机场南门','airportRailHall'],['放映馆','portFilm']]){
         await $('#seek9').fill(word);
         const select='[data-place="'+id+'"]';
         assert.equal(await p.locator(select).count(),1,word);await tap(select)

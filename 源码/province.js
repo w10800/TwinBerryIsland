@@ -427,6 +427,78 @@ function ring(coordinates,idx){
  // Eroded watersheds, long folded ridges and valley fans. Avoid costly
  // per-frame procedural displacements; the collision grid stores the
  // height of each triangle, including the crest of the broad ridges.
+ // Lanjiang, west bluff. Keep the water survey and construction pads
+ // intact. Both the terrain renderer and the walking surface consume the
+ // same samples; there is no separate skirt or overlaid rock face.
+ const groveBluff10=(()=>{
+   const route=typeof arterySurvey100==='function'?arterySurvey100()[13]:null;
+   const grove=districts.find(t=>t[0]==='grove');
+   const bins=new Map(),key=(x,z)=>Math.floor(x/48)*1024+Math.floor(z/48);
+   if(route)for(let i=1;i<route.points.length;i++){
+     const [x,z,h]=route.points[i-1],[a,b,y]=route.points[i];
+     if(z> -1520)continue;
+     const u=a-x,v=b-z,e={x,z,h,u,v,s:y-h,k:1/(u*u+v*v)};
+     for(let j=Math.floor((x-140)/48);j<=Math.floor((x+140)/48);j++)
+       for(let k=Math.floor((z-140)/48);k<=Math.floor((z+140)/48);k++){
+         const id=j*1024+k;if(!bins.has(id))bins.set(id,[]);
+         bins.get(id).push(e)
+       }
+   }
+   // Gentle linear middle, with a quadratic shoulder at each end.
+   const ease=(s,k=.19)=>s<=0?0:s>=1?1:(s<k?s*s/(2*k):s>1-k?1-k-(1-s)*(1-s)/(2*k):s-k/2)/(1-k);
+   return function(x,z,old,c){
+     if(x<=655||x>=2790||z>=-1530||z<=-2070||!grove||c<=11)return old;
+     const edge=pearl10.at(x).n-z;
+     if(edge<=10)return old;
+     const gap=(hypot((x-grove[2])/grove[4],(z-grove[3])/grove[5])-.923)*min(grove[4],grove[5]);
+     if(gap<=0)return old;
+     const mask=smooth(655,1030,x)*(1-smooth(2350,2790,x))*smooth(0,18,gap)*
+       smooth(-2070,-1845,z)*smooth(10,32,min(edge,c));
+     if(mask<=0)return old;
+     // Leave the eastern woodland walk, the court entrances and the
+     // approach to Lake Road at their original surveyed elevations.
+     const keep=1-(1-smooth(52,184,abs(x-1747)))*(1-smooth(-1900,-1800,z));
+     if(keep<=0)return old;
+     const toe=max(0,.58*edge+.42*c-10);
+     const fan=398+31*sin(x*.0081)+17*sin(x*.0174-1.24)+66*(noise(x*.0065,edge*.003)-.5);
+     const foot=toe/max(1,min(fan,toe+gap));
+     const band=98*ease(foot,.123);
+     const recess=smooth(0,.5,foot)*(1-smooth(.55,1,foot));
+     const cap=band+recess*(6.1*(noise(.0113*x,.0085*z)-.65)-3.7*abs(sin(.019*x+.026*z)));
+     // Irregular low spurs and shallow tributary hollows interrupt the
+     // old constant contour. Their slopes vanish at every footprint edge.
+     function spur(x0,t0,w,l,rake){
+       const a=(x-x0+rake*(toe-t0))/w,b=(toe-t0)/l;
+       const f=max(0,1-a*a-b*b);
+       return f*f
+     }
+     const relief=8.6*spur(1046,91,108,81,.52)-6.4*spur(1178,94,98,96,-.37)
+        -7.8*spur(1334,61,106,64,.5)+4.2*spur(1514,76,95,87,.41)
+        -6.6*spur(1661,90,85,92,-.56)+10.8*spur(1791,81,105,76,-.41)
+        -6.3*spur(1888,98,63,88,.47)+12.1*spur(2186,112,104,96,.32)
+        -4.9*spur(2291,95,75,78,.35)+9.3*spur(2412,94,81,78,-.49);
+     let h=min(old,max(0,cap+relief));
+     // The approach folds gently into the hill. Stop the road bed
+     // before the water and avoid leaving a false wall at the abutment.
+     const local=bins.get(key(x,z));
+     if(local){
+       let best=134*134,grade=0;
+       for(const p of local){
+         const dx=x-p.x,dz=z-p.z,t=clamp((dx*p.u+dz*p.v)*p.k,0,1);
+         const d=(dx-t*p.u)**2+(dz-t*p.v)**2;
+         if(d<best){best=d;grade=p.h+t*p.s}
+       }
+       if(grade){
+         const d=sqrt(best),formation=max(0,grade-2.054);
+         const offset=max(0,d-15);
+         const roll=offset*offset/(offset+6);
+         const floor=formation-.777*roll,ceiling=formation+.55*roll;
+         h+=(max(floor,min(ceiling,h))-h)*(1-smooth(90,132,d))*ease((edge-12)/104,.26)
+       }
+     }
+     return old+(h-old)*mask*keep
+   }
+ })();
  function ridgeHeight(x,z,c){
     if(c<=13)return 0;
     const cay=star10.hill(x,z,c);if(cay>=0)return cay;
@@ -495,7 +567,7 @@ function ring(coordinates,idx){
     // The northern pasture rests on a low shelf behind its landing.
     if(x> -176&&x<96&&z> -2450&&z< -2220)
        full*=smooth(0,77,max(0,-99-x,x-11,-2351-z,z+2265));
-    return min(x<0?447:278,full)
+    return groveBluff10(x,z,min(x<0?447:278,full),c)
  }
  const isletBounds=cfg.small.slice(1,9).map(q=>{
     const xs=q.map(p=>p[0]),zs=q.map(p=>p[1]);
@@ -762,8 +834,9 @@ function ring(coordinates,idx){
        pos.setXYZ(p,x,y,z);rgb.setXYZ(p,1,clamp((d-7.8)/13.4,0,1),1);
        lo=min(lo,y);hi=max(hi,y)
      }
+     const skirt=t===96&&n===48?4.26:max(.18,min(17,s*1.01));
      function seam(p,a){
-       pos.setXYZ(p,pos.getX(a),pos.getY(a)-max(.18,min(17,s*1.01)),pos.getZ(a));
+       pos.setXYZ(p,pos.getX(a),pos.getY(a)-skirt,pos.getZ(a));
        rgb.setXYZ(p,1,rgb.getY(a),1);
        norm.setXYZ(p,0,1,0)
      }
@@ -781,7 +854,7 @@ function ring(coordinates,idx){
      }
      // Keep the actual extended bounds including the seam below the tile.
      if(!geo.boundingBox)geo.boundingBox=new T.Box3();
-     geo.boundingBox.min.set(x0,lo-max(.18,min(17,s*1.01)),z0);
+     geo.boundingBox.min.set(x0,lo-skirt,z0);
      geo.boundingBox.max.set(x0+t,hi,z0+t);
      if(!geo.boundingSphere)geo.boundingSphere=new T.Sphere();
      geo.boundingSphere.center.set(x0+t/2,(hi+lo)*.5,z0+t/2);

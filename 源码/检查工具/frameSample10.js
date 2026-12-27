@@ -11,7 +11,7 @@ function frameStart10(ts){
   if(a.k==='marina'||a.k==='quay')P.yaw=elapsed*.54+.441;
   if(a.k==='turn'||a.k==='business'||a.k==='podium'||a.k==='inn'||a.k==='courtyard')P.yaw=elapsed*.57;
   if(a.k==='riverside')P.yaw=PI*.74+.73*cos(elapsed*.41);
-  if(a.k==='terraces'||a.k==='pearlTower'||a.k==='pearlPier')P.yaw=a.yaw+.484*elapsed;
+  if(a.k==='terraces'||a.k==='pearlHouse'||a.k==='pearlPier')P.yaw=a.yaw+.484*elapsed;
   if(a.k==='bridge')P.yaw=1.475+.28*sin(elapsed*.447);
   if(a.k==='jet'){
     P.yaw=2.064+.45*cos(elapsed*.365);P.pitch=-.598+.116*sin(elapsed*.62)
@@ -66,7 +66,7 @@ window.profile10=(k,mode,t)=>new Promise(resolve=>{
     state.travel='wing';state.climbing=state.autoLand=false;Flight10.reset();flight.alt=P.y
  }
  else if(k==='terraces')warpTo('jwP1',{silent:true});
- else if(k==='pearlTower')place(4437.93,-1039.90,0,-.38,190.37);
+ else if(k==='pearlHouse')place(4416.4,-1042.74,PI,.069,4.34);
  else if(k==='pearlPier')warpTo('pearlNorthArch',{silent:true});
  else if(k==='pearlCruise'){
     warpTo('pearlCruiseNorth',{silent:true});

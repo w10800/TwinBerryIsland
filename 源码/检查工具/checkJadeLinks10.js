@@ -1,12 +1,12 @@
 (()=>{
  // Evaluate once in the assembled game's scope, on an idle offline test
- // character. No rendered-frame, shop, vehicle, ticket or save calls.
+ // character, with the normal incline cabin available between platforms.
  const L=IslandLines10,G=Connections10,J=JadeWest10,net=L.survey(),N=net.stops;
  if(state.joined||state.ride||state.modal||Trips.active||state.travel||state.boat||state.airborne||G.active||dialogueNPC)
     return {failed:['请在离线测试场景、角色静止且未进入活动和导航时执行。']};
  const before={...P},old={seat:state.seat,nav:state.nav,peer:state.peer,time:state.time,nearest:state.nearest,started:state.started};
  const saved={},soundOn=sound.enabled,eye=cam.position.clone(),modes=['road','greenway','liner','coastRide','riverRide','traffic'];
- const R={failed:[],doors:0,views:0,nodes:0,walks:0,samples:0,metres:0,plans:0,peakStep:0,gradeError:0,footGap:0,runs:[]};
+ const R={failed:[],lifts:0,doors:0,views:0,nodes:0,walks:0,samples:0,metres:0,plans:0,peakStep:0,gradeError:0,footGap:0,runs:[]};
  const fail=(...args)=>{if(R.failed.length<48)R.failed.push(args)};
  const round=x=>Math.round(x*1000)/1000;
  const fmt=p=>p&&[p.x,p.y??p.level,p.z].map(round);
@@ -43,12 +43,21 @@
    const p=warpSite(a,slot),end=L.station(b);
    if(!p||!end){fail('起讫缺失',a,b);return}
    place(p.x,p.z,p.yaw,p.pitch,p.y);cam.position.set(P.x,P.y+1.63,P.z);
-   if(!G.start(b)||!G.active||G.active.plan.direct||G.active.plan.services.length){fail('非步行',a,b);return}
+   if(!G.start(b)||!G.active||G.active.plan.direct||G.active.plan.services.some(e=>e.line.kind!=='jadeIncline10')){fail('非本地路线',a,b);return}
    let n=0,dist=0,wait=0,peak=0;
    while(G.active&&++n<30000){
      G.update();if(!G.active)break;
      const aim=G.target();
-     if(!aim||G.action()){fail('指引中断',a,b);break}
+     const next=G.action();
+     if(next){
+        clearKeys();next.fn();
+        if(Trips.active?.kind!=='jadeIncline10'){fail('斜梯未启动',a,b);break}
+        R.lifts++;
+        let j=0;while(Trips.active&&++j<821){state.time+=.054;Trips.tick(.054)}
+        if(Trips.active){fail('斜梯未到站',a,b);Trips.leave(true);break}
+        cam.position.set(P.x,P.y+1.63,P.z);wait=0;continue
+     }
+     if(!aim){fail('指引中断',a,b);break}
      const x=P.x,z=P.z;
      keys.add('KeyW');P.yaw=Math.atan2(aim.x-x,z-aim.z);
      state.time+=.041;seek(.041);
@@ -81,7 +90,7 @@
    for(let id of all)expect(reached.has(id),'步行断点',id);
    for(let id of ids)for(let origin of ['wardjade','starEast10','starPine10'])for(let [a,b] of [[origin,id],[id,origin]]){
      const plan=L.find(b,L.station(a));
-     expect(plan&&!plan.direct&&!plan.services.length&&!plan.legs.some(e=>e.heading||!e.points||e.points.length<2),'路线回退',a,b);R.plans++
+     expect(plan&&!plan.direct&&plan.legs.every(e=>!e.heading&&(e.line?e.line.kind==='jadeIncline10'&&L.points(e).length>=2:e.points?.length>=2)),'路线回退',a,b);R.plans++
    }
    for(let e of edges)trace(e);
    const stages=[

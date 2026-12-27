@@ -96,6 +96,13 @@ function jadeWestForm10(plan,terrain,ground,shore){
        const p=pts.at(-1),r=hypot(p.x-x,p.z-z),a=Math.atan2(p.z-z,p.x-x);
        return draw(t=>[x+r*cos(a+angle*t),z+r*sin(a+angle*t)],Math.ceil(abs(r*angle)/2.06),y)
     }
+    function spiral(x,z,r,y){
+       const start=pts.at(-1),a=start.x-x,spin=3*PI;
+       return draw(t=>{
+          const ease=t-sin(t*2*PI)/(2*PI),k=mix(a,r,ease),v=t*spin;
+          return [x+k*cos(v),z-k*sin(v)]
+       },166,y)
+    }
     function finish(){
        for(let i=0;i<pts.length;i++){
          const p=pts[i],a=pts[max(0,i-1)],b=pts[min(pts.length-1,i+1)],l=hypot(b.x-a.x,b.z-a.z);
@@ -103,7 +110,7 @@ function jadeWestForm10(plan,terrain,ground,shore){
        }
        return road
     }
-    const api={line,arc,curve,finish,road};return api
+    const api={line,arc,curve,spiral,finish,road};return api
  }
  const half=PI*.5;
  const main=course('云栈路','road',7,[X,Z,G]);
@@ -119,15 +126,47 @@ function jadeWestForm10(plan,terrain,ground,shore){
      .line(5000,-3071,33.96).line(5008,-3071,33.768)
      .line(5108,-3071,43.91).arc(5108,-3037,half,48.91)
      .line(5142,-2987,51+18*2/190).finish();
+ // A south-facing lookout is cut into the switchback, with a constant
+ // arrival tangent. The outside span unwinds into a smaller return above
+ // the lake. The final tangent passes under the middle deck only once.
  const east=course('东湾盘山路','road',5.9,[5395,-3216,90.86]);
- east.curve(5395,-3252,5454,-3258,5454,-3322,78.31)
-     .line(5454,-3470,64.4).arc(5394,-3470,-half,54.64)
-     .line(5324,-3530,44.92).arc(5324,-3511,-PI,38.41)
-     .line(5362,-3492,34.51).arc(5362,-3460,half,30.63)
-     .line(5394,bay.z-sqrt(13.6**2-5.9**2),25.18).finish();
- for(let p of east.road.pts)p.y=mix(90.86,25.18,clamp((p.l-4.69)/(east.road.length-4.69),0,1));
- east.road.pts[0].dx=0;east.road.pts[0].dz=-1;
+ east.line(5395,-3223,90.86)
+     .curve(5395,-3256,5454,-3266,5454,-3322,78.31)
+     .line(5454,-3339,76.27).line(5454,-3371,73.51)
+     .curve(5454,-3409,5441,-3432,5441,-3467,62)
+     .spiral(5399,-3467,18.89,31.438)
+     .curve(5380.11,-3442.38,5394,-3434.6,5394,bay.z-sqrt(13.6**2-5.9**2),25.18).finish();
+ const ramp=east.road,levels=[...ramp.pts],bayStart=levels.find(p=>p.z===-3339).l;
+ const long=ramp.length,split=levels.find(p=>p.l>489).l;
+ // Keep both thresholds nearly level, use a gentle boarding grade next
+ // to the garden, and share the remaining height over the full ascent.
+ const flat=(d,a,w)=>clamp(d-a,0,w);
+ function run(d){
+    return d-.94*flat(d,0,5.23)-.887*flat(d,long-5,5)-.701*flat(d,bayStart+6.5,19)-flat(d,split-3.3,6.6)
+ }
+ for(let p of ramp.pts){
+    p.y=mix(90.86,25.18,run(p.l)/run(long));
+    p.stop=S(clamp((p.l-bayStart+5)/11.5,0,1))*S(clamp((bayStart+37-p.l)/11.5,0,1))
+ }
  const turn={x:5394,z:bay.z,y:25.18,r:13.6};
+ const gradeAt=z=>{
+   const j=levels.findIndex(p=>p.z<=z),p=levels[j-1],a=levels[j];
+   return mix(p.y,a.y,(p.z-z)/(p.z-a.z))
+ };
+ const lookout={x:5437.125,z:-3355,y:gradeAt(-3355),rx:10.975,rz:8.384,grade:gradeAt};
+ const incline={
+    upper:{x:5384.39,y:90.6314,z:-3213.914},
+    top:{x:5384.82,y:90.6314,z:-3221.414},
+    bottom:{x:5393.57,y:25.18,z:-3375.089355386},
+    lower:{x:5394,y:25.18,z:bay.z+11.98}
+ };
+ const p0=incline.top,p1=incline.bottom,runL=hypot(p1.x-p0.x,p1.z-p0.z),ux=(p1.x-p0.x)/runL,uz=(p1.z-p0.z)/runL;
+ const station=(x,z,r=0)=>{
+    if(x<5368-r||x>5410+r||z< -3389-r||z> -3206+r)return false;
+    const f=(x-p0.x)*ux+(z-p0.z)*uz,d=abs((x-p0.x)*uz-(z-p0.z)*ux);
+    return f>=-8.1-r&&f<=runL+8.1+r&&d<(f<6||f>runL-6?6.193:5.642)+r
+ };
+
  joints.push({x:5395,z:-3209,vy:-1,w:5.9,y:90.86},{x:5142,z:-2980,vy:-1,w:7,y:51+18*2/190});
  const wharfZ=[-3181,-3318];
  const park=course('暮光游步道','walk',2.326,[5007,-3078,33.792]);
@@ -193,6 +232,8 @@ function jadeWestForm10(plan,terrain,ground,shore){
     }
  };
  function reserved(x,z,r=0){
+   if(station(x,z,r))return true;
+   if(x>5424-r&&x<5466+r&&z>-3382-r&&z< -3328+r)return true;
    if(x<4670||x>5578||z< -3570||z> -2610)return false;
    for(const p of refs.get(key(x,z))||[]){
      if(p.rx!==undefined){
@@ -241,6 +282,9 @@ function jadeWestForm10(plan,terrain,ground,shore){
      },r.type==='road'?17:10)
    }
  }
+ // Grade the extra stopping bay and the observation terrace footprint.
+ stamp(lookout.x,lookout.z,11.23,8.86,(x,z)=>[gradeAt(clamp(z,-3365,-3345))-.531,hypot(max(0,abs(x-lookout.x)-11.23),max(0,abs(z-lookout.z)-8.86))],14);
+ stamp(5461.5,-3355,3.86,19.44,(x,z)=>[gradeAt(z)-.578,hypot(max(0,abs(x-5461.5)-3.86),max(0,abs(z+3355)-19.44))],13);
  const prior=terrain.delta,contains=terrain.contains;
  const metrics={knots:0,cut:0,fill:0};
  for(let j=1;j<N-1;j++)for(let i=1;i<W-1;i++){
@@ -282,6 +326,73 @@ function jadeWestForm10(plan,terrain,ground,shore){
    }
    for(const k of apron)D[k]=next[k]
  }
+ // The inclined car uses a separate straight profile. This is an upper
+ // bound on actual terrain vertex heights, allowing for both diagonals of
+ // the four-metre cells. Extend the cut under the two station thresholds.
+ for(let j=0;j<N;j++)for(let i=0;i<W;i++){
+    const x=x0+i*4,z=z0+j*4;
+    if(x<5358||x>5414||z> -3199||z< -3395)continue;
+    const a=(x-p0.x)*ux+(z-p0.z)*uz,d=abs((x-p0.x)*uz-(z-p0.z)*ux);
+    if(d>=19.66||a< -11||a>runL+10.7||Province.star10.reserve(x,z,6.81))continue;
+    const weight=(1-S(clamp((d-7.856)/11.804,0,1)))*(1-S(clamp((a-runL-4.291)/6.409,0,1)));
+    const target=mix(p0.y,p1.y,min(a,runL+1.06)/runL)-2.154;
+    const k=i+j*W;
+    const original=ground(x,z)+prior(x,z);
+    D[k]+=weight*min(0,target-original-D[k])
+ }
+
+ // A spiral is a bridge passing above a lower road. A nearest-ribbon
+ // height test alone leaves a high triangular prism between its turns.
+ // Grade a broad valley from the lower level first and let the upper road
+ // span it. A high cut on the uphill flank is stepped back behind masonry.
+ const lowerArc=ramp.pts.filter(p=>p.l>448&&p.l<616);
+ const relax=[];
+ for(let j=2;j<N-2;j++)for(let i=2;i<W-2;i++){
+    const x=x0+4*i,z=z0+4*j;
+    if(x<5330||x>5498||z< -3550||z> -3372||Province.star10.reserve(x,z,6.54))continue;
+    let cap=1e6;
+    for(let p of lowerArc){
+       const u=x-p.x,v=z-p.z;if(abs(u)>82||abs(v)>82)continue;
+       const d=hypot(u,v),b=max(0,d-6.76);
+       const fall=v*p.dx-u*p.dz;
+       const bowl=S(clamp((p.l-540)/32,0,1));
+       const wallSide=S(clamp((fall+12)/21,0,1));
+       const rise=(.485+.157*wallSide)+bowl*(.117-.416*wallSide);
+       const side=.212*max(0,b-14)+.371*max(0,b-27);
+       cap=min(cap,p.y-.43+b*rise+side)
+    }
+    const k=j*W+i;
+    // Exclude the original trail and both adjoining terminal pads.
+    const weight=S(clamp((-z-3372)/35,0,1))*S(clamp((z+3550)/32,0,1))*
+         S(clamp((x-5330)/23,0,1))*S(clamp((5498-x)/26,0,1));
+    if(!weight||cap>170)continue;
+    const current=sample(k);
+    if(current>cap)D[k]+=weight*(cap-current);
+    relax.push([k,weight]);sample(k-1);sample(k+1);sample(k-W);sample(k+W)
+ }
+ for(let pass=0;pass<9;pass++){
+    for(let [k,w] of relax){
+       const avg=(sample(k-1)+sample(k+1)+sample(k-W)+sample(k+W))*.25;
+       next[k]=D[k]+.734*w*min(0,avg-sample(k))
+    }
+    for(let pair of relax){
+       const k=pair[0];D[k]=next[k];metrics.cut=min(metrics.cut,D[k])
+    }
+ }
+
+
+ // Only the existing path ribbons can supply a tyre contact. Lots,
+ // garden pads and slope-cut reservations are never substitute floors.
+ function onRibbon(x,z,y){
+   if(x<4700||x>5550||z< -3560||z> -2790)return false;
+   for(let p of refs.get(key(x,z))||[]){
+       if(p.l===undefined||abs(y-p.y)>.414)continue;
+       const lateral=(z-p.z)*p.dx-(x-p.x)*p.dz;
+       if(lateral< -p.w-.128||lateral>p.w+.128+3.346*(p.stop||0))continue;
+       if(abs((x-p.x)*p.dx+(z-p.z)*p.dz)<1.783)return true
+   }
+   return false
+ }
  const delta=(x,z)=>{
    if(x<x0||z<z0||x>=x0+4*(W-1)||z>=z0+4*(N-1))return 0;
    const u=(x-x0)/4,v=(z-z0)/4,i=u|0,j=v|0,k=j*W+i,a=u-i,b=v-j;
@@ -290,6 +401,15 @@ function jadeWestForm10(plan,terrain,ground,shore){
  terrain.delta=(x,z)=>prior(x,z)+delta(x,z);
  terrain.contains=(x,z)=>contains(x,z)||x>x0-145&&x<x0+W*4+145&&z>z0-145&&z<z0+N*4+145;
  const map=(path,rect,inside)=>{
+    if(inside(lookout.x,lookout.z,31)){
+       rect(lookout.x,lookout.z,21.82,16.55,'#d69d5f');
+       rect(lookout.x-1.18,lookout.z,9.642,13.13,'#fcf1cf');
+       rect(5460.371,lookout.z,5.9,21.11,'#b39971')
+    }
+    if(inside(turn.x,turn.z,17)){
+       const arc=Array.from({length:33},(_,j)=>[turn.x+11.14*cos(j*PI/16),turn.z+11.14*sin(j*PI/16)]);
+       path(arc,4.623,'#e4d5b7')
+    }
     for(let p of pads)if(inside(p.x,p.z,43)){
       rect(p.x,p.z,p.rx*2,p.rz*2,p.b.group==='E'?'#b78b5b':'#ac9172');
       if(!p.public)rect(p.x,p.z,p.b.c?p.b.w:p.b.d,p.b.c?p.b.d:p.b.w,'#efdec4')
@@ -300,10 +420,12 @@ function jadeWestForm10(plan,terrain,ground,shore){
     }
  };
  const atlas=(stroke,apron)=>{
+   apron(lookout.x,lookout.z,21.913,16.83,'#937e59');
+   apron(5460.258,lookout.z,5.97,23.122,'#ad9261');
    for(let r of roads)stroke(r.pts.map(p=>[p.x,p.z]),2*r.w,'#ad9261');
    for(let p of pads)if(p.b.group!=='E')apron(p.x,p.z,p.rx*2,p.rz*2,'#937e59')
  };
- terrain.jadeWest={q,roads,paths,rows,lots,groups,landings,pads,turn,joints,metrics,moves,reserved,map,delta,atlas,mist,bay,limits};
+ terrain.jadeWest={q,roads,paths,rows,lots,groups,landings,pads,turn,joints,metrics,moves,reserved,map,delta,atlas,mist,bay,limits,incline,lookout,onRibbon};
 }
 // Run after the public lake footpath and before any west-quarter buildings.
 const JadeWest10=(()=>{
@@ -368,12 +490,72 @@ const JadeWest10=(()=>{
      if(y>bottom)f.panel(x,(y+bottom)/2,z,.196,y-bottom,.196,concrete)
    }
  }
+ // A poured footing extends below the lowest contacted corner.
+ // A single centre-height pad leaves its downhill edge suspended.
+ function pileShoe(m,l,x,z,w,deck){
+   let low=groundY(x,z),high=low;
+   for(let i of [-.5,0,.5])for(let j of [-.5,0,.5]){
+      const t=groundY(x+w*i,z+w*j);low=min(low,t);high=max(high,t)
+   }
+   const base=low-.477,h=min(deck-.092,high+.276);
+   if(h<=base+.03)return;
+   m.panel(x,(h+base)*.5,z,w,h-base,w,0x7c807b,frameMat);
+   l.panel(x,(h+base)*.5,z,w,h-base,w,0x7c807b);
+   m.panel(x,h-.057,z,w+.052,.126,w+.052,0xbbb9a6,travertine);
+   body(x,z,w+.06,w+.06,0,base,h+.014,'pier')
+ }
  function post(m,l,x,z,y,w,d,mat=plain){
-   const h=groundY(x,z)-.941;if(y<=h+.16)return;
+   let h=groundY(x,z)-.941;
+   if(x>5320&&x<5480&&z< -3190)for(let i of [-.5,0,.5])for(let j of [-.5,0,.5])
+      h=min(h,groundY(x+w*i,z+d*j)-.323);
+   if(y<=h+.16)return;
    m.panel(x,(y+h)*.5,z,w,y-h,d,0x848988,mat);l.panel(x,(y+h)*.5,z,w,y-h,d,0x858a88);
    body(x,z,w,d,0,h,y,'pier')
  }
- function bridgePier(m,f,l,p,street,water){
+ // Deep bents for the elevated shoulder and helix. No vertical
+ // member can end on the lane below the upper deck.
+ function safePier(p){
+    const lower=roads[1].pts;
+    for(let q of lower){
+       if(q.y>p.y-5.11||abs(q.l-p.l)<26)continue;
+       if(hypot(q.x-p.x,q.z-p.z)<q.w+6.168)return false
+    }
+    return true
+ }
+ function bridgePier(m,f,l,p,street,water,terrace=false){
+   if(terrace){
+     const yaw=Math.atan2(p.dx,p.dz),y=p.y-.528,wide=p.w*1.765;
+     const beam=(kit,v,w,h,d,c,mat=plain)=>kit.panel(p.x,v,p.z,w,h,d,c,mat,0,[0,yaw,0]);
+     beam(m,y-.477,wide,.959,1.653,concrete,travertine);
+     beam(l,y-.477,wide,.959,1.653,0xb5b69f);
+     body(p.x,p.z,wide,1.653,yaw/rad,y-.954,y+.016,'beam');
+     const height=y-groundY(p.x,p.z);
+     if(height>12.5&&p.z< -3424){
+        const level=min(height*.431,7.803);
+        beam(m,y-level,p.w*.994,.647,.812,0x87928d,frameMat);
+        beam(l,y-level,p.w*.994,.647,.812,0x87928d);
+        body(p.x,p.z,p.w*.994,.812,yaw/rad,y-level-.329,y-level+.326,'beam')
+     }
+     for(let k of both){
+        const span=k*p.w*.458,[x,,z]=point(p,span),b=groundY(x,z);
+        const width=height>13?1.879:1.412;
+        post(m,l,x,z,y-.848,width,width,travertine);
+        if(y-b>2.7){
+           pileShoe(m,l,x,z,width+.776,y-1.336);
+           for(let side of [-1,1]){
+              const a=point(p,span,-min(5.421,height-.51));
+              const v=point(p,span+side*1.692,-1.354);
+              m.pole(a,v,.449,0xb6b39f,travertine,7)
+           }
+        }
+        if(height>8){
+           const u=point(p,span,-3.524);
+           f.panel(u[0],u[1],u[2],width+.026,.103,width+.026,brass);
+           m.panel(u[0],u[1]-.136,u[2],width+.031,.081,width+.031,led,lit)
+        }
+     }
+     return
+   }
    const yaw=Math.atan2(p.dx,p.dz);
    const y=p.y-.34,wide=street?p.w*1.47:p.w*1.658,depth=street?.997:.436;
    const thick=street?.618:.278;
@@ -408,9 +590,11 @@ const JadeWest10=(()=>{
    const [x,,z]=point(p,t);
    for(let a of entrances)if(a.road===r&&hypot(a.x-x,a.z-z)<a.w)return true;
    if(r===roads[0]){
+      if(abs(x-site.incline.upper.x)<4.4&&abs(z+3216)<1.13)return true;
       if(joints.some(h=>abs(x-h.x)<h.w+1.677&&abs(z-(h.z-7))<1.571))return true;
       if(abs(x-5007)<4&&abs(z+3078)<2.34)return true
    }
+   if(r===roads[1]&&x<5450&&abs(z-site.lookout.z)<6.716)return true;
    if(r===paths[3]&&abs(x-4870)<4.15&&abs(z+3177.15)<2.34)return true;
    return false
  }
@@ -436,38 +620,53 @@ const JadeWest10=(()=>{
  const bronzeTone=0x80634c;
  function road(r){
    const street=r.type==='road',pts=r.pts,sheet=Skins10.create(0,0,0,street?.449:.294);
-   const woodWay=r===paths[1]||r===paths[3],reach=street?17.66:9.52;
-   const water=p=>p.y<4.11&&coast(p.x,p.z)>-7;
+   const east=r===roads[1],woodWay=r===paths[1]||r===paths[3],reach=east?14.82:street?17.66:9.52;
+    // Crossings are different top surfaces, even when both arcs belong
+    // to this same survey. Choose by foot level at the underpass.
+    const down=east?Skins10.create(0,0,0,.449):null;
+    const water=p=>p.y<4.11&&coast(p.x,p.z)>-7;
    const high=p=>p.y-groundY(p.x,p.z)>(street?3.093:1.293)||water(p);
    let last=-99,next=12.6,carry=false;
    for(let i=1;i<pts.length;i++){
      const p=pts[i-1],n=pts[i],w=p.w,t=n.w,mid={x:(p.x+n.x)*.5,z:(p.z+n.z)*.5,dx:p.dx,dz:p.dz,y:(p.y+n.y)*.5};
-     const a=point(p,-w),b=point(n,-t),c=point(n,t),d=point(p,w),{m,f,l}=patch(mid.x,mid.z);
+     const layby=east?(p.stop||0)*3.346:0,after=east?(n.stop||0)*3.346:0;
+     const a=point(p,-w),b=point(n,-t),c=point(n,t+after),d=point(p,w+layby),{m,f,l}=patch(mid.x,mid.z);
+     const terrace=east||street&&abs(mid.z+3209)<14&&abs(mid.x-5395)<69;
      const junction=atJunction(mid.x,mid.z,1.31);
      const lane=u=>r===roads[1]?3.43:3.769+.744*(u.w-7);
      const car=lane(p),car2=lane(n);
      const bridge=high(p)||high(n);
-     sheet(a,b,c,d);
+     (down&&p.l>489?down:sheet)(a,b,c,d);
      if(!street)l.face(a,b,c,d,woodWay?0xbd9163:0xcdbba3);
      if(street){
-       strip(l,p,n,-car,car,-car2,car2,.003,asph,plain);
-       for(let s of both)strip(l,p,n,s*car,s*w,s*car2,s*t,.009,sand,plain);
+       strip(l,p,n,-car,car+layby,-car2,car2+after,.003,asph,plain);
+       for(let s of both){
+          const e=s>0?layby:0,h=s>0?after:0;
+          const opening=terrace&&r===roads[0]&&s>0&&abs(mid.x-5395)<6;
+          strip(l,p,n,s*car+e,s*w+e,s*car2+h,s*t+h,.009,opening?asph:sand,plain);
+          if(terrace&&!junction)strip(l,p,n,s*(car-.294)+e,s*(car-.101)+e,s*(car2-.294)+h,s*(car2-.101)+h,.097,pearl,plain)
+       }
        if(!junction)strip(l,p,n,-.16,.16,-.16,.16,.081,0xe8ce7d,plain);
-       strip(m,p,n,-car,car,-car2,car2,.003,asph,asphalt);
+       strip(m,p,n,-car,car+layby,-car2,car2+after,.003,asph,asphalt);
+       if(max(layby,after)>.211&&i%2===0){
+          strip(m,p,n,car-.27,car-.103,car2-.27,car2-.103,.038,pearl);
+          strip(l,p,n,car-.27,car-.103,car2-.27,car2-.103,.091,pearl)
+       }
        if(!junction){
          for(let k of both)strip(m,p,n,k*.063,k*.145,k*.063,k*.145,.021,0xe7bb61);
          if(p.w>8.66&&i%3===0)for(let k of both)strip(m,p,n,k*2.85,k*2.933,k*2.85,k*2.933,.021,pearl)
        }
        for(let s of both){
           const turnIn=junction&&joints.some(j=>abs(mid.x-j.x)<j.w+1.31&&abs(mid.z-j.z)<4&&(p.dx*s)<0);
-          strip(m,p,n,s*car,s*w,s*car2,s*t,turnIn?.003:.039,turnIn?asph:sand,turnIn?asphalt:travertine);
+          const edgeA=s*car+(s>0?layby:0),edgeB=s*car2+(s>0?after:0),wa=s*w+(s>0?layby:0),wb=s*t+(s>0?after:0);
+          strip(m,p,n,edgeA,wa,edgeB,wb,turnIn?.003:.039,turnIn?asph:sand,turnIn?asphalt:travertine);
           if(!turnIn){
-             strip(m,p,n,s*(car-.182),s*(car-.087),s*(car2-.182),s*(car2-.087),.021,pearl);
-             strip(m,p,n,s*car,s*(car+.187),s*car2,s*(car2+.187),.052,concrete);
-             fascia(f,point(p,s*car,.051),point(n,s*car2,.051),.069,concrete);
-             strip(f,p,n,s*(car+.849),s*(car+1.032),s*(car2+.849),s*(car2+1.032),.053,0xd7b06e);
-             const k=point(p,s*car,.041),j=point(p,s*w,.041);
-             f.face(k,j,tint(j,point(n,s*t,.041),.021),tint(k,point(n,s*car2,.041),.021),0x9d958a)
+             strip(m,p,n,edgeA-s*.182,edgeA-s*.087,edgeB-s*.182,edgeB-s*.087,.021,pearl);
+             strip(m,p,n,edgeA,edgeA+s*.187,edgeB,edgeB+s*.187,.052,concrete);
+             fascia(f,point(p,edgeA,.051),point(n,edgeB,.051),.069,concrete);
+             strip(f,p,n,edgeA+s*.849,edgeA+s*1.032,edgeB+s*.849,edgeB+s*1.032,.053,0xd7b06e);
+             const k=point(p,edgeA,.041),j=point(p,wa,.041);
+             f.face(k,j,tint(j,point(n,wb,.041),.021),tint(k,point(n,edgeB,.041),.021),0x9d958a)
           }
        }
      }else{
@@ -481,8 +680,8 @@ const JadeWest10=(()=>{
      if(bridge){
        const depth=street?.478:.321;
        m.face(low(a,-depth),low(d,-depth),low(c,-depth),low(b,-depth),coal);
-       if(p.l-last>reach||!carry){
-         bridgePier(m,f,l,p,street,water(p));last=p.l
+       if((p.l-last>reach||!carry)&&(!east||safePier(p))){
+         bridgePier(m,f,l,p,street,water(p),terrace);last=p.l
        }
        if(street)for(let s of both){
          const u=point(p,s*w*.52,-.45),v=point(n,s*t*.52,-.45);
@@ -497,14 +696,20 @@ const JadeWest10=(()=>{
           wall(m,f,u,v,i%3===0);
           l.face(u,v,base(v),base(u),stone)
         }
+        const wa=s*(w-.095)+(s>0?layby:0),wb=s*(t-.095)+(s>0?after:0);
         const open=gate(r,mid,s*(w+t)/2);
+        if(terrace&&!open){
+           fascia(l,point(p,wa,.718),point(n,wb,.718),.59,slate);
+           fascia(l,point(p,wa,.849),point(n,wb,.849),.121,0xc6c1b4);
+           if(bridge)fascia(l,point(p,wa,-.412),point(n,wb,-.412),.716,0x697273)
+        }
         if(!open&&(!street||bridge||u[1]-groundY(u[0],u[2])>.836||v[1]-groundY(v[0],v[2])>.836)){
-           rail(m,f,point(p,s*(w-.095)),point(n,s*(t-.095)),woodWay?1:street?0:2,i%4===1)
+           rail(m,f,point(p,wa),point(n,wb),woodWay?1:street?0:2,i%4===1)
         }
      }
      if(p.l>=next&&p.l<r.length-9.6&&!junction){
        const side=(Math.floor(p.l/24)%2?1:-1);
-       if(!gate(r,p,side*w)){
+       if(!gate(r,p,side*w)&&!(east&&p.stop>.01)){
           const [x,y,z]=point(p,side*(w-.385));
           light(m,f,x,y,z,Math.atan2(side*p.dz,-side*p.dx),!street);
           next=p.l+(street?24.71:16.64)
@@ -584,7 +789,72 @@ const JadeWest10=(()=>{
  }
  for(let a of entrances)frontage(a);
 
+ // The main alignment runs east-west. The north arm starts on its
+ // outside edge. Replace the full curb band over the throat in both LODs;
+ // all markings follow the measured deck, including the approach grade.
+ function upperJunction(j){
+    const {m,f,l}=patch(j.x,j.z);
+    const at=(u,v,h=.074)=>{
+       let rise=u>8?(min(u,22)-8)*1.22/14:u< -8?(u+8)*5.08/58:0;
+       if(v< -7)rise=site.lookout.grade(j.z+v)-j.y;
+       return [j.x+u,j.y+rise+h,j.z+v]
+    };
+    function stripe(a,b,c,d,col=pearl,far=true){
+       const kit=far?[m,l]:[f];
+       for(let g of kit)g.face(at(...a),at(...b),at(...c),at(...d),col,plain)
+    }
+    function rect(x,z,w,d,col=pearl,far=true){
+       stripe([x-w*.5,z-d*.5],[x-w*.5,z+d*.5],[x+w*.5,z+d*.5],[x+w*.5,z-d*.5],col,far)
+    }
+    for(let side of both){
+       const uv=(a,r=3.231)=>[side*(6.661-r*cos(a)),-7+r*sin(a)];
+       for(let i=0;i<9;i++){
+          const t=PI*.5*i/9,h=PI*.5*(i+1)/9;
+          const a=uv(t),b=uv(h),inside=[0,b[1]],outside=[0,a[1]];
+          for(let kit of [m,l]){
+             kit.face(at(...a,.056),at(...b,.056),at(...inside,.056),at(...outside,.056),asph,kit===m?asphalt:plain);
+             kit.face(at(...a,.056),at(...b,.056),at(7.88*side,b[1],.056),at(7.88*side,a[1],.056),sand,plain)
+          }
+          const p=uv(t,3.427),q=uv(h,3.427);
+          stripe(a,b,q,p);
+          const A=(v,r)=>[side*(8.59-r*sin(v)),-8.726+r*cos(v)];
+          if(i%2===0)stripe(A(t,6.931),A(h,6.931),A(h,6.796),A(t,6.796),0xe1daca,false)
+       }
+       const u=side*(j.w+4.71);
+       for(let k=-4;k<=4;k++)rect(u,k*.802,2.969,.379);
+       // Flanking walk bands turn along the kerb. Do not place any
+       // island, post or painted stop inside the accessible crossing.
+       for(let z of [-4.542,4.542])rect(u,z,2.98,.279,0xd6b260,false);
+       const c=side*16.88,v=-side*1.77;
+       rect(c,v,3.363,.243);
+       stripe([c-side*2.521,v],[c-side*.952,v-.727],[c-side*.952,v+.727],[c-side*2.521,v]);
+       for(let k=0;k<2;k++){
+          const n=side*(13.18+2.796*k);
+          rect(n,0,2.418,.186,0xecc364,false)
+       }
+    }
+    for(let k=-4;k<=4;k++)rect(k*.738,-9.638,.354,2.645);
+    rect(-1.77,-11.573,3.22,.316);
+    // One uphill lane, with a bifurcated arrow before the halt line.
+    rect(-1.726,-13.982,.21,2.269,pearl,false);
+    rect(-1.726,-13.066,1.215,.196,pearl,false);
+    for(let k of both){
+       const x=-1.726+.51*k,v=-13.066;
+       stripe([x+.674*k,v],[x,v-.426],[x,v+.426],[x+.674*k,v],pearl,false)
+    }
+    // The underhung crosshead carries the corners over the falling slope.
+    for(let k of both){
+       const x=j.x+k*3.984,z=j.z-6.017,y=j.y-1.056;
+       for(let kit of [m,l]){
+          kit.panel(x,y,z,1.209,1.041,4.437,slate);
+          kit.panel(x,y+.476,z,1.239,.123,4.527,brass)
+       }
+       body(x,z,1.209,4.437,0,y-.52,y+.531,'beam')
+    }
+ }
+
  function junction(j){
+    if(j===joints[0]){upperJunction(j);return}
     const {m,f}=patch(j.x,j.z),p=roads[0].pts;
     const grade=(x,z)=>j.z===-2980?51+(5160-x)*2/190:90.86;
     const pt=(x,z,h=.073)=>[x,grade(x,z)+h,z];
@@ -627,12 +897,17 @@ const JadeWest10=(()=>{
        sheet(p,q,core);l.face(p,q,core,core,slate);
        m.face(p,q,core,core,asph,asphalt);
        if(i===n)continue;
+       l.face(low(p,.068),low(q,.068),at(k,r-2.736,.068),at(i,r-2.736,.068),sand,plain);
+       l.face(at(i,r-2.939,.093),at(k,r-2.939,.093),at(k,r-3.17,.093),at(i,r-3.17,.093),pearl);
        m.face(low(p,.041),low(q,.041),at(k,r-2.736,.041),at(i,r-2.736,.041),sand,travertine);
        f.face(at(i,r-3.042,.047),at(k,r-3.042,.047),at(k,r-3.172,.047),at(i,r-3.172,.047),pearl);
        wall(m,f,p,q,i%2===1);l.face(p,q,base(q),base(p),stone);
-       if(abs(p[2]-z)>3.764||p[0]>x)rail(m,f,p,q,0,i%4===0);
-       if(i%7===2&&abs(p[2]-z)>4.3)light(m,f,...at(i,r-.551),0,true)
+       const south=p[2]>z&&abs((p[0]+q[0])*.5-x)<4.179;
+       if(!south&&(abs(p[2]-z)>3.764||p[0]>x))rail(m,f,p,q,0,i%4===0);
+       if(!south&&i%7===2&&abs(p[2]-z)>4.3)light(m,f,...at(i,r-.551),0,true)
     }
+    l.disc(x,y+.214,z,3.821,.437,0x6e8554,plain,20);
+    l.disc(x,y+.219,z,4.08,.026,0xe5ba6a,plain,20);
     m.disc(x,y+.167,z,3.325,.343,concrete,plain,34);
     m.disc(x,y+.359,z,3.12,.068,olive,plain,32);
     body(x,z,6.56,6.56,0,y,y+.387,'planter');
@@ -742,6 +1017,104 @@ const JadeWest10=(()=>{
       }
    }
  }
+ // Local drainage on the uphill side of the lower carriageway. The
+ // facing lies outside the sidewalk. Its toe covers any exposed footing,
+ // its coping follows the rocks, and the lower side opens onto a bank.
+ const gardens=[],skirt=Skins10.create(0,0,0,.164),heads=Skins10.create(0,0,0,.171);
+ const coil=roads[1].pts;
+ const under=(x,z,y,r)=>masks.some(a=>a.kind==='pier'&&abs(a.x-x)<a.w+r&&abs(a.z-z)<a.d+r&&a.top>y+.074);
+ const cutEdge=(p,s,from,to)=>{
+    const t=p.l,fade=L(.096,1,R8.smooth(0,8,min(t-from,to-t)));
+    const offset=(d,h=0)=>point(p,s*(5.9+d),h);
+    const earth=d=>{const v=offset(d);return groundY(v[0],v[2])};
+    const m=clamp(earth(6.18)-p.y+.464,.917,3.638)*fade;
+    const lip=offset(1.662),bed=earth(1.662);
+    const top=offset(2.15+.149*m,m),heel=offset(1.268,min(-.191,bed-p.y-.411));
+    const spine=offset(3.043+.112*m,m-.14),out=offset(5.777,earth(5.777)-p.y-.084);
+    const close=under(lip[0],lip[2],bed,1.212);
+    return {t,y:p.y,m,heel,top,offset,close,spine,out}
+ };
+ for(let [side,from,to] of [[1,469.27,558.62],[-1,555.474,610.32]]){
+    let last=null,len=0;
+    for(let k=0;k<coil.length;k++){
+       const p=coil[k];if(p.l<from||p.l>to)continue;
+       const b=cutEdge(p,side,from,to),a=last;last=b;
+       if(!a)continue;
+       const {m,l,f}=patch(p.x,p.z);
+       const bead=(u,v,g,h,material=plain)=>f.face(a.offset(u,h),b.offset(u,h),b.offset(v,h),a.offset(v,h),g,material);
+       const A=a.offset(-.012,-.074),B=b.offset(-.012,-.074),C=b.offset(1.573,-.127),D=a.offset(1.573,-.127);
+       m.face(A,B,C,D,0x918e82,frameMat);skirt(A,B,C,D);
+       m.face(D,C,b.heel,a.heel,0x776e65,frameMat);
+       bead(.068,.321,0xc4c2b3,-.067);bead(.417,.892,0x33403f,-.083);
+       bead(.953,1.387,0xb9b5a1,-.097);
+       for(let i=0;i<6;i++){
+          const v=i/6,w=v+.062;
+          const A=a.offset(.42,-.079),B=b.offset(.42,-.079),C=b.offset(.89,-.079),D=a.offset(.89,-.079);
+          f.face(tint(A,B,v),tint(A,B,w),tint(D,C,w),tint(D,C,v),0x8a958d)
+       }
+       const ac=low(a.top,.067),bc=low(b.top,.067);
+       m.face(a.heel,b.heel,b.top,a.top,k%4?0x82796b:0x948a78,frameMat);
+       l.face(a.heel,b.heel,b.top,a.top,0x857e6f);
+       m.face(a.top,b.top,b.spine,a.spine,0xafa590,travertine);
+       l.face(a.top,b.top,b.spine,a.spine,0xaca38e);
+       heads(a.top,b.top,b.spine,a.spine);
+       m.face(a.spine,b.spine,b.out,a.out,0x6d8053,frameMat);
+       heads(a.spine,b.spine,b.out,a.out);
+       fascia(m,ac,bc,.136,0xb9b19d);
+       const h=max(a.m,b.m),bands=clamp(Math.round(h/.53),2,6);
+       const panel=(s,j,n,inc)=>{
+          const t=clamp((j+.052*sin(s.t*7.1+j*.274))/n,.034,.998);
+          const v=tint(s.heel,s.top,t);
+          const dx=s.heel[0]-s.top[0],dz=s.heel[2]-s.top[2];
+          return [v[0]+inc*dx,v[1],v[2]+inc*dz]
+       };
+       for(let j=0;j<bands;j++){
+          const h=.021+hash(k,j)*.063;
+          const color=j===0?0x716c61:[0x9a9183,0x8c8578,0x9f9282,0x898779][(k+j*3)%4];
+          const q=panel(a,j,bands,h),r=panel(b,j,bands,h);
+          const u=panel(a,j+.94,bands,h*.74),v=panel(b,j+.94,bands,h*.74);
+          f.face(q,r,v,u,color,frameMat);
+          f.face(u,v,panel(b,j+.968,bands,0),panel(a,j+.968,bands,0),0x675d4f);
+          if(j===1&&k%4===0){
+             const A=tint(q,u,.56),B=tint(r,v,.56);
+             f.pole(A,B,.041,0x515453,plain,5)
+          }
+       }
+       barrier(a.top,b.top,.35,min(a.heel[1],b.heel[1]),max(ac[1],bc[1]),'abutment');
+       barrier(a.offset(1.573),b.offset(1.573),.316,min(a.heel[1],b.heel[1]),
+         max(a.y+.36*a.m,b.y+.36*b.m),'abutment');
+       if(h>.45&&!b.close&&hash(k,719)>.15){
+          const q=tint(b.top,b.spine,.684);
+          const v=.618+.651*hash(164,k);
+          Canopy10.clump(green.add,Canopy10.frame(q[0],q[1]-.144,q[2],v*1.217,v*.879,v,2.399*k),
+            k%4===1?0xa2b57b:0x95b989,k%3,135,21,false);
+          gardens.push(q)
+       }
+       if(p.l>len&&p.l>from+3.711&&p.l<to-3.482){
+          const q=tint(b.top,b.spine,.567);
+          m.disc(q[0],q[1]+.222,q[2],.087,.525,edge,plain,7);
+          m.disc(q[0],q[1]+.451,q[2],.085,.126,led,lit,7);
+          Skyline9.lamp(q[0],q[1]+.437,q[2],.324,.431,.748);len=p.l+10.336
+       }
+    }
+ }
+ // Windward: low clumps and outcrops. The tighter inside of the loop
+ // has low growth so a descending rider can see the return branch.
+ for(let i=0;i<173;i++){
+    const a=i*2.39996,r=sqrt(hash(i,467));
+    const east=i%3===1;
+    const x=(east?5399:5372)+(east?14:18)*r*cos(a),z=(east?-3464:-3444)+(east?16:33)*r*sin(a);
+    const y=groundY(x,z);
+    if(Province.star10.reserve(x,z,4.18)||under(x,z,y,1.643))continue;
+    if(coil.some(p=>hypot(p.x-x,p.z-z)<8.071&&p.y-y<5.739))continue;
+    if(gardens.some(p=>(p[0]-x)**2+(p[2]-z)**2<2.752))continue;
+    const h=hash(i,23)*1.679+.794;
+    const shade=[0x9bab73,0x6c985f,0xb2b776,0x7fa574][i%4];
+    Canopy10.clump(green.add,Canopy10.frame(x,y-.108,z,h*.972,h*.796,h*1.072,a),shade,i%3,182,28,false);
+    gardens.push([x,y,z])
+ }
+
+
  green.finish();
  function board(x,y,z,a,w,caption,sub){
    const {m,small}=patch(x,z);
@@ -762,6 +1135,181 @@ const JadeWest10=(()=>{
  board(5133,51.282,-2986.278,0,2.463,'暮光花街','TWILIGHT');
  board(4784,3.18,-3177.795,PI,2.72,'星汀泊台','WEST PIER');
  board(5252,3.18,-3314.773,PI,2.72,'海棠长堤','EAST QUAY');
+ // The descending lane pulls into an inset bay. A marked crossing links
+ // that landing to a separate uphill viewing court. Its western overlook
+ // rests on two bents, away from the rising principal carriageway.
+ const overlook=(()=>{
+    const p=site.lookout,{x,z,y,grade}=p,{m,f,l,small}=patch(x,z);
+    const deck=Skins10.create(0,0,0,.61),rim=[],pivot=[5434.4,y,z];
+    function cap(a,b,c,d,col,paved=travertine){
+       deck(a,b,c,d);m.face(a,b,c,d,col,paved);l.face(a,b,c,d,col);
+       m.face(low(a,-.608),low(d,-.608),low(c,-.608),low(b,-.608),edge)
+    }
+    const at=(a,r=8.383,h=0)=>[pivot[0]-r*cos(a),y+h,z+r*sin(a)];
+    for(let j=0;j<=32;j++){
+       const a=PI*(j/32-.5),p=at(a);
+       rim.push(p);
+       if(!j)continue;
+       const b=a-PI/32,q=at(b);
+       cap(q,p,pivot,pivot,j%2?0xded2bd:0xd4cab9);
+       m.face(at(b,7.88,.011),at(a,7.88,.011),at(a,7.55,.011),at(b,7.55,.011),pine);
+       f.face(at(b,7.446,.015),at(a,7.446,.015),at(a,7.397,.015),at(b,7.397,.015),brass,brushed);
+       if(j%4===0){
+          f.face(at(a,7.393,.012),at(a-.007,7.393,.012),at(a-.007,5.21,.012),at(a,5.21,.012),brass,brushed)
+       }
+    }
+    const atX=(v,s)=>[v,y,z+8.383*s],elbow=5440.1;
+    cap(atX(pivot[0],-1),atX(pivot[0],1),atX(elbow,1),atX(elbow,-1),sand);
+    // Crossfall is taken from the same samples used by the road physics.
+    const mouth=(s,h=0)=>[5448.166,grade(z+s)+h,z+s];
+    const start=t=>[elbow,y,z+t*8.383/4.71];
+    for(let k=-4;k<4;k++){
+       const a=4.71*k/4,b=4.71*(k+1)/4;
+       cap(start(a),start(b),mouth(b),mouth(a),k%2?sand:0xd9cdba);
+       f.face(low(start(a),.013),low(start(a+.018),.013),mouth(a+.018,.013),mouth(a,.013),0xb8a991)
+    }
+    rim.push(atX(elbow,1),mouth(4.71),mouth(-4.71),atX(elbow,-1),atX(pivot[0],-1));
+    for(let j=1;j<rim.length;j++){
+       const A=rim[j-1],B=rim[j];
+       if(A[0]>=5448&&B[0]>=5448)continue;
+       const N=Math.ceil(hypot(A[0]-B[0],A[2]-B[2])/2.27);
+       for(let i=0;i<N;i++){
+          const a=tint(A,B,i/N),b=tint(A,B,(i+1)/N);
+          fascia(m,a,b,.805,slate);fascia(l,a,b,.815,slate);
+          rail(m,f,a,b,1,true);
+          fascia(l,low(a,1.03),low(b,1.03),.32,gold)
+       }
+    }
+    const foundation=[[5431.5,-3360],[5431.5,-3350],[5438,-3361],[5438,-3349]];
+    for(let [X,Z] of foundation){
+       post(m,l,X,Z,y-.552,1.354,1.361,travertine);
+       const ground=groundY(X,Z),r=X<x?1:-1;
+       if(ground<y-4.747){
+         pileShoe(m,l,X,Z,2.342,y-1.211);
+         m.pole([X,y-5.261,Z],[X-r*2.91,y-.988,Z],.423,concrete,plain,7);
+         m.pole([X,y-5.261,Z],[X+r*2.41,y-.988,Z],.418,concrete,plain,7)
+       }
+    }
+    for(let k of [-1,1]){
+       m.panel(5435,y-.799,z+k*5.27,13.657,.753,1.373,slate);
+       l.panel(5435,y-.799,z+k*5.27,13.657,.751,1.373,slate);
+       body(5435,z+k*5.27,13.657,1.373,0,y-1.176,y-.413,'beam')
+    }
+    for(let s of both){
+       const b=mouth(s*4.71),q=mouth(s*6.164);
+       rail(m,f,b,q,0,true)
+    }
+    const crown=Skins10.create(0,0,0,.151);
+    const roof=(t,e)=>[5436+e*(3.672+1.387*cos(PI*t*.5)),y+3.776+.858*cos(PI*t*.714)+.536*e*sin(PI*t)+.182*e*e,z+t*6.932];
+    for(let i=0;i<18;i++)for(let k of [-1,1]){
+       const a=i/9-1,b=(i+1)/9-1,A=roof(a,0),B=roof(b,0),C=roof(b,k),D=roof(a,k);
+       crown(A,B,C,D);
+       m.face(A,B,C,D,i%3?0xf2ebde:0xece0c8);
+       l.face(A,B,C,D,i%3?0xf2ebde:0xece0c8);
+       fascia(m,C,D,.172,brass,brushed);
+       f.pole(low(A,-.157),low(D,-.157),.075,wood,ipe,6);
+       f.pole(low(C,-.197),low(D,-.197),.032,led,lit,6)
+    }
+    for(let s of both){
+       const Z=z+s*5.41;
+       for(let k of both){
+          const X=5436+k*2.63,h=roof(.781*s,k*.67)[1];
+          m.disc(X,(y+h)*.5,Z,.132,h-y,edge,plain,8);
+          l.disc(X,(y+h)*.5,Z,.165,h-y,edge,plain,6);
+          m.pole([X,y+2.377,Z],low(roof(.77*s,k*.16),-.113),.077,brass,brushed,7);
+          body(X,Z,.27,.27,0,y,h,'post')
+       }
+       const x=5436;
+       m.panel(x,y+.309,Z,3.398,.44,.889,wood,ipe);
+       f.panel(x,y+.558,Z,3.487,.064,.927,0xc39362,ipe);
+       for(let k=0;k<3;k++)f.panel(x,y+.686+.119*k,Z+.381*s,3.42,.105,.076,wood,ipe);
+       body(x,Z,3.48,.956,0,y,y+.98,'bench');
+       light(m,f,5432,y,z+s*6.684,0,true)
+    }
+    // The long darker strip is paved and driveable to the end of its
+    // taper. The paired crosswalk continues across both directions.
+    const paint=(x,z,dx,dz,c,h=.089)=>{
+       const at=(u,v)=>[x+u,grade(z+v)+h,z+v];
+       for(let g of [m,l])g.face(at(-dx,-dz),at(-dx,dz),at(dx,dz),at(dx,-dz),c)
+    };
+    for(let k=-4;k<=8;k++)paint(5454+k*.753,z,.173,1.32,pearl);
+    for(let side of both){
+       paint(5454+side*1.735,z+side*2.46,1.539,.122,pearl);
+       paint(5454+side*1.726,z+side*6.934,.092,1.289,pearl);
+       for(let r of both){
+          const arm=(x,v)=>[5454+1.726*side+x,grade(z+v*side)+.121,z+v*side];
+          const a=arm(0,5.013),b=arm(r*.61,6.28),c=arm(0,6.107);
+          for(let g of [m,l])g.face(a,b,c,a,pearl)
+       }
+    }
+    const X=5459.07;
+    for(let t of [-9.617,-3.734,4.177,9.43])paint(X,z+t,1.272,.086,0xdfc080);
+    for(let t of [-8.922,-4.641,5.882,8.885])paint(X+1.327,z+t,.087,.65,pearl);
+    for(let side of both){
+       const u=5462.773,v=z+side*6.321;
+       light(m,f,u,grade(v),v,PI*.5);
+       m.disc(u,grade(v)+.194,v,.126,.193,brass,brushed,12)
+    }
+    board(5441.171,y,z-4.77,0,2.473,'听岚观湖台','TERRACE    /    VISTA');
+    board(5462.903,grade(z-3.44),z-3.44,-PI*.5,1.793,'临时下客','DROP   OFF');
+    const id='jadeVista10',title='东湾盘山路 · 听岚观湖台',entry={x:5434.821,y,z};
+    const camAt=[5428.834,y+1.51,z],aim=[[5262,8,-3338,'长堤灯塔'],[4856,18,-3198,'观湖花街'],[5396,38,-3470,'双层回转桥']];
+    const use=()=>{
+       const s={kind:'jadeWestView',title,k:0,zoom:false};
+       s.buttons=[['KeyC','换方向',()=>{s.pan=s.tilt=0;s.k=(s.k+1)%aim.length}],
+          ['Space',()=>s.zoom?'看全景':'望远',()=>s.zoom=!s.zoom],['KeyF','留影',()=>Trips.snapshot(title)],
+          ['KeyE','离开',()=>Trips.leave(true)]];
+       s.tick=(dt,j)=>{s.pan+=j.h*dt;s.tilt=clamp(s.tilt+j.v*dt,-.819,.821);Trips.status(aim[s.k][3],'拖动环顾 · 空格调焦 · F 拍照')};
+       s.lens=()=>{
+          const [X,Y,Z]=aim[s.k],a=X-camAt[0],b=Z-camAt[2];
+          Trips.camera(...camAt,Math.atan2(a,-b)+s.pan,Math.atan2(Y-camAt[1],hypot(a,b))+s.tilt,s.zoom?28:64)
+       };
+       return Trips.begin(s)
+    };
+    const yaw=Math.atan2(aim[0][0]-entry.x,entry.z-aim[0][2]);
+    Trips.point(id,title,entry.x,y,z,yaw,-.142,'在双曲檐下休息，向西看长堤上的灯塔，也可回看回转桥。',2.714);
+    const act=R8.action(entry.x,y,z,2.362,'听岚观湖台 · 观景留影',use,()=>abs(P.y-y)<1.116&&!state.travel,.58);
+    Trips.shortcuts[id]=use;
+    return {id,title,entry,camAt,aim,use,act}
+ })();
+
+ // The original star walk has a 574 m draw limit. A passenger looking
+ // down from a high wing must still see the continuous connection at the
+ // split. Trace the *same* cross sections, slightly below the near layer.
+ const shoreTrace=StarIsle10.routes[2].samples;
+ const trailLine=model(group('星环山径 · 连续底层',root),false);
+ let farSteps=0;
+ for(let j=1;j<shoreTrace.length;j++){
+    const p=shoreTrace[j-1],q=shoreTrace[j];
+    if(p.x<4510||p.x>5443||p.z< -3844||p.z> -2967)continue;
+    const at=(n,s,h=-.027)=>[n.x+s*n.r*n.nz,n.y+h,n.z-s*n.r*n.nx];
+    const l=trailLine;
+    l.face(at(p,-1),at(q,-1),at(q,1),at(p,1),0xbeb4a1);
+    for(let k of both){
+       const A=at(p,k),B=at(q,k);
+       l.face(A,B,base(B,.36),base(A,.36),0x81765f);
+       l.face(at(p,k,-.014),at(q,k,-.014),at(q,k*.855,-.014),at(p,k*.855,-.014),0x9f967d)
+    }
+    farSteps++
+ }
+ trailLine.end();
+ // Mark the public paths across the two actual seams. The collision and
+ // the grades remain those of the star walk, not a level cover plane.
+ const p0=site.bay,p1=shoreTrace[p0.j],p2=shoreTrace[p0.j+1];
+ const {m:nearLink,l:farLink}=patch(p0.x,p0.z);
+ const tip=(n,e,v)=>[n.x+v*n.nz+e*n.nx,n.y+.028,n.z-v*n.nx+e*n.nz];
+ for(let e of [-1,1]){
+    let a=tip(p1,0,2.309*e),b=tip(p2,0,2.309*e);
+    const row=e>0?paths[2].pts.at(-1):paths[3].pts[0];
+    const left=point(row,-row.w,.015),right=point(row,row.w,.015);
+    if(hypot(left[0]-a[0],left[2]-a[2])>hypot(right[0]-a[0],right[2]-a[2]))[a,b]=[b,a];
+    for(let g of [nearLink,farLink]){
+       g.face(a,b,right,left,0xcab790);
+       const A=tip(p1,0,2.241*e),B=tip(p2,0,2.241*e);
+       g.face(A,B,tip(p2,0,2.046*e),tip(p1,0,2.046*e),0xebe1bd)
+    }
+ }
+
  for(const p of patches.values()){
    p.m.end();p.f.end();p.l.end();delete p.m;delete p.f;delete p.l;p.g.visible=false
  }
@@ -782,6 +1330,13 @@ const JadeWest10=(()=>{
     }
  }
  detailCallbacks.push(update);
- return {...site,root,update,masks,views,flowers,lamps,signs,entrances,patches}
+ // Both axles share one foot height. For a wheel facing a rising
+ // ribbon, sample its own tread and repeat the complete obstacle check.
+ function tyre(x,z,y){
+    if(!site.onRibbon(x,z,y))return false;
+    const h=Skins10.support(x,z,y+.104,.166,y);
+    return h>y&&h-y<=.104&&!solidAtFoot(x,z,h,.166,1.22)
+ }
+ return {...site,root,update,tyre,masks,views,flowers,lamps,signs,entrances,patches,overlook,farSteps}
 })();
 partial9.jadeWest=JadeWest10;

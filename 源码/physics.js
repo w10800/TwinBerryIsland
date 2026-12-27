@@ -68,7 +68,8 @@ function traverseGround(x,z,startFoot=P.y){
    if(d>.000001&&max(stoneTop(x+u*.257/d,z+v*.257/d,.14),Ridge.height(x+u*.257/d,z+v*.257/d))>P.y+.49)return false
  }
  const run=hypot(x-P.x,z-P.z);
- const steep=grounded&&base>2.1&&(partial9.massif?.height(x,z)??-100)>=base-.45;
+ const steep=grounded&&base>2.1&&((partial9.massif?.height(x,z)??-100)>=base-.45||
+    (partial9.lavaLedges?.height(x,z)??-180)>=base-.45);
  const climbStep=grounded&&(steep||stoneTop(x,z,.23)>=base-.03||Ridge.height(x,z)>2&&Ridge.mask(x,z,.205)>=base-.03)?max(0,accumulatedRise+diff-.811*run):0;
  if(climbStep>.351)return false;
  const y=grounded&&(diff>=-.445||climb)?base:max(base,P.y);
@@ -81,7 +82,9 @@ function traverseGround(x,z,startFoot=P.y){
    const wheel=solidAtFoot(u,v,y,.166,1.22);
    if(wheel==='canopy'&&typeof TownWays10==='function'&&TownWays10.tyre(u,v,y))continue;
    if(wheel==='canopy'&&partial9.passRoad?.tyre(u,v,y))continue;
-   if(wheel==='canopy'&&(partial9.pearlBanks?.tyre(u,v,y)||partial9.pearlParks?.tyre(u,v,y)||partial9.pearlCruise?.tyre(u,v,y)))continue;
+   if(wheel==='canopy'&&partial9.jadeWest?.tyre(u,v,y))continue;
+   if(wheel==='canopy'&&partial9.meadowParks?.tyre(u,v,y))continue;
+   if(wheel==='canopy'&&(partial9.pearlBanks?.tyre(u,v,y)||partial9.pearlParks?.tyre(u,v,y)||partial9.estuaryTown?.tyre(u,v,y)||partial9.pearlCruise?.tyre(u,v,y)))continue;
    // One wheel meets a low kerb before the deck does. Raise only that
    // probe and recheck the tyre and fork, leaving the rider at deck level.
    if(wheel&&!(wheel.kind==='slab'&&wheel.top<=y+.104&&

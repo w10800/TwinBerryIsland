@@ -35,7 +35,8 @@
         const arm=h?(r.a<q.x?'W':'E'):(r.a<q.z?'N':'S');
         coreTowns.push(q.key);centreCars+=l.cars.length;
         const diverted=typeof Dogleg10!=='undefined'&&Dogleg10.enabled(q);
-        check((diverted?Dogleg10.matches(q,l):!ports.includes(arm)&&!r.road.j)&&l.folded&&loops.includes(l),'reserved approach',q.key,arm);
+        const sail=q.key==='sail',allowed=sail?town.doubleWay?.stem===l&&l.legs.every(k=>!k.road.orientation&&k.road.j===1&&min(k.a,k.b)>q.z+16&&max(k.a,k.b)<q.z+2*q.sz-15):diverted?Dogleg10.matches(q,l):!ports.includes(arm)&&!r.road.j;
+        check(allowed&&l.folded&&loops.includes(l),'reserved approach',q.key,arm);
         check(l.cars.length===6&&l.cars.every(v=>v.id>=1008&&v.loop===l),'central service',q.key)
       }
       check(cars.every(v=>loops.includes(v.loop)),'extra path',q.key);

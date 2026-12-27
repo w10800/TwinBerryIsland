@@ -35,13 +35,13 @@
       report.landmarks++
    }
    // Every river terminal is part of the same pedestrian graph as the
-   // 33 shop doors and the tower. Choosing a boat must remain optional.
+   // 33 shop doors and the aquarium. Choosing a boat must remain optional.
    {
       const ship=partial9.pearlCruise,parks=partial9.pearlParks,banks=partial9.pearlBanks;
       const has=ship&&parks&&banks;
       assert(!!has,'缺少澜江站点、滨河道路或江心岛');
       if(has){
-         const ids=['wardaero','wardwork','pearlTower10',...parks.places.map(p=>p.id),
+         const ids=['wardaero','wardwork','pearlAquarium10',...parks.places.map(p=>p.id),
             ...banks.lots.map(p=>p.id),...ship.stops.map(p=>p.id)];
          const graph=network.stops;
          const connected=new Set(['wardaero']);

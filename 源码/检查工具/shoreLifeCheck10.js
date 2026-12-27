@@ -136,7 +136,7 @@
        }
      }
    }
-   check(visitor===33&&slope===33&&sites.size===66&&gate===66,'沿岸覆盖',visitor,slope,sites.size,gate);
+   check(visitor===41&&slope===33&&sites.size===74&&gate===74,'沿岸覆盖',visitor,slope,sites.size,gate);
    check(bridges.size===3&&counts.audience>=2&&counts.garden>=40&&counts.hill>12&&counts.river>=62,'公共区客流',counts);
    check(day>=lanes.size*.85&&morning>16&&evening>24&&day>morning&&day>evening&&!midnight,'分时客流',morning,day,evening,midnight);
  }
@@ -189,7 +189,7 @@
       const key=store?g.kind+g.s.id[2]:g.kind==='bridge'?g.s.id:g.kind;
       if(!selected.some(v=>v.key===key))selected.push({key,g})
    }
-   check(seen.size===66&&nearCount>0&&noon>134,'客流覆盖',seen.size,nearCount,noon);
+   check(seen.size===74&&nearCount>0&&noon>134,'客流覆盖',seen.size,nearCount,noon);
    // Point the camera at each service in reach without activating or
    // redeeming it. The visitor's chat must never outrank the host.
    for(let g of stops)if(g.details.site){

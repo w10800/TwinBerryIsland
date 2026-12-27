@@ -6,8 +6,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
 const dir=process.env.OUT||fs.mkdtempSync(path.join(os.tmpdir(),'twin-mountain-pair-'));
 fs.mkdirSync(dir,{recursive:true});
-const suites=new Set((process.env.ONLY||'karst10,passRoad10,pearlCruise10').split(',').map(x=>x.trim()));
-for(const k of suites)assert(['karst10','passRoad10','pearlCruise10'].includes(k),'Unknown itinerary '+k);
+const suites=new Set((process.env.ONLY||'karst10,passRoad10,pearlCruise10,jadeIncline10').split(',').map(x=>x.trim()));
+for(const k of suites)assert(['karst10','passRoad10','pearlCruise10','jadeIncline10'].includes(k),'Unknown itinerary '+k);
 const scale=Math.max(1,Number(process.env.TIME_SCALE)||1.75);
 const room=spawn(process.env.PYTHON||'python3',['-B',path.join(__dirname,'本机房间.py')],{stdio:['ignore','pipe','pipe']});
 const ready=new Promise((resolve,reject)=>{
@@ -122,10 +122,31 @@ const ready=new Promise((resolve,reject)=>{
   // These are curb coordinates, not the road centre. The two rock-hall
   // platforms occupy opposite sides of the crossing 13.23 metres apart.
   const redwood=[-1073.305,157.063,-1739.055],strait=[-212.115,18.014,-1104.27],hall=[-744,56.51,-1036.615];
+  async function incline(){
+    const code='jadeIncline10',stops=[[5384.56,90.632,-3216.90],[5393.83,25.18,-3379.61]];
+    for(const from of [0,1]){
+       const lead=from?phone:desk,guest=other(lead);
+       if(!from)await play(lead,'inclineRidge10','听岚斜梯');
+       else await action(lead,'听岚斜梯');
+       await join(lead,code);
+       await until('进入同一斜梯车厢',()=>both(code,t=>t.from===from&&t.to===1-from&&t.age>=3.31)&&
+          trip(lead).slot===trip(guest).slot&&trip(lead).slot>=0&&trip(lead).slot<=1);
+       await press(guest,'KeyC');await press(guest,'KeyC');
+       await until('双人斜梯在山坡上交会',()=>both(code,t=>t.age>9&&t.age<17)&&
+          trip(guest).mode===2&&trip(lead).mode===0&&Math.abs(trip(desk).age-trip(phone).age)<.54);
+       const a=peer(desk),b=peer(phone),dx=b.x-a.x,dz=b.z-a.z;
+       const across=Math.abs(.99838*dx+.05684*dz);
+       assert(across>.57&&across<.83,'车内应分开站立 '+across);
+       assert(Math.abs(a.y-b.y)<2.73&&a.y>30&&a.y<86,'双人车厢高程 '+a.y+' '+b.y);
+       record(from?'同车上行与独立镜头':'同车下行与独立镜头');
+       await capture(guest,from?'incline-up':'incline-down');
+       await arrived(from?'东湾山街下车':'东湾湖畔下车',stops[1-from],52000,2.07)
+    }
+  }
   async function river(){
     const code='pearlCruise10';
     await play(desk,'pearlCruiseNorth','花埠北码头');
-    await choose(desk,1,'望潮塔码头');await join(desk,code);
+    await choose(desk,1,'海洋馆码头');await join(desk,code);
     await until('登上栖光号',()=>both(code,t=>t.host===0&&t.from===0&&t.to===1&&t.age>2));
     await press(desk,'KeyF');
     await until('领航调速',()=>both(code,t=>t.gear===2&&t.rate>1.68),18000);
@@ -269,6 +290,7 @@ const ready=new Promise((resolve,reject)=>{
     if(suites.has(boat))await karst();
     if(suites.has(road))await pass();
     if(suites.has('pearlCruise10'))await river();
+    if(suites.has('jadeIncline10'))await incline();
     assert.deepEqual(errors,[]);
     await phone.close();
     await until('触屏断开后房间恢复单人',()=>!packets.get(desk)?.msg?.peer,23000);

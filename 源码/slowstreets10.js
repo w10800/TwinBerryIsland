@@ -259,6 +259,7 @@ const SlowStreets10=(()=>{
        const frontage=q.buildings.filter(o=>o.street===r&&(h?o.x:o.z)>=a&&(h?o.x:o.z)<=b);
        const s={road:r,a,b,prev:prev?.node,next:next?.node,end:end?.kind||'',traffic,service,bus,
          frontage,kind:!r.j?'main':traffic?'street':'',motor:!r.j||traffic,roomA:a+6.2,roomB:b-6.2};
+       if(r===routes.doubleWay?.walk)SailPromenade10.segment(q,r,s);
        segments.push(s);list.push(s);
        for(const n of [s.prev,s.next])if(n)n.edges.push(s);
        if(['parking','drop','overpass','cut','through'].includes(s.end)||
@@ -306,7 +307,7 @@ const SlowStreets10=(()=>{
        if(s.roomB-s.roomA>=18&&s.prev&&s.next)courtyards.push(s)
      }
      s.driveWidth=s.kind==='main'?(s.shift10?Dogleg10.width(s):12):s.kind==='street'?min(7.96,r.width-5.76):s.kind==='access'?5.35:0;
-     s.width=s.motor?s.driveWidth:s.kind==='grove'?2.66:s.kind==='court'?5.34:4.42
+     s.width=s.sail10?6.44:s.motor?s.driveWidth:s.kind==='grove'?2.66:s.kind==='court'?5.34:4.42
    }
    for(const n of nodes){
      n.motor=n.edges.some(s=>s.motor);n.main=!n.h.j||!n.v.j;
@@ -335,6 +336,7 @@ const SlowStreets10=(()=>{
  const along=(r,d)=>r.cross+(r.bend?.(d)||0);
  const Y=(r,d)=>r.grade(d);
  function shape(s,d){
+   if(s.sail10)return [0,3.22];
    const t=clip((d-s.a)/(s.b-s.a),0,1),edge=sin(PI*t);
    const side=s.seed%2?1:-1,kind=s.kind;
    if(s.motor){
@@ -377,7 +379,12 @@ const SlowStreets10=(()=>{
    const h=r.orientation,stone=h?-3:-4,green=greens[seed%greens.length];
    const main=kind==='main',access=kind==='access';
    const concrete=walks[seed%4],track=s.doubleWay?DoubleWay10.asphalt(s):colors[kind];
+   const openings=s.openings=typeof Elevated10==='undefined'?null:Elevated10.sockets?.(q,s);
    const ds=slices(s),m=r.j?half-2.08:7.31;
+   if(openings){
+      for(const g of openings)ds.push(g.a,g.b);
+      ds.sort((p,q)=>p-q)
+   }
    let [x,w]=shape(s,a);
    for(let i=1;i<ds.length;i++){
      const u=ds[i-1],v=ds[i],[z,k]=shape(s,v);
@@ -391,8 +398,10 @@ const SlowStreets10=(()=>{
          track,s.motor&&!access?-2:stone);
        if(!near)continue;
        if(s.motor){
+         const gap=openings?.find(g=>u>=g.a-.0001&&v<=g.b+.0001);
          const edge=half-(s.shift10?.946:main?1.63:1.284);
          for(const dir of [-1,1]){
+           if(gap&&(!gap.dir||gap.dir===dir))continue;
            band(kit,r,u,v,dir>0?w:-edge,dir>0?edge:-w,
              dir>0?k:-edge,dir>0?edge:-k,.038,concrete,stone);
            if(!access){
@@ -425,6 +434,101 @@ const SlowStreets10=(()=>{
        s.motor?concrete:kind==='court'?0xd8bf98:0xb5a187,stone)
    }
  }
+ // The circulation graph includes pedestrian edges. Resolve the paved
+ // mouths individually, without adding a lane where the opposite arm
+ // is a park, gallery, footway, or a street which already turned back.
+ function localJunction(q,n){
+   if(!n||!n.motor||n.dogleg10||n.doubleWay||n.junction10)return false;
+   if(q.key==='sail'&&n.v.j===0)return false;
+   if(n.x>=1000&&n.x<=2400&&n.z>=-1800&&n.z<=-1400)return false;
+   if(typeof Elevated10!=='undefined'&&Elevated10.enabled(q)&&
+      abs(n.x-Elevated10.axis(q))<59&&abs(n.z-q.z)<3*q.sz+22)return false;
+   return true
+ }
+ function streetMouths(q,n,kit,past){
+   const {x,z,h,v}=n,y=max(h.grade(x),v.grade(z)),X=v.width/2,Z=h.width/2;
+   const legs=n.edges.filter(s=>s.motor);
+   // East, south, west and north. Local coordinates in plan have +Z south.
+   const id=s=>(s.road.orientation?0:1)+(s.prev===n?0:2);
+   const widths=[0,0,0,0];
+   for(const s of legs)widths[id(s)]=s.driveWidth*.5;
+   const [E,S,W,N]=widths,motor=legs.length;
+   if(motor===0)return false;
+   if(motor===2&&((E&&W&&E===W)||(S&&N&&S===N)))return false;
+   const pavement=n.main?colors.main:n.traffic?colors.street:colors.access;
+   const pad=n.shop?0xb09d7e:0x9f9e83;
+   const at=(p,k)=>[x+p[0],y+k,z+p[1]];
+   const area=(p,a,b)=>(a[0]-p[0])*(b[1]-p[1])-(a[1]-p[1])*(b[0]-p[0]);
+   function face(m,a,b,c,d,dy,tint,style=-2){
+      if(area(a,b,c)>0)m.face(at(c,dy),at(b,dy),at(a,dy),at(d,dy),tint,style);
+      else m.face(at(a,dy),at(b,dy),at(c,dy),at(d,dy),tint,style)
+   }
+   function paint(a,b,w,tint){
+      const dx=b[0]-a[0],dz=b[1]-a[1],f=.5*w/max(.001,hypot(dx,dz));
+      const edge=(p,s)=>[p[0]-s*f*dz,p[1]+s*f*dx];
+      face(kit,edge(a,1),edge(b,1),edge(b,-1),edge(a,-1),.025,tint,-1)
+   }
+   const stone=0xd9cfb8,ink=0xe7debe;
+   for(const m of [kit,past])m.horizontal(x,y+.001,z,2*X,2*Z,pad,-2);
+   // Folded shuttles turn across the full width. Keep the turning head
+   // inside the plaza, well short of the inactive pedestrian mouths.
+   if(n.turnHead&&motor>1){
+     const circle=i=>[5.554*cos(i*PI/10),5.554*sin(i*PI/10)];
+     for(let j=0;j<20;j++)for(let m of [kit,past])
+       face(m,[0,0],circle(j),circle(j+1),[0,0],.019,pavement)
+   }
+   if(motor===2&&(E||W)&&(N||S)){
+      // A two-arm corner is one swept quarter turn. Keep a wider outside
+      // shoulder where the shuttle folds back across the local apron.
+      const u=E?1:-1,t=S?1:-1;
+      const curve=(i,k)=>{
+         const a=i*PI/16,f=sin(a),g=cos(a);
+         const r=n.turnHead&&k>0?min(1.39,X-W-E,Z-N-S)*sin(2*a)**2:0;
+         return [u*(X-(X+k*(N+S)+r)*f),t*(Z-(Z+k*(E+W)+r)*g)]
+      };
+      n.corner10=Array.from({length:9},(_,j)=>{const p=curve(j,0);return [x+p[0],z+p[1]]});
+      for(let i=0;i<8;i++){
+        for(let m of [kit,past])face(m,curve(i,-1),curve(i,1),curve(i+1,1),curve(i+1,-1),.011,pavement);
+        for(let k of [-.973,.973])if(!n.turnHead||k<0)paint(curve(i,k),curve(i+1,k),.103,stone);
+        if(!n.turnHead&&i%2===0)paint(curve(i,0),curve(i+1,0),.083,ink)
+      }
+      n.mouth10='bend';return true
+   }
+   const p0=[0,0];
+   const triangle=(a,b)=>{
+      if(abs(area(p0,a,b))<.00001)return;
+      for(let m of [kit,past])face(m,p0,a,b,p0,.011,pavement)
+   };
+   const tip=(j,k)=>[[X,E*k],[-S*k,Z],[-X,-W*k],[N*k,-Z]][j];
+   for(let i=0;i<4;i++)if(widths[i]){
+      let skip=1;while(!widths[(i+skip)%4])skip++;
+      const j=(i+skip)%4;
+      let a=tip(i,1),b=tip(j,-1);
+      triangle(tip(i,-1),a);
+      if(skip===4){
+        // One vehicle approach at a pedestrian entrance: a rounded,
+        // flush pickup bay with a striped pedestrian side, no exit arrow.
+        const k=n.turnHead?5.723:widths[i],theta=i*PI*.5;
+        for(let step=0;step<=10;step++){
+          const t=theta+PI*(.5+step*.1),p=[cos(t)*k,sin(t)*k];
+          triangle(a,p);paint(a,p,.122,step%2?stone:0xe2ae5f);a=p
+        }
+        triangle(a,b);paint(a,b,.123,stone);continue
+      }
+      if(skip===1){
+        const corner=i%2?[a[0],b[1]]:[b[0],a[1]],start=a;
+        for(let k=1;k<=4;k++){
+          const f=k*.25,g=1-f;
+          const p=[0,1].map(d=>g*g*start[d]+2*g*f*corner[d]+f*f*b[d]);
+          triangle(a,p);if(!n.turnHead||hypot(...p)>5.63)paint(a,p,.102,stone);a=p
+        }
+      }else{
+        triangle(a,b);if(!n.turnHead)paint(a,b,.116,stone)
+      }
+   }
+   n.mouth10=['walk','bay','transition','tee','cross'][motor];
+   return true
+ }
  function crossings(n,s,dir){
    if(!n||n.junction10||!s.motor||s.kind==='access'||s.b-s.a<13)return false;
    if(!n.h.j&&!n.v.j)return true;
@@ -442,7 +546,16 @@ const SlowStreets10=(()=>{
    if(!s.motor||L<2)return;
    const h=r.orientation,R=s.driveWidth*.5;
    const paint=0xede5ca,amber=0xf2ba58;
-   const line=(lo,hi,side,w,y,c,glow=0)=>strip(kit,r,max(a,lo),min(b,hi),side,w,y,c,-1,glow);
+   const line=(lo,hi,side,w,y,c,glow=0)=>{
+      lo=max(a,lo);hi=min(b,hi);
+      // No longitudinal paint on top of a merging lane or zebra.
+      if(s.openings)for(const p of s.openings){
+         if(hi<=p.a||lo>=p.b)continue;
+         if(lo<p.a-.31)strip(kit,r,lo,p.a,side,w,y,c,-1,glow);
+         lo=p.b
+      }
+      if(hi>lo+.032)strip(kit,r,lo,hi,side,w,y,c,-1,glow)
+   };
    if(kind==='main'){
       for(const dir of [-1,1]){
         line(a,b,dir*.114,.078,.017,amber,1);
@@ -453,6 +566,7 @@ const SlowStreets10=(()=>{
         if(L<34)continue;
         const side=(h?1:-1)*dir;
         const d=dir===1?b-11.4:a+11.4;
+        if(s.openings?.some(p=>d>p.a-1.46&&d<p.b+1.46))continue;
         for(const lane of [1.5,4.5]){
           const x=side*lane;
           line(d-1.02,d+1.02,x,.131,.023,paint,1);
@@ -475,7 +589,11 @@ const SlowStreets10=(()=>{
    }
    for(const side of [-1,1]){
      const n=side===1?s.next:s.prev;
-     if(n?.doubleWay||!crossings(n,s,side))continue;
+     if(n?.doubleWay||n?.edges.some(v=>v.sail10))continue;
+     const arms=localJunction(q,n)?n.edges.filter(e=>e.motor):null;
+     const stem=arms?.length===3&&!arms.some(e=>e!==s&&e.road===r);
+     if(arms?.length===2&&arms[0].road!==arms[1].road)continue;
+     if(!(stem&&L>=13)&&!crossings(n,s,side))continue;
      const d=side===1?b-1.98:a+1.98;
      const count=floor((R-.215)/.871);
      for(let k=-count;k<=count;k++)line(d-1.096,d+1.096,k*.871,.384,.027,paint);
@@ -545,6 +663,7 @@ const SlowStreets10=(()=>{
  function crossing(q,n,kit,past){
    if(n.doubleWay)return DoubleWay10.crossing(n.doubleWay,kit,past);
    if(n.dogleg10&&Dogleg10.centre(q,n,kit,past))return;
+   if(localJunction(q,n)&&streetMouths(q,n,kit,past))return;
    const {x,z,h,v}=n,y=max(h.grade(x),v.grade(z));
    const X=v.width/2,Z=h.width/2;
    const arm=(r,dir)=>n.edges.find(s=>s.road===r&&(dir>0?s.prev:s.next)===n);
@@ -611,16 +730,19 @@ const SlowStreets10=(()=>{
    if(!plan)return;
    for(const s of plan.segments){
      s.beds=[];s.zebras=[];
+     if(s.sail10){SailPromenade10.paving(q,s,kit,past);continue}
      if(s.mall10){Dogleg10.square(q,s,kit,past);continue}
      paving(q,s,kit,past);
      if(s.shift10)Dogleg10.lines(q,s,kit);else markings(q,s,kit);
      garden(q,s,kit)
    }
    for(const n of plan.nodes){
-      if(n.junction10)Circles10.draw(q,n,kit,past);
+      if(n.v===plan.doubleWay?.walk)SailPromenade10.crossing(q,n,kit,past);
+      else if(n.junction10)Circles10.draw(q,n,kit,past);
       else crossing(q,n,kit,past)
    }
-   if(plan.doubleWay)DoubleWay10.signage(plan.doubleWay,kit,past)
+   if(plan.doubleWay)DoubleWay10.signage(plan.doubleWay,kit,past);
+   if(plan.doubleWay?.walk)SailPromenade10.finish(q,plan.doubleWay,kit,past)
  }
  const tints={main:'#f6cf85',street:'#e5d4ac',access:'#c6ae86',
    promenade:'#e6ae7f',grove:'#99b889',court:'#e9bc93'};
@@ -632,19 +754,29 @@ const SlowStreets10=(()=>{
    const plan=prepare(q);
    if(!plan.lines){
      plan.lines=[];
+     // Split the same curved centreline between its two motor edges.
+     // The middle station is shared. The mouth is already in slices(s).
+     function join(points,s,n,first){
+       if(!n)return;
+       if(!s.motor||!n.corner10){points.push([n.x,n.z]);return}
+       const bend=n.corner10,mid=(bend.length-1)>>1;
+       const end=s.road.orientation?0:bend.length-1,step=end<mid?-1:1;
+       for(let j=0;j<mid;j++)points.push(bend[mid+step*(first?j:mid-1-j)])
+     }
      for(const kind of ['grove','court','promenade','access','street','main'])
        for(const s of plan.segments){
          if(kind!==s.kind)continue;
          const h=s.road.orientation,points=[];
-         if(s.prev)points.push([s.prev.x,s.prev.z]);
+         join(points,s,s.prev,true);
          for(const d of slices(s)){
            const p=at(s.road,d,shape(s,d)[0]);points.push([p.x,p.z])
          }
-         if(s.next)points.push([s.next.x,s.next.z]);
+         join(points,s,s.next,false);
          plan.lines.push({points,width:s.width,color:s.doubleWay?'#f1c379':tints[kind]})
        }
    }
-   for(const a of plan.lines)path(a.points,a.width,a.color)
+   for(const a of plan.lines)path(a.points,a.width,a.color);
+   // Each map line now corresponds to exactly one surveyed section.
  }
  return {lanes,at,prepare,classify,section,draw,map,shape,colors}
 })();

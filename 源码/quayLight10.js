@@ -69,10 +69,20 @@ const QuayLight10=(()=>{
        Skyline9.lamp(edge.x,edge.y,edge.z,.559,b.bank==='N'?.605:.149,1.034)
     }
  }
- for(const p of PearlBanks10.lights){
+ for(const p of [...PearlBanks10.lights,...EstuaryTown10.lights]){
     river.bead(p.x,p.y+p.h*.879,p.z);river.pool(p.x,p.y+.104,p.z,5.4,4.63,.337)
  }
- for(const bank of PearlBanks10.banks){
+ for(const p of EstuaryTown10.rooms){
+    river.pool(p.x,p.y+.081,p.z,p.w*.849,2.366,.262,false,p.a)
+ }
+ for(const a of EstuaryTown10.ramps)for(let i=1;i<a.path.length;i++){
+    const p=a.path[i-1],q=a.path[i];
+    for(const e of [-1,1]){
+       const edge=t=>[t.x,t.y+.074,t.z+e*(EstuaryTown10.U-.141)];
+       river.line(edge(p),edge(q),e>0,.941)
+    }
+ }
+ for(const bank of [...PearlBanks10.banks,EstuaryTown10.bank]){
     const side=bank.e;
     const toe=p=>[p.x,p.ly-.148,p.lz-side*(bank.LW+.081)];
     const top=p=>[p.x,p.uy+.048,p.uz-side*(bank.UW-.191)];

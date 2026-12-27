@@ -85,10 +85,13 @@
      check(v&&drift&&D.profiles.get(key)===v&&D.enabled(q),'实际路网');
      if(!v||!drift)continue;
      const {n,h,x,z,main,cross}=v;
-     check(h===!!expected[0]&&main.j===expected[1]&&cross.j===0&&city.core===drift.stem,'主次路选择');
-     check(q.slow10.nodes.some(a=>!a.v.j&&!a.h.j&&a.edges.length===4&&a.edges.every(b=>b.motor)),'原十字完整');
+     const walk=key==='sail';
+     check(h===!!expected[0]&&main.j===expected[1]&&cross.j===(walk?1:0)&&city.core===drift.stem,'主次路选择');
+     const centre=q.slow10.nodes.find(a=>!a.v.j&&!a.h.j);
+     check(centre?.edges.length===4&&centre.edges.every(b=>walk?b.road.orientation?b.motor:!b.motor&&b.sail10:b.motor),'中心路权');
      check(n.edges.length===4&&n.edges.every(a=>a.motor&&a.traffic),'第二十字四臂');
-     check(abs(hypot(x-q.x,z-q.z)-(h?q.sz:q.sx))<.01,'街角地块尺寸');
+     check(abs(hypot(x-q.x,z-q.z)-(walk?hypot(q.sx,q.sz):h?q.sz:q.sx))<.01,'街角地块尺寸');
+     if(walk)check(v.walk===centre.v&&n.edges.every(s=>s.driveWidth<=8)&&city.core.legs.every(k=>k.road===cross),'归帆街慢行与支路');
      check(v.streets.length>=4&&v.streets.every(s=>s.motor&&s.width>=7.6&&s.width<=8&&!s.beds.length),'路面连续性');
      check(v.art.filter(e=>e.type==='split').length===2&&v.art.filter(e=>e.type==='turn').length===2,'分流与回转区');
      check(v.signs.length===2&&v.signs[0].dir!==v.signs[1].dir,'方向指引');

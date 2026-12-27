@@ -9,24 +9,31 @@ const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
  atlas:['landmarks10'],
+ meadow:['checkMeadowLines10','checkMeadowAccess10','checkMeadowSport10','checkMeadowBotany10','checkMeadowRide10','checkMeadowWorkshop10','checkMeadowPicnic10'],
+ wild:['checkAnchorPlants10','valeCheck10','checkSward10'],
  mirrors:['reflection10'],
  connections:['itineraries10','network10'],
- riverbank:['checkPearlBanks10','checkPearlParks10','checkPearl10','checkPearlCruise10','checkPearlNetwork10'],
+ riverbank:['checkPearlBanks10','checkPearlParks10','checkPearlCruise10','checkPearlNetwork10'],
  riverfront:['checkPearlA10','checkPearlB10','checkPearlD10','checkPearlP10'],
- terraces:['checkJadeWest10','checkJadeAB10','checkJadeCD10','checkJadeE10','checkJadeP10','checkJadeLinks10'],
+ terraces:['checkIncline10','checkJadeWest10','checkJadeAB10','checkJadeCD10','checkJadeE10','checkJadeP10','checkJadeLinks10'],
  cove:['arcade10','jetflight10','bay10','slides10','tide10','water10','palms10','lugeClearance10','diorama10','skyline10'],
  villas:['villa-walk10','villa-links10','villa-close10','villa-pair10'],
  inn:['innCheck10'],
  podium:['podium10'],
  hotel:['bay-routes','bay-hotel','bay-suiteAct','bay-heads','bay-cordial','court10','bay-shoreMenu'],
  mall:['mall-access','mall-walktest'],
- landing:['mallLanding10','movingStairs10','wheelSky10'],
- flyovers:['elevatedCheck10'],
+ aquarium:['checkReefHouse10','checkReefTanks10','checkReefFauna10'],
+ geology:['forestCliffCheck10','massifSeams10','cableProfile10','checkLavaLedges10'],
+ landing:['mallLanding10','movingStairs10','wheelSky10','descent10'],
+ flyovers:['elevatedCheck10','checkRampEnds10','terraceRoadCheck10'],
+ gateways:['checkSailWalk10','checkNetworkAudit10','checkCliffs10'],
  townPlan:['checkDogleg10','checkCircles10','checkDoubleWay10'],
  traffic:['checkTraffic10','checkSlowStreets10','checkFootbridge10'],
  crossings:['m1Crossing10'],
  bankTraffic:['checkBankTraffic10'],
- channel:['riverChannel10','gradeSeams10'],
+ channel:['riverChannel10','gradeSeams10','pierFoot10','checkTideLandings10','checkRiverRun10'],
+ estuary:['flowerAxisCheck10','checkEstuaryTown10','checkEstuaryNetwork10'],
+ feiting:['checkRiverGate10','checkRiverClub10','checkRiverSuites10'],
  underground:['passroad10','passForest10','passLinks10','passRoute10','karstCheck','karstRoute10'],
  civic:['civicCentres10','civicBridges10','civicSky10'],
  ward:['wardAudit10','rimCheck10','crownLand10'],
@@ -78,7 +85,27 @@ function verify(key,out){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
-  if(key==='network10')assert(out.stations>=293&&out.walks>=576&&out.landmarks>=616&&out.steps>565000&&out.paid===15);
+  if(key==='checkMeadowAccess10')assert(out.parks===25&&out.warps===50&&out.walks===150&&out.scooters===150);
+  if(key==='checkMeadowSport10')assert(out.throws>=54&&out.cases>=6700);
+  if(key==='checkMeadowBotany10')assert(out.wins===5&&out.checks>=275);
+  if(key==='checkMeadowRide10')assert(out.completed===5&&out.activated>=11);
+  if(key==='checkMeadowWorkshop10')assert(out.played===10&&out.replays===5);
+  if(key==='checkMeadowPicnic10')assert(out.activated>=15&&out.frameChecks>=970);
+  if(key==='valeCheck10')assert(out.steps>=60500&&out.frames>=770&&out.metres>840&&out.joints===10);
+  if(key==='checkIncline10')assert(out.rides===12&&out.calls===12&&out.frames>7800&&out.views>600&&out.partners===out.views);
+  if(key==='flowerAxisCheck10')assert(out.routes===29&&out.steps>=78000&&out.maxRise<=.11&&out.joins===3);
+  if(key==='checkEstuaryTown10')assert(out.doors>=24&&out.trees>=100&&out.walk>=119000&&out.pads>=1440);
+  if(key==='checkEstuaryNetwork10')assert(out.walk>=74&&out.pairs>=81&&out.transfers>=5&&out.spawns===18);
+  if(key==='checkRiverSuites10')assert(out.levels===21&&out.tagPicks===80&&out.completions===3&&out.shopVisits===4);
+  if(key==='checkRiverClub10')assert(out.activities===4&&out.products>=15&&out.rides>=5);
+  if(key==='checkRiverGate10')assert(out.ok&&out.fail.length===0,JSON.stringify(out.fail.slice(0,4)));
+  if(key==='descent10')assert(out.starts===55&&out.landings===25&&out.drift<.002&&out.profiles.length===5&&out.maxV>139.9);
+  if(key==='checkNetworkAudit10')assert(out.metrics.defects===0&&out.err.length===0&&out.metrics.steps>1250000,JSON.stringify(out.err.slice(0,5)));
+  if(key==='massifSeams10')assert(out.tiles>=90&&out.seamOpen===0&&out.overlapByLevel.every(n=>n===0)&&out.profilePoints>1300);
+  if(key==='checkReefHouse10')assert(out.passages>=56&&out.rides>=8&&out.flight>=3800);
+  if(key==='cableProfile10')assert(out.pylons.length===7&&out.spans.length>=6&&out.cases>260000);
+  if(key==='checkRiverRun10')assert(out.starts===4&&out.finishes===4&&out.km>32&&out.breaks===2);
+  if(key==='network10')assert(out.stations>=325&&out.walks>=656&&out.landmarks>=628&&out.steps>625000&&out.paid===15);
   if(key==='riverChannel10')assert(out.lines.length===4&&out.samples>=17000&&out.distance>35400&&out.treeRoots>30000&&out.area===100000000);
   if(key==='checkBankTraffic10')assert(out.stats.cars===40&&out.stats.loops===5&&out.stats.frames>9200&&out.stats.crossings===18&&out.checks>550000);
   if(key==='gradeSeams10')assert(out.centres===7168&&out.slots>=76000&&out.air>9000&&out.falls>=6);
@@ -86,15 +113,14 @@ function verify(key,out){
   if(key==='checkPearlNetwork10')assert(out.journeys.length===18&&out.boardings>=6&&out.steps>=20000);
   if(key==='checkPearlBanks10')assert(out.door===33&&out.steps>=208000&&out.rides>=207000&&out.R16>=15);
   if(key==='checkPearlParks10')assert(out.landings>=12&&out.actions>=29&&out.sessions>=29&&out.steps>=150000);
-  if(key==='checkPearl10')assert(out.rides>=21&&out.checks>=9700&&out.openings===6&&out.activities===9);
   if(key==='checkPearlCruise10')assert(out.cases>23500&&out.clearance>=10.72&&out.frames>410);
-  if(key==='checkShoreLanding10')assert(out.sites===66&&out.rays===528&&out.glides>=500&&out.hovered+out.touch===out.glides&&out.drop<.295);
-  if(key==='checkShoreFit10')assert(out.places===67&&out.arrivals===134&&out.racks===92&&out.products===414&&out.labels===414&&out.types===32);
+  if(key==='checkShoreLanding10')assert(out.sites===74&&out.rays===592&&out.glides>=575&&out.hovered+out.touch===out.glides&&out.drop<.295);
+  if(key==='checkShoreFit10')assert(out.places===75&&out.arrivals===150&&out.racks===128&&out.products===608&&out.labels===608&&out.types===32);
   if(key==='clientDoors10')assert(out.towns===28&&out.ways===out.doors*2&&out.columns>=5000&&out.checks>=18000);
-  if(key==='shoreLifeCheck10')assert(out.sites===66&&out.bridges===3&&out.lanes>=340&&out.duo>5600);
+  if(key==='shoreLifeCheck10')assert(out.sites===74&&out.bridges===3&&out.lanes>=365&&out.duo>5600);
   if(key==='checkJadeWest10')assert(out.metrics.coverage>22000&&out.metrics.landings===33&&out.metrics.steps>=400000);
   if(key==='itineraries10')assert(out.journeys.length>=26&&out.steps>35000&&out.boardings>=38);
-  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops>=616&&out.views===53);
+  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops>=628&&out.views===60);
   if(key==='walkingLinks100')assert(out.samples>25000&&out.count>900&&out.links.length===2);
   if(key==='coastRideCheck'||key==='riverRideCheck')assert(out.rides.length>=8&&out.checks.clearance>90000&&out.walks.length>=10);
   if(key==='scarpCheck')assert(out.engine&&out.rocks>=40&&out.count>9000&&out.minRoad>5.5&&out.support>100);

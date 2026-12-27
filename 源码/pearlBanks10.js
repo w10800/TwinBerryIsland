@@ -553,7 +553,7 @@ const PearlBanks10=(()=>{
           const u=edge(a,side*(w-.089)),v=edge(b,side*(w-.089));
           stripe(m,u,v,brass,.148,metal,a.nx,a.nz);
           retaining(m,u,v,1.622);
-          if(j>2&&j<path.length-3&&detail)rail(m,f,u,v,j)
+          if(j>2&&j<path.length-3&&detail&&!(side>0&&a.estuaryExit))rail(m,f,u,v,j)
        }
        const mid=[a.x,a.y,a.z],end=[b.x,b.y,b.z];
        if(detail||j%2===0)stripe(m,mid,end,salt,detail?.088:.214,plain,a.nx,a.nz)

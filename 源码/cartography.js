@@ -6,8 +6,8 @@ const Chart9=(()=>{
 
  const departments=[
    ['whole','全岛',-132,-2741,17920],
-   ['pearl','澜江两岸',4295,-1082,1591],['jadeWest','流晶西坡',5149,-3084,1042],
-   ['azure','蓝礁湾',2440,2037,584],['core','双莓湾',-6,-318,1571],['wards','城镇街区',-132,-2741,17920],['airport','机场',2714,-124,563],['islets','近海小岛',168,-561,3292],['canal','晴川河',1124,-234,855],
+   ['pearl','澜江两岸',4295,-1082,1591],['feiting','飞汀湾',5440,-1004,904],['jadeWest','流晶西坡',5149,-3084,1042],
+   ['azure','蓝礁湾',2440,2037,584],['core','双莓湾',-6,-318,1571],['wild','林野公园',-132,-2741,17920],['wards','城镇街区',-132,-2741,17920],['airport','机场',2714,-124,563],['islets','近海小岛',168,-561,3292],['canal','晴川河',1124,-234,855],
    ['bay','月牙湾',-18,12,674],['cove','岚湾里',-315,-80,268],['port','中央港',0,-391,484],
    ['peak','云瀑山',-766,-621,1622],['town','榕荫里',594,-531,901],['lake','星湾湖',838,-931,509],
    ['beach','贝帆海滩',598,-12,509],['fair','汐光集',1001,-502,324],['north','果丘海峡',221,-1030,1530],
@@ -28,7 +28,7 @@ const Chart9=(()=>{
  const street10=new Set(['clay10','sail10','paper10','lens10','glaze10','roast10','coffee10','bread10','windDeck10','bloom10','cove10','coveBridge','arcade10','sky0arc','sky1arc','sky2arc']);
  const lodging10=['brisa','ibis','crescent','laguna','lagunaRoof','lagunaTable','lagunaPool','palm','tide','spa','rooftop','bayClub','baySwim','bayRoof','bayGallery','bayView','bayLounge','bayChapel','bayCourt'];
  const labels10={
-   pearl:'蓝莓岛 澜江 珠江 滨江 河畔 榕湾 亲水 码头',jadeWest:'蓝莓岛 流晶镇 流晶西坡 望星湖 湖滨 山路 温泉镇',
+   wild:'自然 户外 林野 草地 郊野 林间 原野',feiting:'蓝莓岛 澜江 南岸 空港工场 滨水 度假',pearl:'蓝莓岛 澜江 珠江 滨江 河畔 榕湾 亲水 码头',jadeWest:'蓝莓岛 流晶镇 流晶西坡 望星湖 湖滨 山路 温泉镇',
    starV:'蓝莓岛 远山 湖畔 星辰 天文 望远镜 星环山径 湖心岛 月轮岛 苇屿 回澜桥 松风岭 流霞坡',mirrorV:'草莓岛 山径 松亭 打水漂 湖面',wards:'城镇街区 楼房 市中心 公路 乡间',azure:'海上商圈 蓝礁高廊 穿环飞行 东西塔 观景',core:'双莓湾 两岛',islets:'海岛 快艇 码头 小岛 星环天文台 手作 飞羽 双桅',canal:'跨河立交 晴川河 公园 游艇 湖畔',airport:'双莓国际机场 机场 航班 观光 飞机 出发',cove:'草莓岛 岚湾里 临海商业街 陶艺 书店 露台 休闲',
    port:'中央港 服务 商场 生活 中心 海风大道',peak:'草莓岛 登山 云瀑山 望海峰',town:'蓝莓岛 榕荫里 住宅',
    bay:'双莓湾 月牙湾 酒店 山居 度假村',lake:'蓝莓岛 星湾湖 星湾里',beach:'蓝莓岛 沙滩',fair:'蓝莓岛 夜市',north:'蓝莓岛 果丘 海峡',
@@ -144,7 +144,7 @@ const Chart9=(()=>{
     for(const place of ShoreVenues10.places){
        const {x,z,w,d,a}=place.lot;
        ctx.save();ctx.translate(x,z);ctx.rotate(-a);
-       ctx.fillStyle=place.tower?'#fcda8e':'#d5e6e0';ctx.fillRect(-w*.5,-d*.5,w,d);ctx.restore()
+       ctx.fillStyle=place.aquarium?'#fcda8e':'#d5e6e0';ctx.fillRect(-w*.5,-d*.5,w,d);ctx.restore()
     }
     for(let route of [...Arteries10.routes,...CoastLink100.routes]){
       line(route.points,'#163a475c',41);
@@ -167,7 +167,7 @@ const Chart9=(()=>{
     return board
  }
  const allSymbols=[
-    ['pearl',4435,-1045,'澜江 · 望潮塔',8,-45],
+    ['pearl',4435,-1045,'澜心海洋馆',8,-45],
     ['starV',3858,-2794,'望星湖',23,-54],['mirrorV',-4792,-2988,'镜山湖',21,-65],
     ['azure',2440,2054,'蓝礁湾',-70,48],['core',-21,-323,'月牙湾',-157,87],['peak',-670,-710,'云瀑山',-172,-46],
     ['canal',1131,-317,'晴川河',67,90],['airport',2700,-75,'国际机场',241,3],
@@ -240,8 +240,11 @@ const Chart9=(()=>{
  }
  make();
  function category(k){
-   if(/^pearl|^pb[A-EP]\d/.test(k))return 'pearl';
-   if(/^jadeWest|^jw[A-EP]\d/.test(k))return 'jadeWest';
+   if(/^meadowG\d\d$|^vale(Wing|Drift|Nest)$/.test(k))return 'wild';
+   if(/^sq(?:Walk|[ABC]\d)/.test(k))return 'feiting';
+   if(/^pearl|^pb[A-EP]\d|^river(?:West|East)10$|^flowerAxis10$/.test(k))return 'pearl';
+   if(/^jadeWest|^incline|^jadeVista10|^jw[A-EP]\d/.test(k))return 'jadeWest';
+   if(k==='sailWalk10')return 'wards';
    if(/^islet|^islandTrip|^ferry/.test(k))return 'islets';
    if(/^azure/.test(k))return 'azure';
    if(k==='starTrail100'||k==='starLens100'||/^star(Pier|Fork|Reed|Dial|Pine|East)10$/.test(k))return 'starV';
@@ -289,6 +292,11 @@ const Chart9=(()=>{
     add(q.ravine.id,'水岸公园 河流 栈道 观景');
     for(const c of q.spines)add(c.id,'商业街 步行街 商铺 '+c.stores)
  }
+ for(const p of MeadowParks10.places){
+    const themes={Ride:'骑行 骑车 单车',Botany:'植物 园艺 花园',Sport:'运动 球场',Picnic:'野餐 露营',Workshop:'工坊 手作'};
+    add(p.id,[p.lot.code,p.lot.road,themes[p.lot.group],p.x<0?'草莓岛':'蓝莓岛'].join(' '))
+ }
+ for(const id of ['valeDrift','valeWing','valeNest'])add(id,'蝶汀谷 蝴蝶 花溪 叶舟 树屋 林梢 珊瑚航海城 归帆');
  add('starDial10','望星湖 湖心岛 月轮岛 星盘 三星合相 星环湖畔');
  add('starReed10','望星湖 湖心岛 环湖桥 听水亭');
  add('starEast10','望星湖 蓝莓岛 山路 沿线公园 观景台');
@@ -301,7 +309,7 @@ const Chart9=(()=>{
  add('wheel','月牙湾 摩天轮 茶舱');
  const promenade=PearlParks10.walks.map(w=>({bridge:w.bridge,w:w.width,points:w.points.map(p=>[p.x,p.z])}));
  const berths=PearlCruise10.stops.map(q=>q.access.map(p=>[p.x,p.z]));
- add('pearlTower10','望潮塔 澜心洲 广州塔 观景塔 小蛮腰 江心岛 湖心岛 灯光秀 灯光展 旋转 高空 餐厅 星台');
+ add('pearlAquarium10','澜心海洋馆 澜心洲 水族馆 海底隧道 观鱼 海龟 魟鱼 江心岛 湖心岛 鲸翼花园 灯光秀 珊瑚 海底世界 科普');
  add('pearlStage10','潮生剧场 演出 花幕 舞台 夜游');
  add('pearlKite10','风筝岛 亲子 放风筝 水上活动');
  add('pearlSpring10','喷泉 漪光水庭 花园');
@@ -317,7 +325,12 @@ const Chart9=(()=>{
     if(/^jwA/.test(p.id))add(p.id,'汤宿 温泉 泡池');
     if(/^jwE/.test(p.id))add(p.id,'东湾水街 湖上建筑 水上')
  }
- const recent=['pearlTower10','pearlCruiseNorth','jwP1','pbP2','jwA3','pearlNorthArch','pearlStage10','pbB2','pbP1','pearlKite10','jwE1','pbP3','citywork_podium','citystep_twin','brisa','cityhead_podium','starDial10','karstEast','passCave10','mall','wheel','splashFlow10','cityjade_podium','ibis','citygarden_podium','airportGate','azurePier','azureFlight','airportRailCity','starLens100','skipStone100','ferrySouth10','laguna','splashFlow10','grottoPool','wardstep','wardriver','wardwoods','islet1','canalCityTiles','canalJade','canalWind','airportHall','eastPond','canalLake','cove10','glaze10','lakeGallery10','lakeGlass10','skyCable','portFilm','crescent','hoodPutt','mallSky','bayClub','crestGate','mistLake','crestTop','cliffWalk','beachClub','tide','palm','visitor','market','bank','hospital','mall','harborHub','harborCay','hoodSquare','hoodRoof','nightShow','orchardPick','lotA01','lotB01','lotC01','wheel','peak','start'];
+ for(const d of TideLandings10.stops)add(d.id,'冲浪板 穿越澜江 入海口 水上导航 码头');
+ add('sqA1','商业双子塔 54层 32层 空中连桥 购物中心 帆船 一线江景');
+ add('flowerAxis10','花城广场 科学馆 花园 滨江 水庭');
+ add('sailWalk10','航海城 归帆步行街 珊瑚航海城 步行广场');
+ for(const stop of Incline10.stops)add(stop.id,'山间斜梯 斜行电梯 山地电梯 观景电梯 直达 望星湖 流晶东湾 东湾水街 玻璃车厢');
+ const recent=['pearlAquarium10','sailWalk10','inclineRidge10','jadeVista10','pearlCruiseNorth','sqA1','flowerAxis10','riverWest10','sqWalk10','jwP1','pbP2','jwA3','pearlNorthArch','pearlStage10','pbB2','pbP1','pearlKite10','jwE1','pbP3','citywork_podium','citystep_twin','brisa','cityhead_podium','starDial10','karstEast','passCave10','mall','wheel','splashFlow10','cityjade_podium','ibis','citygarden_podium','airportGate','azurePier','azureFlight','airportRailCity','starLens100','skipStone100','ferrySouth10','laguna','splashFlow10','grottoPool','wardstep','wardriver','wardwoods','islet1','canalCityTiles','canalJade','canalWind','airportHall','eastPond','canalLake','cove10','glaze10','lakeGallery10','lakeGlass10','skyCable','portFilm','crescent','hoodPutt','mallSky','bayClub','crestGate','mistLake','crestTop','cliffWalk','beachClub','tide','palm','visitor','market','bank','hospital','mall','harborHub','harborCay','hoodSquare','hoodRoof','nightShow','orchardPick','lotA01','lotB01','lotC01','wheel','peak','start'];
  const listedCore10=[...new Set([...recent,...atlasOrder])].filter(id=>{
    const p=bySpot(id);return p&&p.x>-620&&p.x<750&&p.z>-797&&p.z<150&&!/^lot/.test(id)
  });
@@ -335,7 +348,7 @@ const Chart9=(()=>{
        ranked.sort((a,b)=>a[1]-b[1]);return ranked.map(q=>q[0])
     }
     if(view.zone==='core')return listedCore10;
-    if(view.zone==='pearl'||view.zone==='jadeWest')return [...new Set([...recent,...atlasOrder])].filter(k=>entries[k]&&category(k)===view.zone);
+    if(view.zone==='pearl'||view.zone==='jadeWest'||view.zone==='feiting')return [...new Set([...recent,...atlasOrder])].filter(k=>entries[k]&&category(k)===view.zone);
     if(view.zone==='lodging')return lodging10.filter(k=>entries[k]);
     if(view.zone==='whole')return [...new Set([...recent,...atlasOrder])].filter(k=>entries[k]&&k!=='pin'&&k!=='peer');
     if(view.zone==='traffic')return atlasOrder.filter(k=>IslandLines10.survey().stops.has(k)||['shuttle','cable','crestGate','L','skyCable','skyCrest','coveBridge','lakeBoat10','airportGate','azureFlight'].includes(k)||/^(bus|harbor|airportRail|coast(Airport|Campus|Reef)10|river(Market|Jade|Rail)10|ferry|transfer|ward)/.test(k));
@@ -436,8 +449,15 @@ const Chart9=(()=>{
          path(b.mapTrail,3.34,'#f4deaf');
          rect(b.entryHut.x,b.entryHut.z,5.24,4.198,'#a56d4a')
       }
+      partial9.pocketVale?.map(path,rect,inside);
+      partial9.meadowParks?.map(path,rect,inside);
       if(inside(4130,-3386,1428))partial9.starIsle10?.map(path,rect,inside);
       if(inside(5120,-3100,694))partial9.jadeWest?.map(path,rect,inside);
+      partial9.incline?.map(path,rect,inside);
+      if(inside(5440,-1004,508))partial9.estuaryTown.map(path,rect,inside);
+      if(inside(3888,-1406,328))partial9.flowerAxis.map(path,rect,inside);
+      partial9.tideLandings.map(path,rect,inside);
+      partial9.riverRun.map(path,stroke,inside,view.zone,big);
       if(inside(4390,-1040,910)){
          partial9.pearlBanks?.map(path,rect,inside);
          for(const loop of Province.pearl10.islets){
@@ -446,8 +466,9 @@ const Chart9=(()=>{
          }
          for(const r of promenade)path(r.points,r.w,r.bridge?'#ffdc93':'#f6e6bc');
          for(const r of berths)path(r,4.96,'#efb777');
-         rect(4435,-1045,96,78,'#e7d8ac');rect(4435,-1045,61,44,'#457b99',-11);
-         rect(4435,-1045,36,30,'#faf3d9',-11)
+         rect(4435,-1045,96,78,'#e7d8ac');rect(4435,-1045,86,59,'#457b99');
+         for(let i of [-1,1])rect(4435+19*i,-1045,27,26,'#90e0de');
+         rect(4435,-1045,8,59,'#faf3d9');rect(4435,-1045,85,6,'#faf3d9')
       }
       for(let a of LakeWalk100.sites){
          if(!inside(a.station.x,a.station.z,216))continue;

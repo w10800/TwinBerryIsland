@@ -52,9 +52,10 @@ const airspace=(()=>{
      const tile=field.get(pageKey(i,j));
      if(tile)h=max(h,tile[(j&63)*64+(i&63)])
   }
-  return max(3.45,(partial9.scarp10?.top(x,z,4.6)??-100)+1.2,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.pearlCruise?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
+  return max(3.45,(partial9.lavaLedges?.above(x,z)??-180)+1.29,(partial9.scarp10?.top(x,z,4.6)??-100)+1.2,(partial9.commons?.top(x,z)??0)+1.217,groundY(x,z)+2.12,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0,partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.pearlCruise?.ceiling(x,z)??0,h*.01+1.184,(partial9.massif?.clear(x,z)??0)+1.315,(partial9.orchard?.clear(x,z)??0)+1.315,(partial9.plots?.top(x,z)??0)+1.22)
  }
  function open(x,z,y,pad=.604){
+  if((partial9.lavaLedges?.height(x,z)??-180)>y+.055)return false;
   if(Skins10.support(x,z,Infinity,pad,-Infinity)>y+.055)return false;
   if((partial9.passRoad?.ceiling(x,z)??0)>max(.05,y+.12))return false;
   if(max(partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.pearlCruise?.ceiling(x,z)??0,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0)>max(.05,y+.12))return false;
@@ -184,7 +185,7 @@ function rideWave(x,z){
 const Flight10=(()=>{
  const r=.366,tall=1.871,tolerance=.024,dead=.004;
  const marks=[3,6,10,16,24,35,50,65,80,100,120,140];
- let mark=6,delay=0,trim=0,wheelAmount=0,lastWheel=-1e4;
+ let mark=6,landingMark=6,delay=0,trim=0,wheelAmount=0,lastWheel=-1e4;
  const ceiling=(x,z,y)=>min(ceiling9,headroom(x,z,y,r)-(tall-bodyHeight)-tolerance);
  function base(x,z,y,allowStep=false){
     const natural=groundLevel(x,z,y);
@@ -213,12 +214,14 @@ const Flight10=(()=>{
     return y>=base(x,z,y)-.025&&!blockedJet(x,z,y)
  }
  function notch(d){
-    if(!d||state.travel!=='wing'||state.autoLand||state.modal)return;
-    mark=clamp(mark+d,0,marks.length-1);
-    flight.throttle=marks[mark];delay=.224;trim=d
+    if(!d||state.travel!=='wing'||state.modal)return;
+    if(state.autoLand)landingMark=clamp(landingMark+d,0,marks.length-1);
+    else {mark=clamp(mark+d,0,marks.length-1);flight.throttle=marks[mark]}
+    delay=.224;trim=d
  }
  function reset(){
     flight.brakeUntil=0;flight.brake=false;flight.throttle=marks[mark];flight.liftSpeed=0;
+    flight.vertical=0;flight.boost=false;flight.flare=false;
     flight.aim=null;flight.locked=false;delay=0;trim=0;wheelAmount=0;
     flight.avoiding=false;flight.launchAge=0;flight.oldYaw=P.yaw;
     flight.tilt=0;flight.unfold=3;flight.alt=P.y
@@ -242,7 +245,7 @@ const Flight10=(()=>{
     flight.alt=clamp(room?foot+.42:max(24,foot+13.4),foot,max(foot,sky));
     state.climbing=flight.alt>foot+.024;
     P.pitch=room?clamp(P.pitch,-.394,.262):clamp(P.pitch,-.49,-.14);
-    toast(touchMode?'喷射背包 · 左手移动，右侧调速和升降':'喷射背包　＋ / − 调速　Shift 极速　X 刹车　空格升　Q 降',3);
+    toast(touchMode?'按住下降，点 ＋ / − 调速。刹车可悬停。':'Q 降　Shift + Q 速降　＋ / − 调速　空格升　X 刹车',3.5);
     return true
  }
  function toggle(){
@@ -250,7 +253,7 @@ const Flight10=(()=>{
     introDone();
     if(state.travel!=='wing')return takeoff();
     if(state.autoLand){
-       state.autoLand=state.climbing=false;flight.liftSpeed=0;flight.alt=P.y;
+       state.autoLand=state.climbing=false;flight.liftSpeed=flight.vertical=0;flight.alt=P.y;
        toast('取消降落 · 悬停',1.5);return
     }
     velX=velZ=flight.liftSpeed=state.speed=0;state.climbing=false;
@@ -258,10 +261,14 @@ const Flight10=(()=>{
     // can leave a short braking impulse, but an actual held key or a new
     // brake press must still interrupt the descent.
     flight.brakeUntil=0;
-    state.autoLand=true;flight.descentAge=0;flight.brake=false;flight.avoiding=false;
+    // A crawl setting used to fit through a doorway should not turn
+    // a high-altitude landing into a several-minute wait. The landing
+    // throttle can be trimmed independently, including on touch devices.
+    landingMark=max(6,mark);delay=0;trim=0;
+    state.autoLand=true;flight.vertical=0;flight.brake=false;flight.avoiding=false;
     // No nearest-site search. A choice to land never changes the player's
     // horizontal coordinates, even if there are other levels above.
-    toast('垂直降落 · 再按 F 可取消',1.231)
+    toast(touchMode?'降落中 · 按住下降可速降，刹车悬停':'降落中 · 按住 Q 或 Shift 速降，F 取消',1.86)
  }
  function finish(y){
     // Headroom and room key are rechecked at touchdown. Do not displace
@@ -281,17 +288,25 @@ const Flight10=(()=>{
     }
     const pitch=clamp(P.pitch,-.82,.588);
     place(P.x,P.z,P.yaw,pitch,y);flight.unfold=0;flight.alt=P.y;
-    flight.liftSpeed=0;flight.brake=false;
+    flight.liftSpeed=flight.vertical=0;flight.brake=false;flight.flare=false;
     toast(state.swim?'抵达水面 · R 使用冲浪板':'喷射背包已收好',1.37);return true
  }
- function stepDown(dt){
+ // A braking envelope measured from the closest supporting surface in
+ // this storey. The last five metres use a softer approach. This also
+ // limits the remaining momentum if the descent key is released.
+ function descentLimit(gap){
+    const d=max(0,gap);
+    return max(1.33,sqrt(75*min(5,d)+252*max(0,d-5)))
+ }
+ function stepDown(dt,requested){
     const below=base(P.x,P.z,P.y);
     const y=below<0&&P.y>=-1.59?max(-1.31,below):below;
     const gap=P.y-y;
     if(gap<.041){finish(y);return}
-    flight.descentAge+=dt;
-    // Approach quickly over open water, flare before the nearest floor.
-    const speed=min(highSpeed?86:52,5.186+48*flight.descentAge,max(1.47,sqrt(82*gap)));
+    const cap=descentLimit(gap);
+    const current=max(0,-flight.liftSpeed);
+    const speed=min(cap,clamp(requested,current-220*dt,max(5.186,current)+154*dt));
+    flight.liftSpeed=-speed;flight.flare=cap<requested&&speed>=cap-.1;
     const next=max(y,P.y-speed*dt);
     if(blockedJet(P.x,P.z,next)){
       state.autoLand=false;flight.liftSpeed=0;flight.alt=P.y;
@@ -324,21 +339,23 @@ const Flight10=(()=>{
    }else{trim=0;delay=0}
    const boost=!delta&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));
    const cruise=boost?marks.at(-1):flight.throttle;
+   const landingRate=boost||up<0?marks.at(-1):marks[landingMark];
    const push=hypot(input.x,input.z)>.012;
    if(state.autoLand&&(brake||up>0)){state.autoLand=false;flight.liftSpeed=0}
    if(brake||up||push)state.climbing=false;
-   flight.brake=brake;flight.boost=boost;flight.avoiding=false;
+   flight.brake=brake;flight.boost=boost||state.autoLand&&up<0;flight.avoiding=false;flight.flare=false;
    const bend=clamp(shortAngle(P.yaw-flight.oldYaw)/max(.015,dt),-2.168,2.168);
    flight.oldYaw=P.yaw;
-   const rate=boost?52:clamp(cruise*.397,2.788,31);
+   const rate=up<0?cruise:boost?52:clamp(cruise*.397,2.788,31);
    const horizontal=max(hypot(velX,velZ),push?cruise:0);
-   const vertical=state.autoLand?max(6,min(86,6+48*(flight.descentAge+dt))):max(abs(flight.liftSpeed),state.climbing?19:up?rate:0);
+   const requested=state.autoLand?landingRate:state.climbing?19:up?rate:0;
+   const vertical=max(abs(flight.liftSpeed),requested);
    // At 140 m/s the sweep still advances less than a body radius at once.
    // A low frame rate cannot allow skipping thin glass, railings or a door.
    const n=max(1,Math.ceil(dt*max(64,horizontal/.229,vertical/.176))),slice=dt/n;
    for(let i=0;i<n;i++){
       if(state.autoLand){
-         stepDown(slice);if(state.travel!=='wing')return;
+         stepDown(slice,landingRate);if(state.travel!=='wing')return;
          continue
       }
       flight.launchAge+=slice;
@@ -348,11 +365,21 @@ const Flight10=(()=>{
       if((!push||brake)&&hypot(velX,velZ)<.025)velX=velZ=0;
       let climb=state.climbing?min(18.11,5.2+31*flight.launchAge,max(0,flight.alt-P.y)*4.6):up*rate;
       if(brake)climb=0;
-      flight.liftSpeed+=(climb-flight.liftSpeed)*(1.-Math.exp(-slice*(brake?42:up?10.1:13.673)));
+      if(climb<0){
+         const v=flight.liftSpeed;
+         flight.liftSpeed=clamp(climb,v-176*slice,v+235*slice)
+      }else{
+         const response=brake?68:flight.liftSpeed<0?28:up?10.1:13.673;
+         flight.liftSpeed+=(climb-flight.liftSpeed)*(1.-Math.exp(-slice*response))
+      }
       if(abs(flight.liftSpeed)<.008&&!up)flight.liftSpeed=0;
       if(flight.liftSpeed!==0||state.climbing){
-         let y=P.y+flight.liftSpeed*slice;
          const lo=floor(P.x,P.z,P.y,false)+.029;
+         if(flight.liftSpeed<0){
+            const cap=descentLimit(P.y-lo);
+            if(flight.liftSpeed< -cap){flight.liftSpeed=-cap;flight.flare=true}
+         }
+         let y=P.y+flight.liftSpeed*slice;
          const hi=ceiling(P.x,P.z,P.y);
          if(y>hi||y<lo){flight.liftSpeed=0;flight.avoiding=true}
          if(hi>=lo)y=clamp(y,lo,hi);else y=P.y;
@@ -373,11 +400,12 @@ const Flight10=(()=>{
    if(!state.climbing)flight.alt=P.y;
    state.bank+=(clamp(-input.side*.182-bend*.084,-.274,.274)-state.bank)*(1-Math.exp(-7.055*dt));
    state.speed=hypot(P.x-x0,P.z-z0)/dt;
-   flight.tilt+=((P.y-alt0)/dt-flight.tilt)*(1-Math.exp(-6*dt));
+   flight.vertical=(P.y-alt0)/dt;
+   flight.tilt+=(clamp(flight.vertical,-52,52)-flight.tilt)*(1-Math.exp(-6*dt));
    viewY=P.y;tilt=0
  }
  function wheel(e){
-   if(state.travel!=='wing'&&state.travel!=='foil'||state.autoLand||state.modal||e.ctrlKey||e.metaKey)return;
+   if(state.travel!=='wing'&&state.travel!=='foil'||state.modal||e.ctrlKey||e.metaKey)return;
    e.preventDefault();
    let now=performance.now();
    if(now-lastWheel>246)wheelAmount=0;
@@ -385,7 +413,8 @@ const Flight10=(()=>{
    if(abs(wheelAmount)>=33){drive10().notch(Math.sign(wheelAmount));wheelAmount=0}
  }
  canv.addEventListener('wheel',wheel,{passive:false});
- return {toggle,update,fit,base,ceiling,notch,reset,marks,get mark(){return mark}}
+ return {toggle,update,fit,base,ceiling,notch,reset,marks,get mark(){return mark},
+    get setpoint(){return flight.boost?marks.at(-1):state.autoLand?marks[landingMark]:marks[mark]}}
 })();
 function toggleWing(){return Flight10.toggle()}
 function flyWing(dt,input){Flight10.update(dt,input)}

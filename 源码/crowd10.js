@@ -515,6 +515,7 @@ const Crowd10=(()=>{
    if(wards.has(q))return wards.get(q);
    stories[q.id]='沿大街走到路口能找到街区导览。想从高处看'+q.name+'，可以去 '+q.hero.no+' 号楼的天空花园。';
    const start=lanes.length;
+   if(q.slow10?.doubleWay?.walk)SailPromenade10.people(q,lane,stay);
    // Use the inner half of the pavement. The road-facing edge is for
    // lighting and street trees. Each route ends before the next junction.
    for(let r of q.streets){

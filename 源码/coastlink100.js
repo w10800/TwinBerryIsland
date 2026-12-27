@@ -127,6 +127,60 @@ const CoastLink100=(()=>{
  const piers=[],lights=[],slopes=[];
  const span=(r,u,y=0,d=0)=>[r.x+u*r.u+d*r.dx,r.h+y,r.z+u*r.v+d*r.dz];
  const V3=(r,u,y,d=0)=>new V(...span(r,u,y,d));
+ // Three shared arms on the original shuttle alignment. No change to
+ // lane distances or stop positions. Keep the raised outside walk.
+ function valleyJunction(path,mouth){
+    const g=group('西峡入口 · 岚谷路口',root),m=model(g,false);
+    const line=Roads9.byId.west,n=path.rows[path.n-3],tip=path.rows.at(-1);
+    const plane=Skins10.create(0,0,0,.218);
+    const a=line.at(mouth[0]),b=line.at(mouth[1]);
+    const at=(p,w)=>[p.x-p.tz*w,p.y,p.z+p.tx*w];
+    const from=u=>[n.x+n.u*u,n.h,n.z+n.v*u];
+    const mix=(p,q,f)=>p.map((v,i)=>v+(q[i]-v)*f);
+    const up=(p,v)=>[p[0],p[1]+v,p[2]];
+    const hub=[tip.x-3.16,1.693,tip.z+3.25];
+    function face(p,q){
+       plane(hub,p,q);m.face(hub,p,q,q,0x627078,surface);
+       m.face(up(hub,-.218),up(q,-.218),up(p,-.218),up(p,-.218),slate)
+    }
+    function stroke(a,b,w,h,c){
+       const d=w*.5/hypot(b[0]-a[0],b[2]-a[2]);
+       const p=(x,s)=>[x[0]+s*d*(b[2]-a[2]),x[1]+h,x[2]-s*d*(b[0]-a[0])];
+       m.face(p(a,-1),p(a,1),p(b,1),p(b,-1),c,plain)
+    }
+    function kerb(a,b,c,d,corner,wall=false){
+       for(let j=0;j<8;j++){
+         const bend=f=>mix(mix(c,corner,f),mix(corner,d,f),f);
+         const p=mix(a,b,j/8),q=mix(a,b,(j+1)/8),u=bend(j/8),v=bend((j+1)/8);
+         face(p,q);
+         m.face(up(u,.041),up(v,.041),up(q,.041),up(p,.041),0xd7c7ae,R8.travertine);
+         m.face(u,v,up(v,.042),up(u,.042),ivory);
+         m.face(up(p,.04),up(q,.04),up(q,-.584),up(p,-.584),steel);
+         stroke(u,v,.138,.049,ivory);
+         if(wall){
+           const k=mix(p,u,.086),l=mix(q,v,.086);
+           m.pole(up(k,1.146),up(l,1.146),.051,slate,brushed,7);
+           m.pole(k,up(k,1.146),.048,slate,brushed,7);
+           m.pole(up(k,.49),up(l,.49),.026,steel,brushed,5);
+           railBody([k[0],k[2]],[l[0],l[2]],.119,min(k[1],l[1]),max(k[1],l[1])+1.182,'rail')
+         }
+       }
+    }
+    face(at(a,-8),at(a,8));face(at(b,8),at(b,-8));face(from(n.w),from(-n.w));
+    kerb(at(a,-8),from(-n.w),at(a,-5.1),from(-n.w*.667),[-190.29,1.713,-530.23]);
+    kerb(at(b,8),at(a,8),at(b,5.1),at(a,5.1),[-192.09,1.686,-519.87]);
+    kerb(from(n.w),at(b,-8),from(n.w*.667),at(b,-5.1),[-180.748,1.702,-520.63],true);
+    for(let p of [a,b,n]){
+       const dir=p===a?1:-1;
+       const atEdge=k=>p===n?from(k):at(p,k);
+       const mid=p===a?[hub[0],hub[1],a.z]:p===b?[b.x,hub[1],hub[2]]:[n.x,hub[1],hub[2]];
+       const len=hypot(p.x-mid[0],p.z-mid[2]);
+       const q=(k,d)=>mix(atEdge(k),mid,d/len);
+       for(let j=-5;j<=5;j++)stroke(q(j*.84,1.31),q(j*.84,3.07),.376,.068,ivory);
+       stroke(q(.19*dir,.691),q(dir*4.57,.691),.194,.071,ivory)
+    }
+    m.end()
+ }
  for(let [id,path] of road.routes.entries()){
     gradeCoast100(path,groundY,Massif.height);
     const {rows,n,length,key,name}=path;
@@ -141,10 +195,13 @@ const CoastLink100=(()=>{
     }
     let m=null,f=null,u=0,lastPier=-1e6,lastLamp=-1e6;
     let endpoint=0;
-    for(let j=1;j<=n;j++){
+    const gate=key==='west'&&typeof Roads9!=='undefined'&&Roads9.byId?.west?.valleyGate;
+    if(gate)valleyJunction(path,gate);
+    const finish=gate?n-3:n;
+    for(let j=1;j<=finish;j++){
        const a=rows[j-1],b=rows[j],x=(a.x+b.x)/2,z=(a.z+b.z)/2,h=.5*(a.h+b.h);
        if(!m){
-         endpoint=min(j+118,n);
+         endpoint=min(j+118,finish);
          const mid=rows[(j+endpoint)>>1];
          m=model(R8.visibility(group(name,root),mid.x,mid.h,mid.z,2372+id*252),false);
          f=model(R8.visibility(group(name+' · 细部',root),mid.x,mid.h,mid.z,513))

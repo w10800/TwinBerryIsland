@@ -19,7 +19,54 @@ const Elevated10=(()=>{
  const ease=(u,k=.12)=>u<=0?0:u>=1?1:(u<k?u*u/(2*k):u>1-k?1-k-(1-u)**2/(2*k):u-k*.5)/(1-k);
  const enabled=q=>!!sides[q.key];
  const levelNode=(q,x)=>enabled(q)&&abs(x-axis(q))<.6*q.sx;
- const half=9.42,carriage=6.94;
+ const half=9.42,carriage=6.94,toe=14.48;
+ // Points where the right of way meets the raised road. Share the
+ // exact same cuts with the ground painter and the approach triangulation.
+ function sockets(q,s){
+    const r=s.road;
+    if(!enabled(q)||!r.orientation||!s.motor||r.j&&abs(r.j)!==3)return null;
+    const X=axis(q);
+    if(X<=s.a||X>=s.b)return null;
+    const list=[];
+    const mouth=(lo,hi,dir,k=0)=>{
+       const a=X+lo,b=X+hi;
+       if(a<s.a||b>s.b)return;
+       list.push({a,b,dir,k})
+    };
+    if(r.j)mouth(-12.74,12.74,-Math.sign(r.j));
+    else for(const k of [-1,1])mouth(k<0?-29.32:10.35,k<0?-10.35:29.32,0,k);
+    return list.length?list:null
+ }
+ // Raise a planted batter behind the low parts of the girders. Taper
+ // to the unchanged valley floor before the first full underpass. The
+ // outer street, trees, storefronts and all five cross streets keep grade.
+ function formation(q,change){
+    if(!enabled(q))return;
+    const m=survey(q);
+    if(!m)return;
+    const {X,Z,L,D,G}=m;
+    const anchor=(u,slip)=>{
+       const d=slip?u:D-u;
+       return slip?m.section(d).y-G:m.deckHeight(d)-G
+    };
+    for(const s of [-1,1])for(const slip of [false,true]){
+       const z0=slip?Z:Z+s*D,dir=slip?s:-s;
+       const reach=min(L-17.6,73.1);
+       change(X,z0+dir*reach*.5,slip?31:21,reach*.5,(x,z,old)=>{
+          const u=(z-z0)*dir;
+          if(u<12||u>=reach)return old;
+          const d=abs(x-X),side=slip?m.section(u):null;
+          const edge=slip?max(side.x-d,d-side.b):d-half;
+          const radius=slip?6.82:9.55;
+          const h=min(slip?2.21:3.18,anchor(u-2.71,slip)-.54);
+          if(h<=.025||edge>radius)return old;
+          const fade=(1-smooth(reach*.662,reach,u))*(1-smooth(-.956,radius,edge));
+          const taper=slip?1-smooth(23.1,30.3,d):1;
+          return max(old,h*fade*taper)
+       })
+    }
+ }
+
  function survey(q){
    if(!enabled(q))return;
    const X=axis(q),Z=q.z,G=q.G,L=q.sz,D=3*L;
@@ -27,12 +74,13 @@ const Elevated10=(()=>{
    const north=q.streets.find(r=>r.orientation&&r.j===-3);
    const south=q.streets.find(r=>r.orientation&&r.j===3);
    if([main,north,south].some(r=>!r||r.a>X-13||r.b<X+13))return;
-   const lift=8.54+q.index%3*.212,crest=L*2-1.35;
+   const lift=8.54+q.index%3*.212,crest=L*2-3.79;
    const data={q,X,Z,G,L,D,lift,crest,lanes:4,colour:colours[q.key],piers:[],lights:[],cars:[],ramps:[],links:[]};
    // Both landings continue into a full cross street.
 
 
-   const deckHeight=d=>G+.008+.07*smooth(12.31,17,D-abs(d))+lift*ease((D-12.3-abs(d))/(D-12.3-crest));
+   const rise=lift+.078;
+   const deckHeight=d=>G+rise*ease((D-toe-abs(d))/(D-toe-crest),.123);
    const joins=L+26,endMerge=crest-1;
    // In plan the slip opens into a swept corner at the main road,
    // straightens across the next street and runs parallel to the deck
@@ -43,10 +91,10 @@ const Elevated10=(()=>{
       const f=smooth(L-12,joins,u),join=smooth(joins+3,endMerge,u);
       const inner=mix(12.54+.734*bow-1.673*flare,half,f);
       const outer=inner+9.36*(1-join)+.012+7.488*flare;
-      const h=lift*ease((u-10.65)/(L-8.67),.126);
-      return {u,x:inner,b:outer,y:G+.008+.07*smooth(10.8,15.4,u)+h,h,join}
+      const h=rise*ease((u-12.23)/(L-8.57),.133);
+      return {u,x:inner,b:outer,y:G+h,h,join}
    }
-   const stations=new Set([0,6,8,L-12,L+2,joins,joins+3,endMerge,crest,D-8,D]);
+   const stations=new Set([0,6,8,10,12.23,D-toe,L-12,L+2,joins,joins+3,endMerge,crest,D-8,D]);
    for(let i=0;i<D-8;i+=3.125)stations.add(i);
    for(let i=6;i<=32;i+=1.25)stations.add(i);
    const us=[...stations].sort((a,b)=>a-b).filter((n,i,a)=>!i||n-a[i-1]>.001);
@@ -144,45 +192,183 @@ const Elevated10=(()=>{
         edge(kit,A,B,i-.238,j-.238,-1.196,-.829,-1,slate);
         edge(kit,A,B,i+.238,j+.238,-1.196,-.829,1,slate);
         soffit(kit,A,B,i-.24,i+.24,j-.24,j+.24,1.196,trim);
-        box((i+j)*.5,(A.z+B.z)*.5,.491,hypot(j-i,B.z-A.z)+.022,min(A.y,B.y)-1.21,abs(A.y-B.y)+.4,'beam',atan2(j-i,B.z-A.z))
+        // A single box at the lower end of a sloped beam used to hang
+        // almost half a metre below its visible soffit at a crossing.
+        const n=max(1,ceil(abs(A.y-B.y)/.084));
+        for(let t=0;t<n;t++){
+           const f=(t+.5)/n,a=mix(A.y,B.y,t/n),b=mix(A.y,B.y,(t+1)/n);
+           box(mix(i,j,f),mix(A.z,B.z,f),.491,hypot(j-i,B.z-A.z)/n+.022,min(a,b)-1.21,abs(a-b)+.4,'beam',atan2(j-i,B.z-A.z))
+        }
      }
+   }
+   // One flush, corner-radiused junction per street opening. The cross
+   // street keeps its own asphalt. Only its approaching verge is cut.
+   const ports=m.ports=[],town=SlowStreets10,through=q.streets.find(r=>r.orientation&&!r.j);
+   const point=(x,z,y=.009)=>[x,G+y,z];
+   function flat(out,a,b,c,d,col,style,lit=0){
+      // On a fillet a quad can finish on a single point.
+      const area=(a,b,c)=>(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+      if(abs(area(a,b,c))<1e-9){if(abs(area(a,c,d))<1e-9)return;b=c;c=d;d=a}
+      if(area(a,b,c)<0)quad(out,c,b,a,d,col,style,lit);
+      else quad(out,a,b,c,d,col,style,lit)
+   }
+   function paint(a,b,w,col=ivory,light=0,h=.025){
+      const x=b[0]-a[0],z=b[2]-a[2],l=hypot(x,z);
+      if(l<.001)return;
+      const u=z*w/(2*l),v=-x*w/(2*l);
+      const at=(p,k)=>point(p[0]+k*u,p[2]+k*v,h);
+      flat(kit,at(a,1),at(b,1),at(b,-1),at(a,-1),col,-1,light)
+   }
+   const mouth=(road,entry,sign)=>{
+      const g=entry.openings[0],lane=entry.driveWidth*.5,edge=road.width*.5;
+      const z0=Z+sign*(D-toe),radius=min(3.024,edge-lane-.187);
+      // Interpolate the actual rendered street spans, not a second
+      // analytical curve that could peel away from a tessellated bend.
+      const knots=entry.knots.filter((x,i,a)=>!i||x-a[i-1]>.0001);
+      const center=x=>{
+         const j=knots.findIndex(v=>v>=x-.00001),a=knots[max(0,j-1)],b=knots[max(0,j)];
+         return road.cross+mix(road.bend(a),road.bend(b),a===b?0:(x-a)/(b-a))
+      };
+      const inside=(x,d=0,h)=>point(x,center(x)-sign*(lane+d),h);
+      const fillet=x=>{
+         const r=clamp01((abs(x-X)-carriage)/radius);
+         return radius*(1-Math.sqrt(r*(2-r)))
+      };
+      const xs=[g.a,g.b,X,...knots.filter(x=>x>g.a&&x<g.b)];
+      for(let k of [-1,1]){
+         xs.push(X+k*half);
+         for(let j=0;j<=10;j++)xs.push(X+k*(carriage+radius*(1-cos(.05*PI*j))))
+      }
+      xs.sort((a,b)=>a-b);
+      const floor=Skins10.create(0,0,0,.29);
+      for(let j=1;j<xs.length;j++){
+         const a=xs[j-1],b=xs[j],u=abs((a+b)*.5-X);
+         if(b-a<.00002)continue;
+         const finish=(x,h)=>u<=half?point(x,z0,h):
+            point(x,center(x)-sign*(edge-1.284*smooth(half,12.74,abs(x-X))),h);
+         if(u<half){
+            const seam=x=>inside(x,edge-lane,0);
+            floor(seam(a),seam(b),finish(b,0),finish(a,0))
+         }
+         const inner=x=>u<carriage?finish(x):inside(x,fillet(x));
+         for(const out of [kit,past]){
+            flat(out,inside(a),inside(b),inner(b),inner(a),tar,-2);
+            if(u>carriage)flat(out,inside(a,fillet(a),.038),inside(b,fillet(b),.038),
+               finish(b,.038),finish(a,.038),pave,-3)
+         }
+         if(u>carriage)paint(inner(a),inner(b),.109,ivory,0,.046)
+      }
+      for(let k of [-1,1]){
+         const x=X+k*carriage,p=inside(x,radius);
+         paint(p,point(x,z0),.162,ivory,0,.046);
+         // Buff tactile inserts join a real pedestrian path, not the verge.
+         const at=(u,d)=>inside(X+k*u,d,.045);
+         flat(kit,at(7.13,.57),at(8.13,.57),at(8.13,2.46),at(7.13,2.46),0xd1ad70,-1);
+         for(let d of [.869,1.512,2.155])paint(at(7.26,d),at(7.98,d),.051,0xf1dfb6,0,.052);
+         const z=Z+sign*(D-toe),x1=X+k*.1735;
+         paint(point(x1,z),inside(x1,3.361),.097,gold,0,.023);
+         const x2=X+k*3.482,len=sign*(inside(x2,3.871)[2]-z);
+         if(len>1.09)paint(point(x2,z+.184*sign),point(x2,z+min(2.76,len)*sign),.119);
+         // Finish the steel return with a solid cap and reflector.
+         const t=X+k*half;
+         const end=(x,y)=>point(x,z+sign*.006,y);
+         const l=end(t,.015),r=end(t-k*.235,.015);
+         if(sign*k<0)quad(kit,l,r,end(t-k*.235,1.118),end(t,1.118),trim);
+         else quad(kit,r,l,end(t,1.118),end(t-k*.235,1.118),trim);
+         const edgeX=X+k*(half-.121);
+         kit.box(edgeX,G+.767,z+sign*.019,.157,.254,.043,night,-1,1);
+         kit.box(edgeX,G+.447,z+sign*.019,.157,.147,.043,brass)
+      }
+      for(let j=-7;j<=7;j++){
+         const x=X+j*.86;
+         paint(inside(x,.53),inside(x,2.535),.414,ivory)
+      }
+      // The through street has priority. Each approaching lane receives
+      // a real turn arrow, sized to the available length of level asphalt.
+      for(let laneIndex of [0,1]){
+         const x=X-sign*(laneIndex?5.128:1.788),turn=laneIndex?-sign:sign;
+         const len=min(4.071,sign*(inside(x,3.851)[2]-z0)-.292);
+         const neck=z0+sign*(.164+len*.646);
+         const arc=a=>point(x+turn*.412*(1-cos(a)),neck+sign*.412*sin(a));
+         paint(point(x,z0+sign*.186),arc(0),.192);
+         for(let j=0;j<5;j++)paint(arc(j*PI/10),arc((j+1)*PI/10),.199);
+         const q=(l,d)=>point(x+turn*l,neck+sign*(.412+d),.025);
+         paint(arc(PI/2),q(.756,0),.192);
+         flat(kit,q(.574,-.442),q(1.306,0),q(.574,.442),q(.712,0),ivory,-1)
+      }
+      const a=X-sign*.36,b=X-sign*(carriage-.341);
+      // The stop line belongs to the approach lane, never the departure.
+      paint(inside(a,3.193),inside(b,3.193),.18,ivory);
+      ports.push({sign,road,entry,center,lane,z0,apron:true})
+   };
+   for(const sign of [-1,1]){
+      const r=q.streets.find(t=>t.orientation&&t.j===3*sign);
+      mouth(r,town.section(q,r,X),sign)
+   }
+   // The trunk street is 12 m wide between the kerbs. Its two
+   // through lanes meet each slip mouth at the same station, +/- 6.
+   const central=town.section(q,through,X),toeSec=section(10);
+   for(const g of central.openings)for(const sign of [-1,1]){
+      const k=g.k,inner=toeSec.x+.49,outer=toeSec.b-(half-carriage);
+      const at=(u,v,h)=>point(X+k*u,Z+sign*v,h);
+      const bend=d=>1-Math.sqrt(max(0,1-((10-d)/4)**2));
+      const left=d=>inner-.717*bend(d),right=d=>outer+2.389*bend(d);
+      for(let j=1;j<=9;j++){
+         const a=6+4*(1-cos((j-1)*PI/18)),b=6+4*(1-cos(j*PI/18));
+         for(const out of [kit,past]){
+            const band=(l,r,h,c,type)=>flat(out,at(l(a),a,h),at(l(b),b,h),
+               at(r(b),b,h),at(r(a),a,h),c,type);
+            band(left,right,.009,tar,-2);
+            band(()=>10.35,left,.038,pave,-3);
+            band(right,()=>29.32,.038,pave,-3)
+         }
+         for(const side of [left,right])paint(at(side(a),a),at(side(b),b),.104,ivory,0,.046)
+      }
+      for(let j=0;j<15;j++){
+         const x=mix(left(8)+.53,right(8)-.522,j/14);
+         paint(at(x,6.835),at(x,9.058),.447)
+      }
+      if(sign*k===1)paint(at(left(10)+.323,9.61),at(right(10)-.312,9.61),.161);
+      ports.push({sign,k,road:through,entry:central,lane:6,z0:Z+sign*10,inner,outer})
    }
    for(let j=1;j<deck.length;j++){
       const A=deck[j-1],B=deck[j],u=abs((A.u+B.u)/2);
       const free=u>joins&&u<endMerge;
-      face(kit,A,B,-half,half,u>D-14?.057:0,tar,-2);
+      if(u>D-toe)continue;
+      face(kit,A,B,-half,half,.009,tar,-2);
       slab([X-half,A.y,A.z],[X-half,B.y,B.z],[X+half,B.y,B.z],[X+half,A.y,A.z]);
       face(past,A,B,-half,half,0,0x758083);
       under(A,B,X-half,X+half,X-half,X+half);
       for(let k of [-1,1]){
          if(!free)wall(A,B,X+k*half,X+k*half,k,u<D-14);
          if(!free){
-            face(kit,A,B,k*carriage,k*half,.047,pave,-3);
-            face(kit,A,B,k*(carriage-.153),k*(carriage+.116),.056,ivory)
+            face(kit,A,B,k*carriage,k*half,.038,pave,-3);
+            face(kit,A,B,k*(carriage-.153),k*(carriage+.116),.045,ivory)
          }else{
             const l=A.sec.b-(half-carriage),r=B.sec.b-(half-carriage);
-            if(l<half||r<half)strip(kit,A,B,X+k*min(half,l),X+k*half,X+k*min(half,r),X+k*half,.047,pave,-3)
+            if(l<half||r<half)strip(kit,A,B,X+k*min(half,l),X+k*half,X+k*min(half,r),X+k*half,.038,pave,-3)
          }
-         if(j%2===0&&u<D-26)face(kit,A,B,k*3.416,k*3.546,.021,ivory);
-         if(u<D-27)face(kit,A,B,k*.125,k*.222,.023,gold)
+         if(j%2===0&&u<D-16.1)face(kit,A,B,k*3.416,k*3.546,.021,ivory);
+         face(kit,A,B,k*.125,k*.222,.023,gold)
       }
-      if(j%11===1)face(frame,A,{...B,y:mix(A.y,B.y,.037),z:mix(A.z,B.z,.037)},-half,half,.009,0x343e42)
+      if(j%11===1)face(frame,A,{...B,y:mix(A.y,B.y,.037),z:mix(A.z,B.z,.037)},-carriage,carriage,.013,0x343e42)
    }
    for(const {s,k,path} of ramps){
       const road=Skins10.create(0,0,0,.834);
       for(let j=1;j<path.length;j++){
          const A=path[j-1],B=path[j],a=A.sec,b=B.sec;
+         if(B.u<10.001)continue;
          const i=X+k*a.x,o=X+k*a.b,l=X+k*b.x,r=X+k*b.b;
          const u=(A.u+B.u)*.5;
-         strip(kit,A,B,i,o,l,r,0,tar,-2,0,road);
-         if(u<10.68)strip(kit,A,B,i,o,l,r,.063,tar,-2);
+         strip(kit,A,B,i,o,l,r,.009,tar,-2);
+         road([i,A.y,A.z],[l,B.y,B.z],[r,B.y,B.z],[o,A.y,A.z]);
          strip(past,A,B,i,o,l,r,0,0x758083);
          under(A,B,min(i,o),max(i,o),min(l,r),max(l,r));
          const t=max(a.x,a.b-(half-carriage)),v=max(b.x,b.b-(half-carriage));
-         strip(kit,A,B,X+k*t,o,X+k*v,r,.047,pave,-3);
+         strip(kit,A,B,X+k*t,o,X+k*v,r,.038,pave,-3);
          if(u<joins)strip(kit,A,B,i,i+k*.49,l,l+k*.49,.051,ash);
          if(u<endMerge-8){
-            strip(kit,A,B,X+k*(t-.14),X+k*t,X+k*(v-.14),X+k*v,.053,ivory);
+            strip(kit,A,B,X+k*(t-.14),X+k*t,X+k*(v-.14),X+k*v,.045,ivory);
             if(j%2===1)strip(kit,A,B,i+k*.67,i+k*.818,l+k*.67,l+k*.818,.019,ivory)
          }
          wall(A,B,o,r,k,u>12.12);
@@ -313,11 +499,6 @@ const Elevated10=(()=>{
             let y=deckHeight(d)+.068;
             frame.horizontal(X+k*8.45,y,Z+s*d,1.23,.309,brass);
          }
-         // Sidewalk crossing at the mouth of each slip.
-         for(let j=0;j<9;j++){
-            const x=X+k*(12.582+j*1.531);
-            kit.horizontal(x,G+.109,Z+s*8.027,.723,2.117,ivory);
-         }
       }
    }
    // Split LED caps, reflective bands and shielded underpass lamps.
@@ -432,6 +613,6 @@ const Elevated10=(()=>{
        c.spin=modulo(c.spin+c.move/c.spec.wheel,PI*2);lane(m,c.d,c)
     }
  }
- return {axis,list,sides,enabled,levelNode,approach,survey,lotFits,plantFits,build,reserved,lane,assign,move}
+ return {axis,list,sides,enabled,levelNode,approach,sockets,formation,survey,lotFits,plantFits,build,reserved,lane,assign,move}
 })();
 if(typeof partial9!=='undefined')partial9.flyover=Elevated10;

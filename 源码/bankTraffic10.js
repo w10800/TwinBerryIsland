@@ -342,11 +342,42 @@ const BankTraffic10=(()=>{
     }
     return dir<0?line.reverse():line
  }
+ // Use a straight tangent through each marked crossing. Small natural
+ // bends remain on either side, but the rear corner may not swing into
+ // someone waiting alongside the front doors while a car clears the zebra.
+ function straighten(bank,points,step){
+    const count=points.length-1;
+    for(const lot of bank.slots){
+       const p=lot.crossing;if(!p)continue;
+       const {tx,tz}=p,d=q=>(q.x-p.x)*tx+(q.z-p.z)*tz;
+       for(let j=1;j<count;j++){
+          const u=points[j-1],v=points[j];
+          if(abs(v.x-p.x)>12||abs(v.z-p.z)>12)continue;
+          const a=d(u),b=d(v);
+          if((a<0)===(b<0)||abs(b-a)<.01)continue;
+          const f=a/(a-b),x=u.x+(v.x-u.x)*f,z=u.z+(v.z-u.z)*f;
+          // Set the tangent on the chord of this bend, allowing a little
+          // extra clearance at the river-facing kerb for the outer mirror.
+          const n=min(j,count-j,Math.round(5.1/step)),L=points[j-n],R=points[j+n-1];
+          const bend=.351*bank.e*((L.x+R.x-2*x)*tz-(L.z+R.z-2*z)*tx);
+          const bias=bank.e*(b-a)<0?-.079:.033;
+          const correction=bank.e*(max(-.212,min(.212,bend))+bias);
+          const cells=ceil(8.5/step);
+          for(let i=max(1,j-cells);i<=min(count-1,j+cells);i++){
+             const q=points[i],t=min(1,max(0,(abs(d(q))-3.35)/4.49));
+             const shift=((q.x-x)*tz-(q.z-z)*tx-correction)*(1-t*t*(3-2*t));
+             q.x-=shift*tz;q.z+=shift*tx
+          }
+       }
+    }
+ }
+
  function survey(key,line,bank){
     const path=new T.CatmullRomCurve3(line.map(p=>new V(p.x,p.y||0,p.z)),true,'centripetal');
     path.arcLengthDivisions=3*line.length;
     const length=path.getLength(),n=ceil(length/.382),step=length/n;
     const samples=path.getSpacedPoints(n);
+    if(bank)straighten(bank,samples,step);
     const data=new Float32Array(n*9),x0=samples[0].x,z0=samples[0].z;
     const span=bank?1.393:1.424,side=bank?.813:.849;
     let lo=1e4,hi=-lo,left=lo,right=hi,back=lo,front=hi;
@@ -433,7 +464,19 @@ const BankTraffic10=(()=>{
  // crosswalk. Only complete the pass if the whole outgoing side clears
  // the physical capsule, including on the curved part of a turning head.
  function beside(c,a,s,side,p,touches){
-    if(s>c.spec.hl+.605||side>c.spec.hw+a.r+1.1)return false;
+    if(s>c.spec.hl+.605)return false;
+    if(side>c.spec.hw+a.r+1.1){
+       // Once the nose is over a stripe, check the entire pass from the
+       // kerb. A late prediction must not stop a car across the walkway.
+       // The stop line in zebra() and the final body sweep stay in force.
+       if(!c.loop.crossings||side>c.spec.hw+a.r+4.51)return false;
+       let striped=false;
+       for(const p of c.loop.crossings){
+          const x=a.x-p.x,z=a.z-p.z;
+          if(abs(x*p.tx+z*p.tz)<=1.91&&abs(x*p.tz-z*p.tx)<=p.side+1.23){striped=true;break}
+       }
+       if(!striped)return false
+    }
     const r=a.r===.405?bodyRadius:a.r;
     if(touches(c,c,a.x,a.z,r)||s>=0&&side<=c.spec.hw+r)return false;
     for(let d=.061;d<c.spec.hl+s+.852;d+=.126)
@@ -465,18 +508,19 @@ const BankTraffic10=(()=>{
  // Last physical guard for the small rear-corner sweep between predictions.
  // On one lookup interval the centre and raw tangent vary linearly. Their
  // projection is a quadratic, with deviation from its chord bounded by
- // |deltaPosition . deltaTangent| / 4. Normalisation can only increase
- // absolute separation. Subdivide ambiguous intervals near the capsule.
+ // |deltaPosition . deltaTangent| / 4. The maximum endpoint length bounds
+ // the raw tangent throughout each subsegment, even after float storage. Subdivide ambiguous intervals near the capsule.
  const samples=Array.from({length:11},()=>({}));
  function sweptClear(c,a,d,r){
-    const l=c.loop,u=c.spec.hl+.000001,v=c.spec.hw+.000001;
+    const l=c.loop,u=c.spec.hl,v=c.spec.hw;
     function outside(p,q,from,to,level){
        const dx=q.x-p.x,dz=q.z-p.z,du=q.basisX-p.basisX,dv=q.basisZ-p.basisZ;
        const ax=a.x-p.x,az=a.z-p.z,bx=a.x-q.x,bz=a.z-q.z;
        const x0=ax*p.basisX+az*p.basisZ,x1=bx*q.basisX+bz*q.basisZ;
        const z0=ax*p.basisZ-az*p.basisX,z1=bx*q.basisZ-bz*q.basisX;
-       const x=max(0,max(min(x0,x1),min(-x0,-x1))-u-.25*abs(dx*du+dz*dv));
-       const z=max(0,max(min(z0,z1),min(-z0,-z1))-v-.25*abs(dx*dv-dz*du));
+       const norm=sqrt(max(p.basisX*p.basisX+p.basisZ*p.basisZ,q.basisX*q.basisX+q.basisZ*q.basisZ));
+       const x=max(0,(max(min(x0,x1),min(-x0,-x1))-.25*abs(dx*du+dz*dv))/norm-u);
+       const z=max(0,(max(min(z0,z1),min(-z0,-z1))-.25*abs(dx*dv-dz*du))/norm-v);
        if(x*x+z*z>r*r)return true;
        if(level===samples.length)return false;
        const mid=.5*(from+to),m=at(l,mid,samples[level]);

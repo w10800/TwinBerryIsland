@@ -8,7 +8,7 @@
  try{
    clearKeys();stopMotion();sound.enabled=false;state.peer=null;state.started=true;state.seat=0;
    for(const s of ShoreVenues10.places){
-      if(s.tower)continue;
+      if(s.aquarium)continue;
       R.sites++;s.main.updateWorldMatrix(true,true);
       let n=0;
       for(let [ix,iz] of probes){

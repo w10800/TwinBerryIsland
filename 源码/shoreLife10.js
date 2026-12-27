@@ -26,10 +26,10 @@ const ShoreLife10=(()=>{
    }
  }
  const hints={
-   pearlNorthArch:'我刚从北岸走过来。站在汀月桥的挑台上，能望见澜心洲的塔。',
+   pearlNorthArch:'我刚从北岸走过来。站在汀月桥的挑台上，能望见澜心洲的鲸翼屋顶。',
    pearlSouthArch:'过流云桥就是澜心洲。晚些时候，我去东边的潮生剧场看演出。',
    pearlWestArch:'我想去西边放风筝。走过风筝桥就能在小岛上试一试。',
-   pearlTower10:'对面是望潮塔，绕到正门就能乘观光梯。日落时我想上星台拍张照片。',
+   pearlAquarium10:'从海洋馆的隧道穿过去能看到海龟。日落时我想上楼，在鲸翼花园拍张照。',
    pearlStage10:'我在等潮生剧场开场。沿东边的坡道走，就能到剧场门口。',
    pearlSpring10:'我想再看一遍水庭的喷泉。从环岛步道拐进花园就是。',
    pearlKite10:'我刚从风筝岛的草地回来，风向一变就得跟着调整手里的线。',
@@ -39,6 +39,9 @@ const ShoreLife10=(()=>{
  // Short first-person stories point at real exhibits and shops. Index
  // by stable lot ID, not array position or the current language of a sign.
  const visits={
+   sqA:['上三十二楼走过跨塔弧桥，试试镜片引光'],
+   sqB:['去江景套房看看','在水疗馆停留一会儿','去宴会厅看看今天的布置'],
+   sqC:['去水边练一组划桨','试试攀岩','动手做个船模','看看风洞里的气流'],
    jwA:['到五楼吹风看湖','去花廊调一池花汤','去屋顶的青瓷池泡汤','躲到竹屏后面，静静地坐一阵','看看雪松木旁的铜炉','上六楼等山脊的落日','到露天泡池旁等星星'],
    jwB:['去三层露台喝茶','试试给花皂压纹','喝一杯自己冲的咖啡','看看木织机和楼上的晒布架','给莓果点心做装饰','亲手点亮一盏绢灯'],
    jwC:['找找长卷里那座山','给陶盘压三道花纹','坐下来写一封信','顺着木梯去画家的露台','挑一支镜头，拍一张湖景','用山的颜色织块挂毯','等天井里那对光翼重合'],
@@ -70,19 +73,19 @@ const ShoreLife10=(()=>{
    for(const b of park.bridges)walk(b,b.id,'bridge',46);
    for(let [id,row] of Object.entries(park.lines)){
      const dest=id.startsWith('wind')?'pearlKite10':id==='springWalk'||id==='northGarden'?'pearlSpring10':
-       /stage|eastAxis|eastReturn|pierWalk|southGarden|tideGallery/i.test(id)?'pearlStage10':'pearlTower10';
+       /stage|eastAxis|eastReturn|pierWalk|southGarden|tideGallery/i.test(id)?'pearlStage10':'pearlAquarium10';
      walk(row,dest,id==='stageRamp'?'audience':'garden',id==='islandRing'?49:35)
    }
  }
  function init(){
    if(ready)return groups;
    ready=true;
-   for(const s of places){
-      if(s.tower)continue;
-      const b=s.lot,bank=b.bank?PearlBanks10.banks.find(u=>u.e===b.e):null;
+   function addShop(s){
+      const b=s.lot,bank=b.estuary?EstuaryTown10.bank:b.bank?PearlBanks10.banks.find(u=>u.e===b.e):null;
       const p=point(s.entry,b.axis||b.kerb,.73);
       add(s.id,bank?'market':'slope',p,{site:s,b,bank})
    }
+   for(const s of places)if(!s.aquarium&&!s.lot.estuary)addShop(s);
    // Only use the two stone strips bordering the cycleway, not its
    // differently coloured central surface or a lower-level water crossing.
    for(const bank of PearlBanks10.banks){
@@ -107,6 +110,8 @@ const ShoreLife10=(()=>{
        from=j
      }
    }
+   // Keep the original gardens' seeds stable when a new street opens.
+   for(const s of places)if(s.lot.estuary)addShop(s);
    // Actions and arrivals are registered before the first frame. Reserve
    // a second arrival point too, since either side may be occupied.
    const targets=[];
@@ -124,7 +129,7 @@ const ShoreLife10=(()=>{
  }
  function near(p){
    if(!state.started||state.travel==='wing')return null;
-   if(!(p.x>3550&&p.x<4955&&p.z> -1525&&p.z< -581||p.x>4630&&p.x<5633&&p.z> -3661&&p.z< -2499))return null;
+   if(!(p.x>3550&&p.x<5830&&p.z> -1525&&p.z< -581||p.x>4630&&p.x<5633&&p.z> -3661&&p.z< -2499))return null;
    if(!ready)init();
    return pages.get(index(p.x,p.z))||null
  }

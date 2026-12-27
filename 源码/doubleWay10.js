@@ -56,6 +56,8 @@ const DoubleWay10=(()=>{
     const pair=city.loops.filter(l=>!l.folded&&l.legs.some(e=>e.road===main&&
       min(e.a,e.b)<cross.cross+near*.5&&max(e.a,e.b)>cross.cross-near*.5));
     if(pair.length!==2)return;
+    if(q.key==='sail'&&typeof SailPromenade10!=='undefined')
+       return SailPromenade10.route(city,v,pair,survey,sim,blocks);
     const border=main.wayBase10||main;
     if(start.cross<max(main.a,border.a)+5.8||end.cross>min(main.b,border.b)-5.8)return;
     // A short turnback on the wide original boulevard, clear of the next
@@ -216,7 +218,8 @@ const DoubleWay10=(()=>{
  }
  function crossing(v,kit,past){
    const {n,x,z}=v,h=n.h,r=n.v,X=r.width/2,Z=h.width/2,Y=max(h.grade(x),r.grade(z));
-   const W=v.h?6:v.width*.5,D=v.h?v.width*.5:6;
+   const W=v.walk?min(7.96,v.cross.width-5.76)*.5:v.h?6:v.width*.5;
+   const D=v.h?v.width*.5:6;
    const corner=min(X-W,Z-D)-.085;
    const stone=0xb5aaa0,black=0x3d5258;
    const info={x,z,y:Y,X,Z,W,D,arms:[]};v.junctions.push(info);

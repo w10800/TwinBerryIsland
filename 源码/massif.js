@@ -6,6 +6,9 @@ const Massif=(()=>{
  const range={x0:-1534,x1:-146,z0:-1656,z1:-58};
  const {x0,x1,z0,z1}=range,cell=2;
  const width=(x1-x0)/cell+1,rows=(z1-z0)/cell+1,size=width*rows;
+ // Retain the actual surveyed floor until the terrain batches are built.
+ // Both samples round to the same float before subtraction.
+ let base10=new Float32Array(size);
  const tops=new Float32Array(size),grade=new Float32Array(size).fill(-100);
  const corridor=new Float32Array(size).fill(999);
  const trailBed=new Float32Array(size).fill(-100);
@@ -235,7 +238,7 @@ const Massif=(()=>{
    [-322,-1107,161,203,236,.53,1.4],[-305,-923,114,113,228,.411,1.352]
  ];
  function relief(x,z,i,original=false){
-   let b=groundY(x,z);
+   let b=groundY(x,z);base10[i]=b;
    if(b<1.616||x> -150||z> -59)return b;
    if(x> -180&&z< -158)return b;
    const e=min(x-x0,x1-x,z-z0,z1-z);
@@ -459,6 +462,53 @@ const Massif=(()=>{
    const y=relief(x,z,q);
    tops[q]=bank>0?L(bank,y,S(105,126,bank)):y
  }
+ // The old Cloudfall outcrop ends on a 32 cm grid. The larger 2 m
+ // survey stopped at the sand contour, exposing the cut end of that
+ // outcrop just above the north cove. Keep the shoreline and both tram
+ // beds fixed; grow the outer mountain up to the existing rock lip.
+ if(Ridge.topo&&Ridge.grid){
+   const {xStart:X,zStart:Z,topo,w,grid}=Ridge;
+   for(let z=Z-19;z<=-84;z+=cell)for(let x=X-17;x<=-148;x+=cell){
+      const edge=max(X-x,Z-z);if(edge< -4.5||edge>18)continue;
+      const shore=-coast(x,z);if(shore<1.49)continue;
+      const i=(x-x0)/cell+(z-z0)/cell*width;
+      const pad=Ridge.height(max(X+grid,x),max(Z+grid,z));
+      if(pad<1.64)continue;
+      const along=S(-4.75,-1.11,edge)*(1-S(1.3,14.9+2.8*N(.09*x,.079*z),edge));
+      const dry=x< -179?1:S(1.456,max(3.59,min(8.87,-.813*coast(x,Z))),shore);
+      tops[i]=max(tops[i],L(groundY(x,z),pad,along*dry))
+   }
+   // Spread only the remaining positive shortfall over the parent
+   // triangle by its barycentric weights. A modest embed prevents an
+   // open crack between two independent sample rates at grazing angles.
+   function pin(x,z,y){
+      if(y<1.583||x> -148||z> -85)return;
+      const u=(x-x0)/cell,v=(z-z0)/cell,a=u-(u|0),b=v-(v|0);
+      const i=(u|0)+(v|0)*width,j=i+(a>b?1:width),k=i+width+1;
+      const l=1-max(a,b),m=abs(a-b),n=min(a,b);
+      const d=y+.062-(l*tops[i]+m*tops[j]+n*tops[k]);
+      if(d<=0)return;
+      const li=base10[i]>.32?l:0,mj=base10[j]>.32?m:0,nk=base10[k]>.32?n:0;
+      const sum=li*li+mj*mj+nk*nk;if(sum<.018)return;
+      const step=d/sum;
+      tops[i]+=step*li;tops[j]+=step*mj;tops[k]+=step*nk
+   }
+   for(let side of [0,1])for(let j=0;j<(side?136:197);j++){
+      const stride=side?w:1,start=stride*j;
+      for(let s of [0,.25,.5,.75]){
+         const x=X+(side?0:(j+s)*grid),z=Z+(side?(j+s)*grid:0);
+         let edge=L(topo[start],topo[start+stride],s);
+         for(let skip of [2,4]){
+            const t=j%skip,k=(j-t)*stride;
+            edge=max(edge,L(topo[k],topo[k+skip*stride],(s+t)/skip))
+         }
+         pin(x,z,edge);
+         const u=max(X+.214,x),v=max(Z+.214,z);
+         pin(u,v,Ridge.height(u,v))
+      }
+   }
+ }
+
  const passSurvey=typeof mountainPass10==='function'?mountainPass10(height):null;
  if(passSurvey)passSurvey.cells=passSurvey.cut(tops,x0,z0,width);
  function field(buf,x,z,other){
@@ -611,11 +661,12 @@ const Massif=(()=>{
  basalt.customProgramCacheKey=()=>'massif9:columnar-triplanar';
  basalt.onBeforeCompile=sh=>{
    const u=sh.uniforms;
-   Object.assign(u,{root10:{value:undergrowth},terOrigin10:{value:new T.Vector4(x0,z0,width*cell,rows*cell)},lava:{value:boulders.paint.crag},silica:{value:boulders.paint.cragN},beachStone:{value:islandTextures.rock},deepMeadow:{value:islandTextures.grass},stoneDust:{value:lut},rise:fx.dir,nightMass:nightMix,clockMass:waveTime});
-   const common='varying vec3 basaltP,basaltN;\n';
-   sh.vertexShader=common+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    basaltP=position;basaltN=normal;`);
-   sh.fragmentShader=common+`
+   Object.assign(u,{bedNormal10:{value:islandTextures.rockN},root10:{value:undergrowth},terOrigin10:{value:new T.Vector4(x0,z0,width*cell,rows*cell)},lava:{value:boulders.paint.crag},silica:{value:boulders.paint.cragN},beachStone:{value:islandTextures.rock},deepMeadow:{value:islandTextures.grass},stoneDust:{value:lut},rise:fx.dir,nightMass:nightMix,clockMass:waveTime});
+   const common='varying vec3 basaltP,basaltN;varying float rockHeight10;\n';
+   sh.vertexShader='attribute float lift10;\n'+common+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    basaltP=position;basaltN=normal;rockHeight10=lift10;`);
+   sh.fragmentShader=common+hillside10+`
+    uniform sampler2D bedNormal10;
     uniform vec4 terOrigin10;
     uniform sampler2D lava,silica,beachStone,deepMeadow,stoneDust,root10;
     uniform vec3 rise;uniform float nightMass,clockMass;
@@ -684,14 +735,24 @@ const Massif=(()=>{
      blend9*=mix(vec3(.748,.793,.911),vec3(1.302,1.196,.864),smoothstep(.317,.714,wash9.b));
      blend9*=mix(vec3(1.),vec3(.335,.426,.463),wet);
      diffuseColor.rgb*=blend9*clamp(.994+.749*(coarse9.g-.5)+.461*(sand9.r-.5),.367,1.49);
+     // Fade by the actual measured rise over the shared regional base.
+     // New, higher rock keeps its wet gullies and crest occlusion.
+     float profile10=smoothstep(.32,37.,rockHeight10);
+     float edge10=1.-profile10;
+     vec3 borderBump10=vec3(0.);
+     if(edge10>.001){
+       vec3 soil10=terrainFace10(p9,up9,distance(cameraPosition,p9),beachStone,bedNormal10,deepMeadow,stoneDust,borderBump10);
+       soil10*=1.-roots10*.183*profile10;
+       diffuseColor.rgb=mix(diffuseColor.rgb,soil10,edge10);
+     }
      `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       vec3 detail9=bump9-up9*dot(up9,bump9);
-      normal=normalize(normal+mat3(viewMatrix)*(detail9*.711+(sand9-.472)*.157));
-      specularStrength=.036+.33*wet*wet*(1.-.886*fern9);
+      normal=normalize(normal+mat3(viewMatrix)*mix(detail9*.711+(sand9-.472)*.157,borderBump10,edge10));
+      specularStrength=profile10*(.036+.33*wet*wet*(1.-.886*fern9));
      `).replace('#include <opaque_fragment>',`
       float rim9=pow(max(.0,1.-abs(dot(normal,normalize(vViewPosition)))),2.187);
-      outgoingLight+=vec3(.046,.076,.109)*rim9*wet;
-      outgoingLight+=diffuseColor.rgb*(.179+.092*max(.0,dot(up9,rise)))*(1.-nightMass*.783);
+      outgoingLight+=vec3(.046,.076,.109)*rim9*wet*profile10;
+      outgoingLight+=diffuseColor.rgb*(.179+.092*max(.0,dot(up9,rise)))*(1.-nightMass*.783)*profile10;
       #include <opaque_fragment>
      `)
  };
@@ -699,15 +760,29 @@ const Massif=(()=>{
  function tile(u,v){
    const w=min(tileSize,width-1-u),h=min(tileSize,rows-1-v),stride=w+1;
    const count=stride*(h+1),p=new Float32Array(count*3),n=new Float32Array(count*3),rgb=new Float32Array(count*3);
+   const lift10=new Float32Array(count);
    let top=-100,bottom=1000;
    for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
      const X=u+i,Z=v+j,idx=X+Z*width,row=(i+j*stride)*3;
      let y=tops[idx];top=max(top,y);bottom=min(bottom,y);
      const px=x0+cell*X,pz=z0+cell*Z;
+     const lift=lift10[i+j*stride]=max(0,y-base10[idx]);
      p[row]=px;p[row+1]=y<1.646?y-.031:y;p[row+2]=pz;
      const a=X===0?0:tops[idx-1]-tops[idx],b=X===width-1?0:tops[idx]-tops[idx+1];
      const c=Z===0?0:tops[idx-width]-tops[idx],d=Z===rows-1?0:tops[idx]-tops[idx+width];
-     const nx=(a+b)/(cell*2),nz=(c+d)/(cell*2),norm=1/sqrt(nx*nx+1+nz*nz);
+     let nx=(a+b)/(cell*2),nz=(c+d)/(cell*2);
+     if(lift<4){
+        // At the shared edge, match the Province normal. The 96 m tiles
+        // use a 4 m derivative at their outermost vertices.
+        const sx=px%96===0?4:2,sz=pz%96===0?4:2;
+        const dx=sx===2&&X>0&&X+1<width?(base10[idx-1]-base10[idx+1])*.25:
+             (groundY(px-sx,pz)-groundY(px+sx,pz))/(2*sx);
+        const dz=sz===2&&Z>0&&Z+1<rows?(base10[idx-width]-base10[idx+width])*.25:
+             (groundY(px,pz-sz)-groundY(px,pz+sz))/(2*sz);
+        const t=S(0,4,lift);
+        nx=L(dx,nx,t);nz=L(dz,nz,t)
+     }
+     const norm=1/sqrt(nx*nx+1+nz*nz);
      n[row]=nx*norm;n[row+1]=norm;n[row+2]=nz*norm;
      let occlusion=0;
      for(let k=0;k<8;k++){
@@ -723,32 +798,56 @@ const Massif=(()=>{
    }
    if(top<1.69)return;
    const hasPortal=passSurvey?.precise(x0+cell*u,z0+cell*v,w*cell,h*cell);
+   const lip=x0+cell*(u+w)>=-219&&z0+cell*(v+h)>=-134&&z0+cell*v<=-82;
    function indices(inc){
      const list=[];
+     // Retain just the contact line of the 32 cm summit at both distant
+     // levels. Stitch the adjacent coarse faces to its 2 m samples.
+     function joint(x,y){
+        if(x<0||y<0||x>=w||y>=h)return false;
+        const l=x0+cell*(u+x),t=z0+cell*(v+y),s=inc*cell;
+        return l<=-208&&l+s>=-214&&t<=-85&&t+s>=-133||
+               l<=-148&&l+s>=-215&&t<=-126&&t+s>=-132
+     }
+     // The base tile already carries a triangle whose three corners
+     // have no uplift. Apply the same ownership test to the LOD fans.
+     const add=(a,b,c)=>{if(lift10[a]>0||lift10[b]>0||lift10[c]>0)list.push(a,b,c)};
      for(let y=0;y<h;y+=inc)for(let x=0;x<w;x+=inc){
        let dx=min(inc,w-x),dy=min(inc,h-y),a=x+y*stride,b=a+dy*stride,c=b+dx,d=a+dx;
        if(hasPortal&&passSurvey.omit(x0+(u+x)*cell,z0+(v+y)*cell))continue;
        let s0=u+x+(v+y)*width;
        if(max(tops[s0],tops[s0+dx],tops[s0+dy*width],tops[s0+dy*width+dx])<1.643&&inc===1)continue;
-       let edge=inc>1&&min(dx,dy)>1&&(!x||!y||x+dx===w||y+dy===h);
-       if(!edge){list.push(a,b,c,a,c,d);continue}
+       if(lip&&inc>1&&joint(x,y)){
+          for(let j=0;j<dy;j++)for(let i=0;i<dx;i++){
+             const q=a+i+j*stride;
+             add(q,q+stride,q+stride+1);add(q,q+stride+1,q+1)
+          }
+          continue
+       }
+       const left=x===0||lip&&inc>1&&joint(x-inc,y),right=x+dx===w||lip&&inc>1&&joint(x+inc,y);
+       const north=y===0||lip&&inc>1&&joint(x,y-inc),south=y+dy===h||lip&&inc>1&&joint(x,y+inc);
+       let edge=inc>1&&min(dx,dy)>1&&(left||right||north||south);
+       if(!edge){add(a,b,c);add(a,c,d);continue}
        const centre=a+Math.floor(dx/2)+Math.floor(dy/2)*stride;
        const fan=(a,b,k,n,border)=>{
-          if(!border)list.push(a,b,centre);
-          else for(let i=0;i<n;i++)list.push(a+i*k,a+(i+1)*k,centre)
+          if(!border)add(a,b,centre);
+          else for(let i=0;i<n;i++)add(a+i*k,a+(i+1)*k,centre)
        };
-       fan(a,b,stride,dy,x===0);fan(b,c,1,dx,y+dy===h);
-       fan(c,d,-stride,dy,x+dx===w);fan(d,a,-1,dx,y===0)
+       fan(a,b,stride,dy,left);fan(b,c,1,dx,south);
+       fan(c,d,-stride,dy,right);fan(d,a,-1,dx,north)
      }
      return new T.Uint16BufferAttribute(list,1)
    }
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.BufferAttribute(n,3));g.setAttribute('color',new T.BufferAttribute(rgb,3));
-   const fine=indices(1),levels=hasPortal?[fine,fine,fine]:[fine,indices(2),indices(5)];g.setIndex(levels[0]);g.computeBoundingSphere();
+   const fine=indices(1);if(!fine.count)return;
+   g.setAttribute('lift10',new T.BufferAttribute(lift10,1));
+   const levels=hasPortal?[fine,fine,fine]:[fine,indices(2),indices(5)];g.setIndex(levels[0]);g.computeBoundingSphere();
    const o=draw(root,g,basalt,'云瀑山 · 山体分片',false);
    terrainTiles.push({o,g,levels,px:x0+cell*(u+w*.5),pz:z0+cell*(v+h*.5),w:w*cell/2,d:h*cell/2,top,bottom})
  }
  for(let u=0;u<width-1;u+=tileSize)for(let v=0;v<rows-1;v+=tileSize)tile(u,v);
+ base10=null;
  detailCallbacks.push((camera,q,always)=>{
    let eye=camera.position;
    for(let t of terrainTiles){

@@ -3,7 +3,7 @@
  // 5 samples per grain of bark, 6 per leaflet and 189 per mature tree.
  const failed=[],near=[],middle=[];
  const epsilon=.0011,same=(a,b)=>Math.abs(a-b)<epsilon;
- let sections=0,crowns=0,matchedCards=0;
+ let sections=0,splitSections=0,crowns=0,matchedCards=0;
  const assert=(truth,name)=>{if(!truth&&failed.length<24)failed.push(name)};
  let value=22714;
  const take=(lo=0,hi=1)=>lo+(hi-lo)*((value=(Math.imul(value,1664525)+1013904223)>>>0)/4294967296);
@@ -78,11 +78,20 @@
    const at=t=>new V(shape.lean*t*t,shape.h*t,shape.sw*Math.sin(t*Math.PI)).applyMatrix4(new T.Matrix4().fromArray(m));
    let last=at(0);
    for(let section=1;section<=4;section++){
-     const next=at(section/4),x=(last.x+next.x)*.5,z=(last.z+next.z)*.5;
-     const trunk=(walls.get(locKey(x,z))||[]).some(q=>q.kind==='trunk'&&same(q.x,x)&&same(q.z,z)&&
-       same(q.bottom,last.y-.073)&&same(q.top,next.y+.08)&&hit(q,x,z,.001));
-     if(trunk)sections++;
-     assert(trunk,'physics '+id+' '+section);
+     // The pavement-side arc may have a midpoint so a slanting trunk
+     // does not block the entire diagonal. Check both halves and the
+     // exact horizontal footprint against the rendered instance matrix.
+     const next=at(section/4),mid=at((section-.5)/4),w=size*(.052-.0049*section);
+     const meets=(a,b)=>{
+       const x=(a.x+b.x)*.5,z=(a.z+b.z)*.5;
+       return (walls.get(locKey(x,z))||[]).some(q=>q.kind==='trunk'&&same(q.x,x)&&same(q.z,z)&&
+          same(q.bottom,a.y-.073)&&same(q.top,b.y+.08)&&same(2*q.w,w+Math.abs(b.x-a.x))&&
+          same(2*q.d,w+Math.abs(b.z-a.z))&&hit(q,a.x,a.z,.001)&&hit(q,b.x,b.z,.001))
+     };
+     const single=meets(last,next),split=!single&&meets(last,mid)&&meets(mid,next);
+     if(split)splitSections++;
+     if(single||split)sections++;
+     assert(single||split,'physics '+id+' '+section);
      last=next
    }
    const canopy=found(crownGrid,last.x,last.z,([x,z,r,low,top])=>
@@ -93,5 +102,5 @@
      same(x,cx)&&same(y,cy)&&same(z,cz)&&same(w,1.096*size)&&same(h,size*1.293));
    assert(card,'far anchor '+id);if(card)matchedCards++
  }
- return JSON.stringify({count,near,middle,distant,sections,crowns,matchedCards,avenue:Nature10.avenuePalms.length,failed})
+ return JSON.stringify({count,near,middle,distant,sections,splitSections,crowns,matchedCards,avenue:Nature10.avenuePalms.length,failed})
 })()

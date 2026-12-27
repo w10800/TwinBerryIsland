@@ -309,93 +309,141 @@ const Canopy10=(()=>{
     if(!pots.has(source))pots.set(source,streetStem(source,.046));
     return pots.get(source)
  }
- // Render independent views of the generated foliage, rather than a disc
- // at the top of a line. A steep sightline selects the upper face and
- // recedes towards a foreshortened trunk without disturbing the horizon.
- const directions=[.0,.594,1.139,1.571];
+ // Crown and bole share the same instance and draw. The second quad has
+ // zero extent in position.xy so palm materials sharing the plane ignore
+ // it. Its UVs expand in world space only for a broadleaf. A pitched camera
+ // can no longer lift a painted buttress off a hillside or bury the crown.
+ const directions=[0,.576,1.079,PI*.5];
  const silhouette=R8.canvasTexture(2048,2048,g=>{
     const tex=sprays.image;
-    const project=(p,a)=>[256+351*p.x,256-351*((p.y-.515)*cos(a)-p.z*sin(a))];
-    for(let j=0;j<4;j++)for(let k=0;k<directions.length;k++){
-       const r=stream(47723+j*171),angle=directions[k],{tips,segments}=bodies[j];
-       g.save();g.translate(k*512,j*512);
-       g.beginPath();g.rect(4,4,504,504);g.clip();
-       g.strokeStyle='#77664d';g.lineCap='round';
+    // Two azimuths by four view elevations in the original atlas budget.
+    // Full-width cells retain small branch splits across a skyline.
+    for(let j=0;j<4;j++)for(let turn=0;turn<2;turn++)for(let k=0;k<4;k++){
+       const row=2*j+turn,angle=directions[k],{tips,segments}=bodies[j];
+       const phase=turn*1.734+.183*j,s=sin(phase),c=cos(phase),a=sin(angle),b=cos(angle);
+       const project=p=>[256+351*(p.x*c-p.z*s),256-351*((p.y-.515)*b-(p.z*c+p.x*s)*a)];
+       g.save();g.translate(k*512,row*256);g.scale(1,.5);
+       g.beginPath();g.rect(4,5,504,502);g.clip();g.lineCap='round';
        if(k!==3)for(let [pts,radii] of segments){
           for(let i=1;i<pts.length;i++){
-             if(pts[i].y<.013)continue;
-             let a=pts[i-1].clone();a.y=max(a.y,0);
-             g.beginPath();g.moveTo(...project(a,angle));g.lineTo(...project(pts[i],angle));
-             g.lineWidth=clamp((radii[i-1]+radii[i])*341,.793,20);
+             if(pts[i-1].y<.203||pts[i].y<.214)continue;
+             g.strokeStyle=pts[i].y>.46?'#897558':'#a49472';
+             g.beginPath();g.moveTo(...project(pts[i-1]));g.lineTo(...project(pts[i]));
+             g.lineWidth=clamp((radii[i-1]+radii[i])*237,.734,8.878);
              g.stroke()
           }
        }
-       const order=[...tips].sort((a,b)=>a.p.z-b.p.z+(a.p.y-b.p.y)*sin(angle));
-       for(let m of order){
-          const [x,y]=project(m.p,angle);
-          const size=m.r*642;
-          // Hundreds of smaller, overlapping shoots leave genuine gaps.
-          for(let l=0;l<12;l++){
-             let dir=m.a+l*2.289+r(-.489,.372),d=size*r(.448,1.068);
-             const tipOpacity=clamp(.54+.461*m.p.y+.09*r(-1,1),.513,1);
-             g.save();g.globalAlpha=tipOpacity;g.translate(x,y);g.rotate(dir);
-             g.drawImage(tex,(m.kind%2)*512,Math.floor(m.kind/2)*512,512,512,-d*.621,-d*.828,d*1.291,d*1.13);
+       const depth=p=>b*(p.z*c+p.x*s)+p.y*a;
+       const order=tips.map((m,i)=>({m,i,z:depth(m.p)})).sort((a,b)=>a.z-b.z);
+       for(let {m,i,z} of order){
+          const r=stream(47123+j*881+i*397);
+          const [x,y]=project(m.p),q=r(0,1);
+          const size=m.r*(442+145*q)*(j===0?1.024:.965);
+          // Unequal fans follow the end of an actual branch. Distinct
+          // crowns retain patches of sky instead of becoming solid orbs.
+          const n=q<.26?6:q<.79?9:12;
+          for(let l=0;l<n;l++){
+             const dir=m.a+phase+l*2.401+r(-.628,.561),d=size*r(.481,1.092);
+             g.save();g.globalAlpha=clamp(.576+.387*m.p.y+.038*z+r(-.126,.086),.511,1);
+             g.translate(x,y);g.rotate(dir);
+             g.drawImage(tex,(m.kind%2)*512,Math.floor(m.kind/2)*512,512,512,-d*.545,-d*.773,d*1.154,d*1.081);
              g.restore()
           }
        }
-       // Preserve the holes and raise the sunlit side of each leaf mass.
-       let image=g.getImageData(k*512,j*512,512,512),b=image.data;
-       for(let v=0;v<512;v++)for(let u=0;u<512;u++){
-          let n=(v*512+u)*4;if(!b[n+3])continue;
-          let light=.436+.625*(1-v/512)+.176*(u/512)+.302*(R8.noise(u*.026+28*j,v*.038)-.514);
-          light+=.136*(R8.noise(u*.078+17*j,v*.121)-.522);
-          let ao=0;
-          for(let m of [5,14,27,42]){
-             if(v>m&&u>m)ao+=b[n-(512*m+m)*4+3]/1020
-          }
-          light*=1.19-.353*ao;
-          b[n]*=.907*light;b[n+1]*=.972*light;b[n+2]*=1.337*light;
-          if(b[n+3]>31)b[n+3]=min(255,b[n+3]*1.474)
+       const image=g.getImageData(k*512,row*256,512,256),px=image.data;
+       for(let v=0;v<256;v++)for(let u=0;u<512;u++){
+          const n=(v*512+u)*4;if(!px[n+3])continue;
+          let light=.565+.562*(1-v/256)+.113*(u/512)+.329*(R8.noise(u*.023+28*j,v*.075)-.501);
+          light+=.12*(R8.noise(u*.089+17*j,v*.164)-.514);
+          let occ=0;
+          for(let m of [3,7,14,22])if(v>m&&u>m)occ+=px[n-(512*m+m)*4+3]/1020;
+          light*=1.14-.281*occ;
+          px[n]*=.992*light;px[n+1]*=.946*light;px[n+2]*=1.094*light;
+          if(px[n+3]>22)px[n+3]=min(255,px[n+3]*1.443)
        }
-       g.putImageData(image,k*512,j*512);g.restore()
+       g.putImageData(image,k*512,row*256);g.restore()
     }
- },'林带 · 仰视与俯视');
+ },'林带 · 枝间天光');
  const skyline=Array.from({length:4},(_,i)=>{
-    const m=new T.MeshBasicMaterial({map:silhouette,alphaTest:.36,side:T.DoubleSide});
+    const m=new T.MeshBasicMaterial({map:silhouette,alphaTest:.354,side:T.DoubleSide});
     m.name='山林远树 · '+forms[i].name;m.userData.islandLight=true;
-    m.customProgramCacheKey=()=>'arbor-view-10-'+i;
+    m.customProgramCacheKey=()=>'arbor-branch-10-'+i;
     m.onBeforeCompile=sh=>{
        Object.assign(sh.uniforms,{nightForest10:midnight9,dawnForest10:nightMix,sunForest10:solar9});
-       sh.vertexShader='varying float sunCrown10;varying float crownFade10;uniform vec3 sunForest10;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+       sh.vertexShader='varying vec4 crown10;varying vec2 stem10;uniform vec3 sunForest10;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+         vec3 root10=instanceMatrix[3].xyz;
          vec3 ratio10=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-         vec3 centre10=instanceMatrix[3].xyz+vec3(0.,ratio10.y*.515,0.);
+         float seed10=fract(dot(root10.xz,vec2(.3719,.2571))+ratio10.y*.685);
+         float spread10=fract(dot(root10.xz,vec2(-.45903,.12641)));
+         float tall10=fract(dot(root10.xz,vec2(.1368,.4323)));
+         float height10=ratio10.y*(.964+.071*tall10);
+         float width10=mix(ratio10.x,ratio10.z,.263)*(.887+.182*spread10);
+         vec3 centre10=root10+vec3(0.,height10*.515,0.);
          vec3 toward10=normalize(cameraPosition-centre10);
-         vec3 right10=normalize(cross(vec3(.0,1.,.0),toward10+vec3(.0001,.0,.0)));
+         vec3 right10=normalize(vec3(toward10.z+.00001,0.,-toward10.x));
          vec3 up10=normalize(cross(toward10,right10));
          float pitched10=clamp(toward10.y,.0,.999);
-         float angle10=min(asin(pitched10)*1.957,2.99987);
-         float row10=floor(angle10);
-         crownFade10=smoothstep(.18,.821,fract(angle10));
-         float width10=mix(ratio10.x,ratio10.z,.255);
-         float ht10=mix(ratio10.y,width10,pitched10*pitched10);
-         vec3 corner10=(right10*(position.x*width10)+up10*(position.y*ht10))*1.459;
-         vec4 mvPosition=viewMatrix*vec4(centre10+corner10,1.);
+         float angle10=asin(pitched10);
+         float sector10=angle10<.576?angle10/.576:angle10<1.079?1.+(angle10-.576)/.503:2.+(angle10-1.079)/.4917963;
+         float cell10=min(2.,floor(sector10));
+         float blend10=smoothstep(.156,.826,sector10-cell10);
+         float upper10=mix(height10,width10,pitched10*pitched10);
+         vec3 corner10=(right10*(position.x*width10)+up10*(position.y*upper10))*1.459;
+         float lean10=(seed10-.5)*.141;
+         vec3 point10=centre10+corner10+right10*height10*lean10*(.48+position.y);
+         float shade10=.803+.238*sunForest10.y+.376*dot(sunForest10,normalize(corner10+vec3(0.,height10*.236,0.)));
+         float variant10=step(.493,tall10),rev10=step(.5,fract(4.*spread10));
+         vec2 uvC10=vMapUv*.982+.009;
+         uvC10.x=mix(uvC10.x,1.-uvC10.x,rev10);
+         vMapUv=(uvC10+vec2(cell10,${7-2*i}.0-variant10))*vec2(.25,.125);
+         crown10=vec4(shade10,blend10,.919+.163*seed10,.919+.143*tall10);
+         stem10=vec2(-1.);
+         if(position.x==0.&&position.y==0.){
+            // Envelope of the physical trunk. The lower pair stays below
+            // the actual ground contact even on a steep cut.
+            float along10=uv.y;
+            float rad10=mix(.0227,.0106,along10)*min(height10,width10*1.12);
+            float u10=(uv.x*2.-1.)*rad10;
+            float v10=mix(-.084,.494,along10);
+            point10=root10+vec3(0.,v10*height10,0.)+right10*(u10+lean10*.475*height10*along10);
+            stem10=vec2(uv.x,along10);
+            crown10.x=dot(right10,sunForest10);
+         }
+         vec4 mvPosition=viewMatrix*vec4(point10,1.);
          gl_Position=projectionMatrix*mvPosition;
-         vMapUv=(vMapUv*.985+.0075+vec2(row10,${3-i}.0))*.25;
-         sunCrown10=.73+.314*sunForest10.y+.583*dot(sunForest10,normalize(corner10+vec3(.0,ratio10.y*.19,.0)));
         `);
-       sh.fragmentShader='uniform float dawnForest10,nightForest10; varying float sunCrown10; varying float crownFade10;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
-         vec4 a10=texture2D(map,vMapUv);
-         vec4 b10=texture2D(map,vMapUv+vec2(.25,.0));
-         diffuseColor*=mix(a10,b10,crownFade10);`).replace('#include <color_fragment>',`#include <color_fragment>
-         vec3 twilight10=mix(vec3(1.),vec3(.867,.693,.769),dawnForest10);
-         diffuseColor.rgb*=max(.366,sunCrown10)*mix(twilight10,vec3(.16,.213,.36),nightForest10);
+       sh.fragmentShader='uniform float dawnForest10,nightForest10;varying vec4 crown10;varying vec2 stem10;\n'+sh.fragmentShader
+       .replace('#include <map_fragment>',`
+         if(stem10.y<0.){
+            vec4 a10=texture2D(map,vMapUv);
+            vec4 b10=texture2D(map,vMapUv+vec2(.25,.0));
+            diffuseColor*=mix(a10,b10,crown10.y);
+         }`)
+       .replace('#include <color_fragment>',`#include <color_fragment>
+         vec3 twilight10=mix(vec3(1.),vec3(.918,.739,.782),dawnForest10);
+         if(stem10.y<0.){
+            diffuseColor.rgb*=max(.532,crown10.x)*vec3(crown10.z,1.,crown10.w);
+         }else{
+            float shape10=1.-abs(2.*stem10.x-1.);
+            float grain10=.035*sin(stem10.y*19.+stem10.x*37.);
+            float light10=.66+.48*shape10+crown10.x*(stem10.x-.5)*.61+grain10;
+            diffuseColor.rgb=mix(vec3(.137,.111,.076),vec3(.245,.182,.119),crown10.z*2.-1.43);
+            diffuseColor.rgb*=light10*(1.-.351*stem10.y);
+         }
+         diffuseColor.rgb*=mix(twilight10,vec3(.16,.213,.36),nightForest10);
        `)
     };
     return m
  });
- const proxy=new T.PlaneGeometry(1,1);
- proxy.boundingSphere=new T.Sphere(new V(0,.59,0),1.016);
+ const proxy=new T.BufferGeometry();
+ proxy.name='天际 · 贴地树干与树冠';
+ proxy.setAttribute('position',new T.Float32BufferAttribute([
+    -.5,.5,0,.5,.5,0,-.5,-.5,0,.5,-.5,0, 0,0,0,0,0,0,0,0,0,0,0,0
+ ],3));
+ proxy.setAttribute('uv',new T.Float32BufferAttribute([0,1,1,1,0,0,1,0,0,1,1,1,0,0,1,0],2));
+ proxy.setIndex([0,2,1,2,3,1,4,6,5,6,7,5]);
+ proxy.boundingSphere=new T.Sphere(new V(0,.59,0),1.174);
+
  function plant(emit,create,x,y,z,h,k,depth,angle,tint,shade,species,near=36,far=128,range=1111,inPot=false){
    const o=bodies[species];
    // The crown spread and bole are part of a single continuous mesh with

@@ -349,6 +349,70 @@ const seaTiles=(()=>{
 // Both grids share one atlas. Keep the seam at the same world coordinates
 // as the movement query, including the half-texel offset on both layers.
 const landUse10={value:lut};
+// Identical world-space stone, forest floor and crevice coordinates on all
+// mountain meshes. In particular the local summit and regional land have
+// distinct vertex colours: one records occlusion, the other sand depth.
+const hillside10=`
+vec3 terrainFace10(vec3 p,vec3 n,float dist,
+   sampler2D stone,sampler2D grainN,sampler2D leaves,sampler2D field,
+   out vec3 normalDelta) {
+   // Follow a gently folded stratum. The tangential coordinate changes
+   // along a cliff as well as across it, including on a near-vertical face.
+   vec2 fold=vec2(.794*p.x+.539*p.z-.17*p.y,p.y+.108*p.x-.181*p.z);
+   vec3 coarse=texture2D(field,(p.xz+p.y*vec2(.219,-.571))*.00587).rgb;
+   vec3 broken=texture2D(field,fold*vec2(.043,.067)+coarse.br*.581).rgb;
+   vec2 slope=vec2(.65*p.x-.782*p.z+.285*p.y,p.y+.192*p.z+.059*p.x);
+   vec3 flank=texture2D(field,slope*vec2(.0215,.013)+coarse.rg*.388).rgb;
+   float age=.5*(flank.g+broken.r);
+   float y=p.y+.103*p.x-.167*p.z+5.263*(coarse.g-.491)+.511*(broken.b-.497);
+   vec3 pos=vec3(p.x,y,p.z)*vec3(.0631,.0863,.0622);
+   vec2 shift=(flank.rb-.5)*.38+(broken.rg-.5)*.062;
+   vec2 X=pos.zy+shift,Y=pos.xz-shift,Z=pos.xy+shift.yx;
+   vec3 weight=pow(abs(n),vec3(3.7));
+   weight/=max(.0001,dot(weight,vec3(1.)));
+   vec3 blockTone=texture2D(stone,X).rgb*weight.x+texture2D(stone,Y).rgb*weight.y+texture2D(stone,Z).rgb*weight.z;
+   vec2 coarseUV=vec2(.781*X.x+.619*Z.x,.713*pos.y+.155*pos.x-.24*pos.z);
+   vec3 cut=texture2D(stone,coarseUV*.448+coarse.rg*.165).rgb;
+   float tilt=clamp(abs(n.y),0.,1.);
+   float grade=1.-smoothstep(.39,.933,tilt);
+   float bed=y*.168+.364*flank.r+.413*coarse.b;
+   float gap=abs(fract(bed)-.5);
+   float exposed=smoothstep(.35,.66,broken.g*.49+flank.r*.51);
+   float crack=1.-smoothstep(.005,.057,gap);
+   float ledge=smoothstep(.021,.046,gap)*(1.-smoothstep(.046,.093,gap));
+   float shade=1.-.443*exposed*crack+.135*ledge*exposed;
+   vec3 solid=mix(vec3(.080,.090,.092),vec3(.229,.206,.158),smoothstep(.231,.733,coarse.b+.317*(age-.5)));
+   solid*=clamp(.351+2.45*blockTone+1.27*cut,vec3(.316),vec3(1.77));
+   solid*=shade*(.677+.702*age);
+   float seam=smoothstep(.06,.27,gap)*.22+.78;
+   float drenched=smoothstep(.35,.697,.69*coarse.r+.31*flank.b);
+   solid*=mix(vec3(1.071,.984,.885),vec3(.629,.739,.829),drenched*.836);
+   vec2 patchUV=(p.xz+vec2(.58,-.92)*p.y)*.238+coarse.gb*.349;
+   vec3 meadow=texture2D(leaves,patchUV).rgb;
+   float strands=texture2D(field,patchUV*.421+vec2(.34,.77)*age).g;
+   float moss=clamp(.62*coarse.g+.366*flank.b+.328*(broken.g-.456)+.349*(strands-.493),.0,1.);
+   float forest=smoothstep(.276,.683,tilt*.898+moss*.861-.315+.052*drenched-.116*exposed*crack);
+   vec3 green=mix(vec3(.024,.072,.029),vec3(.147,.226,.071),smoothstep(.212,.772,.53*moss+.47*broken.b));
+   green=mix(green,green*vec3(1.285,.948,.831),.69*smoothstep(214.,513.,p.y));
+   green*=clamp(.406+dot(meadow,vec3(.916,2.12,.826))+.65*(strands-.5),.38,1.636);
+   green*=mix(.776,1.118,coarse.r)*seam;
+   // Root pockets and moss run along the contours. Interrupt the strata
+   // where plants have established instead of painting the whole face.
+   vec3 result=mix(solid,green,forest);
+   float lichen=(1.-forest)*smoothstep(.59,.763,moss)*smoothstep(.12,.44,tilt);
+   result=mix(result,vec3(.118,.163,.072)*(.79+.57*age),lichen*.83);
+   normalDelta=vec3(.0);
+   if(dist<362.){
+      vec2 a=texture2D(grainN,X).rg*2.-1.;
+      vec2 b=texture2D(grainN,Y).rg*2.-1.;
+      vec2 c=texture2D(grainN,Z).rg*2.-1.;
+      vec3 bump=weight.x*vec3(0.,a.y,a.x)+weight.y*vec3(b.x,0.,b.y)+weight.z*vec3(c.x,c.y,0.);
+      bump+=(broken-.5)*(.099+.132*grade);
+      normalDelta=(bump-n*dot(bump,n))*mix(.913,.33,forest)*(1.-smoothstep(86.,362.,dist));
+   }
+   return result;
+}
+`;
 const coastalGrid10=`
 vec4 atlasCoast10(vec2 xy){
   if(xy.x< -9616.||xy.x>9616.||xy.y< -9135.||xy.y>3211.)return vec4(1.,1.,0.,1.);
@@ -415,7 +479,7 @@ function finish(mat,body,k){
     `)
   }
   sh.fragmentShader='uniform sampler2D sandD,sandN,lawnD,lawnN,shoalD,shoalN;\n'+skyCode+(wet?waterCode:'')+'varying vec3 wPos;uniform float moment;uniform sampler2D turbulence;uniform sampler2D coastmap;\n'+coastalGrid10+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+body);
-  if(k==='grass')sh.fragmentShader='uniform sampler2D landUse10,rock100,rockN100,scarpShade10;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
+  if(k==='grass')sh.fragmentShader=hillside10+'uniform sampler2D landUse10,rock100,rockN100,scarpShade10;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
     #include <fog_fragment>
     float altitude100=smoothstep(1120.,2580.,cameraPosition.y);
     float distant100=smoothstep(2140.,4170.,distCam)*(1.-altitude100);
@@ -423,7 +487,7 @@ function finish(mat,body,k){
     air100=mix(air100,vec3(.131,.168,.264),midnightBlend);
     gl_FragColor.rgb=mix(gl_FragColor.rgb,air100,distant100);
   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-   normal=normalize(normal+mat3(viewMatrix)*(vec3(terrainNormal.x,0.,terrainNormal.z)*.98+rockRelief100));
+   normal=normalize(normal+mat3(viewMatrix)*(vec3(terrainNormal.x,0.,terrainNormal.z)*.98*(1.-coverage100)+rockRelief100));
    // At cruise height, subpixel ravines no longer cast a black
    // checkerboard. Retain the real landform and its broad lighting.
    float smoothHill100=smoothstep(1480.,6370.,cameraPosition.y);
@@ -692,33 +756,17 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  vec3 forest100=mix(heath100,broadleaf100,woody100);
  forest100=mix(forest100,forest100*vec3(.74,.876,.96),smoothstep(50.,248.,wPos.y));
  turf=mix(turf,forest100,layer100*.924*reserve100);
- // Blend two projections across the spur. The lamination follows the
- // tilted bed, including the low fingers reaching into the lake.
- float steep100=1.-smoothstep(.54,.901,slope100+.187*(moss.r-.454));
- steep100*=1.-.48*smoothstep(1505.,6150.,cameraPosition.y);
- if(steep100>.004){
-    float face100=smoothstep(-.315,.315,abs(slopen100.x)-abs(slopen100.z));
-    float dip100=wPos.y+.157*wPos.x-.069*wPos.z;
-    vec2 bench100=vec2(wPos.x+wPos.z*.66,dip100);
-    vec3 fleck100=texture2D(turbulence,bench100*vec2(.0094,.034)+.125*terrainA.rg).rgb;
-    vec2 drift100=(fleck100.rb-.5)*.054+(terrainA.gb-.5)*.221;
-    vec2 east100=vec2(wPos.z,dip100)*vec2(.069,.056)+drift100;
-    vec2 north100=vec2(wPos.x,dip100)*vec2(.069,.056)+drift100;
-    vec3 stone100=mix(texture2D(rock100,north100).rgb,texture2D(rock100,east100).rgb,face100);
-    vec3 index100=texture2D(turbulence,vec2(bench100.x*.002,dip100*.023)+.057*fleck100.rg).rgb;
-    float pore100=smoothstep(.29,.68,index100.r+.47*fleck100.b-.211);
-    vec3 tone100=mix(vec3(.126,.103,.086),vec3(.343,.329,.294),pore100);
-    vec3 basalt100=tone100*(.368+2.51*stone100)*(.42+.63*fleck100.r+.441*index100.g);
-    float lichen100=smoothstep(.55,.706,terrainA.b*.282+index100.g*.42+fleck100.r*.298);
-    basalt100=mix(basalt100,turf*vec3(.586,.763,.549),lichen100*.768);
-    vec3 edge100=mix(vec3(.049,.055,.041),basalt100,smoothstep(.127,.453,fleck100.b));
-    turf=mix(turf,edge100,.97*steep100);
-    if(distCam<241.){
-       vec2 e100=texture2D(rockN100,east100).xy*2.-1.;
-       vec2 n100=texture2D(rockN100,north100).xy*2.-1.;
-       vec3 perturb100=mix(vec3(n100.x,n100.y,0.),vec3(0.,e100.y,e100.x),face100);
-       rockRelief100=(perturb100-slopen100*dot(slopen100,perturb100))*steep100*(1.-smoothstep(47.,239.,distCam));
-    }
+ // A single geological layer follows both islands. Higher ground near
+ // the Cloudfall massif is shaded in the same frame as the detailed mesh.
+ float steep100=1.-smoothstep(.698,.958,slope100+.079*(moss.r-.461));
+ float massifR=max(abs(uv.x+840.)-694.,abs(uv.y+857.)-799.);
+ float rim100=(1.-smoothstep(56.,176.,massifR))*smoothstep(2.1,6.7,wPos.y);
+ float coverage100=max(.96*steep100,rim100)*(1.-.39*smoothstep(1505.,6150.,cameraPosition.y));
+ if(coverage100>.002){
+    vec3 normalDelta10;
+    vec3 flank10=terrainFace10(wPos,normalize(slopen100),distCam,rock100,rockN100,lawnD,turbulence,normalDelta10);
+    turf=mix(turf,flank10,coverage100);
+    rockRelief100=normalDelta10*coverage100;
  }
  // Baked contact shadow and moss below the overhangs of Mirror Lake.
  vec2 ledge10=(wPos.xz+vec2(5472.,3456.))/576.;

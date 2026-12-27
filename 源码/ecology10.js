@@ -87,6 +87,8 @@ const Nature10=(()=>{
  // A coarse distance grid supplies height, but route protection uses the
  // true road edge and the swept radius of the canopy at turns.
  function protectedAt(x,z){
+    if(partial9.pocketVale?.reserved(x,z,3.9)||partial9.meadowParks?.reserved(x,z,4.7))return true;
+    if(partial9.estuaryTown?.reserved(x,z,4.28)||partial9.flowerAxis?.reserved(x,z,3.6)||partial9.tideLandings?.reserved(x,z,5.6))return true;
     if(partial9.pearlBanks?.reserved(x,z,4.25)||partial9.pearlParks?.reserved(x,z,6))return true;
     if(town.terrain?.jadeWest?.reserved(x,z,4.89))return true;
     if(partial9.groves?.reserve(x,z,3.55))return true;

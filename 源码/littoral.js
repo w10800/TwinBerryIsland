@@ -87,6 +87,7 @@ const Littoral9=(()=>{
    [853,-611,1137,-418],[144,-1416,766,-1137],[244,-243,352,-185],[-113,-1150,65,-687],
    [-280,-553,-216,-495],[-251,-51,-220,30],[-74,132,16,213],[342,-190,412,-167]];
  const vacant=(x,z,clearance)=>{
+   if(partial9.tideLandings?.reserved(x,z,clearance+1.43))return false;
    if(typeof karstReserve10==='function'&&karstReserve10(x,z,clearance))return false;
    if(coastalLinks100().reserved(x,z,clearance+1.43))return false;
    for(const [a,b,c,d] of occupied)if(x>=a-clearance&&x<=c+clearance&&z>=b-clearance&&z<=d+clearance)return false;
@@ -128,13 +129,16 @@ const Littoral9=(()=>{
    paint(x,z,h*1.02,.461);profile.bushes++
  }
 
- function rainTree(x,y,z,h,hue=false){
+ function rainTree(x,y,z,h,hue=false,bank=false){
    const angle=rand(0,TAU),k=h*rand(.283,.478),c=h*rand(.265,.394);
    const green=hue?color(hue,.88):color([0x346137,0x526e39,0x568842,0x44724c,0x55732b,0x437455,0x4b7828,0x609143][(rand()*8)|0],rand(.68,1.04));
    const shade=color(0xded9c4,rand(.791,1.069)).lerp(green,.413);
    const v=y+h*.719,depth=rand(.79,1.1);
    const base=color('#e1d6ac',rand(.74,1.174)),type=rand(0,4)|0;
-   Canopy10.plant(send,around,x,y-.041,z,h,k,depth,angle,shade,base,type,42,141,h>9?1395:936);
+   if(bank){
+      upland.anchors++;shade.lerp(color(0xabb67a,.856),.219)
+   }
+   Canopy10.plant(send,around,x,y-(bank?.014*h:.041),z,h,k,depth,angle,shade,base,type,42,141,h>9?1395:936,bank);
    bodyAt(x,z,h*.061,h*.061,y-.114,v,'trunk');
    canopyAt(x,z,k*1.164,min(v-c,y+.438*h),max(v+c*1.17,y+h*1.143));
    paint(x,z,k*1.66,.644);profile.broadleaf++
@@ -212,6 +216,65 @@ const Littoral9=(()=>{
      for(let j=0;j<4;j++)shrub(x+rand(-.7,.76),groundY(x,z),z+rand(-2.91,2.97),rand(.69,1.21),j)
     }
  }
+ // Only wild candidates reach here. Retain each spacing reservation even
+ // if a crest has only enough soil for a dwarf tree or a patch of scrub.
+ // Road edges, gardens, lot perimeters and preview masks stay unchanged.
+ const upland={probed:0,ledge:0,short:0,anchors:0,groundcover:0};
+ function reliefAt(x,z){
+    const step=1.093;
+    const dx=(groundY(x+step,z)-groundY(x-step,z))/(step*2);
+    const dz=(groundY(x,z+step)-groundY(x,z-step))/(step*2);
+    const grade=hypot(dx,dz);
+    return {dx,dz,grade}
+ }
+ function tangle(x,y,z,W,key,normal){
+    const {dx,dz,grade}=normal;
+    const slope=min(1.23,Math.atan(grade)*.936);
+    const dir=Math.atan2(-dx,-dz);
+    const H=(.412+.286*hash(key,722))*W;
+    const contact=around(x,y-.038*H,z,W,H,W*(.651+.23*hash(15,key)),dir,slope,.124*sin(key));
+    const tone=[0x9da679,0xabbd7e,0x8eb68c,0x739675,0xa6af72];
+    const shade=color(tone[key%5],.56+.531*hash(17,key));
+    Canopy10.clump(send,contact,shade,key%3,W>1.11?335:157,26,false);
+    paint(x,z,W*1.49,.526);upland.groundcover++
+ }
+ function ledge(x,y,z,h,i,g,wet){
+    // Clusters on a tear in the cliff face follow a common contour.
+    // Seed offsets come from the site key rather than from the palms.
+    const k=hash(i,5),r=clamp(h*(.144+.124*k),1.026,3.76);
+    const w=r*(.907+.257*wet)*(1.-.37*smooth(1.434,2.263,g.grade));
+    tangle(x,y,z,w,i,g);
+    if(w<1.17||k<.249) return;
+    const n=1+(hash(i,744)>.75?1:0);
+    for(let j=0;j<n;j++){
+       const t=(j===0?1:-1)*w*(.656+.351*hash(i,127+j))/g.grade;
+       const u=x+g.dz*t,v=z-g.dx*t;
+       if(!site(u,v,.96)||Roads9.distance(u,v)<8.1||coast(u,v)>-7.23)continue;
+       const a=groundY(u,v);if(abs(a-y)>w*1.071)continue;
+       tangle(u,a,v,w*(.476+.196*hash(i,j)),i+1347+j,reliefAt(u,v))
+    }
+ }
+ function scatter(x,y,z,h,tree,street,i){
+    if(y<=2.04||street<16.34||(x>=-475&&x<=699&&z> -810))return false;
+    const g=reliefAt(x,z);
+    if(g.grade<.233)return false;
+    upland.probed++;
+    const wet=noise(.037*x+37,.043*z-184);
+    const lee=clamp(.735*wet+.265*hash(i,732),0,1);
+    const edge=tree?.432+.266*lee:.768+.328*lee;
+    if(g.grade>edge){
+       ledge(x,y,z,h,i,g,wet);upland.ledge++;
+       // The tail of each original planting draw makes small neighbours.
+       for(let j=0;j<(tree?4:9);j++)rand();
+       return true
+    }
+    const taper=1.-(.292+.238*(1.-lee))*smooth(.252,.986,g.grade);
+    const rise=h*taper*(.847+.153*hash(302,i));
+    if(tree)palm(x,y,z,rise);
+    else rainTree(x,y,z,rise,false,true);
+    upland.short++;return true
+ }
+
  for(let i=0;i<108320;i++){
     seed=(Math.imul(i+381,2654435761)^0x3e8211)>>>0;
     const x=rand(-1516,1579),z=rand(-1632,421);
@@ -228,8 +291,10 @@ const Littoral9=(()=>{
     if(!free(x,z,gap)||!site(x,z,gap))continue;
     const tree=dune?rand()<.82:rand()<.216+.20*(.5-cluster);
     if(tree&&street<5.63)continue;
-    if(!tree)rainTree(x,y,z,h);
-    else palm(x,y,z,h);
+    if(!scatter(x,y,z,h,tree,street,i)){
+       if(!tree)rainTree(x,y,z,h);
+       else palm(x,y,z,h)
+    }
     forests.push([x,z,h]);free(x,z,gap,true);
     for(let k=0,n=rand(0,2.73)|0;k<n;k++){
       const u=x+rand(-2.71,2.63),v=z+rand(-2.53,2.81);
@@ -256,5 +321,5 @@ const Littoral9=(()=>{
  }
  profile.avenuePalms=Nature10.avenuePalms.length;
  finish();Province.beachTex.needsUpdate=true;frame.copy(saved);
- return {root,batches,profile,forests,vacant,paint}
+ return {root,batches,profile,forests,vacant,paint,upland}
 })();

@@ -144,7 +144,7 @@ const Connections10=(()=>{
     const seen=new Set();
     for(const s of stops.values())for(const e of s.edges){
        const kind=e.line?.kind;
-       if(!kind||['lift10','coastRide10','riverRide10','pearlCruise10','karst10','passRoad10','townLiner','summitRail','bus9'].includes(kind))continue;
+       if(!kind||['lift10','coastRide10','riverRide10','pearlCruise10','jadeIncline10','karst10','passRoad10','townLiner','summitRail','bus9'].includes(kind))continue;
        if(kind==='greenBus'&&abs(e.seconds-Greenway10.period)>.01)continue;
        const key=[e.from.id,e.to.id].sort().join('-');
        if(!seen.has(key))network.push(e);

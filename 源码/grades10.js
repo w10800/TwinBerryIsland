@@ -132,6 +132,7 @@ function gradeTowns10(plan){
        }
     }
     if(typeof gradeGroves10==='function')gradeGroves10(q,change);
+    if(typeof Elevated10!=='undefined')Elevated10.formation?.(q,change);
     for(const b of [...q.parks,...q.buildings]){
        const rx=b.rx||8.26,rz=b.rz||8.26;
        const target=b.G-G;
@@ -183,6 +184,7 @@ function gradeTowns10(plan){
     }
  }
  if(typeof gradePearlBanks10==='function')gradePearlBanks10(plan,tiles);
+ if(typeof gradeEstuaryTown10==='function')gradeEstuaryTown10(plan,tiles);
  const delta=(x,z)=>{
     const rows=tiles.get(bucket(x,z));if(!rows)return 0;
     for(const {left,back,W,H,heights:t} of rows){

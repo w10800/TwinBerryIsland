@@ -153,7 +153,9 @@ for(const [id,key] of [['accelerate10','JetPlus'],['decelerate10','JetMinus'],['
 }
 function speedControl10(){
  const ctrl=throttle10(),top=drive10().marks.at(-1);
- const set=ctrl.boost?top:ctrl.throttle;
+ const pilot=state.travel==='wing',set=pilot?Flight10.setpoint:ctrl.boost?top:ctrl.throttle;
+ const title=pilot&&(state.autoLand||keys.has('KeyQ')||flight.vertical<-.52)?'下降':'巡航';
+ if(dial10.firstElementChild.textContent!==title)dial10.firstElementChild.textContent=title;
  if(value10.textContent!==String(set)||dial10.dataset.mode!==state.travel){
     value10.textContent=set;
     dial10.dataset.mode=state.travel;
@@ -185,7 +187,8 @@ function mobilityHUD(){
   $('jump').hidden=state.boat;
   $('descend').hidden=!wing;
   const cruise=wing||mode==='foil';
-  lever10.hidden=!cruise||state.autoLand;
+  lever10.hidden=!cruise;
+  if(wing)button('descend',state.autoLand?'速降':'下降','Q','downIcon');
   lever10.setAttribute('aria-label',wing?'喷射背包调速':'冲浪板调速');
   $('brake10').setAttribute('aria-label',wing?'刹车悬停':'冲浪板刹车');
   $('hud').classList.toggle('air10',cruise);
@@ -197,12 +200,16 @@ function mobilityHUD(){
  if(wing||mode==='foil')speedControl10();
  if(mode||state.boat){
   const flag=wing?(state.autoLand?'降落中':flight.brake?'制动':state.climbing?'起飞':flight.avoiding?'近障':flight.boost?'极速':'飞行'):(state.boat?'皮艇':mode==='foil'?(SurfDrive10.ctrl.brake?'制动':SurfDrive10.ctrl.boost?'冲刺':'冲浪板'):transportNames[mode]);
-  const now=flag+'　'+(wing?'高度 '+max(0,Math.round(P.y))+' m　':'')+Math.round(state.speed)+' m/s';
+  const vertical=wing?flight.vertical||0:0,descending=vertical<-.5;
+  const label=descending&&!flight.brake?(flight.flare?'缓降':flight.boost||-vertical>61?'速降':state.autoLand?'降落中':'下降'):flag;
+  const velocity=descending?'↓ '+Math.round(-vertical):wing&&vertical>.5&&state.speed<.44?'↑ '+Math.round(vertical):Math.round(state.speed);
+  const now=label+'　'+(wing?'高度 '+max(0,Math.round(P.y))+' m　':'')+velocity+' m/s';
   if($('speed').textContent!==now)$('speed').textContent=now
  }
 }
 $('action').onclick=interact;
 function location10(x,y,z){
+  const field=partial9.meadowParks?.location(x,y,z);if(field)return field;
   const bank=partial9.shoreVenues?.location(x,y,z);if(bank)return bank;
   // A waiting passenger may stand a few metres across the ward boundary.
   // Prefer the local platform name over the district behind the sign.

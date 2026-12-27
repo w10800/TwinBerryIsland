@@ -310,6 +310,7 @@ const IslandLines10=(()=>{
     }
 
     partial9.starIsle10?.connect(stop,walk);
+    partial9.pocketVale?.connect(stop,walk);
     // Jade West · the six surveyed alignments, not straight links between doors.
     {
        const J=typeof JadeWest10==='undefined'?null:JadeWest10;
@@ -325,7 +326,7 @@ const IslandLines10=(()=>{
           // Keep the outer side of the return loop. At the town mouth the
           // sidewalk widens; the offset follows the taper into the old street.
           const way=(r,p)=>{
-             const u=r===main?-4.914-.894*(p.w-7):r===east?4.417:0;
+             const u=r===main?-4.914-.894*(p.w-7):r===east?4.417+3.346*(p.stop||0):0;
              return {x:p.x-p.dz*u,z:p.z+p.dx*u,y:p.y+(p.roll||0)*u}
           };
           // Orthogonal at the centre of each gate. Consecutive opposite
@@ -364,6 +365,7 @@ const IslandLines10=(()=>{
           const stripe=j=>({x:j.x+j.w+4.71,z:j.z});
           const fork=tap(main,stripe(upper),'fork','东湾盘山路口');
           const loop=tap(main,stripe(lower),'loop','星野艺街岔口');
+          const ridgeTap=tap(main,J.incline.upper,'incline','云栈路斜梯入口');
           const crossing=(j,n,t)=>[{x:n.x,y:n.y,z:2*j.z-n.z},
              {x:t.x,y:j.y,z:2*j.z-n.z}];
           const entry=main.pts.at(-1),tail=tap(main,entry,'tail','暮光花街北口');
@@ -385,13 +387,40 @@ const IslandLines10=(()=>{
           pair(bay,eastQuay,[],'由东湾岔口下堤','由堤岸回到东湾岔口');
           const hub=join('hub','东湾回转坪',transfer.pts[0]);
           const {x,z,y,r}=J.turn;
+          const incline=partial9.incline;
+          if(incline){
+             const [up,down]=incline.stops.map(s=>stop(s.id));
+             const {upper:high,lower:low}=J.incline;
+             const southEdge={x:ridgeTap.x,y:ridgeTap.y,z:upper.z};
+             pair(ridgeTap,up,[southEdge,high],'过云栈路，乘听岚斜梯','走过路口回到云栈路');
+             const curve=[];
+             for(let i=0;i<15;i++){
+                const t=i/14*PI/2;
+                curve.push({x:x-(r-1.645)*cos(t),z:z+(r-1.645)*sin(t),y})
+             }
+             pair(hub,down,[...curve,low],'沿观湖坪南侧到斜梯','沿回转坪西侧到东湾岔口');
+             const service10=service('斜梯','听岚斜梯','#246f81',incline.kind);
+             for(const i of [0,1]){
+                const a=i?down:up,b=i?up:down;
+                const ride=link(a,b,service10,incline.length,incline.total,()=>incline.ride(i),()=>[xy(a),xy(b)]);
+                if(!i)traces.push(ride)
+             }
+          }
           const arc=Array.from({length:5},(_,i)=>{
              const a=.524+i*(PI/2-.524)/4;
              return {x:x-(r-1.62)*sin(a),z:z-(r-1.62)*cos(a),y}
           });
           const lane=east.pts.map(p=>way(east,p));
-          pair(fork,hub,[...crossing(upper,fork,lane[0]),...lane,...arc],
-             '转入东湾盘山路，沿人行道下行，绕开回转坪花坛','从回转坪沿盘山路上行至云栈路');
+          // The downhill sidewalk flares behind the drop-off bay. Cross
+          // the two lanes only if the visitor chooses the lookout terrace.
+          const slice=lane.findIndex(p=>p.z<=J.lookout.z);
+          const halt=join('vista','听岚观湖台下客区',{x:5461.763,z:J.lookout.z,y:J.lookout.y});
+          pair(fork,halt,[...crossing(upper,fork,lane[0]),...lane.slice(0,slice)],
+             '过街转入东湾盘山路，沿人行道到听岚观湖台','沿盘山路上行至云栈路');
+          pair(halt,hub,[...lane.slice(slice),...arc],
+             '沿回转桥外侧步道下行至东湾回转坪','沿回转桥步道上行至听岚观湖台');
+          pair(halt,stop('jadeVista10'),[{x:5448.13,y:J.lookout.y,z:J.lookout.z}],
+             '走人行横道到听岚观湖台','过街回到下客区');
           pair(hub,bay,transfer.pts,'经东湾换乘坪接入星环山径','经换乘坪走上东湾盘山路');
           // The two joins are midpoints of existing Star Isle segments.
           const section=(a,b)=>ring.slice(a,b+1).map(p=>({x:p.x,y:p.y,z:p.z}));
@@ -416,12 +445,12 @@ const IslandLines10=(()=>{
        function pair(a,b,points,label,back=label){
           if(a!==b)walk(a.id,b.id,points,label,true,back)
        }
-       const tower=stop('pearlTower10','望潮塔'),lobby=corner({x:4435,z:-1045,y:4.34},'望潮塔中庭');
-       const east=corner(B.eastDoor,'望潮塔东门'),west=corner(B.westDoor,'望潮塔西门');
-       pair(tower,lobby,[],'穿过南门到塔厅中轴','沿中庭往南门');
+       const aquarium=stop('pearlAquarium10','海洋馆'),lobby=corner({x:4435,z:-1045,y:4.34},'海洋馆中庭');
+       const east=corner(B.eastDoor,'海洋馆东门'),west=corner(B.westDoor,'海洋馆西门');
+       pair(aquarium,lobby,[],'穿过南门到海洋馆中庭','沿中庭往南门');
        pair(lobby,east,[],'沿首层东廊往码头','由东门进中庭');
        pair(lobby,west,[],'沿首层西廊往风筝岛','由西门进中庭');
-       pair(east,stop('pearlStage10'),walkways.stage,'沿缓坡到潮生剧场','从看台回望潮塔东门');
+       pair(east,stop('pearlStage10'),walkways.stage,'沿缓坡到潮生剧场','从看台回海洋馆东门');
        pair(west,stop('pearlSpring10'),walkways.spring,'从西门到漪光水庭','沿林荫小路往西门');
        // A seat is a short spur from its through route. Never run a
        // through walker across the benches or through the canopy posts.
@@ -434,7 +463,7 @@ const IslandLines10=(()=>{
           pair(mid,seat,[],'走到桥外侧的临江挑台','回到步行带')
        }
        bridge(west,stop('pearlKite10'),walkways.west,2);
-       const pierLinks=[{index:1,to:east.id,points:reverse(walkways.pier),label:'从浮台登岛，沿花园缓坡到塔东门',reverse:'从东门下坡到望潮塔码头'}];
+       const pierLinks=[{index:1,to:east.id,points:reverse(walkways.pier),label:'从浮台登岛，沿花园缓坡到海洋馆东门',reverse:'从东门下坡到海洋馆码头'}];
        for(const bank of shore.banks){
           const north=bank.e<0,tag=north?'北岸':'南岸',low=[],high=[];
           const landing=shore.landings.filter(o=>o.north===north);
@@ -459,7 +488,7 @@ const IslandLines10=(()=>{
           const dock=anchor(berth.mid,low,ship.stops[port].name+'入口');
           const plaza=anchor(gate.mid,low,gate.name);
           pierLinks.push({index:port,to:dock.id,points:reverse(berth.link),label:'沿栈桥上岸到'+tag+'步道',reverse:'从'+tag+'步道前往浮台'});
-          bridge(plaza,north?lobby:tower,[...gate.link,...(north?walkways.north:walkways.south)],north?0:1);
+          bridge(plaza,north?lobby:aquarium,[...gate.link,...(north?walkways.north:walkways.south)],north?0:1);
           for(const road of shore.roads){
              if(road.style!=='ramp'&&road.style!=='stairs')continue;
              const pts=road.pts,l=pts[0],h=pts.at(-1);
@@ -474,6 +503,7 @@ const IslandLines10=(()=>{
              // Passing the sign on the inside avoids two needless crossings.
              const district=stops.get('wardaero'),p=road[0],x=p.x+6.248;
              const edge=road[1];
+             partial9.flowerAxis?.navigation(district,pair,stop);
              pair(district,q,[[x-.98,district.z,district.y],[x,district.z+5.43,district.y],
                [x,p.z-2,p.y],[p.x+4.76,edge.z,edge.y],...road.slice(2)],
                '沿云帆大道南行至澜江北岸','从云帆大道北行到科创港')
@@ -485,8 +515,75 @@ const IslandLines10=(()=>{
              const x=town.x-7.232,side=r.width*.5-2.069,steps=[];
              for(let u=p.x+11;u<x;u+=3.74)steps.push(SlowStreets10.at(r,u,side));
              steps.push(SlowStreets10.at(r,x,side),{x,z:district.z,y:district.y});
-             pair(q,district,[...road,{x:p.x+10.5,z:p.z,y:town.G},...steps],
-               '过联络桥，经工场西街到街区导览','沿工场西街过联络桥至南岸')
+             const E=partial9.estuaryTown;
+             if(!E){
+                pair(q,district,[...road,{x:p.x+10.5,z:p.z,y:town.G},...steps],
+                  '过联络桥，经工场西街到街区导览','沿工场西街过联络桥至南岸')
+             }else{
+                // The original west bank link remains on the same kerb. Split
+                // it at the actual exit, so a walker from the river can turn
+                // north without doubling back from the town directory.
+                const [west,east]=E.junctions,hook=corner(SlowStreets10.at(r,west.x,side),'空港工场 · 西街北口');
+                const garden=E.garden,bend=corner(garden.leave,'榕湾桥 · 西林径入口');
+                pair(q,bend,road.slice(0,garden.tap+1),'过榕湾联络桥到西林径','沿榕湾联络桥回到临江商街');
+                pair(bend,hook,[...road.slice(garden.tap),{x:p.x+10.5,z:p.z,y:town.G},...steps.filter(v=>v.x<west.x)],
+                   '沿榕湾联络桥过工场西街','沿工场西街往南岸联络桥');
+                pair(hook,district,steps.filter(v=>v.x>west.x),'沿西街往工场导览','沿西街往飞汀湾');
+                let count=0;
+                const node=(p,name)=>{
+                   const n={x:p.x,y:p.y,z:p.z,id:'sqPath'+(++count),name,side:true,edges:[]};
+                   stops.set(n.id,n);return n
+                };
+                const top=[],foot=[],axis=town.streets.find(v=>!v.orientation&&!v.j);
+                const grove=node(garden.join,'海棠商廊 · 西林径');
+                pair(bend,grove,garden.pts,'从北侧开口沿西林径步入飞汀湾','沿西林径前往榕湾桥');
+                top.push(grove);
+                const cross=town.streets.find(v=>v.orientation&&v.j===-2);
+                const ray=(road,a,b,o)=>road.points(min(a,b),max(a,b)).sort((u,v)=>a<b?u-v:v-u)
+                  .map(t=>SlowStreets10.at(road,t,o));
+                const street=axis.cross+7.211;
+                const fork=node(SlowStreets10.at(axis,cross.cross+side,7.211),'工场大道 · 北街口');
+                pair(district,fork,ray(axis,district.z,fork.z,7.211),'沿工场大道东侧北行','沿工场大道东侧南行');
+                for(const i of [0,1,2]){
+                   const leg=E.legs[i],target=node(leg.pts[0],['西花径','中花径','东花径'][i]);
+                   top.push(target);
+                   if(i===1){
+                      // Leave the drop-off at its open centre, clear of
+                      // both posts. Cross at the painted zebra, then turn.
+                      const gate={x:axis.cross,y:town.G,z:axis.a};
+                      pair(fork,target,[...ray(axis,fork.z,axis.a,7.211),gate,...E.tie,
+                         {x:axis.cross,y:E.rise,z:E.roadZ-4.864},{x:leg.x,y:E.rise,z:E.roadZ-4.864},...reverse(leg.pts)],
+                         '经下客区过斑马线，沿中花径到商街','沿中花径上行，经过街斑马线到工场大道');
+                      continue
+                   }
+                   const p=i?east:west,trace=E.links.find(t=>t.pts.includes(leg.pts[0])).pts;
+                   const junction=node(trace[0],i?'工场东街北口':'工场西街北口');
+                   pair(i?fork:hook,junction,i?ray(cross,street,p.x,side):ray(p.r,hook.z,cross.cross,-side),
+                      '从北街转入飞汀湾路','沿北街回到工场大道');
+                   pair(junction,target,trace.slice(0,trace.indexOf(leg.pts[0])+1),
+                      '沿飞汀湾路外侧走，转入迎江花径','由花径上行，沿飞汀湾路回到北街')
+                }
+                for(const b of E.lots){
+                   const n=node(b.axis,'海棠商廊 · '+stop(b.id).name.split('·').at(-1).trim());
+                   top.push(n);pair(n,stop(b.id),b.path,'经门廊进入','出门走至海棠商廊')
+                }
+                const stairs=E.stairs[0],landing=node(stairs[0],'飞汀湾 · 观潮埠江堤'),crest=top.find(n=>gap(n,stairs.at(-1))<.18&&abs(n.y-stairs.at(-1).y)<.12)||node(stairs.at(-1),'飞汀湾 · 看江大阶');
+                foot.push(landing);if(!top.includes(crest))top.push(crest);
+                pair(landing,crest,stairs,'从观潮埠沿石阶上行至商廊','从看江大阶下行至观潮埠');
+                pair(landing,stop('sqWalk10'),[],'步入观潮埠木台','由木台走回南岸绿道');
+                for(let r of E.ramps){
+                   const a=node(r.pts[0],'南岸绿道 · 花坡'),b=node(r.pts.at(-1),'海棠商廊 · 花坡');
+                   foot.push(a);top.push(b);
+                   pair(a,b,r.pts,'经花坡上行到海棠商廊','沿花坡下行到南岸绿道')
+                }
+                for(const [list,pts,title] of [[top,E.upper,'沿海棠商廊'],[foot,E.lower,'沿澜江南岸绿道']]){
+                   list.sort((a,b)=>a.x-b.x);
+                   for(let i=1;i<list.length;i++){
+                      const a=list[i-1],b=list[i];
+                      pair(a,b,pts.filter(p=>p.x>a.x&&p.x<b.x),title+'往东',title+'往西')
+                   }
+                }
+             }
           }
           // Signed streets have a real landing at every change of level.
           for(const [i,row] of [low,high].entries()){
@@ -515,6 +612,7 @@ const IslandLines10=(()=>{
 
     // A trip can start and end at any visitor destination, even when the
     // final leg lies beyond the signed network.
+    partial9.meadowLinks=meadowLines10({walk,service,stop,link,traces,stops});
     graph={stops,lines,traces,walks};
     return graph
  }

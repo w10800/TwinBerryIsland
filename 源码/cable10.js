@@ -18,28 +18,50 @@ const Cable10=(()=>{
  const yaw=i=>angle+i*PI;
  const vector=(a,b,u)=>[L(a[0],b[0],u),L(a[1],b[1],u),L(a[2],b[2],u)];
  const qform=(p,q)=>new T.Quaternion().setFromUnitVectors(Y,new V(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize());
+ // Plant survey is expressed in chainage and lateral offset, in metres.
+ // [station, nominal sill, sag to next support, saddle half-length, half-beam, half-depth].
+ // Keep the spa valley free of columns. The two 160 m spans straddle its
+ // edge and the recovery slope. No pier is founded in the rail cutting.
  const knots=[
-   // chainage, cabin floor, sag of the following span, saddle half-length
-   [0,82,0,0],[6.442,82,.54,3.073],[51.68,140.524,25.144,6.873],
-   [692.036,509.314,1.555,6.14],[744.126,551.427,.713,8.028],
+   [0,82,0,0],[6.442,82,.54,3.073],
+   [51.68,140.524,2.27,7.25,6.24,5.05],
+   [138,164.82,3.32,6.75,7.5,4],
+   [298,160.72,3.88,9.65,6,7],
+   [454,219.6,4.85,12.5,5.5,5.5],
+   [600,378.834,2.18,7.78,6,4],
+   [692.036,509.314,2.68,6.14,4.86,4.01],
+   [744.126,551.427,.713,8.028,6.5,4.75],
    [D-9.546,540,0,4.005],[D,540,0,0]
  ];
- function level(s){
-   const y=(i,d)=>{
-    const [x0,h0,q]=knots[i],[x1,h1]=knots[i+1],u=clamp((d-x0)/(x1-x0),0,1);
-    return L(h0,h1,u)-4*q*u*(1-u)
-   };
-   for(let j=1;j<knots.length-1;j++){
-     const [x,h,,w]=knots[j];
-     if(s<x-w)return y(j-1,s);
-     if(s<x+w){
-       const t=(s-x+w)/(w*2);
-       return L(L(y(j-1,x-w),h,t),L(h,y(j,x+w),t),t)
-     }
+ // Each free span is a loaded parabola. Match BOTH tangents at each
+ // saddle so that a shoe rolling across the splice never changes pitch
+ // abruptly. Store the result as local cubics (distances in metres).
+ const arcs=[];
+ function arc(at,end,y,g,k,c=0){arcs.push({at,end,y,g,k,c})}
+ let prev=null;
+ for(let i=0;i<knots.length-1;i++){
+   const [a,h,q,w]=knots[i],[b,j,,v]=knots[i+1],d=b-a;
+   const g=(j-h-4*q)/d,k=4*q/(d*d),y=h+w*(g+k*w),m=g+2*k*w;
+   if(prev){
+     const r=2*w,delta=(y-prev.y)/r;
+     arc(a-w,a+w,prev.y,prev.g,(3*delta-2*prev.g-m)/r,(prev.g+m-2*delta)/(r*r))
    }
-   return 540
+   arc(a+w,b-v,y,m,k);
+   prev={y:j-v*(g+k*(2*d-v)),g:g+2*k*(d-v)}
  }
- const grade=s=>Math.atan2(level(s+.114)-level(s-.114),.228);
+ function arcAt(s){
+   let a=0,b=arcs.length-1;
+   while(a<b){const i=(a+b)>>1;if(s>arcs[i].end)a=i+1;else b=i}
+   return arcs[a]
+ }
+ function level(s){
+   const p=arcAt(s),u=s-p.at;
+   return p.y+u*(p.g+u*(p.k+u*p.c))
+ }
+ function grade(s){
+   const p=arcAt(s),u=s-p.at;
+   return Math.atan(p.g+u*(2*p.k+3*u*p.c))
+ }
  const line=(s,v,h=0)=>across(s,v,level(s)+h);
  // Arc-length speed schedule. The two short terminal rails have level sills.
  // Both cabins share brake and acceleration limits at opposite rope saddles.
@@ -174,30 +196,94 @@ const Cable10=(()=>{
 
  // Tower heads. Two bearer ropes support each carriage, and a third,
  // smaller line carries the gripper. Roller pitch follows the saddle curve.
+ // One indexed mesh per span. Eight shared radial normals keep the seams
+ // identical at joints, including the rings straddling a saddle. A tiny
+ // footprint in the active viewport keeps a remote rope from stippling.
+ const wirePixels={value:720},viewport=new T.Vector4();
+ function ropeViewport(renderer){
+   wirePixels.value=max(1,renderer.getCurrentViewport(viewport).w)
+ }
+ cables.userData.islandLight=true;
+ cables.customProgramCacheKey=()=>'cloudfall/galvanised-6x19-v1';
+ cables.onBeforeCompile=shader=>{
+   shader.uniforms.wirePixels=wirePixels;
+   shader.uniforms.wireNight=midnight9;
+   shader.vertexShader='attribute vec4 wireLay;uniform float wirePixels;varying vec3 lay10;\n'+shader.vertexShader
+     .replace('#include <project_vertex>',`
+       float depth10=max(0.,-(modelViewMatrix*vec4(position,1.)).z);
+       float metric10=(isPerspectiveMatrix(projectionMatrix)?depth10:1.)/
+                      max(1.,wirePixels*projectionMatrix[1][1]);
+       // 1.52 px minimum inscribed diameter in the projected normal plane.
+       // At distance the bundle blends into its centre, without a LOD gap.
+       float merge10=smoothstep(.064,.264,metric10);
+       vec3 lateral10=vec3(${-dz},0.,${dx});
+       transformed-=merge10*(lateral10*wireLay.w+vec3(0.,wireLay.z<.03?.232:0.,0.));
+       transformed+=normal*max(0.,1.646*metric10-wireLay.z);
+       lay10=vec3(wireLay.xy,smoothstep(.018,.095,metric10));
+       #include <project_vertex>`);
+   shader.fragmentShader='varying vec3 lay10;uniform float wireNight;\n'+shader.fragmentShader
+     .replace('#include <color_fragment>',`#include <color_fragment>
+       float turn10=lay10.x+lay10.y;
+       float strand10=1.-smoothstep(.8,3.1,fwidth(turn10));
+       float fibre10=1.-smoothstep(.7,2.8,fwidth(4.*lay10.x-3.*lay10.y));
+       float seam10=cos(turn10);
+       diffuseColor.rgb*=1.+strand10*(.19*seam10-.17*pow(max(0.,-seam10),4.))
+                              +.083*fibre10*cos(4.*lay10.x-3.*lay10.y);`)
+     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+       vec3 bearing10=normalize(mat3(viewMatrix)*vec3(${dx},.62,${dz}));
+       normal=normalize(normal+.145*strand10*sin(turn10)*cross(bearing10,normal));`)
+     .replace('#include <opaque_fragment>',`
+       // Suppress distant facet glints but preserve fog and day/night tint.
+       vec3 steel10=vec3(.046,.066,.078)*(1.-.85*wireNight);
+       outgoingLight=mix(outgoingLight,steel10+.18*min(outgoingLight,vec3(.22)),lay10.z);
+       #include <opaque_fragment>`)
+ };
  function wires(){
-   const cableSections=[0,17,67,188,324,483,620,708,757,D];
-   for(let j=1;j<cableSections.length;j++){
-     const lo=cableSections[j-1],hi=cableSections[j],l=hi-lo;
-     const at=line((lo+hi)/2,0,hook);
-     const block=visibility(make('连山 · 双向承载索 '+j,root),...at,624+l*.56);
-     const points=[];
-     for(let s=lo;s<hi;){
-       const grade0=grade(s);
-       const step=(s<70||s>678)?.739:3.714;
-       points.push([s,grade0]);s+=step
+   let distance=0;
+   for(let j=1;j<knots.length;j++){
+     const lo=knots[j-1][0],hi=knots[j][0],l=hi-lo;
+     const mid=line((lo+hi)/2,0,hook);
+     const block=visibility(make('连山 · 双向承载索 '+j,root),...mid,1610+l);
+     const points=[],pos=[],normals=[],lay=[],inks=[],ix=[];
+     function point(s){
+       const a=grade(s),y=level(s)+hook,p=points[points.length-1];
+       if(p)distance+=hypot(s-p.s,y-p.y);
+       points.push({s,y,ca:cos(a),sa:sin(a),distance})
      }
-     points.push([hi,grade(hi)]);
-     for(let k of [-1,1]){
-       for(let [v,h,r] of [[-.248,0,.039],[.248,0,.039],[0,.232,.028]]){
-         const t=lane*k+v;
-         // A round, continuous skin; no gaps between straight tube ends.
-         sculpture(block,'高碳钢索',points.length-1,6,cables,(u,j)=>{
-           const [s,a]=points[Math.round(u*(points.length-1))];
-           const lift=r*sin(TAU*j);
-           return across(s-lift*sin(a),t+r*cos(TAU*j),level(s)+hook+h+lift*cos(a))
-         },v===0?steel:coal,false)
+     point(lo);
+     for(const p of arcs){
+       const a=max(lo,p.at),b=min(hi,p.end);
+       if(a>=b)continue;
+       // Bound the vertical chord error under 3 mm even at the departure
+       // breakover. Outside the saddles most chords are ~4 m long.
+       const curvature=2*max(abs(p.k),abs(p.k+3*p.c*(p.end-p.at)));
+       const n=max(1,Math.ceil((b-a)*max(.16,sqrt(curvature/.023))));
+       for(let i=1;i<=n;i++)point(i===n?b:L(a,b,i/n))
+     }
+     const sides=8;
+     for(let k of [-1,1])for(let [v,h,r] of [[-.248,0,.039],[.248,0,.039],[0,.232,.028]]){
+       const tint=color(v?0x58686d:0x727c7d),strand=v?6:8;
+       for(let i=0;i<points.length;i++){
+         const {s,y,ca,sa,distance:d}=points[i],p=across(s,lane*k+v,y+h);
+         for(let u=0;u<=sides;u++){
+           const t=u*TAU/sides,b=sin(t),a=cos(t);
+           const x=-dz*a-dx*sa*b,z=dx*a-dz*sa*b;
+           pos.push(p[0]+r*x,p[1]+r*ca*b,p[2]+r*z);
+           normals.push(x,ca*b,z);inks.push(tint.r,tint.g,tint.b);
+           lay.push(t*strand,-d*TAU*strand/(r*15.2),r,v);
+           if(i&&u){
+             const n=pos.length/3-1,m=n-sides-1;
+             ix.push(m-1,n-1,n,m-1,n,m)
+           }
+         }
        }
      }
+     const g=new T.BufferGeometry();
+     for(let [key,a,size] of [['position',pos,3],['normal',normals,3],['color',inks,3],['wireLay',lay,4]])
+       g.setAttribute(key,new T.Float32BufferAttribute(a,size));
+     g.setIndex(ix);g.computeBoundingSphere();g.boundingSphere.radius+=5;
+     const mesh=draw(block,g,cables,'高碳钢索',false);
+     mesh.onBeforeRender=ropeViewport
    }
    for(let s=0;s<D;s+=2.58){
      const p=line(s,0,0);
@@ -206,64 +292,96 @@ const Cable10=(()=>{
    }
  }
  function supportTower(i){
-    const s=knots[i+2][0],top=level(s)+hook+1.046,[x,h,z]=across(s,0,top);
-    const station=visibility(make('连山 · '+(i+1)+' 号支架',root),x,h,z,871);
-    const metal=visibility(make('托索轮检修平台',station),x,h,z,193);
-    const m=model(station),n=model(metal,false);
+    const [s,,,,baseW,baseD]=knots[i+2],top=level(s)+hook+1.046,[x,h,z]=across(s,0,top);
     const H=foot(x,z),gap=h-H;
-    const baseW=clamp(gap*.063,3.846,6.947),baseD=clamp(gap*.051,3.266,5.186)+(i===1?.689:0);
-    const topY=h-(i?16.508:22.517);
+    const station=visibility(make('连山 · '+(i+1)+' 号支架',root),x,h-gap*.45,z,1610+gap*.5);
+    const lod=370+gap*.6;
+    const body=visibility(make('桁架与压索鞍',station),x,h-gap*.45,z,lod);
+    const net=visibility(make('山脊塔影',station),x,h-gap*.45,z,1800,lod);
+    const far=model(net,false);
+    const metal=visibility(make('托索轮检修平台',station),x,h-gap*.35,z,190+gap*.42);
+    const m=model(body),n=model(metal,false);
+    const topY=h-max(16.8,13.7+4.1*abs(Math.tan(grade(s))));
     const corners=[];
+    // Socket each foot through the visible slope, including its downhill
+    // lip. The four foundations need not meet a fictitious horizontal pad.
     for(let a of [-1,1])for(let b of [-1,1]){
       const [u,,v]=across(s+a*baseD,b*baseW,0),y=foot(u,v);
-      corners.push({a,b,u,v,y});
-      m.disc(u,y-.332,v,1.241,3.871,0xbdb4a1,stone,14);
-      m.disc(u,y+1.617,v,1.314,.233,coal,muted,14);
-      m.disc(u,y+1.786,v,1.094,.164,polish,chrome,14);
-      stop(u,v,2.467,2.467,y-1.794,y+1.879,'pier');
+      let lo=y,hi=y;
+      for(let j=0;j<12;j++){
+        const t=j*PI/6,f=foot(u+1.27*cos(t),v+1.27*sin(t));
+        lo=min(lo,f);hi=max(hi,f)
+      }
+      const seat=max(y+1.79,hi+.52),bottom=lo-1.23;
+      corners.push({a,b,u,v,y,seat,bottom});
+      m.disc(u,(bottom+seat)/2-.099,v,1.241,seat-bottom-.198,0xbdb4a1,stone,14);
+      m.disc(u,seat-.173,v,1.314,.233,coal,muted,14);
+      m.disc(u,seat,v,1.094,.164,polish,chrome,14);
+      stop(u,v,2.467,2.467,bottom,seat+.095,'pier');
       for(let j=0;j<8;j++){
-        let t=j*PI*.25;button(n,u+.963*cos(t),y+1.876,v+.963*sin(t),.079)
+        let t=j*PI*.25;button(n,u+.963*cos(t),seat+.09,v+.963*sin(t),.079)
       }
     }
-    const lower=max(...corners.map(k=>k.y+2.116)),upper=max(topY,lower+2.414);
-    const count=max(2,Math.ceil((upper-lower)/7.78));
-    const footAt=(u,v,t)=>across(s+u*L(baseD,.883,t),v*L(baseW,.736,t),L(lower,upper,t));
+    const lower=max(H+2.29,...corners.map(k=>k.seat+1.06)),upper=max(topY,lower+2.414);
+    // The steelwork facing downhill is a braced trestle below the first
+    // full ring. Each bay ties adjacent legs at their common clear height.
     for(let q of corners){
-      let {u,v,y,a,b}=q;
-      let start=footAt(a,b,0);
-      m.pole([u,y+1.759,v],start,.451,steel,muted,11);
-      m.pole(start,footAt(a,b,1),.357,steel,muted,12);
-      stop(u,v,.956,.956,y+1.526,lower+.227,'post');
-      for(let j=0;j<count;j++){
-        const t=j/count,T=(j+1)/count,A=footAt(a,b,t),B=footAt(a,b,T);
-        const E=footAt(a,-b,t),F=footAt(-a,b,t);
-        if(a<0)m.pole(A,F,.174,steel,muted,8);
-        if(b<0)m.pole(A,E,.174,steel,muted,8);
-        m.pole(A,footAt(-a,b,T),.116,teal,muted,7);
-        m.pole(A,footAt(a,-b,T),.126,steel,muted,7);
-        n.disc(A[0],A[1],A[2],.477,.406,coal,muted,9);
-        for(let k=0;k<3;k++){
-          const p=vector(A,B,k/3),r=vector(A,B,(k+1)/3);
-          stop(.5*(p[0]+r[0]),.5*(p[2]+r[2]),abs(p[0]-r[0])+.64,abs(p[2]-r[2])+.64,p[1]-.19,r[1]+.107,'post')
+      const {u,v,seat}=q;
+      m.pole([u,seat,v],[u,lower,v],.477,steel,muted,10);
+      stop(u,v,.96,.96,seat-.06,lower+.18,'post');
+      for(let r of corners){
+        if(!(q.a<r.a&&q.b===r.b||q.b<r.b&&q.a===r.a))continue;
+        const y=max(seat,r.seat)+.34,bays=Math.ceil((lower-y)/7.9);
+        if(lower-y<2.25)continue;
+        for(let j=0;j<bays;j++){
+          const l=L(y,lower,j/bays),t=L(y,lower,(j+1)/bays);
+          m.pole([u,l,v],[r.u,l,r.v],.203,ink,muted,7);
+          m.pole([u,l,v],[r.u,t,r.v],.177,steel,muted,7);
+          m.pole([r.u,l,r.v],[u,t,v],.177,steel,muted,7)
         }
       }
-      m.pole(footAt(a,b,1),across(s,0,upper+3.92),.291,teal,muted,9)
+      if(lower-seat>12){
+        const r=corners.find(r=>r.a===q.a&&r.b===-q.b);
+        const t=corners.find(r=>r.b===q.b&&r.a===-q.a);
+        for(const p of [r,t])if(p.seat>seat+9)
+          m.pole([u,seat+.24,v],[p.u,lower,p.v],.227,teal,muted,8)
+      }
     }
-    // Latticed mast and catwalk are closed to the public.
-    stop(x,z,baseW*1.71,baseD*1.75,lower-.38,upper+1.117,'support',angle);
+    const count=max(2,Math.ceil((upper-lower)/8.85));
+    const footAt=(u,v,t)=>across(s+u*L(baseD,.883,t),v*L(baseW,.736,t),L(lower,upper,t));
+    for(let j=0;j<count;j++){
+      const t=j/count,T=(j+1)/count;
+      // Occupy the actual taper, particularly at the steep upper crossing.
+      stop(x,z,2*L(baseW,.736,t)+.38,2*L(baseD,.883,t)+.38,
+           L(lower,upper,t)-.17,L(lower,upper,T)+.14,'support',angle);
+      for(let {a,b} of corners){
+        const A=footAt(a,b,t),B=footAt(a,b,T);
+        const E=footAt(a,-b,t),F=footAt(-a,b,t);
+        m.pole(A,B,L(.396,.257,t),steel,muted,8);
+        if(a<0)m.pole(A,F,j%4?.184:.224,steel,muted,7);
+        if(b<0)m.pole(A,E,j%4?.184:.224,steel,muted,7);
+        m.pole(A,footAt(-a,b,T),L(.166,.103,t),teal,muted,6);
+        m.pole(A,footAt(a,-b,T),L(.173,.113,t),steel,muted,6);
+        n.disc(A[0],A[1],A[2],L(.489,.317,t),.314,j%4?ink:champagne,chrome,9);
+      }
+    }
+    for(const {a,b} of corners)m.pole(footAt(a,b,1),across(s,0,upper+3.92),.291,teal,muted,9);
+    canopy([x,h,z],hypot(baseW,baseD)+.55,lower-.18,upper+.41);
+    stop(x,z,3.32,3.99,upper-.46,upper+.255,'support',angle);
     const A=across(s,0,upper-.01);
     m.pole(A,[x,h,z],.461,ink,muted,16);
     stop(x,z,.958,.958,upper-.297,h+.554,'support');
     const rot=[0,angle,0];
     m.panel(x,upper-.152,z,3.216,.603,3.936,steel,muted,.107,rot);
     m.panel(x,upper+.192,z,3.346,.091,3.997,champagne,chrome,0,rot);
-    for(let j=0;j<15;j++){
-      const q=across(s+.717,0,L(upper+.618,h-.356,j/14));
+    const rungs=Math.ceil((h-upper-1)/.36);
+    for(let j=0;j<=rungs;j++){
+      const q=across(s+.717,0,L(upper+.618,h-.356,j/rungs));
       n.panel(...q,.616,.036,.061,polish,chrome,0,rot)
     }
     for(let k of [-1,1])n.pole(across(s+.711,k*.307,upper+.251),across(s+.711,k*.307,h-.374),.043,steel,chrome,7);
     // Crossbeam sits above both grip heads. The offset yoke descends on
-    // the far side of each rope; it never crosses a moving hanger.
+    // both outer cheeks, leaving an open centre slot for the hanger.
     const ledge=h+1.426;
     m.panel(x,ledge,z,9.457,.415,1.744,ink,muted,.079,rot);
     m.panel(x,h+.533,z,1.033,1.836,1.26,steel,muted,0,rot);
@@ -282,26 +400,72 @@ const Cable10=(()=>{
         n.pole(p,[p[0],p[1]+.886,p[2]],.027,polish,chrome,6);
         n.pole([p[0],p[1]+.886,p[2]],across(s+side*.696,k*.089,ledge+1.216),.022,polish,chrome,6)
       }
-      let prev=null;
-      for(let j=-4;j<=4;j++){
-        const q=s+.366*j,H=level(q)+hook;
-        const r=line(q,k*3.65,hook+.409);
-        if(prev)m.pole(prev,r,.131,steel,muted,9);prev=r;
-        n.pole(across(q,k*3.65,H+.392),across(q,k*3.332,H-.188),.037,polish,chrome,7);
-        n.pole(across(q,k*3.366,H-.194),across(q,k*(lane-.424),H-.194),.039,steel,chrome,7);
+      // A hinged outer cheek carries the shafts from the unobstructed
+      // side. Position each roller exactly one rope + roller radius along
+      // the downward normal, including at the two reverse bends.
+      const inner=k*(lane-.91);
+      m.pole(across(s,inner,ledge),across(s,inner,h-1.12),.102,teal,muted,8);
+      let prev=null,back=null;
+      const pitch=.468*cos(grade(s)),reverse=grade(s+1)>grade(s-1);
+      for(let j=-5;j<=5;j++){
+        const q=s+pitch*j,H=level(q)+hook,g=grade(q);
+        const u=q+.223*sin(g),y=H-.223*cos(g);
+        const r=across(u,k*3.65,y+.51);
+        if(prev)m.pole(prev,r,.131,steel,muted,8);prev=r;
+        m.pole(r,across(u,k*3.31,y),.056,steel,muted,7);
+        const crest=across(u,inner,y+.51);
+        if(back)m.pole(back,crest,.088,teal,muted,7);
+        back=crest;
+        m.pole(crest,across(u,inner,y),.052,steel,muted,7);
+        m.pole(across(u,k*3.35,y),across(u,k*(lane+.198),y),.049,steel,muted,8);
+        m.pole(across(u,inner,y),across(u,k*(lane-.198),y),.049,steel,muted,8);
         for(let side of [-1,1]){
           const c=lane*k+.248*side;
-          m.pole(across(q,c-.069,H-.212),across(q,c+.069,H-.212),.184,coal,muted,12);
-          n.pole(across(q,c-.083,H-.212),across(q,c+.083,H-.212),.092,champagne,chrome,10)
+          m.pole(across(u,c-.068,y),across(u,c+.068,y),.184,coal,muted,14);
+          n.pole(across(u,c-.083,y),across(u,c+.083,y),.092,champagne,chrome,12);
+          if(reverse&&abs(j)<5&&j%2===0){
+            // Low cheek plates retain the fixed carrier from the sides,
+            // leaving its crown open to the running wheels.
+            for(let b of [-1,1]){
+              const w=c+b*.051;
+              n.pole(across(u,c+b*.092,y),across(q,w,H-.009),.023,bronze,chrome,7)
+            }
+          }
         }
       }
     }
-    canopy([x,h,z],5.13,lower,ledge+1.418);Massif.protect(x,z,5.247,ledge+1.551);
-    pylons.push({s,x,z,ground:H,height:h,feet:corners});
+    // At skyline distance retain the four planted legs and the cross
+    // bracing in one batch. Fine ladders, plates and hub caps stay local.
+    const beam=(a,b,r,c)=>far.pole(a,b,r,c,muted,4);
+    const fields=Math.max(2,Math.ceil(count*.67));
+    for(const {u,v,seat,bottom,a,b} of corners){
+      beam([u,bottom,v],[u,seat,v],1.36,ash);
+      beam([u,seat,v],footAt(a,b,0),.559,steel);
+      beam(footAt(a,b,0),footAt(a,b,1),.43,steel);
+      for(let j=0;j<fields;j++){
+        const t=j/fields,T=(j+1)/fields,p=footAt(a,b,t);
+        if(a<0)beam(p,footAt(-a,b,t),.237,ink);
+        if(b<0)beam(p,footAt(a,-b,t),.237,ink);
+        beam(p,footAt(-a,b,T),.205,teal);
+        beam(p,footAt(a,-b,T),.205,steel)
+      }
+    }
+    beam(A,[x,ledge,z],.637,ink);
+    far.panel(x,upper,z,3.346,.68,4,steel,muted,0,rot);
+    far.panel(x,ledge,z,9.575,.717,1.884,steel,muted,0,rot);
+    for(let k of [-1,1]){
+      beam(across(s,3.78*k,ledge),across(s,3.78*k,h-1.23),.425,teal);
+      beam(across(s,3.78*k,h-1.23),across(s,1.81*k,h-1.23),.23,steel);
+      beam(line(s-1.68,k*lane,hook-.173),line(s+1.68,k*lane,hook-.173),.257,coal)
+    }
+    far.end();
+    stop(x,z,9.51,1.86,ledge-.22,ledge+.365,'support',angle);
+    canopy([x,h,z],5.13,upper,ledge+1.418);Massif.protect(x,z,5.247,ledge+1.551);
+    pylons.push({s,x,z,ground:H,height:h,feet:corners,lower,upper,baseW,baseD});
     m.end();n.end()
  }
  wires();
- for(let i=0;i<3;i++)supportTower(i);
+ for(let i=0;i<knots.length-4;i++)supportTower(i);
 
 
  // A ruled apron closes the two non-square joints. Its walk surface is the
@@ -469,7 +633,7 @@ const Cable10=(()=>{
  const slabFront=2.693,slabBack=13.308,leftEdge=-8.016,rightEdge=8.016;
  function underside(i){
    const {x,y,z}=stops[i];
-   const body=visibility(make('连山 · 桥墩与风撑',root),x,y-8,z,764),m=model(body);
+   const body=visibility(make('连山 · 桥墩与风撑',root),x,y-8,z,1610),m=model(body);
    const near=visibility(make('桥端阻尼器',body),x,y-9,z,192),n=model(near,false);
    const rim=[];
    for(let side of [-1,1]){
@@ -675,9 +839,19 @@ const Cable10=(()=>{
      m.disc(k*3.913,7.946,1.284,.662,.241,steel,chrome,25);
      m.disc(k*3.913,7.812,1.284,.673,.057,copper,chrome,25);
      m.disc(k*3.913,7.762,1.284,.331,.131,coal,muted,19);
-     for(let d of [-.249,.249]){
-       m.pole([k*lane+d,hook,-.192],[k*lane+d,hook,1.068],.051,steel,chrome,8)
+     // Locked sockets on the back girder carry both track ropes. The
+     // haul line continues independently to the centre of the return drum.
+     for(let d of [-.248,.248]){
+       const v=k*lane+d;
+       m.pole([v,hook,-.022],[v,hook,2.412],.039,steel,chrome,10);
+       m.pole([v,hook,1.428],[v,hook,2.321],.131,ink,muted,12);
+       for(let t of [1.44,1.69,2.209])n.pole([v,hook,t],[v,hook,t+.06],.158,champagne,chrome,12);
+       m.panel(v,hook,2.328,.432,.692,.14,steel,muted,.023)
      }
+     m.pole([k*lane,hook+.232,-.01],[k*lane,hook+.232,1.21],.028,steel,chrome,9);
+     m.pole([k*lane,hook+.232,1.21],[k*3.39,7.946,1.796],.028,steel,chrome,9);
+     n.disc(k*2.764,hook+.232,1.182,.302,.151,coal,muted,18);
+     n.disc(k*2.764,8.12,1.182,.051,.419,champagne,chrome,12)
    }
    stop(0,-.566,10.115,6.013,8.261,9.096,'roof');
    m.panel(0,6.114,2.496,9.187,3.967,.342,ink,muted);
@@ -820,7 +994,7 @@ const Cable10=(()=>{
    // The engraved elevation diagram follows the actual height profile.
    let last=null;
    for(let j=0;j<=61;j++){
-     const f=j/61,h=(level(D*(i?1-f:f))-A.y)/(knots[4][1]-A.y);
+     const f=j/61,h=(level(D*(i?1-f:f))-A.y)/(knots[knots.length-3][1]-A.y);
      const y=1.093+h*.475,p=local((f-.5)*2.251,y,.17);
      if(last)n.pole(last,p,.016,champagne,chrome,6);
      if(j%6===0)n.pole(local((f-.5)*2.251,1.022,.151),p,.006,polish,chrome,5);
@@ -844,6 +1018,20 @@ const Cable10=(()=>{
  }
  function station(i){
    const t=stops[i],g=visibility(make(t.name,root,t.x,t.y,t.z,yaw(i)),t.x,t.y,t.z,776);
+   // Retain both terminal silhouettes at the same range as the wire.
+   const outline=visibility(make(t.name+' · 远眺',root,t.x,t.y,t.z,yaw(i)),t.x,t.y,t.z,1610,776);
+   const shell=model(outline,false);
+   shell.panel(0,-.491,5.11,16.01,1.224,17.44,ash,muted);
+   shell.panel(0,2.43,7.895,15.8,4.92,10.674,teal,muted);
+   shell.panel(0,5.31,8.03,17.98,.451,11.986,cream,muted);
+   shell.panel(0,6.13,2.544,9.187,3.95,.344,ink,muted);
+   for(const k of [-1,1]){
+     shell.panel(k*6.38,6.193,-.641,3.952,.522,7.22,cream,muted);
+     shell.panel(k*4.793,4.269,-2.838,.51,8.625,.51,teal,muted);
+     shell.panel(k*2.46,8.634,-.569,5.082,.82,5.968,cream,muted);
+     shell.panel(k*7.966,2.36,7.904,.11,3.571,9.86,0x657d81,muted)
+   }
+   shell.end();
    const detail=visibility(make(t.name+' · 吊顶与候车席',g),t.x,t.y,t.z,137);
    const m=model(g),n=model(detail,false),at=(x,y,z)=>survey(i,x,y,z);
    const plan={i,g,detail,m,n,at};
@@ -1011,9 +1199,9 @@ const Cable10=(()=>{
         m.pole([k*.577,2.991,o],[k*.207,4.847,.147*j],.058,polish,chrome,10);
         m.panel(k*.565,3.004,o,.285,.113,.347,coal,muted,.041)
      }
-     m.pole([k*.206,4.74,0],[k*.174,hook-.458,0],.067,steel,chrome,13);
+     m.pole([k*.206,4.74,0],[k*.061,hook-.681,0],.067,steel,chrome,13);
      n.panel(k*.216,5.179,0,.051,.572,.121,copper,chrome);
-     t.panel(k*.271,-.434,0,.148,.245,1.87,teal,muted,.046)
+     t.panel(k*.06,-.138,0,.084,.119,1.66,teal,muted,.046)
    }
    // Panoramic camera turret, door threshold and weather seals.
    m.disc(0,-.337,0,.297,.117,ink,muted,24);
@@ -1026,15 +1214,22 @@ const Cable10=(()=>{
      for(let j=-2;j<=2;j++)n.panel(j*.416,2.979,side*.947,.117,.041,1.672,steel,chrome,.019)
    }
    m.panel(0,4.772,0,.642,.261,.503,ink,muted,.069);
-   m.panel(0,hook-.657,0,.588,.717,.274,bronze,chrome,.076);
-   t.pole([-.408,-.49,0],[.408,-.49,0],.127,polish,chrome,17);
+   m.panel(0,hook-.657,0,.215,.717,.274,bronze,chrome,.076);
+   t.pole([-.123,-.397,0],[.123,-.397,0],.085,polish,chrome,17);
    t.panel(0,-.051,0,.172,.861,.441,teal,muted,.056);
    t.pole([0,.221,-.428],[0,.221,.428],.079,coal,muted,14);
-   for(let k of [-1,1])for(let j of [-1,1]){
-     const x=.248*k,z=.708*j;
-     t.pole([x-.069,.177,z],[x+.069,.177,z],.167,ink,muted,18);
-     q.pole([x-.081,.177,z],[x+.081,.177,z],.111,champagne,chrome,16);
-     q.panel(k*.402,-.146,z,.053,.744,.172,steel,chrome,.019)
+   for(let j of [-1,1]){
+     const axle=make('行轮轴 '+j,head),wheel=model(axle,false);
+
+     for(let k of [-1,1]){
+       const x=.248*k;
+       wheel.pole([x-.069,0,0],[x+.069,0,0],.167,ink,muted,20);
+       wheel.pole([x-.081,0,0],[x+.081,0,0],.111,champagne,muted,18);
+       wheel.pole([k*.085,0,0],[x,0,0],.043,steel,muted,9);
+       t.panel(k*.092,.051,j*.708,.066,.436,.136,steel,muted);
+       q.panel(k*.094,.193,j*.708,.079,.12,.151,champagne,chrome,.019)
+     }
+     wheel.end()
    }
    m.end();n.end();t.end();q.end();
    return base
@@ -1055,11 +1250,34 @@ const Cable10=(()=>{
       }
       root.add(rootCar);
       const laneIndex=j?1:-1;
-      const q={j,v:lane*laneIndex,root:rootCar,coach,pivot,head,inner,fine,doors,d:0};
+      const axles=[name('行轮轴 -1'),name('行轮轴 1')];
+      const distant=make('远行舱影',rootCar),sil=model(distant,false);
+      // Tapered octagonal glazing, perimeter sills and suspended grip.
+      const rim=[[1.19,2.29],[1.53,1.93],[1.53,-1.93],[1.19,-2.29],[-1.19,-2.29],[-1.53,-1.93],[-1.53,1.93],[-1.19,2.29]];
+      for(let l=0;l<8;l++){
+        const edge=(n,y,r=1)=>[rim[n%8][0]*r,y,rim[n%8][1]*r];
+        for(const [a,b,r,t,c] of [[-.29,.43,.91,1,teal],[.43,2.57,1,1,0x394f5a],[2.57,2.98,1,.94,cream]]){
+          sil.face(edge(l,a,r),edge(l+1,a,r),edge(l+1,b,t),edge(l,b,t),c,muted)
+        }
+      }
+      sil.panel(0,2.948,0,2.733,.1,4.09,cream,muted);
+      sil.panel(0,-.297,0,2.681,.1,3.99,ink,muted);
+      sil.pole([0,2.96,0],[0,hook,0],.189,steel,muted,5);
+      sil.panel(0,hook,0,.773,.428,1.31,steel,muted);
+      sil.end();distant.visible=false;
+      const q={axles,distant,j,v:lane*laneIndex,root:rootCar,coach,pivot,head,inner,fine,doors,d:0};
       q.place=(s,t,opening=0,side=0)=>{
         q.d=s;
         rootCar.position.fromArray(line(s,q.v));
-        head.rotation.x=grade(s);
+        const g=grade(s),a=cos(g),b=sin(g);
+        head.rotation.x=g;
+        // Each axle follows its own contact point, not a tangent extrapolated
+        // from the hanger. Invert the pitched carriage transform locally.
+        for(let i=0;i<2;i++){
+          const d=.708*(i?1:-1)*a,u=s-d,r=grade(u);
+          const y=level(u)-level(s)+.206*cos(r),z=d+.206*sin(r);
+          axles[i].position.set(0,a*y+b*z,a*z-b*y)
+        }
         const away=S(2.02,12.698,min(s,D-s));
         pivot.rotation.set(.014*away*sin(t*1.181+.264*j),0,.018*away*sin(t*1.639+s*.0062),'ZXY');
         for(let a of doors)a.leaf.position.x=a.h*(.372+(side===a.side?.741*opening:0));
@@ -1318,7 +1536,10 @@ const Cable10=(()=>{
       lights.visible=nightMix.value>.036;
       for(let c of cars){
         const d=v.distanceToSquared(c.root.position);
-        c.root.visible=d<568**2;c.inner.visible=d<(q===0?44:82)**2;
+        c.root.visible=d<1510**2;
+        c.distant.visible=d>=488**2;
+        c.pivot.visible=c.head.visible=!c.distant.visible;
+        c.inner.visible=d<(q===0?44:82)**2;
         c.fine.visible=d<(q===0?26:71)**2
       }
    })

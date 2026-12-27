@@ -124,9 +124,9 @@
       trace(a.name,[...a.link,...p],'');trace(a.name,[...a.link,...p],'scooter')
    }
    const stop=partial9.pearlCruise?.stops[1];
-   if(stop)trace('塔至浮台',[...B.routes.pier,...stop.access.slice().reverse(),stop.landing],'');
+   if(stop)trace('海洋馆至浮台',[...B.routes.pier,...stop.access.slice().reverse(),stop.landing],'');
    const A=B.anchors,C={x:4435,y:4.34,z:-1045};
-   trace('塔厅东西',[A.westDoor,C,A.eastDoor],'');trace('塔厅南北',[A.southDoor,C,A.northDoor],'');
+   trace('海洋馆东西',[A.westDoor,C,A.eastDoor],'');trace('海洋馆南北',[A.southDoor,C,A.northDoor],'');
    trace('潮生看台通道',B.stage.tiers.slice().reverse().map(r=>({x:B.stage.x-(r.r1+r.r2)/2,z:B.stage.z,y:r.y})),'');
    for(let [i,b] of B.bridges.entries()){
       speed(b,-1);speed(b,1);navigation(b,i);

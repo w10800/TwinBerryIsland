@@ -102,7 +102,8 @@
     const {G,X,Z,D}=m;
     for(let i=1;i<path.length;i++){
        const a=path[i-1],b=path[i],u=.5*(abs(a.u)+abs(b.u));
-       const lift=ramp?u<10.68?.063:0:u>D-14?.057:0;
+       const join=ramp?u<10:u>D-14.48;
+       const lift=.009;
        hi('steep',abs((b.y-a.y)/(b.z-a.z)));
        for(let j=0;j<=4;j++){
           const k=j*.25,z=a.z+(b.z-a.z)*k,y=a.y+(b.y-a.y)*k;
@@ -113,13 +114,19 @@
                 if(side<0||high-low<.235)continue;
                 x=X+ramp.k*(low+offset*(high-low))
              }
-             const support=Skins10.support(x,z,y+.012,.0001,-Infinity);
+             // At the join the deck ends on the real city street.
+             // A straight street uses a solid slab, a curved one a skin.
+             const support=join?supportAt(x,z,y+.012,.0001):Skins10.support(x,z,y+.012,.0001,-Infinity);
              hi('skinError',abs(y-support));
              test(abs(y-support)<.003,'surface',ramp?.k,i,r(x),r(z),r(y),r(support));
              if(j&&j<4){
-                const visual=mesh(x,z,y+lift,-2),d=abs(visual-y-lift);
+                // The flush junction has one wearing course only.
+                const driving=mesh(x,z,y+lift,join?undefined:-2);
+                const stone=join?mesh(x,z,y+.038,-3):-1e6;
+                const paved=join&&abs(stone-y-.038)<abs(driving-y-lift);
+                const visual=paved?stone:driving,d=abs(visual-y-(paved?.038:lift));
                 hi('meshError',d);
-                test(d<.005,'deck drawing',ramp?.k,i,r(x),r(z),r(y+lift),r(visual));
+                test(d<.005,'deck drawing',ramp?.k,i,r(x),r(z),r(y+(paved?.038:lift)),r(visual));
                 if(y>G+4.47){
                    const h=Skins10.underside(x,z,G+2,.004,1e4);
                    test(abs(h-y+.834)<.01,'soffit',i,r(y-h))

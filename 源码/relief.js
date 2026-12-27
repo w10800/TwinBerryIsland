@@ -166,7 +166,12 @@ const Ridge=(()=>{
     const shelf=at-.371-.083*min(2.,road);
     const edge=2.286+.342*f;
     if(x<-171&&z>-65&&z<-25&&v>at+1.93)v=L(v,min(v,at-.37+1.749*max(0,road-2.34)),S(-170,-175,x)*S(-68,-61,z));
-    if(z< -84&&v>at&&x< -106)v=L(v,min(v,at-1.02+.817*max(0,road-2.34)),S(-86,-91,z)*S(-106,-118,x));
+    if(z< -84&&v>at&&x< -106){
+       // The 11.16 m survey limit is not a vertical cut. Keep the inner
+       // bed; ease the outer shoulder back into the undisturbed rock.
+       const outer=1-S(4.873+.414*q,11.151,road);
+       v=L(v,min(v,at-1.02+.817*max(0,road-2.34)),S(-86,-91,z)*S(-106,-118,x)*outer)
+    }
     v=L(shelf,v,S(edge,edge+(v>shelf?3.5:8.67)+1.3*q,road))
    }
    if(z< -42&&z> -69&&x< -116&&x> -155){
@@ -239,6 +244,9 @@ const Ridge=(()=>{
      v=L(v,77.71,q)
    }
    if(z> -24.8&&x< -167)v=L(y0,v,S(-19.78,-24.8,z));
+   // Let the cove die into the actual sand, also at the coarse rim.
+   if(x> -156&&x< -145&&z< -122&&coastD<4.742)
+      v=L(v,y0,S(-122,-127,z)*S(-145,-148,x)*(1-S(2.166,4.742,coastD)));
    return max(y0,min(v,81.99))
  }
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){

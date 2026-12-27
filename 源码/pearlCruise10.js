@@ -18,7 +18,7 @@ const PearlCruise10=(()=>{
  }
  const stops=[
    terminal(0,'pearlCruiseNorth','花埠北码头',4060,-1247.264,3.24,1,28,1,{x:4060,y:3.64,z:-1263.264}),
-   terminal(1,'pearlCruiseIsle','望潮塔码头',4560,-1101.5,3.10,-1,42,1,{x:4560,y:4.34,z:-1088.5}),
+   terminal(1,'pearlCruiseIsle','海洋馆码头',4560,-1101.5,3.10,-1,42,1,{x:4560,y:4.34,z:-1088.5}),
    terminal(2,'pearlCruiseSouth','榕湾南码头',4592,-838.207,3.24,-1,28,-1,{x:4592,y:3.64,z:-822.207})
  ];
  const valid=i=>Number.isInteger(i)&&i>=0&&i<3;
@@ -631,7 +631,7 @@ const PearlCruise10=(()=>{
    hm.panel(0,-.032,.874,2.214,.097,1.901,teak,ipe,.028);
    for(let k of pairs)hm.panel(1.031*k,.027,.887,.068,.037,1.897,gold,amber);
    hm.end();gates.push(hatch);m.end();f.end();
-   Trips.point(d.id,d.name,d.x,deck,d.z,d.yaw,-.074,'栖光号环岛游船。可到两岸和望潮塔，途中能停船、换座、拍照，也能邀请同伴同乘。',4.4);
+   Trips.point(d.id,d.name,d.x,deck,d.z,d.yaw,-.074,'栖光号环岛游船。可到两岸和海洋馆，途中能停船、换座、拍照，也能邀请同伴同乘。',4.4);
    Trips.shortcuts[d.id]=()=>choose(d.n);
    R8.action(d.x,deck,d.z,4.206,d.name+' · 乘栖光号',()=>choose(d.n),()=>abs(P.y-deck)<.57&&!state.boat,.83);
    const ashore=d.axis(.94);
@@ -651,7 +651,7 @@ const PearlCruise10=(()=>{
  let active=null,shown=null;
  const rates=[.58,1,1.72],views=['迎风船首','弧窗茶座','露天上层','外景跟拍','同伴合影'];
  const landmarks=[
-   {name:'望潮塔',x:4435,y:158,z:-1045,range:346},
+   {name:'海洋馆',x:4435,y:19.42,z:-1045,range:409},
    {name:'汀月桥',x:4415.5,y:21,z:-1203,range:237},
    {name:'流云桥',x:4455.4,y:21,z:-884,range:256},
    {name:'风筝桥',x:4162,y:14,z:-995,range:181}
@@ -737,7 +737,7 @@ const PearlCruise10=(()=>{
    if(s.aim>=0){
      const q=landmarks[s.aim],eye=shipSpace(0,5.689,2.491),a=Math.atan2(q.x-eye.x,eye.z-q.z);
      const pitch=Math.atan2(q.y-eye.y,hypot(q.x-eye.x,q.z-eye.z));
-     Trips.camera(eye.x,eye.y,eye.z,a+s.pan,clamp(pitch+s.tilt,-1.18,1.14),s.aim===0?78:57,-.32*p.roll);
+     Trips.camera(eye.x,eye.y,eye.z,a+s.pan,clamp(pitch+s.tilt,-1.18,1.14),s.aim===0?clamp(5977./max(80.,hypot(q.x-eye.x,q.z-eye.z))+9.,29.,67.):57,-.32*p.roll);
      return
    }
    if(s.view===3){
@@ -766,7 +766,7 @@ const PearlCruise10=(()=>{
  const aimVector=new V();
  function inFrame(s,i){
    const q=landmarks[i],distance=hypot(q.x-s.p.x,q.z-s.p.z);
-   if(distance>q.range||distance<(i?36:114)||s.view===1||s.view===4)return false;
+   if(distance>q.range||distance<(i?36:84)||s.view===1||s.view===4)return false;
    const v=aimVector.set(q.x,q.y,q.z).project(cam);
    return v.z> -1&&v.z<1&&abs(v.x)<.656&&abs(v.y)<.54
  }
@@ -806,11 +806,11 @@ const PearlCruise10=(()=>{
      let selected=-1,best=Infinity;
      for(let [j,q] of landmarks.entries()){
        const d=hypot(s.p.x-q.x,s.p.z-q.z);
-       if(d<(j?36:114)||d>q.range)continue;
+       if(d<(j?36:84)||d>q.range)continue;
        const rank=(s.marks&(1<<j)?2:0)+d/q.range;
        if(rank<best){best=rank;selected=j}
      }
-     if(selected<0){toast('镜头范围内暂时没有地标。继续航行，靠近步桥或望潮塔再试。',2.6);return}
+     if(selected<0){toast('镜头范围内暂时没有地标。继续航行，靠近步桥或海洋馆再试。',2.6);return}
      s.aim=selected;s.view=2;reset()
    }
    function photograph(){
@@ -887,7 +887,7 @@ const PearlCruise10=(()=>{
      P.x=pos.x;P.y=pos.y;P.z=pos.z;P.yaw=p.yaw;P.pitch=-.098;state.speed=p.speed;
      if(s.aim>=0){
        const a=landmarks[s.aim],r=hypot(a.x-p.x,a.z-p.z);
-       if(r>a.range+4||r<(s.aim?32:111)){s.aim=-1;reset()}
+       if(r>a.range+4||r<(s.aim?32:81)){s.aim=-1;reset()}
      }
      if(s.t>=statusTime){
        statusTime=s.t+.105;
