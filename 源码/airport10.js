@@ -433,6 +433,21 @@ const Airport10=(()=>{
    }
  }
  finishCap(copperRoof,false);finishCap(azure,true);
+ // A terminal seen across the strait should dim with its apron.
+ // Keep the optical finishes intact at the terminal and in the full map.
+ for(const m of [pearlLED,enamel,ribbon,copperRoof,azure,glass]){
+    const coat=m.onBeforeCompile,base=m.customProgramCacheKey();
+    m.fog=true;
+    m.customProgramCacheKey=()=>base+'/distant-apron';
+    m.onBeforeCompile=function(shader,...args){
+       coat.call(this,shader,...args);
+       shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+       #ifdef USE_FOG
+         float veil10=smoothstep(580.,3820.,vFogDepth)*(1.-smoothstep(1120.,2580.,cameraPosition.y));
+         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,veil10);
+       #endif`)
+    }
+ }
  // Long-distance geometry is independent of the 78 m cells used for fittings.
  for(const m of [pearlLED,ribbon,enamel]){
    m.polygonOffset=true;m.polygonOffsetFactor=-.234;m.polygonOffsetUnits=-1

@@ -1978,7 +1978,16 @@ const Massif=(()=>{
      let bucket=recipes.get(key);
      if(!bucket)recipes.set(key,bucket={g,m,cast,entries:[]});
      const e=tr.elements;
-     bucket.entries.push({tr,tint,x:e[12],y:e[13],z:e[14],start:near,end:far})
+     const entry={tr,tint,x:e[12],y:e[13],z:e[14],start:near,end:far};
+     if(g===Canopy10.proxy){
+       // Fade the mountain nursery into the regional forest. Its camera
+       // limit follows the edge of each grove, never a rectangular survey.
+       const f=min(entry.x-x0,x1-entry.x,entry.z-z0,z1-entry.z);
+       const j=hash(Math.round(entry.x*11),Math.round(entry.z*19));
+       const margin=S(0,235,f+(N(entry.x*.012,entry.z*.012)-.5)*177);
+       entry.aerial=572+j*412+margin*(752+1156*j)
+     }
+     bucket.entries.push(entry)
    }
    function rootShade(x,z,r,strength){
      for(let j=max(0,Math.floor((z-r-z0)*.5));j<=min(rows-1,Math.ceil((z+r-z0)*.5));j++)
@@ -2312,16 +2321,18 @@ const Massif=(()=>{
      if(!sight.moved(camera,always)&&prevQ===q&&previous.distanceToSquared(eye)<11.93)return;
      previous.copy(eye);prevQ=q;
      let f=q===2?1:q===1?.837:.643,scale=1/(f*f);
+     const aerial=S(145,592,eye.y)*(1.-S(1110,1790,eye.y));
      for(let j=0;j<patches.length;j++){
        const {o,entries,visible,range}=patches[j];
-       let n=0;const overhead=o.geometry===Canopy10.proxy&&eye.y>693&&eye.y<1900;
+       let n=0;const overhead=o.geometry===Canopy10.proxy&&aerial>0;
        const k=overhead?entries.length:range.candidate(eye,f,sight,o.castShadow);
        if(!k&&!o.visible&&!o.count)continue;
        const ids=overhead?null:range.ids;
        for(let h=0;h<k;h++){
          const i=ids?ids[h]:h,e=entries[i];
          let dd=((eye.x-e.x)**2+(eye.y-e.y)**2+(eye.z-e.z)**2)*scale;
-         if(!overhead&&(dd<e.start*e.start||dd>=e.end*e.end))continue;
+         const limit=overhead?L(e.end,e.aerial,aerial):e.end;
+         if(dd<e.start*e.start||dd>=limit*limit)continue;
          if(sight.outside(e.x-eye.x,e.z-eye.z,18.2,o.castShadow))continue;
          if(visible.set(n,i)){o.setMatrixAt(n,e.tr);o.setColorAt(n,e.tint)}
          n++

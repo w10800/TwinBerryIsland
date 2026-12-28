@@ -315,6 +315,7 @@ const optics=(()=>{
    const loaded=Promise.all(mapLoad);
    mapLoad.push(loaded.then(async()=>{
       for(const t of maps){
+        if(startup10.quick)break;
         if(!t?.image||ren.getContext().isContextLost())continue;
         try{
            if(t.image.decode)await t.image.decode();
@@ -327,7 +328,7 @@ const optics=(()=>{
  // laminated glass and the water and foam groups share a mesh.
  function prime(){
    if(!web2)return;
-   primeTextures();
+   if(!startup10.quick)primeTextures();
    if(!ren.extensions.has('KHR_parallel_shader_compile'))return;
    const last=ren.getRenderTarget(),variants=new Set(),used=new WeakMap();
    const representatives=[],shadowVariants=new Set(),silhouettes=new Map(),sunDepth=[];

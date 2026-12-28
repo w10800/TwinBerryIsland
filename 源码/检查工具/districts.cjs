@@ -8,6 +8,7 @@ const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.res
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
+ aerial:['checkHorizon10','checkCanopyRange10','checkForestShade10'],
  streaming:['checkForms10'],
  artkarst:['checkKarstWell10'],
  artaqua:['checkAqua10'],
@@ -107,6 +108,9 @@ function verify(key,out){
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
   if(key==='checkMarketLight10')assert(out.portraits>0&&out.materials>90&&out.lanterns>=500,'灯光需要同时到达街面和人物');
+  if(key==='checkHorizon10')assert(out.views===80&&out.covered>8000&&out.peak<=3);
+  if(key==='checkCanopyRange10')assert(out.views===6&&out.near>300&&out.middle>300&&out.edge>300);
+  if(key==='checkForestShade10')assert(out.roots>350&&out.recentered===out.roots&&out.bytes===576*576*4);
   if(key==='checkForms10')assert(out.stops.length===5&&out.checks>20&&out.models>=150&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
   if(key==='checkDoorIndex10')assert(out.towns===29&&out.doors===1032&&out.arrivals===2064&&out.openings>=116&&out.negativeTests===261);
   if(key==='checkCourtLight10')assert(out.courts===98&&out.addresses===14&&out.corners>46000&&out.probes>=105);
@@ -208,7 +212,7 @@ function verify(key,out){
  let browser,failures=[];
  try{
    fs.mkdirSync(report,{recursive:true});fs.writeFileSync(file,edition);
-   browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||
+   browser=await require('./launchCheck10.cjs')(chromium,{headless:true,executablePath:process.env.CHROME_BIN||
     (process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),
     args:['--disable-background-networking','--disable-background-timer-throttling','--no-first-run']});
    for(let name of jobs){

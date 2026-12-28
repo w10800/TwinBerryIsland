@@ -2,6 +2,10 @@
 <body class="pilot10">
 <canvas id="view" tabindex="0" aria-label="双莓岛海岛探索游戏"></canvas>
 <div id="loading" role="status" aria-live="polite">
+ <button type="button" id="quickBoot10" aria-pressed="false" aria-label="仅本次使用流畅画质启动" title="减少初次载入时的显卡占用。进岛后按 V 可切换画质。">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19a10 10 0 1 1 16 0M5.3 11.4l1.5.4M12 6.6v1.7M18.7 11.4l-1.5.4M13.2 14l3.2-5.3"/><circle cx="12" cy="15.4" r="1.8"/></svg>
+   <span>流畅启动</span>
+ </button>
  <div class="where10"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M19.5 10c0 5.1-5.3 10.3-7.5 12-2.4-1.7-7.5-6.9-7.5-12a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>澜心洲</div>
  <div class="wordmark10"><span class="voyage10">TWIN BERRY ISLAND</span><strong>双莓岛</strong><span class="edition10">10.2　·　澜江与山城</span></div>
  <div id="tide" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
@@ -85,6 +89,41 @@
 </script>
 <!--ROOM--><!--LIB-->
 <script>(async()=>{'use strict';
+// A device reset can arrive before the first district has finished.
+// Keep the current scene and saves. Resume at an existing yield point
+// after Three has rebuilt its WebGL state, without reloading the page.
+const graphicsGate10=(()=>{
+ const view=document.getElementById('view'),box=document.getElementById('graphicsRecovery10');
+ const status=document.getElementById('graphicsStatus10'),retry=document.getElementById('graphicsRetry10');
+ const gate={pending:null,pause:null,resume:null};
+ let release,timer,generation=0;
+ function offer(){
+    if(!gate.pending)return;
+    status.textContent=document.body.dataset.ready==='true'?
+      '显卡暂时没有恢复。重新打开会中止当前活动，未保存的编辑将丢失。':
+      '画面暂时没有恢复。可以继续等待，也可以重新打开游戏。';
+    retry.hidden=false
+ }
+ retry.onclick=()=>{if(gate.pending)location.reload()};
+ view.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    if(!gate.pending)gate.pending=new Promise(resolve=>{release=resolve});
+    generation++;clearTimeout(timer);timer=setTimeout(offer,16000);
+    box.hidden=false;retry.hidden=true;
+    status.textContent=document.body.dataset.ready==='true'?'正在恢复游戏画面…':'正在恢复画面，稍后继续加载…';
+    gate.pause?.()
+ });
+ view.addEventListener('webglcontextrestored',()=>{
+    const sequence=generation;
+    setTimeout(()=>{
+       if(!gate.pending||sequence!==generation)return;
+       gate.resume?.();
+       clearTimeout(timer);box.hidden=true;
+       gate.pending=null;release();release=null
+    },0)
+ });
+ return gate
+})();
 // Release the inline DOM copy once this isolated, offline script is parsed.
 // Never keep keyboard shortcuts active behind the loading screen.
 const startup10=(()=>{
@@ -98,11 +137,30 @@ const startup10=(()=>{
        indicator.style.width=progress+'%';
        indicator.parentElement.setAttribute('aria-valuenow',String(progress))
     }
-    return new Promise(resolve=>setTimeout(resolve,0))
+    return new Promise(resolve=>setTimeout(()=>resolve(graphicsGate10.pending),0))
  }
+ // Lower this launch's graphics budget without changing saved preferences.
+ const button=document.getElementById('quickBoot10'),caption=button.querySelector('span');
+ let preset='auto';
+ try{
+    const value=localStorage.getItem('isles.graphics.v8');
+    if(['auto','high','ultra','light'].includes(value))preset=value
+ }catch(_){}
+ pause.quality=preset;
+ pause.quick=false;
+ button.hidden=preset==='light';
+ button.onclick=()=>{
+    if(document.body.dataset.ready||graphicsGate10.pending)return;
+    pause.quick=!pause.quick;
+    pause.quality=pause.quick?'light':preset;
+    button.setAttribute('aria-pressed',String(pause.quick));
+    caption.textContent=pause.quick?'本次已选流畅':'流畅启动';
+    pause.changed?.(pause.quality)
+ };
  function input(e){
     if(document.body.dataset.ready==='true'){removeEventListener('keydown',input,true);return}
-    e.stopImmediatePropagation()
+    e.stopImmediatePropagation();
+    if(e.code==='KeyV'&&!e.repeat&&!button.hidden){e.preventDefault();button.click()}
  }
  addEventListener('keydown',input,true);
  setTimeout(()=>script?.remove(),0);

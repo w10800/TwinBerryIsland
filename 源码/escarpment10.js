@@ -112,7 +112,7 @@ const Escarpment10=(()=>{
  // R: contact shade, G: moist seams and roots, B: the actual rock
  // projection. The first texel is the north-west corner and +Z runs down.
  const shadeSide=576,shadePixels=new Uint8Array(shadeSide*shadeSide*4);
- for(let k=3;k<shadePixels.length;k+=4)shadePixels[k]=255;
+ // A is reserved for the rolling forest contact mask in Nature10.
  function stamp(x,z,w,h,a,ao,lichen,stone){
     const kx=x-west-.5,kz=z-north-.5,span=max(w,h),c=cos(a),s=sin(a);
     const left=max(0,Math.floor(kx-span)),right=min(575,Math.ceil(kx+span));

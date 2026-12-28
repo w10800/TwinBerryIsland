@@ -1,6 +1,7 @@
 const fs=require('fs'),{chromium}=require(require.resolve('playwright',{paths:[__dirname,require('path').resolve(__dirname,'../光照工具')]})),{spawn}=require('node:child_process'),assert=require('node:assert/strict');
 const dir=process.env.OUT||fs.mkdtempSync(require('path').join(require('os').tmpdir(),'twin-travel-'));fs.mkdirSync(dir,{recursive:true});
 const room=spawn(process.env.PYTHON||'python3',['-B',require('path').join(__dirname,'本机房间.py')]);
+const roomClosed=new Promise(resolve=>room.once('close',resolve));
 const ready=new Promise((resolve,reject)=>{
  let s='';room.stdout.on('data',v=>{s+=v;let m=s.match(/http:\/\/127\.0\.0\.1:\d+\/[a-zA-Z0-9_-]+\//);if(m)resolve(m[0])});
  room.on('error',reject);room.on('exit',()=>reject(Error("room quit")));room.stderr.on('data',v=>console.error(v.toString().slice(-300)))
@@ -21,7 +22,7 @@ const ready=new Promise((resolve,reject)=>{
 
  try{
   let url=await ready;
-  b=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),args:['--disable-background-networking','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+  b=await require('./launchCheck10.cjs')(chromium,{headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),args:['--disable-background-networking','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
   a=await b.newPage({viewport:{width:1216,height:736}});
   d=await b.newPage({viewport:{width:866,height:414},hasTouch:true,isMobile:true});
   for(let p of [a,d]){
@@ -171,14 +172,20 @@ const ready=new Promise((resolve,reject)=>{
     await a.keyboard.press('KeyX');await until(()=>pack.get(d).peer.speed<.333,4000);
     console.log('双人飞行与刹车',pack.get(d).peer.y,pack.get(a).peer.y);await screen(a,'jet')
   }
-  assert.deepEqual(errs,[]);console.log('通过',JSON.stringify(list));
-  await d.close();await until(()=>!pack.get(a).peer);await a.close()
+  assert.deepEqual(errs,[]);
+  await d.close();await until(()=>!pack.get(a).peer);await a.close();
+  console.log('场景与离席通过',JSON.stringify(list))
  }catch(e){
    console.error(phase,client,e.message.slice(-860));
    for(let p of [a,d])if(p&&!p.isClosed())try{await screen(p,'FAIL');console.log((await p.locator('body').innerText()).slice(0,345))}catch{}
    process.exitCode=1
  }finally{
-    room.kill();
-    if(b)await b.close()
+    // Shut down the loopback room independently of the browser. SIGINT
+    // lets the Python launcher release its temporary account database.
+    if(room.exitCode===null&&room.signalCode===null)room.kill('SIGINT');
+    await Promise.all([roomClosed,b?.close()]);
+    assert(!b||!b.isConnected(),'浏览器连接仍在使用中')
  }
-})()
+})().then(()=>{
+   console.log('临时房间和浏览器均已关闭');
+},e=>{console.error(e);process.exitCode=1})

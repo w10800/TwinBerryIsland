@@ -370,7 +370,7 @@ const Canopy10=(()=>{
     m.customProgramCacheKey=()=>'arbor-branch-10-'+i;
     m.onBeforeCompile=sh=>{
        Object.assign(sh.uniforms,{nightForest10:midnight9,dawnForest10:nightMix,sunForest10:solar9});
-       sh.vertexShader='varying vec4 crown10;varying vec2 stem10;uniform vec3 sunForest10;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+       sh.vertexShader='varying vec4 crown10;varying vec2 stem10;varying float airCrown10;uniform vec3 sunForest10;\n'+sh.vertexShader.replace('#include <project_vertex>',`
          vec3 root10=instanceMatrix[3].xyz;
          vec3 ratio10=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
          float seed10=fract(dot(root10.xz,vec2(.3719,.2571))+ratio10.y*.685);
@@ -379,6 +379,7 @@ const Canopy10=(()=>{
          float height10=ratio10.y*(.964+.071*tall10);
          float width10=mix(ratio10.x,ratio10.z,.263)*(.887+.182*spread10);
          vec3 centre10=root10+vec3(0.,height10*.515,0.);
+         airCrown10=smoothstep(56.,188.,cameraPosition.y)*smoothstep(122.,584.,length(cameraPosition-centre10));
          vec3 toward10=normalize(cameraPosition-centre10);
          vec3 right10=normalize(vec3(toward10.z+.00001,0.,-toward10.x));
          vec3 up10=normalize(cross(toward10,right10));
@@ -412,7 +413,7 @@ const Canopy10=(()=>{
          vec4 mvPosition=viewMatrix*vec4(point10,1.);
          gl_Position=projectionMatrix*mvPosition;
         `);
-       sh.fragmentShader='uniform float dawnForest10,nightForest10;varying vec4 crown10;varying vec2 stem10;\n'+sh.fragmentShader
+       sh.fragmentShader='uniform float dawnForest10,nightForest10;varying vec4 crown10;varying vec2 stem10;varying float airCrown10;\n'+sh.fragmentShader
        .replace('#include <map_fragment>',`
          if(stem10.y<0.){
             vec4 a10=texture2D(map,vMapUv);
@@ -431,6 +432,13 @@ const Canopy10=(()=>{
             diffuseColor.rgb*=light10*(1.-.351*stem10.y);
          }
          diffuseColor.rgb*=mix(twilight10,vec3(.16,.213,.36),nightForest10);
+         // At grazing sun the sky lights the canopy from above.
+         // The undersides take on the colours of the valley. A distant
+         // crown should never look like a lit object on a shaded slope.
+         float relief10=airCrown10*(1.-.78*nightForest10);
+         vec3 valley10=diffuseColor.rgb*mix(vec3(.87,.855,.957),vec3(.642,.334,.683),dawnForest10);
+         valley10+=mix(vec3(.003,.006,.007),vec3(.021,.008,.019),dawnForest10);
+         diffuseColor.rgb=mix(diffuseColor.rgb,valley10,relief10);
        `)
     };
     return m

@@ -35,7 +35,7 @@ function describe(records){
  return s
 }
 (async()=>{
- let b=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),args:['--disable-background-networking','--no-first-run','--disable-background-timer-throttling']});
+ let b=await require('./launchCheck10.cjs')(chromium,{headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),args:['--disable-background-networking','--no-first-run','--disable-background-timer-throttling']});
  try{
    const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:1,offline:true});
    let errors=[];

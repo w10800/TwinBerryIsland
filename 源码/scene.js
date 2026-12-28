@@ -79,8 +79,8 @@ for(let i=0;i<N*N;i++){
 const lut=new T.DataTexture(noiseBytes,N,N);lut.wrapS=lut.wrapT=T.RepeatWrapping;lut.minFilter=T.LinearMipMapLinearFilter;lut.magFilter=T.LinearFilter;lut.generateMipmaps=true;lut.needsUpdate=true;
 // The same sky function supplies the sky dome, the water reflection and the glazing.
 const liteDevice=matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency||8)<=4;
-let fxPreference='auto';
-try{const value=localStorage.getItem('isles.graphics.v8');if(['auto','high','ultra','light'].includes(value))fxPreference=value}catch(_){}
+let fxPreference=startup10.quality;
+startup10.changed=quality=>{fxPreference=quality};
 const fx={quality:{value:liteDevice?.62:1},dir:{value:new V(-.57,.79,.3).normalize()},bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0},disturb:{value:new T.Vector4(0,0,0,0)},foot:{value:new V(0,0,0)}};
 // Pool and ocean have different reflecting planes and may both be in view.
 const offshore={bounce:{value:0},matrix:{value:new T.Matrix4()},reflection:{value:null},waterline:{value:0}};
@@ -198,6 +198,25 @@ vec3 constellations9(vec3 w,float h,float detail){
  }
  return mix(zenith,vec3(.17,.22,.325)+vec3(.293,.286,.27)*halo,vapourWeight*(.41-.26*horizon));
 }
+// The water skirt and the visible terrain must converge on the same
+// ray colour at a streaming boundary, including at sunset. No panorama
+// samplers are needed for the lower hemisphere of the sky.
+vec3 oceanHorizon10(vec3 w,float along,float sunDown) {
+   float towards=along*along;
+   vec3 coast=mix(vec3(.76,.855,.937),vec3(.92,.931,.925),towards);
+   vec3 blush=mix(vec3(.743,.493,.645),vec3(1.,.68,.605),towards);
+   vec3 plum=mix(vec3(.444,.336,.585),vec3(.815,.495,.574),towards);
+   vec3 gold=mix(vec3(.701,.546,.558),vec3(.996,.705,.462),towards);
+   coast=mix(coast,blush*sunsetWeight.x+plum*sunsetWeight.y+gold*sunsetWeight.z,sunDown);
+   coast=mix(coast,vec3(.169,.228,.348),midnightBlend);
+   vec3 deep=mix(vec3(.357,.582,.713),vec3(.66,.361,.492)*sunsetWeight.x+vec3(.342,.209,.389)*sunsetWeight.y+vec3(.56,.354,.304)*sunsetWeight.z,sunDown);
+   deep=mix(deep,vec3(.051,.091,.164),midnightBlend);
+   float below=1.-exp(-10.*max(0.,-w.y-.007));
+   vec3 seaAir=mix(coast,deep,below);
+   float glint=pow(towards,29.)*exp(-9.*abs(w.y+solarRay.y));
+   seaAir+=vec3(.153,.11,.061)*glint*(1.-midnightBlend);
+   return min(seaAir,vec3(1.));
+}
 vec3 skyPaint(vec3 w,float detail) {
  float h=clamp(w.y,0.,.999999);
  float a=atan(w.z,w.x)/6.28318531;
@@ -254,19 +273,7 @@ vec3 skyPaint(vec3 w,float detail) {
  // Below the horizon the panorama has no more rows. Use the same optical
  // continuation as the ocean skirt so its last row never stretches into bands.
  if(w.y<.012){
-   float towards=along*along;
-   vec3 coast=mix(vec3(.76,.855,.937),vec3(.92,.931,.925),towards);
-   vec3 blush=mix(vec3(.743,.493,.645),vec3(1.,.68,.605),towards);
-   vec3 plum=mix(vec3(.444,.336,.585),vec3(.815,.495,.574),towards);
-   vec3 gold=mix(vec3(.701,.546,.558),vec3(.996,.705,.462),towards);
-   coast=mix(coast,blush*sunsetWeight.x+plum*sunsetWeight.y+gold*sunsetWeight.z,sunDown);
-   coast=mix(coast,vec3(.169,.228,.348),midnightBlend);
-   vec3 deep=mix(vec3(.357,.582,.713),vec3(.66,.361,.492)*sunsetWeight.x+vec3(.342,.209,.389)*sunsetWeight.y+vec3(.56,.354,.304)*sunsetWeight.z,sunDown);
-   deep=mix(deep,vec3(.051,.091,.164),midnightBlend);
-   float below=1.-exp(-10.*max(0.,-w.y-.007));
-   vec3 seaAir=mix(coast,deep,below);
-   float glint=pow(towards,29.)*exp(-9.*abs(w.y+solarRay.y));
-   seaAir+=vec3(.153,.11,.061)*glint*(1.-midnightBlend);
+   vec3 seaAir=oceanHorizon10(w,along,sunDown);
    col=mix(col,seaAir,1.-smoothstep(-.021,.012,w.y));
  }
  return min(col,vec3(1.));
@@ -348,7 +355,7 @@ const seaTiles=(()=>{
 })();
 // Both grids share one atlas. Keep the seam at the same world coordinates
 // as the movement query, including the half-texel offset on both layers.
-const landUse10={value:lut};
+const landUse10={value:lut},treeCentre10={value:new T.Vector2()};
 // Identical world-space stone, forest floor and crevice coordinates on all
 // mountain meshes. In particular the local summit and regional land have
 // distinct vertex colours: one records occlusion, the other sand depth.
@@ -432,6 +439,7 @@ function finish(mat,body,k){
   commonSky(sh);
   if(k==='grass'){
     sh.uniforms.landUse10=landUse10;
+    sh.uniforms.treeCentre10=treeCentre10;
     sh.uniforms.rock100={value:islandTextures.rock};
     sh.uniforms.rockN100={value:islandTextures.rockN};
     sh.uniforms.scarpShade10={value:partial9.scarp10?.shadeMap||null}
@@ -480,13 +488,30 @@ function finish(mat,body,k){
     `)
   }
   sh.fragmentShader='uniform sampler2D sandD,sandN,lawnD,lawnN,shoalD,shoalN;\n'+skyCode+(wet?waterCode:'')+'varying vec3 wPos;uniform float moment;uniform sampler2D turbulence;uniform sampler2D coastmap;\n'+coastalGrid10+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+body);
-  if(k==='grass')sh.fragmentShader=hillside10+'uniform sampler2D landUse10,rock100,rockN100,scarpShade10;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
+  if(k==='grass')sh.fragmentShader=hillside10+'uniform vec2 treeCentre10; uniform sampler2D landUse10,rock100,rockN100,scarpShade10;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
+    vec3 groundSignal10=gl_FragColor.rgb;
     #include <fog_fragment>
     float altitude100=smoothstep(1120.,2580.,cameraPosition.y);
     float distant100=smoothstep(2140.,4170.,distCam)*(1.-altitude100);
     vec3 air100=mix(vec3(.747,.847,.910),vec3(.915,.552,.489)*sunsetWeight.x+vec3(.486,.37,.566)*sunsetWeight.y+vec3(.988,.717,.477)*sunsetWeight.z,sundown);
     air100=mix(air100,vec3(.131,.168,.264),midnightBlend);
     gl_FragColor.rgb=mix(gl_FragColor.rgb,air100,distant100);
+    // Streamed tiles are selected by centre distance. Fade before
+    // their closest possible edge, giving the largest tile (288 m)
+    // its half diagonal, vertical relief and a travel margin.
+    if(cameraPosition.y>64. && distCam>780. && altitude100<1.){
+       vec3 viewRay10=(wPos-cameraPosition)/max(.001,distCam);
+       float flight10=smoothstep(64.,195.,cameraPosition.y)*(1.-altitude100)
+         *smoothstep(.008,.021,-viewRay10.y)*smoothstep(780.,1550.,distCam);
+       float limit10=min(6200.,3730.+max(0.,cameraPosition.y-312.)*4.3);
+       float approach10=smoothstep(.47*limit10,limit10,distCam);
+       float mass10=distCam*mix(.000394,.000274,smoothstep(118.,673.,cameraPosition.y));
+       float along10=clamp(.5+.5*dot(normalize(viewRay10.xz+vec2(.00001)),normalize(solarRay.xz)),0.,1.);
+       vec3 background10=oceanHorizon10(viewRay10,along10,smoothstep(.01,1.,sundown));
+       float transmittance10=exp(-mass10)*(1.-approach10);
+       vec3 layer10=mix(background10,groundSignal10,transmittance10);
+       gl_FragColor.rgb=mix(gl_FragColor.rgb,layer10,flight10);
+    }
   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    normal=normalize(normal+mat3(viewMatrix)*(vec3(terrainNormal.x,0.,terrainNormal.z)*.98*(1.-coverage100)+rockRelief100));
    // At cruise height, subpixel ravines no longer cast a black
@@ -768,6 +793,23 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  vec3 heath100=mix(vec3(.162,.217,.078),vec3(.258,.267,.107),meadow100)*diffuse100;
  vec3 forest100=mix(heath100,broadleaf100,woody100);
  forest100=mix(forest100,forest100*vec3(.74,.876,.96),smoothstep(50.,248.,wPos.y));
+ // Read the broader drifts and the finer crown relief at different
+ // physical scales. Tree cover carries past the last individual silhouette.
+ if(cameraPosition.y>72. && distCam>568. && reserve100>.01){
+    vec2 brushUv10=turnV*(uv*.000385)+.027*(region.br-.5);
+    vec3 patches10=texture2D(turbulence,brushUv10).rgb;
+    float stemTone10=texture2D(turbulence,uv*.000637+vec2(.437,.189)).b;
+    float coverNoise10=texture2D(turbulence,turnV*uv*.000113+.042*(region.gb-.5)).b;
+    float belt10=smoothstep(.322,.576,.4*drainage100.r+.205*region.g+.395*coverNoise10);
+    float canopy10=.69*patches10.b+.31*stemTone10;
+    float facing10=texture2D(turbulence,brushUv10-.0016*lightRay.xz).b;
+    float structure10=clamp(.78+1.61*(canopy10-.48)+1.59*(patches10.b-facing10),.23,1.48);
+    vec3 leafHue10=mix(vec3(.015,.052,.036),vec3(.096,.163,.046),smoothstep(.23,.824,patches10.g));
+    vec3 understory10=mix(vec3(.012,.042,.032),leafHue10*structure10,smoothstep(.24,.564,canopy10));
+    float grad10=smoothstep(568.,1178.,distCam)*smoothstep(72.,204.,cameraPosition.y)
+          *(1.-smoothstep(1730.,3400.,cameraPosition.y));
+    forest100=mix(forest100,understory10,belt10*grad10);
+ }
  turf=mix(turf,forest100,layer100*.924*reserve100);
  // A single geological layer follows both islands. Higher ground near
  // the Cloudfall massif is shaded in the same frame as the detailed mesh.
@@ -793,6 +835,18 @@ const landMat=finish(new T.MeshLambertMaterial({vertexColors:true}),`
  float beyond100=smoothstep(253.,1590.,distCam);
  turf=mix(turf,vec3(.242,.284,.181)*(.643+.676*moss.g),beyond100*guide100.g*.732);
  turf=mix(turf,mix(vec3(.186,.194,.178),vec3(.38,.346,.271),drainage100.b),beyond100*guide100.r*.936);
+ // The dynamic shadow map covers the nearest trees. At middle
+ // distances keep soft contact at the roots and follow the moving
+ // daylight with a broader, displaced shade along the same hillside.
+ if(distCam>38. && distCam<1190. && grass>.025){
+    vec2 footprintUV10=(uv-treeCentre10)/3072.+.5;
+    vec2 projection10=lightRay.xz*(.00298/(.38+max(.08,lightRay.y)));
+    float floorShade10=texture2D(scarpShade10,footprintUV10).a;
+    float leafShade10=texture2D(scarpShade10,footprintUV10+projection10).a;
+    float canopyContact10=smoothstep(38.,81.,distCam)*(1.-smoothstep(799.,1190.,distCam));
+    float canopyDiffuse10=.358*floorShade10+(.37-.141*sundown)*leafShade10;
+    turf*=1.-canopyContact10*canopyDiffuse10*vec3(.992,.913,.788);
+ }
  vec4 shoreSample10=atlasCoast10(uv);
  float bank10=1.-shoreSample10.a;
  float canopyShade9=shoreSample10.b;

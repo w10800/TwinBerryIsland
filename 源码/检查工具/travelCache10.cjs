@@ -46,7 +46,7 @@ fs.mkdirSync(out,{recursive:true});
 (async()=>{
   const mode=process.env.MODE||'auto',laps=Number(process.env.LAPS||3),issues=[];
   assert(['auto','light','high'].includes(mode)&&Number.isInteger(laps)&&laps>=2&&laps<=8);
-  const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),
+  const b=await require('./launchCheck10.cjs')(chromium,{headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),
     args:['--no-first-run','--disable-background-networking','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
   try{
     const p=await b.newPage({viewport:{width:1200,height:716},offline:true});

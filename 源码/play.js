@@ -350,6 +350,37 @@ g.addColorStop(0,'rgba(255,213,125,1)');g.addColorStop(.22,'rgba(255,176,85,.6)'
 let fairy=new T.PointsMaterial({size:2.7,map:new T.CanvasTexture(glowCtx),transparent:true,depthWrite:false,blending:T.AdditiveBlending});
 let lights=new T.Points(new T.BufferGeometry().setFromPoints(recorded.lamps.map(x=>new V(...x))),fairy);scene.add(lights);
 let torch=new T.PointLight(0xffd69a,0,14,1.6);scene.add(torch);
+// Match fogged distant objects to the sea under the view centre. The
+// terrain interpolates per ray. Railings, buildings and tree impostors use
+// the engine fog colour so they cannot remain bright through distant haze.
+const aerialFog10=(()=>{
+ const forward=new V(),base=new T.Color(),deep=new T.Color(),twilight=new T.Color();
+ function tint(a,b,c,u){return a*u.x+b*u.y+c*u.z}
+ return (y)=>{
+    if(y<=64||y>=2580)return;
+    const S=R8.smooth,alpha=S(64,195,y)*(1-S(1120,2580,y));
+    cam.getWorldDirection(forward);
+    const v=solar9.value,u=duskMix.value,k=S(.01,1,nightMix.value),mid=midnight9.value;
+    const length=hypot(forward.x,forward.z)*hypot(v.x,v.z);
+    const dot=(forward.x*v.x+forward.z*v.z)/max(.021,length);
+    const along=(.5+.5*dot)**2,s=1-along;
+    base.setRGB(.76+.16*along,.855+.076*along,.937-.012*along);
+    const red=tint(.743*s+along,.444*s+.815*along,.701*s+.996*along,u);
+    const green=tint(.493*s+.68*along,.336*s+.495*along,.546*s+.705*along,u);
+    const blue=tint(.645*s+.605*along,.585*s+.574*along,.558*s+.462*along,u);
+    base.lerp(twilight.setRGB(red,green,blue),k).lerp(twilight.setRGB(.169,.228,.348),mid);
+    deep.setRGB(.357,.582,.713);
+    deep.lerp(twilight.setRGB(tint(.66,.342,.56,u),tint(.361,.209,.354,u),tint(.492,.389,.304,u)),k);
+    deep.lerp(twilight.setRGB(.051,.091,.164),mid);
+    const limit=min(6200,3730+max(0,y-312)*4.3);
+    base.lerp(deep,1-Math.exp(-10*max(0,y/limit-.007)));
+    // Direct-to-canvas fog is converted to the output colour space by Three.
+    if(!optics.quality())base.convertSRGBToLinear();
+    scene.fog.color.lerp(base,alpha);
+    const density=.000464-.000133*S(139,638,y);
+    scene.fog.density+=(min(density,scene.fog.density)-scene.fog.density)*alpha
+ }
+})();
 function lighting(t,dt){
  const inside=game.subsea(),shelter=Shelter10.advance(dt);
  IslandClock.light(t);
@@ -370,6 +401,7 @@ function lighting(t,dt){
  scene.fog.color.lerp(IslandClock.mist,deep);
  const altitude=R8.smooth(510,1750,cam.position.y);
  scene.fog.density=inside?.0007:((.00146-.00091*clamp((cam.position.y-14)/144,0,1))*(1.-altitude)+min(.000132,.209/max(1400,cam.position.y))*altitude)*(1-.731*shelter);
+ if(!inside)aerialFog10(cam.position.y);
  partial9.passRoad?.adapt(cam.position);
  if(altitude>0)sea.scale.setScalar(1.+altitude*max(.7,cam.position.y/1605));else sea.scale.set(1,1,1);
  partial9.foley?.update();
@@ -383,31 +415,13 @@ function resize(){
  ren.setPixelRatio(min(ultra?max(1.275,native):native,ultra?2.5:high?2:low?1.2:1.7,sqrt(pixelCap/(w*h)))*resFactor);
  ren.setSize(w,h,false)
 }
-// A WebGL reset is recoverable while this page is still alive. Leave the
-// room and save data intact. Rebuild the texture passes on the next frame.
-let lostView10=false,contextTimer10=0;
-canv.addEventListener('webglcontextlost',e=>{
- e.preventDefault();lostView10=true;clearKeys();
- const box=$('graphicsRecovery10');box.hidden=false;
- $('graphicsStatus10').textContent='正在恢复游戏画面…';
- $('graphicsRetry10').hidden=true;
- clearTimeout(contextTimer10);
- contextTimer10=setTimeout(()=>{
-    if(!lostView10)return;
-    $('graphicsStatus10').textContent='显卡暂时没有恢复。重新打开会中止当前活动，未保存的编辑将丢失。';
-    $('graphicsRetry10').hidden=false
- },16000)
-});
-$('graphicsRetry10').onclick=()=>{if(lostView10)location.reload()};
-canv.addEventListener('webglcontextrestored',()=>{
- clearTimeout(contextTimer10);
- lostView10=false;lastTime=0;
- ren.shadowMap.needsUpdate=true;optics.reset();resize();
- $('graphicsRecovery10').hidden=true
-});
+graphicsGate10.pause=clearKeys;
+graphicsGate10.resume=()=>{
+ lastTime=0;ren.shadowMap.needsUpdate=true;optics.reset();resize()
+};
 function run(tm){
  const elapsed=lastTime?(tm-lastTime)/1000:.016,dt=clamp(elapsed,0,.16);lastTime=tm;
- if(!document.hidden&&!lostView10){
+ if(!document.hidden&&!graphicsGate10.pending){
  Citizen.tick(dt);IslandClock.tick(tm,dt);Life9.tick();
  if(!state.modal){
   state.time+=dt;
@@ -446,9 +460,13 @@ window.addEventListener('resize',resize);
 $('arrivalState10').textContent='正在准备水面、树影和室内灯光…';
 optics.prime();
 Stage10.start();
+const launchQuality10=fxPreference;
 packScene9.finish();
 resize();place(1.523,-23.619,PI-(innerHeight>innerWidth?.367:.18),-.089);
-Promise.all([...mapLoad,Citizen.init()]).then(()=>{
+Promise.all([...mapLoad,Citizen.init()]).then(async()=>{
+while(graphicsGate10.pending)await graphicsGate10.pending;
+startup10.changed=null;
+if(fxPreference!==launchQuality10)resize();
 Trips.init();Lookout.show();startup10('',100);$('loading').hidden=true;document.body.dataset.ready='true';network();
 requestAnimationFrame(run);
 });

@@ -358,8 +358,47 @@ const Nature10=(()=>{
     r[k+12]=x;r[k+13]=y;r[k+14]=z;
     v[n*3]=a.r;v[n*3+1]=a.g;v[n*3+2]=a.b
  }
+ // Soft, metre-registered shade from the same wild trees as the
+ // collision cells. The cliff mask uses RGB only. Sharing its spare
+ // channel keeps the land within 16 samplers. Both grids face +Z.
+ const shade=(()=>{
+    const width=576,stamped=new Set();
+    let map,bits;
+    const centre=treeCentre10.value;
+    let dirty=false,ready=false;
+    function follow(eye){
+       if(!map){map=partial9.scarp10.shadeMap;bits=map.image.data}
+       if(ready&&abs(eye.x-centre.x)<304&&abs(eye.z-centre.y)<304)return;
+       centre.set(Math.round(eye.x/tile)*tile,Math.round(eye.z/tile)*tile);
+       for(let k=3;k<bits.length;k+=4)bits[k]=0;
+       stamped.clear();ready=true;dirty=true
+    }
+    function paint(key,trees){
+       if(!trees||stamped.has(key))return;
+       stamped.add(key);
+       for(let n=0;n<trees.length;n+=6){
+          const h=trees[n+3];if(!h)continue;
+          const x=(trees[n]-centre.x)*.1875+287.5,z=(trees[n+2]-centre.y)*.1875+287.5;
+          const i=Math.round(x),j=Math.round(z);
+          if(i<2||i>=574||j<2||j>=574)continue;
+          const radius=clamp((.58+.061*h)*(.892+.226*trees[n+5]),1.23,2.29);
+          const inv=1/(radius*radius);
+          for(let v=j-2;v<=j+2;v++){
+             const a=1-(z-v)*(z-v)*inv;if(a<=0)continue;
+             for(let u=i-2;u<=i+2;u++){
+                const b=a-(x-u)*(x-u)*inv;if(b<=0)continue;
+                const k=(v*width+u)*4+3;
+                bits[k]=max(bits[k],b*b*(3-2*b)*254)
+             }
+          }
+          dirty=true
+       }
+    }
+    function flush(){if(dirty){map.needsUpdate=true;dirty=false}}
+    return {follow,paint,flush}
+ })();
  let submitted=0;
- function fill(data,eye,prox,medium,far){
+ function fill(data,eye,prox,medium,far,thin){
     if(!data)return;
     for(let i=0;i<data.length;i+=6){
        const height=data[i+3];if(!height)continue;
@@ -368,6 +407,12 @@ const Nature10=(()=>{
        if(r>far||horizon.outside(dx,dz,18,r<prox))continue;
        const paved=data[i+4]>=8,k=data[i+4]%8,u=data[i+5],palm=k===4;
        const band=r<prox?0:r<medium?2:4,plant=flora[k];
+       if(band===4&&eye.y>155&&r>far*.26){
+          // Use a separate, fixed draw distance for every crown near
+          // the edge of the visible forest. Never move or shorten a trunk.
+          const fade=1.-.75*u;
+          if(r>far*(1.-thin*fade*.69))continue
+       }
        const size=height*(.819+.291*u);
        let c=band===4?size:size*cos(u*TAU),s=band===4?0:size*sin(u*TAU);
        const energy=(.686+.399*u);
@@ -390,10 +435,13 @@ const Nature10=(()=>{
     const eye=camera.position;
     if(!horizon.moved(camera,always)&&prior.distanceToSquared(eye)<24.1&&!pending&&lastQ===q&&!always)return;
     prior.copy(eye);lastQ=q;frame++;
-    const hq=q===2,medium=hq?113:q===1?86:67,detail=hq?31:22,far=hq?1188:q===1?989:743;
+    const hq=q===2,medium=hq?113:q===1?86:67,detail=hq?31:22;
+    const eyeLift=S(155,606,eye.y)*(1.-S(895,1170,eye.y));
+    const far=(hq?1188:q===1?989:743)*(1.+eyeLift*.42),thin=S(155,468,eye.y);
     submitted=0;
     for(const b of batches)b.mesh.count=0;
     if(eye.y<1190){
+       shade.follow(eye);
        const x=Math.floor(eye.x/tile),z=Math.floor(eye.z/tile),w=Math.ceil(far/tile);
        scratch.length=0;
        for(let i=x-w;i<=x+w;i++)for(let j=z-w;j<=z+w;j++){
@@ -405,10 +453,11 @@ const Nature10=(()=>{
        const t0=performance.now();pending=false;
        for(let last=0;last<scratch.length;last++){
           const {i,j,r}=scratch[last],key=tileKey(i,j);
-          fill(streets.get(key),eye,detail*detail,medium*medium,far*far);
+          fill(streets.get(key),eye,detail*detail,medium*medium,far*far,thin);
           if(!always&&r>295**2&&!active.has(key)&&performance.now()-t0>1.27){pending=true;continue}
-          const block=getCell(i,j);fill(block.data,eye,detail*detail,medium*medium,far*far)
+          const block=getCell(i,j);shade.paint(key,block.data);fill(block.data,eye,detail*detail,medium*medium,far*far,thin)
        }
+       shade.flush()
     }else pending=false;
     displayWells(eye,q);
     if(active.size>792){
