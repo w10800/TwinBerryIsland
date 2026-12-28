@@ -27,39 +27,97 @@ const dir=process.env.OUT;
      return [photos.length,document.documentElement.scrollWidth-innerWidth,game];
    });
    assert.equal(checked[0],128);assert(checked[1]<=1);
+   const maps=await p.locator('.sheets10 a').evaluateAll(rows=>rows.map(a=>a.href));
+   assert.equal(maps.length,4);
+   for(const map of maps)assert(fs.statSync(url.fileURLToPath(map)).size>200000);
    assert.equal(fs.realpathSync(url.fileURLToPath(checked[2])),fs.realpathSync(path.join(home,'双莓岛_一起度假.html')));
    await cap('start');
-   await click('.sky button:last-child');assert.equal((await p.textContent('time')),'20:09');
+   await click('.sky button:last-child');assert.equal((await p.textContent('time')),'20:02');
    await click('#film');await p.waitForFunction(()=>document.querySelector('video').currentTime>.12);await cap('film');
    const vi=await p.evaluate(()=>{const v=document.querySelector('video');return [v.videoWidth,v.videoHeight,v.duration]});
-   assert(vi[0]===1920&&vi[1]===1080&&Math.abs(vi[2]-80)<.01);
+   assert(vi[0]===1920&&vi[1]===1080&&Math.abs(vi[2]-150)<.01);
    await click('.close');
+   await click('#classic101');
+   await p.waitForFunction(()=>{const v=document.querySelector('video');return v.currentTime>.12&&Math.abs(v.duration-80)<.01});
+   await cap('coast');await click('.close');
    await click('#classic10');await p.waitForFunction(()=>{const v=document.querySelector('video');return v.currentTime>.12&&v.duration>250});
    await cap('classic');await click('.close');
-   await click('#zones button:nth-child(3)');await cap('tower');
+   await click('#zones button:nth-child(2)');await cap('architecture');
+   assert.equal(await p.locator('.card').count(),40);
+   await click('.card');
+   await p.waitForFunction(()=>document.querySelector('#big').naturalWidth>1200);
+   assert.equal(await p.locator('#is').getAttribute('aria-pressed'),'true');
+   await click('#was');
+   await p.waitForFunction(()=>document.querySelector('#big').naturalWidth>1200);
+   assert.match(await p.locator('#big').getAttribute('src'),/^007_/);
+   assert.equal(await p.locator('#was').getAttribute('aria-pressed'),'true');await cap('oldroom');
+   await click('#is');
+   await p.waitForFunction(()=>document.querySelector('#big').naturalWidth>1200);
+   assert.match(await p.locator('#big').getAttribute('src'),/^201_/);
+   await cap('newroom');await click('.close');
+   await p.locator('#search102').fill('暗房与镜头');
+   assert.equal(await p.locator('.card').count(),1);
+   await click('.card');
+   assert.match(await p.locator('#visit').getAttribute('href'),/#place=wardarts&door=10$/);
+   await click('.close');
+   await click('#zones button:nth-child(4)');await cap('wild');
    assert.equal(await p.locator('.card').count(),8);
-   await click('.card');await p.waitForFunction(()=>document.querySelector('#big').naturalWidth>1200);await cap('view');assert.match(await p.locator('#visit').getAttribute('href'),/#place=azureSalon10$/);
+   await click('.card');await p.waitForFunction(()=>document.querySelector('#big').naturalWidth>1200);await cap('view');assert.match(await p.locator('#visit').getAttribute('href'),/#place=valeWing$/);
    await click('.next');assert.equal(await p.textContent('#position'),'02 / 08');
    await p.keyboard.press('ArrowLeft');assert.equal(await p.textContent('#position'),'01 / 08');
    await p.keyboard.press('ArrowLeft');assert.equal(await p.textContent('#position'),'08 / 08');
    await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'});
+   await p.locator('#search102').fill('树梢的灯');
+   assert.equal(await p.locator('.card').count(),1);
+   await click('.card');assert.match(await p.locator('#visit').getAttribute('href'),/#place=valeNest$/);
+   await click('.close');
+   await p.locator('#search102').fill('镜山湖石漂湾');
+   assert(await p.locator('.card').count()>=3);
+   await click('.card');
+   assert.match(await p.locator('#visit').getAttribute('href'),/#place=skipStone100$/);
+   assert.equal(await p.locator('#visit').getAttribute('title'),'前往镜山湖 · 石漂湾');
+   await click('.close');
+   await p.locator('#search102').fill('镜山湖松涛湾');
+   assert(await p.locator('.card').count()>=1,'原来的图鉴地点也应能检索');
+   await p.locator('#search102').fill('一张没有匹配的照片');
+   assert.equal(await p.locator('.card').count(),0);
+   assert.match(await p.locator('.noresult').textContent(),/没有匹配/);
+   await click('#zones button:nth-last-child(2)');
+   assert.equal(await p.locator('.card').count(),128);
+   await click('#zones button:last-child');assert.equal(await p.locator('.card').count(),256);
    if(id==='web'){
      const count=await p.evaluate(async()=>{
-      document.querySelector('#zones button').click();
+      document.querySelector('#zones button:last-child').click();
       const cards=document.querySelectorAll('.card');
-      let total=0,unique=new Set(),stops=new Set();
+      let total=0,unique=new Set(),stops=new Set(),doors=0,comparisons=0;
       for(let el of cards){
        el.click();let pic=document.querySelector('#big');
        await pic.decode();
        if(pic.naturalWidth<1200||pic.naturalHeight<700)throw Error('Image resolution '+pic.alt);
-       if(!document.querySelector('#visit').hash.startsWith('#place='))throw Error('Missing visit '+pic.alt);
+       const here=document.querySelector('#visit');
+       const entry=shots.find(q=>q.file===decodeURIComponent(new URL(pic.src).pathname.split('/').pop()));
+       if(!entry||here.hash!=='#place='+encodeURIComponent(entry.stop)+(entry.door?'&door='+entry.door:'')||here.title!=='前往'+entry.address)
+         throw Error('Missing visit '+pic.alt);
+       if(here.pathname!==new URL(document.querySelector('.play').href).pathname)throw Error('Wrong edition '+pic.alt);
+       if(entry.door)doors++;
+       const versions=document.querySelector('#editions');
+       if(versions.hidden===!!entry.pair)throw Error('Wrong comparison state '+entry.id);
+       if(entry.pair){
+         const vs=document.querySelector(entry.id>128?'#was':'#is');
+         vs.click();await pic.decode();
+         const other=shots.find(a=>a.id===entry.pair);
+         if(!other||pic.alt!==other.name||other.pair!==entry.id)throw Error('Wrong comparison '+entry.id);
+         document.querySelector(entry.id>128?'#is':'#was').click();
+         await pic.decode();if(pic.alt!==entry.name)throw Error('Wrong return '+entry.id);
+         comparisons++
+       }
        stops.add(document.querySelector('#visit').hash);unique.add(pic.src);document.querySelector('dialog').close();total++
       }
-      return [total,unique.size,stops.size]
+      return [total,unique.size,stops.size,doors,comparisons]
      });
-     assert.deepEqual(count,[128,128,93]);
+     assert.deepEqual(count,[256,256,159,16,44]);
    }
-   console.log(id,'128 张照片、天色切换、两部短片、楼层筛选、翻页和进入游戏已核对。');
+   console.log(id,'已核对 256 张照片、22 组新旧对照、16 处街坊入口、4 张地图、3 部短片、筛选、搜索和游戏入口。');
    await p.close()
   }
   assert.deepEqual(errors,[])

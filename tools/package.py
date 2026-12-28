@@ -17,6 +17,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 GAME = "双莓岛_一起度假.html"
 ATLAS = {"docs/双莓岛总图.png", "docs/中央港与月牙湾.png"}
+DISTRICT_MAPS = {"docs/澜江与望星湖.png", "docs/林野公园与观鸟径.png"}
 BASE = {"开双人房.command", "开双人房.cmd", "房间服务.py", "先读我.txt", "材质来源.txt", "LICENSE"}
 
 
@@ -72,6 +73,9 @@ def package(tag, previews=False):
     output = ROOT / "dist"
     output.mkdir(exist_ok=True)
     stem = "TwinBerryIsland-" + tag
+    # The coastal guide first appeared in 10.2. Keep older annotated
+    # tags reproducible without depending on a newer map on disk.
+    atlas = ATLAS | {item for item in DISTRICT_MAPS if git("ls-tree", commit, "--", item)}
     modes = {}
     checksums = []
     with tempfile.TemporaryDirectory(prefix=".build-", dir=output) as tmp:
@@ -82,7 +86,7 @@ def package(tag, previews=False):
             info, name = item.split(b"\t", 1)
             mode, kind, oid = info.decode().split()
             name = name.decode()
-            if name not in BASE and name not in ATLAS and not name.startswith("源码/"):
+            if name not in BASE and name not in atlas and not name.startswith("源码/"):
                 continue
             rel = PurePosixPath(name)
             if mode not in ("100644", "100755") or kind != "blob" or rel.is_absolute() or ".." in rel.parts:
@@ -94,7 +98,7 @@ def package(tag, previews=False):
             file.chmod(modes[name])
         if not (BASE - {"材质来源.txt", "开双人房.cmd"}).issubset(modes) or "源码/build.py" not in modes:
             raise SystemExit("请选择可构建的游戏标签")
-        if previews and int(tag[1:].split(".")[0]) >= 10 and not ATLAS.issubset(modes):
+        if previews and int(tag[1:].split(".")[0]) >= 10 and not atlas.issubset(modes):
             raise SystemExit("完整包缺少实机图鉴所需的地图")
         subprocess.run([sys.executable, "-I", "-B", "源码/build.py"], cwd=stage, check=True)
         modes[GAME] = 0o644
