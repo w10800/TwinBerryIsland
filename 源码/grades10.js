@@ -171,6 +171,7 @@ function gradeTowns10(plan){
        const rx=b.rx||8.77,rz=b.rz||8.77;
        change(b.x,b.z,rx+.28,rz+.28,(u,v,prev)=>min(prev,b.G-G-.055))
     }
+    if(typeof TownBlocks10!=="undefined")TownBlocks10.formation(q,change);
     if(valley&&typeof Ravine10==='function')change(valley.x,valley.z,valley.rx+4,valley.rz+4,(u,v,prev)=>{
        const edge=min(valley.rx-abs(valley.x-u),valley.rz-abs(valley.z-v));
        return mix(prev,-1.39,ease(-.03,5.9,edge))

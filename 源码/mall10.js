@@ -6,7 +6,7 @@ const Mall10=(()=>{
  const X=75,Z=-318,F=1.9,H=5.5,Yf=n=>F+n*H,sides=[-1,1];
  const root=group('潮汐商场 · 潮贝庭',scene,X,F,Z),shell=group('褶幕与回廊',root),skyline=group('远景 · 潮汐',root);
  const pearl=0xefe7d8,cream=0xf9f2e5,sand=0xd9c7ad,reed=0xb99473,clay=0xa66554,
-       gold=0xc4a378,bronze=0x917154,dark=0x413731,ink=0x1e3438,jade=0x296158,sea=0x729c98,
+       gold=0xc1a685,bronze=0x8c7765,dark=0x493e37,ink=0x253941,jade=0x316260,sea=0x77989e,
        steel=0xa8a8a1,champ=0xffdfaa,white=0xfff4d9,blush=0xd89986;
  const lod=[],signs=new Map(),escalators=[],tide=[],features=[],landmarks={};
  const stack=['礼宾 · 霓裳与镜头','中庭咖啡 · 海岛好礼','帆桥 · 海上运动','居家 · 花器与茶','云桥 · 素材工坊','岛味 · 甜点廊','天窗花园 · 空中步道','潮纹版画馆','珊瑚织物展','镜头实验室','听潮茶室','望海餐厅','风帆露台'];
@@ -70,16 +70,40 @@ const Mall10=(()=>{
        #endif
        tideP=(modelMatrix*mallVertex).xyz-vec3(75.,1.9,-318.);`);
      sh.fragmentShader='varying vec3 tideP;uniform float tideDusk;\n'+sh.fragmentShader;
-     if(mode===2){
+     if(mode>=2){
+       // Interior glazing reflects the opposing galleries at a grazing
+       // angle. Only the weather skin needs the full daylight context.
+       sh.uniforms.tideSun=solar9;
+       sh.uniforms.tideMid=midnight9;
+       sh.fragmentShader='uniform vec3 tideSun; uniform float tideMid;\n'+sh.fragmentShader;
        sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
-         vec3 eyeM=normalize(vViewPosition);
-         vec3 rM=inverseTransformDirection(reflect(-eyeM,normal),viewMatrix);
-         float fM=pow(1.-abs(dot(eyeM,normal)),2.2);
-         vec3 skyM=mix(vec3(.29,.527,.674)*(1.+.5*rM.y),vec3(.047,.091,.14),tideDusk);
-         float stripM=abs(fract((tideP.y-1.35*rM.y)/5.5)-.72);
-         skyM+=vec3(.9,.65,.39)*exp(-90.*stripM)*(.43+tideDusk);
-         outgoingLight=mix(outgoingLight,skyM,.54+.36*fM);
-         diffuseColor.a=clamp(diffuseColor.a*.92+fM*.41,.055,.66);
+         vec3 peM=normalize(vViewPosition);
+         vec3 rM=inverseTransformDirection(reflect(-peM,normal),viewMatrix);
+         float fM=pow(clamp(1.-abs(dot(peM,normal)),0.,1.),3.);
+         float lineM=abs(fract((tideP.y-1.35*rM.y)/5.5)-.815);
+         vec3 bounceM=vec3(.27,.39,.42)*(.66+.28*rM.y);
+         bounceM=mix(bounceM,vec3(.106,.123,.135),tideDusk);
+         bounceM+=vec3(.61,.442,.261)*exp(-88.*lineM)*(.29+tideDusk);
+         ${mode===2?`
+         outgoingLight=mix(outgoingLight*.69,bounceM,.43+.43*fM);
+         diffuseColor.a=clamp(diffuseColor.a*.81+fM*.341,.092,.52);`:`
+         vec3 eyeWorldM=cameraPosition-vec3(75.,1.9,-318.);
+         vec2 boundsM=abs(eyeWorldM.xz-vec2(0.,1.))-vec2(30.,17.);
+         float exteriorM=smoothstep(8.42,10.05,length(max(boundsM,0.)));
+         if(tideP.y>33.1&&tideP.z< -6.9){
+           float jM=clamp(floor((tideP.y-33.)/5.5),0.,5.);
+           vec2 towerM=abs(eyeWorldM.xz-vec2(-2.-jM*1.62,-16.))-vec2(24.3-2.05*jM,2.3);
+           exteriorM=smoothstep(5.83,6.98,length(max(towerM,0.)));
+         }
+         ${mode===4?'exteriorM=smoothstep(33.08,39.18,eyeWorldM.y);':''}
+         float reflectM=exteriorM*(1.-.72*tideDusk)*smoothstep(1.85,9.2,length(vViewPosition));
+         float sunM=pow(max(.0,dot(rM,tideSun)),146.);
+         vec3 skyM=mix(vec3(.043,.095,.106),mix(vec3(.49,.672,.747),vec3(.101,.324,.592),smoothstep(.01,.799,rM.y)),smoothstep(-.06,.12,rM.y));
+         skyM+=vec3(1.,.784,.464)*sunM;
+         skyM=mix(skyM,skyM*vec3(.971,.622,.527),tideDusk);
+         skyM=mix(skyM,vec3(.026,.065,.13),tideMid);
+         outgoingLight=mix(outgoingLight*.41,mix(bounceM,skyM,.561+.439*exteriorM),.687+.29*fM);
+         diffuseColor.a=clamp(.162+.554*reflectM+.384*fM,.15,.9);`}
          #include <opaque_fragment>`);return
      }
      sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
@@ -89,21 +113,31 @@ const Mall10=(()=>{
        float uM=abs(pM.x);
        float dM=length((pM.xz-vec2(0.,5.))*vec2(.73,1.));
        float shopM=exp(-.072*abs(uM-29.));
-       float stripM=exp(-1.73*abs(hM-4.86));
-       float drumM=exp(-.17*abs(dM-12.));
+       // Indirect spill on the plaster behind the real recessed trough.
+       // Follow the changing aperture and the two cuts to the south.
+       float courseM=clamp(floor(pM.y/5.5)+1.,1.,6.);
+       bool crownM=courseM>5.5;
+       vec2 deltaM=abs(vec2(uM,pM.z-(crownM?7.:5.)))-(crownM?vec2(10.,4.):vec2(14.,10.));
+       float revealM=length(max(deltaM,0.))+min(max(deltaM.x,deltaM.y),0.)-(crownM?6.:2.);
+       if((courseM==1.||courseM==3.)&&pM.z>16.4)revealM=min(revealM,uM-8.);
+       float ceilingM=smoothstep(3.62,4.79,hM)*(1.-smoothstep(4.96,5.45,hM));
+       float washM=exp(-2.61*abs(revealM-.77))*ceilingM;
+       float troughM=exp(-1.24*abs(uM-21.97))*ceilingM;
+       float deckM=1.-smoothstep(31.83,33.1,pM.y);
        float seatM=exp(-.25*abs(pM.z+16.));
-       float edgeM=exp(-3.2*min(abs(hM-5.),hM));
-       float poolM=pow(max(0.,cos(pM.x*1.0472)*cos(pM.z*1.0472)),4.);
+       float edgeM=exp(-4.2*min(abs(hM-4.92),hM));
        float daylightM=1.-smoothstep(5.,19.,dM);
-       float warmthM=.18+.19*shopM+.19*seatM+.35*poolM+.54*stripM+.21*drumM;
-       vec3 fixtureM=vec3(1.,.745,.476)*warmthM*(.26+.94*tideDusk);
+       float warmthM=.108+.152*shopM+.126*seatM+.061*ceilingM;
+       float lampM=deckM*(.534*washM+.41*troughM);
+       vec3 fixtureM=vec3(1.,.823,.625)*warmthM*(.261+.94*tideDusk);
+       fixtureM+=vec3(1.,.686,.388)*lampM*(.389+.833*tideDusk);
        float outdoorM=max(smoothstep(24.,27.,abs(pM.z-1.)),smoothstep(36.,39.,uM));
        outdoorM=max(outdoorM,float(pM.y>32.95 && pM.z> -7.));
        float medM=1.-.64*outdoorM;
        vec3 bM=reflectedLight.indirectDiffuse;
        if(pM.y<32.4&&uM>22.&&uM<35.){
-         float rack=abs(mod(pM.z+6.,16.)-8.);
-         float vitrine=exp(-1.12*abs(min(abs(uM-24.89),abs(uM-29.57))))*exp(-.96*abs(rack-3.29));
+         float rack=abs(mod(pM.z-2.,16.)-8.);
+         float vitrine=exp(-1.32*min(abs(uM-24.89),abs(uM-29.57)))*exp(-.86*abs(rack-4.71));
          float shelf=exp(-2.12*abs(uM-33.46))*(.6+.4*cos(10.16*hM));
          float edge=exp(-2.7*abs(uM-22.94))*exp(-1.22*abs(hM-3.86));
          fixtureM+=vec3(1.,.811,.616)*(.162+.49*tideDusk)*(vitrine+shelf+edge);
@@ -124,14 +158,22 @@ const Mall10=(()=>{
          reflectedLight.indirectDiffuse*=1.-.32*floorM*max(gapM.x,gapM.y);
          vec3 lookM=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
          vec2 reflectedM=pM.xz-3.8*lookM.xz/max(.19,lookM.y);
-         float lightM=exp(-1.6*abs(length((reflectedM-vec2(0.,5.))*vec2(.73,1.))-12.));
-         reflectedLight.indirectSpecular+=vec3(1.,.82,.51)*lightM*.18;
+         vec2 edgeRefM=abs(reflectedM-vec2(0.,5.))-vec2(14.,10.);
+         float lightM=exp(-2.5*abs(length(max(edgeRefM,0.))+min(max(edgeRefM.x,edgeRefM.y),0.)-2.61));
+         reflectedLight.indirectSpecular+=vec3(.92,.75,.53)*lightM*(.036+.066*tideDusk);
        }`:''}
      `)
    };return m
  }
  const stone=material(R8.travertine,'贝灰石',1),wood=material(R8.oak,'烟熏白蜡木'),metal=material(R8.brushed,'雾金'),
        flat=material(R8.plain,'珐琅'),cloth=material(R8.wool,'亚麻'),glass=material(R8.softGlass,'夹绢玻璃',2),shade=material(R8.shadedGlass,'海蓝镀膜',2);
+ // One material per enclosure. The dome has its own two-sided sky term.
+ const outsidePane=(spec,name)=>typeof Veranda10==='undefined'?
+   material(R8.shadedGlass,name,3):Veranda10.glass(R8.shadedGlass,spec);
+ const podiumGlass=outsidePane({x:X,z:Z+1,rx:38.94,rz:25.94,angle:0,low:F,high:Yf(6)},'裙房 · 蓝灰中空玻璃');
+ const galleryGlass=outsidePane({x:X-2,z:Z-16,rx:30.5,rz:8.5,angle:0,low:Yf(6),high:Yf(12)},'退台 · 蓝灰中空玻璃');
+ const skylight=material(R8.softGlass,'天光 · 低铁夹层',4);
+ const warmGrey=0xd4cfc1,silver=0x9a9991,oak=0xc69e79,blackened=0x414946;
  const live=group('精工与陈列',shell),curtain=group('低区表皮',shell),crest=group('天际线',shell),
        lower=group('裙房室内',shell),upper=group('高区室内',shell);
  function part(name,x,y,z,rise,radius,parent=live){
@@ -179,21 +221,55 @@ const Mall10=(()=>{
    let dx=b[0]-a[0],dz=b[1]-a[1];
    m.panel(a[0]+dx/2,y+h/2,a[1]+dz/2,w,h,hypot(dx,dz)+.006,c,mat,0,[0,Math.atan2(dx,dz),0])
  }
+ // A bent section is built from consecutive profile segments. Leave the
+ // ends open where two faces meet; short curves share the same arris.
+ function extrusion(m,a,b,y,profile){
+   const dx=b[0]-a[0],dz=b[1]-a[1],len=hypot(dx,dz);
+   if(len<.00001)return;
+   const corner=(p,[r,h])=>[p[0]+dz*r/len,y+h,p[1]-dx*r/len];
+   for(let i=1;i<profile.length;i++){
+     const prev=profile[i-1],next=profile[i];
+     m.face(corner(a,prev),corner(a,next),corner(b,next),corner(b,prev),next[2],next[3])
+   }
+ }
+ const capRail=[[-.036,1.099],[-.044,1.144,bronze,metal],[-.031,1.181,oak,wood],[.031,1.181,oak,wood],[.044,1.144,oak,wood],[.036,1.099,bronze,metal],[-.036,1.099,bronze,metal]];
  function rail(m,a,b,y,protect=true){
    if(protect)wall(a,b,.085,y-.08,2.06,'rail');
-   m.face(v(a,y+.05),v(a,y+1.15),v(b,y+1.15),v(b,y+.05),0x89c4c6,glass);
-   strut(m,a,b,y+.02,.114,.095,bronze,metal);m.pole(v(a,y+1.155),v(b,y+1.155),.032,gold,metal,7);
-   if(hypot(a[0]-b[0],a[1]-b[1])>1.2)strut(m,a,b,y+.116,.067,.016,champ,light);
-   const n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/2.53);
-   for(let i=0;i<n;i++)m.panel(L(a[0],b[0],i/n),y+.585,L(a[1],b[1],i/n),.032,1.119,.053,bronze,metal)
+   const len=hypot(a[0]-b[0],a[1]-b[1]),n=Math.ceil(len/2.53);
+   m.face(v(a,y+.089),v(a,y+1.115),v(b,y+1.115),v(b,y+.089),0x92b9be,glass);
+   strut(m,a,b,y+.009,.133,.102,blackened,metal);
+   extrusion(m,a,b,y,capRail);
+   for(let i=0;i<n;i++){
+     const [x,z]=interp(a,b,i/n);
+     if(len>1.25){
+       m.panel(x,y+.575,z,.039,1.1,.049,silver,metal);
+       m.panel(x,y+.118,z,.103,.085,.103,bronze,metal)
+     }else if(len>.42)m.panel(x,y+.588,z,.029,1.046,.029,silver,metal)
+   }
  }
  function interp(a,b,u){return [L(a[0],b[0],u),L(a[1],b[1],u)]}
  function glassWall(m,a,b,y,h,span=2.7,mat=shade,solid=true){
-   let n=Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/span);
+   const len=hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(len/span);
    if(solid)wall(a,b,.13,y,h,'glass');
-   m.face(v(a,y),v(a,y+h),v(b,y+h),v(b,y),0x80b3b3,mat);
-   for(let i=0;i<n;i++){let [x,z]=interp(a,b,i/n);
-     m.panel(x,y+h*.5,z,.064,h,.082,bronze,metal)
+   const upper=y>=6*H,transom=h<H-.1,base=transom?0:y===0?.154:upper?.391:.312;
+   const crown=transom?h-.073:upper?3.631:3.946;
+   const straight=len>2.1;
+   const tint=mat===glass?0xc3d9dc:0x9ebdc6;
+   m.face(v(a,y+base),v(a,y+crown),v(b,y+crown),v(b,y+base),tint,upper?galleryGlass:podiumGlass);
+   if(!transom){
+     // The head returns meet the structural soffit. The sill channel
+     // continues through the radius without a second transparent sheet.
+     extrusion(m,a,b,y,[[-.082,.01],[-.082,base-.04,warmGrey,flat],[-.074,base,bronze,metal],
+         [.074,base,bronze,metal],[.082,base-.04,bronze,metal],[.082,.01,warmGrey,flat]]);
+     extrusion(m,a,b,y,[[-.082,h],[-.082,crown+.092,warmGrey,flat],[-.066,crown,blackened,metal],
+         [.066,crown,silver,metal],[.082,crown+.092,blackened,metal],[.082,h,warmGrey,flat]]);
+     if(straight)strut(m,a,b,y+crown-.672,.111,.043,silver,metal)
+   }else strut(m,a,b,y+crown,.134,.073,warmGrey,metal);
+   const angle=Math.atan2(b[0]-a[0],b[1]-a[1]);
+   for(let i=0;i<n;i++){
+     const [x,z]=interp(a,b,i/n);
+     m.panel(x,y+crown*.5,z,straight?.156:.068,crown,straight?.081:.043,blackened,metal,0,[0,angle,0]);
+     if(straight)m.panel(x,y+crown*.5,z,.176,crown,.054,silver,metal,0,[0,angle,0])
    }
  }
  // Soft elliptical contact patches. Atlas shared across shelves, stools and planters.
@@ -223,12 +299,39 @@ const Mall10=(()=>{
      if(n!==6&&i===39)q.push([16,-.5],[16,10.5])
    });return q
  }
- function rim(m,a,b,y){
-   strut(m,a,b,y-.581,.267,.485,pearl,stone);
-   strut(m,a,b,y-.146,.309,.105,reed,wood);
-   strut(m,a,b,y-.045,.348,.071,bronze,metal);
-   strut(m,a,b,y-.56,.318,.056,champ,light);
-   strut(m,a,b,y-.606,.221,.039,ink,metal)
+ // Scarfed gallery edge. A 53 cm deep box beam carries the balustrade.
+ // A recessed warm reflector faces the plaster, behind a solid lower lip.
+ const reveal=[
+   [-.07,.008],[-.153,.008,bronze,metal],[-.153,-.053,bronze,metal],
+   [-.137,-.064,blackened,metal],[-.137,-.111,blackened,metal],
+   [-.147,-.124,pearl,flat],[-.147,-.481,0xe4ded1,flat],[-.113,-.531,warmGrey,flat],
+   [-.095,-.597,blackened,metal],[-.095,-.647,bronze,metal],
+   [-.019,-.706,oak,wood],[.427,-.706,oak,wood],[.445,-.689,bronze,metal],
+   [.445,-.664,bronze,metal],[.29,-.664,0x9a745e,wood],[.29,-.63,champ,light],
+   [.29,-.577,bronze,metal]
+ ];
+ function rim(m,a,b,y,side=0){
+   const n=Math.round(y/H),crown=n===6;
+   // On the curved court offset each station radially so the two adjacent
+   // extrusions close without an overlap. A straight bridge has a free edge.
+   const edge=p=>{
+      if(side){
+        const dx=b[0]-a[0],dz=b[1]-a[1],len=hypot(dx,dz);
+        return [side*dz/len,-side*dx/len]
+      }
+      const r=crown?6:2,dx=p[0]-clamp(p[0],-16+r,16-r);
+      const dz=p[1]-clamp(p[1],crown?3:-5,crown?11:15);
+      return [dx/r,dz/r]
+   };
+   const A=edge(a),B=edge(b);
+   function sample(p,u,[d,h]){
+     return [p[0]+u[0]*d,y+h,p[1]+u[1]*d]
+   }
+   let p=sample(a,A,reveal[0]),q=sample(b,B,reveal[0]);
+   for(let i=1;i<reveal.length;i++){
+     const row=reveal[i],r=sample(a,A,row),s=sample(b,B,row);
+     m.face(p,q,s,r,row[2],row[3]);p=r;q=s
+   }
  }
  function floorPlate(m,n){
    const y=n*H,per=round(0,1,78,52,9),p=voidLine(n),cut=n===1||n===3;
@@ -238,7 +341,7 @@ const Mall10=(()=>{
      outer=per.slice(0,10).concat([[8,27],[8,17]],p.slice(0,splice).reverse().slice(0,10),p.slice(splice).reverse(),[[-8,17],[-8,27]],per.slice(10));hole=null
    }
    plate(m,outer,y,n===6?0xdfd3bc:0xded7c9,stone,hole);
-   plate(m,outer,y-.58,cream,stone,hole,true);
+   plate(m,outer,y-.58,0xe7e5dc,flat,hole,true);
    band(m,outer,y-.58,.58,pearl,stone);
    if(hole)band(m,p,y-.58,.58,pearl,stone);
    if(n){
@@ -261,7 +364,7 @@ const Mall10=(()=>{
        if(abs(a[0])===16&&abs(b[0])===16&&n!==6)return;
        if(cut&&a[1]===17&&b[1]===17){
          for(let s of sides){
-           for(let [u,w] of [[[s*abs(a[0]),17],[s*8,17]],[[s*8,17],[s*8,27]]]){rim(m,u,w,y);rail(m,u,w,y)}
+           for(let [u,w] of [[[s*abs(a[0]),17],[s*8,17]],[[s*8,17],[s*8,27]]]){rim(m,u,w,y,s);rail(m,u,w,y)}
          }return
        }
        rim(m,a,b,y);rail(m,a,b,y)
@@ -275,15 +378,20 @@ const Mall10=(()=>{
      // Horizontal fingers dock the escalator at a full depth landing.
      for(let [a,b] of [[-5,-.5],[10.5,15]]){
        let x=s*14.15;
-       m.panel(x,y-.293,(a+b)/2,4.2,.568,b-a,sand,stone);
+       m.panel(x,y-.293,(a+b)/2,4.2,.568,b-a,warmGrey,flat);
+       for(let j of [-1,1]){
+         const v=(a+b)/2+j*1.447;
+         m.panel(s*14.196,y-.649,v,4.11,.16,.213,bronze,metal);
+         m.panel(s*16.004,y-.586,v,.264,.389,.309,silver,metal)
+       }
        slab(x,(a+b)/2,4.2,b-a,y);
-       rim(m,[s*12.05,a],[s*12.05,b],y);
+       rim(m,[s*12.05,a],[s*12.05,b],y,s);
        if(a>0&&(n===2||n===4)){
          rail(m,[s*12.05,a],[s*12.05,11.369],y);
          rail(m,[s*12.05,14.191],[s*12.05,b],y)
        }else rail(m,[s*12.05,a],[s*12.05,b],y);
-       if(a<0){rail(m,[s*12.05,a],[s*15.92,a],y);rim(m,[s*12.05,a],[s*15.92,a],y)}
-       if(b>12){rail(m,[s*12.05,b],[s*15.92,b],y);rim(m,[s*12.05,b],[s*15.92,b],y)}
+       if(a<0){rail(m,[s*12.05,a],[s*15.92,a],y);rim(m,[s*12.05,a],[s*15.92,a],y,-s)}
+       if(b>12){rail(m,[s*12.05,b],[s*15.92,b],y);rim(m,[s*12.05,b],[s*15.92,b],y,s)}
        if(n===5&&a>0)rail(m,[s*12.05,a],[s*16,a],y)
      }
      wall([s*16,-.5],[s*16,10.5],.109,y-.58,2.43,'rail');
@@ -291,9 +399,15 @@ const Mall10=(()=>{
    }
    if(n===2||n===4){
      const z=12.78;
-     m.panel(0,y-.244,z,24.1,.486,2.83,pearl,stone);
+     m.panel(0,y-.244,z,24.1,.486,2.83,pearl,flat);
+     // Flush twin edge girders terminate in bearing shoes at the landings.
+     m.panel(0,y-.529,z,24.1,.103,2.79,0xbd9a79,wood);
+     for(let j of sides){
+       m.panel(0,y-.604,z+j*1.226,24.12,.091,.157,blackened,metal);
+       for(let t of sides)m.panel(t*11.963,y-.329,z+j*1.187,.257,.681,.343,silver,metal)
+     }
      slab(0,z,24.1,2.83,y,.49);
-     for(let s of sides){let a=[-12.05,z+1.411*s],b=[12.05,z+1.411*s];rail(m,a,b,y);rim(m,a,b,y)}
+     for(let s of sides){let a=[-12.05,z+1.411*s],b=[12.05,z+1.411*s];rail(m,a,b,y);rim(m,a,b,y,s)}
      for(let s of sides)for(let u of [-.9,-.65,.65,.9]){
        m.panel(s*6,y+.006,z+u,12,.012,.029,gold,metal)
      }
@@ -321,7 +435,8 @@ const Mall10=(()=>{
      ledge(v(a,y+.151),v(outer[i],y+.151),v(outer[j],y+.151),v(b,y+.151))
    });
    band(m,t,y-.51,.67,pearl,stone);band(m,lip,y+.139,.098,gold,metal);
-   band(m,shadeLine,y-.608,.105,reed,wood);band(m,t,y-.548,.038,champ,light);
+   band(m,shadeLine,y-.608,.105,0xb18d6e,wood);
+   flange(m,t,shadeLine,y-.512,0x675c50,metal,-.017);
    flange(m,t,outer,y+.151,sand,stone);flange(m,shadeLine,outer,y-.605,reed,wood,.044);
    band(far,t,y-.54,.78,pearl,flat);
    if(n===6)return;
@@ -338,10 +453,16 @@ const Mall10=(()=>{
        slab(-40.26,-13.25,5.39,9.31,0,.287);
        pad(m,-40.31,3.975,-13.25,4.868,.233,8.317,1.397,reed,wood);
        canopyPlate(-40.31,-13.25,4.868,8.317,1.397,4.208,.233,6);
-       band(m,round(-40.31,-13.25,4.899,8.36,1.397,6),3.958,.051,champ,light);
+       band(m,round(-40.31,-13.25,4.899,8.36,1.397,6),3.961,.233,0xb6a28d,metal);
+       band(m,round(-40.31,-13.25,4.878,8.322,1.397,6),3.916,.047,blackened,metal);
+       for(let s of sides){
+         m.panel(-40.577,3.894,-13.25+s*2.723,3.169,.226,.208,bronze,metal);
+         m.panel(-40.594,3.904,-13.25+s*2.553,2.877,.04,.08,champ,light)
+       }
+       for(let j=-4;j<=4;j++)m.panel(-40.633,3.949,-13.25+.532*j,3.67,.106,.061,oak,wood);
        for(let z of [-10.53,-15.97]){
          m.panel(-39.13,2.06,z,.497,4.12,.197,bronze,metal);
-         m.panel(-39.389,1.976,z,.036,3.935,.089,champ,light)
+         m.panel(-39.389,1.976,z,.036,3.935,.089,silver,metal)
        }
        m.panel(-42.569,4.681,-13.25,.402,1.091,4.741,ink,metal);
        inside(-42.569,-13.25,.402,4.741,4.136,5.226,'sign');
@@ -381,7 +502,20 @@ const Mall10=(()=>{
  function canopy(m){
    pad(m,0,4.72,28.4,17.9,.33,5.6,2.5,reed,wood,12);
    const brim=round(0,28.4,17.96,5.65,2.5,12);
-   band(m,brim,4.82,.24,gold,metal);band(m,brim,4.743,.065,champ,light);
+   band(m,brim,4.812,.241,0xcbbcad,metal);
+   band(m,brim,4.736,.076,blackened,metal);
+   const soff=round(0,28.4,17.966,5.656,2.5,12);
+   const drip=round(0,28.4,17.636,5.326,2.335,12);
+   band(m,soff,4.633,.103,0xdacfbd,flat);
+   flange(m,soff,drip,4.634,bronze,metal);
+   band(m,drip,4.633,.087,blackened,metal);
+   for(let s of sides){
+     m.panel(0,4.634,28.72+1.667*s,13.479,.174,.132,0x897661,wood);
+     m.panel(0,4.617,28.72+1.582*s,13.174,.044,.033,champ,light);
+     m.panel(s*5.619,4.509,28.667,.284,.343,3.507,bronze,metal);
+     m.panel(s*5.619,4.329,27.466,.489,.084,.698,bronze,metal);
+     m.panel(s*4.034,5.114,30.373,.271,.162,.323,blackened,metal)
+   }
    for(let j=-32;j<=32;j++){
      let x=j*.232;
      m.panel(x,4.683,28.74,.066,.085,3.63,bronze,metal)
@@ -390,7 +524,7 @@ const Mall10=(()=>{
      for(let j=0;j<6;j++){
        let x=s*(5.53+j*.432);
        m.panel(x,2.356,27.14,.146,4.72,.46,bronze,metal);
-       m.panel(x,2.354,27.378,.029,4.59,.025,champ,light);
+       m.panel(x,2.354,27.378,.029,4.59,.025,0xcdbb9f,metal);
        m.panel(x,13.379,27.111,.092,17.8,.23,gold,metal)
      }
      inside(s*6.66,27.11,2.39,.524,0,4.72,'jamb');
@@ -409,7 +543,7 @@ const Mall10=(()=>{
    for(let i=-6;i<=6;i++)m.panel(i*.746,.006,29.41,.021,.012,4.94,bronze,metal);
    for(let s of sides){
      m.panel(5.62*s,2.36,27.517,.28,4.72,.54,ink,metal);
-     m.panel(5.62*s,2.36,27.803,.052,4.72,.034,white,light)
+     m.panel(5.62*s,2.36,27.803,.052,4.72,.034,bronze,metal)
    }
    const entry=group('南入口 · 切金字',live);
    label(entry,0,6.65,30.66,8.42,0,'潮  汐  商  场','T I D A L     A R C A D E','#fff0ce',2.086);
@@ -425,7 +559,7 @@ const Mall10=(()=>{
    const y=n*H,t=n-6,w=61-4.1*t,cx=-2-1.62*t,p=towerShape(n),q=towerShape(n-1,1.3);
    if(n>6){
      plate(m,q,y,pearl,stone);plate(m,q,y-.626,sand,wood,null,true);
-     band(m,q,y-.541,.585,pearl,stone);band(m,towerShape(n-1,1.317),y-.586,.052,champ,light);
+     band(m,q,y-.541,.585,pearl,stone);band(m,towerShape(n-1,1.317),y-.586,.052,0x615a55,metal);
      band(m,towerShape(n-1,1.357),y-.142,.119,gold,metal);
      slab(cx+1.62,-16,w+6.7,4.6,y,.6);
      for(let k of sides)endCap(cx+1.62,-16,w+6.7,19.6,7.5,y,k,0,.6);
@@ -501,11 +635,15 @@ const Mall10=(()=>{
    q.end();escalators.push(belt);
    function p(u,k,g){return [x+u,y+H*k+g,a-run*k]}
    for(let u of [-1.84,1.84]){
-     for(let [l,r,c,mat] of [[-.61,.13,bronze,metal],[.13,1.071,sea,glass],[.18,.228,champ,light],[1.055,1.128,ink,metal]]){
+     for(let [l,r,c,mat] of [[-.61,.13,0x948779,metal],[.13,1.071,sea,glass],[.142,.176,bronze,metal],[1.055,1.128,ink,metal]]){
        m.face(p(u,0,l),p(u,1,l),p(u,1,r),p(u,0,r),c,mat)
      }
      m.pole(p(u,0,1.123),p(u,1,1.123),.064,dark,metal,8);
-     m.pole(p(u,0,-.541),p(u,1,-.541),.064,champ,light,6);
+     // Folded skirt lip and an inset reflector under the inclined truss.
+     const r=u-Math.sign(u)*.084;
+     m.face(p(u,0,-.598),p(u,1,-.598),p(r,1,-.598),p(r,0,-.598),bronze,metal);
+     m.face(p(r,0,-.598),p(r,1,-.598),p(r,1,-.563),p(r,0,-.563),ink,metal);
+     m.face(p(r,0,-.564),p(r,1,-.564),p(r*.971,1,-.564),p(r*.971,0,-.564),0xffddad,light);
      for(let j=0;j<10;j++){
        let k=(j+.5)/10;
        inside(x+u,a-k*run,.152,run/10+.01,y+H*k-.55,y+H*k+1.975,'rail');
@@ -518,7 +656,7 @@ const Mall10=(()=>{
        m.panel(x+u,f+.192,z+(j?-.567:.567),.144,.093,.026,(s>0)!==!!j?0x84edb0:0xe89477,light)
      }
    }
-   m.face(p(-1.854,0,-.56),p(1.854,0,-.56),p(1.854,1,-.56),p(-1.854,1,-.56),sand,stone);
+   m.face(p(-1.84,0,-.56),p(1.84,0,-.56),p(1.84,1,-.56),p(-1.84,1,-.56),0xd8d7ce,flat);
    for(let j=0;j<=1;j++){
      const z=j?b:a,f=y+j*H;
      m.panel(x,f+.019,z+(j?-.374:.374),3.6,.041,.76,steel,metal);
@@ -857,7 +995,8 @@ const Mall10=(()=>{
  }
  function lensRoof(m,far){
    const p=voidLine(6),Y=H*6;
-   // Shell net with a raised north-south arch, clear central collector and split ribs.
+   // The survey rings and the diagonals are shared with the landing skin.
+   // Marine-aluminium purlins seat directly on the radial box rafters.
    const line=[];
    both(p,(a,b)=>{
      let n=Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/2.3);
@@ -868,20 +1007,64 @@ const Mall10=(()=>{
      const u=j/bands,k=1-.872*u,[x,z]=line[(i+line.length)%line.length];
      return [x*k,Y+.39+4.793*(1-k*k),7+(z-7)*k]
    }
-   for(let i=0;i<line.length;i++)for(let j=0;j<bands;j++){
+   const shift=(p,u)=>[p[0],p[1]+u,p[2]];
+   const stations=line.length;
+   const eaves=round(0,7,32.21,20.21,6.105,9);
+   const inner=round(0,7,31.62,19.62,5.81,9);
+   band(m,eaves,Y-.587,.974,0xd2d3ce,flat);
+   band(m,inner,Y-.781,1.151,0xaa8869,wood);
+   flange(m,inner,eaves,Y+.369,bronze,metal,.018);
+   flange(m,eaves,inner,Y-.581,warmGrey,flat,-.201);
+   band(m,round(0,7,31.605,19.605,5.803,9),Y-.762,.074,blackened,metal);
+   band(far,p,Y,.39,bronze,flat);
+   // Loft the four sides of each member. Its upper seat follows the pane
+   // exactly, with a wider boot at the eaves and a fine exposed cap.
+   function spline(i,j,tail,wide,depth){
+     const a=node(i,j),b=node(i+tail,j+(tail?0:1));
+     const len=hypot(b[0]-a[0],b[2]-a[2]),x=(b[2]-a[2])/len,z=(a[0]-b[0])/len;
+     const section=(p,k)=>[[p[0]-x*wide,p[1]+.019,p[2]-z*wide],
+       [p[0]+x*wide,p[1]+.019,p[2]+z*wide],[p[0]+x*wide,p[1]-k,p[2]+z*wide],
+       [p[0]-x*wide,p[1]-k,p[2]-z*wide]];
+     const A=section(a,depth),B=section(b,depth);
+     for(let k=0;k<4;k++){
+       const l=(k+1)%4;
+       const warm=wide>.072&&k===2;
+       m.face(A[k],B[k],B[l],A[l],warm?oak:k===0?0x9caaa9:wide>.072?pearl:0x718583,warm?wood:metal)
+     }
+   }
+   for(let i=0;i<stations;i++)for(let j=0;j<bands;j++){
      let a=node(i,j),b=node(i+1,j),c=node(i+1,j+1),d=node(i,j+1);
-     m.face(a,b,c,d,0xb7dcdf,glass);
-     glazing(a,b,c,d);
-     m.pole(a,b,j?.038:.118,gold,metal,4);m.pole(a,d,i%3?.032:.071,pearl,metal,4);
-     if(j<5)m.pole(i%2?a:b,i%2?c:d,.021,gold,metal,4);
+     m.face(a,b,c,d,0xb7dcdf,skylight);glazing(a,b,c,d);
+     const major=i%3===0;
+     spline(i,j,1,j===0?.109:.033,j===0?.206:.082);
+     spline(i,j,0,major?.086:.033,major?.261:.099);
+     if(j===0&&major){
+       m.panel(a[0],Y+.236,a[2],.234,.302,.237,silver,metal);
+       m.panel(a[0],Y+.123,a[2],.275,.069,.274,blackened,metal)
+     }
      if(j===bands-1){
        const tip=[0,c[1],7];
-       m.pole(c,d,.112,champ,light,5);m.face(c,d,tip,tip,sea,glass);glazing(c,d,tip);
+       spline(i,bands,1,.087,.227);
+       m.face(c,d,tip,tip,0xd2e1e6,skylight);glazing(c,d,tip);
        far.face(c,d,tip,tip,0x7ab8bb,shade)
      }
-     if(i%4===0)far.pole(a,d,.102,gold,flat,4);
+     if(major&&j%2===0)far.pole(a,node(i,j+2),.086,silver,flat,4);
      far.face(a,b,c,d,0x80a39d,shade)
    }
+   // The moving shell has an eccentric pivot, centred over the basin.
+   // Four fixed stays rise to real major rib nodes, not a common flat plane.
+   for(let [u,w] of [[-5.1,2.1],[5.1,2.1],[5.1,8.1],[-5.1,8.1]]){
+     let best=Infinity,foot;
+     for(let i=0;i<stations;i+=3)for(let j=2;j<7;j++){
+       const p=node(i,j),d=hypot(p[0]-u,p[2]-w);
+       if(d<best){best=d;foot=p}
+     }
+     m.disc(foot[0],foot[1]-.274,foot[2],.123,.193,bronze,metal,10);
+     m.pole(shift(foot,-.332),[0,34.69,4.14],.044,blackened,metal,7)
+   }
+   m.disc(0,34.536,4.14,.314,.415,silver,metal,20);
+   m.disc(0,34.324,4.14,.37,.084,bronze,metal,20);
+   m.disc(0,34.175,4.14,.139,.231,blackened,metal,14);
    for(let s of sides){
      boxGarden(m,21*s,Y,5.21,2.86,10.3,.59,1.16);
      boxGarden(m,31*s,Y,16.82,5.67,3.6,.69,1.51);
@@ -906,26 +1089,54 @@ const Mall10=(()=>{
    shadow(0,0,z,5.86,5.86);
    for(let j=0;j<6;j++)inside(0,z,7.152,1.954,0,.55,'stage',PI*j/6);
    const g=group('潮贝 · 风动装置',live,0,0,z),q=model(g,false);
+   // A driven spiral takes the individual suspension lines. Radial stays
+   // transfer their load to the rotating half of the bearing.
+   const bearing=[0,33.991,0];
+   q.disc(0,bearing[1],0,.35,.171,champ,metal,20);
+   // A finite, double-skinned lamella. Shared vertices retain the soft
+   // change in highlight from the leading edge to the crown of the fold.
+   const U=12,VN=4,layer=(VN+1)*(U+1),faces=[];
+   const skin=new T.BufferGeometry(),sample=new T.BufferAttribute(new Float32Array(layer*6),3);
+   for(let i=0;i<U;i++)for(let j=0;j<VN;j++){
+     const a=(VN+1)*i+j,b=a+VN+1;
+     faces.push(a,b,b+1,b+1,a+1,a,a+layer,b+1+layer,b+layer,a+layer,a+1+layer,b+1+layer)
+   }
+   skin.setAttribute('position',sample);skin.setIndex(faces);
+   let previous;
    for(let i=0;i<74;i++){
      let t=i/73,a=t*PI*5.39,r=2.16+2.06*t+1.07*cos(t*12.55),ht=2.41+t*26.52;
-     let c=[champ,0xd0ac70,pearl,0x8fbbb1,0x42918e,0xfff6df][i%6];
-     const p=(u,v)=>{
-       let d=a+u*.593,k=sin(u*PI),w=k*v,
+     const c=[0xb7d0cf,0xc2a581,0xebdfc9,0xb4cbd1,0x498587,0xece8dd][i%6];
+     function leaf(u,v){
+       const d=a+u*.593,k=sin(u*PI),w=k*v,
            reach=r+w*(.791+t*.25)+k*.684;
        return [reach*cos(d),ht+sin(u*PI*2)*.59+k*1.41+w*.72+.253*w*w,reach*sin(d)]
-     };
-     for(let j=0;j<12;j++){
-       let u=.002+.996*j/12,b=.002+.996*(j+1)/12;
-       for(let v of [-1,0])q.face(p(u,v),p(b,v),p(b,v+1),p(u,v+1),c,i%6===0?light:i%6===3?glass:i%3?metal:flat);
-       q.face(p(u,1),p(b,1),p(b,.973),p(u,.973),white,light)
      }
-     let a0=p(.39,0);
-     q.pole(a0,[a0[0],35.51,a0[2]],.011,gold,metal,3);
-     if(i%3===0)q.bulb(a0[0],a0[1]-.181,a0[2],.083,.327,.083,champ,light)
+     for(let j=0;j<=U;j++){
+       for(let k=0;k<=VN;k++){
+         const n=j*(VN+1)+k,u=.001+.998*j/U;
+         const a=leaf(u,k*.5-1);
+         sample.setXYZ(n,...a);sample.setXYZ(n+layer,a[0],a[1]-.036,a[2])
+       }
+     }
+     skin.computeVertexNormals();
+     q.primitive(skin,0,0,0,1,1,1,c,i%3?metal:flat);
+     const pin=n=>[sample.getX(n),sample.getY(n),sample.getZ(n)];
+     for(let j=0;j<U;j++)for(let s of [0,VN]){
+       const n=j*(VN+1)+s,k=n+VN+1;
+       q.face(pin(n),pin(k),pin(k+layer),pin(n+layer),0xc6ae87,metal)
+     }
+     const anchor=pin(5*(VN+1)+2),socket=[anchor[0],31.648+.651*t,anchor[2]];
+     q.pole(anchor,socket,.0098,bronze,metal,3);
+     if(previous)q.pole(previous,socket,.051,silver,metal,5);
+     if(i%8===0||i===73)q.pole(socket,bearing,.032,bronze,metal,6);
+     previous=socket
    }
+   skin.dispose();
+   // The stepped brass water weir sits on one translucent inner drum.
+   spun(q,0,.563,0,[[1.876,0],[1.566,.349],[.693,1.185],[.092,1.19]],0x759a95,glass,44);
    for(let i=0;i<11;i++){
      let h=.64+i*.115,r=1.91-.121*i;
-     q.hoop(.1*cos(i),h,.1*sin(i),r,.031,i%3?gold:champ,i%3?metal:light,'y',28)
+     q.hoop(0,h,0,r,.026,i%3?gold:champ,i%3?metal:light,'y',36)
    }
    q.end();tide.push(t=>{g.rotation.y=t*mode.speed+mode.shift});
    for(let s of sides){
@@ -1010,13 +1221,14 @@ const Mall10=(()=>{
    for(let s of sides){
      let u=x+s*1.734;
      q.panel(u,1.768,z-.393,.039,2.056,.044,gold,metal);
-     q.panel(u,1.841,z-.365,.017,1.808,.018,champ,light)
+     q.panel(u,1.841,z-.365,.017,1.808,.018,bronze,metal)
    }
    q.panel(x,2.781,z-.398,3.528,.063,.091,bronze,metal);
-   q.panel(x,2.736,z-.398,3.425,.023,.077,champ,light);
-   q.panel(x,.773,z+.497,3.786,.026,.023,champ,light);
+   q.panel(x,2.722,z-.344,3.535,.087,.047,blackened,metal);
+   q.panel(x,2.74,z-.422,3.425,.023,.051,champ,light);
+   q.panel(x,.773,z+.497,3.786,.026,.023,bronze,metal);
    if(!fabric){
-     // Bronze beading captures the glass without heavy uprights in front of the goods.
+     // Glass returns are let into the brass shoe at the display pedestal.
      let y1=food?1.432:1.56;
      for(let s of sides){
        let u=x+s*1.782;
@@ -1036,23 +1248,18 @@ const Mall10=(()=>{
      q.disc(u,.779+h,z,.389,.008,fabric?sand:tint,cloth,22);
    }
  }
- function boutiqueArch(m,s,x,c){
-   for(let j=0;j<3;j++){
-     let r=2.13+.127*j,z=-4.725+.117*j;
-     for(let i=0;i<18;i++){
-       const p=(a,k)=>[x+(r+k)*cos(a),2.41+(1.607+k)*sin(a),z];
-       const a=i*PI/18,t=a+PI/18;
-       m.face(p(a,0),p(t,0),p(t,.083),p(a,.083),j===1?champ:gold,j===1?light:metal)
-     }
+ function boutiqueEnd(m,s,x,c){
+   // A continuous side return meets the shelf gable. Shadow gaps are
+   // stopped short of the window so they never read across a shop opening.
+   m.panel(s*7.664,2.332,.367,.049,4.424,7.688,0xcab395,wood);
+   for(let j of [-1,1]){
+     m.panel(s*7.623,2.312,.402+j*3.633,.047,4.33,.036,bronze,metal);
+     m.panel(s*7.627,2.298+j*2.146,.386,.074,.049,7.294,blackened,metal)
    }
-   for(let i=-3;i<=3;i++)m.panel(x+.577*i,3.498,-4.806,.044,.827-.05*i*i,.061,gold,metal);
-   m.panel(s*7.664,2.318,.414,.031,3.611,7.353,c,wood);
-   for(let j=-3;j<=3;j++){
-     let z=.412+.966*j;
-     m.panel(s*7.587,2.316,z,.101,3.721,.043,gold,metal);
-     if(j%2===0)m.panel(s*7.53,2.316,z,.013,3.641,.026,champ,light)
-   }
-   for(let j of [-1,1])m.panel(s*7.51,2.315+j*1.83,.411,.148,.063,5.962,bronze,metal)
+   m.panel(s*7.578,4.457,.389,.115,.187,7.38,c,flat);
+   m.panel(s*7.598,4.537,.389,.062,.046,7.214,champ,light);
+   m.panel(x,3.752,-4.628,4.492,.351,.618,oak,wood);
+   m.panel(x,3.593,-4.299,4.496,.081,.086,bronze,metal)
  }
  function cashDetail(q,x,y,z){
    q.panel(x,y+.265,z+.029,.402,.237,.003,0x294844,metal,0,[-.198,0,0]);
@@ -1252,6 +1459,44 @@ const Mall10=(()=>{
     q.end();g.name='专柜 · '+key;kits.set(key,g);return g
  }
 
+ // A recessed window return and a stepped, vented head. The local
+ // coordinate at +/-1.79 remains the clear jamb of the shop opening.
+ function displayFront(m,x,sign){
+   const l=x-2.918,r=x+2.918,z=5.701;
+   const sheet=(a,b,base,top)=>{
+     m.face([a,base,z],[b,base,z],[b,top,z],[a,top,z],0xb4dada,glass)
+   };
+   // One continuous low-iron viewing pane across the hero display.
+   sheet(l+.04,r-.04,.162,2.953);
+   sheet(l+.04,r-.04,3.025,3.633);
+   m.panel(x,.079,z,5.836,.158,.197,0x8d887e,metal);
+   m.panel(x,.161,z,5.823,.027,.135,blackened,metal);
+   m.panel(x,2.992,z,5.818,.081,.118,silver,metal);
+   m.panel(x,3.604,z,5.836,.158,.348,oak,wood);
+   m.panel(x,3.563,z+.144,5.832,.104,.112,blackened,metal);
+   m.panel(x,3.584,z-.174,5.235,.034,.019,0xffe7c2,light);
+   for(let s of sides){
+     let u=x+s*2.859;
+     m.panel(u,1.828,z, .099,3.656,.271,bronze,metal);
+     m.panel(u-s*.068,1.831,z+.061,.043,3.586,.118,blackened,metal);
+     m.panel(x+s*1.866,1.846,z,.038,3.424,.068,silver,metal)
+   }
+   const jamb=x-sign*2.694;
+   m.panel(jamb,1.835,z+.011,.436,3.67,.461,0xe7e1d7,flat);
+   m.panel(jamb+sign*.186,1.846,z+.25,.049,3.649,.037,bronze,metal);
+   m.panel(jamb,.063,z+.013,.449,.124,.476,silver,metal);
+   // Upper pelmet screens both the display track and the warm wall wash.
+   for(let v of [4.11,-.57]){
+     m.panel(x,4.821,v,4.36,.199,1.566,0xd3cec2,flat);
+     for(let s of sides)m.panel(x,4.714,v+s*.679,4.28,.076,.108,oak,wood);
+     m.panel(x,4.693,v,3.62,.064,.127,blackened,metal)
+   }
+   // Skirting and a shallow valance bridge the cabinet and soffit.
+   m.panel(x,.057,-4.758,5.916,.114,.117,bronze,metal);
+   m.panel(x,4.385,-4.606,5.888,.994,.517,0xd8d3c9,flat);
+   m.panel(x,3.934,-4.358,5.821,.181,.109,oak,wood);
+   m.panel(x,3.948,-4.47,4.09,.033,.044,champ,light)
+ }
  function shop(n,s,k){
    const [key,name,eng]=catalog[n][(s>0?2:0)+k],c=swatches[key],y=n*H,x=29*s,z=k?-6:10,a=-s*PI/2;
    let g=part(name,x,y,z,13.9,72),m=model(g,false),d=part(name+' · 细节',x,y,z,6.58,24);
@@ -1260,28 +1505,32 @@ const Mall10=(()=>{
    // Continuous glowing shelves behind the sales point. A clear back corridor runs along the exterior.
    m.panel(0,2.421,-5.1,15.4,4.842,.313,c,flat);seat(0,-5.1,15.4,.31,4.842);
    m.panel(0,2.409,-4.93,5.03,4.802,.191,0xdac7a9,wood);
-   for(let j=-8;j<=8;j++)m.panel(.281*j,2.45,-4.795,.036,4.756,.113,bronze,metal);
+   for(let side of sides){
+     m.panel(side*2.278,2.439,-4.824,.024,4.734,.052,bronze,metal);
+     m.panel(side*1.804,2.595,-4.829,.149,3.82,.038,0x705440,wood)
+   }
    m.panel(0,2.66,-4.703,3.31,3.71,.23,gold,metal);
    art(g,0,2.66,-4.571,3.184,3.584,0,n*4+k+(s>0?2:0));
    for(let u of sides){
      let v=4.71*u;
      const b=u*7.773;
-     boutiqueArch(m,u,v,c);
+     boutiqueEnd(m,u,v,c);
      m.panel(b,2.42,.297,.19,4.84,11.063,sand,stone);
      seat(b,.3,.201,11.059,4.84);
-     m.panel(v,2.144,5.701,5.838,4.283,.061,0x9ac3bc,glass);
+     displayFront(m,v,u);
      seat(v,5.702,5.844,.067,4.282);
-     for(let j of [-2.884,-1.259,1.259,2.884])m.panel(v+j,2.13,5.714,.066,4.26,.141,gold,metal);
+     m.panel(u*7.671,.048,.317,.109,.096,10.52,silver,metal);
      for(let j of [-1,1]){
        m.panel(v+j*2.129,1.828,-4.581,.128,3.57,.696,reed,wood);
-       m.panel(v+j*2.129,1.828,-4.224,.036,3.17,.021,champ,light)
+       m.panel(v+j*2.129,1.828,-4.224,.036,3.17,.021,bronze,metal)
      }
      seat(v,-4.588,4.39,.696,3.492);
      for(let j=0;j<=4;j++){
        if(key==='wear'&&j%2)continue;
        let py=.507+j*.619;
        m.panel(v,py,-4.583,4.291,.082,.706,reed,wood);
-       m.panel(v,py-.052,-4.281,4.156,.028,.041,champ,light)
+       m.panel(v,py-.061,-4.298,4.143,.047,.058,bronze,metal);
+       m.panel(v,py-.052,-4.366,4.156,.023,.041,champ,light)
      }
      for(let t of [4.11,-.57]){
        pad(m,v,0,t,3.986,.139,1.008,.283,gold,metal,3);
@@ -1289,12 +1538,12 @@ const Mall10=(()=>{
        m.panel(v,.749,t,3.752,.036,.999,gold,metal);
        seat(v,t,3.984,1.012,key==='wear'?1.96:1.561);
        for(let j of [-1,1]){
-         m.disc(v+j*.98,4.842,t,.179,.091,bronze,metal,10);
-         m.disc(v+j*.98,4.791,t,.13,.012,white,light,10)
+         const xx=v+j*.98;
+         m.panel(xx,4.599,t,.239,.144,.232,blackened,metal);
+         m.disc(xx,4.522,t,.081,.014,champ,light,8)
        }
      }
-     m.panel(u*2.011,2.128,5.87,.16,4.256,.207,bronze,metal);
-     m.panel(u*2.011,2.114,5.981,.044,4.201,.031,champ,light)
+     m.panel(u*2.011,1.873,5.918,.091,3.746,.109,oak,wood)
    }
    pad(m,0,0,0,4.139,.121,1.052,.381,bronze,metal);
    pad(m,0,.121,0,4.241,.861,1.117,.414,c,wood);
@@ -1303,7 +1552,10 @@ const Mall10=(()=>{
    clerk(x+s*1.253,y,z,a);
    m.panel(0,4.271,5.697,15.62,1.197,.572,c,flat);
    m.panel(0,3.682,5.92,15.561,.074,.262,gold,metal);
-   m.panel(0,4.853,5.919,15.587,.031,.253,champ,light);
+   m.panel(0,4.864,5.887,15.59,.094,.352,blackened,metal);
+   m.panel(0,4.862,6.091,15.638,.135,.136,oak,wood);
+   m.panel(0,4.848,6.019,14.98,.021,.021,0xffe2b9,light);
+   m.panel(0,3.653,5.443,3.855,.156,.791,0x8f8071,metal);
    label(g,0,4.269,6.003,3.775,0,name,eng);
    label(d,0,.566,.576,1.764,0,name,eng);
    d.add(fitted(key));baySilhouette(g,d,key,c);m.end();
@@ -1347,14 +1599,41 @@ const Mall10=(()=>{
      [{key:'postcard',x:.911,y:1.05,z:-.018,scale:1.02},{key:'shell',x:1.731,y:1.05,z:-.068}]);
    action(0,0,15.568,'潮汐商场 · 礼宾与选购',()=>keepsake('postcard'),3.283,1.03);
    point('mall','潮汐商场',0,0,16.774,0,.102,'正前方为礼宾台。东廊上行、西廊下行，北厅电梯直达十三楼。');
-   // Suspended calligraphic rings echo the nacre inlay around the pool.
+   // The three rings share a mounting plate under the lower footbridge.
+   m.panel(0,10.388,12.78,3.337,.066,1.481,0xb7a58b,metal);
    for(let i=0;i<3;i++){
      let r=2.29-i*.498,h=6.39+i*.509;
-     m.hoop(0,h,z,r,.064,gold,metal,'y',48);m.hoop(0,h-.057,z,r,.031,white,light,'y',48);
+     m.hoop(0,h,z,r,.062,bronze,metal,'y',56);
+     m.hoop(0,h-.047,z,r,.022,champ,light,'y',56);
      for(let j=0;j<3;j++){
        let x=r*cos(j*2.094+i*.45),w=z+r*sin(j*2.094+i*.45);
-       m.pole([x,h,w],[x,10.461,w],.012,bronze,metal,4)
+       const u=x*.641,v=12.78+(w-z)*.292;
+       m.pole([x,h,w],[u,10.366,v],.014,bronze,metal,5);
+       m.disc(u,10.39,v,.071,.081,blackened,metal,8)
      }
+   }
+ }
+ // A continuous box girder spans the shop piers. Its tapered outriggers
+ // terminate at the edge beam, never across the moving stairwell.
+ function arcadeBeam(m,y,s){
+   const beam=s*22.43;
+   m.panel(beam,y+4.66,2.04,.852,.507,33.312,0xd1c8b9,flat);
+   m.panel(beam,y+4.393,2.04,.702,.046,33.172,oak,wood);
+   m.panel(beam-s*.429,y+4.479,2.04,.087,.139,33.306,bronze,metal);
+   m.panel(beam-s*.381,y+4.563,2.04,.087,.047,33.225,0xffdca5,light);
+   for(let z of [-14.31,2,18.39]){
+     const a=beam-s*.337,b=s*(z===2?16.315:9.21);
+     const start=[a,y+4.133,z],end=[b,y+4.685,z];
+     // Structural return is boxed into the slab on both sides.
+     const section=(p,side)=>[p[0],p[1],p[2]+side*.209];
+     for(let j of sides){
+       let p=section(start,j),q=section(end,j);
+       m.face(p,q,[b,y+4.921,q[2]],[a,y+4.921,p[2]],warmGrey,flat)
+     }
+     m.face(section(start,-1),section(start,1),section(end,1),section(end,-1),oak,wood);
+     m.panel(b,y+4.804,z,.154,.241,.431,silver,metal);
+     m.disc(beam,y+4.257,z,.553,.119,bronze,metal,12);
+     m.disc(beam,y+4.354,z,.641,.093,0xd2c8b6,flat,12)
    }
  }
  function stores(m){
@@ -1363,12 +1642,12 @@ const Mall10=(()=>{
      let y=n*H;
      for(let s of sides){
        for(let k=0;k<2;k++)shop(n,s,k);
+       arcadeBeam(m,y,s);
        for(let z of [-14.31,2,18.39]){
          let x=s*22.43;
-         m.disc(x,y+2.41,z,.472,4.91,reed,wood,18);
+         m.disc(x,y+2.179,z,.458,4.358,0xe4ded1,stone,22);
          m.disc(x,y+.19,z,.506,.379,bronze,metal,16);
-         m.disc(x,y+4.784,z,.64,.262,pearl,stone,16);
-         m.disc(x,y+4.614,z,.55,.062,champ,light,16);
+         m.disc(x,y+.397,z,.483,.044,silver,metal,16);
          inside(x,z,.881,.881,y,y+H,'pillar');shadow(x,y,z,1.01,1.01)
        }
        // Vertical rhythm along the front bays, low bronze baffles under each ceiling.
@@ -1388,12 +1667,15 @@ const Mall10=(()=>{
        }
      }
      const txt=(n+1)+'F   '+stack[n].split(' · ')[0];
-     let g=part('北厅导向',0,y,-11.373,9.94,53);
+     let g=part('北厅导向',0,y,-11.373,42,65);
      for(let s of sides){
        let x=s*7.691;
        m.panel(x,y+3.709,-11.37,5.141,1.139,.192,ink,metal);
        m.panel(x,y+3.169,-11.37,5.15,.063,.231,gold,metal);
-       for(let j of sides)m.panel(x+j*1.805,y+4.598,-11.37,.04,.787,.04,bronze,metal);
+       for(let j of sides){
+         m.panel(x+j*1.805,y+4.598,-11.37,.036,.787,.036,bronze,metal);
+         m.panel(x+j*1.805,y+4.879,-11.37,.176,.092,.123,blackened,metal)
+       }
        label(g,x,3.738,.114,4.492,0,txt,'↑    电 梯     /     L I F T    1 – 13')
      }
    }
@@ -1587,7 +1869,7 @@ const Mall10=(()=>{
  }
  function floorGlow(q,x,y,z,w,d){
    const p=round(x,z,w,d,min(w,d)*.371,4);
-   band(q,p,y+.047,.027,champ,light)
+   band(q,p,y+.047,.027,0xa38a68,metal)
  }
  function chaise(q,x,y,z,s,c,w){
    // s indicates the back of a chaise. Cushion returns are graded so the
@@ -1598,7 +1880,9 @@ const Mall10=(()=>{
    for(let k of sides){
      let a=x+k*(w*.5-.291);
      cushion(q,a,y+.368,z,.393,.348,.962,c);
-     cushion(q,x+k*(w*.5-.894),y+.411,z+s*.183,.595,.493,.282,k>0?0xd3b799:0x719790,s*.21);
+     const fold=hash(Math.round(100*x)+k,Math.round(z*51));
+     cushion(q,x+k*(w*.5-.814-.187*fold),y+.448,z+s*(.126+.064*fold),
+       .528+fold*.089,.446+fold*.087,.269,k>0?0xd3b799:0x719790,s*(.157+.125*fold));
      let u=x+k*(w*.5-.821);
      q.pole([u,y+.671,z+.134*s],[u,y+.671,z+.019*s],.026,bronze,metal,9)
    }
@@ -1620,38 +1904,17 @@ const Mall10=(()=>{
  }
  function decor(m,sky){
    tide.push(upperLife);
-   // Gallery soffits carry paired waves in satin bronze and warm cove light.
-   for(let i=1;i<=6;i++){
-     let y=i*H;
-     for(let s of sides){
-       const d=-7.219;
-       m.panel(s*7.446,y+.221,d,.031,.263,.065,gold,metal);
-       for(let k=0;k<4;k++){
-         let x=s*(2.197+3.676*k);
-         m.panel(x,y-.367,-6.825,.112,.266,.035,gold,metal)
-       }
-       for(let j=0;j<3;j++){
-         const points=[];
-         for(let k=0;k<=10;k++){
-           let t=k*.1,x=s*(.61+14.337*t),z=-7.54-.229*j-.249*cos(PI*t*2);
-           points.push([x,y-.653,z])
-         }
-         m.pipe(points,.027,j===1?champ:bronze,j===1?light:metal,5,14)
-       }
-       if(i<6){
-         for(let k=0;k<9;k++){
-           let x=s*(2.754+k*.858);
-           plant('drape',x,y+.61,-6.77,.831+.54*hash(i,k+88),.183*k)
-         }
-       }
-     }
+   // Greenery is rooted inside the stone planter, never on its underside.
+   for(let i=1;i<6;i++)for(let s of sides)for(let j=0;j<7;j++){
+     const u=s*(2.796+j*1.082);
+     plant('drape',u,i*H+.612,-7.068,.652+.47*hash(i,j+31),.21*j)
    }
    for(let n=0;n<6;n++){
      let y=n*H,g=part('廊下软座',0,y,0,6.39,52),q=model(g,false);
      for(let s of sides)for(let z of [18.64,-11.87]){
        let x=12.35*s;
        chaise(q,x,0,z,z>0?1:-1,n%2?0x986551:0x477069,4.767);
-       q.disc(x+s*2.13,.581,z,.24,.032,gold,metal,12)
+       q.disc(x+s*2.13,.723,z,.136,.018,bronze,metal,16)
      }
      q.end()
    }
@@ -1671,9 +1934,9 @@ const Mall10=(()=>{
          let x=-23.724+j*5.841;
 
          // Runners are cut in a controlled oval to leave the clear circulation strip.
-         pad(q,x,.018,-18.437,3.424,.011,2.488,1.05,0xad9a7f,cloth);
+         pad(q,x,.003,-18.437,3.424,.005,2.488,1.05,0xad9a7f,cloth);
          let line=round(x,-18.437,3.284,2.361,1.033,6);
-         flange(q,line,round(x,-18.437,3.221,2.298,1.002,6),.032,pearl,cloth)
+         flange(q,line,round(x,-18.437,3.221,2.298,1.002,6),.009,pearl,cloth)
        }
      }else{
        for(let s of sides){
@@ -1687,8 +1950,8 @@ const Mall10=(()=>{
          const count=n>=10?4:3;
          for(let i=0;i<count;i++){
            let x=-23.04+i*(count===4?5.39:7.86),z=-10.915;
-           pad(q,x,.007,z,3.95,.012,2.912,1.423,n===10?0x7b8679:0xac927a,cloth,8);
-           for(let k of [0,.112])flange(q,round(x,z,3.84-k,2.8-k,1.35-k*.5,8),round(x,z,3.778-k,2.739-k,1.314-k*.5,8),.025,k?0x735944:0xe4c5a1,cloth);
+           pad(q,x,.003,z,3.95,.005,2.912,1.423,n===10?0x7b8679:0xac927a,cloth,8);
+           for(let k of [0,.112])flange(q,round(x,z,3.84-k,2.8-k,1.35-k*.5,8),round(x,z,3.778-k,2.739-k,1.314-k*.5,8),.009,k?0x735944:0xe4c5a1,cloth);
            // Suspended porcelain and brushed brass shade, above the walking envelope.
            q.disc(x,3.848,z,.017,1.998,gold,metal,5);
            q.disc(x,2.919,z,.091,.17,gold,metal,12);
@@ -1866,20 +2129,33 @@ const Mall10=(()=>{
    let y=H*12;
    const g=part('风帆顶层 · 观景长廊',0,y,0,11,71),q=model(g,false);
    const r=11.41,sail=Skins10.create(X,F,Z,.142);
-   // Timber ribs and alternating tension cloth span the west seating area.
+   // All 34 tensioned strips share the exact edges of the physical roof.
    const node=(u,w)=>[-15.11+u*r,y+3.79+1.419*sin(u*PI*1.32+w*.64)+.361*w*w,-15.17+w*6.31];
    for(let i=0;i<35;i++){
-     let a=-1+i/17,b=a+.041;
+     let a=-1+i/17,b=a+1/17;
      for(let j=0;j<8;j++){
        let c=-1+j*.25,d=c+.25;
        if(i<34)sail(node(a,c),node(a+1/17,c),node(a+1/17,d),node(a,d));
-       if(i!==34){m.face(node(a,c),node(b,c),node(b,d),node(a,d),i%5?pearl:gold,i%5?cloth:metal);
-         if(i%2===0)far.face(node(a,c),node(a+.117,c),node(a+.117,d),node(a,d),pearl,flat)}
-       if(i%2===0)m.pole(node(a,c),node(a,d),.066,reed,wood,6)
+       if(i!==34){m.face(node(a,c),node(b,c),node(b,d),node(a,d),0xe7e6db,cloth);
+         far.face(node(a,c),node(b,c),node(b,d),node(a,d),pearl,flat);
+         if(!j||j===7){
+           const z=j?d:c,A=node(a,z),B=node(b,z);
+           m.face(A,B,[B[0],B[1]-.214,B[2]],[A[0],A[1]-.214,A[2]],bronze,metal)
+         }
+       }
+       if(i%2===0||i===17){
+         const A=node(a,c),B=node(a,d),edge=i===0||i===34;
+         A[1]-=.072;B[1]-=.072;
+         m.pole(A,B,edge?.109:.069,edge?bronze:oak,edge?metal:wood,7)
+       }
      }
      if(i%17===0)for(let s of sides){
        let p=node(a,s);
-       m.pole([p[0],y,p[2]],p,.106,bronze,metal,8);inside(p[0],p[2],.212,.212,y,p[1],'post');
+       m.pole([p[0],y,p[2]],p,.137,0xa39887,metal,12);
+       m.disc(p[0],y+.146,p[2],.199,.292,blackened,metal,12);
+       m.disc(p[0],p[1]-.219,p[2],.178,.176,bronze,metal,12);
+       m.pole([p[0],p[1]-.627,p[2]],[p[0],node(a,s*.832)[1]-.096,node(a,s*.832)[2]],.058,silver,metal,8);
+       inside(p[0],p[2],.212,.212,y,p[1],'post');
        far.pole([p[0],y,p[2]],p,.129,bronze,flat,5)
      }
    }
@@ -1970,26 +2246,15 @@ const Mall10=(()=>{
        }
      }
    }
-   // Pinpoint lights and thin raised bronze arcs on the soffit. These follow
-   // the divided landing openings and never span the open void.
+   // Recessed service lines clear the lightwell and stop before the lift.
    for(let n=1;n<=6;n++){
-     let y=n*H;
+     const y=n*H;
      for(let s of sides){
-       for(let j=0;j<11;j++){
-         let x=(2.152+j*1.49)*s;
-         for(let z of [-8.491,16.41]){
-           if(z>0&&abs(x)<14.412)continue;
-           m.disc(x,y-.612,z,.076,.034,bronze,metal,7);
-           m.disc(x,y-.634,z,.052,.017,white,light,7)
-         }
-       }
-       for(let j=0;j<4;j++){
-         let curve=[];
-         for(let i=0;i<=8;i++){
-           let a=PI*.5*i/8;
-           curve.push([s*(12.26+(4.732+j*.38)*sin(a)),y-.65,-4.377-(4.732+j*.38)*cos(a)])
-         }
-         m.pipe(curve,.041,j%2?reed:bronze,j%2?wood:metal,5,11)
+       m.panel(s*10.31,y-.639,-14.31,17.748,.117,.451,warmGrey,flat);
+       m.panel(s*10.31,y-.706,-14.31,17.733,.018,.236,blackened,metal);
+       for(let j=0;j<6;j++){
+         const x=s*(2.873+j*2.786);
+         m.panel(x,y-.719,-14.31,1.326,.012,.087,champ,light)
        }
      }
    }
@@ -2001,7 +2266,7 @@ const Mall10=(()=>{
        curve.push([-15.11+11.41*u,H*12+4.151+1.419*sin(u*PI*1.32+s*.64),-15.17+s*6.31])
      }
      sky.pipe(curve,.106,bronze,metal,6,39);
-     sky.pipe(curve.map(([x,y,z])=>[x,y-.108,z]),.022,white,light,5,36);
+     sky.pipe(curve.map(([x,y,z])=>[x,y-.183,z-s*.054]),.021,0xbda781,metal,5,36);
      far.pipe(curve,.137,gold,flat,5,18)
    }
    const ripples=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});

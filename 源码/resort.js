@@ -257,6 +257,7 @@ const Resort9=(()=>{
    }
  }
  function windowRun(m,a,b,h,y=0,spacing=3.314,matt=tint,frame=iron,frost=0xc7e3df){
+   if(hotelWindowMaterials11.has(matt))return framedRun11(m,a,b,h,y,spacing,matt,frame);
    let n=Math.max(1,Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/spacing));
    segment(m,a,b,.06,y,h,frost,matt,'glass');
    for(let c of [0,h-.131])segment(m,a,b,.143,y+c,.128,frame,metal);
@@ -543,7 +544,10 @@ const Resort9=(()=>{
      }
      if(h>3.55){
       m.panel(cx,y+3.29,z,width+.152,.243,.271,trim,metal);
-      m.panel(cx,y+3.412+(h-3.412)*.5,z,width,h-3.412,.037,0xc5ded8,tint);
+      if(hotelWindowMaterials11.has(mat)){
+        const a=cx-width*.5,b=cx+width*.5;
+        m.face([a,y+3.412,z],[b,y+3.412,z],[b,y+h,z],[a,y+h,z],0xc5ded8,mat)
+      }else m.panel(cx,y+3.412+(h-3.412)*.5,z,width,h-3.412,.037,0xc5ded8,tint);
       geomBlocked(m,cx,z,width,.159,y+3.17,h-3.17,'ceiling')
      }
     }
@@ -1694,6 +1698,512 @@ const Resort9=(()=>{
  const pearl10=0xedece6,ivory10=0xf5f2e9,haze10=0x9aafaf,brass10=0x9b846d,
        sweep10=0xc5cccd,umber10=0x443e39,basalt10=0x555a58,ash10=0x9d8270,
        bronze10=0x705645,ink10=0x213841,elm10=0x50665c,marine10=0x244650;
+ // One exterior glass specification per wing. Do not route the shower,
+ // balcony balustrade or the emitters behind the window through this cache.
+ const hotelGlassCache11=new Map(),hotelWindowMaterials11=new Map();
+ function aperture11(s){
+   if(!hotelGlassCache11.has(s.key)){
+     const edge=s.key==='palm'?27:s.key==='tide'?25:s.key==='cedar'?12:17;
+     const base=R8.shadedGlass;
+     const mat=typeof Veranda10==='undefined'?district(base,'外窗 · '+s.title,true):
+       Veranda10.glass(base,{x:s.x,z:s.z-3.58,rx:edge,rz:20.39,angle:0,low:ground,high:level10(s,s.floors)+4.31});
+     hotelGlassCache11.set(s.key,mat);hotelWindowMaterials11.set(mat,s)
+   }
+   return hotelGlassCache11.get(s.key)
+ }
+ // A single optical plane in a two-depth sash. The cut ends of the
+ // reveal are masonry, with a real cap, a sloping sill and framed jambs.
+ function framedRun11(m,a,b,H,y,pitch,mat,edge){
+   const dx=b[0]-a[0],dz=b[1]-a[1],span=hypot(dx,dz);
+   if(span<.045)return;
+   const angle=Math.atan2(-dz,dx),ux=dx/span,uz=dz/span;
+   const wing=hotelWindowMaterials11.get(mat),sea=wing.hotel==='tide',lobby=m.y<2.125;
+   const sign=abs(uz)>.99?(m.x+a[0]>wing.x?1:-1)*(-Math.sign(uz)):(m.z+a[1]<wing.z-12?-1:1)*Math.sign(ux);
+   const tx=-uz*sign,tz=ux*sign;
+   const wp=(u,h,v)=>[a[0]+u*ux+v*tx,y+h,a[1]+u*uz+v*tz];
+   const outer=sea?0x647c81:0x63594b,stoneC=sea?0xd9e2e1:0xd8cdb7;
+   const slab=(l,r,h,hh,d,v,c,M)=>{
+     if(r-l<.002||hh<.002)return;
+     const p=wp((l+r)*.5,h+hh*.5,v);
+     m.panel(...p,r-l,hh,d,c,M,0,[0,angle,0]);
+   };
+   // A run ends at each opening. One envelope covers the fixed sill,
+   // glass and jambs while leaving every door clear.
+   const mid=wp(span*.5,0,.097);
+   geomBlocked(m,mid[0],mid[2],span,.452,y,H,'glass',angle);
+   const start=span>4.531?min(span*.156,lobby?1.031:sea?.996:1.372):0;
+   const step=lobby?.31:sea?.35:.461,head=lobby?.571:.319,top=H-head;
+   const cut=(l,r)=>{
+      slab(l,r,0,H,.406,.098,stoneC,alabaster10);
+      slab(l+.035,r-.035,.078,.071,.425,.093,outer,metal);
+      slab(l,r,H-.159,.048,.431,.094,0x765f4c,metal)
+   };
+   if(start){cut(0,start);cut(span-start,span)}
+   const N=ceil11((span-2*start)/pitch);
+   const bay=(span-2*start)/N;
+   for(let j=0;j<N;j++){
+     const l=start+j*bay,r=l+bay;
+     const pad=N>=3&&j>0?(lobby?.48:.317):.0;
+     if(pad)cut(l,l+pad);
+     const L=l+pad;
+     slab(L,r,0,step,.366,.082,stoneC,alabaster10);
+     slab(L,r,top,head,.399,.079,stoneC,alabaster10);
+     m.face(wp(L,step,-.064),wp(r,step,-.064),wp(r,top,-.064),wp(L,top,-.064),0xa3c7d3,mat);
+     for(let k of [-1,1]){
+       const X=k<0?L+.041:r-.041;
+       slab(X-.04,X+.04,step,top-step,.225,.014,outer,metal);
+       const x=X-k*.071;
+       slab(x-.027,x+.027,step+.061,top-step-.122,.086,-.069,edge,metal);
+       const Y=k<0?step:top-.077;
+       slab(L,r,Y,.077,.284,.031,outer,metal);
+       slab(L+.071,r-.071,Y+.007,.031,.076,-.118,edge,metal)
+     }
+     slab(L,r,step-.066,.057,.461,.111,sea?0x9baeb0:0x977859,sea?satin10:oak);
+     if(H>4.055)slab(L,r,2.886,.091,.168,.016,outer,metal)
+   }
+ }
+ function ceil11(n){return max(1,Math.ceil(n))}
+ // Green pockets grow off the outer lip, clear of the room's sliding rail.
+ // LOD is shared by each floor, and the vine silhouettes do not require
+ // transparent leaf cards or random calls into the island generator.
+ function lipGarden11(m,g,x,z,w,salt,sea=false){
+   const h=sea?.381:.527;
+   m.panel(x,h*.5,z,w,h,.684,sea?0xadc0ba:0xc5bca9,alabaster10);
+   m.panel(x,.098,z+.352,w,.068,.056,0x5d6863,metal);
+   m.panel(x,h+.022,z,w-.108,.065,.585,0x414b38,plain);
+   geomBlocked(m,x,z,w,.696,0,h+.174,'planter');
+   const count=Math.ceil(w*2.35);
+   for(let j=0;j<count;j++){
+     const a=(j+.51)/count-.5,u=x+(w-.181)*a,t=hash(j+salt,Math.floor(m.y*137)),l=.443+.751*t+.548*(.5+.5*sin(a*8.331+salt));
+     const col=[0x486956,0x758652,0x3b6257,0x608065][(salt+j)%4];
+     const v=z+.112+.123*sin(j*1.743);
+     const crest=h+.251+.301*hash(2*salt,j);
+     const A=[u-.267,h+.04,z-.18],B=[u+.28,h+.071,z-.19],C=[u+.21,h+.132,z+.342],D=[u-.204,h+.131,z+.317];
+     m.face(A,[u-.068,crest,v],C,D,col,plain);
+     m.face(C,[u-.068,crest,v],A,B,col,plain);
+     if(j%3===0)fernSites.push([m.x+u,m.y+h+.028,m.z+v,.62+.421*t,j*.983,j%4]);
+     for(let d=0;d<3;d++){
+       const X=u+(d-1)*.126,drop=l*(1-.195*d),Z=z+.577+.035*d;
+       const tip=[X+.09*sin(j*2.43),h-drop,Z];
+       g.face([X-.064,h+.177,v],[X+.07,h+.167,v],[X+.103,h+.041,Z],[X-.09,h+.071,Z],col,plain);
+       g.face([X-.09,h+.071,Z],[X+.103,h+.041,Z],tip,tip,col,plain);
+       for(let a=0;a<4;a++){
+         const q=.259*a,R=X+.069*q*sin(j*2.43),H=h-drop*q;
+         const s=a%2?1:-1;
+         g.face([R,H,Z],[R+s*.081,H+.044,Z+.034],[R+s*.14,H-.049,Z+.092],[R+s*.046,H-.092,Z+.049],a%3?col:0x839456,plain)
+       }
+     }
+   }
+ }
+ // Broad horizontal rooms behind the stone bands, with the terrace edges
+ // stepped back along the water and the western garden independently.
+ function lodgeFacade11(m,s,f,p){
+   const low=p.low,top=f===s.floors,H=bay10(s,f);
+   const left=p.off-p.w,right=p.off+p.w,z=p.front;
+   const edge=0xe3ddce,lightOak=0xa88361,shadow=0x46534e,stoneC=0xc7bdab;
+   const g=detail(m,s.title+' · 露台收边 '+f,124);
+   // A recessed gutter, outer fascia and a warm ventilated soffit.
+   const loop=outline10(p,.005,5),inside=outline10(p,.628,5);
+   for(let j=1;j<loop.length;j++){
+     const A=loop[j-1],B=loop[j],C=inside[j],D=inside[j-1];
+     if((A[1]+B[1])*.5< -13.16)continue;
+     const at=(v,h)=>[v[0],h,v[1]];
+     m.face(at(A,-.018),at(A,-.482),at(B,-.482),at(B,-.018),edge,alabaster10);
+     m.face(at(A,-.483),at(A,-.535),at(B,-.535),at(B,-.483),shadow,metal);
+     m.face(at(A,-.534),at(B,-.534),at(C,-.641),at(D,-.641),lightOak,oak);
+     g.face(at(C,-.632),at(D,-.632),at(D,-.669),at(C,-.669),brass10,metal)
+   }
+   const beamZ=z-.788;
+   m.panel(p.off,-.679,beamZ,2*p.w-1.422,.294,.31,0x887055,timber);
+   geomBlocked(m,p.off,beamZ,2*p.w-1.422,.331,-.83,.354,'roof');
+   const count=ceil11((p.w*2-1.82)/.663);
+   for(let j=0;j<=count;j++){
+     const x=L(left+.911,right-.911,j/count);
+     g.panel(x,-.561,z-1.39,.102,.176,2.341,lightOak,oak)
+   }
+   if(top){
+     for(let sign of [-1,1])lipGarden11(m,g,sign*(low?11.811:5.138),z-.487,low?7.24:4.642,f+sign);
+     g.end();return
+   }
+   // Stone returns on the sleeping wings. The through-bridge runs behind
+   // z=-8; no blade or abutment is placed in that corridor.
+   for(let sign of [-1,1]){
+     const X=s.w*sign;
+     const outer=sign<0?left:right;
+     const tooth=min(abs(outer-X)-.14,.707);
+     if(tooth>.237){
+       for(let [v,d] of [[-5.636,3.074],[1.13,1.651],[6.241,2.299]]){
+         const x=X+sign*(tooth/2+.02);
+         wall(m,x,v,tooth,d,H-.435,stoneC,alabaster10);
+         m.panel(x+sign*(tooth/2+.01),1.816,v,.074,3.302,d-.187,0xded5c4,stone)
+       }
+     }
+     if(!low){
+       // Split screens follow the changing deck, not the stair tower.
+       const x=outer-sign*.607;
+       // Each two-storey cluster turns its screen towards a different
+       // patch of the valley. A wider solid return anchors the corner.
+       const cluster=f<=3?0:f<=6?1:2;
+       const angle=[.321,-.583,.667][cluster];
+       const pier=cluster===1?1:cluster===2?0:2;
+       for(let j=0;j<3;j++){
+         const v=-5.637+j*5.529;
+         if(j===pier){
+           const d=cluster===1?4.719:3.553;
+           wall(m,x,v,.571,d,H-.458,edge,alabaster10);
+           m.panel(x+sign*.301,H*.503,v-d*.5+.132,.087,H-.657,.153,0x777869,metal);
+           g.panel(x+sign*.345,H*.504,v-d*.5+.124,.017,H-.801,.044,0xffe6bd,litTrim10);
+           continue
+         }
+         const n=(j===1?6:9)+(cluster===1?0:2);
+         for(let k=0;k<n;k++){
+           const V=v+(k-(n-1)/2)*.258;
+           m.panel(x,(H-.562)/2,V,.282,H-.562,.098,j===1?0xc1ad90:0xb49d7e,oak,0,[0,sign*angle,0])
+         }
+         geomBlocked(m,x,v,.303,.258*n,0,H-.532,'screen')
+       }
+       m.panel(x,.243,.11,.443,.486,13.966,stoneC,alabaster10);
+       geomBlocked(m,x,.11,.443,13.966,0,.485,'wall')
+     }
+     // The party-wall reveal stays outside the chair and viewing area.
+     const u=sign*(s.w-.243);
+     wall(m,u,8.781,.405,3.16,3.49,edge,alabaster10);
+     g.panel(u-sign*.209,.102,8.79,.049,.105,3.171,shadow,metal)
+   }
+   const units=low?[-16.7,0,16.7]:[0],bay=8.35;
+   for(const u of units){
+     const side=(u>1?1:u< -1?-1:f%2?1:-1);
+     for(let k of [-1,1]){
+       const x=u+k*(bay-.67),width=k===side?1.09:.813;
+       const t=9.936;
+       wall(m,x,t,width,.528,H-.482,edge,alabaster10);
+       g.panel(x,1.746,t+.283,width-.194,3.336,.078,0xbba98d,oak);
+       m.panel(x,.188,t,width+.082,.376,.561,0x726f63,cliff10)
+     }
+     const x=u+side*5.986;
+     const n=low?6:7;
+     for(let j=0;j<n;j++)m.panel(x+side*.24*j,1.754,10.075,.082,3.504,.327,lightOak,oak,0,[0,side*.416,0]);
+     geomBlocked(m,x+side*.12*(n-1),10.075,n*.24+.111,.39,0,3.512,'screen');
+     const t=10.183;
+     m.panel(u,3.59,t,2*bay-.993,.247,.652,0x897356,oak);
+     m.panel(u,3.751,t,2*bay-.961,.092,.706,0x50483e,metal);
+     // The top of the recessed loggia is a substantial return, not glass.
+     m.panel(u,3.818,8.743,2*bay-.482,.305,3.317,0xba9a7a,oak);
+     geomBlocked(m,u,8.743,2*bay-.482,3.317,3.46,.504,'roof');
+     const width=low?5.236+.993*(f-2)+1.487*(u===0?1:0):f%3===1?7.317:5.367;
+     const seat=side*(bay-.837-width*.5-(low&&f===3?1.987:0));
+     lipGarden11(m,g,u+seat,z-.516,width,Math.round(u+61)+f);
+     // Parts of the outer deck are best read from the adjacent cliff path.
+     if(z>13.362){
+       const a=u-side*4.796;
+       m.panel(a,.184,z-1.091,3.654,.368,1.347,edge,alabaster10);
+       geomBlocked(m,a,z-1.091,3.654,1.347,0,.369,'bench');
+       g.panel(a,.404,z-1.096,3.387,.089,1.171,0xa3987e,timber)
+     }
+   }
+   // A deep, stepped stone end carries the outside of the east wing;
+   // matching screens on the two floors slide past one another.
+   if(low){
+     for(const sign of [-1,1]){
+       const wing=sign<0?left:right,x=wing-.726*sign;
+       const z=f===2?.081:4.437;
+       wall(m,x,z,.697,6.117,H-.482,0xd8d0bf,alabaster10);
+       m.panel(x+sign*.369,1.783,z,.071,3.263,5.715,0xb5b2a6,alabaster10);
+       for(let j=0;j<11;j++)m.panel(x,2.189,z-3.341-.307*j,.413,4.318,.115,0xab8b66,oak,0,[0,sign*.436,0]);
+       geomBlocked(m,x,z-4.871,.452,3.417,0,4.359,'screen')
+     }
+   }
+   // Shear blades bear the upper slabs. Cells step in from the exposed ends.
+   const next=plan10(s,f+1);
+   for(let k of [-1,1]){
+     const x=k<0?max(left,next.off-next.w)+.744:min(right,next.off+next.w)-.744;
+     const v=min(z,next.front)-1.58;
+     if(abs(x)>s.w+.519){
+       wall(m,x,v,.55,2.077,H-.424,edge,alabaster10);
+       g.panel(x+k*.284,H*.46,v,.054,H*.912,1.718,0xc5b292,stone)
+     }
+   }
+   g.end()
+ }
+
+ // A stone stair lantern. Each slot spans a full flight, with daylight
+ // falling along the climbing handrail. Sills follow the half-landings.
+ function lantern11(m,s,f,H){
+    const cap=f===s.floors,sideH=cap?4.31:H,lower=f<4;
+    const ash=0xbcb5a6,porcelain=0xe0dbce,flax=0xb59875,alloy=0x626b68;
+    const v0=-25.832,v1=-13.738;
+    for(const k of [-1,1]){
+      const x=5.456+2.839*k;
+      const band=(l,r,c,M,d=.443)=>{
+        m.panel(x+.128*k,sideH*.5,(l+r)*.5,d,sideH,r-l,c,M)
+      };
+      const slot=(l,r)=>{
+        const X=x+k*.074,top=sideH-.12,base=.116;
+        m.face([X,base,l],[X,base,r],[X,top,r],[X,top,l],0xa3c7d3,aperture11(s));
+        for(const v of [l,r])m.panel(X+k*.086,sideH*.5,v,.215,sideH,.144,alloy,metal);
+        for(const h of [.074,sideH-.074])m.panel(X+k*.096,h,(l+r)*.5,.296,.148,r-l,alloy,metal);
+        if(r-l>1.6)m.panel(X+k*.086,sideH*.5,(l+r)*.5,.221,sideH,.087,alloy,metal)
+      };
+      const offset=lower?.938:f<=7?.432:0;
+      const A=v0+2.384,B=v0+4.114,C=-17.78-offset,D=-15.114-offset;
+      band(v0,A,ash,alabaster10);
+      slot(A,B);
+      band(B,C,porcelain,alabaster10,.539);
+      slot(C,D);
+      band(D,v1,ash,alabaster10);
+      // Offset the shadow gap from the junction between successive floors.
+      m.panel(x+k*.401,.032,(B+C)*.5,.022,.067,C-B,0x938e83,metal);
+      for(const v of [A+.208,D-.286]){
+        m.panel(x+.43*k,sideH*.5,v,.475,sideH,.135,flax,oak);
+        if(v>A+.5)m.panel(x+.607*k,sideH*.5,v-.074,.066,sideH,.028,0xffe1b5,litTrim10)
+      }
+      geomBlocked(m,x+.234*k,(v0+v1)/2,.721,v1-v0,0,sideH,'wall')
+    }
+    const z=-25.856;
+    for(const k of [-1,1]){
+      const x=5.456+k*2.113;
+      m.panel(x,sideH*.5,z,2.272,sideH,.527,porcelain,alabaster10);
+      m.panel(x-k*1.041,sideH*.5,z-.33,.161,sideH,.279,flax,oak)
+    }
+    m.face([4.47,0,z],[6.442,0,z],[6.442,sideH,z],[4.47,sideH,z],0xa3c7d3,aperture11(s));
+    const h=cap?sideH-.172:sideH*.5-.129;
+    m.panel(5.456,h,z,2.116,.275,.371,alloy,metal);
+    m.panel(5.456,h-.066,z-.192,1.938,.043,.041,0xffdaac,litTrim10);
+    geomBlocked(m,5.456,z,6.498,.55,0,sideH,'wall');
+    if(cap){
+      deck(m,5.456,-19.867,7.745,13.86,sideH+.189,porcelain,alabaster10,.368);
+      m.panel(5.456,sideH+.231,-19.867,7.333,.09,13.462,alloy,metal)
+    }
+ }
+
+ // Masonry shoes, paired timber struts and a recessed metal splice.
+ function gardenPier11(m,x,z,h,base=0){
+    const H=h-base;
+    m.panel(x,base+.341,z,.644,.681,.636,0xbcb8ac,alabaster10);
+    m.panel(x,base+.702,z,.512,.057,.534,0x46524d,metal);
+    for(let s of [-1,1]){
+      m.panel(x+s*.123,base+(H+.724)*.5,z,.218,H-.712,.394,0xa58868,oak);
+      m.panel(x+s*.252,h-.227,z,.037,.533,.366,0x56615e,metal);
+      m.panel(x+s*.526,h-.416,z,.167,1.021,.253,0xa88e70,oak,0,[0,0,-s*.88])
+    }
+    m.panel(x,h-.124,z,.759,.242,.563,0x5c655e,metal);
+    geomBlocked(m,x,z,.644,.636,base,H,'post');
+    geomBlocked(m,x,z,1.862,.363,h-.814,.823,'post')
+ }
+ function gardenEntry11(m,front){
+    // The dock sits above a slate plinth; a continuous brass threshold
+    // crosses the timber boarding without a step at either end.
+    deck(m,0,19.254,20.917,8.587,-.012,0x9c8263,oak,.178);
+    m.panel(0,-.202,19.224,20.571,.092,8.351,0x434b45,metal);
+    for(let s of [-1,1]){
+      m.panel(10.38*s,-.094,19.279,.137,.158,8.452,0x77654e,timber);
+      m.panel(s*2.844,-.004,19.214,.056,.009,8.372,brass10,metal);
+      m.panel(s*7.975,-.031,23.529,4.742,.079,.047,0xd1b993,metal)
+    }
+    for(let j=0;j<28;j++)m.panel(0,-.008,15.053+j*.312,20.748,.005,.014,0x776a5a,plain);
+    const Z=20.312;
+    lodgeRoof10(m,0,Z,26.314,8.362,4.344,1.074);
+    for(let k of [-1,1])for(let u of [5.056,10.219]){
+      gardenPier11(m,u*k,22.093,4.228,-.011);
+      m.panel(u*k,4.078,Z,.307,.407,8.029,0x857459,timber)
+    }
+    m.panel(0,4.006,22.093,25.002,.417,.364,0x978568,oak);
+    m.panel(0,4.291,16.727,25.302,.399,.353,0xc7b795,oak);
+    nameplate10(m,0,3.659,23.713,'岩木温泉旅馆','S T O N E   G A R D E N',4.014,true);
+    for(let s of [-1,1]){
+      m.panel(s*1.594,4.057,23.666,.036,.921,.037,0x696656,metal);
+      const x=7.663*s;
+      m.panel(x,.458,20.897,3.718,.921,.58,0xe2daca,alabaster10);
+      m.panel(x,.952,20.891,3.751,.076,.676,0xb8a98f,stone);
+      m.panel(x,.144,21.191,3.471,.033,.022,0xffdfac,litTrim10);
+      geomBlocked(m,x,20.897,3.751,.676,-.011,1.01,'wall');
+      for(let j=0;j<5;j++)fernSites.push([m.x+x+(j-2)*.651,m.y-.008,m.z+20.123,.791+.157*cos(j*2.33),j,j%4])
+    }
+ }
+ // Planted rock islands. The edging, ground cover and collision strips
+ // share the same curved sections. The middle of the walk stays level.
+ function islandBed11(m,x,z,w,d,h,base){
+   const long=w>d,wide=max(w,d),deep=min(w,d),seed=Math.round(73*x+317*z);
+   const n=max(1,Math.floor(wide/5.263)),coastal=z>40&&wide>15;
+   const at=(u,v,Y)=>[x+(long?u:v),Y,z+(long?v:u)];
+   const old=Math.ceil(wide/.94);
+   for(let j=0;j<old;j++){random();random();random()}
+   // A long island splits at a grass saddle. Each end has its own rise.
+   const count=coastal?2:1;
+   for(let b=0;b<count;b++){
+     const t=hash(seed,b*33),r=hash(b+241,seed);
+     const L=wide*(coastal?(b?.337:.567):.724+.181*t),D=deep*(.707+.233*r);
+     const shift=coastal?(b?.314:-.195)*wide:(.5-r)*.106*wide;
+     const sway=(t-.5)*.158*deep,top=base+.154+.256*r;
+     const N=12,phase=6.28*r;
+     function section(a){
+       const R=sqrt(max(0,1-a*a));
+       const u=shift+L*.5*a,v=sway+.081*D*sin(2.184*a+phase);
+       const half=R*D*(.431+.049*sin(3*a+phase));
+       return [u,v-half,v+half]
+     }
+     for(let i=0;i<N;i++){
+       const l=section(i*2/N-1),q=section((i+1)*2/N-1),mid=section((i+.5)*2/N-1);
+       const A=at(l[0],l[1],top),B=at(l[0],l[2],top),C=at(q[0],q[2],top),E=at(q[0],q[1],top);
+       m.face(...(i===0?[B,C,E,A]:[A,B,C,E]),0x5c6247,plain);
+       const [X,_,Z]=at(mid[0],(mid[1]+mid[2])*.5,0),len=q[0]-l[0],breadth=mid[2]-mid[1];
+       bodyAt(m.x+X,m.z+Z,long?len+.009:breadth,long?breadth:len+.009,m.y+base-.041,m.y+top+.148,'planter');
+       for(let k of [1,2]){
+         const P=[...at(l[0],l[k],top)],Q=at(q[0],q[k],top);
+         const R=[Q[0],base-.059,Q[2]],S=[P[0],base-.059,P[2]];
+         m.face(P,Q,R,S,0x9f9b8f,alabaster10);
+         if((k===2&&i>1&&i<10)||i===1||i===10){
+           const a=[P[0],P[2]],b=[Q[0],Q[2]];
+           segment(m,a,b,.203,top-.029,.117,0xd3cabb,alabaster10);
+           if(k===2&&i>2&&i<9&&wide>5.9)segment(m,a,b,.137,top-.067,.029,0xffd8a5,litTrim10)
+         }
+       }
+     }
+     const treeN=coastal?(b?1:2):n;
+     for(let k=0;k<treeN;k++){
+       const range=section(((k+.5)/treeN-.5)*1.196+.22*(r-.5));
+       const [X,Y,Z]=at(range[0],lerpBed(range,.321+.368*hash(seed,k*13)),top-.053);
+       wildStone.coconut(m.x+X,m.y+Y,m.z+Z,h*random(.792,1.175)*(.751+.387*hash(seed+7,k+b*31)),random(0,TAU));
+       wildStone.grow(m.x+X+.317,m.y+top-.024,m.z+Z+.271,1.237,random(0,TAU),.761,k%6,1.033)
+     }
+     function lerpBed(range,u){return range[1]+(range[2]-range[1])*u}
+     const q=ceil11(L*D*.819);
+     for(let i=0;i<q;i++){
+       const range=section(((i+.5)/q-.5)*1.814),a=hash(131*i+seed,b+17);
+       const [U,Y,V]=at(range[0],lerpBed(range,.137+.733*hash(seed,i)),top-.036);
+       fernSites.push([m.x+U,m.y+Y,m.z+V,.691+.971*a,phase+2.4*i,i%4]);
+       if(i%5===1)m.primitive(boulders.geo['stone'+((i+b)%6)+'L'],U,Y+.051,V,.426+.297*a,.283+.53*a,.472,0x8a897d,cliff10,[.151,i*.3,.031])
+     }
+   }
+ }
+ function stonePath11(m){
+   // Shallow stone thresholds break the changes of level at all four
+   // exits. Each tread is a real slab registered at its finished height.
+   for(const k of [-1,1]){
+     deck(m,k*18.347,17.698,4.683,3.182,-.151,0xd7cebb,alabaster10,.149);
+     deck(m,k*18.347,16.682,4.214,1.151,-.071,0xbca884,alabaster10,.092);
+     deck(m,k*10.892,22.357,.887,2.333,-.104,0xc0ac89,alabaster10,.177)
+   }
+   deck(m,0,23.947,6.111,.811,-.088,0xb7a68d,alabaster10,.166);
+   deck(m,-40.1,14.139,5.567,1.846,-.092,0xd0c4ae,alabaster10,.13);
+   // Individual stone landings laid over the continuous level approach.
+   for(let i=0;i<11;i++){
+     const u=(i%2?-1:1)*(.233+.16*hash(i,69)),v=25.451+2.176*i;
+     const w=4.712+.566*sin(.91*i),h=-.196+.013*cos(.771*i);
+     disk(m,u,v,w,2.094,h-.083,.083,.184,i%3?0xd8cdb8:0xbdb8aa,alabaster10);
+     R8.floor(m.x+u,m.z+v,w,2.094,m.y+h,.086)
+   }
+   for(let s of [-1,1]){
+     const X=s*11.849,Z=32.134;
+     // An unbroken stone weir with staggered returns on the garden side.
+     const a=Z+.438*s;
+     m.panel(X,.298,a,5.812,1.119,.451,0xbdb7a6,alabaster10);
+     m.panel(X,.881,a,5.903,.081,.537,0xe6deca,stone);
+     geomBlocked(m,X,a,5.9,.539,-.222,1.151,'wall');
+     for(let j=0;j<8;j++){
+       const x=X+(.5-(j+.5)/8)*5.54;
+       const y=.404+.351*hash(j+64,s*17);
+       m.panel(x,.331,a+.297,.513,y,.189,0x75847a,cliff10);
+       fernSites.push([m.x+x,m.y+.064,m.z+a+.48,.664+.54*hash(j,s),j*1.77,j%4])
+     }
+     m.panel(X,.791,a+.231,5.481,.037,.041,0xffebc7,litTrim10)
+   }
+ }
+
+ // The public slabs keep their surveyed levels. Air supply and curtain
+ // tracks live above a lower finished ceiling over each private suite.
+ function ceilingFinish11(shell,m,r,sx,accent,lam){
+   const h=r.clearH,w=r.w,lodge=!r.ocean,cream=lodge?0xeadfce:0xe5e8e5,
+     sand=lodge?0xc7aa87:0xadaba4,trim=lodge?0x776956:0x53646c;
+   const top=r.h-.482;
+   // The complete suspended volume also stops the camera and jumps. The
+   // lower edge of the window head and the pelmet meet this same datum.
+   shell.panel(0,(h+top)/2,.031,2*w-.179,top-h,14.515,cream,alabaster10);
+   geomBlocked(shell,0,.031,2*w-.179,14.515,h,top-h,'ceiling');
+   for(let s of [-1,1]){
+     const U=s*(w-.278);
+     for(let z of [-4.789,1.427,5.603]){
+       m.panel(U,h-.058,z,.16,.09,1.502,trim,metal);
+       for(let i of [-1,0,1])m.panel(U+.037*i,h-.109,z,.018,.017,1.373,0x29373b,metal)
+     }
+     const W=w-1.15;
+     m.panel(s*(1.073+W*.5),.056,-7.047,W,.102,.054,trim,timber);
+     m.panel(s*(w-.623),.057,7.068,.981,.104,.083,sand,oak);
+     m.panel(s*(w-.601),h-.109,0,.741,.177,13.91,cream,stone);
+     m.panel(s*(w-.961),h-.229,0,.092,.086,13.893,trim,metal);
+     // Narrow reveal illuminates the recess above the baffle.
+     m.panel(s*(w-.896),h-.201,0,.055,.037,13.571,0xd6bf90,metal);
+     const x=s*(w*.5+.636),z=7.057;
+     for(let i of [0,1]){
+       m.panel(x,.017,z+i*.067,w-1.245,.027,.028,trim,metal);
+       m.panel(x,h-.084,z+i*.067,w-1.245,.151,.043,trim,metal)
+     }
+     m.panel(s*1.251,h*.5,7.135,.071,h,.083,trim,metal);
+     m.panel(s*1.327,h*.5,7.137,.036,h,.049,sand,metal);
+     m.panel(s*(w-.319),h*.474,6.878,.57,h*.935,.145,lodge?0xe6d9bf:0xe6e7e1,cloth);
+     // Gently bowed linen returns. Face normals follow each pleat.
+     const p=(j,y)=>[s*(w-.836+.776*j/14),y,6.69+.075*cos(j*PI*.74)+.039*sin(y*1.07+j*.61)];
+     for(let j=0;j<14;j++)for(let t=0;t<3;t++){
+       const y=.047+(h-.224)*t/3,Y=.047+(h-.224)*(t+1)/3;
+       m.face(p(j,y),p(j+1,y),p(j+1,Y),p(j,Y),j%3?0xf2ecdf:0xe0d8c9,cloth)
+     }
+   }
+   // A level threshold, with the door sliding on the rear track.
+   shell.panel(0,.013,7.181,2.398,.024,.201,trim,metal);
+   m.panel(0,.025,7.149,2.372,.009,.021,0xa99a7d,metal);
+   shell.panel(0,h-.143,7.216,2.493,.281,.289,trim,metal);
+   const px=lodge?-.347:-2.356,W=lodge?6.424:7.064;
+   for(let s of [-1,1]){
+     m.panel(px+s*(W/2-.086),h-.26,.149,.136,.112,7.326,cream,stone);
+     m.panel(px,h-.26,.149+s*3.479,W-.276,.112,.119,cream,stone)
+   }
+   // Low-contrast woven rug, with narrow selvage and irregular cut yarn.
+   const rw=r.plan==='twin'?5.863:5.213,cx=-2.42,cz=-.702;
+   for(const side of [-1,1]){
+     const v=cz+side*2.134;
+     m.panel(cx,.004,v,rw,.006,.044,0xbcb4a3,cloth);
+     for(let j=0;j<57;j++){
+       const u=cx+rw*((j+.5)/57-.5);
+       m.panel(u,.005,v+side*.033,.029,.004,.047+.036*hash(j,side),0xcac0ad,cloth,0,[0,.21*sin(j),0])
+     }
+   }
+   if(r.plan!=='soaking'){
+     const d=4.084,w0=4.682;
+     m.panel(sx,.0037,d,w0,.0054,3.724,lodge?0xd4c8ac:0xc3d2d0,cloth,0,[0,lodge?-.012:.018,0]);
+     // A throw bends over the seat, with its underside parallel to the
+     // leading edge of the apron. It stays clear of the tea table.
+     const fold=(j,l)=>{
+       const path=[[2.159,.52],[2.495,.526],[2.845,.538],[2.923,.458],[2.939,.319],[2.96,.157]];
+       const a=path[l],t=j/16,q=.018*sin(5.791*j)+.011*cos(2.342*j+.57*l);
+       return [sx+.913+.577*t+.019*sin(.7*l),a[1]+(l<3?q:.01*sin(j*.722)),a[0]+(l>=3?q:0)]
+     };
+     for(let j=0;j<16;j++)for(let l=0;l<5;l++)
+       m.face(fold(j,l),fold(j+1,l),fold(j+1,l+1),fold(j,l+1),j===1||j===14?0xe1dbcc:accent,cloth);
+     // End table and reading lamp share one footprint.
+     const x=sx+2.478,z=2.249;
+     m.disc(x,.067,z,.263,.106,trim,metal,14);
+     m.disc(x,.328,z,.052,.521,trim,metal,8);
+     m.disc(x,.576,z,.343,.066,sand,oak,18);
+     m.disc(x,.631,z,.155,.048,trim,metal,11);
+     m.disc(x,.998,z,.019,.697,trim,metal,7);
+     m.disc(x,1.286,z,.234,.292,cream,cloth,18);
+     lam.disc(x,1.132,z,.211,.021,0xffe6c3,litTrim10,16);
+     m.disc(x,1.442,z,.049,.036,trim,metal,11);
+     geomBlocked(m,x,z,.685,.685,.005,1.466,'lamp')
+   }
+   // Ribbed timber luminaire at the desk or reading nook.
+   const dropH=r.ocean?1.307:1.385;
+   if(r.plan!=='reading'){
+      const x=r.ocean?-w+1.393:-6.678,z=r.ocean?3.306:3.182;
+      const h0=h-dropH-.159;
+      for(let k=0;k<13;k++){
+        const a=k*TAU/13;
+        m.panel(x+.257*sin(a),h0,z+.257*cos(a),.031,.432,.029,0xa58059,oak,0,[0,a,0])
+      }
+      for(let s of [-1,1])m.disc(x,h0+s*.218,z,.263,.021,trim,metal,15)
+   }
+ }
+
  function hotelTile10(name,rock){
    const src=R8.phong(name,0xffffff,rock?17:49,rock?0x191e21:0x485558,{vertexColors:true});
    src.customProgramCacheKey=()=>name+'-v10';
@@ -1781,8 +2291,8 @@ const Resort9=(()=>{
    // The stair occupies an exterior return, so the landings and the room
    // gallery can share one continuous finished level without an artificial warp.
    const h=bay10(s,f),isTop=f===s.floors,ocean=s.hotel==='tide';
-   const finish=ocean?alabaster10:cliff10;
-   const wallC=ocean?0xdedbd2:0x706c61;
+   const finish=alabaster10;
+   const wallC=ocean?0xdedbd2:0xd7cebd;
    const left=2.626,right=8.272,back=-13.728;
    const w=s.w;
    if(f===1&&s.key!=='cedar'){
@@ -1809,10 +2319,12 @@ const Resort9=(()=>{
    sign(m,5.429,2.614,-13.338,f+'F  /  '+s.title,'STAIR   ·   '+(isTop?'DOWN':'UP'),1.238,0,ocean?'#203c41':'#403f36','#f2ece1');
    if(!isTop){stairPair10(m,s,f,h);landingFinishes10(m,s,f,h)}
    else{
-     deck(m,5.445,-19.819,5.828,12.309,4.314,ocean?pearl10:0x575651,finish);
-     windowRun(m,[2.593,-13.603],[2.593,-25.799],4.169,0,2.542,glass,brass10);
-     windowRun(m,[8.286,-13.603],[8.286,-25.799],4.169,0,2.542,glass,brass10);
-     windowRun(m,[2.557,-25.764],[8.296,-25.764],4.184,0,2.931,glass,brass10);
+     if(ocean)deck(m,5.445,-19.819,5.828,12.309,4.314,ocean?pearl10:0x575651,finish);
+     if(!ocean)lantern11(m,s,f,4.31);else{
+     windowRun(m,[2.593,-13.603],[2.593,-25.799],4.169,0,2.542,aperture11(s),brass10);
+     windowRun(m,[8.286,-13.603],[8.286,-25.799],4.169,0,2.542,aperture11(s),brass10);
+     windowRun(m,[2.557,-25.764],[8.296,-25.764],4.184,0,2.931,aperture11(s),brass10);
+     }
      wall(m,4.036,-13.922,2.777,.132,1.197,brass10,metal,0,'rail');
      wall(m,5.486,-18.387,.106,9.328,1.18,brass10,metal,0,'rail')
    }
@@ -1851,15 +2363,17 @@ const Resort9=(()=>{
        geomBlocked(m,u,(a+b)*.5,.12,abs(b-a)+.083,rise-.226,h*.5+1.352,'rail')
      }
    }
+   if(s.hotel==='palm')lantern11(m,s,f,h);else{
    for(let x of [2.629,8.307]){
-     windowRun(m,[x,-13.653],[x,-25.828],h,0,3.076,tint,ink10);
+     windowRun(m,[x,-13.653],[x,-25.828],h,0,3.076,aperture11(s),ink10);
      m.panel(x,h*.516,-15.478,.224,h,1.122,oakC,satin10);
      m.panel(x,h*.52,-24.889,.211,h,.942,oakC,satin10)
    }
-   windowRun(m,[2.551,-25.797],[8.363,-25.797],h,0,3.086,glass,0x7e8b81);
+   windowRun(m,[2.551,-25.797],[8.363,-25.797],h,0,3.086,aperture11(s),0x7e8b81);
    m.panel(5.445,h*.5-.099,-25.912,5.847,.253,.332,oakC,metal);
    lineLamp(m,5.445,h*.5-.121,-26.093,5.51,.037);
    Skyline9.lamp(m.x+5.472,m.y+h*.51,m.z-26.101,.483,.348,1.093);
+   }
    if(f===1){
      deck(m,5.459,-19.829,5.665,12.221,0,tone,alabaster10);
      wall(m,6.85,-13.962,2.718,.183,2.551,oakC,timber)
@@ -2059,11 +2573,17 @@ const Resort9=(()=>{
      front=(east?[16.232,14.764,13.442,12.267,12.829]:[15.998,12.907,14.861,12.596,14.674])[group];
      r=3.7+group*.147
    }else if(low){
-     w=f===4?27.401:28.697;front=f===4?13.371:12.683;r=1.142
+     // The west return leaves daylight between the two houses. The stone
+     // spa deck is held over a set-back floor; the balconies remain at z=10.57.
+     w=f===4?26.873:f===3?27.111:28.163;
+     off=f===4?.056:f===3?.962:1.458;
+     front=f===4?12.474:f===3?14.462:16.941;r=1.036
    }else{
-     const band=f<=3?0:f<=5?1:f<=7?2:3;
-     w=[14.368,13.112,11.684,10.416][band];front=[16.411,14.268,12.993,11.757][band];
-     off=[.341,.947,.834,.327][band];r=1.387
+     const i=max(0,f-2);
+     const west=[17.36,16.81,15.17,14.91,13.1,12.14,11.03,10.45,9.84][i];
+     const east=[11.69,11.49,11.19,10.95,10.67,10.39,9.98,9.69,9.45][i];
+     w=(east+west)*.5;off=(east-west)*.5;
+     front=[18.94,18.28,17.21,16.37,15.58,14.81,13.937,13.123,12.237][i];r=1.097
    }
    return {sea,main,low,mount,w,front,off,r,back:-13.819}
  }
@@ -2092,8 +2612,8 @@ const Resort9=(()=>{
    for(let i=1;i<outer.length;i++){
      const A=outer[i-1],B=outer[i],C=inner[i],D=inner[i-1];
      const P=(point,h)=>[point[0],y+h-lift,point[1]];
-     const c=p.sea?0xe2e4df:p.low?0x695242:0x605950;
-     const tile=proxy?distant:p.sea?satin10:cliff10;
+     const c=p.sea?0xe2e4df:0xddd6c8;
+     const tile=proxy?distant:p.sea?satin10:alabaster10;
      const shade=p.sea?0xb0b8b4:0x4a413a;
      m.face(P(A,-.285),P(B,-.285),P(B,0),P(A,0),c,tile);
      m.face(P(A,-.285),P(D,-.471),P(C,-.471),P(B,-.285),shade,tile);
@@ -2101,7 +2621,7 @@ const Resort9=(()=>{
      if(!proxy){
        m.face([p.off,y-.471-lift,0],P(D,-.471),P(C,-.471),[p.off,y-.471-lift,0],
          p.sea?0xc8c7bf:0x7a6757,p.sea?alabaster10:oak);
-       m.face(P(D,-.487),P(D,-.426),P(C,-.426),P(C,-.487),p.sea?0xffeccb:0xffd499,litTrim10);
+       if(p.sea)m.face(P(D,-.487),P(D,-.426),P(C,-.426),P(C,-.487),p.sea?0xffeccb:0xffd499,litTrim10);
        if(p.sea){
          m.face(P(A,-.279),P(B,-.279),P(B,-.232),P(A,-.232),haze10,satin10)
        }
@@ -2267,12 +2787,12 @@ const Resort9=(()=>{
    for(let k of [-1,1]){
      const x=k*w;
      if(at&&(s.key==='tide'||k===(s.key==='dawn'||s.key==='palm'?-1:1))){
-       windowRun(m,[x,-13.668],[x,-12.729],h-.341,0,1.791,glass,brass10);
-       windowRun(m,[x,-8.278],[x,-7.191],h-.341,0,1.79,glass,brass10);
+       windowRun(m,[x,-13.668],[x,-12.729],h-.341,0,1.791,aperture11(s),brass10);
+       windowRun(m,[x,-8.278],[x,-7.191],h-.341,0,1.79,aperture11(s),brass10);
        m.panel(x,h-.772,-10.471,.354,.851,4.781,sea?0xc4cbcb:0x6a5242,sea?satin10:timber);
        m.panel(x,h-1.213,-10.471,.374,.043,4.528,0xfbe8c7,litTrim10)
      }else{
-       windowRun(m,[x,-13.72],[x,-7.189],h-.357,0,2.551,glass,brass10)
+       windowRun(m,[x,-13.72],[x,-7.189],h-.357,0,2.551,aperture11(s),brass10)
      }
      for(let j=0;j<3;j++){
        const X=k*(2.19+.344*j);
@@ -2281,8 +2801,8 @@ const Resort9=(()=>{
    }
    lineLamp(m,0,h-.52,-8.061,w*2-.546,.079);
    lineLamp(m,0,h-.537,-12.261,w*2-.538,.073);
-   m.panel(0,.013,-10.143,w*2-.419,.024,2.001,sea?0x596f73:0x857660,cloth);
-   for(let d of [-1,1])m.panel(0,.029,-10.143+d*.911,w*2-.647,.008,.028,sea?0xb4bfb8:0xd2ba8b,cloth);
+   m.panel(0,.0037,-10.143,w*2-.419,.005,2.001,sea?0x596f73:0x857660,cloth);
+   for(let d of [-1,1])m.panel(0,.007,-10.143+d*.911,w*2-.647,.002,.028,sea?0xb4bfb8:0xd2ba8b,cloth);
    const slabX=-min(w*.668,7.034);
    m.panel(slabX,1.831,-13.496,2.738,2.58,.193,sea?0x364f54:0x685143,oak,.03);
    const prompt=roomsByFloor(s,f).map(r=>r.code).join('  ·  ')||s.public[f];
@@ -2296,20 +2816,21 @@ const Resort9=(()=>{
  // level at the outdoor lounge. At check-out the private boundary covers
  // both sides of the door, including the full depth of the balcony.
  function loggia10(shell,m,r){
-   const w=r.w,h=r.h-.493;
-   storefront(shell,-w,w,7.229,h,[[0,2.326]],glass,r.ocean?brass10:umber10);
-   const door=group(r.label+' · 景窗',m.node,0,0,7.234),d=model(door,false);
-   d.panel(0,1.583,0,2.344,3.166,.045,0xaecfd4,glass);
+   const w=r.w,h=r.clearH;
+   storefront(shell,-w,w,7.229,h,[[0,2.326]],aperture11(block10[r.block]),r.ocean?brass10:umber10);
+   const door=group(r.label+' · 景窗',m.node,0,0,7.017),d=model(door,false);
+   d.face([-1.172,.019,0],[1.172,.019,0],[1.172,3.166,0],[-1.172,3.166,0],0xaecfd4,aperture11(block10[r.block]));
+   for(let y of [.046,3.132])d.panel(0,y,0,2.347,.073,.058,bronze10,metal);
    for(let k of [-1,1]){
      d.panel(k*1.143,1.595,0,.054,3.187,.059,bronze10,metal);
      d.panel(k*1.036,1.14,-.039,.035,.613,.048,brass10,metal)
    }
    d.end();
-   block(r.x,r.z+7.222,2.373,.122,0,r.y,r.y+3.357,'balcony10');
+   block(r.x,r.z+7.017,2.373,.122,0,r.y,r.y+3.357,'balcony10');
    r.sliding={door,solid:bounds[bounds.length-1]};
    rail(shell,[-w,10.571],[w,10.571],1.177,0,r.ocean?brass10:bronze10);
    for(let k of [-1,1]){
-     windowRun(shell,[k*w,7.242],[k*w,10.61],h,0,2.037,tint,brass10);
+     windowRun(shell,[k*w,7.242],[k*w,10.61],h,0,2.037,aperture11(block10[r.block]),brass10);
      m.panel(k*w*.553,.035,8.873,w-.097,.061,3.208,r.ocean?0x9b8c7d:0x79604a,timber)
    }
    const q=r.ocean?4.214:3.717;
@@ -2380,7 +2901,8 @@ const Resort9=(()=>{
    m.panel(sx,.665,.769,3.806,.056,.752,pearl10,alabaster10);
    geomBlocked(m,sx,.773,3.836,.74,.251,.437,'counter');
    for(let j=0;j<15;j++)m.panel(sx-1.612+j*.23,.449,1.149,.029,.328,.043,brass10,metal);
-   m.panel(sx,3.337,.779,3.713,.039,.045,warm10,litTrim10);
+   m.panel(sx,3.256,.791,3.773,.085,.226,0x72695a,metal);
+   m.panel(sx,3.211,.827,3.641,.016,.051,0xffeacb,litTrim10);
    if(r.plan!=='twin'){
      m.panel(-1.994,.566,.954,.796,.059,.424,accent,cloth,.029);
      m.panel(-1.991,.603,.952,.741,.036,.397,pearl10,cloth,.012);
@@ -2389,7 +2911,8 @@ const Resort9=(()=>{
    // A stone dado under the warm timber lining prevents a continuous dark
    // band between the wardrobe and floor under evening lighting.
    for(let k of [-1,1])m.panel(k*(r.w-.064),.107,.002,.083,.203,13.979,0x847d72,alabaster10);
-   lineLamp(m,0,r.h-.6,5.962,r.w*2-1.154,.066,0xffedce)
+   m.panel(0,r.clearH-.17,5.963,r.w*2-.78,.186,.145,0x8a7d64,oak);
+   lineLamp(m,0,r.clearH-.176,6.047,r.w*2-1.154,.042,0xffedce)
  }
  function exercise10(site,meditate){
    const title=meditate?'山景呼吸练习':'海景动感单车';
@@ -2507,13 +3030,13 @@ const Resort9=(()=>{
      }
    }
    for(let k of [-1,1]){
-     windowRun(m,[k*w,-7.177],[k*w,7.216],h-.466,0,3.571,glass,sea?brass10:bronze10);
+     windowRun(m,[k*w,-7.177],[k*w,7.216],h-.466,0,3.571,aperture11(s),sea?brass10:bronze10);
      rail(m,[k*w,7.246],[k*w,10.512],1.141,0,brass10);
      m.panel(k*(w-.244),h*.5,6.774,.343,h-.309,.434,sea?pearl10:ash10,sea?satin10:oak);
      pot(g,k*(w-1.401),5.431,.611,0,false);
      lineLamp(g,k*(w-1.187),h-.552,.177,.073,12.441)
    }
-   storefront(m,-w,w,7.215,h-.473,[[0,3.907]],glass,sea?brass10:bronze10);
+   storefront(m,-w,w,7.215,h-.473,[[0,3.907]],aperture11(s),sea?brass10:bronze10);
    rail(m,[-w,10.481],[w,10.481],1.181,0,brass10);
    eveningGlazing10(m,s,f,w);
    sign(g,0,3.114,-7.428,title,'LEVEL   '+f,2.559,PI,bg);
@@ -2725,7 +3248,8 @@ const Resort9=(()=>{
    }
    if(f===2&&s.key==='palm')deck(m,0,.792,53.122,29.132,-.021,0x695741,timber,.391);
    registerCore10(m,s,f);
-   skin10(m,s,f,p);skylineDetail10(m,s,f,p);
+   if(p.sea){skin10(m,s,f,p);skylineDetail10(m,s,f,p)}
+   else lodgeFacade11(m,s,f,p);
    if(terrace){
      crest10(m,s);
      if(s.key==='palm')hotSprings10(m,s);else terraceRoof10(m,s,f);
@@ -2741,20 +3265,20 @@ const Resort9=(()=>{
        if(s.hotel==='palm'){
          wall(m,k*s.w,0,.26,14.588,h,0x87634f,oak);
          if(s.key==='palm')wall(m,k*8.35,0,.195,14.533,h,0x90745a,oak)
-       }else windowRun(m,[k*s.w,-7.252],[k*s.w,7.237],h-.479,0,3.332,tint,0x6a6256);
+       }else windowRun(m,[k*s.w,-7.252],[k*s.w,7.237],h-.479,0,3.332,aperture11(s),0x6a6256);
        post(m,k*s.w,7.156,h,.136,s.hotel==='tide'?brass10:umber10,metal)
      }
      eveningGlazing10(m,s,f,s.w)
    }else club10(m,s,f,h);
    const pass=f===2||f===3;
    corridor10(m,s,f,h,pass);
-   facadeFins10(m,s,f,p);
+   if(p.sea)facadeFins10(m,s,f,p);
    m.end();return m
  }
  function hotelLevels10(s){
    const parts=[];for(let i=2;i<=s.floors;i++)parts.push(registerFloor10(s,i));
    collectTower10(s,parts);
-   slopeSpine10(s)
+   if(s.hotel==='tide')slopeSpine10(s)
  }
  function bridge10(a,b,f){
    const signX=Math.sign(b.x-a.x),A=a.x+a.w*signX,B=b.x-b.w*signX;
@@ -2843,41 +3367,67 @@ const Resort9=(()=>{
    R8.printOn(m.node,lettering10.get(key),x+.05*dx,y,z+.05*dz,width,width*184/768,angle);
    for(let k of [-1,1])m.panel(x+.047*dx,y+.151*width*k,z+.047*dz,width+.261,.016,.021,0xb6a28a,metal,0,[0,angle,0])
  }
+ // Low folded mineral roof. The thin standing seams and the visible timber
+ // rails use the same raked section as the upper sheet and its underside.
  function lodgeRoof10(m,x,z,w,d,y,h){
-   const rain=(side,q,u)=>[x+w*q*.5,y+h*(1-u)+.337*u*u+.146*sq(q),z+side*d*.5*u];
+   const wide=w>d,span=wide?w:d,run=wide?d:w;
+   const top=min(h*.67,.13*run),edge=0xe4dfd3,lining=0xb99f79,coat=0x596c6e;
+   const rib=(u,v,r=0)=>[x+(wide?u:v),y+.291+top*(1-abs(v)*2/run)+r,z+(wide?v:u)];
+   const beam=(A,B,width,depth,col,mat)=>{
+     const dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],l=hypot(dx,dy,dz);
+     m.panel((A[0]+B[0])*.5,(A[1]+B[1])*.5,(A[2]+B[2])*.5,width,depth,l,col,mat,0,[-Math.atan2(dy,hypot(dx,dz)),Math.atan2(dx,dz),0])
+   };
+   const N=Math.ceil((span-.309)/.66),X=span/2,Z=run*.5;
    for(let k of [-1,1]){
-     for(let j=0;j<6;j++){
-       const p=j/6,t=(j+1)/6;
-       m.face(rain(k,-1,p),rain(k,1,p),rain(k,1,t),rain(k,-1,t),0x3e4948,satin10)
+     const a=rib(-X,0),b=rib(X,0),c=rib(X,Z*k),e=rib(-X,Z*k);
+     m.face(a,b,c,e,coat,satin10);
+     m.face(rib(-X,Z*k,-.198),rib(X,Z*k,-.198),rib(X,0,-.198),rib(-X,0,-.198),lining,oak);
+     beam(rib(-X,Z*k,-.185),rib(X,Z*k,-.185),.245,.424,edge,alabaster10);
+     beam(rib(-X,Z*k*.953,-.377),rib(X,Z*k*.953,-.377),.103,.088,0x48504f,metal);
+     beam(rib(-X,Z*k*.881,-.231),rib(X,Z*k*.881,-.231),.046,.024,0xffe1b1,litTrim10);
+     for(let s of [-1,1]){
+       beam(rib(s*X,0,-.161),rib(s*X,Z*k,-.161),.248,.402,edge,alabaster10)
      }
-     const n=Math.ceil(w/.673);
-     for(let i=0;i<=n;i++){
-       const f=i/n*2-1;
-       m.pole(rain(k,f,.01),rain(k,f,1),.034,0x737c77,metal,6);
-       const a=rain(k,f,.013),b=rain(k,f,1);a[1]-=.133;b[1]-=.157;
-       m.pole(a,b,.077,0x826141,oak,7)
+     for(let j=0;j<=N;j++){
+       const u=L(-X+.155,X-.155,j/N);
+       beam(rib(u,0,-.282),rib(u,Z*k,-.282),.106,.189,0xb19773,oak);
+       if(j%2===0)beam(rib(u,0,.014),rib(u,Z*k,.014),.043,.047,0x6b7979,metal)
      }
-     m.panel(x,y+.22,z+d*.5*k,w+.253,.272,.274,0x433d38,timber);
-     m.panel(x,y+.08,z+d*.5*k,w-.027,.061,.079,0xffd3a5,litTrim10);
-     for(let e of [-1,1]){
-       m.pole(rain(k,e,0),rain(k,e,1),.129,0x56483a,timber,8);
-       m.face([x+.5*e*w,y,z],rain(k,e,0),rain(k,e,1),[x+.5*e*w,y,z+k*.5*d],0x73503c,oak)
+     const rows=ceil11(run/.97);
+     for(let j=0;j<rows;j++){
+       const v=Z*k*(j+.5)/rows,H=y+.291+top*(1-j/rows);
+       geomBlocked(m,x+(wide?0:v),z+(wide?v:0),wide?w+.161:Z/rows+.012,wide?Z/rows+.012:d+.161,H-.441-top/rows,.508+top/rows,'roof')
      }
    }
-   m.panel(x,y+h+.129,z,w+.547,.197,.319,0x414d4b,satin10);
-   m.panel(x,y-.039,z,w-.231,.194,d-.276,0x957554,oak);
-   geomBlocked(m,x,z,w,d,y-.159,h+.441,'roof')
+   beam(rib(-X,0,.037),rib(X,0,.037),.22,.129,0x526463,metal);
+   beam(rib(-X,0,-.449),rib(X,0,-.449),.249,.382,0x917b5c,oak);
+   // Cross ties bear on the column lines. A short king post brings
+   // the folded ridge down onto each tie, including the transverse roof.
+   const M=ceil11((span-2.04)/5.773);
+   for(let j=0;j<=M;j++){
+     const u=L(-X+1.018,X-1.018,j/M);
+     const rail=(v,t)=>[x+(wide?u:v),y+t,z+(wide?v:u)];
+     beam(rail(-Z+.26,-.189),rail(Z-.26,-.189),.268,.468,0x9c866a,timber);
+     const mid=rail(0,(top-.338)*.5);
+     m.panel(...mid,.241,top+.046,.241,0x65736f,metal);
+     for(let k of [-1,1]){
+       beam(rail(k*Z*.522,-.117),rib(u,k*Z*.076,-.319),.143,.196,0xaf9575,oak);
+       const bar=rail(k*Z*.837,-.172);
+       m.panel(...bar,.314,.527,.314,0x606e6b,metal)
+     }
+   }
+   for(let k of [-1,1]){
+     const v=k*Z*.837;
+     const P=(u)=>[x+(wide?u:v),y-.303,z+(wide?v:u)];
+     beam(P(-X+.267),P(X-.267),.258,.367,0x89775f,timber)
+   }
+   geomBlocked(m,x,z,w-.312,d-.257,y-.48,.522,'roof')
  }
+
  function arrival10(m,front,h,tall){
    if(tall){porteCochere10(m,front,h);frontBays10(m,24.658,front,h)}
    else{
-     lodgeRoof10(m,0,front+3.603,24.381,10.582,h-.672,1.723);
-     for(let k of [-1,1])for(let x of [5.056,10.219]){
-       post(m,k*x,front+6.846,h-.354,.167,0x796349,timber);
-       m.panel(k*x,.51,front+6.846,.685,1.189,.644,0x605b51,cliff10);
-       geomBlocked(m,k*x,front+6.846,.71,.66,-.22,1.367,'post')
-     }
-     nameplate10(m,0,h-.986,front+9.016,'岩木温泉旅馆','S T O N E   G A R D E N',4.026,true)
+     gardenEntry11(m,front);
    }
    const f=tall?'tide':'palm';
    for(let k of [-1,1]){
@@ -2973,21 +3523,27 @@ const Resort9=(()=>{
    const s=block10.cedar;
    const m=lot('杉隐 · 山石茶庭',s.x,s.z),g=detail(m,'杉隐 · 石与茶',51);
    const w=11.673,h=5;
-   deck(m,0,-.362,24.259,27.224,0,0x877e72,cliff10);
+   deck(m,0,-.362,24.259,27.224,0,0xb5ac9e,alabaster10);
    for(let k of [-1,1]){
-     wall(m,k*w,-2.408,.321,22.627,h,0x595754,cliff10);
-     windowRun(m,[k*w,8.571],[k*w,12.114],4.663,0,1.794,glass,bronze10);
-     wall(m,k*9.915,-13.722,3.367,.319,h,0x544d41,cliff10);
-     for(let x of [5.97,10.534])post(m,x*k,11.812,h,.229,0x7d5d44,timber);
+     wall(m,k*w,-2.408,.321,22.627,h,0xc4bbaa,alabaster10);
+     windowRun(m,[k*w,8.571],[k*w,12.114],4.663,0,1.794,aperture11(s),bronze10);
+     wall(m,k*9.915,-13.722,3.367,.319,h,0xbab5a8,alabaster10);
+     for(let x of [5.97,10.534])post(m,x*k,11.812,h,.229,0x9d7f63,oak);
      seat(g,k*5.239,3.438,3.572,0x9c937f);
      bistro(g,k*5.211,5.251,.647);Haven.cup(g,k*5.437,.834,5.157,0x315451);
      tableForTwo10(g,k*4.633,-3.297,'cafe',2);
      pot(g,k*8.911,-5.126,.618);
      actionAt(s.x+k*5.233,m.y,s.z+4.379,1.611,'山石茶庭 · 入座',()=>seatPause(s.x+k*5.253,3.218,s.z+3.476,PI,-.116,'杉隐 · 山石茶庭'))
    }
-   storefront(m,-w,w,12.139,h-.344,[[0,4.481]],glass,0x5c4736);
-   lodgeRoof10(m,0,13.811,19.379,5.684,4.161,1.048);
-   nameplate10(m,0,3.78,16.672,'杉隐楼','C E D A R     /     L O D G E',2.983,true);
+   storefront(m,-w,w,12.139,h-.344,[[0,4.481]],aperture11(s),0x5c4736);
+   lodgeRoof10(m,0,18.57,19.871,5.37,4.122,.759);
+   for(let k of [-1,1]){
+     gardenPier11(m,k*5.97,19.916,3.981,-.19);
+     m.panel(k*5.97,3.867,18.198,.28,.398,5.733,0x937f62,timber);
+     m.panel(0,4.016,18.53+k*1.387,18.627,.337,.276,0x9b8768,oak)
+   }
+   for(const k of [-1,1])m.panel(k*1.113,3.969,20.641,.054,.854,.052,0x676456,metal);
+   nameplate10(m,0,3.45,20.641,'杉隐楼','C E D A R     /     L O D G E',2.983,true);
    registerCore10(m,s,1);
    publicRooms10.push({id:s.key,f:1,x:s.x,y:m.y,z:s.z,title:s.public[1]});
    sculpture(g,0,-1.557,0,1.102,0x93836d);
@@ -3034,10 +3590,34 @@ const Resort9=(()=>{
      steam10(m,X,4.472,10.793);
      for(let j of [-1,1])for(let b of [-1,1]){
        let x=X+j*6.65,z=4.716+b*4.92;
-       post(m,x,z,4.738,.173,0x62482f,timber);
+       post(m,x,z,4.738,.198,0xa88a69,oak);
        drop(sky,x-.537*j,z-.53*b,4.563,1.286,.227)
      }
-     for(let j=-8;j<=8;j++)m.panel(X+j*.899,4.731,4.667,.233,.196,11.998,0x795436,timber);
+     // A half-depth roof shelters the resting edge, leaving open sky
+     // over the outward half of each spring.
+     lodgeRoof10(m,X,1.294,14.911,6.231,4.876,1.032);
+     for(let j=-10;j<=10;j++)m.panel(X+j*.681,4.763,6.861,.114,.178,7.396,0xa28a6f,oak);
+     for(let t of [-1,1]){
+       m.panel(X+t*6.65,4.566,4.674,.278,.417,11.942,0x8b7558,oak);
+       for(let k of [-1,1])m.panel(X+t*6.65,3.917,4.716+k*4.92,.432,.177,.43,0x5d6864,metal)
+     }
+     // A stiffened portal spans the pool. Clad timber knees join the
+     // outside columns to the forward girder. The top remains permeable.
+     m.panel(X,4.627,10.312,15.212,.571,.463,0xdfd9ca,alabaster10);
+     m.panel(X,4.314,10.283,15.067,.103,.327,0x4f5b57,metal);
+     m.panel(X,4.207,10.118,14.871,.169,.267,0xb39571,oak);
+     m.panel(X,4.185,10.258,14.034,.047,.044,0xffdeab,litTrim10);
+     for(const t of [-1,1]){
+       const U=X+t*6.65;
+       m.panel(U,2.211,9.636,.597,4.426,.576,0xdeceba,alabaster10);
+       m.panel(U,2.179,9.949,.279,4.094,.116,0x998267,oak);
+       m.panel(U,4.123,9.793,.664,.337,1.388,0x66716c,metal);
+       m.panel(U-.707*t,3.824,9.705,.246,1.803,.333,0x93856d,oak,0,[0,0,t*.913]);
+       m.panel(U,4.433,6.864,.526,.534,7.196,0xccc1ac,alabaster10);
+       geomBlocked(m,U,9.661,.612,.735,0,4.409,'post');
+       geomBlocked(m,U-.633*t,9.73,1.813,.46,3.196,1.313,'post')
+     }
+     geomBlocked(m,X,6.844,15.187,7.423,4.124,.834,'roof');
      for(let i of [-1,1])m.panel(X,4.608,4.652+i*4.947,15.172,.297,.343,tea,timber);
      actionAt(m.x+X,m.y,m.z-.636,2.117,'温泉 · 入浴',()=>enterWater(m.x+X,m.y+.687,m.z+4.472,12.446,8.513,true));
      daybeds(sky,X,-5.757,3);
@@ -3104,7 +3684,7 @@ const Resort9=(()=>{
        const x=-11.431-4.965*j;
        for(let k of [-1,1]){
          const z=23.36+k*1.578;
-         post(t,x,z,3.593,.101,0x614532,oak,-.237);
+         gardenPier11(t,x,z,3.317,-.232);
          t.panel(x,.101,z,.366,.716,.354,0x71685e,cliff10);
          if(k===1){
            t.panel(x,1.497,z,.271,.583,.267,0xffe9c2,litTrim10);
@@ -3126,16 +3706,16 @@ const Resort9=(()=>{
  function farHotel10(m,id,ox,oy,oz){
    const sea=id==='tide';
    const box=(x,y,z,w,h,d,c)=>m.panel(x,y+h*.5,z,w,h,d,c,distant);
-   const band=sea?0xd8deda:0x7c6450;
+   const band=sea?0xd8deda:0xd7d3c8;
    for(let s of tiers)if(s.hotel===id){
      const tx=s.x-ox,tz=s.z-oz,height=level10(s,s.floors)-oy;
-     const col=s.key==='palm'?0x614e3e:sea?0x4c6e77:0x4c524b;
+     const col=sea?0x4c6e77:0x998a75;
      const shell=group(s.title+' · 水平轮廓',m.parent,tx,0,tz);
      const fine=model(shell,false);
      const base=bay10(s,1),wide=s.key==='tide'||s.key==='palm'?50:s.key==='cedar'?23.423:33.46;
      box(tx,0,tz+.717,wide,base-.126,26.931,col);
      box(tx,base-.357,tz+.263,wide+1.46,.387,29.287,band);
-     box(tx+5.427,0,tz-19.769,5.652,height+4.346,12.262,sea?0x657779:0x665b53);
+     box(tx+5.427,0,tz-19.769,5.652,height+4.346,12.262,sea?0x657779:0xc2b7a1);
      for(let f=2;f<=s.floors;f++){
        const p=plan10(s,f),h=bay10(s,f),Y=level10(s,f)-oy;
        ribbon10(fine,p,Y,3,true);
@@ -3152,6 +3732,17 @@ const Resort9=(()=>{
          box(tx+s.w*k,Y,tz+7.121,.253,h,.653,sea?0xa89478:0x754c36);
          box(tx+(s.w-.528)*k,Y,tz+8.391,.527,h,.424,sea?0xa9957c:0x6c533c);
          if((f+(k===1?1:0))%2===0)box(tx+k*(s.w-.632)*.61,Y+.056,tz+p.front-.914,s.w*.557,.617,1.021,0x466251)
+       }
+     }
+     if(!sea){
+       for(let f=2;f<=s.floors;f++){
+         const p=plan10(s,f),Y=level10(s,f)-oy;
+         box(tx+p.off,Y-.661,tz+p.front-.427,p.w*2-.771,.518,.783,0xe0d9c9);
+         box(tx+p.off,Y-.742,tz+p.front-.441,p.w*2-1.123,.12,.713,0x7c6957);
+         if(f<s.floors)for(const k of [-1,1]){
+           box(tx+k*(s.w-.449),Y,tz+9.91,1.091,4.537,.737,0xd4cdbc);
+           box(tx+p.off+k*p.w,Y-.539,tz-.88,.338,.521,p.front+10.92,0xdad3c6)
+         }
        }
      }
      fine.end();
@@ -3172,7 +3763,13 @@ const Resort9=(()=>{
          for(let i=-4;i<=4;i++)box(tx+k*14.91+i*1.612,height+4.719,tz+4.513,.433,.237,11.734,0x806b55)
        }
        box(tx,height+4.214,tz-3.647,13.741,1.232,14.619,0x5a5549);
-       box(tx,4.312,tz+18.187,24.371,.571,10.274,0x695648)
+       box(tx,4.221,tz+20.312,26.314,.783,8.362,0xd4c8ad);
+       for(let k of [-1,1]){
+         box(tx+k*14.914,height+4.605,tz+1.294,15.263,.798,6.322,0xc8c4b4);
+         box(tx+k*14.914,height+4.423,tz+10.398,14.812,.529,.487,0xe0d9c9);
+         for(const t of [-1,1])box(tx+k*14.914+t*6.65,height,tz+9.636,.462,4.537,.462,0xb39c83);
+         box(tx+k*10.219,0,tz+22.093,.6,4.448,.6,0xa68d74)
+       }
      }else{
        box(tx,height+4.353,tz-3.64,17.848,.616,14.578,sea?0xddd6c6:0x736458);
        if(!sea)box(tx,height+.027,tz+5.822,11.921,.612,6.377,0x456961)
@@ -3234,7 +3831,8 @@ const Resort9=(()=>{
        float dim10=mask10.y;
        vec3 tone10=mix(vec3(.039,.108,.119),vec3(.176,.318,.354),shore10);
        if(hotelPalm10)tone10=mix(vec3(.051,.071,.061),vec3(.196,.226,.188),shore10);
-       float reflectionStrength10=.19+.37*edge10+.056*seed10;
+       float range10=smoothstep(3.1,19.,d10);
+       float reflectionStrength10=.24+.27*range10+.278*edge10+.041*seed10;
        vec3 surface10=mix(tone10,sky10*.49,reflectionStrength10)*(.674+.427*seed10);
        float flash10=pow(max(0.,dot(ray10,normalize(solar10))),92.);
        surface10+=vec3(.91,.784,.632)*flash10*.573;
@@ -3253,7 +3851,9 @@ const Resort9=(()=>{
        float bright10=smoothstep(.157,.484,seed10)*(.393+.616*seed10);
        float artificial10=gloom10*(.33+.48*deep10);
        surface10=surface10*rise10+evening10*(bright10*topWash10*mix(1.,curtains10,cloth10)*artificial10*active10+.013);
-       float alpha10=clamp(.478+smoothstep(11.,54.,d10)*.392+.14*edge10,.42,.981);
+       float dayMask10=(.284+.487*range10+.102*smoothstep(37.,98.,d10));
+       float nightMask10=.138+.183*range10;
+       float alpha10=clamp(mix(dayMask10,nightMask10,.37*gloom10+.63*deep10)+.133*edge10,.126,.949);
        gl_FragColor=vec4(surface10,alpha10);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
@@ -3334,7 +3934,7 @@ const Resort9=(()=>{
      const a=outline[i-1],b=outline[i],dx=b[0]-a[0],dz=b[1]-a[1],length=hypot(dx,dz);
      if(length<.09)continue;
      const x=(a[0]+b[0])*.5,z=(a[1]+b[1])*.5;
-     const cut=sea?terrace?7.293:main?4.43:4.062:p.low?19.324:4.334;
+     const cut=terrace?10.43:main?8.996:7.997;
      const open=abs(x)<cut&&z>7.747;
      const height=open?1.137:yClear;
      if(open){
@@ -3343,7 +3943,10 @@ const Resort9=(()=>{
        glazeBay10(m,A,B,.077,height,f+i,true);
        slat10(m,A,B,height-.048,height,.074,bead,pierMat10)
      }else{
-       glazeBay10(m,a,b,.176,height,f*19+i,false,sea?.147:.371);
+       const shoulder=abs(x)>s.w+.8&&z<6.317;
+       if(shoulder&&(i+f)%4===0){
+         segment(m,a,b,.39,.042,height-.062,0xdddcd2,alabaster10,'facade')
+       }else glazeBay10(m,a,b,.176,height,f*19+i,false,.147);
        slat10(m,a,b,.006,.344,.151,sea?0x455a5b:0x4f483e,sea?satin10:oak);
        if(i%4===0&&z>-7){
          const u=dz/length,v=-dx/length;
@@ -3365,7 +3968,7 @@ const Resort9=(()=>{
    }
    // The section of every tower reads differently from each coast.
    const mark=sea?0x4e6264:0x4f4538;
-   if(spine){
+   if(spine&&f===17){
      // Vertical glazed oriel with twin warm-metal jambs and a quiet central
      // reveal. The centre of the guest terrace remains an open lookout.
      const x=2.487+.193*sin(.299*f),z=10.823,w=2.549;
@@ -3496,13 +4099,13 @@ const Resort9=(()=>{
    if(w<2.881||f===1){
      wall(m,x,-13.727,w,.286,h,c,mat);return
    }
-   wall(m,x,-13.728,w,.294,.937,sea?0x607372:0x695e51,mat);
-   windowRun(m,[x0,-13.732],[x1,-13.732],h-1.457,.921,2.717,tint,sea?0x4e6562:0x493e33);
-   wall(m,x,-13.728,w,.269,.534,sea?0xd4d8d3:0x5f5446,mat,h-.534);
+   wall(m,x,-13.728,w,.294,.937,sea?0x607372:0xb8b2a7,mat);
+   windowRun(m,[x0,-13.732],[x1,-13.732],h-1.457,.921,2.717,aperture11(s),sea?0x4e6562:0x493e33);
+   wall(m,x,-13.728,w,.269,.534,sea?0xd4d8d3:0xd9d3c4,mat,h-.534);
+   if(!sea)return;
    const n=Math.ceil(w/1.736);
    for(let i=0;i<n;i++){
      const A=x0+i*w/n,B=x0+(i+1)*w/n;
-     glazeBay10(m,[A,-13.795],[B,-13.795],.791,h-.486,f*29+i);
      m.panel(A,h*.5,-13.946,.111,h,.399,sea?0xc4beb2:0x795f46,pierMat10);
      m.panel(A+.147,h*.5,-13.96,.047,h-.123,.377,sea?0x74746b:0x7f674b,metal)
    }
@@ -3515,7 +4118,7 @@ const Resort9=(()=>{
    const h=bay10(s,f),sea=p.sea;
    // Closing the glazed oriel hides the lift shaft from the approach. The
    // edge is completely outside the guarded loggia where the player stands.
-   if(sea){
+   if(sea&&s.public[f]&&f!==17){
      const span=s.key==='tide'?2.314:1.543;
      const sign=s.key==='dawn'?1:s.key==='folio'?-1:0;
      const u=sign*.832;
@@ -3663,7 +4266,7 @@ const Resort9=(()=>{
    const palettes=['#376477','#87675d','#657767','#777074','#275969','#684c65'];
    const swatch=palettes[(r.n-1)%6];
    shifted(r.x,r.y,r.z,0,()=>{
-     furnishings.rug(cx,.028,cz+.451,twin?5.863:5.213,4.269,r.ocean?'#b8bcb6':'#c3b292');
+     furnishings.rug(cx,.006,cz+.451,twin?5.863:5.213,4.269,r.ocean?'#b8bcb6':'#c3b292');
      const n=twin?2:1;
      for(let i=0;i<n;i++){
        const x=cx+(twin?(i*2-1)*1.176:0);
@@ -3671,15 +4274,16 @@ const Resort9=(()=>{
        furnishings.duvet(x,Y,cz+.249,w,1.917,low?.29:.394,low?'#f4eee0':'#fffaf2');
        furnishings.shawl(x,Y+.075,cz+.731,w+.087,twin?.462:.639,swatch,low?.274:.343);
        for(let q of twin?[0]:[-1,1]){
-         furnishings.cube(x+q*.73,Y+.133,cz-.708,twin?1.224:1.319,.303,.682,'#fcf4e8',.132,1,.226,q*.054,.031*q);
-         furnishings.cube(x+q*.586,Y+.247,cz-.531,.694,.488,.241,low?'#b9ab8a':'#d4c7b1',.124,1,-.244,-.1*q,.076*q)
+         const shift=(hash((r.n%6)*9+i,q+11)-.5)*.12;
+         furnishings.cube(x+q*.73+shift,Y+.133,cz-.708+.55*shift,twin?1.224:1.319,.303,.682,'#fcf4e8',.132,1,.226,q*.054+shift,.031*q);
+         furnishings.cube(x+q*.586+shift*.74,Y+.247,cz-.531-.83*shift,.694,.488,.241,low?'#b9ab8a':'#d4c7b1',.124,1,-.244,-.1*q+1.31*shift,.076*q+shift)
        }
      }
      furnishings.shadow(cx,.016,cz,twin?4.931:4.717,4.176)
    })
  }
  function ceilingPanels10(m,r,mat){
-   const X=-2.42,Y=r.h-.522;
+   const X=-2.42,Y=r.clearH-.011;
    const timberRibs=r.plan==='tatami'||r.plan==='reading';
    const px=timberRibs?-.347:-2.356;
    const top=Y-.249,W=timberRibs?6.424:7.064;
@@ -3688,23 +4292,23 @@ const Resort9=(()=>{
      const x=px+k*W*.5;
      m.panel(x,top,.149,.167,.21,7.338,r.ocean?0x836c56:0x594531,oak);
      m.panel(px,top,.149+k*3.561,W,.19,.171,r.ocean?0x836c56:0x594531,oak);
-     lineLamp(m,x-.144*k,top-.011,.149,.072,7.161,0xffeacc);
-     lineLamp(m,px,top-.012,.149+k*3.415,W-.392,.058,0xffefd6)
+     lineLamp(m,x-.144*k,top+.054,.149,.072,7.161,0xffeacc);
+     lineLamp(m,px,top+.059,.149+k*3.415,W-.392,.058,0xffefd6)
    }
    if(timberRibs)for(let t=-6;t<=6;t++)m.panel(px+.433*t,top-.027,.162,.078,.111,6.944,0x806747,oak);
    if(r.plan==='executive'){
      // Joinery and an open pivot screen at the sitting room. The glass and
      // blades begin beyond the principal view from the suite entrance.
      wall(m,3.512,4.589,.16,4.102,.874,0x61534b,oak);
-     windowRun(m,[3.511,2.549],[3.511,6.647],2.963,.832,1.035,glass,brass10);
-     for(let j=0;j<9;j++)m.panel(3.476,2.316,2.797+.435*j,.318,2.967,.057,0x825f45,oak,0,[0,.346,0]);
-     m.panel(3.547,3.877,4.576,.419,.228,4.361,0x775c4e,oak);
-     lineLamp(m,3.737,3.753,4.584,.04,4.161);
+     windowRun(m,[3.511,2.549],[3.511,6.647],2.435,.832,1.035,glass,brass10);
+     for(let j=0;j<9;j++)m.panel(3.476,2.029,2.797+.435*j,.318,2.404,.057,0x825f45,oak,0,[0,.346,0]);
+     m.panel(3.547,3.301,4.576,.419,.228,4.361,0x775c4e,oak);
+     lineLamp(m,3.737,3.176,4.584,.04,4.161);
      for(let i=0;i<3;i++){
-       m.panel(-4.618-i*.41,2.912,5.89,.169,2.997,.233,0x795d48,oak);
+       m.panel(-4.618-i*.41,2.326,5.89,.169,1.934,.233,0x795d48,oak);
        m.panel(-4.623-i*.41,1.38,5.894,.233,.081,.283,0xf8e2b4,litTrim10)
      }
-     geomBlocked(m,-5.04,5.894,1.081,.269,1.33,3.17,'screen')
+     geomBlocked(m,-5.04,5.894,1.081,.269,1.33,2.011,'screen')
    }
    // Creased linen and an integrated bedside cupboard sit below a backlit
    // fine screen. Mountain rooms use paper lanterns with bamboo hoops.
@@ -3713,7 +4317,7 @@ const Resort9=(()=>{
        const x=X+k*2.069;
        m.bulb(x,1.733,-1.899,.229,.293,.223,0xffdeb2,litTrim10);
        for(let i=-2;i<=2;i++)m.disc(x,1.729+i*.081,-1.899,.234*sqrt(1-.083*i*i),.011,0x684a30,timber,14);
-       for(let j=0;j<6;j++)m.panel(x+.096*(j-2.5),2.812,-2.33,.031,2.34,.047,0x664c37,timber)
+       for(let j=0;j<6;j++)m.panel(x+.096*(j-2.5),2.456,-2.33,.031,1.888,.047,0x664c37,timber)
      }
    }
  }
@@ -3749,9 +4353,9 @@ const Resort9=(()=>{
      soakWindow10(m,r,X,4.911);
      seat(m,X+1.626,2.237,1.774,0xbdc2b5,-PI/2);
      for(let i=0;i<9;i++){
-       m.panel(4.198,2.16,3.451+i*.283,.219,4.218,.064,0x866f58,oak,0,[0,.42,0])
+       m.panel(4.198,1.742,3.451+i*.283,.219,3.427,.064,0x866f58,oak,0,[0,.42,0])
      }
-     geomBlocked(m,4.198,4.609,.243,2.583,0,4.116,'partition')
+     geomBlocked(m,4.198,4.609,.243,2.583,0,3.447,'partition')
    }else{
      seat(m,sx,2.426,3.852,r.ocean?0xd5cbb6:0xb79a79,0);
      if(r.plan!=='executive')seat(m,sx-2.726,4.229,1.792,accent,PI/2);
@@ -3909,11 +4513,11 @@ const Resort9=(()=>{
  function cedarLobby10(m){
    const s=block10.palm,front=14.813,w=25.661,H=5;
    const g=detail(m,'岩木 · 温泉到达厅',67);
-   deck(m,0,.146,53.729,31.968,0,0x827564,cliff10);
+   deck(m,0,.146,53.729,31.968,0,0xc8c2b4,alabaster10);
    registerCore10(m,s,1);
    arrival10(m,front,H,false);
    for(let k of [-1,1]){
-     wall(m,k*w,.541,.339,28.979,H,0x696457,cliff10);
+     wall(m,k*w,.541,.339,28.979,H,0xd8cebb,alabaster10);
      for(let i=0;i<11;i++){
        const z=-11.214+2.221*i;
        m.panel(k*(w-.253),2.351,z,.341,4.693,.209,0x77644a,timber)
@@ -3921,12 +4525,12 @@ const Resort9=(()=>{
      for(let X of [10.617,23.367]){
        const x=X*k;
        for(let z of [-9.634,.921,11.927]){
-         m.panel(x,2.413,z,.371,4.981,.466,0x69513c,timber);
-         m.panel(x,.686,z,.582,1.466,.61,0x777165,cliff10);
+         m.panel(x,2.413,z,.371,4.981,.466,0xaa9278,oak);
+         m.panel(x,.686,z,.582,1.466,.61,0xbcb8ab,alabaster10);
          geomBlocked(m,x,z,.601,.616,0,H,'post')
        }
      }
-     m.panel(k*4.279,.031,8.082,.123,.067,13.437,0x433b33,timber);
+     m.panel(k*4.279,.031,8.082,.123,.067,13.437,0x78654c,timber);
      koi10(g,k*6.91,7.275,4.173,8.46);
      rakedGarden10(g,k*6.928,-.741,3.32,2.26);
      stoneLamp10(g,k*6.376,7.421,.159);
@@ -3954,7 +4558,7 @@ const Resort9=(()=>{
      wall(g,k*10.021,-10.741,.694,4.911,3.994,0x746650,cliff10);
      lineLamp(g,k*9.637,3.716,-10.829,.088,4.449)
    }
-   storefront(m,-w,w,front,4.683,[[-18.347,3.568],[0,6.151],[18.347,3.568]],glass,bronze10);
+   storefront(m,-w,w,front,4.683,[[-18.347,3.568],[0,6.151],[18.347,3.568]],aperture11(s),bronze10);
    m.panel(0,.001,7.161,8.161,.014,15.812,0xb49879,oak);
    for(let j=0;j<39;j++)m.panel(0,.009,.071+.377*j,8.162,.006,.014,0x6e5643,timber);
    m.panel(0,.011,6.137,4.858,.008,9.169,0x7b8274,cloth);
@@ -3962,13 +4566,13 @@ const Resort9=(()=>{
    // Exposed timber ceiling ties and travertine strip lighting.
    for(let j=-11;j<=11;j++){
      const x=2.157*j;
-     m.panel(x,4.233,.38,.157,.469,28.766,0x624730,timber);
+     m.panel(x,4.233,.38,.157,.469,28.766,0xa58b6e,oak);
      if(j%3===0)lineLamp(m,x,4.027,.113,.079,25.414,0xffe6bc)
    }
-   for(let j=-2;j<=2;j++)m.panel(0,4.411,j*5.571,51.251,.271,.218,0x746049,oak);
-   wall(g,0,-4.267,9.514,.571,4.516,0x6d6f61,cliff10);
+   for(let j=-2;j<=2;j++)m.panel(0,4.411,j*5.571,51.251,.271,.218,0xb29d7e,oak);
+   wall(g,0,-4.267,9.514,.571,4.516,0xaaa99e,alabaster10);
    for(let k of [-1,1]){
-      for(let j=0;j<9;j++)g.panel(k*(2.141+.237*j),2.247,-3.836,.067,4.487,.331,0x765337,timber,0,[0,.381*k,0]);
+      for(let j=0;j<9;j++)g.panel(k*(2.141+.237*j),2.247,-3.836,.067,4.487,.331,0x9c815d,oak,0,[0,.381*k,0]);
       sign(g,k*4.411,2.048,-3.901,'电梯','LIFT',.821,0,'#473c33');
       pot(g,k*4.144,-2.716,.583)
    }
@@ -3998,12 +4602,12 @@ const Resort9=(()=>{
    }
  }
  function carpet10(m,x,z,w,d,col){
-   m.panel(x,.017,z,w,.029,d,col,cloth,.014);
+   m.panel(x,.0035,z,w,.005,d,col,cloth);
    for(let k of [-1,1]){
      for(let j=0;j<2;j++){
        const px=x+k*(w*.493-.082*j),pz=z+k*(d*.493-.082*j);
-       m.panel(px,.037,z,.031,.006,d-.083,j===1?0xe1dbc7:0x9d9278,cloth);
-       m.panel(x,.037,pz,w-.081,.006,.034,j===1?0xe1dbc7:0x9d9278,cloth)
+       m.panel(px,.0068,z,.031,.002,d-.083,j===1?0xe1dbc7:0x9d9278,cloth);
+       m.panel(x,.0068,pz,w-.081,.002,.034,j===1?0xe1dbc7:0x9d9278,cloth)
      }
    }
  }
@@ -4138,7 +4742,7 @@ const Resort9=(()=>{
      a.room.traverse(o=>{if(o.isMesh&&o.geometry.attributes.color)o.material=o.material.transparent?a.pane:a.finish});
      const floors=new T.Mesh(a.panels,a.baseTile);floors.scale.x=r.w*2;
      floors.position.set(r.x,r.y-.048,r.z);
-     const roof=floors.clone();roof.position.y+=r.h-.341;
+     const roof=floors.clone();roof.position.y+=r.clearH+.048;
      a.room.add(floors,roof);a.id=r.label;
      w.panel.material=a.lit;a.last=-10
    }
@@ -4858,7 +5462,7 @@ const Resort9=(()=>{
  }
 
  function bathroomDetails(m,r,u,z){
-   const ocean=r.ocean,right=r.w,H=r.h-.34;
+   const ocean=r.ocean,right=r.w,H=r.clearH-.048;
    const bronze=ocean?0xc0c4be:0x9b8267;
    const tile=ocean?0xb5c1bf:0x817865;
    const front=-6.981,dark=ocean?0x415d5e:0x604322;
@@ -4966,9 +5570,9 @@ const Resort9=(()=>{
 
  function ensuite(m,r){
    const right=r.w,u=right-2.216,z=-4.902;
-   wall(m,2.332,-4.14,.158,6.046,r.h-.257,0xe2d7bf,stone);
+   wall(m,2.332,-4.14,.158,6.046,r.clearH,0xe2d7bf,stone);
    const entry=4.189;
-   storefront(m,2.332,right,-1.108,r.h-.313,[[entry,1.702]],tint,gold);
+   storefront(m,2.332,right,-1.108,r.clearH,[[entry,1.702]],tint,gold);
    for(let k of [-1,1]){
      const side=entry+k*.836;
      m.panel(side,1.117,-1.017,.028,.792,.036,copper,fittings10)
@@ -4997,7 +5601,7 @@ const Resort9=(()=>{
      m.panel(right-.846,1.621+i*.426,-1.942,.536,.411,.055,i===0?ash:chalk,cloth,.036);
      m.pole([right-1.16,1.821+i*.426,-1.974],[right-.496,1.821+i*.426,-1.974],.019,gold,metal,8)
    }
-   cove(m,(right+2.311)*.5,-4.076,right-3.174,5.411,r.h-.296);
+   cove(m,(right+2.311)*.5,-4.076,right-3.174,5.411,r.clearH-.011);
    wetRoom10(m,r,u,z)
  }
 
@@ -5054,17 +5658,17 @@ const Resort9=(()=>{
      }
      for(let i=0;i<7000;i++){p.globalAlpha=.097;p.fillStyle=i%2?'#64523c':'#fff4d7';p.fillRect(R8.hash(i,36)*w,R8.hash(i,324)*h,1.08,1.33)}
    },r.label+' · 框画');
-   R8.printOn(m.node,pic,-2.42,2.85,-2.363,3.27,1.768,0,false)
+   R8.printOn(m.node,pic,-2.42,2.452,-2.363,2.308,1.242,0,false)
  }
  function suiteFinish(m,r,accent){
    const X=-r.w;
    // Side curtains, padded writing chair, desk lamp and an open journal.
    if(r.ocean){
      for(let i of [-5.964,-.68,5.975]){
-       m.panel(X+.332,2.213,i,.38,4.334,.626,0xd0b58f,cloth,.11);
-       for(let n=0;n<6;n++)m.panel(X+.462,2.171,i-.249+n*.099,.233,4.331,.097,n%2?0xefe0bf:0xbca786,cloth,.042)
+       m.panel(X+.332,1.713,i,.38,3.358,.626,0xd0b58f,cloth,.11);
+       for(let n=0;n<6;n++)m.panel(X+.462,1.716,i-.249+n*.099,.233,3.369,.097,n%2?0xefe0bf:0xbca786,cloth,.042)
      }
-     m.panel(X+.331,4.293,0,.392,.213,13.745,0x805938,timber);
+     m.panel(X+.331,3.396,0,.392,.213,13.745,0x805938,timber);
      m.panel(X+2.516,.514,2.317,.641,.126,.707,accent,cloth,.061);
      m.panel(X+2.807,.858,2.317,.177,.692,.713,accent,cloth,.079);
      const u=X+1.371;
@@ -5090,17 +5694,17 @@ const Resort9=(()=>{
      // A back-lit shoji alcove is fitted against the party wall. It screens
      // the light source without cutting a window through to another guest.
      const u=X+.151,Z=.933;
-     m.panel(u,2.064,Z,.117,3.33,6.973,0xdcc6a0,plain);
+     m.panel(u,1.846,Z,.117,2.869,6.973,0xdcc6a0,plain);
      for(let n=-3;n<=3;n++){
        let a=Z+n*.967;
-       m.panel(u+.081,2.081,a,.086,3.114,.853,n%2?0xeee0b6:0xf1cf97,cloth);
-       m.panel(u+.138,2.068,a,.034,3.135,.024,tea,timber);
-       if(n<3)m.panel(u+.149,2.076,a+.479,.133,3.294,.083,0x5a3825,timber);
+       m.panel(u+.081,1.846,a,.086,2.787,.853,n%2?0xeee0b6:0xf1cf97,cloth);
+       m.panel(u+.138,1.838,a,.034,2.792,.024,tea,timber);
+       if(n<3)m.panel(u+.149,1.847,a+.479,.133,2.891,.083,0x5a3825,timber);
        for(let j=-3;j<=3;j++){
-        m.panel(u+.139,2.063+j*.421,a,.043,.029,.943,0x694930,oak)
+        m.panel(u+.139,1.847+j*.39,a,.043,.029,.943,0x694930,oak)
        }
      }
-     for(let h of [.445,3.681]){
+     for(let h of [.445,3.247]){
        m.panel(u+.143,h,Z,.242,.124,7.103,0x63402b,oak);
        lineLamp(m,u+.277,h-.053,Z,.091,7.002)
      }
@@ -5178,6 +5782,7 @@ const Resort9=(()=>{
      arrival:{x:x+2.641,y,z:z+1.48,yaw:ocean?-1.397:-1.506,mobile:-1.137,pitch:-.085},
      bed:{x:x-2.42,y,z:z+2.153,yaw:0,pitch:-.16},lit:true,closed:false,sw};
    r.plan=planSuite10(r);
+   r.clearH=ocean?3.546:3.414;
    if(r.plan==='soaking')r.arrival={x:x+4.948,y,z:z+2.97,yaw:2.243,mobile:2.211,pitch:-.193};
    if(r.plan==='twin')r.arrival={x:x+1.721,y,z:z+3.34,yaw:-.797,mobile:-.711,pitch:-.137};
    if(r.plan==='executive')r.arrival={x:x+2.358,y,z:z+4.698,yaw:-.791,mobile:-.676,pitch:-.103};
@@ -5187,7 +5792,7 @@ const Resort9=(()=>{
    const m=detail(shell,r.label+' · 室内',36);
    proximity[proximity.length-1].floor=y;
    door(r,shell);r.frame=shell.node;
-   const L0=h-.489;
+   const L0=r.clearH;
    loggia10(shell,m,r);
    const curtain=group('窗帘与遮光系统',m.node);
    r.curtains=[-1,1].map(k=>Haven.drape(curtain,(w-.131)*k,.019,6.933,w-.084,L0-.171,0,-k));
@@ -5204,14 +5809,14 @@ const Resort9=(()=>{
    shell.panel(cx,1.114,-2.349,3.412,.924,.137,accent,cloth,.064);
    platformBed10(shell,r,cx,cz,accent);
    m.panel(cx,.204,cz+1.298,r.plan==='twin'?3.771:3.087,.028,.057,0xffe2ac,litTrim10);
-   m.panel(cx,2.878,-2.449,3.418,1.915,.138,0x886847,metal,.031);
+   m.panel(cx,2.452,-2.449,2.431,1.356,.138,0x886847,metal,.031);
    landscapePanel(m,r);
    const lightM=group('套房 · 床头照明',m.node),lam=model(lightM,false);
    r.lighting=lightM;
    lam.panel(cx,1.695,-2.369,5.16,.061,.091,line,light);
    lam.panel(cx,L0-.127,-2.191,5.138,.041,.049,line,light);
    for(let s of [-1,1]){
-     lam.panel((w-1.018)*s,L0-.149,0,.07,.045,13.133,line,light);
+     lam.panel((w-1.018)*s,L0-.151,0,.036,.023,13.133,line,light);
      const u=cx+s*(r.plan==='twin'?2.476:2.069);
      m.panel(u,.401,-1.916,.776,.652,.816,ocean?0xb9a996:0x896c52,oak,.064);
      m.panel(u,.737,-1.916,.834,.095,.859,bone,stone,.021);
@@ -5230,7 +5835,6 @@ const Resort9=(()=>{
        }
      }
    }
-   lam.end();
    weave10(m,r,cx,cz,accent);
    // Walk-in dressing room and complimentary tea service behind the bed.
    const cabinet=-w+.569;
@@ -5261,18 +5865,20 @@ const Resort9=(()=>{
     geomBlocked(m,-w+1.411,2.206,1.019,3.814,.01,.897,'counter');
     Haven.book(m,-w+1.264,.922,1.569,.454,.314,fern,.296);
     chair(m,-w+2.518,2.317,-PI/2);
-    drop(m,-w+1.393,3.306,L0,1.689,.201)
+    drop(m,-w+1.393,3.306,L0,1.307,.201)
    }else if(r.plan!=='reading'){
     // A low ash-wood reading alcove in the smaller hillside rooms.
     m.panel(-5.928,.273,3.761,3.033,.531,1.987,0xb48b5f,oak,.071);
     m.panel(-5.93,.571,3.758,2.781,.133,1.881,0xcbb287,cloth,.056);
     for(let k of [-1,1])m.panel(-5.929+k*.738,.683,3.823,.788,.178,.709,accent,cloth,.083);
     geomBlocked(m,-5.93,3.761,3.086,1.992,0,.744,'seat');
-    drop(m,-6.678,3.182,L0,1.767,.252)
+    drop(m,-6.678,3.182,L0,1.385,.252)
    }
    suiteFinish(m,r,accent);
    detailing10(m,r,accent);
    ceilingPanels10(m,r);
+   ceilingFinish11(shell,m,r,sx,accent,lam);
+   lam.end();
    actionAt(r.arrival.x,y,r.arrival.z,2.414,'套房 · 休息与灯光',()=>roomMenu(r),.683,()=>stays(r));
    actionAt(r.bed.x,y,r.bed.z,2.371,'客房 · 休息与灯光',()=>roomMenu(r),.783,()=>stays(r));
    actionAt(x,y,z+5.913,3.761,()=>r.closed?'窗帘 · 拉开':'窗帘 · 合拢',()=>switchRoom(r,'drape'),.42,()=>stays(r));
@@ -5295,8 +5901,8 @@ const Resort9=(()=>{
      }
      r.lock.top=r.y+((mine&&r.door.position.x< -1.399)?.001:2.926);
      const sliding=r.sliding,insideGap=hit(sliding.solid,P.x,P.z,bodyRadius+.067)&&abs(P.y-r.y)<2;
-     const normal=mine&&abs(P.y-r.y)<2.144&&hypot(P.x-r.x,P.z-r.z-7.217)<2.271;
-     if(insideGap||normal&&P.z>r.z+7.137)r.closed=false;
+     const normal=mine&&abs(P.y-r.y)<2.144&&hypot(P.x-r.x,P.z-r.z-7.017)<2.271;
+     if(insideGap||normal&&P.z>r.z+6.937)r.closed=false;
      const draw=mine&&!r.closed&&(normal||insideGap);
      sliding.door.position.x+=((draw?2.521:0)-sliding.door.position.x)*(1-Math.exp(-13.223*dt));
      sliding.solid.top=r.y+((draw&&sliding.door.position.x>1.817)?.002:3.357);
@@ -5328,8 +5934,8 @@ const Resort9=(()=>{
    const bg=tall?'#15474c':'#49362d',col=tall?copper:tea;
    deck(m,0,.158,2*b+2.347,front*2+2.374,0,tall?0xdad9d2:0x947863,tall?alabaster10:oak);
    registerCore10(m,block10[id],1);
-   for(let k of [-1,1])windowRun(m,[b*k,-front],[b*k,front],h,0,3.441,tint,col);
-   storefront(m,-b,b,front,h,[[-18.351,3.468],[0,6.234],[18.351,3.468]],glass,col);
+   for(let k of [-1,1])windowRun(m,[b*k,-front],[b*k,front],h,0,3.441,aperture11(block10.tide),col);
+   storefront(m,-b,b,front,h,[[-18.351,3.468],[0,6.234],[18.351,3.468]],aperture11(block10.tide),col);
    for(let x of [-b,-14.451,-7.774,7.774,14.451,b]){
      for(let z of [-12.302,3.719,front-1.106]){
        post(m,x,z,h,.291,col,tall?metal:timber);
@@ -5446,6 +6052,7 @@ const Resort9=(()=>{
    moving.push(t=>jets.scale.y=.949+.123*sin(t*1.355))
  }
  function planter(m,x,z,w,d,height=8,base=-.256){
+   if(m.x===-255&&m.z===-308)return islandBed11(m,x,z,w,d,height,base);
    const n=max(1,Math.floor(max(w,d)/5.263)),long=w>d;
    garden(m,x,z,w,d,.389,base,0xc9b288,stone);
    for(let k=0;k<n;k++){
@@ -5485,8 +6092,8 @@ const Resort9=(()=>{
    const g=lot(k===1?'海镜 · 晨光翼':'海镜 · 蓝水翼',m.x+x,m.z+z),d=detail(g,'迎宾 · 开放茶社',54);
    const w=16.417,depth=12.621,h=7.25;
    deck(g,0,0,37.103,29.778,0,0xcab28a,stone);
-   storefront(g,-w,w,depth,h,[[0,5.733]],glass,bronze10);
-   for(let side of [-1,1])windowRun(g,[w*side,-13.741],[w*side,depth],h,0,3.137,tint,brass10);
+   storefront(g,-w,w,depth,h,[[0,5.733]],aperture11(block10[k===1?'dawn':'folio']),bronze10);
+   for(let side of [-1,1])windowRun(g,[w*side,-13.741],[w*side,depth],h,0,3.137,aperture11(block10[k===1?'dawn':'folio']),brass10);
    registerCore10(g,block10[k===1?'dawn':'folio'],1);
    // A ground-level club room with bookcases, a deep sofa alcove and tea tables.
    wall(g,0,-7.023,17.412,.437,5.212,k>0?0x7b513b:0x5a624e,oak);
@@ -5588,7 +6195,7 @@ const Resort9=(()=>{
        wildStone.grow(p.x+X,.773+p.y,p.z+Z-.514,h*.992,random(-PI,PI),.837,i)
      }
      for(let j=0;j<5;j++){
-       const z=24.253+j*5.889,u=k*4.183;
+       const z=26.871+j*5.135+.213*sin(j*2.288+k),u=k*(4.198+.273*cos(j*2.412+k));
        p.panel(u,.46,z,.431,1.338,.464,0x69635d,basalt);
        p.panel(u,1.37,z,.528,.564,.542,line,light);
        p.panel(u,1.709,z,.753,.194,.739,0x53493b,timber,.024);
@@ -5596,22 +6203,28 @@ const Resort9=(()=>{
        geomBlocked(p,u,z,.552,.56,-.272,2.075,'post');
        halo(p,u,1.343,z,1.646,.663)
      }
-     if(k>0)for(let z of [-21.635,-10.719,1.674,14.382,26.753])planter(p,29.792*k,z,3.696,7.233,7.868);
+     if(k>0)for(let z of [-21.635,-10.719,1.674,14.382,30.443])planter(p,31.042*k,z,3.284,7.233,7.868);
      for(let z of (k<0?[31.881,43.463]:[-26.412,17.687,30.477,43.463]))planter(p,44.121*k,z,8.521,6.273,7.142);
-     for(let z of [25.038,37.562,46.732])planter(p,7.194*k,z,2.794,4.361,6.137);
+     // Leave the side path on z=23.95, the transverse path on z=38.7,
+     // and the edge of both pools clear of the planting.
+     for(let z of (k>0?[20.134,34.553,46.732]:[28.931,33.342,45.218]))
+       planter(p,(z<21?15.217:z<35?5.966:7.83)*k,z,2.794,4.361,5.279+.712*cos(z));
      planter(p,k*20.399,45.71,16.826,3.851,6.276);
      if(k>0)for(let j=0;j<4;j++)lamppost(p,k*37.507,-22.631+j*18.751,-k*PI/2,3.257)
    }
-   // Gate lintel with deep exposed rafters.
+   // Sheltered low gate with twin stone shoes and an inset timber light slot.
    for(let k of [-1,1]){
-     post(p,k*3.728,48.414,4.341,.229,tea,timber,-.278);
-     p.panel(k*3.728,.136,48.414,.76,.917,.76,0x766755,basalt)
+     gardenPier11(p,k*3.728,48.414,3.974,-.27);
+     p.panel(k*3.728,.136,48.414,.76,.917,.76,0xcac5b6,alabaster10)
    }
-   p.panel(0,3.812,48.414,10.983,.493,1.883,tea,timber);
-   for(let i=-10;i<=10;i++)p.panel(i*.557,4.109,48.434,.297,.191,2.474,0x886443,oak);
-   geomBlocked(p,0,48.417,11.233,2.423,3.564,.672,'roof');
+   p.panel(0,3.812,48.414,10.983,.421,1.287,0x78674e,oak);
+   p.panel(0,4.173,48.414,11.834,.249,2.847,0xe0dace,alabaster10);
+   p.panel(0,4.001,49.716,11.732,.123,.071,0x526062,metal);
+   for(let i=-8;i<=8;i++)p.panel(i*.654,3.964,48.434,.104,.17,2.634,0xb49a73,oak);
+   p.panel(0,3.596,49.125,7.947,.041,.067,0xffe8c6,litTrim10);
+   geomBlocked(p,0,48.417,11.843,2.849,3.569,.735,'roof');
    nameplate10(p,0,3.49,49.461,'岩木温泉旅馆','STONE GARDEN   /   ONSEN',3.768,true);
-   terraceCourt10(p,false);p.end();
+   stonePath11(p);terraceCourt10(p,false);p.end();
    for(let s of tiers)if(s.hotel==='palm')hotelLevels10(s);
    bridgeNetwork10('palm')
  }

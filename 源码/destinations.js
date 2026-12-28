@@ -50,7 +50,7 @@ for(let key of ['C1','C2','J']){
 let customSpot=null;
 function warpSite(id,seat=state.seat){
  let arrival=entries[id],other=state.peer;
- if(id==='pin'&&customSpot)arrival=[customSpot.x,customSpot.z,customSpot.level,P.yaw,-.06];
+ if(id==='pin'&&customSpot)arrival=[customSpot.x,customSpot.z,customSpot.level,customSpot.yaw??P.yaw,-.06];
  if(id==='peer'){
    if(!other||!permitted9(other.x,other.y,other.z))return null;
    if(other.mode==='飞行翼'){

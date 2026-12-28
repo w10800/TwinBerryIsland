@@ -250,8 +250,8 @@
     }
     path('楼梯入口',[[0,0,5.14],[-4.421,0,5.139],[-6.51,0,1.461],[-6.51,0,-14.988]],true);
     for(let i=0;i<4;i++)for(let offset of [-.414,0,.414]){
-       const h=5.28*i,m=h+2.64;
-       const t=[[-6.51,h,-14.988+offset],[-14.379,m,-14.988+offset],[-14.379,m,-12.612+offset],[-6.51,h+5.28,-12.612+offset]];
+       const h=q.levels[i]-site.y,end=q.levels[i+1]-site.y,m=(h+end)*.5;
+       const t=[[-6.51,h,-14.988+offset],[-14.379,m,-14.988+offset],[-14.379,m,-12.612+offset],[-6.51,end,-12.612+offset]];
        path('上楼 '+i,t,true);path('下楼 '+i,t.slice().reverse(),true);report.stairs+=2
     }
     publicActions();await counters()

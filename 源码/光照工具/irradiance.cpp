@@ -11,6 +11,7 @@
 #include <fstream>
 #include <cstdint>
 #include <chrono>
+#include <string>
 using namespace std;
 using U=uint8_t;
 // With linear filtering, sampling the two shared edges exactly is
@@ -38,6 +39,8 @@ atomic<int> nextBlock(0),completed(0);
 int indexOf[grid][grid],rows;
 vector<int> startSlice,sliceCount;
 Ray rays[nr];
+bool annex=false;
+vector<int> sections;
 constexpr int sunSteps=157;
 int sun[sunSteps];
 chrono::steady_clock::time_point start;
@@ -45,7 +48,7 @@ float seconds(){return chrono::duration<float>(chrono::steady_clock::now()-start
 float clamp01(float a){return max(0.f,min(1.f,a));}
 int addr(V p){return int(p.x+.5f)+N*int(p.z+.5f)+PL*int(p.y+.5f);}
 int offset(V p){return int(roundf(p.x))+N*int(roundf(p.z))+PL*int(roundf(p.y));}
-int heightAt(int j){return 11+2*j+2*max(0,j-8)+2*max(0,j-23);}
+int heightAt(int j){return annex?11+5*j:11+2*j+2*max(0,j-8)+2*max(0,j-23);}
 void init(){
  for(int i=0;i<nr;i++){
   float v=1.f-2.f*(float(i)+.5f)/nr,h=sqrtf(1-v*v),angle=i*2.399963f;
@@ -61,11 +64,13 @@ void init(){
  for(auto &a:indexOf)for(auto &i:a)i=-1;
  ifstream bounds("lighting.bounds");float x,z,w,d,ang;
  while(bounds>>x>>z>>w>>d>>ang){
+  int layers=0;
+  if(annex&&(!(bounds>>layers)||layers<2||layers>levels)){fprintf(stderr,"Invalid annex slot.\n");exit(2);}
   float s=sinf(ang*.017453293f),c=cosf(ang*.017453293f),ext=4.*(fabs(s)+fabs(c))+.35;
   for(int row=0;row<grid;row++)for(int col=0;col<grid;col++){
    float dx=(col-mid)*8+4-x,dz=(row-mid)*8+4-z;
    if(abs(dx*c-dz*s)>w+ext||abs(dx*s+dz*c)>d+ext||indexOf[row][col]>=0)continue;
-   indexOf[row][col]=int(list.size());list.push_back({(col-mid)*8,(row-mid)*8,{},{}});
+   sections.push_back(layers);indexOf[row][col]=int(list.size());list.push_back({(col-mid)*8,(row-mid)*8,{},{}});
   }
  }
  if(list.empty()){fprintf(stderr,"No light volume bounds found.\n");exit(2);}
@@ -95,6 +100,7 @@ void init(){
   int x=b.x+4,z=b.z+4;
   const auto near=[=](int u,int v,int radius){return (x-u)*(x-u)+(z-v)*(z-v)<radius*radius;};
   int n=near(-90,21,38)||near(-141,-48,22)?40:near(-190,1,29)||near(98,-31,32)||near(-46,-79,21)||near(75,-318,24)?34:24;
+  if(annex)n=sections[sliceCount.size()];
   startSlice.push_back(slices);sliceCount.push_back(n);slices+=n;
  }
  rows=(slices+cols-1)/cols;
@@ -187,7 +193,8 @@ struct Local {
   }
  }
 };
-int main(){
+int main(int argc,char**argv){
+ annex=argc==2&&std::string(argv[1])=="--annex";
  start=chrono::steady_clock::now();init();vector<thread> jobs;
  for(int j=0;j<6;j++)jobs.emplace_back([](){
   Local work;

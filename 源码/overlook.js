@@ -83,8 +83,8 @@ const Lookout=(()=>{
    ['云翼商廊中庭','citywork_podium',[5533.97,20.548,-731.94],[5537.34,25.288,-750.72],69],
    ['晴川跨街连廊','citystep_twin',[2155,96,-773],[2104,52,-982.3],54,[2114,93,-649],[2102,66,-983],68],
    ['会展城立交','wardbay',[3104,103.734,-952],[3184,4.734,-1134],65],
-   ['风帆客舍','brisa',[7063,26.2,-816],[7096,21.42,-879],46,[7070,30,-764],[7096,20,-879],58],
-   ['栖霞别院','ibis',[-1844,36,1477],[-1874,32.42,1415],44,[-1864,30,1518],[-1874,31,1415],60],
+   ['风帆客舍','brisa',[7072.218,23.508,-829.574],[7096,19.848,-878],46,[7070,28.5,-764],[7096,19.848,-878],58],
+   ['栖霞别院','ibis',[-1845.06,33.998,1465.01],[-1874,30.46,1416],46,[-1864,30,1518],[-1874,30.46,1416],60],
    ['港湾星门','cityhead_podium',[6178,209,-4199],[6222,199,-4339],61,[6214,211,-4156],[6222,193,-4339],61],
    ['月轮与苇屿','starReed10',[4009,217,-2742],[3804,9,-3134],54,[3736,255,-2530],[3819,9,-3093],69],
    ['星环天台','starDial10',[3890,30,-3308],[3890,34,-3330],66,[3890,30,-3297],[3890,34,-3330],74],
@@ -140,7 +140,11 @@ const Lookout=(()=>{
    if(NET)return;
    // Offline atlas links refer only to the same public landmarks offered
    // by the map. Normal floor, occupancy and hotel access rules apply.
-   if(place&&atlasOrder.includes(place)&&bySpot(place))warpTo(place,{silent:true});
+   if(place&&atlasOrder.includes(place)&&bySpot(place)){
+      const n=query.get('door');
+      if(n&&Boroughs10.visitNumber(place,n))return;
+      warpTo(place,{silent:true})
+   }
    else if(target&&Trips.list.some(([id])=>target===id))Trips.show(target)
  }
  function start(id=0){

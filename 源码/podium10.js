@@ -7,12 +7,12 @@ function Podium10(ctx){
  const {PI,sin,cos,abs,min,max,hypot,atan2}=Math,tau=2*PI,S=[-1,1];
  const v=ctx.variant&3;
  const [name,stamp,podium,floors,link,pitch,radius,offset,porcelain,rim,blue,cloth]=[
-  ['云翼商廊','A I R   /   E X C H A N G E',4,[27,21],13,3.84,3.17,.36,0xc3bcb1,0x697d91,0x346595,0x805f53],
-  ['镜泉双庭','O N S E N   /   A R C A D E',3,[18,24],10,3.78,6.17,1.16,0xbca686,0xa58061,0x456f9c,0x945148],
-  ['港湾星门','C A P E   /   S I G N A L',5,[23,28],15,3.93,2.26,-.66,0xb5beca,0x667d99,0x214b79,0x415976],
-  ['赤霞叠院','M E S A   /   G A L L E R Y',4,[25,17],12,3.71,4.94,-1.09,0xbe9376,0xb67b5d,0x496584,0x994f38]
+  ['云翼商廊','A I R   /   E X C H A N G E',4,[27,21],13,3.84,3.17,.36,0xd6d3cc,0x697d91,0x346595,0x805f53],
+  ['镜泉双庭','O N S E N   /   A R C A D E',3,[18,24],10,3.78,6.17,1.16,0xd5cabc,0xa58061,0x456f9c,0x6d817f],
+  ['港湾星门','C A P E   /   S I G N A L',5,[23,28],15,3.93,2.26,-.66,0xd1d8db,0x667d99,0x214b79,0x415976],
+  ['赤霞叠院','M E S A   /   G A L L E R Y',4,[25,17],12,3.71,4.94,-1.09,0xd9c5b3,0xb67b5d,0x496584,0x936b5f]
  ][v];
- const P=podium,B=link-1,pearl=0xfaf3e3,brass=0xc09b6c,wood=0xae8969,night=0x22374c,ink=0x1b2841,
+ const P=podium,B=link-1,pearl=0xfaf3e3,brass=0xbca689,wood=0xb8a087,night=0x22374c,ink=0x1b2841,
        warm=0xffdc9d,light=0xffefd2,glass=0x96bce0,smoke=0x5b789c;
  const levels=[0];
  for(let i=1;i<max(...floors);i++)levels.push(levels[i-1]+(i===1?6.28:i<=P?5.08:i===B+1?5.02:pitch));
@@ -212,9 +212,237 @@ function Podium10(ctx){
  // The lower storeys share a single structural ring around a five-sided
  // daylight route: front, two galleries, back and the ascending cross stair.
  const labels=['到达大厅 · 岛物与手信','风味餐饮 · 甜品','度假衣橱 · 户外','日用设计 · 花茶','光学与材料'];
- function slabOutline(i){
-   const z=[.472,.659,.341,.862][v]*i;
-   return rectangle(0,-(v===2?.193:0)*i,53.887-[.196,.603,.219,.61][v]*i,36.783-z,radius+.263*i,6)
+ // The street edge is an extension of the occupied slab. The same polyline
+ // trims the planting troughs, balustrade, underside, fascia and walk mesh.
+ const alias=['AERO','HALO','CAPE','SOLA'][v];
+ const limestone=[0xeeeae0,0xe9e5da,0xe1e8e7,0xe8d9c7][v];
+ const champagne=[0xa99e88,0x97988b,0x8c9ba4,0xb69b85][v];
+ const graphite=[0x37475a,0x3c514f,0x324857,0x554946][v];
+ const ash=[0xbda68b,0xc2ad90,0xaba99b,0xc4a386][v];
+ const facadeGlass=typeof Veranda10==='undefined'?skin.clear:Veranda10.glass(blueGlass,{
+    x:world0.x,z:world0.z,rx:25.316,rz:17.74,angle:atan2(world1.x-world0.x,world1.z-world0.z),
+    low:world0.y,high:world0.y+levels[P]
+ });
+ function outline(i,k){
+   return rectangle(0,-(v===2?.193:0)*i,53.887-[.196,.603,.219,.61][v]*i,
+     36.783-[.472,.659,.341,.862][v]*i,radius+.263*i,k)
+ }
+ function seaEdge(i){
+   const [a,z]=outline(i,1)[1],p=[];
+   // Flight: alternating swept edge. Spring: two rounded bays. Harbour:
+   // unequal chamfers. Mesa: offset horizontal ledges stepping down the site.
+   const parity=i%2?1:-1;
+   for(let j=0;j<=24;j++){
+     const u=1-j/12,x=a*u,r=abs(u),h=u*parity;
+     const bulge=[
+       .42+1.266*(.5+.5*sin(PI*h*1.217))+.808*r,
+       .48+1.727*sin(PI*r)**2+.271*h,
+       .337+1.428*min(1,max(0,1.47-2.12*abs(h-.475))),
+       .471+1.524*(.5+.5*Math.tanh(9*(h-.217)))
+     ][v];
+     const depth=1.726+.217*(P-i)+bulge;
+     const end=min(1,(1-r)*5.74),t=end*end*(3-2*end);
+     p.push([x,z+depth*t])
+   }
+   return p
+ }
+ function slabOutline(i,k=6){
+    const p=outline(i,k);if(!i)return p;
+    p.splice(k+1,0,...seaEdge(i).slice(1,-1).filter((_,j)=>k>3||j%2===1));
+    return p
+ }
+ function streetEdge(i,y){
+   const p=seaEdge(i);
+   const atX=x=>{
+      const u=(1-x/p[0][0])*12,j=Math.floor(u);return lerp2(p[j],p[j+1],u-j)
+   };
+   for(let j=0;j<24;j++){
+     const a=p[j],b=p[j+1];
+     // Light stone nosing with a recessed aluminium drip on a darker soffit.
+     edgeLine(m,a,b,y-.442,.151,.529,limestone,stone);
+     edgeLine(f,a,b,y-.491,.11,.068,graphite,metal);
+     if(i<P){
+       ribbon(m,a,b,y+.088,y+1.127,glass,blueGlass);
+       span(a,b,.119,y,y+1.177,'rail');
+       edgeLine(f,a,b,y+1.113,.095,.063,champagne,metal);
+       panel(f,a[0],y+.084,a[1],.052,1.033,.069,champagne,metal);
+       panel(f,a[0],y+.068,a[1],.116,.101,.107,graphite,metal)
+     }
+     const back=17.49-.487*(i-1);
+     // Narrow lined channels throw soft light along the real soffit.
+     if(a[1]>back+.766&&b[1]>back+.766){
+       const A=[a[0],a[1]-.258],D=[b[0],b[1]-.258];
+       edgeLine(f,A,D,y-.555,.102,.06,graphite,metal);
+       edgeLine(f,[a[0],a[1]-.294],[b[0],b[1]-.294],y-.563,.034,.014,light,lit)
+     }
+   }
+   // The outer guard turns back into the curved end walls. The two
+   // promenades remain connected across the full width of every floor.
+   if(i<P)for(const s of S){
+      const r=p[s>0?0:24],back=17.49-.487*i;
+      const u=abs(r[0])-25.316+i*.3485+radius;
+      const ex=[r[0],back-radius+Math.sqrt(max(0,radius*radius-u*u))-.037];
+      rail(m,r,ex,y);
+      // Low outer planting over the west or east quarter only. A second
+      // shorter pocket shifts to the other side on the next storey.
+      const side=s*(i%2?1:-1),j=side>0?12.94:4.19;
+      gardenLip(i,s*j,side>0?4.446:3.627,y,atX)
+   }
+   if(i===P)for(const s of S)gardenLip(i,s*11.646,4.81,y,atX)
+ }
+ function gardenLip(i,x,w,y,point){
+   // Canted trough mounted outside the glazing on a folded sill. Leaves are folded around a midrib and taper at tip.
+   const seed=19*i+v*43+Math.round(x*4);
+   const C=[0x527b6a,0x6a8e6c,0x839957,0x45695a];
+   const anchor=(u,d)=>{let p=point(x+(u-.5)*w);return [p[0],p[1]-d]};
+   const line=[0,1];
+   for(const p of seaEdge(i)){
+     const t=.5+(p[0]-x)/w;if(t>.001&&t<.999)line.push(t)
+   }
+   line.sort((a,b)=>a-b);
+   for(let j=1;j<line.length;j++){
+      const a=anchor(line[j-1],-.411),b=anchor(line[j],-.411),a1=anchor(line[j-1],-.048),b1=anchor(line[j],-.048);
+      ribbon(m,a,b,y,y+.604,limestone,stone);ribbon(f,b1,a1,y,y+.604,ash,stone);
+      f.face(V(a,.604+y),V(b,.604+y),V(b1,.604+y),V(a1,.604+y),0x455848,plain);
+      const mid=lerp2(a,a1,.5),end=lerp2(b,b1,.5);
+      beam(f,mid,end,y-.106,.497,.109,champagne,metal);
+      span(mid,end,.442,y-.105,y+.644,'planter')
+   }
+   for(let k of [0,1])ribbon(f,anchor(k,-.411),anchor(k,-.048),y,y+.604,limestone,stone);
+   for(let j=0;j<27;j++){
+     const t=.064+.865*j/26,p=anchor(t,-.216-hash(seed,j)*.113);
+     // Most growth stays above the rim; a few shoots trail over the lip.
+     const turn=hash(j,seed)*tau,hang=j%4===1;
+     const h=hang?.42+hash(j+8,seed)*.594:.29+hash(seed,j-6)*.462;
+     const fn=(u,s)=>{
+       const w=.087*s*sin(PI*u);
+       return [p[0]+.313*sin(turn)*u+w*cos(turn),y+.609+(hang?.37*sin(PI*u)-h*u**2:h*u*(1.69-u))-.039*abs(s)*sin(PI*u),
+          p[1]+(hang?.463*sin(u*1.73):.139*cos(turn)*u)-w*sin(turn)]
+     };
+     for(let a of S)for(let k=0;k<3;k++){
+        const u=k/3,t=(k+1)/3;
+        let b=fn(u,a),c=fn(t,a),d=fn(t,0),e=fn(u,0);
+        if(k===2)f.face(e,b,d,d,C[j%4],plain);
+        else f.face(b,c,d,e,C[j%4],plain)
+     }
+     if(hang&&j%8===1){
+       const [xx,yy,zz]=fn(.937,0);
+       for(let k=0;k<5;k++){
+         const petal=(a,r)=>[xx+cos(a)*r,yy+sin(a)*r,zz+r*.489];
+         f.face([xx,yy,zz],petal(k*1.257-.546,.055),petal(k*1.257,.091),petal(k*1.257+.546,.055),v===3?0xd3a193:0xfff1d0,wool)
+       }
+     }
+     if(j%6===0){
+       const q=fn(1,0);
+       m.face([q[0]-.313,q[1]-.202,q[2]],q,[q[0]+.298,q[1]-.306,q[2]],[p[0],y+.494,p[1]],C[(j+1)%4],plain)
+     }
+   }
+ }
+ function shopfront(i,y,h){
+   const front=entryZ-i*.487,back=-17.99+i*.487,X=25.316-i*.3485,end=X-radius;
+   // The window line is set behind the face of every pier. The exposed
+   // 38 cm returns are part of the wall and also stop the player.
+   const shell=rectangle(0,-.25,X*2,35.48-i*.974,radius,7);
+   const pier=(a,b)=>{
+      beam(m,a,b,y,.448,h,limestone,stone);span(a,b,.448,y,y+h);
+      edgeLine(f,a,b,y+.018,.471,.109,champagne,metal);
+      edgeLine(f,a,b,y+h-.269,.46,.226,limestone,stone)
+   };
+   const window=(a,b,sill,head,div)=>{
+      const n=Math.ceil(len(a,b)/div);
+      span(a,b,.114,y,y+h,'glass');
+      ribbon(m,a,b,y,y+sill,limestone,stone);
+      ribbon(m,a,b,y+sill,y+head,0xa9cadd,facadeGlass);
+      ribbon(m,a,b,y+head,y+h,limestone,stone);
+      if(len(a,b)<1.61)return;
+      for(let dy of [sill,head])edgeLine(f,a,b,y+dy-.046,.185,.092,champagne,metal);
+      for(let k=0;k<n;k++){
+        const p=lerp2(a,b,k/n);
+        const angle=atan2(a[1]-b[1],b[0]-a[0]);
+        panel(f,p[0],y+sill,p[1],.073,head-sill,.157,graphite,metal,angle)
+      }
+   };
+   // End walls wrap the curved corners; alternate stone and glass in the
+   // wings. The rear door stays exactly aligned with the axial stairs.
+   each(shell,(a,b,j)=>{
+     if(j===7||j===23)return;
+     if(j===15||j===31){
+       const count=6;
+       for(let k=0;k<count;k++){
+         const u=lerp2(a,b,k/count),t=lerp2(a,b,(k+1)/count);
+         if((k+i+v)%3===1)pier(u,t);else window(u,t,.582,h-.72,2.415)
+       }
+     }else{
+       const solid=(j%8<2||j%8>4);
+       if(solid){
+         const off=p=>[p[0]+.37*(p[0]<0?-1:1)*abs((abs(p[0])-end)/radius),p[1]+.37*(p[1]<0?-1:1)*abs((abs(p[1]+.25)-(front+.25-radius))/radius)];
+         const u=off(a),t=off(b);
+         ribbon(m,a,b,y,y+h,limestone,stone);ribbon(m,u,t,y,y+h,limestone,stone);
+         m.face(V(a,y+h),V(b,y+h),V(t,y+h),V(u,y+h),limestone,stone);
+         span(lerp2(a,u,.5),lerp2(b,t,.5),.41,y,y+h);
+         if(j%8===1||j%8===5)ribbon(m,j%8===1?b:a,j%8===1?t:u,y,y+h,limestone,stone)
+       }else{
+         window(a,b,.644,h-.81,3);
+         edgeLine(f,a,b,y+.581,.171,.1,champagne,metal);
+         edgeLine(f,a,b,y+h-.87,.129,.089,graphite,metal)
+       }
+     }
+   });
+   for(const s of S){
+     const A=u=>[s*u,front+.154],G=u=>[s*u,front];
+     const R=u=>[s*u,back-.137];
+     pier(R(3.675),R(7.947));pier(R(end-1.507),R(end));
+     window([s*7.947,back],[s*(end-1.507),back],.797,h-.82,2.053);
+     const jamb=i?5.09:door;
+     pier(A(jamb),A(i?5.73:6.117));
+     if(i){
+        // A 2.71 m opening lands on the shared promenade.
+        pier(A(8.44),A(9.832));
+        built(m,6.998*s,y+3.18,front+.139,2.996,h-3.18,.437,limestone,stone,'lintel');
+        for(let u of [5.793,8.377]){
+           built(f,s*u,y,front+.092,.102,3.18,.237,champagne,metal,'post')
+        }
+     }else{
+        window(G(6.117),G(8.31),.595,h-.657,1.41);
+        pier(A(8.31),A(9.832));
+     }
+     // Street display glass aligns with the functioning merchandise cases.
+     const width=min(18.878,end-.385);
+     window(G(9.832),G(width),.206,3.646,1.799);
+     pier(A(width),A(end));
+     const reveal=(x,w)=>panel(f,s*x,y+.122,front+.38,w,h-.131,.053,champagne,metal);
+     reveal(9.739,.06);reveal(width+.083,.048);
+     // A few sun baffles sit within the stone return, outside the aisle.
+     for(let k=0;k<5;k++){
+        const u=8.539+.232*k;
+        panel(f,s*u,y+.162,front+.509,.066,h-.29,.246,ash,oak,.331*s)
+     }
+     box(s*9.01,front+.49,1.149,.273,y+.14,y+h-.107,'fin');
+     const step=front+.173;
+     panel(f,s*(jamb+.086),y+.047,step+.219,.087,h-.073,.065,graphite,metal);
+     panel(f,s*(jamb+.092),y+.219,step+.257,.024,2.681,.029,light,lit)
+   }
+   if(i){
+     window([-5.09,front],[5.09,front],.648,h-.604,2.152);
+     window([-3.675,back],[3.675,back],.669,h-.604,2.5);
+   }else{
+     built(m,0,4.782,front+.067,2*door, h-4.782,.513,limestone,stone,'lintel');
+     built(m,0,3.763,back,7.35,h-3.763,.412,graphite,metal,'lintel')
+   }
+   const base=h-.423;
+   for(let s of S){
+     for(let z of [-11.43,.268,11.43]){
+       for(let x of [10.318,22.213]){
+         const u=x*s;
+         built(m,u,y,z,.622,base,.669,limestone,stone,'post');
+         panel(f,u,y+.019,z,.719,.29,.731,graphite,metal);
+         panel(f,u,y+.316,z,.688,.082,.709,champagne,metal);
+         panel(f,u,y+base-.124,z,.794,.144,.75,champagne,metal)
+       }
+       panel(f,s*16.266,y+base,z,12.685,.416,.337,limestone,stone)
+     }
+     for(let x of [10.318,22.213])panel(f,x*s,y+base,-.036,.327,.42,27.259,limestone,stone)
+   }
  }
  function opening(i){
    // Keep the two stair landings straight while the borders roll around the corners.
@@ -231,7 +459,7 @@ function Podium10(ctx){
    if(i>0){
      sheet(m,p,y,h,porcelain,hole);
      // Rolled shadow joint with a thin light beneath the parapet.
-     strip(m,p,y-.406,.019,warm,lit);
+     streetEdge(i,y);
      each(hole,(a,b)=>{
        let landing=a[0]===b[0]&&abs(abs(a[0])-voidX)<.001&&abs(len(a,b)-2*halfRun)<.001;
        let gap=landing&&(a[0]<0?i<P-1:i>0);
@@ -244,59 +472,12 @@ function Podium10(ctx){
        if(len(a,b)>2)edgeLine(m,a,b,y-.649,.215,.156,rim,metal)
      })
    }
-   const farPath=rectangle(0,-(v===2?.193:0)*i,53.887-[.196,.603,.219,.61][v]*i,36.783-[.472,.659,.341,.862][v]*i,radius+.263*i,3);
+   const farPath=slabOutline(i,3);
    strip(far,farPath,y-.49,.518,porcelain);
    if(i===P){cap(far,farPath,y,porcelain,plain);return}
    const h0=levels[i+1]-y;
    strip(far,farPath,y+.027,h0-.517,i%2?smoke:blue);
-   const walls=rectangle(0,-.25,50.632-i*.697,35.48-i*.974,radius,7);
-   // The front and rear are cut out explicitly at street level.
-   each(walls,(a,b,j)=>{
-     const open=i===0&&(j===7||j===23);
-     const z=a[1];
-     if(open){
-       const entrance=j===7?door:3.675;
-       for(let s of S){
-         glazing(m,[s*entrance,z],[s*abs(a[0]),z],0,h0-.439,2.211);
-         built(m,s*(entrance+.138),0,z,.276,h0-.482,.492,night,metal);
-         panel(m,s*(entrance+.137),.19,z+Math.sign(z)*.254,.049,4.133,.025,warm,lit)
-       }
-       const above=j===7?4.914:3.763;
-       built(m,0,above,z,entrance*2+.32,h0-.452-above,.241,night,metal,'lintel')
-     }else if(j===15||j===31||j===7||j===23){
-       const count=Math.ceil(len(a,b)/4.072);
-       for(let k=0;k<count;k++){
-         let l=lerp2(a,b,k/count),r=lerp2(a,b,(k+1)/count);
-         const solid=(j===15||j===31)?k%4===1:j===23?k%3===1:false;
-         if(solid){
-           ribbon(m,l,r,y,levels[i+1]-.421,porcelain,stone);span(l,r,.191,y,levels[i+1]-.436)
-         }else glazing(m,l,r,y,h0-.432,2.17,i===0?.13:.501)
-       }
-     }else glazing(m,a,b,y,h0-.446,3,i===0?.44:.81)
-   });
-   // Layer-specific sun screens: split aerofoils, rounded ceramic fins,
-   // diagonal sail stays or alternating masonry fins.
-   for(let s of S){
-     for(let j=0;j<11;j++){
-       const X=(6.46+j*(1.286-i*.039))*s,z=17.673-i*.487;
-       let w=levels[i+1]-y-.548,shift=[.436*sin(.54*j+i),.09,.796*s*(i%2?1:-1),.417*cos(.84*j)][v];
-       const a=[X,y,z],b=[X+shift,y+w,z],l=.348+.257*(1+sin(i+j*.541));
-       const ext=(p,k)=>[p[0]+.097,p[1],p[2]+k];
-       m.face(a,b,ext(b,l),ext(a,l*.894),v===3?rim:porcelain,stone);
-       m.face(ext(a,l*.894),ext(b,l),[X+shift+.228,y+w,z+l],[X+.228,y,z+l*.894],j%3?rim:brass,metal);
-       if(!i)box(X+.114+shift*.175,z+l*.479,.246+abs(shift)*.363,l*.976,y,y+w,'fin');
-       if(j%3===0)far.face(a,b,ext(b,.926),ext(a,.851),rim,plain)
-     }
-     for(let z of [-11.43,.268,11.43]){
-       for(let x of [10.318,22.213]){
-         let X=s*x;
-         m.disc(X,y+h0/2,z,.283,h0,porcelain,stone,8);
-         box(X,z,.527,.527,y,y+h0,'post');
-         f.disc(X,y+.109,z,.319,.214,brass,metal,10);
-         f.disc(X,y+h0-.711,z,.426,.201,wood,oak,10)
-       }
-     }
-   }
+   shopfront(i,y,h0-.496)
  }
  function stair(i){
    const y=levels[i],d=levels[i+1]-y,steps=Math.ceil(d/.176),dz=halfRun-.019,step=d/steps,spanX=voidX*2,du=spanX/steps;
@@ -342,7 +523,7 @@ function Podium10(ctx){
      // Delicate bronze display surround and differentiated end wall.
      const c=[blue,cloth,rim,night,0xb87652][i];
      storefront(i,j,x,y,z,name,c);
-     panel(f,x,y+.012,z-1.411,7.781,.016,6.331,0xc6b397,wool);
+     panel(f,x,y+.007,z-1.411,7.781,.005,6.331,0xb9ac9e,wool);
      for(let k of S){
        let u=x+3.458*k;
        built(f,u,y,z-.094,.129,h-.545,.165,brass,metal,'post');
@@ -381,46 +562,77 @@ function Podium10(ctx){
    }
  }
  function entrance(){
-   const materials=[porcelain,wood,brass,porcelain];
-   const fn=(u,t)=>{
-     const y=4.121+(.445+.142*v)*(1-u*u)+.156*cos(u*(v+1)*PI)+t*.093;
-     return [u*7.65,y,entryZ+t*(3.666+.546*cos(u*PI))]
+   // The lobby roof doubles as a rain porch. Its shaped steel rim follows
+   // the two curved jambs to a flush threshold between the plaza bollards.
+   const high=[4.28,4.067,4.216,4.207][v],cant=[.749,.589,.421,.584][v];
+   const crown=(u,k)=>{
+     const h=[1-u*u,cos(u*PI/2),1-abs(u),.69+.31*cos(u*PI)][v];
+     return [6.307*u,high+cant*h+.124*(1-k),entryZ+.121+k*(4.214+.501*h)]
    };
-   const canopy=ctx.skin(.19);
-   for(let i=0;i<22;i++){
-     let a=i/11-1,b=(i+1)/11-1;
-     const top=t=>fn(t,1),bottom=t=>fn(t,0),A=top(a),D=top(b);
-     m.face(A,D,bottom(b),bottom(a),materials[v],stone);
-     const lower=p=>[p[0],p[1]-.184,p[2]];
-     m.face(A,D,lower(D),lower(A),rim,metal);
-     m.face(lower(A),lower(D),lower(bottom(b)),lower(bottom(a)),wood,oak);
-     m.pole(lower(A),lower(D),.027,warm,lit,4);
-     f.pole(lower(A),lower(bottom(a)),.036,brass,metal,6);
-     canopy(A,D,bottom(b),bottom(a));
-   }
-   for(let s of S){
-     const z=19.983;
-     for(let j=0;j<7;j++){
-       let x=s*(5.099+j*.253);
-       const line=(k,d)=>[s*(abs(x)+(v===1?.58:1.081)*k*k+d),4.191*k,z-.241*j-.211*k];
-       for(let k=0;k<7;k++){
-         let a=k/7,b=(k+1)/7;
-         m.face(line(a,0),line(b,0),line(b,.12),line(a,.12),brass,metal);
-         m.face(line(a,.12),line(b,.12),[...line(b,.12).slice(0,2),line(b,.12)[2]-.144],[...line(a,.12).slice(0,2),line(a,.12)[2]-.144],night,metal)
-       }
+   const register=ctx.skin(.316),bottom=p=>[p[0],p[1]-.316,p[2]];
+   const slices=22;
+   for(let i=0;i<slices;i++){
+     const u=i/11-1,t=u+1/11;
+     const a=crown(u,0),b=crown(t,0),c=crown(t,1),d=crown(u,1);
+     register(a,b,c,d);
+     m.face(a,b,c,d,limestone,stone);
+     m.face(bottom(a),bottom(b),bottom(c),bottom(d),ash,oak);
+     m.face(c,d,bottom(d),bottom(c),limestone,stone);
+     if(!i)m.face(a,d,bottom(d),bottom(a),champagne,metal);
+     if(i===slices-1)m.face(b,c,bottom(c),bottom(b),champagne,metal);
+     const joist=(u,k,dy=0)=>{
+       const p=crown(u,k);return [p[0],p[1]-.31+dy,p[2]]
+     };
+     // Exposed blades stop at the recessed drip channel.
+     f.face(joist(u,.065),joist(u,.904),joist(u,.904,-.146),joist(u,.065,-.146),ash,oak);
+     f.face(joist(u,.065,-.146),joist(u,.904,-.146),joist(u+.016,.904,-.146),joist(u+.016,.065,-.146),champagne,metal);
+     for(let k of [.14,.815]){
+        f.face(joist(u,k),joist(t,k),joist(t,k,-.157),joist(u,k,-.157),graphite,metal);
+        f.face(joist(u,k,-.157),joist(t,k,-.157),joist(t,k+.013,-.157),joist(u,k+.013,-.157),light,lit)
      }
-     box(s*5.906,19.13,1.987,1.961,0,4.26,'post');
-     for(let x of [10.17,21.918])plant(f,s*x,0,19.277,1.01,1.771);
+   }
+   // A recessed bilingual enamel inlay is fixed to the transverse beam.
+   const face=21.612,h=3.527;
+   built(m,0,h,face-.131,10.617,.584,.295,limestone,stone,'lintel');
+   built(m,0,h+.102,face-.178,4.51,.798,.396,graphite,metal,'sign');
+   panel(f,0,h+.103,face+.022,4.553,.029,.024,champagne,metal);
+   R8.plaque(group,0,h+.501,face+.036,name,alias+'    ·    '+stamp,3.014,0,{bg:'#2a414b',rim:'#b8af99',ink:'#faf5e9'});
+   for(const s of S){
+     const foot=5.423*s;
+     for(let z of [18.196,21.396]){
+       const height=crown(foot/6.307,z>20?.868:.14)[1]-.291;
+       rounded(m,foot,0,z,.785,.326,.795,.168,graphite,metal,3);
+       panel(f,foot,.317,z,.721,.08,.717,champagne,metal);
+       built(m,foot,.389,z,.6,height-.388,.58,limestone,stone,'post');
+       box(foot,z,.79,.797,0,.391,'post');
+       for(let k of S)panel(f,foot+s*.302,.508,z+.137*k,.053,height-.687,.058,champagne,metal)
+     }
+     built(m,foot,h,19.793,.493,.362,4.311,limestone,stone,'lintel');
+     for(const x of [10.17,21.918])plant(f,s*x,0,19.277,1.01,1.771);
      sofa(s*15.79,0,19.34,5.793,blue);
      act(s*15.79,0,20.657,1.842,'街角坐席 · 看街景',()=>gaze('到达广场',s*15.79,1.321,19.34,PI,-.09));
-     panel(f,2.32*s,.007,16.014,.042,.012,12.432,brass,metal)
+     panel(f,2.32*s,.007,16.014,.042,.012,12.432,champagne,metal);
+     // The arcade stands on broad stone shoes. Beams cantilever from the
+     // facade to the outside bearing and tie back to the paired piers.
+     for(let x of [8.739,19.349]){
+       const X=x*s,z=x<10?19.768:18.143;
+       built(m,X,0,z,.702,.341,.698,graphite,metal,'post');
+       built(m,X,.341,z,.553,5.144,.549,limestone,stone,'post');
+       panel(f,X,.34,z,.635,.068,.615,champagne,metal);
+       panel(f,X,5.329,z,.707,.163,.681,ash,oak);
+       built(m,X,5.479,(z+11.43)/2,.521,.313,z-10.784,limestone,stone,'lintel')
+     }
+     // Staggered seam lines run into a flush boardwalk at the existing shops.
+     const u=s*15.433;
+     const apron=rectangle(u,19.914,16.052,4.649,1.151,7);
+     cap(f,apron,.006,0xbcae98,R8.ipe);
+     for(let i=-9;i<=9;i++)ribbon(f,[u+i*.744,17.702],[u+i*.744,22.128],.007,.013,champagne,metal);
+     const z=21.023,x=24.189*s;
+     rounded(m,x,0,z,4.958,.423,1.571,.751,limestone,stone,4);
+     rounded(f,x,.406,z,4.822,.033,1.4,.682,0x405646,plain,4);
+     box(x,z,4.901,1.46,0,.442,'planter');
+     for(let i=-2;i<=2;i++)botanical(f,x+i*.812,.426,z+.113*sin(4*i),.591,.704+.48*cos(i*1.321+s));
    }
-   panel(m,0,4.597,21.813,7.426,1.341,.28,night,metal);
-   panel(m,0,5.877,21.839,7.488,.064,.322,brass,metal);
-   panel(m,0,4.597,21.839,7.488,.054,.323,brass,metal);
-   box(0,21.813,7.498,.334,4.597,5.947,'sign');
-   for(let s of S)panel(m,3.451*s,4.81,19.675,.09,.337,4.065,brass,metal);
-   R8.plaque(group,0,5.266,21.973,name,stamp,4.915,0,{bg:'#202c45',rim:'#deb985',ink:'#fff4d8'})
  }
  // Curved skylight and a suspended installation. Intersections are limited to
  // fixed perimeter points so no balcony can slip through a neighbouring slab.
@@ -639,7 +851,6 @@ function Podium10(ctx){
    const roof=ctx.skin(.226);
    for(let s of S){
      const edge=z+s*halfBridge;
-     span([-inner,edge],[inner,edge],.132,y,y+6.183,'glass');
      ribbon(m,[-inner,edge],[inner,edge],y,y+.491,night,metal);
      beam(m,[-inner,edge],[inner,edge],y+.407,.151,.121,brass);
      beam(m,[-inner,edge],[inner,edge],y+1.084,.094,.056,brass);
@@ -647,6 +858,10 @@ function Podium10(ctx){
      for(let j=0;j<16;j++){
        let a=(j/8-1)*inner,b=((j+1)/8-1)*inner;
        const u=[a,y+crest(a),edge],v1=[b,y+crest(b),edge];
+       // End the glass collision at the lower eave of this bay; the
+       // sloping roof skin closes the remaining wedge without projecting an
+       // invisible wall above the bridge at its lower ends.
+       span([a,edge],[b,edge],.132,y,min(u[1],v1[1])-.246,'glass');
        m.face([a,y+.491,edge],u,v1,[b,y+.491,edge],glass,skin.clear);
        far.face([a,y,edge],u,v1,[b,y,edge],smoke,metal);
        m.pole([a,y,edge],u,j%4?.042:.091,brass,metal,5);
@@ -682,17 +897,8 @@ function Podium10(ctx){
        box((b[0]+c[0])/2,b[2],abs(b[0]-c[0])+.231,.364,b[1]-.19,c[1]+.19,'brace')
      }
    }
-   const frontZ=z+halfBridge+.323;
-   // Four precast emblems: flight feathers, caustic rings, the harbour compass
-   // and a nested relief of the orange cliffs. The centre pane remains clear.
-   bridgeSign(y,frontZ);
+   bridgeSign(y);
    for(let s of S){
-     built(m,s*(inner-.104),y-.969,frontZ+.084,.324,4.713,.345,night,metal,'brace');
-     for(let j=0;j<5;j++){
-       const u=j/4,p=x=>[s*(3.46+5.041*x),y-.55+u*.271+
-         [x*x*2.37,sin(x*PI)*1.064+.77*x,x*(1.736+u*1.784),x*1.139+.613*sin(7*x+u)][v],frontZ+.039+j*.018];
-       for(let k=0;k<6;k++)f.pole(p(k/6),p((k+1)/6),j===0?.057:.034,j===3?warm:brass,j===3?lit:metal,4)
-     }
      panel(m,0,y+.007,z+s*1.796,w,.012,.049,brass,metal);
      panel(m,0,y+.009,z+s*1.693,w,.013,.017,warm,lit)
    }
@@ -766,8 +972,7 @@ function Podium10(ctx){
      plant(f,x-s*5.331,y,3.721,.659,1.3)
    }
  }
- // One shared typographic atlas for both storefronts and all levels. The
- // larger sky lettering is solid metal geometry and survives distance LOD.
+ // Sky bridge and commercial arcade share one bilingual sign atlas.
  const letters=[];
  function type(x,y,z,w,h,a,text,sub){letters.push({x,y,z,w,h,a,text,sub})}
  function signs(){
@@ -795,53 +1000,41 @@ function Podium10(ctx){
    const mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-1});
    R8.draw(group,g,mat,'商廊 · 烫金字',false).renderOrder=5
  }
- function letterform(q,x,y,z,h,word,tint){
-   const glyphs={
-     A:[[[0,0],[.37,1],[.74,0]],[[.129,.374],[.614,.374]]],
-     H:[[[0,0],[0,1]],[[.703,0],[.703,1]],[[0,.493],[.703,.493]]],
-     L:[[[0,1],[0,0],[.655,0]]],
-     P:[[[0,0],[0,1],[.414,1],[.62,.934],[.69,.777],[.62,.551],[.462,.479],[0,.479]]],
-     E:[[[.659,1],[0,1],[0,0],[.671,0]],[[0,.532],[.521,.532]]],
-     R:[[[0,0],[0,1],[.411,1],[.631,.911],[.651,.653],[.473,.521],[0,.521]],[[.306,.521],[.707,0]]],
-     S:[[[.689,.866],[.551,1],[.212,1],[.012,.821],[.073,.629],[.551,.424],[.673,.247],[.609,.091],[.443,0],[.147,.041],[.008,.172]]],
-     O:[Array.from({length:17},(_,i)=>[.373+.371*cos(i*PI/8),.5+.499*sin(i*PI/8)])],
-     C:[Array.from({length:15},(_,i)=>[.371+.382*cos((i+1)*PI/8),.5+.499*sin((i+1)*PI/8)])]
-   };
-   for(let [n,char] of [...word].entries()){
-     let ox=x+((n-(word.length-1)*.5)*1.219-.36)*h;
-     for(let stroke of glyphs[char])for(let j=1;j<stroke.length;j++){
-       let [a,b]=stroke[j-1],[c,d]=stroke[j];
-       let dx=c-a,dy=d-b,l=hypot(dx,dy),du=.039*dy/l,dv=-.039*dx/l;
-       const p=(u,v,k)=>[ox+(u+du*k)*h,y+(v+dv*k-.5)*h,z];
-       q.face(p(a,b,-1),p(a,b,1),p(c,d,1),p(c,d,-1),tint,lit)
+ // The bridge carries a real hollow-edge girder with a subtly crowned
+ // bottom flange. The address is engraved in a recessed reveal, leaving
+ // the clear upper glazing and the central sightline unobstructed.
+ function bridgeSign(y){
+   for(let side of S){
+     const edge=bridgeZ+side*halfBridge;
+     const lo=u=>y-.716-[.329*(1-u*u),.233+.079*cos(PI*u*2),.47*(1-abs(u)),.267+.18*sin(u*PI)][v];
+     const Q=(u,h,r)=>[u*inner,h,edge+side*r];
+     for(let j=0;j<24;j++){
+       const a=j/12-1,b=(j+1)/12-1;
+       const u=Q(a,lo(a),.137),t=Q(b,lo(b),.137);
+       const U=Q(a,y+.281,.137),T=Q(b,y+.281,.137);
+       for(let batch of [m,far])batch.face(u,t,T,U,limestone,stone);
+       m.face(u,t,Q(b,lo(b),-.363),Q(a,lo(a),-.363),champagne,metal);
+       m.face(U,T,Q(b,y+.281,-.016),Q(a,y+.281,-.016),champagne,metal);
+       const A=Q(a,lo(a)+.121,.154),D=Q(b,lo(b)+.121,.154);
+       m.face(A,D,Q(b,lo(b)+.168,.154),Q(a,lo(a)+.168,.154),light,lit);
+       if(!(j%3))box(inner*(a+.125),edge-side*.101,inner*.25+.021,.519,
+        min(lo(a),lo(b),lo(a+.25))-.014,y+.306,'brace')
      }
-   }
- }
- function bridgeSign(y,z){
-   const logo=['AERO','HALO','CAPE','SOLA'][v];
-   const r=(u,k)=>[u*6.721,y-1.102+.387*u*u+k*1.671,z+.283*(1-u*u)];
-   for(let i=0;i<18;i++){
-     const a=i/9-1,b=(i+1)/9-1;
-     for(let q of [m,far]){
-       q.face(r(a,-1),r(b,-1),r(b,1),r(a,1),0x334967,metal);
-       for(let k of S){
-         const pos=r(a,k),to=r(b,k);
-         q.face(pos,to,[to[0],to[1]+.144*k,to[2]],[pos[0],pos[1]+.144*k,pos[2]],brass,metal)
+     const pos=edge+side*.177;
+     built(m,0,y-.607,pos,4.564,.759,.109,graphite,metal,'sign');
+     type(0,y-.229,pos+.066*side,3.273,.725,side>0?0:PI,name,alias+'    /    '+link+' F');
+     for(let s of S){
+       panel(f,2.186*s,y-.511,pos+.059*side,.028,.552,.021,champagne,metal);
+       // The soffit carries longitudinal warm-metal channels between haunches.
+       for(let k=0;k<3;k++){
+          const t=bridgeZ+side*(.369+.625*k);
+          panel(f,s*4.211,y-.626,t,8.415,.106,.191,ash,oak)
        }
      }
    }
-   for(let q of [m,far])letterform(q,0,y-1.119,z+.354,2.183,logo,warm);
-   for(let s of S){
-     const p=t=>[s*(5.776+.832*cos(t)),y-.986+.726*sin(t),z+.348];
-     for(let j=0;j<12;j++){
-       let a=j*PI/6,b=(j+1)*PI/6;
-       m.face(p(a),p(b),[s*5.776,y-.986,z+.348],[s*5.776,y-.986,z+.348],j%2?porcelain:brass,metal)
-     }
-   }
-   box(0,z+.196,13.462,.476,y-2.918,y+1.129,'sign')
  }
  function storefront(i,j,x,y,z,title,c){
-   const s=S[j],accent=[cloth,night,0x634637,blue,0x925848][(i+j)%5];
+   const s=S[j],accent=[cloth,night,0x634637,blue,0x846e68][(i+j)%5];
    const brands=[['C A S A   /   G I F T S','A P E R T U R E'],['T H E   L U N C H','L E V A I N'],['A T E L I E R','T I D E   /   S P O R T'],['S A L T   /   B A T H','F R U I T   B A R'],['M A T E R I A','F L O R A']];
    const top=levels[i+1]-.587;
    built(f,x,y+3.229,z-.061,7.197,.947,.333,accent,oak,'lintel');
@@ -880,14 +1073,23 @@ function Podium10(ctx){
    for(let d of S)panel(f,u,y+3.723,z+d*1.323,.035,top-y-3.723,.036,brass,metal);
    // Shop windows frame the street. The 5 m centreline is kept free.
    const front=16.492-i*.487;
-   const motto=[['岛屿珍藏','海岬镜头'],['鲜食工坊','日落烘焙'],['度假衣舍','远行装备'],['芳香工房','果园鲜味'],['潮纹手作','四季花房']];
    const U=s*14.341;
-   panel(m,U,y+3.045,front,8.624,1.082,.423,accent,metal);
-   box(U,front,8.622,.411,y+3.045,y+4.132,'sign');
-   panel(m,U,y+3.077,front+.218,8.386,.056,.026,warm,lit);
-   type(U,y+3.647,front+.242,4.361,.913,0,motto[i][j],brands[i][j]);
+   const edge=entryZ-i*.487;
+   // Address and sun shade are built into the shop transom.
+   const head=y+3.174,depth=i?1.154:2.124;
+   const width=min(8.097,2*(25.316-i*.3485-radius-.45-abs(U)));
+   built(m,U,head-.391,edge+depth+.016,width+.18,.497,.192,graphite,metal,'sign');
+   type(U,head-.144,edge+depth+.128,2.468,.453,0,title,brands[i][j]);
+   built(m,U,head-.19,edge+depth*.5,width+.183,.184,depth,limestone,stone,'lintel');
+   panel(f,U,head+.093,edge+depth+.014,width+.224,.029,.233,champagne,metal);
+   for(let k=-5;k<=5;k++)panel(f,U+k*(width/11),head-.263,edge+depth*.456,.067,.085,depth*.855,ash,oak);
+   panel(f,U,head-.269,edge+depth*.851,width-.21,.028,.063,light,lit);
    for(let k of S){
-     panel(f,U+k*4.047,y+4.098,front,.074,top-y-4.091,.12,brass,metal);
+      const r=U+k*width*.432;
+      f.pole([r,head+.896,edge-.021],[r,head-.012,edge+depth*.896],.021,champagne,metal,6)
+   }
+   for(let k of S){
+
      const R=U+k*1.667;
      rounded(f,R,y,front-.922,2.988,.716,.867,.369,accent,oak,3);
      rounded(f,R,y+.711,front-.922,3.074,.091,.917,.403,brass,metal,3);
@@ -966,7 +1168,7 @@ function Podium10(ctx){
    }
    if(!i){
      // A cross-grain porcelain floor over the supplied structural plinth.
-     const p=rectangle(0,0,50.47,35.075,radius,6);
+     const p=rectangle(0,-.25,50.47,35.365,radius,6);
      cap(f,p,.005,0xb4aa9b,stone);
      for(let r of [4.41,4.64,7.122,7.493]){
        joint(f,ellipse(0,2.714,r,r*.793,62),ellipse(0,2.714,r+.062,r*.793+.063,62),.019,.019,r===4.41?night:brass,metal)

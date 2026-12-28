@@ -40,6 +40,9 @@ const islandLight=(()=>{
   mat.customProgramCacheKey=()=>key+'∶ambient7';
   mat.onBeforeCompile=function(sh,...args){
    old.call(this,sh,...args);
+   // A layered material may call a live parent hook after the traversal
+   // has patched that parent. One shader can only declare this field once.
+   if(sh.uniforms.hotelAmbient&&sh.uniforms.irradianceCache)return;
    Object.assign(sh.uniforms,characterShadows.uniforms,globalField.uniforms);
    sh.uniforms.roomNoise={value:lut};sh.uniforms.uFlats=Haven.light;sh.uniforms.uPoolClock=waveTime;sh.uniforms.hotelAmbient={value:texture};sh.uniforms.hotelEvening=nightMix;
    sh.vertexShader='varying vec3 ambientSpot;\n'+sh.vertexShader.replace('#include <project_vertex>',`

@@ -28,7 +28,7 @@ const CitySquares10=(()=>{
     const key=type+'/'+variant+(park?'/'+q.key:''),reuse=models.get(key);
     const holder=reuse?reuse.clone(true):new T.Group();root.add(holder);
     const [main,close,distant]=reuse?holder.children:['主体','近处陈设','轮廓'].map(t=>R8.group(t,holder));
-    const batch=p=>reuse?silent:R8.model(p,false);
+    const batch=p=>reuse?silent:R8.model(p,p!==distant);
     const m=batch(main),fine=batch(close),far=batch(distant);
     const box=(u,v,w,d,lo,hi,kind='wall',angle=0)=>block(x+c*u+sn*v,z+c*v-sn*u,w,d,(angle+a)/rad,y+lo,y+hi,kind);
     const skin=depth=>{
@@ -48,20 +48,16 @@ const CitySquares10=(()=>{
        counters.push(rack);
        return ()=>{const shop=partial9.shopfront;if(shop){shop.register(rack);return shop.browse(code)}}
     };
-    const color=type==='oasis'?0xb7c7a6:0xd5c9b6;
     const apron=q.sz*.5-24-9.728;
     if(!park){
-       box(0,0,58,48,-.345,0,'slab');
-       box(0,24+apron*.5,8.15,apron+.11,-.286,0,'slab')
+       plazaEdges10({type,variant,m,fine,far,skin,box,reuse});
+       if(type==='twin'&&q.eastCourt)plazaEdges10({type,variant,m,fine,far,skin,box,reuse,offset:84});
+       box(0,24+apron*.5,8.15,apron+.015,-.286,0,'slab')
     }
     // Modules can share a site plan without sharing address-dependent
     // signs or behaviour. Ticks for interior exhibits sleep at a distance.
     const info=construct({name,id,town:q,variant,group,m,far,fine,hue:hues[variant],at,skin,action,box,counter,tick:fn=>updates.push(fn)});
     if(!reuse){
-      if(!park)for(const p of [m,far]){
-         p.panel(0,-.126,0,58,.249,48,color,R8.travertine);
-         for(const side of [-1,1])p.panel(0,.001,23.542*side,57.3,.004,.146,0xb6976f,R8.brushed)
-      }
       m.end();fine.end();far.end();models.set(key,holder)
     }
     if(park){
@@ -82,10 +78,9 @@ const CitySquares10=(()=>{
     }
     if(type==='twin'&&q.eastCourt){
        const east=R8.model(root,false);
-       east.panel(84,-.133,0,58,.264,48,0xdacdbb,R8.travertine);
        east.panel(84,-.109,24+apron*.5,8.15,.218,apron+.11,0xd7cdba,R8.travertine);
        for(let i of [-1,1])east.panel(84+i*3.883,.004,24+apron*.5,.061,.016,apron,0xffdcb8,R8.luminous);
-       east.end();box(84,0,58,48,-.357,0,'slab');
+       east.end();
        box(84,24+apron*.5,8.15,apron+.11,-.29,0,'slab')
     }
     const entry=at(0,0,park?8.5:23);

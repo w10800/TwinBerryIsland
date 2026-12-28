@@ -302,6 +302,10 @@ const optics=(()=>{
  function primeTextures(){
    if(!ren.initTexture)return;
    const maps=['wall','bank','wallN','bankN','wallA','bankA'].map(k=>boulders.paint[k]);
+   // Warm the two irradiance pages, facade atlas and foliage together.
+   // The first trip to a distant city otherwise uploads several large
+   // images on the first moving frame.
+   maps.push(...globalField.images,Veranda10.texture,QuayPlant10.foliage.map);
    maps.push(...Shopfront10.prepare());
    const portraits=new Set();
    for(const q of partnerModels)q.root.traverse(o=>{
@@ -369,8 +373,15 @@ const optics=(()=>{
      // A representative borrows geometry, rig and instance layout only.
      sunDepth.push(Object.assign(Object.create(o),{material:depth}))
    }
+   // These pooled surfaces are constructed lazily. Compile exactly one
+   // instance of each layout before the first camera turn into a shop.
+   TownRoofs10.establish();
    scene.traverse(inspect);
    partial9.boroughs?.prepareRooms?.(inspect);
+   const facades=partial9.boroughs?.streetWindows;
+   if(facades)for(const mat of [facades.reveal,facades.clear,HallDetails10.floorMat(0),HallDetails10.floorMat(1)]){
+      inspect(new T.Mesh(boxG,mat))
+   }
    // Iterate only the representatives, leaving their real parents and
    // visibility unchanged. Three obtains the light list from the scene.
    const set=new T.Group();

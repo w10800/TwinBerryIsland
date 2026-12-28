@@ -8,6 +8,7 @@ const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.res
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
+ directory:['checkDoorIndex10'],
  atlas:['landmarks10','checkWildMap10','checkStreetGuide10'],
  meadow:['checkFieldGuests10','checkMeadowShortcuts10','checkMeadowLines10','checkMeadowAccess10','checkMeadowSport10','checkMeadowBotany10','checkMeadowRide10','checkMeadowWorkshop10','checkMeadowPicnic10'],
  wild:['checkGardenWalks10','checkSongbirds10','checkAnchorPlants10','valeCheck10','checkSward10','checkAirfield10','checkAirportOverlook10'],
@@ -21,6 +22,7 @@ const groups={
  inn:['innCheck10'],
  podium:['podium10'],
  hotel:['bay-routes','bay-hotel','bay-suiteAct','bay-heads','bay-cordial','court10','bay-shoreMenu'],
+ entrances:['checkCourtLight10','checkBay102', 'checkLodge', 'checkGateway10', 'checkPodiumPortals10'],
  mall:['mall-access','mall-walktest'],
  aquarium:['checkReefHouse10','checkReefTanks10','checkReefFauna10'],
  geology:['forestCliffCheck10','massifSeams10','cableProfile10','checkLavaLedges10'],
@@ -36,7 +38,7 @@ const groups={
  feiting:['checkRiverGate10','checkRiverClub10','checkRiverSuites10'],
  underground:['passroad10','passForest10','passLinks10','passRoute10','karstCheck','karstRoute10'],
  civic:['civicCentres10','civicBridges10','civicSky10'],
- ward:['wardAudit10','rimCheck10','crownLand10'],
+ ward:['checkTownRoofs10','checkRoofMesh10','checkTownFaces10','checkTownBlocks10','wardAudit10','rimCheck10','crownLand10'],
  grades:['gradeCheck10','ravineCheck10','checkGroves10','courtWalk10'],
  studios:['mall-stories'],
  retail:['retail10'],
@@ -85,6 +87,12 @@ function verify(key,out){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
+  if(key==='checkDoorIndex10')assert(out.towns===29&&out.doors===1032&&out.arrivals===2064&&out.openings>=116&&out.negativeTests===261);
+  if(key==='checkCourtLight10')assert(out.courts===98&&out.addresses===14&&out.corners>46000&&out.probes>=105);
+  if(key==='checkRoofMesh10')assert(out.summary.near===1012&&out.summary.far===1012&&out.summary.negative===515);
+  if(key==='checkTownBlocks10')assert(out.ok&&out.plots===1012&&out.seated===out.seats*2&&out.links>=370);
+  if(key==='checkTownFaces10')assert(out.lots===1012&&out.slabs>=3200&&out.storeys>=3500);
+  if(key==='checkTownRoofs10')assert(data.lots===1012&&data.marine===20&&data.dual===1032);
   if(key==='checkStreetGuide10')assert(out.views===58&&out.maps===29&&out.stops===28&&out.signed>=92&&out.options>=62);
   if(key==='checkWildMap10')assert(out.views===50&&out.links===1282&&out.sites===50);
   if(key==='checkFieldGuests10')assert(out.parks===25&&out.gardens===8&&out.lanes>=85&&out.duo>2500&&out.talking===4);

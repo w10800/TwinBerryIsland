@@ -1,5 +1,7 @@
 const fs=require('fs'),sharp=require('sharp');
 const path=require('node:path');process.chdir(path.resolve(process.argv[2]||path.join(__dirname,'work')));
+const extra=fs.existsSync('lighting.anchors');
+const anchors=extra?JSON.parse(fs.readFileSync('lighting.anchors','utf8')):undefined;
 const [width,height,span,...tiles]=fs.readFileSync('lightfield.txt','utf8').split(/\s+/).filter(Boolean).map(Number);
 const source=fs.readFileSync('lightfield.bin');
 if(span!==21||width%span||height%span||Math.max(width,height)>4096||tiles.length!==65536||source.length!==width*height*3)throw Error('invalid');
@@ -33,6 +35,8 @@ for(const shift of [1,256])for(let tile=0;tile<tiles.length-shift;tile++){
 }
 (async()=>{
  const f=await sharp(pixels,{raw:{width,height,channels:3}}).webp({quality:96,smartSubsample:true,effort:6}).toBuffer()
- fs.writeFileSync('lightfield.js','// World-space sky visibility, reflected sun and luminaire transfer. 8 m cells, 24 to 40 height layers.\nconst fieldCache='+JSON.stringify({width,height,grid:256,columns:width/span,span,layers:heights.toString('base64'),index:Buffer.from(map.buffer).toString('base64'),value:f.toString('base64')})+';\n')
+ const heading=extra?'// Local diffuse transfer. 8 m cells, one layer every 50 cm.\nconst courtCache=':
+    '// World-space sky visibility, reflected sun and luminaire transfer. 8 m cells, 24 to 40 height layers.\nconst fieldCache=';
+ fs.writeFileSync(extra?'courtfield10.js':'lightfield.js',heading+JSON.stringify({width,height,anchors,grid:256,columns:width/span,span,layers:heights.toString('base64'),index:Buffer.from(map.buffer).toString('base64'),value:f.toString('base64')})+';\n')
  console.log('radiance',width,height,f.length)
 })()

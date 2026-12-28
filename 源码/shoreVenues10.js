@@ -28,7 +28,7 @@ const ShoreVenues10=(()=>{
     const root=R8.group(id,park?.root||base,x,y,z,a);
     const [main,close,distant,group]=['结构','陈设','天际线','展品与招牌'].map(name=>R8.group(name,root));
     const actions=[],counters=[],updates=[];
-    const m=R8.model(main,false),fine=R8.model(close,false),far=R8.model(distant,false);
+    const m=R8.model(main,true),fine=R8.model(close,true),far=R8.model(distant,false);
     const box=(u,v,w,d,lo,hi,kind='wall',angle=0)=>block(x+c*u+s*v,z+c*v-s*u,w,d,(a+angle)/rad,y+lo,y+hi,kind);
     const turn=([u,h,v])=>[c*u+s*v,h,c*v-s*u];
     function skin(depth){

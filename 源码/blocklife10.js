@@ -71,6 +71,12 @@ const BlockLife10=(()=>{
  const corner=plot('林下便民坊',558.4,-532.36,162,57);
  const square=plot('云石亲子花园',527,-705.3,158,68);
  const S=[-1,1];
+ // These two outer skins have different depths. Refrigerated display doors
+ // remain on the original close-range material, independent of sun direction.
+ const glazing=phong('邻里 · 遮阳外窗',0xffffff,96,0xadc1c7,{transparent:true,opacity:.211,vertexColors:true,depthWrite:false});
+ function exterior(q,x,z,rx,rz,high){
+   return typeof Veranda10==='undefined'?glazing:Veranda10.glass(glazing,{x:q.x+x,z:q.z+z,rx,rz,angle:0,low:y,high:y+high})
+ }
  function print(m,x,h,z,title,sub,w,bg='#244e46',yaw=0){
    return R8.plaque(m.parent,x,h,z,title,sub,w,yaw,{bg,ink:'#fcf7e8',rim:'#d3bf94'})
  }
@@ -155,25 +161,27 @@ const BlockLife10=(()=>{
       const X=x+s*(w/2-.332);
       for(let k of S){
         const Z=z+k*(d/2-.321);
-        block(X,Z,.127,.141,.014,top,0x84735b,wood,'post');
-        b.panel(X,.244,Z,.179,.477,.189,mist,stone);
-        b.panel(X,.491,Z,.191,.027,.199,brass,brushed)
+        block(X,Z,.248,.249,-.01,top-.119,0x9c9d93,brushed,'post');
+        a.panel(X,.24,Z,.297,.494,.313,0xdad9cf,stone);
+        b.panel(X,.491,Z,.303,.033,.33,0x696e64,brushed);
+        b.panel(X,top-.219,Z,.318,.171,.334,0x837968,brushed)
       }
-      a.panel(X,top-.026,z,.167,.216,d+.081,slate,brushed);
-      a.panel(x,top+.026,z+s*(d/2-.241),w+.182,.179,.191,0x937960,wood)
+      a.panel(X,top-.063,z,.253,.27,d+.197,slate,brushed);
+      a.panel(x,top-.051,z+s*(d/2-.321),w+.338,.226,.216,0xddd8cf,stone);
+      b.panel(x,top-.174,z+s*(d/2-.439),w-.973,.059,.123,0xa79277,wood);
+      b.panel(x,top-.183,z+s*(d/2-.516),w-1.147,.021,.063,0xffe7b7,warm)
     }
     const n=Math.ceil(w/.386);
-    for(let i=0;i<=n;i++)a.panel(x+w*(i/n-.5),top+.154,z,.058,.208,d+.452,0xb29971,wood);
+    for(let i=0;i<=n;i++)a.panel(x+w*(i/n-.5),top+.154,z,.093,.211,d+.452,0xb5a18a,wood);
     q.body(x,z,w+.283,d+.433,top-.394,top+.273,'roof');
     for(let i=0;i<4;i++)arch(a,x+(i-1.5)*w*.25,z-d*.5+.074,top+.034,w*.241,d-.145,.37,i%3===1?sage:chalk);
-    const at=i=>[x+(w-.536)*(i/10-.5),top-.162-.437*sin(i*PI/10),z+d*.5-.085];
-    for(let i=0;i<10;i++){
-       b.pole(at(i),at(i+1),.009,slate,brushed,4);
-       const [u,h,v]=at(i);
-       b.disc(u,h-.041,v,.026,.081,slate,brushed,6);
-       b.bulb(u,h-.126,v,.055,.073,.055,0xffe3bd,warm);
-       if(i%3===2)lamp(u,h-.127,v)
+    for(let s of S){
+      const u=x+s*(w/2-.332);
+      b.panel(u,1.823,z+d/2-.193,.078,.976,.045,0x75796b,brushed);
+      b.panel(u,1.835,z+d/2-.169,.035,.902,.013,0xffeed7,warm);
+      lamp(u,1.947,z+d/2-.128,.311)
     }
+    lamp(x,top-.341,z+d/2-.624,.366)
  }
  function bottle(m,x,z,h,co,variant=0){
     const H=variant?.252:.296,r=variant?.07:.057;
@@ -239,7 +247,7 @@ const BlockLife10=(()=>{
     const a=q.a,b=q.b;
     for(let i=0;i<n;i++){
       const X=x+(i-(n-1)/2)*.588;
-      const col=(i+q.x)%3<1?mist:i%2?sage:0xddd8c8;
+      const col=small?(i?0xd1d5cf:0xe4e3db):(i+q.x)%3<1?mist:i%2?sage:0xddd8c8;
       if(i===Math.floor(n/2)){
         a.panel(X,h*.597,z+.357,.537,h*.683,.041,deep,brushed);
         b.panel(X,h*.694,z+.388,.398,.417,.044,slate,brushed);
@@ -266,16 +274,26 @@ const BlockLife10=(()=>{
     q.dark(x,z+.143,w+.86,1.572);
     return {w,h}
  }
- function doorKiosk(h,x,z){
-    const q=plot(h.code+' 住户柜',x,z,64,26);
-    q.floor(0,.683,3.81,2.499,.012,stone,0xd7d0c0);
+ function doorKiosk(h){
+    const {x,z,sign}=h.mail,q=plot(h.code+' 住户柜',x,z,92,26);
+    const {a,b,block}=q;
+    // Recess the locker behind a return wall on the garden side. Stone
+    // rises to the main portico, leaving the straight walk to the door clear.
+    block(0,-.439,2.464,.197,0,2.997,0xd5d2ca,stone,'wall');
+    for(let dir of S){
+      const deep=dir===sign?1.948:1.13,t=deep/2-.522;
+      block(1.103*dir,t,.253,deep,0,3.003,0xe2dfd5,stone,'wall');
+      b.panel(1.104*dir,.086,t,.259,.116,deep+.009,0x837d72,brushed);
+      b.panel(dir*.969,1.188,.092,.022,2.284,.861,0xb49d7e,wood)
+    }
     cabinets(q,0,0,true);
-    q.block(0,.134,2.942,1.375,2.682,2.776,0xb4a485,wood,'roof');
-    for(let s of S)q.block(s*1.244,-.218,.079,.126,0,2.748,deep,brushed,'post');
-    q.a.panel(0,2.463,.117,2.336,.414,.165,deep,brushed);
-    print(q.a,0,2.463,.216,h.code+'　鲜食 · 寄取','DAILY   /   '+h.code,1.634);
-    q.a.panel(0,2.644,.783,2.526,.034,.039,honey,warm);
-    q.lamp(0,2.533,.691,.273);
+    block(0,.052,1.959,1.14,2.185,3.005,0xdedbd2,stone,'wall');
+    a.panel(0,2.305,.621,1.924,.238,.031,0x56615d,brushed);
+    print(a,0,2.305,.641,h.code+'　鲜食 · 寄取','',1.062,'#56615d');
+    a.panel(0,2.169,.54,1.812,.033,.062,0xffe4ba,warm);
+    // Shallow timber lining and a concealed task strip under the lintel.
+    for(let i=0;i<4;i++)b.panel(sign*.956,1.423,.676+i*.198,.054,2.586,.103,0xb39a7d,wood);
+    q.lamp(0,2.136,.581,.273);
     q.act(0,1.237,1.792,h.code+' · 鲜食与寄取',()=>neighborhood(h));
     q.end();pods.push({code:h.code,x,z})
  }
@@ -315,6 +333,7 @@ const BlockLife10=(()=>{
  function cafe(){
    const q=corner,{a,b,lamp,act,floor,body,block,dark}=q;
    const X=-5.137,w=15.414,L=X-w/2,R=X+w/2,back=-7.226,front=2.614;
+   const outer=exterior(q,X,-2.316,w/2,4.931,3.614);
    floor(-.131,-1.263,27.868,15.747,.0,stone,0xd8d2be);
    floor(X,3.117,w+.316,10.193,.012,stone,0xefe9d8);
    // The sandwich counter has a real 3.2 m clear entry, glazed return
@@ -322,12 +341,20 @@ const BlockLife10=(()=>{
    block(X,back,w,.321,0,3.563,0x8ba79c,wood);
    for(let t of S){
       const x=X+t*(w/2-.123);
-      block(x,-2.316,.181,9.854,.026,3.614,0xb2cabc,glass,'glass');
-      block(x,-2.304,.232,9.863,0,.592,shell,stone);
-      for(let j=0;j<6;j++)a.panel(x,1.975,back+.127+j*1.906,.182,3.18,.092,slate,brushed);
-      block(X+t*4.631,front,6.011,.184,0,3.491,0x99b3ae,glass,'glass');
-      block(X+t*4.633,front,6.04,.237,0,.413,0xe7dfc8,stone);
-      for(let j=0;j<=4;j++)a.panel(X+t*(1.621+j*1.52),1.84,front,.072,3.28,.188,slate,brushed);
+      block(x,-2.316,.059,9.854,.589,3.493,0xb5cbd4,outer,'glass');
+      block(x,-2.304,.333,9.863,0,.592,shell,stone);
+      for(let j=0;j<6;j++)a.panel(x,2.021,back+.127+j*1.906,.357,2.869,.092,slate,brushed);
+      a.panel(x,3.354,-2.316,.374,.285,9.864,0xe4e1da,stone);
+      a.panel(x,.607,-2.316,.388,.054,9.842,0x98948c,brushed);
+      const u=X+t*4.631;
+      block(u,front-.054,6.011,.071,.407,3.242,0xb8cdd4,outer,'glass');
+      block(u,front+.038,6.04,.368,0,.413,0xe4ded1,stone);
+      block(u,front+.046,6.04,.387,3.199,3.497,shell,stone);
+      for(let j=0;j<=4;j++)a.panel(X+t*(1.621+j*1.52),1.823,front-.021,.089,2.839,.179,slate,brushed);
+      for(let v of [.439,3.179]){
+        a.panel(u,v,front-.026,6.018,.062,.185,slate,brushed);
+        b.panel(u,v,front+.078,5.977,.031,.037,0x9b978d,brushed)
+      }
       a.panel(X+t*1.546,1.693,front+.027,.119,3.344,.244,0xa99174,wood);
       b.panel(X+t*1.527,1.644,front+.145,.026,3.087,.041,honey,warm);
       for(let j=0;j<6;j++){
@@ -335,14 +362,16 @@ const BlockLife10=(()=>{
         b.panel(u,1.979,front+.179,.052,3.037,.206,0x907555,wood,0,[0,t*.33,0])
       }
       const side=X+t*6.934;
-      block(side,front+1.84,.169,.21,0,3.682,0x675c4d,wood,'post');
+      block(side,front+1.84,.296,.304,0,3.514,0x8e938b,brushed,'post');
+      a.panel(side,3.329,front+1.84,.339,.242,.348,0x9d8c76,brushed);
       a.panel(side,.293,front+1.84,.31,.584,.32,0xd6cab4,stone);
    }
    block(X,-1.824,w+1.382,12.417,3.493,3.747,shell,stone,'roof');
    a.panel(X,3.647,front+1.946,w+1.208,.11,.07,brass,brushed);
-   a.panel(X,3.469,front+1.782,w-.633,.044,.076,honey,warm);
+   a.panel(X,3.314,front+1.837,w-.419,.241,.262,0xdad8cf,stone);
+   a.panel(X,3.451,front+1.668,w-.633,.044,.076,honey,warm);
    a.panel(X,3.749,-1.893,w+.937,.129,12.174,deep,brushed);
-   for(let x=-17;x<=17;x++)a.panel(X+x*.461,3.442,3.506,.078,.127,2.56,0x967753,wood);
+   for(let x=-14;x<=14;x++)a.panel(X+x*.526,3.418,3.446,.083,.146,2.365,0xb6a18a,wood);
    a.panel(X,3.014,front+.621,5.574,1.082,.169,deep,brushed);
    print(a,X,3.022,front+.713,'稻 禾　·　鲜食自提','NEIGHBOURHOOD    /    KITCHEN',4.173);
    for(let i of [-1,1])lamp(X+i*2.554,3.252,front+1.858);
@@ -425,10 +454,14 @@ const BlockLife10=(()=>{
  function postOffice(){
    const q=corner,{a,b,dark,act,block,floor,lamp}=q;
    const x=8.199,z=-5.48;
+   const outer=exterior(q,x,-4.34,4.761,2.198,3.432);
    shadeDeck(q,x,-3.621,9.839,7.239,3.619);
    block(x,-6.644,9.584,.226,0,3.474,0xd1c8b4,stone);
    for(let i of S){
-     block(x+i*4.68,-4.34,.178,4.31,.027,3.377,0xb9cbc7,glass,'glass');
+     block(x+i*4.68,-4.34,.074,4.31,.426,3.379,0xb6cbd2,outer,'glass');
+     block(x+i*4.68,-4.34,.329,4.31,0,.431,0xe3e1d8,stone);
+     a.panel(x+i*4.68,3.369,-4.34,.297,.242,4.41,shell,stone);
+     a.panel(x+i*4.68,.46,-4.34,.321,.058,4.32,slate,brushed);
      for(let j=0;j<=3;j++)a.panel(x+i*4.664,1.659,-6.384+1.433*j,.149,3.291,.087,slate,brushed)
    }
    cabinets(q,x-.674,z);
@@ -1038,13 +1071,7 @@ const BlockLife10=(()=>{
    [-5.717,-.067,3.974,5.173,2.369,.539],[-5.719,-5.728,3.969,.119,3.936,.533]
  ]);
 
- for(let [code,x,z] of [
-   ['A01',531.447,-716.899],['A02',584.221,-702.394],['A03',620.771,-714.432],
-   ['A04',530.036,-640.415],['A05',631.417,-633.57],['B01',711.885,-713.357],
-   ['B03',793.098,-712.918],['B06',799.941,-651.671]
- ]){
-   const h=homes.find(item=>item.code===code);if(h)doorKiosk(h,x,z)
- }
+ for(const h of homes)if(h.mail)doorKiosk(h);
  nursery.finish();sedge.finish();sharedLight();frame.copy(saved);
  return {root,sites,actions,pods,green,holes,hazards,pantry,parcel,services,choosePutt,startPutt,
      get current(){const s=Trips.active;return s?.kind==='blockPutt10'?s:null}}
