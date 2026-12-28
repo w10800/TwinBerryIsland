@@ -209,6 +209,7 @@ function mobilityHUD(){
 }
 $('action').onclick=interact;
 function location10(x,y,z){
+  const garden=partial9.woodlandGardens?.location(x,y,z);if(garden)return garden;
   const airside=partial9.airportOverlook?.location(x,y,z);if(airside)return airside;
   const field=partial9.meadowParks?.location(x,y,z);if(field)return field;
   const bank=partial9.shoreVenues?.location(x,y,z);if(bank)return bank;

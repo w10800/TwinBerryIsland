@@ -135,6 +135,7 @@ const Trips=(()=>{
    shortcuts[id](guest);return true
  }
  function nameOf(k){
+   if(k==='groveBird10')return partial9.woodlandGardens?.invite(peer())?.title||'林间观鸟';
    if(k==='meadowSport10'||k==='meadowPicnic10'){
       const field=partial9.meadowParks?.byId.get('meadowG'+String(peer()?.route||0).padStart(2,'0'));
       return field?.title||(k==='meadowSport10'?'林野运动场':'林间双人游')
@@ -161,11 +162,14 @@ const Trips=(()=>{
    if(!book.fixedPicture)book.postcard=0;
    store();for(let fn of snapshots)fn();toast(label+' · 已收进纪念册',2.4)
  }
- function album(){
+ function album(latest=false){
    let pics=book.photos;
    menu('岛上纪念册',`<p>${count()} / 8 处旅程已点亮。${book.stars?'已记录 '+book.stars+' 组星图。':''}鱼类图鉴 ${[1,2,4].filter(n=>book.fish&n).length} / 3。本机最多保留十张。可以把一张固定在山居和摩天轮茶桌上。</p>
    <div class="stampGrid">${list.map(([id,title])=>'<span class="'+(book.done[id]?'lit':'')+'">'+(book.done[id]?'✓ ':'○ ')+title+'</span>').join('')}</div>
+   ${partial9.woodlandGardens?.album()||''}
    ${pics.length?'<div id="journalPics">'+pics.map((p,i)=>'<button data-image="'+i+'"><img alt="游戏纪念照" src=""><span></span></button>').join('')+'</div>':'<p>在摩天轮、洞河、滑车、观星台或观察站留下第一份纪念。也能按 P 保存自己的风景。</p>'}<div class="row"><button id="backToTours">返回八处体验</button><button class="principal" id="fieldGuide">查看鱼类图鉴</button></div>`,{backToTours:()=>show(chosen),fieldGuide:Lagoon.catalogue});
+   if(latest===true&&pics.length)requestAnimationFrame(()=>$('journalPics')?.scrollIntoView({block:'nearest'}));
+   for(const b of document.querySelectorAll('[data-roost]'))b.onclick=()=>partial9.woodlandGardens.locate(+b.dataset.roost);
    for(let el of document.querySelectorAll('[data-image]')){
     let i=+el.dataset.image,p=pics[i];el.querySelector('span').textContent=(i===book.postcard?'已陈列 · ':'')+p.name;
     el.querySelector('img').src=p.jpg;el.onclick=()=>viewPhoto(i)
@@ -282,6 +286,7 @@ const Trips=(()=>{
  }
  function canJoin(){
   const p=peer();if(!p||!receivers[p.kind]||!(p.id>0)||p.done)return false;
+  if(p.kind==='groveBird10')return !!partial9.woodlandGardens?.invite(p);
   if(p.kind==='home')return !!p.invite&&!p.lock&&Retreat.inside()?.id!==p.room;
   return true
  }

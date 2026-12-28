@@ -92,8 +92,13 @@ function showMap(given){
     const p=bySpot(k);if(!p)continue;
     const el=document.createElement('button'),ico=document.createElement('i'),title=document.createElement('span');
     el.dataset.place=k;el.title=p.name;ico.textContent=String(i+1);title.textContent=p.name;
+    const roost=WoodlandGardens10.byId.get(k);
+    if(roost&&view.zone==='birds'&&!view.search){
+       title.textContent=roost.title+' · '+WoodlandGardens10.names[roost.bird];
+       el.setAttribute('aria-label',p.name+' · '+WoodlandGardens10.names[roost.bird])
+    }
     el.append(ico,title);
-    if(state.seen.has(k)||Trips.book.done[k]){
+    if(state.seen.has(k)||Trips.book.done[k]||roost&&((Trips.book.woodland10|0)&(1<<roost.bird))){
       const mark=document.createElement('b');mark.textContent='✓';el.append(mark)
     }
     el.onclick=()=>choose(k);

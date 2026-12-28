@@ -235,52 +235,86 @@ function TownWays10(plan,groundY,coast){
    }
    if(woodland&&entry){
       const [x0,z0,x1,z1,X,Z]=woodland;
-      const walk=[],points=[];
-      for(let j=0;j<=60;j++){
-         const k=PI*j/60,s=sin(k),f=(1-cos(k))*.5,h=cos(k);
-         const x=x0+(x1-x0)*f+X*s,z=z0+(z1-z0)*f+Z*s;
-         const dx=(x1-x0)*s*.5+X*h,dz=(z1-z0)*s*.5+Z*h;
-         const nx=dz/hypot(dx,dz),nz=-dx/hypot(dx,dz);
-         const w=1.36+1.541*max(0,1-abs(j-30)*.132)**2;
-         let hi=max(groundY(x,z),groundY(x+nx*w,z+nz*w),groundY(x-nx*w,z-nz*w));
-         const y=j===0||j===60?q.G+.137:hi+.172;
-         points.push([x,z,y]);walk.push({x,y,z,w,nx,nz});
-         if(j)index(walk[j-1],walk[j],3.21)
+      const start=xy(entry.r,entry.origin+entry.side*1.45);
+      // The outer walk still reaches the surveyed bench and its two end
+      // landings. Set-backs between those points follow the grove type.
+      const n=q.index,k=(n*5+2)%7,dirX=X/hypot(X,Z),dirZ=Z/hypot(X,Z);
+      const axis=hypot(x1-x0,z1-z0),sx=(x1-x0)/axis,sz=(z1-z0)/axis;
+      const cross=(x,z)=>({x:x*sx+z*dirX,z:x*sz+z*dirZ});
+      const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+      const radius=[-.13,.18,-.21,.095,.26,-.14,.053][k];
+      const wave=[.18,.09,.22,.143,.062,.157,.094][k];
+      const angle=[-.72,.64,1.33,1.8,-1.32,.2,.99][k];
+      function arc(t){
+         const a=PI*t,s=sin(a),c=cos(a),lobe=sin(2*a);
+         const d=sin(4*a+angle)-sin(angle);
+         const offset=cross(axis*radius*c*s*s,hypot(X,Z)*(.72*lobe+.41*d)*wave*s*s);
+         return {x:x0+(x1-x0)*(.5-.5*c)+X*s+offset.x,z:z0+(z1-z0)*(.5-.5*c)+Z*s+offset.z}
       }
-      walks.push({points,width:2.72,walk});
-      // Two short pedestrian approaches leave a single streethead. Try a
-      // dogleg in the clearing when a direct line meets the last house.
-      for(let dest of [walk[0],walk[60]]){
-         const start=xy(entry.r,entry.origin+entry.side*1.45),r=entry.r;
-
-         let best=null,score=1e9;
-         for(let n of [5,10,16,24,34,0])for(let shift of [0,7,-7,15,-15,24,-24]){
-            const via=xy(r,entry.origin+entry.side*(n+2.8),shift);
-            if(hypot(via.x-start.x,via.z-start.z)+hypot(via.x-dest.x,via.z-dest.z)>=score)continue;
-            let penalty=0,route=[];
-            for(let [a,b] of [[start,via],[via,dest]]){
-               const d=hypot(a.x-b.x,a.z-b.z);if(d<.1)continue;
-               penalty+=d;
-               const count=ceil(d/1.4);
-               for(let j=0;j<count;j++){
-                  const x=a.x+(b.x-a.x)*j/count,z=a.z+(b.z-a.z)*j/count;
-                  if(!open(x,z,1.64))penalty+=100;
-                  if(penalty>=score)break;
-                  if(!flat(x,z))penalty+=3;
-                  route.push({x,z})
-               }
+      // A height sample is shared by the contact skin, deck and trim.
+      // Both branches start flush with the street and match the tangent
+      // and top of the garden walk right through the timber joints.
+      function trace(pts,spur){
+         const walk=[],points=[];
+         for(let i=0;i<pts.length;i++){
+            const p=pts[i],a=pts[max(0,i-1)],b=pts[min(pts.length-1,i+1)];
+            const dx=b.x-a.x,dz=b.z-a.z,L=hypot(dx,dz);
+            let nx=dz/L,nz=-dx/L;
+            if(spur&&i===pts.length-1){
+               const sign=p.nx*nx+p.nz*nz<0?-1:1;nx=p.nx*sign;nz=p.nz*sign
             }
-            if(penalty<score){score=penalty;best=[...route,dest]}
+            const w=spur?1.235:1.36+1.541*max(0,1-abs(i-30)*.132)**2;
+            const {x,z}=p;
+            const hi=max(groundY(x,z),groundY(x+nx*w,z+nz*w),groundY(x-nx*w,z-nz*w));
+            const h=hi+.163,from=spur?q.G+.083:q.G+.137,to=q.G+.137;
+            const y=h+(from-h)*(1-smooth(i/4))+(to-h)*(1-smooth((pts.length-1-i)/4));
+            points.push([x,z,y]);walk.push({x,z,y,nx,nz,w});
+            if(i)index(walk[i-1],walk[i],spur?2.044:3.23)
          }
-         const path=best.map((p,i)=>{
-            const a=best[max(0,i-1)],b=best[min(i+1,best.length-1)];
-            const dx=b.x-a.x,dz=b.z-a.z,k=1/hypot(dx,dz);
-            const nx=dz*k,nz=-dx*k,w=1.235;
-            const y=i===0?q.G+.083:i===best.length-1?dest.y:max(groundY(p.x,p.z),groundY(p.x+nx*w,p.z+nz*w),groundY(p.x-nx*w,p.z-nz*w))+.139;
-            return {x:p.x,z:p.z,nx,nz,y,w}
-         });
-         for(let i=1;i<path.length;i++)index(path[i-1],path[i],2.03);
-         walks.push({walk:path,points:path.map(p=>[p.x,p.z,p.y]),width:2.47,spur:true})
+         walks.push({walk,points,width:spur?2.47:2.72,spur});return walk
+      }
+      const walk=trace(Array.from({length:61},(_,i)=>arc(i/60)),false);
+      // Clear a compact fan in front of the seat for the flowering edge and
+      // its three perches. Its outer half remains wooded on both sides.
+      const bench=walk[30],pole=(u,v)=>({x:bench.x+u*bench.nz-v*bench.nx,z:bench.z-u*bench.nx-v*bench.nz});
+      index(pole(-3.79,7.88),pole(3.79,7.88),3.352);
+      index(pole(0,1.34),pole(0,7.88),3.04);
+      data.trail={bench,start,pattern:k};
+      for(let index=0;index<2;index++){
+         const dest=walk[index?60:0],dx=dest.x-start.x,dz=dest.z-start.z,L=hypot(dx,dz),ux=dx/L,uz=dz/L;
+         const sign=index?1:-1,m=Math.max(24,ceil(L/1.18));
+         const d=(.086+.121*(1+cos(2.36*n+index))*.5)*min(L,56);
+         const dx0=entry.r.orientation?entry.side:0,dz0=entry.r.orientation?0:entry.side;
+         const move=(1-(dx0*ux+dz0*uz))*.46+.05;
+         let path,score=Infinity;
+         // The bend alternatives are tested against the actual parcels. A tight
+         // frontage can pull one approach in while the other stays broad.
+         for(const scale of [1,.633,.33,0,-.46]){
+            let ax=start.x+L*.346*(ux*move+dx0*(1-move))+sx*d*sign*scale,
+                  az=start.z+L*.346*(uz*move+dz0*(1-move))+sz*d*sign*scale;
+            // Even when the far landing folds back behind the roadhead,
+            // leave the kerb before bending around the street sign.
+            const shoulder=max(0,min(5.378,.138*L)-(ax-start.x)*dx0-(az-start.z)*dz0);
+            ax+=dx0*shoulder;az+=dz0*shoulder;
+            const length=min(L*(.34+.053*cos(n)),17.37);
+            const bx=dest.x-dirX*length,bz=dest.z-dirZ*length;
+            let penalty=scale===1?0:1.41*abs(scale-1);
+            const samples=[start];
+            for(let j=1;j<m;j++){
+               const a=j/m,b=1-a,v=a*a*(1-a)*(1-a)*16;
+               const offset=(.07*sign+.061*sin(n*2.1+j*.006+3.72*a))*scale*min(L,63)*v;
+               const x=b*b*b*start.x+3*b*b*a*ax+3*b*a*a*bx+a*a*a*dest.x+sx*offset;
+               const z=b*b*b*start.z+3*b*b*a*az+3*b*a*a*bz+a*a*a*dest.z+sz*offset;
+               if(!open(x,z,1.68))penalty+=8;
+               if(coast(x,z)>-10)penalty+=12;
+               if(!flat(x,z))penalty+=.19;
+               const last=samples[j-1];
+               if(hypot(last.x-x,last.z-z)<.46)penalty+=.82;
+               samples.push({x,z});
+            }
+            if(penalty<score){score=penalty;path=[...samples,dest]}
+         }
+         trace(path,true)
       }
    }
  }
@@ -514,17 +548,19 @@ TownWays10.build=function(q,kit,past){
  }
  // A flared recess on the woodland side holds a slatted bench outside
  // the walking line. Footings, seat and backrest are one solid obstacle.
+ const inlay=q.index%4,deck=[0xb79674,0x987054,0xada69a,0x9a7661][inlay];
+ const seam=[0x927551,0x40535a,0x597174,0xa29378][inlay];
  for(const route of data.walks){
    const {walk}=route,contact=sheet(.196);
    for(let i=1;i<walk.length;i++){
       const p=walk[i-1],t=walk[i],a=at(p,-p.w),b=at(t,-t.w),c=at(t,t.w),d=at(p,p.w);
       contact(a,b,c,d);
-      face(a,b,c,d,i%3?0xac825d:0xaf8a69,-3);
-      past.face(a,b,c,d,0xa58c6b);
+      face(a,b,c,d,i%4?deck:deck+0x030201,-3);
+      past.face(a,b,c,d,deck);
       for(let sign of [-1,1]){
          const s=sign>0?p:t,e=sign>0?t:p;
          face(at(s,s.w*sign),at(e,e.w*sign),at(e,e.w*sign,-.58),at(s,s.w*sign,-.58),0x69543d);
-         face(at(s,(s.w-.111)*sign,.021),at(e,(e.w-.111)*sign,.021),at(e,e.w*sign,.021),at(s,s.w*sign,.021),gold);
+         face(at(s,(s.w-.111)*sign,.021),at(e,(e.w-.111)*sign,.021),at(e,e.w*sign,.021),at(s,s.w*sign,.021),seam);
          if(!route.spur&&i%8===2&&abs(i-30)>4){
             const [x,y,z]=at(p,(p.w-.139)*sign);
             box(x,y,z,.127,.632,.127,dark,'post');

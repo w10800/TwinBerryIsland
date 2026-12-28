@@ -2272,6 +2272,7 @@ const Boroughs10=(()=>{
      ...q.byShop.filter(rows=>rows.length).map(rows=>{
         const [a]=rows;return [storeNames[a.kind],a.no+' 号 · '+a.name,()=>go(a)]
      }),
+     ...(partial9.woodlandGardens?.guide(q)||[]),
      ...(partial9.courts?.guide(q)||[]),
      ...(partial9.footbridge?.guide(q)||[]),
      ['查看本区地图','道路、楼宇和附近设施',()=>showMap(q.id)]

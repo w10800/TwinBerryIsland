@@ -6,8 +6,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
 const dir=process.env.OUT||fs.mkdtempSync(path.join(os.tmpdir(),'twin-mountain-pair-'));
 fs.mkdirSync(dir,{recursive:true});
-const suites=new Set((process.env.ONLY||'karst10,passRoad10,pearlCruise10,jadeIncline10,meadowSport10,meadowPicnic10').split(',').map(x=>x.trim()));
-for(const k of suites)assert(['karst10','passRoad10','pearlCruise10','jadeIncline10','meadowSport10','meadowPicnic10'].includes(k),'Unknown itinerary '+k);
+const suites=new Set((process.env.ONLY||'karst10,passRoad10,pearlCruise10,jadeIncline10,meadowSport10,meadowPicnic10,groveBird10').split(',').map(x=>x.trim()));
+for(const k of suites)assert(['karst10','passRoad10','pearlCruise10','jadeIncline10','meadowSport10','meadowPicnic10','groveBird10'].includes(k),'Unknown itinerary '+k);
 const scale=Math.max(1,Number(process.env.TIME_SCALE)||1.75);
 const room=spawn(process.env.PYTHON||'python3',['-B',path.join(__dirname,'本机房间.py')],{stdio:['ignore','pipe','pipe']});
 const ready=new Promise((resolve,reject)=>{
@@ -76,7 +76,7 @@ const ready=new Promise((resolve,reject)=>{
        assert.equal(await p.locator('body').getAttribute('data-activity'),k);
        assert.equal(trip(p).id,booking)
     }
-    record((k.startsWith('meadow')?'同一场活动 ':'同一班次 ')+k)
+    record((k.startsWith('meadow')||k==='groveBird10'?'同一场活动 ':'同一班次 ')+k)
   }
   async function play(p,id,search){
     phase='地图体验 '+id;
@@ -126,6 +126,52 @@ const ready=new Promise((resolve,reject)=>{
     for(const p of [phone,desk])await press(p,'KeyE');
     await until('回到活动台',()=>quiet(desk)&&quiet(phone));
     for(const p of [desk,phone])assert.equal(await p.locator('body').getAttribute('data-activity'),null)
+  }
+  async function birdwatch(){
+    const code='groveBird10';
+    await play(desk,'citywork_grove','银叶花坞');
+    await join(desk,code);
+    await until('坐到同一条长椅上',()=>both(code,t=>t.route===4&&t.mode===0));
+    await until('看见同一只落在枝上的鸟',()=>both(code,t=>t.ready===1)&&trip(desk).choice===trip(phone).choice);
+    record('两人同席观鸟');
+    await capture(phone,'habitat');
+    async function shoot(p){
+       if(!trip(p).mode)await press(p,'KeyC');
+       const focused=p.locator('#sessionHint').filter({hasText:'对焦完成'});
+       let timing=Date.now();
+       while(Date.now()-timing<22000){
+          const current=trip(p);
+          if(current.ready===1&&current.mode===1&&current.index!==current.choice){
+            const side=current.choice>current.index?'KeyD':'KeyA',prev=current.index;
+            await press(p,side);
+            await until('切换观鸟取景点',()=>trip(p).index!==prev,3000)
+          }else if(await focused.isVisible()){
+            await press(p,'KeyF');await delay(339)
+          }
+          if(await button(p,'KeyF').filter({hasText:'纪念册'}).isVisible())break;
+          await delay(119)
+       }
+       await button(p,'KeyF').filter({hasText:'纪念册'}).waitFor({state:'visible',timeout:3500});
+       record('成片入册 '+name(p));await capture(p,'songbird')
+    }
+    await shoot(desk);
+    assert.equal(trip(phone).mode,0,'同伴仍在看花园');
+    await press(desk,'KeyE');
+    await until('首位访客离开后另一个席位仍可观鸟',()=>quiet(desk)&&trip(phone).kind===code);
+    await shoot(phone);
+    await press(phone,'KeyF');
+    const album=phone.locator('#journalPics button').filter({hasText:'林间观鸟 · 金冠林鹎'});
+    await album.waitFor({state:'visible'});
+    assert.equal(await album.count(),1);
+    assert.deepEqual(await album.locator('img').evaluate(async i=>{await i.decode();return [i.naturalWidth,i.naturalHeight]}),[720,405]);
+    assert.equal(await phone.locator('[data-roost]').count(),7);
+    assert.equal(await phone.locator('[data-roost].lit').count(),1);
+    await capture(phone,'birdbook');
+    await click(phone,'[data-roost="4"]');
+    await phone.locator('#goal b').filter({hasText:'银叶花坞'}).waitFor({state:'visible'});
+    await click(phone,'#close');
+    await until('回到林间步道',()=>quiet(phone)&&quiet(desk));
+    record('纪念册定位园径')
   }
   async function gardens(){
     const code='meadowPicnic10';
@@ -351,6 +397,7 @@ const ready=new Promise((resolve,reject)=>{
     if(suites.has('jadeIncline10'))await incline();
     if(suites.has('meadowSport10'))await match();
     if(suites.has('meadowPicnic10'))await gardens();
+    if(suites.has('groveBird10'))await birdwatch();
     assert.deepEqual(errors,[]);
     await phone.close();
     await until('触屏断开后房间恢复单人',()=>!packets.get(desk)?.msg?.peer,23000);

@@ -438,7 +438,7 @@ const AirportOverlook10=(()=>{
        s.transit=[shortest(yaw-next.yaw),pitch-next.pitch];s.ready=false;
        s.zoom=1
     }
-    function album(){Trips.leave(true);Trips.album()}
+    function album(){Trips.leave(true);Trips.album(true)}
     function snap(){
        if(s.pending||s.done)return;
        if(s.mask===7&&saved(s.index))return album();

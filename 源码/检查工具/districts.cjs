@@ -10,7 +10,7 @@ const source=read('../../双莓岛_一起度假.html'),end='})();</script></body
 const groups={
  atlas:['landmarks10','checkWildMap10','checkStreetGuide10'],
  meadow:['checkFieldGuests10','checkMeadowShortcuts10','checkMeadowLines10','checkMeadowAccess10','checkMeadowSport10','checkMeadowBotany10','checkMeadowRide10','checkMeadowWorkshop10','checkMeadowPicnic10'],
- wild:['checkAnchorPlants10','valeCheck10','checkSward10','checkAirfield10','checkAirportOverlook10'],
+ wild:['checkGardenWalks10','checkSongbirds10','checkAnchorPlants10','valeCheck10','checkSward10','checkAirfield10','checkAirportOverlook10'],
  mirrors:['reflection10','checkVisibleWorld10'],
  connections:['itineraries10','network10'],
  riverbank:['checkQuayJunctions10','checkPearlBanks10','checkPearlParks10','checkPearlCruise10','checkPearlNetwork10'],
@@ -86,7 +86,7 @@ function verify(key,out){
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
   if(key==='checkStreetGuide10')assert(out.views===58&&out.maps===29&&out.stops===28&&out.signed>=92&&out.options>=62);
-  if(key==='checkWildMap10')assert(out.views===29&&out.links===841&&out.sites===29);
+  if(key==='checkWildMap10')assert(out.views===50&&out.links===1282&&out.sites===50);
   if(key==='checkFieldGuests10')assert(out.parks===25&&out.gardens===8&&out.lanes>=85&&out.duo>2500&&out.talking===4);
   if(key==='checkVisibleWorld10')assert(out.frames===14&&out.aliases>=660&&out.matrices>1000&&out.covers>100);
   if(key==='checkSward10')assert(out.views===24&&out.checked>5000&&out.longRange>=4);
@@ -94,6 +94,8 @@ function verify(key,out){
   if(key==='checkMeadowLines10')assert(data.entries===25&&data.walkEdges===158&&data.paintSamples>12000);
   if(key==='checkAnchorPlants10')assert(out.groups>=1260&&out.roots>=14000&&out.views===out.groups*9);
   if(key==='checkAirportOverlook10')assert(data.rails>200&&data.seats>=3&&data.roofs>0&&data.routes>=16&&data.links===3);
+  if(key==='checkSongbirds10')assert(out.sites===21&&out.seats===42&&out.shots===42&&out.names===7&&out.poses===8904&&out.aim===126);
+  if(key==='checkGardenWalks10')assert(out.sites===21&&out.walks===126&&out.scooters===126&&out.traces>410000&&out.maxRise<.17);
   if(key==='checkAirfield10')assert(out.samples>11000&&out.taxi>2200&&out.flying>13000&&out.checked>500);
   if(key==='checkMeadowAccess10')assert(out.parks===25&&out.warps===50&&out.walks===150&&out.scooters===150);
   if(key==='checkMeadowSport10')assert(out.throws>=54&&out.cases>=6700);
@@ -115,7 +117,7 @@ function verify(key,out){
   if(key==='checkReefHouse10')assert(out.passages>=56&&out.rides>=8&&out.flight>=3800&&out.capSamples===242&&out.rimSteps===4800&&out.rimMetres>448);
   if(key==='cableProfile10')assert(out.pylons.length===7&&out.spans.length>=6&&out.cases>260000);
   if(key==='checkRiverRun10')assert(out.starts===4&&out.finishes===4&&out.km>32&&out.breaks===2);
-  if(key==='network10')assert(out.stations>=325&&out.walks>=656&&out.landmarks>=628&&out.steps>625000&&out.paid===15);
+  if(key==='network10')assert(out.stations>=386&&out.walks>=840&&out.landmarks===682&&out.steps>625000&&out.paid===15);
   if(key==='riverChannel10')assert(out.lines.length===4&&out.samples>=17000&&out.distance>35400&&out.treeRoots>30000&&out.area===100000000);
   if(key==='checkBankTraffic10')assert(out.stats.cars===40&&out.stats.loops===5&&out.stats.frames>9200&&out.stats.crossings===18&&out.checks>550000);
   if(key==='gradeSeams10')assert(out.centres===7168&&out.slots>=76000&&out.air>9000&&out.falls>=6);
@@ -131,7 +133,7 @@ function verify(key,out){
   if(key==='shoreLifeCheck10')assert(out.sites===74&&out.bridges===3&&out.lanes>=365&&out.duo>5600);
   if(key==='checkJadeWest10')assert(out.metrics.coverage>22000&&out.metrics.landings===33&&out.metrics.steps>=400000);
   if(key==='itineraries10')assert(out.journeys.length>=26&&out.steps>35000&&out.boardings>=38);
-  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops>=660&&out.views===68);
+  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops===682&&out.views===72);
   if(key==='walkingLinks100')assert(out.samples>25000&&out.count>900&&out.links.length===2);
   if(key==='coastRideCheck'||key==='riverRideCheck')assert(out.rides.length>=8&&out.checks.clearance>90000&&out.walks.length>=10);
   if(key==='scarpCheck')assert(out.engine&&out.rocks>=40&&out.count>9000&&out.minRoad>5.5&&out.support>100);

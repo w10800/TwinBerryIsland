@@ -30,11 +30,17 @@ fs.mkdirSync(out,{recursive:true});
      assert.equal(parks[0][0],'valeWing');assert.equal(parks.at(-1)[0],'meadowG32');
      await $('#seek9').fill('合作');
      assert.equal(await p.locator('[data-place^=meadowG]').count(),10);
-     await tap('[data-zone=wild]');await tap('#close');
+     await tap('[data-zone=birds]');
+     const birds=await p.locator('#index9 [data-place]').evaluateAll(rows=>rows.map(b=>[b.dataset.place,b.title]));
+     assert.equal(birds.length,21);assert.equal(new Set(birds.map(([k])=>k)).size,21);
+     await shot('birds');
+     assert.deepEqual(await p.locator('.districts9 button').evaluateAll(buttons=>buttons
+        .filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.innerText)),[]);
+     await tap('#close');
      let count=0;
-     for(let [id,title] of parks){
+     for(let [id,title] of [...parks,...birds]){
         await tap('#radar');
-        await $('#seek9').fill(id==='airportOverlook10'?'观机园':id.startsWith('vale')?title.split(' · ').at(-1):id.slice(-3));
+        await $('#seek9').fill(id==='airportOverlook10'?'观机园':id.endsWith('_grove')||id.startsWith('vale')?title.split(' · ').at(-1):id.slice(-3));
         await tap('[data-place="'+id+'"]');
         assert.equal((await $('#goal b').textContent()).trim(),title);
         await tap('#tryHere');await p.waitForSelector('body[data-activity]');
@@ -53,6 +59,9 @@ fs.mkdirSync(out,{recursive:true});
            return issues
         });
         if(result.length){await shot('fault-'+id);errors.push([id,result])}
+        if(id==='cityjade_grove'){
+           await act('KeyC');await p.waitForTimeout(378);await shot('lens');await act('KeyC')
+        }
         if(id==='airportOverlook10'){
            const wait=async (where,expected)=>p.locator(where).filter({hasText:expected}).waitFor({state:'visible'});
            const frames=async()=>{

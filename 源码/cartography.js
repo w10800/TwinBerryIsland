@@ -7,7 +7,7 @@ const Chart9=(()=>{
  const departments=[
    ['whole','全岛',-132,-2741,17920],
    ['pearl','澜江两岸',4295,-1082,1591],['feiting','飞汀湾',5440,-1004,904],['jadeWest','流晶西坡',5149,-3084,1042],
-   ['azure','蓝礁湾',2440,2037,584],['core','双莓湾',-6,-318,1571],['wild','林野公园',48,-2670,18720],['wards','城镇街区',-132,-2741,17920],['airport','机场',2714,-124,563],['islets','近海小岛',168,-561,3292],['canal','晴川河',1124,-234,855],
+   ['azure','蓝礁湾',2440,2037,584],['core','双莓湾',-6,-318,1571],['wild','林野公园',48,-2670,18720],['birds','林间观鸟',48,-2670,18720],['wards','城镇街区',-132,-2741,17920],['airport','机场',2714,-124,563],['islets','近海小岛',168,-561,3292],['canal','晴川河',1124,-234,855],
    ['bay','月牙湾',-18,12,674],['cove','岚湾里',-315,-80,268],['port','中央港',0,-391,484],
    ['peak','云瀑山',-766,-621,1622],['town','榕荫里',594,-531,901],['lake','星湾湖',838,-931,509],
    ['beach','贝帆海滩',598,-12,509],['fair','汐光集',1001,-502,324],['north','果丘海峡',221,-1030,1530],
@@ -28,7 +28,7 @@ const Chart9=(()=>{
  const street10=new Set(['clay10','sail10','paper10','lens10','glaze10','roast10','coffee10','bread10','windDeck10','bloom10','cove10','coveBridge','arcade10','sky0arc','sky1arc','sky2arc']);
  const lodging10=['brisa','ibis','crescent','laguna','lagunaRoof','lagunaTable','lagunaPool','palm','tide','spa','rooftop','bayClub','baySwim','bayRoof','bayGallery','bayView','bayLounge','bayChapel','bayCourt'];
  const labels10={
-   wild:'自然 户外 林野 草地 郊野 林间 原野',feiting:'蓝莓岛 澜江 南岸 空港工场 滨水 度假',pearl:'蓝莓岛 澜江 珠江 滨江 河畔 榕湾 亲水 码头',jadeWest:'蓝莓岛 流晶镇 流晶西坡 望星湖 湖滨 山路 温泉镇',
+   birds:'林间花园 栖枝 观鸟 望远镜 花境',wild:'自然 户外 林野 草地 郊野 林间 原野',feiting:'蓝莓岛 澜江 南岸 空港工场 滨水 度假',pearl:'蓝莓岛 澜江 珠江 滨江 河畔 榕湾 亲水 码头',jadeWest:'蓝莓岛 流晶镇 流晶西坡 望星湖 湖滨 山路 温泉镇',
    starV:'蓝莓岛 远山 湖畔 星辰 天文 望远镜 星环山径 湖心岛 月轮岛 苇屿 回澜桥 松风岭 流霞坡',mirrorV:'草莓岛 山径 松亭 打水漂 湖面',wards:'城镇街区 楼房 市中心 公路 乡间',azure:'海上商圈 蓝礁高廊 穿环飞行 东西塔 观景',core:'双莓湾 两岛',islets:'海岛 快艇 码头 小岛 星环天文台 手作 飞羽 双桅',canal:'跨河立交 晴川河 公园 游艇 湖畔',airport:'双莓国际机场 机场 航班 观光 飞机 出发',cove:'草莓岛 岚湾里 临海商业街 陶艺 书店 露台 休闲',
    port:'中央港 服务 商场 生活 中心 海风大道',peak:'草莓岛 登山 云瀑山 望海峰',town:'蓝莓岛 榕荫里 住宅',
    bay:'双莓湾 月牙湾 酒店 山居 度假村',lake:'蓝莓岛 星湾湖 星湾里',beach:'蓝莓岛 沙滩',fair:'蓝莓岛 夜市',north:'蓝莓岛 果丘 海峡',
@@ -241,6 +241,7 @@ const Chart9=(()=>{
  make();
  function category(k){
    if(/^meadowG\d\d$|^vale(Wing|Drift|Nest)$|^airportOverlook10$/.test(k))return 'wild';
+   if(WoodlandGardens10.byId.has(k))return 'birds';
    if(/^sq(?:Walk|[ABC]\d)/.test(k))return 'feiting';
    if(/^pearl|^pb[A-EP]\d|^river(?:West|East)10$|^flowerAxis10$/.test(k))return 'pearl';
    if(/^jadeWest|^incline|^jadeVista10|^jw[A-EP]\d/.test(k))return 'jadeWest';
@@ -292,6 +293,8 @@ const Chart9=(()=>{
     add(q.ravine.id,'水岸公园 河流 栈道 观景');
     for(const c of q.spines)add(c.id,'商业街 步行街 商铺 '+c.stores)
  }
+ for(const p of WoodlandGardens10.parks)
+    add(p.id,'观鸟 观鸟园 林间花园 鸟类图鉴 观鸟径 长椅 森林步道 拍小鸟 '+WoodlandGardens10.names[p.bird]);
  for(const p of MeadowParks10.places){
     const themes={Ride:'骑行 骑车 单车',Botany:'植物 园艺 花园',Sport:'运动 球场',Picnic:'野餐 露营',Workshop:'工坊 手作'};
     const pair=['Sport','Picnic'].includes(p.lot.group)?'双人 合作 同伴 结伴':'';
@@ -350,6 +353,7 @@ const Chart9=(()=>{
        ranked.sort((a,b)=>a[1]-b[1]);return ranked.map(q=>q[0])
     }
     if(view.zone==='core')return listedCore10;
+    if(view.zone==='birds')return WoodlandGardens10.parks.map(p=>p.id);
     if(view.zone==='wild')return ['valeWing','valeDrift','valeNest','airportOverlook10',...MeadowParks10.places.map(p=>p.id)];
     if(view.zone==='pearl'||view.zone==='jadeWest'||view.zone==='feiting')return [...new Set([...recent,...atlasOrder])].filter(k=>entries[k]&&category(k)===view.zone);
     if(view.zone==='lodging')return lodging10.filter(k=>entries[k]);
@@ -367,7 +371,7 @@ const Chart9=(()=>{
  function viewOf(k){
    const pt=k==='pin'?customSpot:bySpot(k);
    if(!pt)return;
-   if(view.zone==='whole'||view.zone==='wards'||view.zone==='wild'||view.search||abs(view.x-pt.x)>.403*view.width||abs(view.z-pt.z)>.26*view.width){
+   if(view.zone==='whole'||view.zone==='wards'||view.zone==='wild'||view.zone==='birds'||view.search||abs(view.x-pt.x)>.403*view.width||abs(view.z-pt.z)>.26*view.width){
      const kind=category(k);focus(pt.x,pt.z,kind==='wards'?887:kind==='build'?297:kind==='north'||kind==='peak'?660:kind==='town'?514:kind==='traffic'?361:kind==='cove'?216:309)
    }
  }
@@ -383,7 +387,7 @@ const Chart9=(()=>{
    const px=x=>w/2+(x-X)*zoom,pz=z=>h/2+(z-Z)*zoom;
    const broad=big&&view.width>=4870&&!view.search,regional=big&&view.width>=9100;
    const isTiny=big&&canvas.clientWidth<453;
-   const wild=broad&&view.zone==='wild',reservedPins=[];
+   const wild=broad&&(view.zone==='wild'||view.zone==='birds'),reservedPins=[];
    const radius=big?wild?(isTiny?36:25):isTiny?31:24:6;
    const inside=(x,z,slop=0)=>abs(x-X)<w/(2*zoom)+slop&&abs(z-Z)<h/(2*zoom)+slop;
    ctx.save();ctx.fillStyle='#2c7f8b';ctx.fillRect(0,0,w,h);
@@ -769,7 +773,7 @@ const Chart9=(()=>{
       if(wild&&hypot(u-u0,v-v0)>radius)dot(u0,v0,4.7,'#fff6d8','','#305744');
       function badge(){
          if(selected){ctx.beginPath();ctx.arc(u,v,radius+7,0,TAU);ctx.lineWidth=6;ctx.strokeStyle='#ffdc78';ctx.stroke()}
-         dot(u,v,radius,selected?'#ab4e31':wild?(id.startsWith('vale')?'#754c29':'#124847'):village.includes(id)?'#b66937':state.seen.has(id)?'#347657':'#144f4b',id==='pin'?'★':String(i+1))
+         dot(u,v,radius,selected?'#ab4e31':wild?(view.zone==='birds'?'#275575':id.startsWith('vale')?'#754c29':'#124847'):village.includes(id)?'#b66937':state.seen.has(id)?'#347657':'#144f4b',id==='pin'?'★':String(i+1))
       }
       if(wild)wildPins.push(badge);else badge();
       positions.push({u,v});

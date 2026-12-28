@@ -272,7 +272,8 @@ body:has(#shade:not([hidden]) :is(.sunClock,.construction)) #hud,body:has(#b9) #
  #content #chartButtons button{width:22px;height:22px}
  #sheet.atlas #chartFrame{width:fit-content;margin:auto}
 }
-#content .districts9{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#content .districts9{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+@media(max-width:376px),(max-width:760px) and (orientation:landscape){#sheet.atlas #index9 .districts9{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #sheet.atlas #index9 .targets{height:clamp(159px,calc(88dvh - 373px),442px)}
 #sheet.atlas #index9 .districts9{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#749d91 #f4f1e7}
 #lifeBody .choice9.tours9{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
