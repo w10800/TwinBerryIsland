@@ -71,8 +71,33 @@
    }
   }
   verify(fast===20,'加速行程',fast);
+  // Compare the lettering produced by the original sign painter to
+  // each orderable item. Capture only during synchronous canvas paint.
+  const signs=[];
+  Gateway10.root.updateWorldMatrix(true,true);
+  Gateway10.root.traverse(o=>{if(o.material?.map?.name?.endsWith(' · 柜台目录'))signs.push(o)});
+  verify(signs.length===5,'菜单数量',signs.length);
+  R8.signCache.release();
   for(const t of Shopfront10.tables.values()){
    if(!t.id.startsWith('crescent10_'))continue;
+   const match=signs.find(o=>{
+      const p=o.getWorldPosition(new V());
+      return close(p.x,t.x,.012)&&close(p.z,t.z-2.191,.012)&&close(p.y,t.y+2.425,.012)
+   });
+   verify(!!match,'菜单位置',t.id);
+   if(match){
+      const lines=[],ctx=CanvasRenderingContext2D.prototype,paint=ctx.fillText;
+      try{
+         ctx.fillText=function(word,...args){lines.push(String(word));return paint.call(this,word,...args)};
+         match.material.onBeforeRender()
+      }finally{ctx.fillText=paint}
+      const words=lines.slice(2);
+      verify(words.length===t.goods.length*3,'价目行数',t.id,words);
+      t.goods.forEach((g,i)=>{
+         const item=civicSpec.items[g.key];
+         verify(words[i*3+1]===item.name&&words[i*3+2]===String(item.price),'价目表与柜台',t.id,g.key)
+      })
+   }
    const site=Gateway10.actions.find(a=>abs(a.y-t.y)<.025&&abs(a.x-t.x)<.09&&a.z>t.z+1.5&&a.z<t.z+2.5);
    verify(site,'柜台交互位置',t.id);
    if(!site)continue;

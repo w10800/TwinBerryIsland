@@ -130,6 +130,17 @@ const Nature10=(()=>{
     }
     return h
  }
+ // The last 117 m radius curve and the terminal walk lie just beyond the
+ // airfield's z=119 tree boundary. Fit each actual crown into the verge
+ // and plant nothing where the full trunk would pierce the box girder.
+ function railTreeHeight(x,z,h){
+    if(x<1896||x>2715||z<119||z>155)return h;
+    const offset=x<1984?hypot(1984-x,z-17)-117:z-134;
+    const rail=max(-6.20-offset,offset-9.94,x-2695.69);
+    const ramp=max(2695.54-x,x-2703.87,z-143.96);
+    const cap=(min(rail,ramp)-1.24)/.417;
+    return cap<4.18?0:min(h,cap)
+ }
  function getCell(i,j,renew=true){
     const key=tileKey(i,j),known=active.get(key);
     if(known){if(renew)known.frame=frame;return known}
@@ -161,7 +172,7 @@ const Nature10=(()=>{
        }else if(grade>6.66||grade>3.96&&spec>.18)continue;
        const seaward=-coast(x,z),m=hash(329+b,-667+a*331);
        const height=(9.36+8.433*hash(a*3-41,b+89)+wet*5.48)*(1-.46*S(1.46,6.33,grade))*(.76+.24*S(0,36,seaward));
-       const h=Airport10.treeHeight(x,y,z,lensHeight(x,y,z,height));
+       const h=railTreeHeight(x,z,Airport10.treeHeight(x,y,z,lensHeight(x,y,z,height)));
        if(h<=0)continue;
        const kind=seaward<36&&m<.72-.32*humidity&&grade<4.3?4:floorKind(y,wind,m);
        out[n]=x;out[n+1]=y;out[n+2]=z;out[n+3]=h;out[n+4]=kind;

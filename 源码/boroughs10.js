@@ -2950,7 +2950,10 @@ const Boroughs10=(()=>{
     g.position.set(q.x+8.236,q.G,q.z+10.017);
     // Turn the map parallel to the north/south walk. Its 2.49 m span
     // used to reach into the coach access path at x + 6.938.
-    g.rotation.y=q.marine?0:PI*.5;
+    // At Mirror Lake the south crossing also runs behind this panel.
+    // Swing the long edge towards the outer corner of the concourse,
+    // keeping its feet clear of both the crossing and the coach approach.
+    g.rotation.y=q.marine?0:q.key==='hearth'?126*rad:PI*.5;
     block(g.position.x,g.position.z,2.493,.211,g.rotation.y/rad,q.G,q.G+2.331,'sign');
     q.near.add(g)
  }

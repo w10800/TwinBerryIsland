@@ -13,7 +13,7 @@ const groups={
  artaqua:['checkAqua10'],
  arttram:['checkTramFit10', 'checkTramDeck10', 'checkTramRoad10'],
  artcabins:['checkCabins10'],
- artairport:['checkAirfield102'],
+ artairport:['checkAirfield102','checkExpressTrees10'],
  artlake:['checkLakeReeds10'],
  artwakes:['checkWash10'],
  artshops:['checkDisplays10'],
@@ -24,11 +24,11 @@ const groups={
  artroads:['checkReefGate10'],
  artskybus:['checkSkybus10'],
  artsuites:['checkSuiteLife10'],
- artcrowd:['checkCrowdRhythm10'],
+ artcrowd:['checkMarketLight10','checkCrowdRhythm10'],
  artwaterfall:['silverCatchment'],
  directory:['checkDoorIndex10'],
  sounds:['checkSound10'],
- atlas:['landmarks10','checkWildMap10','checkStreetGuide10'],
+ atlas:['landmarks10','checkWildMap10','checkStreetGuide10','checkDirectoryPixels10'],
  meadow:['checkFieldGuests10','checkMeadowShortcuts10','checkMeadowLines10','checkMeadowAccess10','checkMeadowSport10','checkMeadowBotany10','checkMeadowRide10','checkMeadowWorkshop10','checkMeadowPicnic10'],
  wild:['checkGardenWalks10','checkSongbirds10','checkAnchorPlants10','valeCheck10','checkSward10','checkAirfield10','checkAirportOverlook10'],
  mirrors:['reflection10','checkVisibleWorld10'],
@@ -106,6 +106,7 @@ function verify(key,out){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
+  if(key==='checkMarketLight10')assert(out.portraits>0&&out.materials>90&&out.lanterns>=500,'灯光需要同时到达街面和人物');
   if(key==='checkForms10')assert(out.stops.length===5&&out.checks>20&&out.models>=150&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
   if(key==='checkDoorIndex10')assert(out.towns===29&&out.doors===1032&&out.arrivals===2064&&out.openings>=116&&out.negativeTests===261);
   if(key==='checkCourtLight10')assert(out.courts===98&&out.addresses===14&&out.corners>46000&&out.probes>=105);
@@ -113,6 +114,7 @@ function verify(key,out){
   if(key==='checkTownBlocks10')assert(out.ok&&out.plots===1012&&out.seated===out.seats*2&&out.links>=370);
   if(key==='checkTownFaces10')assert(out.lots===1012&&out.slabs>=3200&&out.storeys>=3500);
   if(key==='checkTownRoofs10')assert(data.lots===1012&&data.marine===20&&data.dual===1032);
+  if(key==='checkDirectoryPixels10')assert(out.towns===29&&out.front===29&&out.back===29&&out.revisits===29);
   if(key==='checkStreetGuide10')assert(out.views===58&&out.maps===29&&out.stops===28&&out.signed>=92&&out.options>=62);
   if(key==='checkWildMap10')assert(out.views===50&&out.links===1282&&out.sites===50);
   if(key==='checkFieldGuests10')assert(out.parks===25&&out.gardens===8&&out.lanes>=85&&out.duo>2500&&out.talking===4);

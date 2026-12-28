@@ -98,10 +98,13 @@ ANNEX_LIGHT=1 node export.cjs work/annex
 (cd work/annex && ../irradiance --annex)
 node packLight.cjs work/annex
 
-检查 work/annex/courtfield10.js 后再替换。veranda10.js 根据相机和门窗位置选择玻璃反射环境。要刷新 windowLight10.js，在源码目录运行 OUT=光照工具/work/windows node 检查工具/windowField10.cjs，检查预览与采样位置再写回。
+核对两组输出后在光照工具目录执行
 
 cp work/lightfield.js ../lightfield.js
+cp work/annex/courtfield10.js ../courtfield10.js
 python3 ../build.py
+
+veranda10.js 根据相机和门窗位置选择玻璃反射环境。要刷新 windowLight10.js，在源码目录运行 OUT=光照工具/work/windows node 检查工具/windowField10.cjs，检查预览与采样位置再写回。
 
 work 目录是中间结果。发布游戏时不需要携带 work 和 node_modules。若改变采样密度或图集宽度，也请同步检查 bounce.js 里的坐标换算。
 
@@ -117,6 +120,7 @@ node 检查工具/forecourt10.cjs
 node 检查工具/outlying10.cjs
 node 检查工具/酒店/render.cjs --no-draw --out=../dist/酒店测试
 
+travelCache10.cjs 依次通过 warpTo 走访街区、山居、机场、江心和港湾，回到起点再重复。轮与轮之间，脚本会让测试浏览器回收暂存数据。请把它和测帧率的脚本分开运行。它不需要读写正式存档。
 startup10.cjs 用互相隔离的空存档依次启动桌面、竖屏和横屏。它读取实际页面的进度，检查画面中心，并在桌面可用时通过 WEBGL_lose_context 模拟显卡重置。NO_RESTORE=1 可单独测冷启动。maxHeap 和 maxBuffers 是采样期间的浏览器计数，单位为 MiB，不能相加当作系统占用。
 districts.cjs 不带参数时检查全部分区，也可以加一个或多个分区名。atlas 检查单机图鉴链接与取景，cove 检查岚湾里和树干，villas、hotel、mall、studios、port 检查住处、商店及室内活动，lake 与 shore 检查星湾湖，links、south、region、archipelago 覆盖环岛交通、海上街区和湖径，delta 包含低台阶与飞行检查，lifts 和 centre 复测电梯、街区和门厅。每组使用独立页面。设置环境变量 OUT 可保存逐项报告。
 

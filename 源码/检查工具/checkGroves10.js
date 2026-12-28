@@ -93,6 +93,7 @@
           const y=groundY(p.x,p.z),a=walls.get(locKey(p.x,p.z))||blank;
           const stem=a.find(r=>r.kind==='trunk'&&hit(r,p.x,p.z,.011)&&r.top>y+1.18);
           expect(stem&&abs(p.y-y)<.005&&stem.bottom<y&&stem.top>y+p.size*.7,'trunk',f(p.x),f(p.z),f(p.size));
+          expect(stem&&abs(stem.top-y-.795*p.size)<.001,'pruned height',f(p.x),f(p.z));
           expect(owned(p,1.03)&&groveFree10(q,p.x,p.z,1.03),'tree overlap');
           counters.trees++
        }

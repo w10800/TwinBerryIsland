@@ -23,7 +23,10 @@ const ReefGate10=(()=>{
     const lane=z=>L(4.12,R,S(Z,Z+10,z));
     const apron=z=>z<=neck?L(.034,.009,(z-Z)/(neck-Z)):.009;
     const tide=z=>.009+.052*S(toe,toe+1.48,z);
-    const flare=(z,k)=>.009+.091*max(1-S(1926.47,1928.16,z),S(1930.76,1931.88,z))*
+    // At the joint, rise from the bridge's 34 mm walking edge instead
+    // of presenting the full curb height to arriving wheels.
+    const flare=(z,k)=>z<1926.47?L(.034,.10,S(Z,1926.47,z)):
+       .009+.091*max(1-S(1926.47,1928.16,z),S(1930.76,1931.88,z))*
        (k>0?max(1-S(1930.76,1931.78,z),S(1936.71,1938.133,z)):1);
     const endLip=(x,center)=>.009+.091*S(1.332,1.99,abs(x))*(center?.79:1);
     const mid=x=>.009+.052*S(1.01,1.94,abs(x));
@@ -75,6 +78,27 @@ const ReefGate10=(()=>{
        return Y+L(tide(T),mid(d*(inner-curb)/r),min(1,r/(inner-curb)))
     }
     game.surface(support);
+    // The quay and its raised edge share a deck but not a height. A
+    // scooter's wheel can reach the coping before the rider's footprint.
+    // Use the actual contact triangles and the same 104 mm step as a flat
+    // curb. The second probe still checks the wheel, fork and other traffic.
+    function tyre(x,z,y){
+       const pad=.166,d=abs(x-X);
+       if(z<Z-pad||z>T+outer+curb+pad||d>outer+curb+pad)return false;
+       if(z<T){
+          const u=width(max(Z,z)),v=bed(min(T,z+pad));
+          // The flare has a maximum 0.286 lateral slope. Include the
+          // width swept by the tyre at the seam, but not the lane centre.
+          if((d<u-.19||d>u+curb+.19)&&
+             (!v||d<v-curb-.322||d>v+.19))return false
+       }else{
+          const r=hypot(d,z-T);
+          if(r>inner+pad&&abs(r-outer-curb*.5)>curb*.5+pad+.003)return false
+       }
+       const h=Skins10.support(x,z,y+.104,pad,y);
+       if(h<=y+.012||h>linkY(max(Z,z-pad))+.101)return false;
+       return !solidAtFoot(x,z,h,pad,1.22)
+    }
     function coping(a,b,d,c){
        paint(m,a,b,c,d,cream,stone);slab(a,b,c,d);
        wall(a,b,a[1]-.126,b[1]-.126,0xb0b2a9);
@@ -212,7 +236,7 @@ const ReefGate10=(()=>{
     const roadGroup=m.end();f.end();ink.end();
     Asphalt10.bind(roadGroup,tar,guides);
     const obj={X,Z,T,R,outer,inner,toe,promenade,neck,centerZ,halfZ,stopN,stopS,
-       width,dry,lane,bed,support,base,near,lens,tar,piers,linkY};
+       width,dry,lane,bed,support,tyre,base,near,lens,tar,piers,linkY};
     obj.brake=yieldAt(obj,Y);
     partial9.reefGate=obj;return obj
  }

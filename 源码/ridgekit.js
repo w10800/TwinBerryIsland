@@ -270,7 +270,11 @@ function signPaper10(){
      const sheet=document.createElement('canvas');sheet.width=r.w;sheet.height=r.h;
      const ctx=sheet.getContext('2d');
      if(!ctx){sheet.width=1;sheet.height=1;return}
-     r.paint(ctx,r.w,r.h);r.tex.image=sheet;r.tex.needsUpdate=true;
+     r.paint(ctx,r.w,r.h);
+     // The back of a two-sided directory can bind the 1×1 placeholder
+     // before the other face requests its text. WebGL2 storage is immutable
+     // once bound. Release it before switching to the full-size canvas.
+     r.tex.dispose();r.tex.image=sheet;r.tex.needsUpdate=true;
      live.add(r);stats.bytes+=r.cost;stats.peak=max(stats.peak,stats.bytes);
      stats.painted++;stats.framePaints++;elapsed+=clock()-start;if(!urgent)far++
    }
@@ -295,7 +299,10 @@ function signPaper10(){
    // Reserve the quick path for nearby readable signs. The reflection
    // pass must not spend the main camera's entire upload budget.
    const primary=typeof cam==='undefined'||camera===cam;
-   draw(r,primary?(d<14*14?max(94,px):px):min(49,px*.47))
+   // A close directory or tariff needs to be readable on the arrival
+   // frame even after a jump from another district with a full cache.
+   const immediate=primary&&d<24*24&&r.w===768&&(r.h===552||r.h===384);
+   draw(r,primary?(d<14*14?max(94,px):px):min(49,px*.47),immediate)
  }
  function texture(w,h,paint,name='标牌'){
    const tex=new T.CanvasTexture(blank);

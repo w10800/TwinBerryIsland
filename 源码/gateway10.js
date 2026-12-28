@@ -489,22 +489,152 @@ const Gateway10=(()=>{
    ['甜食与饮品','咖啡、莓果饮与蛋糕',()=>Life9.service('cafe')]
   ])
  }
- function counter(m,x,y,z,w,title,en,a=0,bar=false,retail=false){
+ // The service card and the physical samples share SKU order and prices.
+ // Keep all equipment within the existing rear cabinet footprint.
+ const counterSets={
+   dining:['meal','loaf','tea','cake','juice'],
+   skybar:['juice','tea','cake','coffee'],
+   cloud:['tea','bun','cake','juice','coffee'],
+   coffee:['coffee','cake','bun','juice'],
+   design:['lamp','shell','soap','postcard']
+ };
+ function dresser(m,p,pane,w,key,title){
+   const coffee=key==='coffee',dining=key==='dining',cloud=key==='cloud',bar=key==='skybar',design=key==='design';
+   const slate=coffee?0x16403e:dining?0x48382f:cloud?0x2e4449:design?0x433630:0x1d344d;
+   const menu=R8.signTexture(768,384,(ctx,W,H)=>{
+      ctx.fillStyle=coffee?'#13302f':dining?'#3f302c':cloud?'#253738':design?'#3c3029':'#1b2738';
+      ctx.fillRect(0,0,W,H);ctx.lineWidth=2;ctx.strokeStyle='#95785a';ctx.strokeRect(12,12,W-24,H-24);
+      ctx.fillStyle='#d9b987';ctx.textAlign='left';ctx.font='600 29px Georgia';
+      ctx.fillText(design?'B A Y   /   O B J E C T S':coffee?'B A Y   /   C O F F E E':cloud?'C L O U D   /   T E A':bar?'S K Y   /   L O U N G E':'D I N I N G   /   B A Y',52,62);
+      ctx.textAlign='right';ctx.font='25px "PingFang SC", sans-serif';ctx.fillText('岛  币',712,61);
+      ctx.fillRect(52,82,662,2);
+      const list=counterSets[key],gap=260/list.length;
+      list.forEach((id,i)=>{
+        const item=civicSpec.items[id],y=95+gap*(i+.68);
+        ctx.textAlign='left';ctx.fillStyle='#cfb794';ctx.font='23px Georgia';
+        ctx.fillText(String(i+1).padStart(2,'0'),53,y);
+        ctx.fillStyle='#fff5dc';ctx.font='500 34px "Songti SC","PingFang SC",serif';
+        ctx.fillText(item.name,114,y,454);
+        ctx.textAlign='right';ctx.font='35px Georgia';ctx.fillText(String(item.price),712,y)
+      })
+   },title+' · 柜台目录');
+   pane(0,2.425,-2.267,1.988,1.021,.116,gold,metal);
+   pane(0,2.425,-2.203,1.957,.985,.017,slate,mat);
+   printOn(m.parent,menu,...p(0,2.425,-2.191),1.928,.964);
+   const disc=(x,y,r,h,c,b=mat,z=-2.014,n=14)=>m.disc(...p(x,y,z),r,h,c,b,n);
+   function casework(x,y,width,height,dye){
+      pane(x,y+height/2,-2.012,width,height,.236,dye,fabric);
+      pane(x,y+height*.79,-2.012,width+.008,.025,.244,dye,mat);
+      pane(x,y+height*.485,-1.891,width*.41,height*.29,.008,ivory,mat);
+      pane(x,y+height*.51,-1.885,width*.245,.009,.005,bronze,metal)
+   }
+   function cups(x,y,tint,levels){
+      for(let i=0;i<levels;i++){
+         const h=y+.086*i;
+         lathe(m,...p(x,h,-2.009),[[.05,0],[.056,.017],[.071,.109],[.062,.109],[.052,.081]],tint,mat,16);
+         m.hoop(...p(x+.076,h+.067,-2.009),.03,.009,tint,mat,'z',9)
+      }
+   }
+   function canister(x,y,h,c,r=.092){
+      disc(x,y+.5*h,r,h,c);
+      disc(x,y+h-.014,r+.003,.037,gold,metal);
+      pane(x,y+h*.482,-2.011+r,r*.816,h*.38,.01,linen,mat);
+      pane(x,y+h*.49,-2.004+r,r*.49,.01,.005,bronze,mat)
+   }
+   function carafe(x,y,h,c){
+      const profile=[[.057,0],[.069,.018],[.07,h*.57],[.055,h*.69],[.028,h*.77],[.023,h-.017],[0,h-.017]];
+      lathe(m,...p(x,y,-2.014),profile,c,mat,15);
+      disc(x,y+h-.019,.028,.048,bronze,metal);
+      disc(x,y+h*.343,.071,.087,bone);disc(x,y+h*.279,.071,.011,gold,metal)
+   }
+   function saucers(x,y,n,col){
+      for(let i=0;i<n;i++)disc(x,y+.013+.029*i,.125,.026,col,mat,-2.009,18)
+   }
+   // Two open bays with three different heights and brass retaining lips.
+   const materials=[ivory,mint,tea,0x997660,clay,ink],offset=design?1:coffee?0:cloud?2:bar?3:4;
+   const bank=w/2-1.184;
+   for(const s of [-1,1]){
+      for(const j of [0,1])pane(s*(1.083+bank*j),2.296,-1.841,.039,2.202,.063,gold,metal);
+      for(let j=0;j<3;j++){
+         const y=[1.225,1.82,2.492][j],mid=s*(1.083+bank/2);
+         if(j)pane(mid,y-.029,-2.033,bank,.058,.552,umber,wood);
+         pane(mid,y-.048,-1.76,bank,.013,.027,warm,lights);
+         const a=i=>mid+bank*i,shade=t=>materials[(t+j+offset+(s>0?1:0))%6];
+         if(design){
+            const cx=a(-.302);
+            casework(cx,y,.317,.259,shade(1));casework(cx,y+.26,.276,.184,shade(2));
+            if((s>0)===(j===1)){
+               lathe(m,...p(a(.125),y,-2.026),[[.094,0],[.15,.112],[.116,.223],[.044,.304],[.056,.347]],shade(0),mat,18);
+               casework(a(.341),y,.249,.117,shade(4))
+            }else{
+               for(let i=0;i<3;i++)casework(a(.054+i*.134),y,.224,.21+.071*((i+j)%3),shade(i))
+            }
+         }else if(bar||cloud&&j===2){
+            for(let i=0;i<6;i++){
+               const x=a(-.372+i*.143+.016*sin(i*3.21+j));
+               if(i===3&&j!==1)canister(x,y,.272,shade(0));else carafe(x,y,.323+.145*hash(i+offset,j+s*12),[0x713c3c,0x325354,0xc68955,0x502d2a,0x587f83][(i+3*j+(s>0?1:0))%5])
+            }
+         }else if(j===2){
+            for(let i=0;i<3;i++)casework(a(-.348+.151*i),y,.252,.295+.051*(i%2),shade(1+i));
+            canister(a(.18),y,.251,shade(0));canister(a(.305),y,.334,shade(4))
+         }else if(j===1&&s<0||cloud&&j===0){
+            for(let i=-2;i<=2;i++)canister(a(i*.15),y,(cloud?.326:.285)+.056*cos(i*1.71),shade((i+2)%3),.106)
+         }else{
+            saucers(a(-.334),y,5+j*2,shade(1));
+            saucers(a(-.186),y,3+j*2,ivory);
+            for(let i=0;i<3;i++)cups(a(.032+i*.123),y,shade(dining?0:1+i),2+(i+j+1)%3)
+         }
+      }
+      pane(s*(1.083+bank/2),3.075,-2.046,bank,.074,.57,umber,wood);
+      pane(s*(1.083+bank/2),3.026,-1.789,bank,.023,.034,warm,lights)
+   }
+   if(coffee){
+      // Exchange the bottle row for a pour-over station, a burr grinder
+      // with a bean hopper, three drippers, rinsing tray and spouted kettle.
+      const c=-.785,h=1.225;
+      pane(c,h+.025,-2.01,.315,.05,.348,onyx,metal);
+      pane(c,h+.184,-2.038,.215,.35,.211,tea,metal,.024);
+      disc(c,h+.336,.129,.149,onyx,metal,-2.036,20);
+      lathe(m,...p(c,h+.404,-2.036),[[.063,0],[.134,.107],[.134,.226],[0,.226]],0x623c26,mat,18);
+      disc(c,h+.641,.141,.026,gold,metal,-2.036,18);
+      pane(c,h+.277,-1.892,.069,.115,.077,bronze,metal);
+      pane(-.112,h+.022,-2.019,.891,.044,.326,graphite,metal);
+      for(let i=-1;i<=1;i++){
+         const x=-.112+i*.254;
+         lathe(m,...p(x,h+.043,-1.997),[[.071,0],[.083,.041],[.044,.114],[.049,.143]],bone,mat,15);
+         lathe(m,...p(x,h+.233,-1.997),[[.025,0],[.084,.109],[.076,.112],[.024,.04]],i===0?tea:ivory,mat,16);
+         disc(x,h+.236,.096,.013,champagne,metal,-1.997)
+      }
+      pane(-.112,h+.226,-2.087,.88,.018,.182,bronze,metal);
+      for(let i of [-1,1])pane(-.112+.417*i,h+.122,-2.108,.023,.219,.026,gold,metal);
+      const k=.728;
+      lathe(m,...p(k,h,-2.014),[[.107,0],[.121,.027],[.119,.145],[.085,.222],[0,.228]],onyx,metal,22);
+      disc(k,h+.243,.036,.035,gold,metal);
+      m.pipe([p(k-.102,h+.072,-2.02),p(k-.176,h+.088,-2.02),p(k-.244,h+.239,-2.02),p(k-.308,h+.26,-2.02)],.011,gold,metal,7,14);
+      m.hoop(...p(k+.131,h+.131,-2.015),.083,.015,onyx,metal,'z',16)
+   }else if(design){
+      for(let i=0;i<3;i++)casework(-.67+i*.32,1.225,.283,.127+i*.074,materials[i+1]);
+      for(let i=0;i<3;i++)casework(.492+i*.016,1.225+i*.086,.443-i*.039,.086,materials[5-i])
+   }else{
+      for(let i=-2;i<=2;i++){
+         const x=i*.316;
+         if(bar)lathe(m,...p(x,1.225,-2.014),[[.063,0],[.005,.016],[.007,.113],[.069,.176],[.071,.224],[.062,.224]],i%2?mint:linen,mat,13);
+         else if(dining)saucers(x,1.225,5+(i+2)%3,i%2?ivory:tea);
+         else if(i) cups(x,1.225,i%2?mint:ivory,2);
+         else canister(0,1.225,.287,bronze)
+      }
+   }
+ }
+ function counter(m,x,y,z,w,title,en,a=0,bar=false,retail=''){
   const p=(u,h,v)=>[x+u*cos(a)+v*sin(a),y+h,z+v*cos(a)-u*sin(a)];
   const pane=(u,h,v,W,D,L,c,b,r=0)=>m.panel(...p(u,h,v),W,D,L,c,b,r,[0,a,0]);
   pane(0,.58,-2.21,w,1.16,.67,umber,wood);
   pane(0,2.63,-2.436,w,3.22,.21,ink,mat);
   for(let k of [-1,1])for(let i=0;i<13;i++)pane(k*(w*.5-.07-i*.139),2.12,-2.237,.064,4.24,.22,sand,wood);
-  for(let j=0;j<(bar?3:1);j++){
-   pane(0,1.192+.576*j,-2.056,w-.26,.066,.588,bronze,metal);
-   pane(0,1.157+.576*j,-1.87,w-.391,.025,.038,warm,lights);
-   if(bar)for(let i=0;i<13;i++){
-    const q=(i-6)*.278+.022*sin(2.2*i+j),hh=.239+hash(i,j+22)*.143;
-    lathe(m,...p(q,1.23+.576*j,-2.02),[[.064,0],[.066,hh*.62],[.03,hh*.76],[.025,hh],[0,hh]],[tea,0x98452e,onyx,gold][(i+j)%4],mat,8);
-    m.disc(...p(q,1.35+.576*j,-2.02),.067,.078,ivory,mat,8)
-   }
-  }
-  sign(m,...p(0,bar?3.746:2.53,-2.15),title,en,w*.425,a);
+  pane(0,1.192,-2.056,w-.26,.066,.588,bronze,metal);
+  pane(0,1.157,-1.87,w-.391,.025,.038,warm,lights);
+  if(retail) dresser(m,p,pane,w,retail,title);
+  sign(m,...p(0,retail?3.714:2.53,-2.15),title,en,retail?min(2.793,w*.397):w*.425,a);
   pane(0,.548,0,w,1.033,.94,bone,stone,.14);
   pane(0,.133,0,w+.029,.13,.982,bronze,metal,.05);
   pane(0,1.09,0,w+.135,.114,1.127,ivory,stone,.054);
@@ -526,7 +656,9 @@ const Gateway10=(()=>{
   if(bar)for(let i=-2;i<=2;i++){
    const [u,,v]=p(i*1.243,0,1.106);
    lathe(m,u,y,v,[[.25,.018],[.24,.073],[.055,.112],[.046,.642],[.22,.675]],bronze,metal,14);
-   m.hoop(u,y+.292,v,.2,.014,gold,metal,'y',15);m.disc(u,y+.734,v,.288,.141,tea,fabric,20);
+   m.hoop(u,y+.292,v,.2,.014,gold,metal,'y',24);
+   lathe(m,u,y+.655,v,[[.225,0],[.273,.018],[.287,.044],[.288,.102],[.267,.144],[.192,.153],[0,.156]],tea,fabric,26);
+   m.disc(u,y+.704,v,.289,.008,mint,fabric,26);
    fixed(u,y,v,.548,.833,.548)
   }
  }
@@ -709,9 +841,9 @@ const Gateway10=(()=>{
    dining(d,u,2,-31.71);lamp(d,u,4.54,-31.71,8.17,.606);
    if(u!==5.39){dining(d,u,2,-39.31);lamp(d,u,4.48,-39.31,8.17,.585)}
   }
-  counter(d,-3.64,2,-43.913,8.67,'湾顶餐厅','BAY   /   DINING',0,true,true);
-  action(-3.67,2,-41.53,'湾顶餐厅 · 点餐',boutique('dining','湾顶餐厅',-3.64,2,-43.913,['meal','loaf','tea','cake','juice'],[-1.87,-.927,0,.927,1.87],'restaurant'),2.654);
-  for(let j=-2;j<=2;j++)lamp(d,-3.64+j*1.38,4.58-abs(j)*.085,-43.78,8.17,.352);
+  counter(d,-3.64,2,-43.913,8.67,'湾顶餐厅','BAY   /   DINING',0,true,'dining');
+  action(-3.67,2,-41.53,'湾顶餐厅 · 点餐',boutique('dining','湾顶餐厅',-3.64,2,-43.913,[-1.87,-.927,0,.927,1.87],'restaurant'),2.654);
+  for(let j of [-1.5,-.5,.5,1.5])lamp(d,-3.64+j*1.783,4.58-abs(j)*.075,-43.78,8.17,.317);
   for(let i=0;i<44;i++)m.panel(-10.15+i*.591,8.047,-37.28,.079,.219,13.89,0xba956c,wood);
   for(let i=0;i<12;i++)m.panel(-9.84+i*2.36,8.137,-37.28,.065,.035,13.114,warm,lights);
   for(let k of [-1,1]){
@@ -741,8 +873,8 @@ const Gateway10=(()=>{
    fixed(u,H-.93,v-.95,beamWidth,.381,.386,0,'beam');
    for(let j=-9;j<=9;j++)m.panel(u,H-.49,v+j*D*.044,W-D+sqrt(1-(j*.088)**2)*D-.25,.167,.107,umber,wood)
   }
-  counter(d,4.14,Y2,-41.49,8.86,'浮光','SKY    /    BAR',0,true,true);
-  const barShop=boutique('skybar','浮光 · 空中酒廊',4.14,Y2,-41.49,['juice','tea','cake','coffee'],[-2.243,-1.291,1.291,2.243],'cafe');
+  counter(d,4.14,Y2,-41.49,8.86,'浮光','SKY    /    BAR',0,true,'skybar');
+  const barShop=boutique('skybar','浮光 · 空中酒廊',4.14,Y2,-41.49,[-2.243,-1.291,1.291,2.243],'cafe');
   for(let j=-2;j<=2;j++)lamp(d,4.14+j*1.48,Y2+2.27,-41.36,14.197,.286);
   salon(d,-6.66,Y2,-35.96,0,'浮光 · 水镜边',linen);
   salon(d,11.37,Y2,-35.96,0,'浮光 · 听海',ivory);
@@ -2167,7 +2299,8 @@ const Gateway10=(()=>{
  }
  // The counters use the game's item models, price cards and original
  // checkout flow. The central 1.80 m at the cocktail bench stays clear.
- function boutique(key,title,x,y,z,goods,offsets,service){
+ function boutique(key,title,x,y,z,offsets,service){
+  const goods=counterSets[key];
   const shop=partial9.shopfront;
   if(!shop)return ()=>Life9.service(service);
   const code='crescent10_'+key;
@@ -2311,11 +2444,11 @@ const Gateway10=(()=>{
    for(let j of [-1,1])pot(d,X+k*10.422,2,Z+6.243*j,1.117);
    // Twin storefronts face the transverse arcade.
    const x=X+13.436*k;
-   counter(d,x,2,-80.217,6.41,k===1?'设计选品':'午后咖啡',k===1?'ISLAND EDIT':'COFFEE',0,k===-1,true);
-   const select=k===1?boutique('design','湾心 · 设计选品',x,2,-80.217,['lamp','shell','soap','postcard'],[-1.39,-.46,.46,1.39],'mall'):
-    boutique('coffee','湾心 · 午后咖啡',x,2,-80.217,['coffee','cake','bun','juice'],[-1.39,-.46,.46,1.39],'cafe');
+   counter(d,x,2,-80.217,6.41,k===1?'设计选品':'午后咖啡',k===1?'ISLAND EDIT':'COFFEE',0,k===-1,k===1?'design':'coffee');
+   const select=k===1?boutique('design','湾心 · 设计选品',x,2,-80.217,[-1.39,-.46,.46,1.39],'mall'):
+    boutique('coffee','湾心 · 午后咖啡',x,2,-80.217,[-1.39,-.46,.46,1.39],'cafe');
    action(x,2,-78.363,k===1?'设计选品 · 购物':'咖啡与甜点',select,2.708);
-   for(let i=-1;i<=1;i++)lamp(d,x+1.649*i,4.582,-80.1,8.156,.41);
+   for(let i of [-1.5,-.5,.5,1.5])lamp(d,x+1.464*i,4.782-.13*abs(i),-80.1,8.156,.315);
    if(k===1)for(let i=0;i<3;i++){
     const x=-32.56+(i-1)*1.49;
     rounded(d,x,2,-71.385,1.306,.763,1.024,.079,sand,wood);
@@ -2461,8 +2594,8 @@ const Gateway10=(()=>{
   rim(m,X,sky,Z,38.92,30.18,7.15);
   deck(m,X,roof,Z,32.788,26.896,6.335,.751);
   rim(m,X,roof,Z,32.788,26.896,6.335);
-  counter(d,X,sky,Z-3.594,8.896,'云 端','OBSERVATORY',0,true,true);
-  action(X,sky,Z-1.589,'云端 · 观景茶座',boutique('cloud','云端 · 观景茶座',X,sky,Z-3.594,['tea','bun','cake','juice','coffee'],[-1.87,-.927,0,.927,1.87],'cafe'),2.683);
+  counter(d,X,sky,Z-3.594,8.896,'云 端','OBSERVATORY',0,true,'cloud');
+  action(X,sky,Z-1.589,'云端 · 观景茶座',boutique('cloud','云端 · 观景茶座',X,sky,Z-3.594,[-1.87,-.927,0,.927,1.87],'cafe'),2.683);
   sanctuary(d,X,sky,Z+1.372,5.62);
   for(let k of [-1,1]){
    for(let z of [Z-6.71,Z+5.48]){

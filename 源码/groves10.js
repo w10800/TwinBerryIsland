@@ -393,12 +393,18 @@ const Groves10=(()=>{
        const v=(j%5===2&&woods?.59+.29*rand(j,91):-.834+.738*rand(j,91));
        const p=place(a*u,b*v);
        if(!passages(p)||!free(p,1.391)||!clear(p,1.92)||aspect(p)>.883)continue;
-       const size=(woods?6.26:open?4.115:5.46)+(woods?6.51:open?2.89:4.273)*rand(j,85);
-       if(!groveFree10(q,p.x,p.z,size*.343+1.53))continue;
+       // Reject unsuitable sites before staking out a garden, so an
+       // approach clearance never leaves an invisible or full-size tree
+       // in the planting plan. Try the next position on the same slope.
+       const mature=(woods?6.26:open?4.115:5.46)+(woods?6.51:open?2.89:4.273)*rand(j,85);
+       const size=Airport10.treeHeight(p.x,p.y,p.z,mature);
+       if(!size||!groveFree10(q,p.x,p.z,size*.343+1.53))continue;
        if(q.trees.some(([x,z])=>(x-p.x)**2+(z-p.z)**2<22.89))continue;
        if(q.lights.some(([x,z])=>(x-p.x)**2+(z-p.z)**2<9.73))continue;
        const species=(lot.shape+j+q.index)%4;
-       city.parkTrunks.push([p.x,p.z,size,species,p.y]);
+       // parkTrunks is the common input to streetTree(), which applies
+       // the airfield profile once. Keep its seed height unscaled.
+       city.parkTrunks.push([p.x,p.z,mature,species,p.y]);
        trees.push({...p,size,species});tally.trees++;stake(p,1.872+.533*rand(j,86))
     }
     // Weathered outcrops reuse the island scan and its actual UV seams.

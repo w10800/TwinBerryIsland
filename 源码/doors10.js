@@ -152,15 +152,19 @@ const Doors10=(()=>{
  for(const r of all){
    r.rear=depth(r,r.n-1)-.134;
    r.pocket=r.pitch+.175;
+   // The port walls have an 89 mm centreline pane and a surveyed
+   // reveal of up to 7 mm. Terminate the inside return at its inner
+   // face. The grip (track + 98 mm) still fits fully inside the guard.
+   r.pocketFace=r.kind==='port'?-.054:.018;
    // Structural drive housing. Its underside and track depth are fixed
    // in space even for an airborne visitor approaching from indoors.
    const front=r.track+.141,back=depth(r,r.n-1)-(r.n===1?.141:.071);
    const motor=coord(r,0,(front+back)*.5);
    block(motor.x,motor.z,r.w+2*r.pitch+.22,front-back,r.a*180/PI,r.y+r.h-.023,r.y+r.h+.201,'doorDrive10');
    for(const k of sides){
-      const u=k*(r.half+.023+r.pocket/2),v=(r.rear+.018)/2;
+      const u=k*(r.half+.023+r.pocket/2),v=(r.rear+r.pocketFace)/2;
       const p=coord(r,u,v);
-      block(p.x,p.z,r.pocket,.018-r.rear,r.a*180/PI,r.y,r.y+r.h,'doorPocket10')
+      block(p.x,p.z,r.pocket,r.pocketFace-r.rear,r.a*180/PI,r.y,r.y+r.h,'doorPocket10')
    }
  }
  function motion(r,k,j,t=r.open){
@@ -486,8 +490,9 @@ const Doors10=(()=>{
           // End returns and overhead straps physically seat the drive in
           // the original wall, including the deeper tracks of wide portals.
           const end=k*(r.half+.023+r.pocket-.024);
-          edge(r,end,h*.5,r.rear*.5,.048,h,-r.rear+.051);
-          edge(r,a,h+.145,r.rear*.5,r.pocket,.089,-r.rear+.075)
+          const span=r.pocketFace-r.rear,mid=(r.rear+r.pocketFace)/2;
+          edge(r,end,h*.5,mid,.048,h,span);
+          edge(r,a,h+.145,mid,r.pocket,.089,span)
        }
        if(r.arc){
           // Bridge the changing gap from the curved lintel to the straight

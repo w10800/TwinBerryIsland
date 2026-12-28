@@ -25,6 +25,12 @@
      const fixed=D.coord(r,k*(r.half+.121),r.rear+.045);
      const pocket=(walls.get(locKey(fixed.x,fixed.z))||blank).find(x=>x.kind==='doorPocket10'&&hit(x,fixed.x,fixed.z,.012)&&near(x.bottom,r.y));
      check(!!pocket&&near(pocket.top,r.y+r.h),'收纳侧护',r.id,k);
+     if(r.kind==='port'){
+        for(const d of [-.098,.098]){
+           const handle=D.coord(r,k*(r.half+.215),r.track+d);
+           check(!!pocket&&hit(pocket,handle.x,handle.z,0),'拉手须完全进入护槽',r.id,k,d)
+        }
+     }
      for(let j=0;j<r.n;j++){
         const u=D.motion(r,k,j,1),v=D.depth(r,j);
         const p=D.coord(r,u,v);
