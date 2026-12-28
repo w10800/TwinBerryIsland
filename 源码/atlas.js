@@ -136,6 +136,7 @@ function showMap(given){
         focus(entry.x,entry.z,isCay?710:759);choose(isCay?'harborCay':'orchardPick',false)
        }
      }else{
+       if(entry.airLabel&&(view.search||view.zone!=='airport'))zone('airport',false);
        choose(entry.id,!!entry.wild);
        if(entry.wild)targets.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
      }

@@ -7,7 +7,7 @@ const Chart9=(()=>{
  const departments=[
    ['whole','全岛',-132,-2741,17920],
    ['pearl','澜江两岸',4295,-1082,1591],['feiting','飞汀湾',5440,-1004,904],['jadeWest','流晶西坡',5149,-3084,1042],
-   ['azure','蓝礁湾',2440,2037,584],['core','双莓湾',-6,-318,1571],['wild','林野公园',48,-2670,18720],['birds','林间观鸟',48,-2670,18720],['wards','城镇街区',-132,-2741,17920],['airport','机场',2714,-124,563],['islets','近海小岛',168,-561,3292],['canal','晴川河',1124,-234,855],
+   ['azure','蓝礁湾',2440,2037,584],['core','双莓湾',-6,-318,1571],['wild','林野公园',48,-2670,18720],['birds','林间观鸟',48,-2670,18720],['wards','城镇街区',-132,-2741,17920],['airport','机场',2714,-62,672],['islets','近海小岛',168,-561,3292],['canal','晴川河',1124,-234,855],
    ['bay','月牙湾',-18,12,674],['cove','岚湾里',-315,-80,268],['port','中央港',0,-391,484],
    ['peak','云瀑山',-766,-621,1622],['town','榕荫里',594,-531,901],['lake','星湾湖',838,-931,509],
    ['beach','贝帆海滩',598,-12,509],['fair','汐光集',1001,-502,324],['north','果丘海峡',221,-1030,1530],
@@ -161,9 +161,12 @@ const Chart9=(()=>{
       ctx.fillStyle='#f9f7d9';ctx.fill();ctx.lineWidth=7;ctx.strokeStyle='#18465b';ctx.stroke()
     }
     ctx.fillStyle='#f7edce';
-    ctx.fillRect(2020,-414,2660,48);
-    ctx.fillRect(2578,-119,244,136);
-    line([[2700,-142],[2700,-262],[3357,-262],[3357,-390]],'#e9e3c3',19);
+    for(const runway of Airport10.surfaces)ctx.fillRect(runway.x-runway.w*.5,runway.z-runway.d*.5,runway.w,runway.d);
+    const port=Airport10.plan;
+    line(port.outline.map(([x,z])=>[port.x+x,z]),'#fffae8',14,true);
+    ctx.fillStyle='#efc588';ctx.fill();
+    for(const x of port.stands)line([[port.x+x,-154],[port.x+x,-263]],'#f2eee2',10);
+    for(const road of Forecourt10.roads)line(road.points,'#fff4d3',road.width+4)
     return board
  }
  const allSymbols=[
@@ -251,6 +254,7 @@ const Chart9=(()=>{
    if(k==='starTrail100'||k==='starLens100'||/^star(Pier|Fork|Reed|Dial|Pine|East)10$/.test(k))return 'starV';
    if(k==='mirrorTrail100'||k==='skipStone100')return 'mirrorV';
    if(k==='brisa'||k==='ibis'||/^(ward|city)/.test(k))return 'wards';
+   if(k==='airportRailCity')return 'traffic';
    if(/^airport/.test(k))return 'airport';
    if(/^canal/.test(k))return 'canal';
    if(/^east/.test(k))return 'fair';
@@ -339,6 +343,112 @@ const Chart9=(()=>{
  const listedCore10=[...new Set([...recent,...atlasOrder])].filter(id=>{
    const p=bySpot(id);return p&&p.x>-620&&p.x<750&&p.z>-797&&p.z<150&&!/^lot/.test(id)
  });
+ // The route and walking maps use the terminal's physical survey.
+ // Local x is measured from the main doors. +Z points south.
+ const airportStops=['airportGate','airportLounge','airportHall','airportTower','coastAirport10','airportRailHall'];
+ function airfield(ctx,px,pz,z){
+   const plan=Airport10.plan,cx=plan.x,landing=Airport10.surfaces;
+   const detail=z>.81,near=z>1.32;
+   ctx.save();ctx.translate(px(cx),pz(0));ctx.scale(z,z);
+   const block=(x,y,w,h,tone)=>{
+      ctx.fillStyle=tone;ctx.fillRect(x-.5*w,y-.5*h,w,h)
+   };
+   const disc=(x,y,r,tone)=>{
+      ctx.fillStyle=tone;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()
+   };
+   const line=(p,w,c,fill=null)=>{
+      ctx.beginPath();for(const [u,v] of p)ctx.lineTo(u,v);
+      if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+      if(w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()}
+   };
+   const sea='#406c7e',slate='#627883',cream='#fff2cd',paper='#fff9e9',gold='#c19654';
+   // Runway, taxiway A and the same six connecting spurs as the aircraft.
+   for(const s of landing){
+      block(s.x-cx,s.z,s.w,s.d,s===Airport10.runway?'#526876':'#8c9da1');
+      if(s.name==='TWY')block(s.x-cx,s.z,1.2,s.d,'#f9d681')
+   }
+   const runway=Airport10.runway,rx=runway.x-cx;
+   block(rx,-263,2590,max(.95,1/z),'#f5d284');
+   for(const side of [-1,1])block(rx,-390+side*22.5,runway.w-1,1.15,paper);
+   for(let j=-20;j<=20;j++)block(rx+60*j,-390,30,1.45,paper);
+   if(z>.455)for(const t of Airport10.thresholds){
+      const side=t.forward,x=t.x-cx;
+      for(let k=-5;k<=5;k++)if(k)block(x+side*21,t.z+k*3.12,29,1.72,paper);
+      for(const k of [-1,1])block(x+side*300,t.z+11.8*k,45,5.82,paper);
+      ctx.save();ctx.translate(x+side*68,t.z);ctx.rotate(side*PI*.5);
+      ctx.font='bold 19px system-ui';ctx.fillStyle=paper;ctx.fillText(t.id,0,0);ctx.restore()
+   }
+   if(px(cx+546)<0||px(cx-367)>ctx.canvas.width||pz(-266)>ctx.canvas.height||pz(176)<0){
+      ctx.restore();return
+   }
+   block(15.5,-111,467,278,'#ced2c8');
+   block(391.94,-126.66,285.867,168.813,'#bdc7bf');
+   for(const [x,front,w,d] of Forecourt10.apron){
+      const u=x-cx,v=front+d*.5;
+      block(u,v,w,d,'#658291');block(u,v,w-3,d-4,'#9dbbc2');
+      block(u,v,w-3,4,'#dce3dd')
+   }
+   if(detail){
+      block(13.44,-224,455,.93,'#be8a69');
+      for(let x=-202;x<242;x+=22)block(x,-176,.38,124,'#b5c0b9');
+      for(let y=-239;y< -115;y+=22)block(15,y,460,.38,'#b5c0b9')
+   }
+   for(const x of plan.stands){
+      block(x,-224,1.02,77.5,'#e7b561');
+      if(!detail)continue;
+      for(const d of [-1,1]){
+         block(x+21.1*d,-193,.78,45,paper);block(x+14.5*d,-171.1,13,.76,paper);
+         ctx.lineWidth=1;ctx.strokeStyle='#efbd63';ctx.beginPath();
+         ctx.moveTo(x,-241);ctx.quadraticCurveTo(x,-263,x+d*22,-263);ctx.stroke()
+      }
+      if(x!==0||Trips.active?.kind!=='airTour10'){
+         ctx.save();ctx.translate(x,-192);
+         line([[0,17],[2,14],[2,4],[16,-3],[16,-5],[2,-2],[1.4,-12],[6,-15],[6,-16],[0,-15],[-6,-16],[-6,-15],[-1.4,-12],[-2,-2],[-16,-5],[-16,-3],[-2,4],[-2,14]],.84,'#68848d',paper);
+         block(0,-12.3,2.4,5.6,'#4b869b');ctx.restore()
+      }
+   }
+   // Trace the real curb loop, crosswalk and south rail approach.
+   for(const x of [-247,326]){
+      block(x,58.52,187.18,70.22,'#899c9e');
+      if(detail)for(let i=-13;i<=13;i++)if(i)for(const d of [-1,1])block(x+5.96*i,58.5+d*22,.55,10,'#d5ddce')
+   }
+   for(const r of Forecourt10.roads){
+      const route=r.points.map(([x,v])=>[x-cx,v]);
+      line(route,r.width+2.74,'#f4ecd5');line(route,r.width,slate);
+      if(detail){ctx.setLineDash([4,3]);line(route,.68,'#f6d591');ctx.setLineDash([])}
+   }
+   block(76,103.39,103,14.68,slate);
+   if(detail)for(let j=0;j<9;j++)block(35.5+8.31*j,105.37,5.37,2.69,'#f2c466');
+   for(const a of Forecourt10.islands)block(a.x-cx,a.z,a.w,a.d,'#66996f');
+   for(const side of [-1,1]){
+      block(53.67*side,32.75,79.81,9.53,sea);
+      block(53.67*side,32.75,77.71,6.97,'#a5d1cf');
+      if(detail)for(let j=0;j<5;j++)disc(side*(26+j*13.261),50.3,3.87,'#56896f')
+   }
+   block(-10,134,64,15,sea);block(-10,134,61,12,'#d2ece3');
+   block(0,101,9,52,paper);block(0,101,6.7,52,'#68a6bd');
+   block(0,26,18,23,'#f2e5c9');
+   for(const v of [42.43,65.55])for(let j=-2;j<=2;j++)block(0,v+j*1.67,9,.94,paper);
+   line([[100,-26.4],[180,-26.4],[180,-83]],6.64,paper);
+   line([[100,-26.4],[180,-26.4],[180,-83]],1.33,'#5992a5');
+   block(180,-87.31,34.42,32.2,'#d9e5df');
+   disc(180,-87.31,14.8,sea);disc(180,-87.31,10.7,paper);disc(180,-87.31,8.4,'#668fa3');
+   // Roof, lantern and the ten skylights are filled from the 3D vertices.
+   ctx.save();ctx.translate(2.6,3.65);line(plan.outline,0,null,'#254d5b54');ctx.restore();
+   line(plan.outline,3.2,paper,'#dfb779');
+   const rib=near?1.04:1.35;
+   for(const p of plan.ribs)line(p,rib,gold);
+   for(const p of plan.slots)line(p,rib,cream,'#679dac');
+   disc(0,plan.z,plan.eye+2.7,'#ffedc8');
+   disc(0,plan.z,plan.eye,sea);disc(0,plan.z,plan.eye-2.6,'#91c9ce');
+   if(near)for(let j=0;j<10;j++){
+      const a=j*TAU/10;line([[0,plan.z],[(plan.eye-1)*sin(a),plan.z+(plan.eye-1)*cos(a)]],.57,paper)
+   }
+   line([[0,130],[0,-141]],5.74,paper);
+   line([[0,130],[0,-141]],2.33,'#277c91');
+   if(near)for(const h of [85,17,-87,-118])line([[-3,h+4],[0,h],[3,h+4]],1.58,sea);
+   ctx.restore();
+ }
  function listed(){
     if(view.search){
        const ranked=[];
@@ -352,6 +462,7 @@ const Chart9=(()=>{
        }
        ranked.sort((a,b)=>a[1]-b[1]);return ranked.map(q=>q[0])
     }
+    if(view.zone==='airport')return airportStops.slice();
     if(view.zone==='core')return listedCore10;
     if(view.zone==='birds')return WoodlandGardens10.parks.map(p=>p.id);
     if(view.zone==='wild')return ['valeWing','valeDrift','valeNest','airportOverlook10',...MeadowParks10.places.map(p=>p.id)];
@@ -369,6 +480,9 @@ const Chart9=(()=>{
    if(width!==null)view.width=clamp(width,88,21000)
  }
  function viewOf(k){
+   if(airportStops.includes(k)&&(view.search||view.zone!=='airport')){
+     const [,,x,z,extent]=lookup.airport;focus(x,z,extent);return
+   }
    const pt=k==='pin'?customSpot:bySpot(k);
    if(!pt)return;
    if(view.zone==='whole'||view.zone==='wards'||view.zone==='wild'||view.zone==='birds'||view.search||abs(view.x-pt.x)>.403*view.width||abs(view.z-pt.z)>.26*view.width){
@@ -571,12 +685,7 @@ const Chart9=(()=>{
          if(inside(...r.extents))path(r.points,18,'#f0ddaf')
       }
     }
-    if(!broad&&inside(2912,-273,1673)){
-      rect(3350,-390,2660,48,'#556a70');rect(3350,-390,2610,3.1,'#e8eddd');
-      rect(3350,-263,2600,20,'#768282');rect(2700,-186,423,118,'#c0c2b4');
-      rect(2700,-54,253,148,'#f2e3bd');rect(2700,-54,232,127,'#567d87');
-      rect(2880,-88,18,18,'#57777e')
-    }
+    if(!broad&&inside(3350,-111,1360))airfield(ctx,px,pz,zoom);
     if(!broad&&inside(1119,-268,430)){
       for(const r of Canal10.streets)path(r.points,r.width,'#e7debd');
       for(const r of Canal10.strolls)path(r.points,r.width||3.3,'#d7c396')
@@ -782,6 +891,40 @@ const Chart9=(()=>{
    if(broad&&goal)stroke([[P.x,P.z],[goal.x,goal.z]],3.3,'#fff2b9',[5,8]);
    if(big&&chosen&&(list.includes(selID)||selID==='pin'))drawPin(selID,list.indexOf(selID),true);
    for(let i=0;i<list.length;i++)if(!big||!Connections10.preview&&list[i]!==selID)drawPin(list[i],i);
+   // Keep the entire journey visible even when search lists only the gate.
+   // Link each map label to the same selectable address as its numbered pin.
+   if(big&&!Connections10.preview&&view.width<1110&&
+      (view.zone==='airport'||airportStops.includes(selID))&&inside(2700,-66,362)){
+      const size=isTiny?46:27,placed=[];
+      ctx.save();ctx.font='600 '+size+'px "PingFang SC",system-ui,sans-serif';
+      for(const [k,label,dx,z] of [
+        ['airportGate','1 号登机口',-164,-180],['airportTower','观景塔台',257,-89],
+        ['airportHall','航站楼大堂',-185,1],['airportLounge','出发层',-196,-78],
+        ['airportRailHall','快线南站',-105,129],['coastAirport10','A3 机场巴士',192,67]
+      ]){
+         const p=bySpot(k);if(!p||!inside(p.x,p.z))continue;
+         const marker=view.pins.find(q=>q.id===k);
+         const a=marker?.u??px(p.x),b=marker?.v??pz(p.z);
+         const hw=ctx.measureText(label).width*.5+size*.6,hh=size*.824;
+         const u=px(2700+dx),v=pz(z),dir=Math.sign(u-a);
+         const d={u,v,id:k,w:hw+(isTiny?16:5),h:hh+(isTiny?24:8),airLabel:true};
+         if(v<2*hh+47||v>h-hh-12||u<hw+9||u>w-hw-9||abs(u-a)<hw+24||
+           placed.some(q=>abs(q.u-u)<hw+q.w+8&&abs(q.v-v)<hh+q.h+7))continue;
+         const active=k===selID,ink=active?'#a04729':'#134759';
+         const run=u-dir*hw,angle=Math.atan2(v-b,run-a);
+         const gap=marker?radius+5:0;
+         ctx.beginPath();ctx.moveTo(a+gap*cos(angle),b+gap*sin(angle));
+         ctx.lineTo(run,v);ctx.strokeStyle='#fffbed';ctx.lineWidth=6;ctx.stroke();
+         ctx.strokeStyle=ink;ctx.lineWidth=2.46;ctx.stroke();
+         if(!marker)dot(a,b,7,ink);
+         ctx.beginPath();ctx.roundRect(u-hw,v-hh,hw*2,hh*2,hh*.68);
+         ctx.fillStyle=active?ink:'#fffdf1';ctx.fill();
+         ctx.lineWidth=2.33;ctx.strokeStyle=active?'#fff1bc':ink;ctx.stroke();
+         ctx.fillStyle=active?'#fffdf1':ink;ctx.fillText(label,u,v);
+         placed.push(d)
+      }
+      view.pins.push(...placed);ctx.restore()
+   }
    // Draw leaders first. A neighbouring line must never cross a number.
    for(const draw of wildPins)draw();
    if(!big&&customSpot&&state.nav==='pin')drawPin('pin',7);

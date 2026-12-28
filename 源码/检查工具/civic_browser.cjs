@@ -423,6 +423,8 @@ async function runHost(){
  assert.equal(resumed.profile.id,back.profile.id);
  assert.equal(resumed.profile.cash,back.profile.cash);
  assert.equal(await a.evaluate(()=>window.civic.expired),false);
+ const purchased=await ok(d,'login',name2,pwd2);
+ assert.equal(purchased.profile.inventory.milk,(other.profile.inventory.milk||0)+2);
  await context.close();await stop();
  const v=await launch(),p=await b.newPage();await participant(p,v);
  assert.deepEqual(plot(await ok(p,'refresh'),'B02'),built);
@@ -431,6 +433,13 @@ async function runHost(){
  assert.deepEqual(again.profile.postcards,trip.postcards);assert.deepEqual(again.profile.luggage,trip.luggage);
  assert.equal(again.profile.cash,prior.profile.cash-JSON.parse(read('civic.json')).hotels.palm.price);
  assert.equal(again.profile.hotel.room,'6');assert.equal(again.profile.id,first.profile.id);
+ assert.deepEqual(again.profile.inventory,resumed.profile.inventory);
+ await ok(p,'logout');
+ const buyer=await ok(p,'login',name2,pwd2);
+ assert.equal(buyer.profile.id,purchased.profile.id);
+ assert.equal(buyer.profile.cash,purchased.profile.cash);
+ assert.deepEqual(buyer.profile.inventory,purchased.profile.inventory);
+ assert.deepEqual(plot(buyer,'B02'),built);
  const status=await p.request.post(v+'citizen',{headers:{'Origin':'https://example.invalid'},data:{op:'init'}});
  assert.equal(status.status(),403);
  await p.close();await stop();

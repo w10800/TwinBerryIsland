@@ -613,7 +613,7 @@ const Forecourt10=(()=>{
        b.panel(q,H+11.72,front-1.358,9.991,.113,.293,ice,light);glow(q,H+11.624,front-1.49)
     }
     plate(x,h+1.74,front-1.417,'机 务　'+id,'M A I N T E N A N C E',11.444,PI);
-    apron.push([x,front])
+    apron.push([x,front,w,d])
  }
  function service(){
    rect(3091.937,-126.662,285.867,168.813,H+.011,0xa7b1b1,stone);

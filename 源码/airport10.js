@@ -357,6 +357,7 @@ const Airport10=(()=>{
  // concourse and a recessed valley. The three northern tips face the stands.
  const hallLine=u=>9.08+2.14*cos(u*PI);
  const riseZ=-50,eyeR=18.6,skinDepth=1.136;
+ const plan={x:X,z:riseZ,eye:eyeR,stands:piers,outline:[],slots:[],ribs:[]};
  const half=[[0,39],[48,13.8],[111,28],[111,-12],[150,-41],[99,-72],
              [123,-130],[83,-124],[62,-159],[29,-122],[0,-158]];
  const chart=half.concat(half.slice(1,-1).reverse().map(([x,z])=>[-x,z]),[[0,39]])
@@ -544,6 +545,21 @@ const Airport10=(()=>{
      }
      if(cut&&i%2===0)band(frameKit,liftPoint(a,.024),liftPoint(b,.024),.097,cloud,alloy);
      if(i===eyeRows+3||i===eyeRows+12||i===eyeRows+20)vertical(frameKit,liftPoint(a,-1.129),liftPoint(b,-1.129),.39,white,alloy)
+   }
+   // Project the very same eaves and glazed slots as the roof. Keep
+   // just the plan points, never the height mesh or its construction arrays.
+   const xy=p=>[p[0],p[2]];
+   plan.outline=rings.at(-1).map(xy);
+   for(let j=0;j<K;j+=2*W){
+      const left=[],right=[],rib=[];
+      for(let i=eyeRows;i<rings.length;i++){
+         const span=i-eyeRows;
+         if(span>=1&&span<=21){
+            left.push(xy(at(i,j-3)));right.push(xy(at(i,j+3)))
+         }
+         rib.push(xy(at(i,j+W)))
+      }
+      plan.slots.push(left.concat(right.reverse()));plan.ribs.push(rib)
    }
    // Share a continuous normal field across the metal/glass seams.
    const attrs=new T.BufferGeometry();
@@ -1889,5 +1905,5 @@ const Airport10=(()=>{
    if(abs(P.x-X)<168&&abs(P.z+31.109)<138&&P.y<36)for(let o of belts)o.set(t);
    if(abs(P.x-X)<515&&abs(P.z+91)<498)for(let f of moving)f(t)
  });
- return {root,marks,hall,gate,lounge,actions:spots10,doors,lifts:liftStops,runway:roads[0],surfaces:roads,seats,belts,paved,thresholds,treeHeight}
+ return {root,plan,marks,hall,gate,lounge,actions:spots10,doors,lifts:liftStops,runway:roads[0],surfaces:roads,seats,belts,paved,thresholds,treeHeight}
 })();

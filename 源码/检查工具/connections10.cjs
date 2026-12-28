@@ -7,7 +7,7 @@ const out=process.env.OUT||fs.mkdtempSync(path.join(os.tmpdir(),'island-guest-')
 const file=pathToFileURL(path.resolve(__dirname,'../../双莓岛_一起度假.html')).href;
 fs.mkdirSync(out,{recursive:true});
 (async()=>{
- const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),
+ const b=await require('./launchCheck10.cjs')(chromium,{headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),
     args:['--no-first-run','--disable-background-networking']});
  try{
   const profiles={desk:[1416,834,false],phone:[390,844,true],wide:[844,390,true]};
@@ -33,6 +33,35 @@ fs.mkdirSync(out,{recursive:true});
      };
      await tap('#radar');await tap('[data-zone=traffic]');await shot('network');
      await $('#seek9').fill('登机口');await tap('[data-place=airportGate]');await shot('select');
+     // A gate search should show real skylights and the curb-to-platform
+     // axis. Exercise the drawn labels, not just the buttons in the index.
+     const painted=await $('#atlas').evaluate(canvas=>{
+        const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        let shell=0,windows=0;
+        for(let j=0;j<rgba.length;j+=4){
+           if(rgba[j]===223&&rgba[j+1]===183&&rgba[j+2]===121)shell++;
+           if(rgba[j]===103&&rgba[j+1]===157&&rgba[j+2]===172)windows++
+        }
+        return {shell,windows}
+     });
+     assert(painted.shell>18000&&painted.windows>5400,'航站楼投影缺失 '+JSON.stringify(painted));
+     const mapPoint=async(x,z)=>{
+        await $('#atlas').scrollIntoViewIfNeeded();
+        const r=await $('#atlas').boundingBox();
+        const u=r.x+r.width*(.5+(x-14)/672),v=r.y+r.height*(.5+(z+62)/448);
+        assert(u>=0&&u<width&&v>=0&&v<height,'机场标记超出窗口');
+        if(touch)await p.touchscreen.tap(u,v);else await p.mouse.click(u,v)
+     };
+     for(const [id,dx,z] of [
+       ['airportRailHall',-105,129],['coastAirport10',192,67],['airportHall',-185,1],
+       ['airportTower',257,-89],['airportLounge',-196,-78],['airportGate',-164,-180]
+     ]){
+        await mapPoint(dx,z);
+        assert.equal(await $('#index9 [data-place][aria-pressed="true"]').getAttribute('data-place'),id)
+     }
+     await shot('terminal');
+     await tap('#wider');await tap('#wider');await shot('runway');
+     await tap('[data-zone=airport]');await tap('[data-place=airportGate]');
      await tap('#routeButton10');await fit('换乘');
      const steps=()=>p.locator('.lineSteps10 li').allTextContents();
      let route=(await steps()).join(' ');
