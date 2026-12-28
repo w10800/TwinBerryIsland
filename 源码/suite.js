@@ -201,7 +201,7 @@ const pearl=new T.MeshBasicMaterial({color:0xbefcee,toneMapped:false});
 const stairs=z=>S-clamp((z+23)/13,0,1)*8;
 const hidden=(x,z)=>x>-15&&x<5&&z>=-10&&z<0.1||x>-10.66&&x<.66&&z>=0&&z<10.45;
 const shaft=(x,z)=>Math.abs(x-X)<1.8&&z> -24&&z< -9.9;
-game.inside=()=>{let {x,y,z}=game.P;return y< -2.15&&hidden(x,z)||shaft(x,z)&&(y< -2.15||z< -15.85&&y<2.2)&&!state.travel};
+game.subsea=(x=P.x,y=P.y,z=P.z)=>{return y< -2.15&&hidden(x,z)||shaft(x,z)&&(y< -2.15||z< -15.85&&y<2.2)&&!state.travel};
 game.surface((x,z,ref)=>{
  if(shaft(x,z)&&(z< -15.85||ref< -2.15))return stairs(z);
  if(ref< -2.15&&hidden(x,z))return B;
@@ -222,10 +222,11 @@ function ring(x,y,z,rx,ry,c,r=.05,arc=PI){
  for(let i=0;i<64;i++){let p=j=>[x+rx*cos(arc*j/64),y+ry*sin(arc*j/64),z];bar(p(i),p(i+1),r,c)}
 }
 function sign(x,y,z,words,size=3,a=0){
- let c=document.createElement('canvas');c.width=768;c.height=160;
- const g=c.getContext('2d');g.fillStyle='#163f43';g.fillRect(0,0,768,160);g.strokeStyle='#e7c282';g.lineWidth=5;g.strokeRect(6,6,756,148);g.textAlign='center';g.fillStyle='#ffe6ac';g.font='bold 72px "PingFang SC", sans-serif';g.fillText(words,384,105);
- let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
- let mesh=new T.Mesh(new T.PlaneGeometry(size,size*160/768),new T.MeshBasicMaterial({map:tex}));mesh.rotation.y=a;mesh.position.set(x,y,z);scene.add(mesh)
+ const paper=signPaper10(),tex=paper.texture(768,160,g=>{
+ g.fillStyle='#163f43';g.fillRect(0,0,768,160);g.strokeStyle='#e7c282';g.lineWidth=5;g.strokeRect(6,6,756,148);g.textAlign='center';g.fillStyle='#ffe6ac';g.font='bold 72px "PingFang SC", sans-serif';g.fillText(words,384,105);
+ },words);
+ const signMat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});paper.bind(signMat);
+ let mesh=new T.Mesh(new T.PlaneGeometry(size,size*160/768),signMat);mesh.rotation.y=a;mesh.position.set(x,y,z);scene.add(mesh)
 }
 flush();const porch=new T.Group();scene.add(porch);group=porch;
 box(X,1.49,-23.72,5.5,.32,1.46,quartz);
@@ -919,7 +920,7 @@ detailCallbacks.push(camera=>{
  const eye=camera.position;
  // Use a generous sight cone through the door, even in third person.
  const throat=2.31+.53*max(0,-23.27-eye.z);
- sub.visible=game.inside()||closeToDoor&&eye.z< -13.57&&abs(eye.x-X)<throat
+ sub.visible=game.subsea()||closeToDoor&&eye.z< -13.57&&abs(eye.x-X)<throat
 });
 sub.visible=false;
 game.poi('suite','海底卧室',X,-23.8,'朝海走下楼梯，穿过影音厅，进入玻璃穹顶下的卧室。',2.6);
@@ -927,12 +928,12 @@ game.poi('lounge','地下影院',X-6,-5,'循海底卧室楼梯下到地下一层
 game.tick((t,dt)=>{
  let p=game.P;
  closeToDoor=hypot(p.x-X,p.z+22)<14;
- lampHalos.visible=game.inside()||closeToDoor;
+ lampHalos.visible=game.subsea()||closeToDoor;
  if(!lampHalos.visible)return;
  
  reefUniforms.film.value=screen.material.uniforms.show.value;
  screen.material.uniforms.t.value+=dt*screen.material.uniforms.show.value;
- if(p.y<-4.5&&game.inside()){
+ if(p.y<-4.5&&game.subsea()){
   if(p.z>-9.65&&p.z<0&&!game.seen.has('lounge'))game.stamp('lounge');
   if(p.z>1&&!game.seen.has('suite'))game.stamp('suite')
  }

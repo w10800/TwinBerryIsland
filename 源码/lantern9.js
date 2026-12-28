@@ -9,7 +9,7 @@ const Lantern9=(()=>{
   brass=0xe3b77a,grill=0x263639,slate=0x344c53,jade=0x1f635d,blue=0x204c6b,coral=0xbd5136,
   poppy=0xe96b47,plum=0x985470,honey=0xfec36c,nightInk=0x142f3b;
  const road=1.68,base=1.714,deck=1.796,top=4.136,lower=2.156,centre=-500;
- const points=[],lamps=[],glints=[],lights=[],vapor=[],seating=[],dining=[],instances=new Map();
+ const points=[],fixtures=[],lamps=[],glints=[],lights=[],vapor=[],seating=[],dining=[],instances=new Map();
  let seed=13695;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const rnd=(a,b)=>L(a,b,random()),pick=a=>a[Math.floor(random()*a.length)];
@@ -67,7 +67,23 @@ const Lantern9=(()=>{
    inst(tube,mat,(b[0]+a[0])*.5,(b[1]+a[1])*.5,(b[2]+a[2])*.5,r,h,r,tint,axis,true,far)
  }
  const stain=(x,y,z,w,d,shade=0x19231e)=>inst(tile,shadow,x,y+.015,z,w,1,d,shade,null,false,117);
- function halo(x,y,z,r,p,c=honey){const v=world(x,y,z);glints.push([v.x,v.y,v.z,r,p,c])}
+ // Small fixtures and the silk lamps are recorded in the same frame as
+ // their visible housing. The fixtures list does not include the halos.
+ function fixture(x,y,z,r,p,c=honey,d=.5){
+   const v=world(x,y,z);fixtures.push([v.x,v.y,v.z,r,p,c,d])
+ }
+ function halo(x,y,z,r,p,c=honey){
+   const v=world(x,y,z);glints.push([v.x,v.y,v.z,r,p,c]);
+   fixture(x,y,z,min(5.3,1.97*r),p*1.89,c,.34)
+ }
+ const suspension=group('汐光集 · 拉索与吊件',root),hangers=model(suspension,false);
+ function link(a,b,w=.017,c=grill){
+   hangers.pole(world(...a).toArray(),world(...b).toArray(),w,c,plain,6)
+ }
+ function drop(x,y,z,top){
+   link([x,y-.008,z],[x,top,z],.015,cedar);
+   link([x,y-.006,z],[x,y+.049,z],.034,brass)
+ }
  function pool(x,y,z,w,d,tint=honey,level=.34){
    const tr=new T.Matrix4().makeScale(w,1,d).setPosition(x,y+.026,z).premultiply(frame);
    lights.push([tr,tint,level])
@@ -96,20 +112,25 @@ const Lantern9=(()=>{
  function name(id,title,x,y,z,yaw,pitch,desc,r=4){
   Trips.point(id,title,x,y,z,yaw,pitch,desc,r);points.push({id,title,x,y,z,yaw,pitch,desc})
  }
- function tie(x,y,z,r,ink=coral,personal=false,baseY=null){
-   // All pendants pivot about the attachment point on the real overhead wire.
+ function tie(x,y,z,r,ink=coral,personal=false){
+   // Pivot on the fixed lower end of the suspension pin.
    const v=world(x,y,z);
    lamps.push([v.x,v.y,v.z,r,ink,personal,random()*TAU]);
-   if(baseY!==null)pool(x,baseY,z,2.47*r,2.47*r,ink,.208);
-   if(r>.25)halo(x,y-.974*r,z,4.681*r,.771,ink)
+   if(r>.25)glints.push([v.x,v.y-1.045*r,v.z,4.46*r,.407,ink])
  }
- function string(m,A,B,num,sag,colors,scale=1,Y0=null){
+ function string(A,B,num,sag,colors,scale=1){
    const step=(t)=>[L(A[0],B[0],t),L(A[1],B[1],t)-sag*4*t*(1-t),L(A[2],B[2],t)];
-   for(let j=0;j<10;j++)m.pole(step(j/10),step((j+1)/10),.017,grill,plain,5);
+   // Make every hanger a vertex of the actual sagging wire. No arc/chord
+   // mismatch, and no loose lamps after the near-detail group disappears.
+   let last=A;
    for(let j=0;j<num;j++){
     let p=step((j+.5)/num),r=scale*(j%2?.268:.331);
-    tie(...p,r,colors[j%colors.length],false,Y0)
+    link(last,p,.019);last=p;
+    const [x,y,z]=p;
+    drop(x,y-.093,z,y);
+    tie(x,y-.093,z,r,colors[j%colors.length])
    }
+   link(last,B,.019)
  }
  const tones=[
   ['珊瑚朱',0xf77552,0xffc47e,0xffefd3],['紫藤',0xbe95ff,0xff93c1,0xffdfaf],
@@ -117,7 +138,8 @@ const Lantern9=(()=>{
   ['双莓',0xff536b,0x6d99ff,0x9bffb3],['珍珠白',0xe8feff,0x8de6ff,0xffead3]
  ];
  const dayBright={value:0},midnight={value:0};
- let pendants;
+ let marketTraffic=0;
+ let pendants,silkNear,silkFar;
  function paintLanterns(){
    // Rolled silk, narrow bamboo ribs, a brass cap and a weighted silk tassel
    // are one indexed mesh, rendered once per group of lanterns.
@@ -159,7 +181,7 @@ const Lantern9=(()=>{
      varying vec3 lightInk,normalA,seedA;varying vec2 customA;
      void main(){
        vec3 sky=normalize(normalA);
-       float sun=.19+.66*max(.0,dot(solar,sky))+.136*sky.y;
+       float sun=.19+(.66-.62*dark)*max(.0,dot(solar,sky))+.136*sky.y;
        float u=seedA.x,v=seedA.y,k=seedA.z;
        vec3 tone=pow(max(vec3(.0001),lightInk),vec3(.45455));
        float rib=smoothstep(.413,.499,abs(fract(u*12.)-.5));
@@ -175,7 +197,10 @@ const Lantern9=(()=>{
        float border=clamp(band+stamp*.82,.0,1.);
        vec3 china=mix(tone,vec3(.972,.778,.354),border);
        vec3 day=china*sqrt(max(.22,sun))*weave;
-       vec3 warm=china*(1.24-.36*abs(v-.5))*weave+vec3(.17,.063,.014);
+       float windowSilk=1.-smoothstep(.165,.526,abs(v-.506));
+       vec3 warm=china*(.786+.288*windowSilk)*weave+vec3(.096,.054,.024)*windowSilk;
+       warm=mix(warm,vec3(1.,.783,.438),.094*windowSilk);
+       warm/=1.+.48*max(0.,max(warm.r,max(warm.g,warm.b))-.943);
        float glow=sampleLit<.0?lit:mix(lit,sampleLit,customA.x);
        vec3 color=mix(day,warm,glow);
        color*=1.-.256*rib;
@@ -188,11 +213,20 @@ const Lantern9=(()=>{
    const flags=new Float32Array(lamps.length*2);
    const m=new T.InstancedMesh(g,mat,lamps.length);
    lamps.forEach(([x,y,z,r,t,personal,a],i)=>{
-     if(i%3===0)Skyline9.lamp(x,y,z,.382,.077,.913);
      flags[2*i]=a;flags[2*i+1]=+personal;
      m.setMatrixAt(i,new T.Matrix4().makeScale(r,r,r).setPosition(x,y,z));m.setColorAt(i,color(t))
    });
    g.setAttribute('hueFlag',new T.InstancedBufferAttribute(flags,2));
+   // Keep the very same hanging point, dye, tassel and instance buffers
+   // on approach. Only the indices change beyond the whole market.
+   silkNear=g;silkFar=new T.BufferGeometry();
+   for(const [id,attribute] of Object.entries(g.attributes))silkFar.setAttribute(id,attribute);
+   const coarse=[],rows=[0,2,4,6,8,10,12,14,16,18,19];
+   for(let j=1;j<rows.length;j++)for(let k=0;k<n;k+=2){
+     const a=rows[j-1]*(n+1)+k,b=rows[j]*(n+1)+k;
+     coarse.push(a,b,b+2,a,b+2,a+2)
+   }
+   silkFar.setIndex(coarse);silkFar.computeBoundingSphere();
    m.name='绢灯与铜扣';m.computeBoundingSphere();root.add(m);pendants=m
  }
  function footlight(){
@@ -215,7 +249,7 @@ const Lantern9=(()=>{
        tint=lightInk*power.y*lit*smoothstep(1.014,3.,-pt.z);
        pt.z+=min(.335,power.x*.217);
        gl_Position=projectionMatrix*pt;
-       gl_PointSize=clamp(pixels*power.x/max(1.,-pt.z),1.7,119.);
+       gl_PointSize=clamp(pixels*power.x/max(1.,-pt.z),1.,101.);
      }`,
     fragmentShader:`varying vec3 tint;
      void main(){
@@ -242,15 +276,20 @@ const Lantern9=(()=>{
    });
    const wash=new T.InstancedMesh(g,mat,lights.length);
    lights.forEach(([tr,tint,alpha],i)=>{
-     const c=color(tint).lerp(color(0xffe5ad),.21).convertLinearToSRGB().multiplyScalar(alpha);
+     const c=color(tint).lerp(color(0xffe5ad),.21).convertLinearToSRGB().multiplyScalar(alpha*.28);
      wash.setMatrixAt(i,tr);wash.setColorAt(i,c)
    });
    wash.computeBoundingSphere();wash.renderOrder=2;wash.name='步道 · 灯影';root.add(wash);
    detailCallbacks.push(camera=>{
     const eye=camera.position,r2=(eye.x-1000)**2+(eye.z-centre)**2+eye.y*eye.y;
     root.visible=r2<762**2&&eye.y> -1.9;
-    pendants.visible=r2<394**2;
-    glow.visible=dayBright.value>.007&&r2<613**2;wash.visible=dayBright.value>.018&&r2<271**2;
+    suspension.visible=pendants.visible=r2<196**2;
+    if(pendants.visible){
+      const dx=max(0,897-eye.x,eye.x-1117),dz=max(0,abs(eye.z-centre)-35);
+      const limit=pendants.geometry===silkNear?39:34;
+      pendants.geometry=dx*dx+dz*dz+(eye.y-6)**2<limit*limit?silkNear:silkFar
+    }
+    glow.visible=dayBright.value>.007&&pendants.visible;wash.visible=dayBright.value>.018&&r2<271**2;
     glow.material.uniforms.pixels.value=canv.height*.912
    })
  }
@@ -332,21 +371,23 @@ const Lantern9=(()=>{
    for(let j=0;j<9;j++){
      const u=912+j*13.998;
      for(let k of [-1,1]){
-       const v=z+k*6.716,h=7.658+.291*sin(j*1.674);
+       const v=z+k*6.716,h=7.805+.184*sin(j*1.674);
        m.pole([u,base,v],[u,h,v],.097,slate,brushed,8);
        m.disc(u,base+.324,v,.195,.647,teak,ipe,9);
        n.disc(u,base+.654,v,.205,.065,brass,brushed,9);
        n.disc(u,h,v,.116,.223,copper,brushed,9);
        n.disc(u,h+.178,v,.109,.137,chalk,bulb,9);
        bodyAt(u,v,.254,.254,base,h+.24,'post');stain(u,base,v,1.7,1.71);
+       fixture(u,h+.178,v,4.96,1.36);Skyline9.lamp(u,h+.178,v,.232,.071,.77);
+       m.disc(u,7.574,v,.125,.091,brass,brushed,8);
        if(j>0){
-         string(n,[u-13.998,7.51,v],[u,7.51,v],8,1.321,[poppy,honey,0x5ecbc2,honey],.978)
+         string([u-13.998,7.574,v],[u,7.574,v],8,1.321,[poppy,honey,0x5ecbc2,honey],.978)
        }
      }
      const a=[u,7.574,z-6.717],b=[u,7.574,z+6.717];
-     string(n,a,b,11,1.294,[coral,honey,0xf1a2c1,honey,0xe65c49],1.03);
+     string(a,b,11,1.294,[coral,honey,0xf1a2c1,honey,0xe65c49],1.03);
      bodyAt(u,z,.173,13.44,5.317,7.576,'wire');
-     for(let k of [-1,1])pool(u,base,z+k*2.817,4.431,4.303,k<0?0xf77b6f:0xfbb768,.214)
+
    }
    for(let [u,v] of [[902,z],[1025,z]]){
      n.hoop(u,base+.041,v,1.763,.021,brass,brushed,'y',64);
@@ -374,7 +415,11 @@ const Lantern9=(()=>{
      n.pole([x,5.91,z],[x,section(k*8.434)-.378,k*8.434],.111,teak,ipe,9);
      halo(x-.46,4.367,z,3.37,.68);pool(x-.842,base,z,2.239,2.339,honey,.33)
     }
-    n.panel(0,6.418,z,5.114,.351,.34,teak,ipe);
+    m.panel(0,6.418,z,5.114,.351,.34,teak,ipe);
+    for(let j=-1;j<=1;j++){
+      link([j*1.249,6.412,z],[j*1.249,6.412,z-.417*k],.047,teak);
+      drop(j*1.249,6.303,z-.417*k,6.412)
+    }
     for(let i=-1;i<=1;i++)tie(i*1.249,6.303,z-.417*k,.483,i?poppy:honey)
    }
    for(let j=0;j<32;j++){
@@ -395,13 +440,16 @@ const Lantern9=(()=>{
     n.panel(k*.229,6.862,0,.085,1.685,6.876,brass,brushed);
     plaque(close,.283*k,6.857,0,k<0?'汐　光　集':'榕　荫　里',k<0?'T I D A L   L I G H T S':'B A N Y A N    Q U A R T E R',6.387,k*PI*.5,{bg:'#153d42',rim:'#f6cb86'});
     for(let j=0;j<3;j++)n.pole([0,7.677,(j-1)*2.576],[0,section((j-1)*2.576)-.189,(j-1)*2.576],.048,slate,brushed,7);
-    for(let v of [-4.572,-5.871,4.572,5.871])tie(k*1.9,section(v)-.459,v,abs(v)>5?.375:.556,abs(v)>5?0x93d3cc:0xf7804a)
+    for(let v of [-4.572,-5.871,4.572,5.871]){
+      drop(k*1.9,section(v)-.459,v,section(v)-.189);
+      tie(k*1.9,section(v)-.459,v,abs(v)>5?.375:.556,abs(v)>5?0x93d3cc:0xf7804a)
+    }
    }
    area.end()
  }
  street();arch();
  function post(x,z,y,h,col=teak){
-  inst(tube,coaster,x,y+h*.5,z,.118,h,.118,col,null,true,190);
+  inst(tube,coaster,x,y+h*.5,z,.118,h,.118,col,null,true,412);
   inst(cylinder,pearl,x,y+.273,z,.187,.546,.187,slate,null,true,127);
   inst(cylinder,pearl,x,y+.571,z,.19,.066,.19,brass);
   bodyAt(x,z,.254,.254,y-.056,y+h,'post')
@@ -441,7 +489,7 @@ const Lantern9=(()=>{
      shelf(m,k*7.153,-1.581,.188,8.527,y,1.073,slate,plain,'wall');
      shelf(m,k*7.153,-1.581,.086,8.503,y+1.074,2.912,0xb6d5cb,shadedGlass,'glass');
      for(let j=0;j<3;j++)post(k*7.122,-5.434+5.284*j,y,4.216);
-     n.panel(k*7.15,5.746,-.187,.237,.176,10.96,0x885437,ipe);
+
      for(let j=0;j<=4;j++){
        let v=-5.763+j*2.092;
        n.panel(k*7.115,4.121,v,.076,2.768,.078,brass,brushed)
@@ -449,16 +497,37 @@ const Lantern9=(()=>{
      shelf(m,k*6.173,3.844,1.157,.701,y,1.247,teak,oak);
      n.panel(k*6.173,3.046,3.844,1.276,.147,.834,tint,brushed);
      tie(k*6.173,4.786,3.862,.371,k<0?honey:poppy);
-     n.pole([k*6.173,4.786,3.862],[k*6.173,6.383,3.862],.023,brass,brushed,7)
+     drop(k*6.173,4.786,3.862,6.641)
    }
    const roof=t=>[6.143+1.438*sin(PI*t)+.287*cos(PI*t),-6.417+12.831*t];
+   // Follow the faceted soffit, not an ideal arc. Tie each pair of side
+   // posts to its rafter and the projecting sign back to the front rail.
+   const underside=v=>{
+     const f=14*clamp((v+6.417)/12.831,0,1),j=min(13,Math.floor(f));
+     return L(roof(j/14)[0],roof((j+1)/14)[0],f-j)-.18
+   };
+   for(let k of [-1,1]){
+     const x=7.122*k;
+     m.panel(x,5.829,-.184,.22,.221,11.506,cedar,ipe);
+     for(let j=0;j<3;j++){
+       const z=-5.434+j*5.284,top=underside(z);
+       m.panel(x,(5.827+top)*.5,z,.198,top-5.787,.214,teak,ipe);
+       m.panel(x,5.947,z,.241,.127,.261,copper,brushed);
+       const v=z+(j===2?-1.15:1.15);
+       m.pole([x,5.185,z],[x,5.811,v],.086,cedar,ipe,6)
+     }
+     const u=2.069*k;
+     m.pole([u,5.648,6.104],[u,5.648,6.946],.049,brass,brushed,8);
+     m.pole([u,5.648,6.155],[u,4.906,6.896],.036,cedar,ipe,7);
+     m.panel(u,5.274,6.838,.174,1.166,.107,teak,ipe)
+   }
    for(let j=0;j<14;j++){
       const [h1,v1]=roof(j/14),[h2,v2]=roof((j+1)/14);
       m.face([-8.046,h1,v1],[8.046,h1,v1],[8.046,h2,v2],[-8.046,h2,v2],tint,brushed);
       m.face([-8.046,h1-.18,v1],[-8.046,h2-.18,v2],[8.046,h2-.18,v2],[8.046,h1-.18,v1],0xddbd89,oak);
       for(let k of [-1,1]){
         m.face([k*8.046,h1,v1],[k*8.046,h2,v2],[k*8.046,h2-.18,v2],[k*8.046,h1-.18,v1],brass,brushed);
-        n.pole([k*7.56,h1-.204,v1],[k*7.56,h2-.204,v2],.102,cedar,ipe,7)
+        m.pole([k*7.122,h1-.228,v1],[k*7.122,h2-.228,v2],.117,cedar,ipe,7)
       }
       bodyAt(0,(v1+v2)*.5,16.09,v2-v1,min(h1,h2)-.36,max(h1,h2)+.03,'roof')
    }
@@ -487,10 +556,16 @@ const Lantern9=(()=>{
    for(let k of [-1,1]){
       for(let j=0;j<3;j++){
        const u=k*(3.391+j*1.582);
-       tie(u,5.255,6.086,j===1?.416:.316,j===1?honey:tint,false,y)
+       drop(u,5.255,6.086,5.529);
+       tie(u,5.255,6.086,j===1?.416:.316,j===1?honey:tint)
       }
-      n.panel(k*4.473,5.579,3.452,2.146,.049,.08,chalk,bulb);
-      n.panel(k*4.473,5.647,3.452,2.413,.104,.143,teak,ipe)
+      for(let j of [-1,1]){
+        const u=k*4.473+j*.897;
+        link([u,5.657,3.452],[u,6.734,3.452],.016,brass);
+        fixture(u,5.55,3.452,5.56,2.25,0xffdfae,1)
+      }
+      m.panel(k*4.473,5.579,3.452,2.146,.049,.08,chalk,bulb);
+      m.panel(k*4.473,5.647,3.452,2.413,.104,.143,teak,ipe)
    }
    const lift=({farmers:.412,restaurant:.357,craft:.321,cafe:.214,mall:.122,dye:0})[service];
    shelf(m,0,4.632,8.191,1.325,y,1.014-lift,tint,plain);
@@ -519,7 +594,13 @@ const Lantern9=(()=>{
     bodyAt(k*5.913,-1.771,1.481,.103,4.018,5.149,'pendant')
    }
    stain(0,y,4.726,10.4,2.33);
-   pool(0,y,5.742,4.317,.95,0xffbe78,.266);
+   // A thin recessed strip under the counter lip and a separate working
+   // light for the vendor, attached to the timber frame rather than the sky.
+   for(let u of [-3,-1,1,3])fixture(u,2.717-lift,5.401,2.36,.437,0xffc47c,.74);
+   m.panel(0,5.534,4.024,4.39,.117,.174,teak,ipe);
+   m.panel(0,5.456,4.024,4.226,.047,.106,chalk,bulb);
+   for(let u of [-1.883,1.883])link([u,5.536,4.024],[u,6.548,4.024],.02,brass);
+   for(let u of [-1.611,0,1.611])fixture(u,5.422,4.024,5.945,3.39,0xffe7bb,.94)
    // The back counter, slat screen and partition remain visible from behind.
    shelf(m,0,-4.589,11.316,1.421,y,.984,teak,ipe);
    n.panel(0,2.842,-4.598,11.513,.13,1.593,0xe0d1af,travertine);
@@ -535,8 +616,8 @@ const Lantern9=(()=>{
        if(service!=='farmers'&&service!=='mall')bottle(u,2.913,-4.824,.76+random()*.294,j%2?tint:chalk);
        bottle(u,3.881,-5.281,.654+random()*.143,j%2?0x965432:0x658a6d)
      }
-     tie(4.203*k,5.511,-3.523,.381,honey,false,y);
-     n.pole([4.203*k,5.478,-3.523],[4.203*k,6.296,-3.523],.016,brass,brushed,7)
+     tie(4.203*k,5.511,-3.523,.381,honey);
+     drop(4.203*k,5.511,-3.523,7.218)
    }
    n.panel(0,4.249,-5.652,3.987,1.237,.128,tint,plain);
    plaque(close,0,4.25,-5.576,title,'T I D A L    /    '+sub,3.774,0,{bg:'#18464a',rim:'#f0d199'});
@@ -645,12 +726,13 @@ const Lantern9=(()=>{
         inst(cone,ceramic,u,3.103,4.312,.153,.352,.153,jade)
        }
      }
+     drop(0,4.698,4.676,6.332);
      tie(0,4.698,4.676,.469,poppy,true);
      bodyAt(0,4.671,1.937,.903,y,4.896,'goods');
      for(let k of [-1,1])bodyAt(2.579*k,4.611,2.841,1.127,y,3.532,'goods');
      for(let i=0;i<5;i++){
        const u=(i-2)*.89;tie(u,4.294,-4.624,.357,tones[i][2]);
-       n.pole([u,4.293,-4.624],[u,5.866,-4.624],.019,brass,brushed,6)
+       drop(u,4.294,-4.624,6.946)
      }
    }
    bodyAt(0,-4.613,11.435,1.443,2.771,3.587,'goods');
@@ -708,17 +790,20 @@ const Lantern9=(()=>{
   bodyAt(x,z,1.541,1.542,y-.044,y+.974,'table');
   stain(x,y,z,3.53,3.51);
   if(awning){
-   inst(tube,pearl,x,y+1.867,z,.053,3.756,.053,brass,null,true,190);
-   inst(umbrellaGeometry,wool,x,y+3.114,z,2.741,1.09,2.741,0xfff1dc,null,true,207);
+   inst(tube,pearl,x,y+1.867,z,.053,3.756,.053,brass,null,true,363);
+   inst(umbrellaGeometry,wool,x,y+3.114,z,2.741,1.09,2.741,0xfff1dc,null,true,363);
    inst(round,pearl,x,y+3.907,z,.09,.138,.09,copper);
    bodyAt(x,z,.106,.106,y,y+3.872,'post');
    bodyAt(x,z,4.638,4.638,y+2.972,y+4.003,'roof');
    for(let j=0;j<12;j++){
       const a=j*TAU/12;
       beam([x,y+3.831,z],[x+2.692*cos(a),y+3.092,z+2.692*sin(a)],.019,ash,coaster);
-      beam([x,y+2.528,z],[x+1.699*cos(a),y+3.301,z+1.699*sin(a)],.017,brass,pearl)
+      if(j)beam([x,y+2.528,z],[x+1.699*cos(a),y+3.301,z+1.699*sin(a)],.017,brass,pearl);
+      else link([x,y+2.528,z],[x+1.699,y+3.301,z],.017,brass)
    }
-   tie(x,y+2.532,z,.191,0xf5aa55)
+   // Hang from a spoke, leaving the umbrella pole clear of the shade.
+   drop(x+.691,y+2.532,z,y+2.842);
+   tie(x+.691,y+2.532,z,.191,0xf5aa55)
   }else{
    bottle(x,y+.881,z,1.192,pick([jade,plum,blue]));
    for(let q=0;q<7;q++){
@@ -789,7 +874,7 @@ const Lantern9=(()=>{
     }
     for(let j=0;j<3;j++){
      const v=(j-1)*10.411;
-     string(n,[-11.91,7.284,v],[11.91,7.284,v],17,1.451,[0xe6835c,0xffce7e,0xe17e92],1.068,base)
+     string([-11.91,7.284,v],[11.91,7.284,v],17,1.451,[0xe6835c,0xffce7e,0xe17e92],1.068)
     }
     for(let i of [-1,0,1])for(let j of [-1,1])table(i*7.52,5.196*j,base,4);
     for(let j of [-1,1]){
@@ -799,8 +884,10 @@ const Lantern9=(()=>{
       for(let i=-11;i<=11;i++)for(let l of [-1,1]){
         inst(round,matt,x+l*.389,2.739,i*.746,.349,.61,.266,i%2?0x50815c:0x729445,[.08*i,i*.814,l*.427])
       }
-      tie(x,5.118,0,.347,0xffba7c);
-      n.pole([x,2.23,0],[x,5.271,0],.056,slate,brushed,9)
+      link([x,2.23,0],[x,5.271,0],.056,slate);
+      link([x,5.221,0],[x-.701*j,5.221,0],.045,brass);
+      drop(x-.629*j,5.118,0,5.221);
+      tie(x-.629*j,5.118,0,.347,0xffba7c)
     }
     a.end();
     const z=centre+23*k-5.196;
@@ -863,7 +950,8 @@ const Lantern9=(()=>{
       const roof=top+4.846+2.048*v+.661*sin(PI*v);
       m.panel(-7.169,roof,z,20.435,.15,.379,i%3?ash:teak,ipe);
       if(i%6===3){
-        string(n,[-16.242,roof-.197,z],[1.902,roof-.197,z],11,.919,[honey,poppy,0xdd898f],.976,top)
+        for(let u of [-16.242,1.902])link([u,roof-.203,z],[u,roof,z],.038,brass);
+        string([-16.242,roof-.197,z],[1.902,roof-.197,z],11,.919,[honey,poppy,0xdd898f],.976)
       }
     }
     bodyAt(-7.169,14.776*k,20.563,14.726,top+4.125,top+7.29,'roof');
@@ -943,8 +1031,9 @@ const Lantern9=(()=>{
     for(let j=0;j<3;j++){
       const x=25.556,z=k*(6.719+j*6.812);
       post(x,z,lower,4.037);n.disc(x,lower+4.091,z,.153,.173,copper,brushed,9);
-      n.pole([x,lower+4.051,z],[x,lower+4.051,z-k*1.706],.064,ash,oak,9);
-      tie(x,lower+3.952,z-k*1.316,.411,0xff9967,true,lower)
+      m.pole([x,lower+4.051,z],[x,lower+4.051,z-k*1.706],.064,ash,oak,9);
+      drop(x,lower+3.952,z-k*1.316,lower+4.051);
+      tie(x,lower+3.952,z-k*1.316,.411,0xff9967,true)
     }
   }
   a.end();
@@ -1015,12 +1104,18 @@ const Lantern9=(()=>{
     return {id,x:x+k*(i===3?-.407:1.108),z:z+2.987*k,a,order:i}
  });
  const staff=[];
+ const marketFeet10=Pedestrian10.shadows(root,4,'汐光集 · 双足接触');
  function vendors(t){
+   marketFeet10.reset();
    const shortlist=[];
    if(P.x>900&&P.x<1041&&abs(P.z-centre)<49&&P.y<13){
     for(const c of counters){
       const d=hypot(P.x-c.x,P.z-c.z);
-      if(d<(dayBright.value>.67?27.14:21.21))shortlist.push({c,d})
+      const m=IslandClock.visual;
+      const serving=m>=388+c.order*8||m<25+c.order*2;
+      if(!serving&&!(state.modal&&staff.some(s=>s.c===c)))continue;
+      if(state.peer&&abs(state.peer.y-deck)<1.75&&hypot(state.peer.x-c.x,state.peer.z-c.z)<.727)continue;
+      if(d<(marketTraffic>.67?27.14:21.21))shortlist.push({c,d})
     }
     shortlist.sort((a,b)=>a.d-b.d);shortlist.length=min(2,shortlist.length)
    }
@@ -1033,7 +1128,7 @@ const Lantern9=(()=>{
       if(d<1.293)continue;
       slot=staff.find(s=>!s.c);
       if(!slot){
-        const actor=makeActor(staff.length?'ranger':'host');
+        const actor=makeActor(staff.length?'ranger':'host',null,'attendant');
         const shade=diskShadow();root.add(actor.root);root.add(shade);
         slot={actor,shade,c:null,remove:null};staff.push(slot)
       }
@@ -1043,9 +1138,13 @@ const Lantern9=(()=>{
     }
     const delta=shortAngle(Math.atan2(P.x-c.x,P.z-c.z)-c.a);
     const actor=slot.actor;
-    actor.root.position.set(c.x,deck,c.z);
-    actor.root.rotation.set(0,c.a+clamp(delta,-.634,.634),0);
-    actor.pose(t+c.order*.937,0,d<14&&d>7&&(t+c.order*1.684)%19<2.17,'',0,d<7&&!!state.modal)
+    const hello=d<14&&d>7&&(t+c.order*1.684)%19<2.17,serving=d<7&&!!state.modal;
+    const face=c.a+clamp(delta,-.634,.634);
+    const gait=Pedestrian10.pose(slot,c,t,c.x,deck,c.z,face,actor.scale,slot===staff[0]?2:1,(c.order*.617)%1,0);
+    Pedestrian10.sync(actor,gait);
+    actor.pose(t+c.order*.937,0,hello,'',0,serving);
+    Pedestrian10.finish(actor,gait,d>4,!hello&&!serving);
+    marketFeet10.draw(gait,false)
    }
  }
  function gate(){
@@ -1076,71 +1175,180 @@ const Lantern9=(()=>{
       }
       for(let j of [-1,1]){
        inst(cylinder,pearl,x+1.66*j,2.708,z,.039,.702,.039,brass);
-       inst(round,ceramic,x+1.66*j,3.056,z,.117,.123,.117,0xffe5bf);
+       inst(round,bulb,x+1.66*j,3.056,z,.117,.123,.117,0xffe5bf);
        halo(x+1.66*j,3.089,z,1.693,.941)
       }
       for(let j=-8;j<=8;j++)inst(box,coaster,x+.203*j,2.036,z-k*.573,.096,.471,.057,j%2?0xa77549:0xb3865d);
       inst(box,bulb,x,1.866,z-k*.607,3.613,.043,.038,chalk);
-      pool(x,base,z-k*.916,2.836,1.484,honey,.283);stain(x,base,z,5.886,2.441)
+      for(let j of [-1,1])fixture(x+j*.91,1.866,z-k*.626,1.91,.6);stain(x,base,z,5.886,2.441)
     }
     flora.finish()
  }
  borders();
- // A local bounce approximation avoids installing dozens of unbounded
- // point lights. The equations follow the stall, street and hanger bays.
+ // A compact irradiance volume anchored to the actual hanging points. Two
+ // neighbouring RGBA tiles per slice contain flux, guest dye contribution,
+ // the signed first angular moment and a shallow stone/wood bounce term.
+ // Voxel centres are one metre apart; empty edge cells clip the field.
  function lampLight(){
-    const replacements=new Map();
-    root.traverse(o=>{
+   const W=256,H=86,D=11,x0=872,y0=1,z0=-543,N=W*H;
+   const data=new Uint8Array(N*D*8),work=new Float32Array(N*8);
+   const sources=[];
+   function source(x,y,z,tint,r,power,dye=false,down=.83){
+     const c=color(tint);
+     const k=max(.01,c.r,c.g,c.b);
+     // A warm bulb still contributes through the uncoloured lower opening.
+     const a=dye?0:.37;
+     sources.push({x,y,z,r,power,dye,down,
+       red:.63+a*c.r/k,green:.459+a*c.g/k,blue:.264+a*c.b/k})
+   }
+   for(const [x,y,z,r,c,custom] of lamps){
+     const wide=y>5.72;
+     source(x,y-1.045*r,z,c,wide?8.62:6.29,(wide?5.18:3.73)*r*r/.1024,custom)
+   }
+   for(const [x,y,z,r,p,c,d] of fixtures)source(x,y,z,c,r,p,false,d);
+   // Each cell belongs to the open arcade or the back of one of the six
+   // stalls. A light cannot shine through the boarded rear wall. Glazed
+   // sides pass some light. Counter openings and the aisle remain open.
+   const room=new Int8Array(N),roof=new Float32Array(N);
+   for(let [j,[,,x,z,a]] of anchors.entries()){
+     for(let u=-7;u<=7;u++)for(let v=-5;v<=6;v++){
+       const i=(x+u-x0)+(z+v*(a?-1:1)-z0)*W;
+       room[i]=j+1;
+       const t=(v+6.417)/12.831;
+       roof[i]=5.963+1.438*sin(PI*t)+.287*cos(PI*t)
+     }
+   }
+   for(const l of sources){
+     l.room=room[Math.round(l.x-x0)+Math.round(l.z-z0)*W]||0;
+     l.left=max(0,Math.ceil(l.x-x0-l.r));l.right=min(W-1,Math.floor(l.x-x0+l.r));
+     l.front=max(0,Math.ceil(l.z-z0-l.r));l.back=min(H-1,Math.floor(l.z-z0+l.r))
+   }
+   // Reuse one scratch slice. No per-frame lamp searches, texture uploads,
+   // shadow maps or extra light passes, even when the dye selection changes.
+   for(let j=0;j<D;j++){
+     work.fill(0);
+     const Y=y0+j;
+     for(const l of sources){
+       const dy=l.y-Y,r2=l.r*l.r;
+       if(dy*dy>=r2)continue;
+       for(let iz=l.front;iz<=l.back;iz++){
+         const Z=z0+iz,dz=l.z-Z,d2=dy*dy+dz*dz;
+         if(d2>=r2)continue;
+         for(let ix=l.left;ix<=l.right;ix++){
+           const dx=l.x-x0-ix,sq=d2+dx*dx;
+           if(sq>=r2)continue;
+           const idx=ix+iz*W,n=idx*8,booth=room[idx];
+           let trans=1;
+           if(booth&&l.room!==booth){
+             if(abs(l.z-centre)>19.5)continue;
+             trans=abs(l.z-centre)>11?.36:.76
+           }
+           if(l.room&&booth!==l.room){
+             if(abs(Z-centre)>19.5)continue;
+             trans*=abs(Z-centre)>11?.36:.88
+           }
+           if(booth&&Y>=roof[idx])trans*=.035;
+           const inv=1/sqrt(sq+.31),up=dy*inv,edge=1-sq/r2;
+           const power=trans*l.power*edge*edge*(1-l.down*.5*(1-up))/(sq+1.88);
+           work[n]+=power*l.red;work[n+1]+=power*l.green;work[n+2]+=power*l.blue;
+           if(l.dye)work[n+3]+=power;
+           work[n+4]+=power*dx*inv;work[n+5]+=power*up;work[n+6]+=power*dz*inv;work[n+7]+=power
+         }
+       }
+     }
+     for(let i=0;i<N;i++){
+       const n=i*8,flux=work[n+7];
+       // A short, low-frequency return from the paving softens the dark gap
+       // between cross-spans. Keep it at ground level and out of the shops.
+       let returnLight=0;
+       if(Y<6&&i%W>33&&i%W<177&&abs(Math.floor(i/W)-43)<8){
+         const edge=S(8,4,abs(Math.floor(i/W)-43))*S(34,43,i%W)*S(177,161,i%W);
+         returnLight=edge*(6-Y)*.105*(min(1.,work[n-48+7])+min(1.,work[n+48+7])+
+           min(1.,work[n-32+7])+min(1.,work[n+32+7]))
+       }
+       if(flux<.0001&&returnLight<.001)continue;
+       const offset=(2*(j*N+i)-i%W)*4,b=offset+4*W;
+       const gain=255/(2+.764*flux);
+       for(let k=0;k<4;k++)data[offset+k]=min(255,Math.round(work[n+k]*gain));
+       for(let k=0;k<3;k++)data[b+k]=Math.round(127.5+127.5*work[n+4+k]/max(.0001,flux));
+       data[b+3]=Math.round(255*min(1,flux/(.51+flux)*(room[i]?.96:.68)*S(8.7,1.75,Y)+returnLight))
+     }
+   }
+   const map=new T.DataTexture(data,2*W,H*D,T.RGBAFormat,T.UnsignedByteType);
+   map.name='汐光集 · 灯位与檐下漫射';map.minFilter=map.magFilter=T.LinearFilter;
+   map.generateMipmaps=false;map.needsUpdate=true;
+   const uniforms={marketMap10:{value:map},marketDye10:pendants.material.uniforms.chosen,
+     marketHour10:dayBright,marketDark10:midnight};
+   const vary='varying vec3 marketPoint10;\n';
+   const header=vary+`uniform sampler2D marketMap10;
+     uniform float marketHour10,marketDark10;
+     uniform vec3 marketDye10;
+     vec3 marketFlux10(vec3 pos, vec3 wn, vec3 viewDir, out float mask){
+       mask=0.;
+       vec3 cell=pos-vec3(${x0}.,${y0}.,${z0}.);
+       if(marketHour10<.001 || cell.x<0. || cell.x>${W-1}. || cell.z<0. || cell.z>${H-1}. ||
+          cell.y<0. || cell.y>=${D-1}. || dot(viewDir,viewDir)>30976.)return vec3(0.);
+       vec2 uv=(cell.xz+vec2(.5,.5+floor(cell.y)*${H}.))/vec2(${2*W}.,${H*D}.);
+       vec2 shift=vec2(0.,1./${D}.);
+       vec4 light=mix(texture2D(marketMap10,uv),texture2D(marketMap10,uv+shift),fract(cell.y));
+       uv.x+=.5;
+       vec4 moment=mix(texture2D(marketMap10,uv),texture2D(marketMap10,uv+shift),fract(cell.y));
+       vec3 ray=moment.xyz*2.-1.;
+       float edge=smoothstep(0.,.62,cell.y)*(1.-smoothstep(${D-2}.,${D-1}.,cell.y));
+       float level=edge*marketHour10*(1.-smoothstep(116.,176.,length(viewDir)));
+       float peak=max(.01,max(marketDye10.r,max(marketDye10.g,marketDye10.b)));
+       vec3 flux=2.*(light.rgb+.37*light.a*marketDye10/peak);
+       // The shared directional light can still graze the avenue during
+       // the sun/moon transition. Attenuate only the local precinct.
+       float inside10=(1.-smoothstep(119.,126.,abs(pos.x-1000.)))*
+                      (1.-smoothstep(35.,41.,abs(pos.z+500.)));
+       mask=level*max(inside10,smoothstep(.015,.22,max(flux.r,flux.g)));
+       float nl=clamp(dot(wn,ray),-1.,1.);
+       float envelope=.29+.91*max(0.,nl)+.14*nl;
+       vec3 bounce=vec3(1.,.727,.493)*(.23-.126*wn.y)*moment.w;
+       return level*(flux*envelope+bounce);
+     }
+   `;
+   const bound=new WeakSet();
+   function bind(m,person=false){
+     if(!m||bound.has(m)||!m.isMeshPhongMaterial)return;
+     bound.add(m);
+     const init=m.onBeforeCompile,key=m.customProgramCacheKey();
+     m.customProgramCacheKey=()=>key+'-market-volume-'+(person?1:0);
+     m.onBeforeCompile=function(sh,...args){
+       init.call(this,sh,...args);
+       if(sh.uniforms.marketMap10)return;
+       Object.assign(sh.uniforms,uniforms);
+       sh.vertexShader=vary+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+         vec4 localMarket10=vec4(transformed,1.);
+         #ifdef USE_INSTANCING
+          localMarket10=instanceMatrix*localMarket10;
+         #endif
+         marketPoint10=(modelMatrix*localMarket10).xyz;`);
+       sh.fragmentShader=header+sh.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+         float covered10;
+         vec3 marketNN10=inverseTransformDirection(normal,viewMatrix);
+         vec3 spill10=marketFlux10(marketPoint10,marketNN10,vViewPosition,covered10);
+         float shadeMarket10=covered10*marketDark10;
+         reflectedLight.directDiffuse*=1.-.94*shadeMarket10;
+         reflectedLight.directSpecular*=1.-.97*shadeMarket10;
+         reflectedLight.indirectDiffuse+=diffuseColor.rgb*spill10*${person?'1.24':'1.'};`)
+     }
+   }
+   function actor(group){group.traverse(o=>{if(o.isMesh)bind(o.material,true)})}
+   const replacements=new Map();
+   root.traverse(o=>{
      const source=o.material;
      if(!source?.isMeshPhongMaterial||source===bulb||source.transparent)return;
      if(replacements.has(source)){o.material=replacements.get(source);return}
-     const m=source.clone(),init=source.onBeforeCompile,key=source.customProgramCacheKey();
-     replacements.set(source,m);o.material=m;
-     m.userData.islandLight=true;m.customProgramCacheKey=()=>key+'-lantern-front';
-     m.onBeforeCompile=(q,...args)=>{
-       init.call(m,q,...args);
-       q.uniforms.lampClock=dayBright;
-       const vary='varying vec3 marketAnchor;\n';
-       q.vertexShader=vary+q.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
-        vec4 marketLocal=vec4(transformed,1.);
-        #ifdef USE_INSTANCING
-        marketLocal=instanceMatrix*marketLocal;
-        #endif
-        marketAnchor=(modelMatrix*marketLocal).xyz;
-       `);
-       q.fragmentShader=vary+'uniform float lampClock;\n'+q.fragmentShader.replace('#include <lights_fragment_end>',`
-        #include <lights_fragment_end>
-        float marketX=marketAnchor.x,marketZ=abs(marketAnchor.z+500.);
-        float distanceA=length(vViewPosition);
-        if(distanceA<171.){
-          vec3 nn=inverseTransformDirection(normal,viewMatrix);
-          vec3 amberL=vec3(1.,.652,.367),flameL=vec3(1.,.501,.234);
-          float booth=abs(mod(marketX-922.,32.)-16.);
-          float lamps=abs(mod(marketX-905.,14.)-7.);
-          float stalls=step(921.,marketX)*(1.-step(1018.,marketX))*smoothstep(5.212,8.14,marketZ)*(1.-smoothstep(21.31,22.87,marketZ));
-          float windowL=1.-smoothstep(7.138,8.673,booth);
-          float wallL=1.-smoothstep(4.851,7.997,marketAnchor.y);
-          float reachL=stalls*windowL*wallL;
-          float ceiling=exp(-.077*pow(abs(marketZ-12.7),1.483));
-          float lineup=exp(-.24*abs(marketZ-8.79)-.31*abs(marketAnchor.y-3.027));
-          float pockets=exp(-.11*pow(abs(booth-4.337),2.));
-          float lightwall=exp(-.286*abs(marketZ-18.59)-.291*abs(marketAnchor.y-4.284));
-          float cove=exp(-.296*abs(marketZ-7.344)-.247*abs(marketAnchor.y-5.832));
-          float pool=exp(-.106*lamps*lamps)*(1.-smoothstep(5.426,8.726,marketZ));
-          float canopy=stalls*(1.-windowL)*wallL;
-          float plaza=smoothstep(1018.,1025.,marketX)*(1.-smoothstep(1109.,1121.,marketX))*(1.-smoothstep(17.,27.,marketZ));
-          float panel=exp(-.124*abs(marketZ-13.)-.18*abs(marketAnchor.y-5.44));
-          float rise=(.12+pool*.43)*wallL*step(888.,marketX)*step(marketX,1041.);
-          float night=rise+reachL*(.19+.244*ceiling+.38*pockets+.41*lightwall)+.256*canopy+plaza*(.116+.703*panel);
-          float cornice=reachL*(.61*lineup+.374*cove);
-          float diffuse=(.54+.34*max(nn.y,.0))*(1.-smoothstep(124.,171.,distanceA));
-          vec3 indirect=mix(vec3(.107,.095,.072)*reachL,amberL*night+flameL*cornice,lampClock);
-          reflectedLight.indirectDiffuse+=diffuseColor.rgb*diffuse*indirect;
-          reflectedLight.directSpecular*=1.-.419*reachL;
-        }
-       `)
-     }
-    })
+     const m=source.clone();
+     m.onBeforeCompile=source.onBeforeCompile;
+     const key=source.customProgramCacheKey();
+     m.customProgramCacheKey=()=>key;
+     m.userData.islandLight=true;
+     bind(m);replacements.set(source,m);o.material=m
+   });
+   return {actor,bind,has:m=>bound.has(m),map,dayBright,midnight,lanterns:lamps.length,fixtures:fixtures.length}
  }
  // A resident normally pauses when approached. Their patrol expands in the
  // evening; the width of the lane always leaves room for a passing scooter.
@@ -1160,13 +1368,14 @@ const Lantern9=(()=>{
       ['要去吃晚饭吗？炭火小馆有海鲜套餐。','nightGrill']]);
     Trips.handlers.push((t,dt)=>{
      for(let h of [path,engineer])if(hypot(P.x-h.x,P.z-h.z)>9){
-       const v=1.411+2.261*dayBright.value;
+       const v=1.411+2.261*marketTraffic;
        h.len=L(h.len,v,1-Math.exp(-dt*.338))
      }
     })
  }
 
- flush();paintLanterns();footlight();lampLight();hosts();
+ hangers.end();flush();paintLanterns();footlight();
+ const lighting=lampLight();hosts();
  const evening=m=>m>=1110||m<330;
  const fixed=(v,maxN,d=0)=>Number.isInteger(v)&&v>=0&&v<maxN?v:d;
  function dyeSpec(){let d=Trips.book.paper9;return {color:fixed(d?.color,tones.length),pattern:fixed(d?.pattern,3)}}
@@ -1215,17 +1424,22 @@ const Lantern9=(()=>{
     // The dining room fills after sunset. Two shared rigs follow the nearest
     // table; neither a dormant customer nor a hidden seat can block the way.
     let selected=null,closest=33;
-    if(dayBright.value>.56&&P.x>912&&P.x<1122&&abs(P.z-centre)<54&&P.y<15){
+    const hour=IslandClock.visual,lunch=hour>=673&&hour<842,supper=hour>=1021&&hour<1397;
+    if((lunch||supper)&&P.x>912&&P.x<1122&&abs(P.z-centre)<54&&P.y<15){
       for(let table of seating){
         const d=hypot(P.x-table[0].x,P.z-table[0].z);
-        if(d<closest&&table.every(q=>hypot(q.x-P.x,q.z-P.z)>.959)){selected=table;closest=d}
+        const score=d-(dining[0]?.q===table[0]?3.61:0);
+        if(score<closest&&table.every(q=>hypot(q.x-P.x,q.z-P.z)>.959&&
+           (!state.peer||abs(state.peer.y-q.y)>1.86||hypot(state.peer.x-q.x,state.peer.z-q.z)>1.024))){
+           selected=table;closest=score
+        }
       }
     }
     for(let i=0;i<2;i++){
       let s=dining[i],q=selected?.[i];
       if(!s&&!q)continue;
       if(!s){
-        const actor=makeActor(i?'guide':'ranger');
+        const actor=makeActor(i?'guide':'ranger',null,'visitor');
         root.add(actor.root);s={actor,q:null,release:null};dining.push(s)
       }
       if(q!==s.q){
@@ -1235,13 +1449,22 @@ const Lantern9=(()=>{
         s.actor.root.rotation.set(0,q.a,0);
         s.release=liveBlock(q.x,q.z,.43,.44,0,q.y+.696,q.y+1.556,'visitor')
       }
-      if(q)s.actor.pose(t+i*1.671,0,false,'休息',.084,(t+4.591*i)%8.642<2.634)
+      if(q){
+         const speaking=(t+4.591*i)%8.642<2.634;
+         const gait=Pedestrian10.pose(s,q,t,q.x,q.y,q.z,q.a,s.actor.scale,i?0:1,.21+i*.541,0,.583);
+         Pedestrian10.sync(s.actor,gait);
+         s.actor.pose(t+i*1.671,0,false,'休息',.084,speaking);
+         Pedestrian10.finish(s.actor,gait,true,false);
+         marketFeet10.draw(gait)
+      }
     }
+    marketFeet10.flush()
  }
  function twilight(t){
-   const phase=max(IslandClock.visual,1440-IslandClock.visual),lit=dayBright.value=S(984,1101,phase);
-   midnight.value=S(1111,1192,phase);
-   bulb.emissiveIntensity=.157+lit*1.886;
+   const phase=max(IslandClock.visual,1440-IslandClock.visual),lit=dayBright.value=S(1034,1101,phase);
+   marketTraffic=S(984,1101,phase); // Keep vendor and guest schedules.
+   midnight.value=S(1076,1135,phase);
+   bulb.emissiveIntensity=.106+lit*1.234;
    vendors(t);patrons(t)
  }
  Trips.handlers.push(twilight);
@@ -1649,6 +1872,6 @@ const Lantern9=(()=>{
    perform(p.cues,false,p)
  };
  frame.copy(save);
- return {root,points,showMenu,dye,edit,perform,plan,arrangement,pair,sequence,phase,layouts,tones,motions,duration,count};
+ return {root,lighting,points,showMenu,dye,edit,perform,plan,arrangement,pair,sequence,phase,layouts,tones,motions,duration,count};
 })();
 partial9.lantern=Lantern9;

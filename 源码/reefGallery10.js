@@ -3,7 +3,7 @@
 function ReefGallery10(ctx){
  const {m,fine:f,group,at,box,action}=ctx;
  const {brushed:metal,travertine:stone,ipe,oak,luminous:lit,plain,softGlass:glass}=R8;
- const house=ReefHouse10(ctx),tanks=ReefTanks10(ctx),fauna=ReefFauna10(ctx);
+ const house=ReefHouse10(ctx),tanks=ReefTanks10(ctx),fauna=ReefFauna10(ctx,tanks.lensCode);
  const gold=0xce9f66,patina=0x257076,ink=0x133555,ivory=0xf0e4cb,silver=0xb5d6de;
  const aqua=0x95eaff,sun=0xffdda3,timber=0xb8814c;
  const views=[],stands=[],shows=[];

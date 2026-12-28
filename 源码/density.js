@@ -50,7 +50,7 @@ const density=(()=>{
  let old=-3,prevHidden=false;
  detailCallbacks.push((camera,q,force)=>{
   camera.getWorldDirection(dir);
-  const eye=camera.position,hidden=game.inside()&&eye.y< -2.6&&P.z> -11.7;
+  const eye=camera.position,hidden=game.subsea()&&eye.y< -2.6&&P.z> -11.7;
   world.visible=pathGroup.visible=!hidden;
   if(hidden!==prevHidden){prevHidden=hidden;old=-1}
   if(hidden)return;

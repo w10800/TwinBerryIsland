@@ -9,11 +9,13 @@ const Land9=(()=>{
  const root=R8.group('岛民社区 · 庭院、商街与工坊'),y0=1.68,slots=[],ids={},buildings=new Map();
  const {model,brushed,ipe,oak,travertine,luminous,plain}=R8;
  const bodies=model(root,false),garden=model(root,true);
+ const lawn=R8.finish('风铃庭院 · 修剪草坪',islandTextures.grass,[.294,.25,.372],4.12,.13,11,0x121813,.69);
  const layouts=()=>typeof Build9==='undefined'?Estate9:Build9;
  const current=id=>Citizen.plots.find(q=>q.id===id);
  const access=p=>!!p&&(p.owner===Citizen.profile.id||p.editor===Citizen.profile.id);
  function createLot(id,kind,a,x,z,f){
    const name=civicSpec.build[kind].name,g=R8.group(a.name+' · '+id,root,x,y0,z,f>0?0:PI);
+   g.userData.frontage9={x,z,rx:12,rz:11,angle:f>0?0:PI,low:y0,high:y0+11.7};
    const pos=(u,v,h=0)=>({x:x+u*f,z:z+v*f,y:y0+h});
    const base=pos(0,14.674),site='lot'+id;
    const slot={id,site,kind,x,z,f,group:g,pos,base,a};
@@ -47,7 +49,7 @@ const Land9=(()=>{
      garden.panel(u,2.98,k.z,.201,.211,.201,0xffdb92,luminous);
      bodyAt(u,k.z,.193,.193,y0,3.12,'post');recorded.lamps.push([u,2.98,k.z])
    }
-   bodies.panel(x,y0-.06,z,27.48,.12,27.48,kind==='house'?0x9dba72:kind==='shop'?0xd4c4a5:0xb9bdb4,kind==='house'?R8.asphalt:travertine);
+   bodies.panel(x,y0-.06,z,27.48,.12,27.48,kind==='house'?0x809157:kind==='shop'?0xc5baa7:0xc0bfba,kind==='house'?lawn:travertine);
    R8.floor(x,z,27.48,27.48,y0,.14);
    const drive=a.depth-19,apron=pos(0,13.755+drive/2);
    bodies.panel(apron.x,y0-.062,apron.z,kind==='shop'?30:6.5,.124,drive+.115,0xe0d2b8,travertine);
@@ -88,9 +90,153 @@ const Land9=(()=>{
    }
    old.visitor?.dispose();if(old.guest)pool.push(old.guest);old.unit.dispose();buildings.delete(id);slot.empty.visible=true
  }
- function mounted(slot,p){
+ // Geometry below is owned by the disposable lot, never by a saved drawing.
+ // The two narrow planting margins lie outside the editable rectangle. No
+ // new hard barrier is introduced on either side of a player's doorway.
+ function court(slot,p,unit){
+   const plan=unit.items?p.blueprint:null,items=plan?.items||[],gates=unit.gates?.specs||[];
+   if(plan&&!plan.cells.length&&!items.length)return;
+   const lod=new T.LOD(),near=new T.Group(),empty=new T.Group();
+   near.name='街沿 · 树庭与到户步道';lod.addLevel(near,0);lod.addLevel(empty,72,.081);unit.root.add(lod);
+   const m=model(near,false),seed=slot.x+slot.z*17;
+   const walk=(x,z,w,d,h,c)=>m.face([x-w/2,h,z+d/2],[x+w/2,h,z+d/2],[x+w/2,h,z-d/2],[x-w/2,h,z-d/2],c,travertine);
+   const ordinal=Number(slot.id.slice(-1)),hand=ordinal%2?1:-1;
+   const footprint=plan?new Set(plan.cells.filter(a=>!a.l).map(a=>a.x+','+a.z)):new Set();
+   const occupied=(x,z)=>footprint.has(Math.floor(x/2)*2+','+Math.floor(z/2)*2);
+   const front=gates.filter(d=>d.nz>0&&d.y<1&&!d.inside).sort((a,b)=>b.z-a.z||abs(a.x)-abs(b.x));
+   // A recessed doorway can face an open porch supported by a full
+   // cell. Begin its path at the edge of the deck, not the edge of the lot.
+   const door=front[0]||gates.filter(d=>d.nz===1&&d.y<1&&d.z>0).sort((a,b)=>b.z-a.z)[0];
+   const X=door?.x||0;
+   let start=plan?Math.max(1,door?.z??9.9):10.53;
+   while(plan&&start<10&&occupied(X,start+.02))start+=2;
+   if(slot.kind==='house'){
+    for(let side of [-1,1]){
+     const v=side<0?11.697:10.867,x=side*(7.017+R8.hash(seed,side)*1.088);
+     for(let j=0;j<16;j++){
+      const u=x+(j-7.5)*.271,q=v+.433*Math.sin(.59*j+side);
+      for(let k=0;k<9;k++){
+       const a=k*2.399+j,d=.272+.081*Math.sin(j+a),h=.199+.206*R8.hash(j+seed,k);
+       const at=(t,y,w)=>[u+t*d*cos(a)-w*sin(a),.009+h*y,q+t*d*sin(a)+w*cos(a)];
+       for(let r of [-1,1])m.face(at(0,0,0),at(.43,.692,r*.051),at(1,.813,0),at(.58,.879,0),r<0?0x577056:0x869955)
+      }
+     }
+    }
+   }
+   // Shallow inlaid paving. Every tile terminates at grade. Existing lawn,
+   // stairs and animated foot traffic own the ground collision, as before.
+   const span=13.43-start,rows=Math.ceil(span/.893);
+   for(let j=0;j<rows;j++){
+     const t=(j+.5)/rows,z=start+span*t,x=X*(1-t*t*(3-2*t));
+     for(let i=-1;i<=1;i++){
+       const u=x+i*1.021;
+       if(plan&&occupied(u,z))continue;
+       if(items.some(it=>!it.l&&abs(it.x-u)<1.23&&abs(it.z-z)<1.068))continue;
+       walk(u,z,1.008,span/rows-.016,.006,j%3===0?0xd7d2c4:0xe2dccf)
+     }
+   }
+   // A shaded pad leads to each actual bench. The path may run under a
+   // table, but never through an outdoor pool or into a raised interior.
+   for(const it of items){
+     if(it.l||occupied(it.x,it.z)||it.type!=='bench')continue;
+     const turned=it.q%2;
+     for(let i=-1;i<=1;i++)for(let j=0;j<2;j++){
+      const a=(turned?j-.5:i),b=turned?i:j-.5,u=it.x+a*.891,v=it.z+b*.891;
+      if(occupied(u,v)||items.some(o=>!o.l&&o.type==='pool'&&abs(o.x-u)<3&&abs(o.z-v)<3))continue;
+      walk(u,v,.866,.866,.011,j?0xc6baa6:0xcdc1ac)
+     }
+   }
+   for(let s of [-1,1]){
+    const u=12.86*s,rows=s===hand?[[-6.38,4.76],[3.65,6.26],[9.136,2.411]]:[[-9.328,3.54],[1.341,3.72],[7.761,4.23]];
+    for(let [v,len]of rows){
+     if(gates.some(a=>a.y<1&&a.nx===s&&abs(a.x)>10&&abs(a.z-v)<len/2+1.328))continue;
+     walk(u,v,1.103,len,.007,0x81745b);
+     for(const k of [-1,1])m.panel(u+k*.571,.031,v,.062,.065,len+.051,0xbbb29f,travertine);
+     const n=Math.round(len/.503);
+     for(let j=0;j<n;j++){
+      const h=R8.hash(j+seed,Math.floor(v)),x=u+.382*(h-.5),z=v+len*((j+.5)/n-.5);
+      for(let k=0;k<8;k++){
+       const a=h*6.283+k*2.398,d=.203+.161*R8.hash(j,k),l=.215+.311*R8.hash(k,seed+j);
+       const p=(t,y,sw)=>[x+d*t*cos(a)-sw*sin(a),.009+l*y,z+d*t*sin(a)+sw*cos(a)];
+       for(const b of [-1,1])m.face(p(0,0,0),p(.486,.759,b*.069),p(1,.87-.341*h,0),p(.49,.846,0),
+         b<0?0x57714f:h>.482?0x839452:0x6b894b)
+      }
+     }
+    }
+   }
+   m.end();
+   if(!plan||!items.length||!unit.boxes.length)return;
+   // Pack one shadow / light field for all occupied floors. World-space
+   // positions are computed once in this local frame. Only the dusk uniform
+   // changes with time. Empty floor holes have no overlay polygons.
+   const N=96,data=new Uint8Array(N*N*4*4),scale=N/28,origin=N/2;
+   function stamp(level,x,z,w,d,r,channel,power){
+     const a=Math.max(0,Math.floor(origin+(x-w-r)*scale)),b=Math.min(N,Math.ceil(origin+(x+w+r)*scale));
+     const c=Math.max(0,Math.floor(origin+(z-d-r)*scale)),e=Math.min(N,Math.ceil(origin+(z+d+r)*scale));
+     for(let j=c;j<e;j++)for(let i=a;i<b;i++){
+       const dx=Math.max(0,abs((i+.5-origin)/scale-x)-w),dz=Math.max(0,abs((j+.5-origin)/scale-z)-d);
+       const k=4*(i+(j+N*level)*N)+channel;
+       data[k]=Math.max(data[k],255*power*Math.max(0,1-(dx*dx+dz*dz)/(r*r))**2)
+     }
+   }
+   const verts=[],coord=[],indices=[];
+   function panel(x,z,w,d,y,level){
+    const i=verts.length/3;
+    for(const [a,b]of [[-1,1],[1,1],[1,-1],[-1,-1]]){
+     const X=x+w*.5*a,Z=z+d*.5*b;
+     verts.push(X,y,Z);coord.push((X+14)/28,((Z+14)/28+level)*.25)
+    }
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+   }
+   panel(0,0,27.26,27.26,.017,0);
+   for(const [x,z,w,d,r,lo,hi,k]of unit.boxes){
+    if(k==='slab'){
+     const i=Math.round((hi-.22)/3.6);
+     if(w===2&&d===2&&Math.abs(hi-.22-3.6*i)<.001&&plan.cells.some(c=>c.l===i&&c.x+1===x&&c.z+1===z))
+      panel(x,z,w,d,hi+.014,i+1);
+     continue
+    }
+    const l=lo<.2?0:Math.round((lo-.22)/3.6)+1,base=l? .22+3.6*(l-1):0;
+    if(l>3||lo-base>.167)continue;
+    const side=r%180!==0,W=(side?d:w)*.473,D=(side?w:d)*.473;
+    stamp(l,x,z,W,D,k==='wall'?.613:.479,0,k==='glass'?.41:.96);
+    if(l===1)stamp(0,x,z,W,D,.75,0,.71)
+   }
+   for(const it of items)if(['lamp','shelf','kitchen','counter'].includes(it.type))
+     stamp(it.l+1,it.x,it.z,.034,.034,it.type==='lamp'?2.634:1.961,1,.92);
+   for(const d of gates){
+    const l=Math.round((d.y-.22)/3.6)+1;
+    stamp(l,d.x,d.z,.37,.37,2.2,1,.79);
+    if(l===1)stamp(0,d.x,d.z,.48,.48,2.38,1,.72)
+   }
+   const map=new T.DataTexture(data,N,N*4);map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true;
+   const mat=new T.ShaderMaterial({name:'门廊 · 地面灯影',transparent:true,depthWrite:false,
+    uniforms:{field9:{value:map},dusk9:nightMix},vertexShader:`varying vec2 tex9;
+     void main(){tex9=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D field9;uniform float dusk9;varying vec2 tex9;
+     void main(){
+       vec2 v=texture2D(field9,tex9).rg;
+       float shade=v.r*.346,light=v.g*dusk9*.281*(1.-.83*v.r);
+       gl_FragColor=vec4(mix(vec3(.019,.015,.011),vec3(1.,.637,.317),light/max(.001,light+shade)),light+shade);
+       #include <colorspace_fragment>
+     }`});
+   const geo=new T.BufferGeometry();
+   geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+   geo.setAttribute('uv',new T.Float32BufferAttribute(coord,2));geo.setIndex(indices);
+   const mesh=R8.draw(near,geo,mat,mat.name,false);mesh.renderOrder=-2;
+   const dispose=unit.dispose;
+   unit.dispose=()=>{map.dispose();mat.dispose();dispose()}
+ }
+ // Assemble geometry separately from acquiring a live slot. A preview
+ // has no interactive lease and never mounts collision into the world.
+ function assemble(slot,p,preview=false){
    const plan=p.blueprint?layouts():Estate9;
-   const unit=plan.make(slot.group,p);
+   const unit=plan.make(slot.group,p,preview);
+   court(slot,p,unit);
+   return unit
+ }
+ function mounted(slot,p){
+   const unit=assemble(slot,p);
    const undo=[],triggers=[];
    let top=0;
    for(let [u,v,w,d,a,b,h,k='wall'] of unit.boxes){
@@ -106,7 +252,7 @@ const Land9=(()=>{
  }
  function openingPrice(p){
   let k=p.batch?.item||p.product;
-  return {...p,product:k==='lamp'||k==='soap'?'craft':k,productName:civicSpec.items[k]?.name||'',batch:p.batch&&p.batch.until>Citizen.now()?p.batch:null}
+  return {...p,displayItem9:k,product:k==='lamp'||k==='soap'?'craft':k,productName:civicSpec.items[k]?.name||'',batch:p.batch&&p.batch.until>Citizen.now()?p.batch:null}
  }
  function sync(){
    const known=new Set(Citizen.plots.map(p=>p.id));let changed=false;
@@ -166,7 +312,7 @@ const Land9=(()=>{
    const existing=buildings.get(id);
    let p={...current(id),id,kind:slot.kind,style,level,name:Citizen.profile.name};
    if(existing)existing.unit.root.visible=false;
-   const unit=(p.blueprint?layouts():Estate9).make(slot.group,p,true);
+   const unit=assemble(slot,p,true);
    slot.empty.visible=false;preview={slot,unit,angle:.47,pitch:.355,range:innerWidth<innerHeight?44:35};
    ren.shadowMap.needsUpdate=true
  }
@@ -220,6 +366,10 @@ const Land9=(()=>{
    return abs(y-y0-p.y)<1.725&&(x-dx)**2+(z-dz)**2<(radius+.258)**2&&
      (x-dx)**2+(z-dz)**2<(P.x-dx)**2+(P.z-dz)**2
  }
+ const localEye=new V(),localPeer=new V();
+ function local(p,slot,out){
+   return out.set((p.x-slot.x)*slot.f,p.y-y0,(p.z-slot.z)*slot.f)
+ }
  game.tick((t,dt)=>{
    for(const [id,b] of buildings){
      const {p,slot,unit,marketing}=b;
@@ -228,6 +378,13 @@ const Land9=(()=>{
      if(d2<149*149){
        if(marketing.batch&&marketing.batch.until<=Citizen.now())marketing.batch=null;
        unit.update(t,marketing)
+     }
+     if(unit.gates){
+       const peer=state.peer,peerClose=peer&&abs(peer.x-slot.x)<17&&abs(peer.z-slot.z)<17;
+       const guest=b.visitor?.actor?.visible&&b.visitor.rig.position;
+       if(d2<625||peerClose||guest||unit.gates.active.size){
+         unit.gates.tick(dt,d2<625?local(P,slot,localEye):null,peerClose?local(peer,slot,localPeer):null,guest||null)
+       }
      }
      if(p.kind!=='shop')continue;
      const storefront=d2<51*51&&p.stock>0&&p.shopOpen!==false&&p.price<=civicSpec.items[p.product]?.price;
@@ -246,6 +403,6 @@ const Land9=(()=>{
  });
  Citizen.on(sync);
  partial9.plots={allowed,top,visitorBlock};
- return {root,slots,ids,buildings,areas,current,access,containing,allowed,appearance,endPreview,lens,adjust,sync,y0,
+ return {root,slots,ids,buildings,areas,assemble,current,access,containing,allowed,appearance,endPreview,lens,adjust,sync,y0,
     get preview(){return preview},get plans(){return layouts()}}
 })();

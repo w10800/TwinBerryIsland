@@ -81,7 +81,7 @@ const RiverRun10=(()=>{
     const finish=stops[0]===stop?stops[1]:stops[0];
     const option=(p,i)=>[names[i]+(i?' · 南水道':' · 北水道'),
        (p.length/1000).toFixed(2)+' 公里 · 途经'+(i?'风筝岛、流云桥':'云帆花埠、汀月桥')+'，终点在'+finish.name+'。',()=>select(stop,p.north),!i];
-    Trips.pick('澜江 · 电动冲浪板','两条线路都能穿岛入海。沿箭头自己控制方向和速度，收起冲浪板即可结束。全程免费。',
+    Trips.pick('澜江 · 电动冲浪板',EstuaryFlow10.gauge(0)+'。两端都通海，潮流会换向。沿箭头掌舵，收板结束。全程免费。',
        [option(paths[0],0),option(paths[1],1),['留在码头','继续散步或看风景',()=>{}]])
  }
  function end(){

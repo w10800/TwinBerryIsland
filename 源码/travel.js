@@ -103,7 +103,7 @@ function dismount(notify=true){
  const old=state.travel;if(!old||old==='wing')return;
  state.travel='';state.bank=0;forcedView=null;stopMotion();
  if(old==='foil')P.y=surfaceAt(P.x,P.z,.36);
- state.swim=P.y<-.12&&!game.inside();
+ state.swim=P.y<-.12&&!game.subsea();
  if(notify)toast('已收起'+transportNames[old],1.53)
 }
 function toggleTravel(){
@@ -112,7 +112,7 @@ function toggleTravel(){
  if(state.travel==='wing'){toggleWing();return}
  if(state.boat){standDown();return}
  if(state.travel){dismount();return}
- if(game.inside()||!grounded){toast('先回到地面或水面再出发',1.8);return}
+ if(game.subsea()||!grounded){toast('先回到地面或水面再出发',1.8);return}
  if(P.y<=.02){
   if(!surfFree(P.x,P.z,P.yaw)){toast('附近有障碍，游到开阔水面再试试。');return}
   state.travel='foil';P.y=.02;state.swim=false;SurfDrive10.mount()
@@ -439,7 +439,7 @@ function cameraClear(x,y,z,r=.196){
  for(const b of walls.get(locKey(x,z))||blank)
   if(y+r>b.bottom&&y-r<b.top&&hit(b,x,z,r))return false;
  if(y<stoneTop(x,z,r)+r||y<Ridge.height(x,z)+r)return false;
- const interior=game.inside();
+ const interior=game.subsea();
  if(interior&&y< -1.25)return true;
  let water=groundLevel(x,z,P.y);
  return y>max(interior?-9:.079,water+r)

@@ -81,7 +81,11 @@ const islandLight=(()=>{
   };
  };
  scene.traverse(o=>{
-  if(o.isMesh){const list=Array.isArray(o.material)?o.material:[o.material];for(let m of list)if(m!==seaMat&&m!==matPool)patch(m)}
+  if(o.isMesh){const list=Array.isArray(o.material)?o.material:[o.material];for(let m of list)if(m!==seaMat&&m!==matPool){
+    patch(m);
+    if(m?.defines?.PORTRAIT_9||o.name.endsWith(' · hairMesh')||o.geometry?.attributes?.action10)
+      partial9.lantern?.lighting?.bind(m,true)
+  }}
  });
  return texture
 })();

@@ -210,7 +210,10 @@ const QuayPlant10=(()=>{
  const mineral=R8.finish('澜江 · 浸水花岗岩',boulders.paint.crag,[.559,.623,.647],3.321,.238,11,0x131410,.784);
  // A vertex belongs to one individual shoot, not an entire planting tier.
  function batch(){
-    const p=[],n=[],rgb=[],uv=[],idx=[];
+    let p=[],n=[],rgb=[],uv=[],idx=[];
+    // A park action may keep the builder alive. Geometry already owns
+    // its typed buffers, so the source arrays can be dropped immediately.
+    function release(){p=[];n=[];rgb=[];uv=[];idx=[]}
     function vertex(q,norm,col,shade,tile=-1,u=0,v=0){
        const id=p.length/3;
        p.push(q.x,q.y,q.z);n.push(norm.x,norm.y,norm.z);
@@ -223,12 +226,14 @@ const QuayPlant10=(()=>{
        if(d!==undefined)idx.push(a,c,d)
     }
     function finish(parent,name,mat){
-       if(!idx.length)return 0;
+       if(!idx.length){release();return 0}
        const geo=new T.BufferGeometry();
        for(const [name,a,count] of [['position',p,3],['normal',n,3],['color',rgb,3],['uv',uv,2]])if(a.length)geo.setAttribute(name,new T.Float32BufferAttribute(a,count));
        geo.setIndex(idx);geo.computeBoundingSphere();
        partial9.compress?.(geo);
-       R8.draw(parent,geo,mat,name,false);return idx.length/3
+       const triangles=idx.length/3;
+       R8.draw(parent,geo,mat,name,false);
+       release();return triangles
     }
     return {vertex,face,finish}
  }

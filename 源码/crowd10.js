@@ -21,8 +21,8 @@ const Crowd10=(()=>{
  function lane(to,x,z,u,v,options={}){
    const i=lanes.length,k=hypot(u-x,v-z),h=options.h??1.78;
    let l={i,to,x,z,u,v,k,h,dx:k?(u-x)/k:0,dz:k?(v-z)/k:0,face:options.face??0,sit:options.sit??0,night:options.night||false,
-     style:options.style??((i*7+Math.floor(hash(i,201)*4))%4),phase:hash(301,i),speed:.83+.52*hash(i,41),
-     scale:.926+.113*hash(i,612),valid:null,arrival:options.arrival||false,wait:0,stopHere:null,
+     requested:options.style!==undefined,style:options.style??((i*7+Math.floor(hash(i,201)*4))%4),phase:hash(301,i),speed:.83+.52*hash(i,41),
+     scale:.926+.113*hash(i,612),rank:hash((x*97+101)|0,(z*167+i*127)|0),valid:null,arrival:options.arrival||false,wait:0,stopHere:null,
      kind:options.kind||'步行',name:names[(i*7+1)%names.length]};
    lanes.push(l);return l
  }
@@ -146,7 +146,8 @@ const Crowd10=(()=>{
       if(!entries[k])return;
       const row=lane(k,x,z,u,v,{h,night,kind,face});
       // Exclude any path which has been obstructed by a newly built wing.
-      if(!survey(row))lanes.pop()
+      if(!survey(row)){lanes.pop();return null}
+      return row
    };
    // A linear walk is broken into segments wherever a path crosses traffic
    // or a new footway. Short side streets see fewer pedestrians after dusk.
@@ -157,7 +158,11 @@ const Crowd10=(()=>{
         const steps=max(1,Math.ceil(hypot(u-x,v-z)/spacing));
         for(let j=0;j<steps;j++){
            const a=j/steps,b=(j+1)/steps;
-           add(to,x+(u-x)*a,z+(v-z)*a,x+(u-x)*b,z+(v-z)*b,h,++count%3===0)
+           const l=add(to,x+(u-x)*a,z+(v-z)*a,x+(u-x)*b,z+(v-z)*b,h,++count%3===0);
+           if(l&&steps>1){
+              const lo=max(0,j-1)/steps,hi=min(j+2,steps)/steps;
+              extend(l,x+(u-x)*lo,z+(v-z)*lo,x+(u-x)*hi,z+(v-z)*hi)
+           }
         }
       }
    }
@@ -180,10 +185,17 @@ const Crowd10=(()=>{
       }
       const y=side<0?1.717:1.697;
       for(let x=881,i=0;x<1096;x+=12,i++){
-         const line=-500+side*(1.37+(i%3)*.69);
-         add('nightGate',x,line,x+11.12,line+side*.227,y,true);
+         const line=-500+side*(1.393+((i+(side>0?2:0))%3)*.687);
+         const traveller=add('nightGate',x,line,x+11.12,line+side*.227,y,true);
+         if(traveller){
+            const a=max(881,x-12-11*traveller.phase),b=min(1096.1,x+27+12*traveller.phase);
+            extend(traveller,a,line,b,line+side*.227)
+         }
          const edge=-500+side*4.73;
-         add(i%2?'eastTable':'eastPond',x+.217,edge,x+.217,edge,y,true,'看灯',-side*1.224);
+         // Window shoppers are staggered along the two edges. Face the
+         // actual side stall rather than looking parallel to the counter.
+         const observer=add(i%2?'eastTable':'eastPond',x+.217,edge,x+.217,edge,y,true,'看灯',side>0?.294:PI-.267);
+         if(observer)observer.rank=min(1.5,observer.rank*1.446+.093*hash(i,side));
          if(i%3===2)add('eastInk',x+4.172,edge+side,x+4.27,edge+side*3.12,y,true,'挑选纪念品')
       }
       for(let [x,z] of [[538,-500],[628,-500],[714,-500],[810,-500],[845,-500]]){
@@ -287,103 +299,189 @@ const Crowd10=(()=>{
  CivicQuarter10.populate(lane,stories);
 
 
- // Lightweight crowd at medium range. Rigid sections pivot at hips, knees
- // and shoulders. Only the small nearby cast uses full facial skinning.
+ // Medium-range figures are indexed, tapered clothes and articulated
+ // limbs. Every vertex declares its anatomical part. X alone must never
+ // decide whether a hem, shoulder strap or knee swings with the arm.
  const soft=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:14,specular:0x141817});
- soft.userData.islandLight=true;soft.name='街坊 · 日常着装';soft.customProgramCacheKey=()=>'portCrowd10-walk4';
+ soft.userData.islandLight=true;soft.name='街坊 · 日常着装';soft.customProgramCacheKey=()=>'promenade-steps-8';
  soft.onBeforeCompile=sh=>{
    sh.uniforms.dusk10=nightMix;
-   sh.vertexShader='attribute vec4 action10;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-     float pp=action10.x,walk=action10.y,sat=action10.z;
-     float side=sign(position.x);
-     float sine=sin(pp)*side,cosine=cos(pp)*side;
-     float arm=smoothstep(.166,.224,abs(position.x))*step(.649,position.y)*(1.-step(1.434,position.y));
-     if(arm>.2){
-       float beta=arm*(sine*.328*walk-.916*sat);
-       vec2 offset=transformed.yz-vec2(1.327,0.);
-       transformed.yz=vec2(1.327,0.)+mat2(cos(beta),sin(beta),-sin(beta),cos(beta))*offset;
-     }else if(position.y<.948){
-       if(position.y<.526){
-         float knee=sat*1.48+max(0.,cosine)*walk*.51;
-         vec2 offset=transformed.yz-vec2(.526,0.);
-         transformed.yz=vec2(.526,0.)+mat2(cos(knee),sin(knee),-sin(knee),cos(knee))*offset;
+   const motion=`
+     attribute vec2 cut10;
+     attribute vec4 action10,pelvis10,kneeL10,kneeR10;
+     attribute vec4 shoe10;
+     vec2 limbTurn10(vec2 p,float q){
+       return mat2(cos(q),sin(q),-sin(q),cos(q))*p;
+     }
+     vec2 segment10(vec2 p,vec2 start,vec2 end){
+        vec2 w=normalize(start-end);
+        return mat2(w.x,w.y,-w.y,w.x)*p;
+     }
+     vec3 posePass10(vec3 p,float point){
+       float id=abs(cut10.x),sign10=sign(cut10.x);
+       vec4 leg=sign10>.0?kneeL10:kneeR10;
+       vec2 hips=vec2(pelvis10.x,-.008);
+       float sway=action10.x,walk=action10.y,sat=action10.z;
+       if(id>3.5&&id<6.5){
+          if(id<4.5){
+             p.yz=segment10(p.yz-vec2(.909,0.)*point,hips,leg.xy)+hips*point;
+          }else if(id<5.5){
+             p.yz=segment10(p.yz-vec2(.512,0.)*point,leg.xy,leg.zw)+leg.xy*point;
+          }else{
+             p.yz=limbTurn10(p.yz-vec2(shoe10.z-.004,0.)*point,sign10>.0?shoe10.x:shoe10.y)+leg.zw*point;
+          }
+       }else{
+          if(id>.5&&id<1.5){
+             p.xz=limbTurn10(p.xz,-pelvis10.z);
+             p.yz=limbTurn10(p.yz-vec2(1.427,.012)*point,pelvis10.w)+vec2(1.427,.012)*point;
+          }else if(id>1.5&&id<3.5){
+             float quiet=shoe10.w*(sign10>.0?.731:.27);
+             float gamma=-.258-.168*walk-.654*sat-.52*quiet;
+             float beta=.102-sign10*.301*sway-.724*sat+.072*quiet;
+             if(id>2.5)p.yz=limbTurn10(p.yz-vec2(1.109,.008)*point,gamma)+vec2(1.109,.008)*point;
+             p.yz=limbTurn10(p.yz-vec2(1.323,0.)*point,beta)+vec2(1.323,0.)*point;
+          }else if(id>6.5){
+             float w=smoothstep(.0,.15,.923-position.y);
+             float lift=(-1.413*sat+.177*sway*clamp(position.x*5.8,-1.,1.))*w;
+             p.yz=limbTurn10(p.yz-vec2(.918,0.)*point,lift)+vec2(.918,0.)*point;
+          }
+          p.y+=(pelvis10.x-.909)*point;
        }
-       float beta=-sat*1.465+(sine*.372-.177)*walk;
-       vec2 offset=transformed.yz-vec2(.948,0.);
-       transformed.yz=vec2(.948,0.)+mat2(cos(beta),sin(beta),-sin(beta),cos(beta))*offset;
+       p.x+=pelvis10.y*point;
+       return p;
      }
-     transformed.y+=-.438*sat+.014*walk*cos(pp*2.);
-     if(position.y>.859&&position.y<1.394&&abs(position.x)<.199){
-       vColor.xyz=mix(vColor.xyz,instanceColor,.744);
-       if(action10.w==1.)vColor.xyz=mix(vColor.xyz,vec3(.89,.76,.641),
-         .476*smoothstep(.33,.39,abs(fract(position.y*19.)-.5)));
-     }
-     transformed.x+=.013*sin(pp*.5);
+   `;
+   sh.vertexShader=motion+sh.vertexShader.replace('#include <beginnormal_vertex>',`
+       #include <beginnormal_vertex>
+       objectNormal=posePass10(objectNormal,0.);
+    `).replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       transformed=posePass10(transformed,1.);
+       if(cut10.y>.0){
+          vec3 shade=mix(vColor.xyz,instanceColor,.76);
+          vColor.xyz=shade*cut10.y;
+          if(action10.w==1.)vColor.xyz=mix(vColor.xyz,vec3(.89,.76,.641),
+            .476*smoothstep(.33,.39,abs(fract(position.y*19.)-.5)));
+       }
     `).replace('#include <color_vertex>',`
       vColor=vec3(1.);
       #ifdef USE_COLOR
       vColor*=color;
       #endif
     `);
-   sh.fragmentShader='uniform float dusk10;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*vec3(.144,.104,.083)*(.7+dusk10);
+   sh.fragmentShader='uniform float dusk10;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+    outgoingLight+=diffuseColor.rgb*vec3(.144,.104,.083)*(.7+dusk10);
     #include <opaque_fragment>`)
  };
  const peach=0xdaa780,linen=0xe7ddc3;
  function silhouette(i){
-   const g=new T.Group(),m=model(g,false),female=i===0||i===2,tone=i===3?0x965e42:i===1?0xb98562:peach;
+   const female=i===0||i===2,tone=i===3?0x965e42:i===1?0xb98562:peach;
    const cloth=[0xc06960,0x78a7a4,0xede2cd,0x305e72][i],pants=[0x754448,0xd7c9a6,0x485571,0x9b795b][i];
-   function loft(rows,c,n=10){
-     let prev;
-     for(let [y,w,d,z=0] of rows){
-       let row=Array.from({length:n},(_,k)=>[w*cos(k*TAU/n),y,z+d*sin(k*TAU/n)]);
-       if(prev)for(let k=0;k<n;k++)m.face(prev[k],row[k],row[(k+1)%n],prev[(k+1)%n],c,soft);
-       prev=row
-     }
+   const hair=[0x392925,0x32261e,0x392329,0x292220][i],sole=female?0x947a59:0x423630;
+   const positions=[],colours=[],parts=[],index=[],ink=new T.Color();
+   // Vertical ellipse sections [height, half-width, half-depth, Z, X].
+   function loft(part,rows,c,n=9,tint=0){
+      ink.set(c);
+      let start=positions.length/3;
+      for(let j=0;j<rows.length;j++){
+         const [y,w,d,z=0,x=0]=rows[j],a=start+j*n;
+         for(let k=0;k<n;k++){
+            const theta=k*TAU/n,r=sin(theta),v=cos(theta),shade=.914+.068*v+.031*j/rows.length;
+            positions.push(x+w*r,y,z+d*v);parts.push(part,tint?shade*tint:0);
+            colours.push(ink.r*shade,ink.g*shade,ink.b*shade);
+            if(j){
+               const p=a+k,q=a+(k+1)%n;
+               index.push(p-n,q-n,q,p-n,q,p)
+            }
+         }
+      }
+      const top=start+(rows.length-1)*n;
+      for(let k=1;k<n-1;k++)index.push(start,start+k+1,start+k,top,top+k,top+k+1)
    }
-   loft([[.897,.19,.112],[1.031,.161,.115],[1.202,.18,.116],[1.319,.201,.092],[1.374,.134,.064],[1.39,.055,.054]],cloth);
-   loft([[.876,.186,.134],[.934,.199,.126],[.953,.186,.119]],pants);
-   if(female)loft([[.642,.233,.171],[.818,.192,.12],[.929,.169,.121]],pants,13);
+   loft(0,[[.922,.178,.12],[1.024,.157,.111],[1.185,.175,.117,.009],
+         [1.302,.202,.111],[1.365,.146,.079],[1.389,.068,.061]],cloth,12,1);
+   loft(0,[[.866,.184,.126],[.924,.192,.131],[.956,.171,.114]],pants,10);
+   loft(0,[[.928,.199,.142],[.944,.202,.142],[.982,.181,.13]],0x594136,11);
+   loft(0,[[.934,.039,.012,.144],[.976,.039,.012,.146]],0xbba270,5);
+   loft(0,[[1.336,.138,.098,-.003],[1.392,.083,.082,.002],[1.406,.078,.071,.006]],
+      i===2?0x793e31:i===3?0x234956:0xe1ca93,9);
+   for(let y of [1.061,1.143,1.228,1.303]){
+     loft(0,[[y,.007,.007,.124],[y+.013,.007,.007,.123]],0xe9d7b4,5)
+   }
+   if(female)loft(7,[[i?.516:.605,.234,.171,.009],[.722,.221,.151,.006],[.857,.187,.128],[.949,.184,.13]],pants,13);
    for(let s of [-1,1]){
-     const p=[[s*.086,.923,0],[s*.094,.521,.017],[s*.091,.087,-.011]];
-     m.pole(p[0],p[1],.076,female?tone:pants,soft,7);
-     m.pole(p[1],p[2],.052,tone,soft,7);
-     m.pole([s*.093,.071,-.052],[s*.093,.06,.141],.058,linen,soft,7);
-     m.pole([s*.167,1.312,0],[s*.228,1.101,.007],.066,cloth,soft,7);
-     m.pole([s*.228,1.132,.008],[s*.235,.968,.037],.043,tone,soft,6);
-     m.pole([s*.235,.973,.033],[s*.234,.758,.066],.038,tone,soft,6);
-     m.pole([s*.234,.801,.073],[s*.232,.728,.081],.034,tone,soft,6)
+      const x=s*(female?.101:.106);
+      // Separate hem, kneecap, calf, heel cup, sole and toe box. The
+      // overlap at each joint covers flexion at sitting and toe-off.
+      loft(4*s,[[.483,.051,.054,.002,x],[.54,.063,.061,0,x],
+          [.721,.082,.085,-.004,x],[.894,.092,.096,.001,x]],tone,8);
+      if(!female){
+         loft(4*s,[[.573,.086,.09,.005,x],[.719,.096,.101,0,x],[.91,.092,.112,0,x]],pants,9);
+         loft(4*s,[[.559,.085,.091,.004,x],[.578,.089,.093,.005,x]],i===1?0xb7a38c:0x826145,8)
+      }
+      loft(5*s,[[.09,.035,.039,0,x],[.18,.039,.043,-.006,x],[.338,.056,.063,-.021,x],
+          [.421,.058,.058,-.01,x],[.513,.051,.055,.003,x],[.545,.044,.05,.007,x]],tone,7);
+      loft(6*s,[[.002,.052,.124,.054,x],[.029,.06,.139,.056,x]],sole,9);
+      loft(6*s,[[.028,.061,.138,.055,x],[.057,.06,.136,.054,x],[.104,.051,.078,.011,x],
+          [.125,.044,.059,-.004,x]],i===3?0x253846:linen,9);
+      loft(2*s,[[1.075,.047,.05,.008,s*.221],[1.147,.055,.059,.005,s*.215],[1.248,.061,.066,.004,s*.199],
+          [1.324,.047,.051,0,s*.178]],tone,7);
+      loft(2*s,[[1.159,.068,.074,.005,s*.209],[1.256,.073,.078,.005,s*.201],[1.328,.063,.067,0,s*.178],
+          [1.361,.026,.036,0,s*.167]],cloth,8,.893);
+      loft(3*s,[[.906,.028,.029,.021,s*.234],[1.009,.043,.043,.014,s*.227],[1.112,.046,.052,.008,s*.221],
+          [1.144,.036,.042,.008,s*.218]],tone,7);
+      loft(3*s,[[.742,.017,.023,.052,s*.232],[.801,.029,.039,.038,s*.233],[.861,.033,.046,.029,s*.235],
+          [.923,.029,.03,.021,s*.234]],tone,6)
    }
-   m.disc(0,1.409,.014,.063,.177,tone,soft,8);
-   loft([[1.425,.069,.071,.026],[1.486,.093,.095,.034],[1.598,.117,.114,.013],[1.668,.099,.104],[1.692,.036,.031]],tone);
-   loft([[1.48,.085,.089,-.061],[1.571,.12,.127,-.032],[1.638,.125,.126,-.001],[1.713,.074,.079],[1.736,.007,.008]],0x392925);
+   loft(0,[[1.339,.057,.052],[1.422,.057,.053,.007],[1.481,.063,.057,.015]],tone,8);
+   loft(1,[[1.423,.041,.054,.049],[1.46,.079,.078,.044],[1.534,.103,.108,.029],
+          [1.612,.106,.116,.016],[1.668,.093,.099,.002],[1.688,.041,.039]],tone,12);
+   loft(1,[[1.479,.082,.084,-.069],[1.564,.111,.108,-.055],[1.638,.121,.129,-.011],
+          [1.711,.075,.078],[1.738,.018,.017]],hair,11);
+   loft(1,[[1.507,.011,.017,.132],[1.521,.021,.024,.136],[1.564,.011,.013,.129]],tone,6);
+   loft(1,[[1.479,.019,.006,.123],[1.487,.027,.008,.127]],i===3?0x583827:0x92534a,6);
+   if(i===0)loft(1,[[1.267,.014,.016,-.148],[1.357,.03,.039,-.173],
+      [1.476,.046,.035,-.138],[1.567,.049,.039,-.104]],hair,7);
+   if(i===2)loft(1,[[1.447,.093,.087,-.057],[1.541,.133,.119,-.055],[1.634,.116,.11,-.017]],hair,10);
    if(i===0||i===1){
-     loft([[1.612,.158,.166],[1.631,.234,.24],[1.651,.136,.134],[1.746,.112,.109],[1.758,.008,.008]],i===0?0xc9a76e:linen,13);
-     m.disc(0,1.675,0,.137,.037,pants,soft,12)
+     loft(1,[[1.616,.147,.148],[1.629,.211,.219],[1.646,.136,.134],[1.735,.112,.108],[1.751,.017,.016]],i===0?0xc9a76e:linen,12);
+     loft(1,[[1.648,.135,.136],[1.677,.13,.127]],pants,11)
    }
-   if(i===3)m.disc(0,1.68,.023,.138,.095,pants,soft,11);
-   for(let s of [-1,1])m.panel(s*.047,1.574,.126,.021,.012,.011,0x34251e,soft);
+   if(i===3)loft(1,[[1.605,.129,.158,.002],[1.63,.138,.198,.043],[1.651,.133,.149,.013],[1.719,.104,.095],[1.756,.017,.027]],0x243d56,10);
+   for(let s of [-1,1]){
+      loft(1,[[1.555,.012,.006,.122,s*.041],[1.565,.012,.008,.126,s*.041]],0x34251e,5);
+      loft(1,[[1.506,.012,.018,.008,s*.102],[1.554,.017,.023,.008,s*.102],[1.569,.008,.011,.006,s*.102]],tone,5)
+   }
    if(i!==2){
-     m.pole([.14,1.36,.051],[-.185,.99,.13],.018,0x5c382f,soft,5);
-     m.panel(-.136,.969,.116,.187,.163,.073,0x955939,soft)
+     loft(0,[[.991,.012,.01,.139,-.151],[1.142,.014,.022,.121,-.041],
+              [1.31,.014,.022,.083,.086],[1.365,.014,.015,.026,.13]],0x634939,5);
+     loft(0,[[.894,.089,.038,.101,-.142],[1.045,.101,.053,.124,-.139],[1.065,.089,.038,.123,-.139]],0x946347,8)
    }
-   m.end();const geo=g.children[0].geometry,attr=new T.InstancedBufferAttribute(new Float32Array(48*4),4);
-   attr.setUsage(T.DynamicDrawUsage);geo.setAttribute('action10',attr);
+   const geo=new T.BufferGeometry();
+   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+   geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+   geo.setAttribute('cut10',new T.Float32BufferAttribute(parts,2));
+   geo.setIndex(index);geo.computeVertexNormals();geo.computeBoundingSphere();
+   for(const name of ['action10','pelvis10','kneeL10','kneeR10','shoe10']){
+      const n=4,attr=new T.InstancedBufferAttribute(new Float32Array(48*n),n);
+      attr.setUsage(T.DynamicDrawUsage);geo.setAttribute(name,attr)
+   }
    const batch=new T.InstancedMesh(geo,soft,48);
    batch.name='街坊 · 区域人群 '+i;batch.frustumCulled=false;batch.count=0;batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
    batch.setColorAt(0,new T.Color());root.add(batch);return batch
  }
  for(let i=0;i<4;i++)background.push(silhouette(i));
- const shadow=new T.InstancedMesh(new T.CircleGeometry(.56,13),new T.MeshBasicMaterial({color:0x221912,transparent:true,opacity:.224,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),48);
- shadow.renderOrder=-2;shadow.frustumCulled=false;shadow.count=0;root.add(shadow);
- const obj=new T.Object3D(),shadeObject=new T.Object3D();shadeObject.rotation.x=-PI/2;shadeObject.scale.set(1,.604,1);
- const hues=[0xc06960,0x6d8e99,0xb05257,0x386259,0xf3dfb5,0xbeddd4,0x48537a,0xa9664c,0xc79751];
+ const shadows=Pedestrian10.shadows(root,36,'街坊 · 脚下');
+ const obj=new T.Object3D();
+
+ const hues=[0xc06960,0x89a5ae,0xb05260,0x386259,0xf3dfb5,0xa9dcce,0x48557a,0xa46449,0xc79451];
  const dyes=hues.map(k=>new T.Color(k));
  function at(x,z,h,sit=0){
    if(h<4.1&&Greenway10.onTrack(x,z,.627))return NaN;
    let y=supportAt(x,z,h,.39);
    if(!Number.isFinite(y)||abs(y-h)>(z> -200?1.491:.55)||y<.312)return NaN;
    let r=solidAtFoot(x,z,y,.39,1.879,false);
-   if(sit?(!r||r.kind!=='seat'):!!r)return NaN;
+   if(sit===-1?r&&r.kind!=='seat':sit?(!r||r.kind!=='seat'):!!r)return NaN;
    return y
  }
  function survey(l){
@@ -405,22 +503,137 @@ const Crowd10=(()=>{
    }
    return {x,z,yaw}
  }
- function schedule(l,t){
-   if(!l.k)return {x:l.x,z:l.z,yaw:l.face,speed:0};
-   const end=l.k/l.speed,pause=1.812;
-   let f=(t+l.phase*(2*end+2*pause))%(end*2+pause*2),out=f<end+pause;
-   if(!out)f-=end+pause;
-   const k=min(end,f)/end,u=out?k:1-k,turn=clamp((f-end)/pause,0,1);
-   const p=lanePose(l,u);
-   return {x:p.x,z:p.z,yaw:p.yaw+(out?0:PI)+PI*turn*turn*(3-2*turn),speed:f<end?l.speed:0}
+ // Commercial shifts are separate from hotel and emergency services.
+ // These hours schedule only ambient actors. Shelf, booking and order
+ // services keep the existing service clock and all original controls.
+ const shifts=[
+    [362,1223],[503,1181],[538,1176],[391,1357],
+    [464,1183],[556,1216],[606,1336],[483,1282]
+ ];
+ const traffic=[[0,.064],[59,.021],[242,.012],[333,.067],[409,.373],
+    [494,.722],[579,.931],[747,1],[897,.894],[1025,.921],[1118,.947],
+    [1211,.819],[1292,.54],[1369,.194],[1440,.064]];
+ const evening=[[0,.107],[45,.028],[77,0],[329,0],[465,.156],[642,.291],
+    [763,.613],[896,.484],[1015,.792],[1108,1],[1225,1],[1310,.743],
+    [1352,.502],[1407,.179],[1440,.107]];
+ function profile(table,t){
+    for(let k=1;k<table.length;k++){
+       const [z,b]=table[k];
+       if(t<=z){
+          const [x,a]=table[k-1],s=clamp((t-x)/(z-x),0,1);
+          return a+(b-a)*(s*s*(3-2*s))
+       }
+    }
+    return table[0][1]
  }
+ function duty(l,m,street,market){
+    if(l.store!=null){
+       const [a,b]=shifts[l.store];
+       const clerk=l.kind==='店员',lead=clerk?-7:7;
+       if(m<a+lead+l.phase*12||m>b-lead-l.phase*14)return false;
+       if(clerk)return true
+    }
+    const lantern=l.x>=839&&l.x<1124&&abs(l.z+500)<63;
+    if(lantern){
+       if(m>=80&&m<335)return false;
+       const visitors=l.kind==='看灯'||l.kind==='挑选纪念品';
+       return l.rank<market*(visitors&&m<916?.53:1)
+    }
+    const airport=l.to?.startsWith?.('airport'),overnight=airport||l.to==='tide'||l.to==='palm';
+    if(l.kind==='店员'||l.kind==='点餐'||l.kind==='排队'){
+       if(!airport&&(m<396+46*l.phase||m>1287+61*l.phase))return false;
+       if(l.kind==='店员')return true
+    }
+    if(l.sit&&(m<414||m>1347))return false;
+    const factor=l.night&&m>1014?1.213:m<527&&l.road&&!l.road.j?1.201:1;
+    const threshold=max(overnight?.121:.0,street*factor);
+    return l.rank<threshold
+ }
+ // Re-use only complete, already surveyed stretches. Never connect
+ // two curbs across an intersection and never interpolate through a shop.
+ function extend(l,x,z,u,v){
+    const k=hypot(u-x,v-z);
+    if(k<l.k+3.7||k>62||!l.k)return;
+    l.long={...l,x,z,u,v,k,dx:(u-x)/k,dz:(v-z)/k,valid:null,long:null,draw:null};
+    l.span=max(abs(l.x-x),abs(l.z-z),abs(l.u-u),abs(l.v-v))
+ }
+ function course(l){
+    if(l.long){
+       const a=l.long;
+       if(!survey(a)){l.long=null;l.span=0;return l}
+       return a
+    }
+    return l
+ }
+ // A checked short approach belongs to its own bench, not to the
+ // promenade. Seated cinema audiences stay seated throughout a show.
+ function bench(l){
+    if(l.approach!==undefined)return l.approach;
+    l.approach=null;
+    if(!l.sit||!['休息','会客','聊天'].includes(l.kind))return null;
+    const sx=sin(l.face),sz=cos(l.face);
+    let limit=.38;
+    for(let i=0;i<22;i++){
+       const d=.387+.157*i,x=l.x+sx*d,z=l.z+sz*d;
+       const h=supportAt(x,z,l.h,.297);
+       if(!Number.isFinite(h)||abs(h-l.h)>.137||z< -220&&Roads9.distance(x,z)<.933)break;
+       const wall=solidAtFoot(x,z,h,.371,1.879,false);
+       if(wall&&!(d<1.09&&wall.kind==='seat'))break;
+       if(!wall)limit=d
+    }
+    if(limit>1.94)l.approach={sx,sz,limit};
+    return l.approach
+ }
+ const S10=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u)};
+ function visitSeat(l,t,a){
+    const rest=17.3+l.phase*17.83,walk=(a.limit-.38)/.789;
+    const leave=rest+1.571,far=leave+walk,back=far+6.318+5.734*l.rank;
+    const home=back+walk,end=home+1.847;
+    const q=(t+l.phase*end)%end;
+    const out=S10(leave,far,q),toward=S10(back,home,q);
+    const rise=S10(rest,leave-.313,q)-S10(home+.443,end,q);
+    const dist=.38*rise+(a.limit-.38)*(out-toward);
+    const yaw=l.face+(l.rank<.5?-1:1)*PI*(S10(far+1.696,back-.081,q)-S10(home-.157,home+.413,q));
+    const bend=q>=leave&&q<far?(q-leave)/walk:q>=back&&q<home?(q-back)/walk:0;
+    return {x:l.x+a.sx*dist,z:l.z+a.sz*dist,yaw,speed:4.734*bend*(1-bend),chair:1-rise,nearSeat:dist<1.11}
+ }
+ function schedule(l,t){
+   if(!l.k){
+      const a=l.sit&&bench(l);
+      if(a)return visitSeat(l,t,a);
+      const idle=.113*sin(t*.672+l.phase*31)+.067*cos(t*.379+l.phase*17);
+      return {x:l.x,z:l.z,yaw:l.face+(l.sit?0:idle),speed:0,chair:l.sit?1:0,nearSeat:!!l.sit}
+   }
+   const way=course(l),leg=way.k/l.speed;
+   const short=way.k<7.2,look=l.kind==='挑选纪念品'||l.kind==='顾客';
+   const rest=short?(look?9.17:5.614)+7.92*l.rank:1.929+4.012*l.phase;
+   const end=leg+rest,returnTime=rest*(.631+.678*l.rank)+.47;
+   const cycle=end+leg+returnTime;
+   let f=(t+l.phase*cycle)%cycle;
+   const out=f<end;
+   if(!out)f-=end;
+   const dwell=out?rest:returnTime;
+   // Ease only the first and last few decimetres. The velocity on the
+   // promenade is steady; the turn happens after stopping to look around.
+   const ease=min(.461,.19*leg),s=min(f,leg),d=min(s,leg-s);
+   const travel=d<ease?d*d/(2*ease):d-ease*.5;
+   const u=(s<leg*.5?travel:leg-ease-travel)/(leg-ease);
+   const p=lanePose(way,out?u:1-u);
+   const stop=f-leg,peek=S10(0,.571,stop)-S10(dwell-1.42,dwell-.813,stop);
+   const turn=S10(dwell-.997,dwell-.036,stop);
+   const aim=(l.rank<.5?-1:1)*(.548+.427*l.phase);
+   return {x:p.x,z:p.z,yaw:p.yaw+(out?0:PI)+PI*turn+peek*(aim+.071*sin(t)),
+       speed:stop>=0?0:l.speed*min(1,d/ease)*leg/(leg-ease)}
+ }
+
  function away(o,x,y,z,r){
    return !o||abs(o.y-y)>1.66||(o.x-x)**2+(o.z-z)**2>=r*r
  }
  function emit(l,t,dt,others){
-   const p=l.client?l.client.p:l.stopHere&&t<l.wait?{...l.stopHere,speed:0}:schedule(l,t);
+   if(!l.client&&l.last!=null&&t>l.last&&t-l.last<.293&&l.wait>l.last)l.hold=(l.hold||0)+min(t,l.wait)-l.last;
+   const p=l.client?l.client.p:l.stopHere&&t<l.wait?{...l.stopHere,speed:0}:schedule(l,t-(l.hold||0));
    const ground=l.client?p.y:l.road?.grade?.(l.road.orientation?p.x:p.z)??l.h;
-   let y=at(p.x,p.z,ground,l.sit);
+   let y=at(p.x,p.z,ground,l.sit?p.nearSeat?-1:0:0);
    if(!Number.isFinite(y))return;
    let a=p.x,b=p.z;
    function clear(x,z,r=.89){
@@ -452,36 +665,80 @@ const Crowd10=(()=>{
    let angle=d<2.376&&p.speed<.01&&!l.sit?Math.atan2(P.x-a,P.z-b):p.yaw;
    if(l.draw&&abs(t-l.last)<.25&&!l.sit)angle=l.draw.yaw+shortAngle(angle-l.draw.yaw)*clamp(dt*9.6,0,1);
    const actor=l.draw||(l.draw={l});
-   actor.x=a;actor.y=y;actor.z=b;actor.d=d;actor.yaw=angle;actor.speed=p.speed;
+   actor.x=a;actor.y=y;actor.z=b;actor.d=d;actor.yaw=angle;actor.speed=p.speed;actor.chair=p.chair??(l.sit?1:0);
    l.last=t;active.push(actor)
  }
+ // The first time a lane appears, prefer a different appearance from
+ // people standing next to it. Keep that choice for its entire lifetime:
+ // a change of LOD or of the camera must not change a person's outfit.
+ function assignLook(s){
+   const l=s.l;
+   if(l.lookType!==undefined)return;
+   const staff=l.kind==='店员'||l.kind==='礼宾';
+   let type=l.style;
+   let dye=1+Math.floor(8*hash(l.i+153,821));
+   if(!staff){
+      let cost=1e6;
+      for(let j=0;j<4;j++){
+         const v=(l.style+j)%4;
+         if(j&&(l.client||l.requested))continue;
+         let score=j*.051;
+         for(const a of active){
+            if(a===s||a.l.lookType!==v||abs(a.y-s.y)>2.1)continue;
+            const dx=a.x-s.x,dz=a.z-s.z,d=dx*dx+dz*dz;
+            if(d<273)score+=1+(273-d)*.0182
+         }
+         if(score<cost){cost=score;type=v}
+         if(score===0)break
+      }
+      for(let j=0;j<8;j++){
+         let repeat=false;
+         for(const a of active){
+            if(a===s||a.l.dye!==dye||abs(a.y-s.y)>2.1)continue;
+            const dx=a.x-s.x,dz=a.z-s.z;
+            if(dx*dx+dz*dz<(a.l.lookType===type?224:62)){repeat=true;break}
+         }
+         if(!repeat)break;
+         dye=1+(dye+2)%8
+      }
+   }
+   l.lookType=type;l.dye=staff?4:dye
+ }
+
  function drawOne(s,t,close){
    const {x,y,z,yaw,speed,l}=s;
    const phase=t+l.phase*8;
+   const scale=outfits[l.lookType][3]*l.scale,look=l.dye;
+   const motion=Pedestrian10.pose(s,l,t,x,y,z,yaw,scale,l.lookType,l.phase,speed,l.sit,s.chair,!!close||s.d<19);
    if(close){
      const a=close.actor;
-     a.root.position.set(x,y+(l.sit?l.sit+.071-.49*a.scale*l.scale:0),z);a.root.rotation.y=yaw;
-     a.root.scale.setScalar(a.scale*l.scale);
-     a.root.visible=true;
-     a.pose(phase,speed,!l.sit&&s.d<4&&phase%17<1.333,l.sit?'休息':'',0,l.wait>t);
+     Pedestrian10.sync(a,motion);a.root.visible=true;
+     const greet=!l.sit&&s.d<3.73&&s.d>1.96&&phase%19.41<1.311;
+     const talk=l.wait>t;
+     a.pose(phase,speed,greet,s.chair>.51?'休息':'',s.d<2.5?.011:motion.nod,talk);
+     Pedestrian10.finish(a,motion,!talk&&!greet,!greet&&!talk);
      if(close.last!==l){
        close.last=l;
-       for(let m of close.cloth)m.color.set(0xfffafa);
+       // Keep the original material white. The wardrobe tests base chroma
+       // before applying the per-visitor textile pigment.
+       for(const m of close.cloth)m.color.set(0xffffff);
        const dye=a.root.userData.visitorDye;
-       if(dye)dye.value=l.kind==='店员'||l.kind==='礼宾'?4:(l.i*7+Math.floor(l.phase*5))%9
+       if(dye)dye.value=look
      }
    }else{
-     let o=background[l.style],j=o.count++;
-     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.setScalar(l.scale);
-     let look=l.kind==='店员'||l.kind==='礼宾'?4:(l.i*7+Math.floor(l.phase*5))%9;
+     let o=background[l.lookType],j=o.count++;
+     const a=o.geometry.attributes,r=motion.feet[0],q=motion.feet[1];
+     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.setScalar(scale);
      obj.updateMatrix();o.setMatrixAt(j,obj.matrix);o.setColorAt(j,dyes[look]);
-     o.geometry.attributes.action10.setXYZW(j,phase*6.653,min(1,speed),l.sit?1:0,look)
+     a.action10.setXYZW(j,motion.swing,motion.weight,motion.seat,look);
+     a.pelvis10.setXYZW(j,motion.hip-.011,motion.hipX,motion.turn,motion.nod);
+     a.kneeL10.setXYZW(j,r.kneeY,r.kneeZ,r.y,r.front);
+     a.kneeR10.setXYZW(j,q.kneeY,q.kneeZ,q.y,q.front);
+     a.shoe10.setXYZW(j,r.angle,q.angle,motion.ankle,motion.rest)
    }
-   if(!l.sit){
-     shadeObject.position.set(x,y+.026,z);shadeObject.updateMatrix();
-     shadow.setMatrixAt(shadow.count++,shadeObject.matrix)
-   }
+   shadows.draw(motion)
  }
+
  // These four colourways are the only exceptions to the default uniforms.
  // Tailor their first instances while the island loads, never all at once
  // when a player turns into a populated street. Preserve slot selection.
@@ -491,11 +748,11 @@ const Crowd10=(()=>{
      ['#ede2cd','#924f38','#485571',.974],
      ['#305e72','#e9b974','#9b795b',1.045]
    ];
- const standby=types.map((name,i)=>makeActor(name,outfits[i]));
+ const standby=types.map((name,i)=>makeActor(name,outfits[i],'visitor'));
  function slot(type){
-   const actor=standby[type]||makeActor(types[type],outfits[type]),cloth=[];
+   const actor=standby[type]||makeActor(types[type],outfits[type],'visitor'),cloth=[];
    standby[type]=null;
-   if(nearSlots.length===5)standby.length=0;
+   if(nearSlots.length===5&&standby.every(a=>!a))standby.length=0;
    actor.root.name='同行旅客';root.add(actor.root);
    actor.root.traverse(o=>{if(o.material?.name==='Hand-sewn linen')cloth.push(o.material)});
    const o={actor,cloth,type,last:null};nearSlots.push(o);return o
@@ -504,7 +761,7 @@ const Crowd10=(()=>{
  const talk=R8.action(0,0,0,2.22,()=>focus?'和'+focus.l.name+'聊聊':'和旅客聊聊',()=>{
    if(!focus)return;
    const {l,x,y,z,yaw}=focus,dest=bySpot(l.to);
-   l.wait=state.time+3.64;l.stopHere={x,z,yaw};
+   l.wait=state.time+3.64;l.stopHere={x,z,yaw,chair:focus.chair,nearSeat:focus.chair>.0||!!l.sit};
    Trips.pick(l.name+' · '+(l.kind==='步行'?'散步的旅客':l.kind),l.story||stories[l.to]||'今天的海面很漂亮。',[
      ...(dest?[[ '标记'+dest.name,'在地图上指引方向',()=>navigateTo(l.to),true],['打开地图','查看附近地标',()=>showMap(l.to)]]:[]),
      ['下次见','继续散步',()=>{}]
@@ -530,7 +787,12 @@ const Crowd10=(()=>{
           for(let d of [-1,1]){
              const offset=r.cross+d*m;
              if(r.j&&hash((a+q.x)|0,k*41+i+13*d)<.38)continue;
-             lane(q.id,h?s:offset,h?offset:s,h?t:offset,h?offset:t,{h:q.G,night:!r.j&&i%2===1}).road=r
+             const l=lane(q.id,h?s:offset,h?offset:s,h?t:offset,h?offset:t,{h:q.G,night:!r.j&&i%2===1});
+             l.road=r;
+             if(n>1){
+                const lo=a+(max(0,i-1)+.056)*length/n,hi=a+(min(n-1,i+1)+.944)*length/n;
+                extend(l,h?lo:offset,h?offset:lo,h?hi:offset,h?offset:hi)
+             }
           }
        }
        if(across[k])a=across[k].cross+across[k].width*.5
@@ -538,10 +800,10 @@ const Crowd10=(()=>{
    }
    for(const b of q.buildings){
      const home=b.shopPose?.(-5.57,1.85)||{x:-5.57,z:1.85},p=b.at(home.x,home.z);
-     stay(q.id,p.x,p.z,b.a+(b.shopAngle||0)*(b.hand||1),p.y,'店员',{night:true});
+     stay(q.id,p.x,p.z,b.a+(b.shopAngle||0)*(b.hand||1),p.y,'店员',{night:true}).store=b.kind;
      if((b.no+q.index)%3!==1){
        const u=b.at(.314,5.292),v=b.at(.42,-3.29);
-       lane(q.id,u.x,u.z,v.x,v.z,{h:b.F,night:b.no%3===2,kind:'顾客'})
+       lane(q.id,u.x,u.z,v.x,v.z,{h:b.F,night:b.no%3===2,kind:'顾客'}).store=b.kind
      }
    }
    if(q.marine){
@@ -573,9 +835,9 @@ const Crowd10=(()=>{
    for(let i=0;i<rows.length;i++){rows[i].i+=q.index*712}
    wards.set(q,rows);return rows
  }
- const options=[],others=[];
+ const options=[],others=[],visibleOrder=[],facing10=new V();
  function update(t,dt){
-   focus=null;active.length=0;shadow.count=0;
+   focus=null;active.length=0;shadows.reset();
    for(let o of background)o.count=0;
    for(let o of nearSlots)o.actor.root.visible=false;
    const ward=Boroughs10.districtAt(P.x,P.z,67);
@@ -583,34 +845,75 @@ const Crowd10=(()=>{
    const shore=partial9.fieldGuests?.near(P,docks)??docks;
    if(!state.started||state.travel==='wing'&&P.y>(ward?.G||0)+112||!ward&&!shore&&(P.z< -969||P.z>285||P.x>3104||P.x< -487)){root.visible=false;return}
    const simple=liteDevice||fxPreference==='light',limit=simple?16:36,range=simple?57:P.x>850?126:88;
-   let time=IslandClock.visual,quiet=time<350||time>1366;
+   const time=IslandClock.visual,street=profile(traffic,time),market=profile(evening,time);
    options.length=0;
    if(ward||!shore)for(let l of ward?neighbours(ward):lanes){
-     if(abs(l.x-P.x)>range+32||abs(l.z-P.z)>range+32)continue;
-     if(abs(l.h-P.y)>max(8,P.y*.9)&&P.y<35||quiet&&!l.night&&l.i%4!==0)continue;
+     if(abs(l.x-P.x)>range+48||abs(l.z-P.z)>range+48)continue;
+     if(abs(l.h-P.y)>max(8,P.y*.9)&&P.y<35||!(t<l.wait||duty(l,time,street,market)))continue;
      const d=hypot(P.x-(l.x+l.u)*.5,P.z-(l.z+l.v)*.5,(P.y-l.h)*.64);
-     if(d<range&&survey(l)){l.distance=d;options.push(l)}
+     if(d>range+(l.span||0)||!survey(l))continue;
+     const p=l.long?schedule(l,t-(l.hold||0)):l;
+     const distance=l.long?hypot(P.x-p.x,P.z-p.z,(P.y-l.h)*.64):d;
+     if(distance<range){
+        const keep=l.draw&&abs(t-l.last)<.253?1.347:0;
+        l.distance=distance-keep-(t<l.wait?8:0);options.push(l)
+     }
    }
    if((ward||shore)&&typeof Clients10!=='undefined')Clients10.collect(ward,t,time,range,options,shore);
    options.sort((a,b)=>a.distance-b.distance);
    others.length=0;
    for(const s of Guests9.travellers)others.push(s);
    for(const v of people)if(v.act)others.push(v.act);
+   // The soft cap applies only to casual passers-by. Even when the
+   // market is quiet a real hotel night shift or an appointment can
+   // still use the remaining pool slots.
+   const marketView=P.x>835&&P.x<1127&&abs(P.z+500)<61;
+   const terminal=P.x>2300&&P.x<3100&&P.z> -238&&P.z<95;
+   const load=marketView?market:terminal?.156+.843*street:street;
+   const casual=min(limit,Math.ceil(limit*load));
+   let walking=0;
    for(let l of options){
      if(active.length>=limit)break;
-     emit(l,t,dt,others)
+     if(!l.client&&walking>=casual&&t>=l.wait)continue;
+     const count=active.length;
+     emit(l,t,dt,others);
+     if(!l.client&&active.length>count)walking++
    }
    root.visible=!!active.length;if(!root.visible)return;
    active.sort((a,b)=>a.d-b.d);
+   // Reserve the skinning budget for faces actually in front of the
+   // camera. Interaction priority below remains actual player distance.
+   visibleOrder.length=0;
+   const eye=cam.position;
+   facing10.set(0,0,-1).applyQuaternion(cam.quaternion);
+   const seam=Math.tan(clamp(cam.fov,24,115)*PI/360);
+   const cutoff=1/sqrt(1+seam*seam*(1+cam.aspect*cam.aspect));
+   for(const s of active){
+      assignLook(s);
+      const dx=s.x-eye.x,dy=s.y+.934-eye.y,dz=s.z-eye.z;
+      const ahead=dx*facing10.x+dy*facing10.y+dz*facing10.z;
+      const d=hypot(dx,dy,dz);
+      s.lensDistance=min(d,s.d);
+      s.visualPriority=d+(ahead+.647<cutoff*d?19:0)-(s.nearAt!==undefined&&t>=s.nearAt&&t-s.nearAt<.254?1.147:0);
+      visibleOrder.push(s)
+   }
+   visibleOrder.sort((a,b)=>a.visualPriority-b.visualPriority);
    let used=0;
-   for(let s of active){
+   for(let s of visibleOrder){
      let close=null;
-     if(s.d<(simple?7.5:13.1)&&used<(simple?2:4)){
-       close=nearSlots.find(o=>o.type===s.l.style&&!o.actor.root.visible);
-       if(!close&&nearSlots.length<6)close=slot(s.l.style);
-       if(close)used++
+     const edge=simple?7.5:fxPreference==='ultra'?14.2:13.1;
+     const retain=s.nearAt!==undefined&&t>=s.nearAt&&t-s.nearAt<.254;
+     if(s.lensDistance<edge+(retain?.87:0)&&used<(simple?2:4)){
+       const type=s.l.lookType;
+       close=nearSlots.find(o=>o.type===type&&!o.actor.root.visible);
+       // Reserve one slot of every body type before making duplicates.
+       if(!close&&nearSlots.length<6&&(standby[type]||nearSlots.length+standby.filter(Boolean).length<6))
+          close=slot(type);
+       if(close){used++;s.nearAt=t}
      }
-     drawOne(s,t,close);
+     drawOne(s,t,close)
+   }
+   for(let s of active){
      if(focus||s.d>2.17||s.l.client?.inRoad||s.l.client?.waiting||s.l.kind==='观众'||abs(P.y-s.y)>1.12)continue;
      let ok=true;
      for(let j=1;j<6;j++){
@@ -622,9 +925,10 @@ const Crowd10=(()=>{
    if(focus){talk.x=focus.x;talk.y=focus.y;talk.z=focus.z}
    for(let o of background){
      o.visible=o.count>0;
-     if(o.visible){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;o.geometry.attributes.action10.needsUpdate=true}
+     if(o.visible){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;const a=o.geometry.attributes;
+        a.action10.needsUpdate=a.pelvis10.needsUpdate=a.kneeL10.needsUpdate=a.kneeR10.needsUpdate=a.shoe10.needsUpdate=true}
    }
-   shadow.instanceMatrix.needsUpdate=true
+   shadows.flush()
  }
  game.tick(update);
  root.visible=false;

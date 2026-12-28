@@ -487,6 +487,8 @@ body.survey10 #crosshair::after{content:'';position:absolute;top:50%;left:50%;wi
   background-size:cover;
   background-image:linear-gradient(to top,#072828e6,#12343400 70%),linear-gradient(105deg,#102d3e82,#0a354000 76%),var(--arrival10,linear-gradient(154deg,#528c89,#113d44))
 }
+#graphicsRecovery10{position:fixed;z-index:12;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#0b302eeb;color:#fff6e2;padding:0 12%;font-size:16px;line-height:1.8;text-align:center}
+#graphicsRecovery10 button{background:#ffe2b4;color:#163832;padding:10px 24px;border-radius:9px;font-size:16px}
 #loading .wordmark10{display:flex;flex-direction:column;align-items:flex-start}
 #loading .voyage10{display:flex;gap:12px;align-items:center;font:600 11px/1.6 system-ui;letter-spacing:.285em;margin:0 0 15px 5px}
 #loading .voyage10:before{content:"";height:1px;background:#ebc391;width:43px}
@@ -495,7 +497,8 @@ body.survey10 #crosshair::after{content:'';position:absolute;top:50%;left:50%;wi
 #loading .where10{position:absolute;top:7vh;right:7.5vw;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;letter-spacing:.16em;padding:8px 14px;background:#1137397d;border:1px solid #fff2cf47;border-radius:21px}
 #loading .where10 svg{width:16px;height:16px}
 #tide{width:clamp(198px,22vw,420px);height:2px;margin:clamp(32px,7vh,85px) 0 12px 5px;background:#ffe7af47}
-#tide i{animation-duration:1.83s}
+#tide i{animation:none;width:1%;background:linear-gradient(90deg,#ffdfac,#fff2cd);transition:width .26s ease-out}
+@media(prefers-reduced-motion:reduce){#tide i{transition:none}}
 #loading .process10{font-size:13px;letter-spacing:1.25px;line-height:1.65;margin-left:5px;font-weight:500;color:#fff7ea}
 @media(max-width:564px){
  #loading{background-position:48% 50%;padding-bottom:max(40px,10vh)}

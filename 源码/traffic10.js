@@ -536,40 +536,23 @@ const Traffic10=(()=>{
      }
    }
  }
- function occupant(m,s,driver,x,z,shade,hair){
-   const bus=s.bus,coat=driver?(bus||s.taxi?0x428499:0x345060):0xb86548;
-   const chin=bus?1.601:s.roof-.394,eye=chin+.116;
-   const seat=bus?0x255465:s.id%2?0x614f45:0x32414a;
-   m.panel(x,chin-.184,z-.174,.435,.566,.105,seat,metal,.049);
-   m.panel(x,eye-.029,z-.151,.291,.178,.123,seat,metal,.052);
-   m.bulb(x,chin-.216,z,.219,.268,.133,coat,metal);
-   m.pole([x,chin-.116,z],[x,chin+.027,z],.069,shade,metal,10);
-   m.bulb(x,eye,z,.115,.146,.122,shade,metal);
-   m.bulb(x,eye+.077,z-.018,.128,.096,.137,hair,metal);
-   m.bulb(x,eye+.032,z-.089,.118,.126,.059,hair,metal);
-   m.bulb(x,eye-.019,z+.117,.022,.027,.022,shade,metal);
-   for(const dir of [-1,1]){
-     m.bulb(x+dir*.113,eye-.017,z,.019,.032,.021,shade,metal);
-     m.panel(x+dir*.052,eye+.008,z+.109,.078,.041,.019,dark,metal);
-     if(!driver){
-       m.pole([x+dir*.158,chin-.118,z],[x+dir*.201,chin-.325,z+.071],.057,coat,metal,9);
-       m.pole([x+dir*.201,chin-.325,z+.071],[x+dir*.077,chin-.399,z+.223],.041,shade,metal,9);
-       continue
-     }
-     const shoulder=[x+dir*.161,chin-.126,z],elbow=[x+dir*.19,chin-.286,z+.168];
-     const hand=[x+dir*.139,chin-.191,z+.381];
-     m.pole(shoulder,elbow,.059,coat,metal,9);
-     m.pole(elbow,hand,.043,shade,metal,9);
-     m.bulb(...hand,.042,.048,.049,shade,metal)
-   }
-   m.panel(x,eye+.012,z+.123,.046,.013,.015,dark,metal);
-   m.panel(x,eye-.07,z+.105,.051,.009,.014,0x904f43,metal);
-   m.pole([x+.149,chin-.063,z+.081],[x-.125,chin-.401,z+.121],.018,dark,metal,6);
-   if(driver){
-     m.hoop(x,chin-.243,z+.39,.157,.016,0x222629,metal,'z',20);
-     m.pole([x,chin-.243,z+.41],[x,chin-.313,z+.615],.041,dark,metal);
-     m.panel(x,chin-.231,z+.381,.277,.034,.042,rubber,metal)
-   }
+ // The skin, eyes, hair and clothing use the same source rigs as the
+ // islanders. Fixed seat shells and wheel shafts stay in the vehicle batch.
+ CabinCrew10.laminate(glass,true);
+ const crew=CabinCrew10.pool('host',true),nearby=[];
+ for(const s of types){
+   const x=s.bus?.451:.392,y=s.bus?.87:s.roof-1.038,z=s.bus?1.734:.265;
+   s.seats=[[x,y,z,s.bus?1:.924,y+(s.bus?.337:.388),z+(s.bus?.436:.389),s.bus?.192:.163,.512,y-.393,z+.328]];
+   if(s.bus)s.seats.push([-x,y,.755,1],[x,y,-.191,1.009]);
+   else if(s.wagon||s.id===0||s.taxi)s.seats.push([-x,y,-.758,.922])
+ }
+ function cockpit(m,s){
+   const [x,y,z,,wy,wz]=s.seats[0],t=s.id%2?0x614f45:0x32414a;
+   m.panel(x,y+.33,z-.221,.511,.617,.132,t,metal,.049,[-.118,0,0]);
+   m.panel(x,y+.696,z-.258,.301,.192,.134,t,metal,.047);
+   m.pole([x,wy-.093,wz+.188],[x,wy,wz],.048,dark,metal,9);
+   m.panel(x,wy-.039,wz+.196,.438,.111,.133,0x242b30,metal);
+   m.panel(x,wy-.017,wz+.124,.264,.043,.012,0x4e8596,metal)
  }
  function coach(m,s,near){
    const {hl:l,side:w,axle:a,wheel:r,belt:b,front:f,rear:v,roof:h,bus,taxi,wagon}=s;
@@ -684,6 +667,19 @@ const Traffic10=(()=>{
      }else if(!sedan){
        for(let j=0;j<(bus?4:2);j++)m.panel(0,b*.648+j*.035,l+.02,mouth-.033,.012,.018,steel,metal)
      }
+     if(bus){
+       const rear=v+.046;
+       m.panel(0,b+.187,v,1.953,.449,.129,0x1d414e,metal);
+       m.panel(0,b+.396,v-.047,1.954,.043,.061,steel,metal);
+       m.panel(0,b+.171,v-.064,1.218,.277,.029,dark,metal);
+       for(let j=0;j<5;j++)m.panel(0,b+.067+.052*j,v-.081,1.152,.017,.024,0x697f88,metal,0,[.285,0,0]);
+       m.panel(0,h-.114,rear-.052,.981,.069,.033,0x772029,metal);
+       for(let k of [-1,1]){
+         m.panel(.844*k,.797,-l-.011,.091,.358,.042,0xb22722,metal);
+         m.panel(.759*k,.941,-l-.015,.215,.037,.037,0xe56d35,metal);
+         m.panel(.748*k,.663,-l-.016,.113,.036,.021,0xdce0d5,metal)
+       }
+     }
      m.panel(0,b*.715,-l-.011,1.39,.083,.023,0x27353b,metal);
      m.panel(0,b*.717,-l-.029,.091,.052,.012,steel,metal);
      for(const dir of [-1,1]){
@@ -701,14 +697,14 @@ const Traffic10=(()=>{
         m.pole([-.194,b+.037,v+.028],[.433,b+.058,v+.037],.009,rubber,metal,6)
      }
      m.panel(0,b*.711,l+.038,.078,.069,.026,cream,metal,0,[0,0,PI*.25]);
-     for(const x of [-.68,.001])m.pole([x,b+.042,f-.019],[x+.532,b+.073,f-.05],.008,rubber,metal,6);
-     m.panel(0,b-.048,f-.328,B*1.94,.166,.601,0x233038,metal);
-     const dx=bus?.451:.392,z=bus?1.734:.28;
-     occupant(m,s,true,dx,z,[0xcd8753,0xe5aa7c,0x9f6141,0xe4a576,0xbe7946][s.id],0x281d1a);
-     if(bus||wagon||s.id===0)occupant(m,s,false,-dx,bus?.799:-.747,0xe4a476,0x523327);
+     if(bus)CabinCrew10.blades(m,.952,b+.026,f+.022,(f-nose)/(top-b),rubber,metal);
+     else for(const x of [-.675,.001]){
+       const slope=(f-nose)/(top-b);
+       m.pole([x,b+.037,f-.037*slope+.016],[x+.524,b+.061,f-.061*slope+.016],.009,rubber,metal,6)
+     }
+     m.panel(0,b-.048,f-.234,B*1.94,.166,.416,0x233038,metal);
+     cockpit(m,s);
      if(bus){
-       occupant(m,s,false,dx,-.193,0xa96243,0x231b24);
-       occupant(m,s,false,-dx,-1.11,0xd39166,0x282324);
        for(const x of [-.451,.451])for(let z of [-2.21,-1.212,-.241,.711])
          m.panel(x,1.132,z-.217,.529,.644,.112,0x244356,metal,.051);
        m.panel(0,top-.183,f-.147,1.664,.264,.093,dark,metal);
@@ -737,7 +733,7 @@ const Traffic10=(()=>{
  }
 
  // Fixed-capacity instancing, including spinning spokes and moving shadows.
- // No scene graph nodes, materials or lights are created at runtime.
+ // The separate crew pool grows only to the quality limit near the eye.
  // Conservative maximum over overlapping town visibility rectangles.
  // The weighted coverage maximum lies at a pair of lower bounds. Avoid
  // allocating four spinning wheels and four glows for the whole island.
@@ -771,7 +767,13 @@ const Traffic10=(()=>{
      }
    }
  })[0];
- const lights=batch(new T.BoxGeometry(),new T.MeshBasicMaterial(),cap*6,'行车灯 · 制动与转向',true);
+ const rim=compile('带转向的驾驶盘',capacity(75),m=>{
+   m.hoop(0,0,0,1,.103,rubber,metal,'z',18);
+   m.pole([0,0,-.154],[0,0,.188],.348,dark,metal,10);
+   m.pole([-.965,0,0],[.965,0,0],.102,steel,metal,7);
+   m.pole([0,0,0],[0,-.929,0],.114,dark,metal,7)
+ })[0];
+ const lights=batch(new T.BoxGeometry(),new T.MeshBasicMaterial(),cap*7,'行车灯 · 制动与转向',true);
  const signalCount=cities.reduce((n,c)=>n+c.loops.reduce((s,l)=>s+l.gates.length,0),0)||1;
  const mast=compile('路口 · 遮光信号灯',signalCount,m=>{
    m.disc(0,1.518,0,.058,3.036,0x344647,metal,8);
@@ -837,7 +839,11 @@ const Traffic10=(()=>{
    for(const m of near?s.close:s.far)show(m,lock,m.material===enamel?paint:null);
    show(shadow,offset(0,.012,0,w*1.046,1,l));
    if(near){
-     const steer=-Math.atan(2*s.axle*c.k);
+     const steer=-Math.atan(2*s.axle*c.k),turn=clip(-steer*1.31,-.634,.634);
+     const [x,,,,y,z,radius,tilt]=s.seats[0];
+     quat.setFromEuler(rot.set(tilt,0,turn,'XYZ'));
+     show(rim,local.compose(locus.set(x,y,z),quat,scale.setScalar(radius)).premultiply(lock));
+     crew.add(root,s.seats,dist,turn,c);
      for(const a of [-s.axle,s.axle])for(const side of [-1,1])
        show(wheels,offset(side*(w-.077),r,a,r,r,r,c.spin,a>0?steer:0))
    }
@@ -850,6 +856,8 @@ const Traffic10=(()=>{
    const range=sqrt(dist)+.01;
    const dot=((eye.x-c.x)*c.tx+(eye.z-c.z)*c.tz)/range;
    const radius=clip(.125+range*.0031,.17,2.21);
+   if(s.bus&&c.brake&&dist<159**2)
+      show(lights,offset(0,s.roof-.114,s.rear-.034,.921,.049,.029),ink.setRGB(2.59,.067,.022));
    for(const side of [-1,1]){
      const x=side*w*.62,y=s.belt*.749;
      show(lights,offset(x,y,l+.02,.365,glow,.047),ink.setRGB(m,m*.962,m*.874));
@@ -881,6 +889,7 @@ const Traffic10=(()=>{
    camera.getWorldDirection(forward);
    camera.getWorldQuaternion(viewRotation);
    close=distant=0;beam.material.opacity=night*1.12;
+   nearby.length=0;crew.begin(quality);
    for(const o of batches)o.count=0;
    for(const city of activeZones){
      const q=city.q,dy=q.G-eye.y;
@@ -889,6 +898,7 @@ const Traffic10=(()=>{
      for(const c of city.visibleCars){
        const x=c.x-eye.x,z=c.z-eye.z,h=c.y-eye.y,d=x*x+z*z+h*h;
        if(d>reach*reach)continue;
+       if(d<56**2)nearby.push(c);
        const dot=x*forward.x+z*forward.z+h*forward.y+6.8;
        if(dot<0||dot*dot<d*cut*cut)continue;
        const detail=d<near*near;
@@ -906,6 +916,7 @@ const Traffic10=(()=>{
        show(lens,offset(0,3.25-id*.312,-.145),light)
      }
    }
+   crew.end(state.time||0);
    root.visible=close+distant+mast.count>0;
    for(const m of batches){
      m.visible=m.count>0;
@@ -918,7 +929,7 @@ const Traffic10=(()=>{
  }
  game.tick(tick);
  detailCallbacks.push(refresh);
- return {contact,ceiling,root,cities,fleet,pose,phase,tick,refresh,batches,types,
+ return {contact,ceiling,root,cities,fleet,pose,phase,tick,refresh,batches,types,nearby,
    get close(){return close},get distant(){return distant}}
 })();
 partial9.traffic=Traffic10;

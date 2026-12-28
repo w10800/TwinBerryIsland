@@ -7,7 +7,7 @@ function navTarget(){
  if(state.travel==='wing')return dest;
  let stair=stairTarget(state.nav);if(stair)return stair;
  if(dest&&['suite','lounge'].includes(dest.id)){
-  if(!game.inside())return {...dest,x:-5,z:-24,name:'海底入口'};
+  if(!game.subsea())return {...dest,x:-5,z:-24,name:'海底入口'};
   if(P.z< -11.38)return {...dest,x:-5,z:-9.59,name:'沿楼梯下行'};
   if(dest.id==='suite')return {...dest,x:-5,z:3}
  }
@@ -166,7 +166,7 @@ function showMap(given){
  }
  atlas.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY,-90,90)*.0043),project(e))};
  $('closer').onclick=()=>zoom(.625);$('wider').onclick=()=>zoom(1.6);
- $('overfly10').hidden=!!(Trips.active||state.ride||state.boat||state.airborne||game.inside()||state.travel);
+ $('overfly10').hidden=!!(Trips.active||state.ride||state.boat||state.airborne||game.subsea()||state.travel);
  $('overfly10').onclick=()=>Lookout.survey();
  $('routeButton10').hidden=!!(Trips.active||state.ride||state.full);
  $('routeButton10').onclick=()=>Connections10.open(selID);
@@ -190,8 +190,11 @@ function help(){
 $('close').onclick=closeSheet;$('shade').onclick=e=>{if(e.target===$('shade'))closeSheet()};
 $('passport').onclick=showPass;$('invite').onclick=showRoom;$('radar').onclick=()=>showMap();
 $('say').onclick=showChat;$('night').onclick=skyMenu;$('audio').onclick=()=>{
- sound.enabled=!sound.enabled;unlock();if(sound.master)sound.master.gain.value=sound.enabled?.42:0;$('audio').classList.toggle('muted',!sound.enabled)
+ soundEnabled10(!sound.enabled)
 };
+$('audio').classList.toggle('muted',!sound.enabled);
+$('audio').setAttribute('aria-pressed',String(sound.enabled));
+$('audio').title=sound.enabled?'静音':'打开声音';
 renderStamps();
 
 

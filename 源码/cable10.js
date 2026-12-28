@@ -1529,7 +1529,7 @@ const Cable10=(()=>{
    const lights=new T.Points(g,mat);lights.renderOrder=7;root.add(lights);
    detailCallbacks.push((camera,q)=>{
       const v=camera.position;
-      root.visible=!game.inside();
+      root.visible=!game.subsea();
       warm.emissiveIntensity=.158+1.478*nightMix.value;
       cabinGlow.emissiveIntensity=.291+1.982*nightMix.value;
       mat.uniforms.screen10.value=canv.height*.829;

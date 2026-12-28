@@ -159,6 +159,7 @@ const PearlCruise10=(()=>{
    m.pipe(pts,r,c,mat,6,steps+3)
  }
  function hull(m){
+   transom10(m,false);
    const sections=46,skin=[
      [.674,-.88,blue,paint],[.839,-.441,blue,paint],[.94,.052,jade,paint],
      [.969,.211,blue,paint],[.984,.292,gold,brass],[1,.606,blue,paint],
@@ -184,7 +185,7 @@ const PearlCruise10=(()=>{
        }
      }
      for(let i=1;i<skin.length;i++)for(let z of [-11.508,12.274]){
-       m.face(ring(z,0,i-1),ring(z,s,i-1),ring(z,s,i),ring(z,0,i),skin[i][2],skin[i][3])
+       m.face(ring(z,0,i-1),ring(z,s,i-1),ring(z,s,i),ring(z,0,i),skin[i][2],z<0&&skin[i][3]===mint?paint:skin[i][3])
      }
      for(let j=0;j<9;j++){
        const z=-8.65+1.61*j;
@@ -417,96 +418,8 @@ const PearlCruise10=(()=>{
    }
    R8.printOn(fine,mark,0,.697,-11.524,2.069,.605,PI)
  }
- // Wake is a single indexed strip. Both curling shoulders and prop wash
- // use past stern coordinates rather than rotating a decal with the hull.
- function wash(){
-   const n=42,m=7,xyz=new T.BufferAttribute(new Float32Array(n*m*3),3).setUsage(T.DynamicDrawUsage);
-   const g=new T.BufferGeometry(),uv=[],ix=[];
-   for(let i=0;i<n;i++)for(let j=0;j<m;j++){
-     const k=i*m+j;
-     uv.push(j/(m-1),i/(n-1));
-     if(i&&j)ix.push(k-m-1,k-1,k,k-m-1,k,k-m)
-   }
-   g.setAttribute('position',xyz);g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);
-   const volume={value:0};
-   const mat=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,
-     uniforms:{uWash:{value:lut},uShift:waveTime,uPower:volume,uDusk:nightMix},
-     vertexShader:`varying vec2 flow,coord;
-       uniform float uShift;
-       void main(){
-         vec3 p=position;flow=uv;coord=p.xz;
-         p.y+=.028*sin(2.21*p.x+p.z*1.6+uShift)+.024*sin(1.91*p.z-uShift*1.4);
-         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-       }`,
-     fragmentShader:`varying vec2 flow,coord;
-       uniform sampler2D uWash;
-       uniform float uShift,uPower,uDusk;
-       void main(){
-         float f=abs(flow.x*2.-1.);
-         vec3 g=texture2D(uWash,coord*.064+uShift*.019).rgb;
-         vec3 grain=texture2D(uWash,coord*.41+.1*g.xy).rgb;
-         float wave=abs(f-.74+.127*(g.r-.5));
-         float spray=.731*(1.-smoothstep(.031,.21,wave))+.39*(1.-smoothstep(.192,.567,f))*grain.g;
-         float alpha=spray*smoothstep(.0,.061,flow.y)*(1.-smoothstep(.241,1.,flow.y));
-         alpha*=clamp(.4+1.23*(grain.g-.247)+.91*(g.b-.35),.08,1.43)*uPower;
-         gl_FragColor=vec4(mix(vec3(.826,.948,.914),vec3(.416,.697,.741),uDusk),alpha);
-       }`});
-   const o=new T.Mesh(g,mat);o.renderOrder=3;o.frustumCulled=false;root.add(o);o.visible=false;
-   if(typeof mirrorExcluded!=='undefined')mirrorExcluded.push(mat);
-   const history=Array.from({length:n},()=>new V());let last=NaN;
-   return (p,t)=>{
-     if(!p||p.speed<.51){o.visible=false;last=NaN;return}
-     const u=sin(p.yaw),v=-cos(p.yaw),x=p.x-u*10.39,z=p.z-v*10.39;
-     if(!Number.isFinite(last)||t-last>.371||t<last||hypot(history[0].x-x,history[0].z-z)>10){
-       for(let j=0;j<n;j++)history[j].set(x-j*u*.11,0,z-j*v*.11)
-     }
-     last=t;
-     const length=hypot(history[1].x-x,history[1].z-z);
-     if(length>1.13)for(let j=n-1;j>0;j--)history[j].copy(history[j-1]);
-     history[0].set(x,0,z);
-     for(let j=0;j<n;j++){
-       const a=history[max(0,j-1)],b=history[min(n-1,j+1)],d=max(.01,hypot(a.x-b.x,a.z-b.z));
-       const width=3.198+j*.194;
-       for(let i=0;i<m;i++){
-         const k=(2*i/(m-1)-1)*width;
-         xyz.setXYZ(j*m+i,history[j].x+k*(b.z-a.z)/d,.077,history[j].z+k*(a.x-b.x)/d)
-       }
-     }
-     xyz.needsUpdate=true;volume.value=S(.51,7.4,p.speed);o.visible=true
-   }
- }
- const wake=wash();
- // A narrow additive caustic under each sheer, modulated by the island wave
- // atlas. The reflected wake shares the vessel transform but stays at sea level.
- function waterGlow(){
-   const g=new T.PlaneGeometry(22,37,6,12).rotateX(-PI/2);
-   const mat=new T.ShaderMaterial({
-    transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
-    uniforms:{wavePearl:waveTime,nightPearl:nightMix,grainPearl:{value:lut}},
-    vertexShader:`varying vec2 pShip,pRiver;
-    void main(){
-      vec4 p=modelMatrix*vec4(position,1.);
-      p.y=.084;
-      pShip=position.xz;pRiver=p.xz;
-      gl_Position=projectionMatrix*viewMatrix*p;
-    }`,
-    fragmentShader:`varying vec2 pShip,pRiver;
-    uniform sampler2D grainPearl;
-    uniform float wavePearl,nightPearl;
-    void main(){
-      vec2 w=texture2D(grainPearl,pRiver*.11+wavePearl*vec2(.03,.011)).rg;
-      float x=abs(pShip.x)+.76*w.x-.38;
-      float d=abs(x-2.99+.13*max(0.,pShip.y-5.));
-      float line=1.-smoothstep(6.,12.2,abs(pShip.y));
-      float light=exp(-.64*d)*line*(.16+w.x*1.44)*nightPearl;
-      float amber=.36+.61*pow(max(0.,cos(pShip.y*2.41+1.61*w.y)),3.);
-      gl_FragColor=vec4(mix(vec3(.11,.87,.88),vec3(1.,.493,.094),amber),light*.576);
-    }`
-   });
-   if(typeof mirrorExcluded!=='undefined')mirrorExcluded.push(mat);
-   let o=new T.Mesh(g,mat);o.name='栖光 · 水下流光';o.visible=false;o.renderOrder=1;vessel.add(o);return o
- }
- const reflection=waterGlow(),fleet=[],gates=[];
+ // Keep the wake outside the vessel so the moored clones remain dry.
+ const wake=vesselWash10(root,vessel),fleet=[],gates=[];
  function dock(d){
    const {x,side,start,end,shore,grade}=d;
    const z=shore.z,local=(u,v)=>[x+side*u,z+side*v],world=(u,h,v)=>[x+side*u,h,z+side*v];
@@ -642,7 +555,7 @@ const PearlCruise10=(()=>{
    dock(d);
    const clone=vessel.clone(true);
    clone.name=d.name+' · 候船';clone.visible=false;root.add(clone);
-   fleet.push({d,node:clone,fine:clone.children[0],glow:clone.children.at(-1)})
+   fleet.push({d,node:clone,fine:clone.children[0]})
  }
  frame.copy(save);vessel.visible=false;
  for(let q of lamps)if(typeof Skyline9!=='undefined')Skyline9.lamp(...q,.341,.093,.669);
@@ -697,9 +610,8 @@ const PearlCruise10=(()=>{
    shown=p;vessel.visible=!!p;
    if(p){
      move(vessel,p);fine.visible=!!active||hypot(cam.position.x-p.x,cam.position.z-p.z)<87;
-     reflection.visible=nightMix.value>.026
    }
-   wake(p,t)
+   wake(p,t,p?.remaining)
  }
  function hangar(i,p){
    const d=stops[i];
@@ -960,13 +872,13 @@ const PearlCruise10=(()=>{
    if(!root.visible)return;
    amber.emissiveIntensity=.081+nightMix.value*1.223;
    mint.emissiveIntensity=.035+nightMix.value*.916;
-   for(let {node,d,fine,glow} of fleet){
+   for(let {node,d,fine} of fleet){
      const b=d.berth,distance=(eye.x-b.x)**2+(eye.z-b.z)**2+(eye.y-1.5)**2;
      const available=hangar(d.n,shown);
      node.visible=available&&distance<267**2;
      gates[d.n].visible=available||!!shown&&hypot(shown.x-b.x,shown.z-b.z)<.62&&shown.speed<.75;
      if(!node.visible)continue;
-     fine.visible=distance<74**2;glow.visible=nightMix.value>.026;
+     fine.visible=distance<74**2;
      node.position.set(b.x,.031*sin(t*1.217+d.n),b.z);
      node.rotation.set(.002*cos(t+3*d.n),PI-b.yaw,.0065*sin(1.32*t+d.n),'YXZ')
    }

@@ -278,16 +278,17 @@ const Karst10=(()=>{
  // Region-local triangle batches. Every shard carries a normal, a fixed
  // contact term and a weak tint from the minerals surrounding its chamber.
  function batch(){
-   const p=[],c=[],ix=[];
+   const p=[],c=[],ix=[],joins=[];
    const vert=(a,col,b=1)=>{
      p.push(a.x,a.y,a.z);c.push(col.r*b,col.g*b,col.b*b);return p.length/3-1
    };
-   function grid(n,m,fn,tint,reverse=false,mask=null){
+   function grid(n,m,fn,tint,reverse=false,mask=null,edge=null){
      const base=p.length/3;
      for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
        const u=i/n,v=j/m,k=base+j*(n+1)+i;
        const a=fn(u,v),col=typeof tint==='function'?tint(u,v,a):tint;
        vert(a,col);
+       if(edge){const e=edge(i,j);if(e)joins.push([k,e])}
        if(!i||!j||mask&&mask((i-.5)/n,(j-.5)/m))continue;
        const a0=k-n-2,b=k-n-1,d=k-1;
        if(reverse)ix.push(a0,k,b,a0,d,k);else ix.push(a0,b,k,a0,k,d)
@@ -297,6 +298,11 @@ const Karst10=(()=>{
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));
       g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();
+      const normal=g.attributes.normal;
+      for(let [i,n]of joins){
+         const k=normal.getX(i)*n.x+normal.getY(i)*n.y+normal.getZ(i)*n.z<0?-1:1;
+         normal.setXYZ(i,k*n.x,k*n.y,k*n.z)
+      }
       partial9.compress?.(g);return draw(parent,g,material,name,false)
    }
    return {grid,mesh}
@@ -319,6 +325,7 @@ const Karst10=(()=>{
     uniform vec3 launch10;uniform float clock10,night10;
     varying vec3 q,n,c;
     void main(){
+      if(cameraPosition.y<-.43&&q.y<-.016)discard;
       vec3 v=normalize(cameraPosition-q);
       vec3 N=normalize(n+.0001);
       if(dot(v,N)<0.)N=-N;
@@ -355,62 +362,307 @@ const Karst10=(()=>{
       #include <colorspace_fragment>
     }`
  });
- // Water behaviour is shared by cave cascades and the first short curtain
- // under each coastal arch. UVs are measured along the actual falling sheet.
+ // A unit of v is flight time, not a uniform distance down the fall.
+ // Project the lip, the accelerating sheet, airborne spume and its impact
+ // onto the same curved channel and preserve that datum in the reflection.
+ const drops10=[],sprayPixels={value:640};
  const falling=new T.ShaderMaterial({
    transparent:true,side:T.DoubleSide,depthWrite:false,uniforms:stoneAtmosphere,
-   vertexShader:`varying vec3 p;varying vec2 tc;void main(){
-      p=position;tc=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   vertexShader:`uniform float clock10;
+    attribute vec4 currentK;
+    varying vec2 tc;varying vec4 streamK;varying vec3 p;
+    void main(){
+      tc=uv;streamK=currentK;
+      p=position;
+      float d=sin(uv.y*18.7+uv.x*6.63-clock10*4.73)*cos(uv.x*42.3+clock10*1.773+uv.y);
+      p.xz+=currentK.xy*(.146*uv.y+.068)*d*sin(3.14159*uv.y);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
    fragmentShader:`uniform sampler2D ripple10,grain10;uniform float clock10,night10;
-    varying vec3 p;varying vec2 tc;void main(){
-      vec2 st=vec2(tc.x*2.73,tc.y*.93-clock10*.461);
-      vec3 a=texture2D(ripple10,st).rgb;
-      vec3 f=texture2D(grain10,st*vec2(1.793,.322)+a.rg*.048).rgb;
-      float silk=smoothstep(.29,.82,a.g*.414+f.b*.883);
-      float strands=texture2D(grain10,vec2(tc.x*1.773+.064*a.r,tc.y*.117-clock10*.141)).g;
-      float uneven=.117*(f.g-.563)+.121*(strands-.44)+tc.y*.094*(a.b-.5);
-      float trim=smoothstep(.0,.143,min(tc.x,1.-tc.x)+uneven);
-      float lace=.57+.43*cos(31.41*tc.x+5.12*f.g+2.11*a.r);
-      float alpha=trim*(.103+.223*silk+.273*silk*lace+.27*smoothstep(.62,1.,tc.y));
-      alpha*=.261+.923*smoothstep(.059,.887,strands*1.184+.284*silk-.157);
-      alpha*=1.-.577*smoothstep(.13,.61,a.b+.38*f.g-.316*tc.y);
-      gl_FragColor=vec4(mix(vec3(.315,.678,.677),vec3(.932,1.,.987),.275+.52*silk)*(1.-.43*night10),alpha);
+    varying vec2 tc;varying vec4 streamK;varying vec3 p;
+    void main(){
+      float copyK=streamK.z;
+      float x=tc.x,y=tc.y;
+      float v=y-clock10*streamK.w;
+      float lower=smoothstep(.49,.948,y);
+      vec2 salt=texture2D(ripple10,vec2(x*.512+copyK,.329*v)).rg;
+      // The lip has several independent, unequal channels. Advect
+      // coarse and fine noise at different scales, with no regular comb.
+      float air=texture2D(grain10,vec2(.194*x+.13*copyK,.123*v+.54)).g;
+      float drift=texture2D(grain10,vec2(.309*x+1.23,.138*v+.25*copyK)).g;
+      float u=x+(.015+.04*y)*(air-.5)+.012*(salt.x-.5);
+      float knot=texture2D(grain10,vec2(.33*u-.36,.127*v)).b;
+      float flume=texture2D(grain10,vec2(1.34*u+copyK+.77,.072*v+.015*knot)).g;
+      float thread=texture2D(grain10,vec2(1.11*u+.003*(drift-.5),.017*v+.27*copyK)).b;
+      float tail=texture2D(grain10,vec2(.861*u,.744*v)+.011*salt).b;
+      float banks=1.-smoothstep(0.,.148,abs(u-.19));
+      banks+=.73*(1.-smoothstep(.013,.134,abs(u-.445)));
+      banks+=1.-smoothstep(.043,.171,abs(u-.718));
+      banks+=.461*(1.-smoothstep(.016,.068,abs(u-.901)));
+      float lace=smoothstep(.352,.731,.59*thread+.156*knot+.59*flume-.163+.289*(air-.46));
+      float body=clamp(.136+.716*banks+1.076*(drift-.533)+.433*(flume-.443),.029,1.);
+      float width=.044+.119*air;
+      float edge=smoothstep(.0,width,min(u,1.-u)+.126*(flume-.478)+.061*(tail-.54)*lower);
+      float crush=smoothstep(.839,1.,y);
+      float density=(.033+(.194+.573*lace)*body)*(.78+.441*knot);
+      density+=crush*.207*smoothstep(.42,.63,tail+.097*salt.y);
+      if(copyK>.01)density*=.074+.398*smoothstep(.41,.657,.674*drift+.37*flume);
+      float a=clamp(density*edge,0.,.834)*(1.-smoothstep(.977,1.,y));
+      vec3 glint=mix(vec3(.125,.393,.425),vec3(.899,.982,.934),.208+.494*lace+.144*body+.173*crush);
+      float distanceK=length(cameraPosition-p);
+      glint*=1.-.523*night10;
+      glint*=.789+.313*air+.128*tail;
+      gl_FragColor=vec4(glint,a*(1.-smoothstep(84.,143.,distanceK)));
+
+      #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
  });
- function fallSheet(parent,centre,span,height,depth=1,door=false){
-   const s=section(centre),g=new T.PlaneGeometry(1,1,24,18),p=g.attributes.position,u=g.attributes.uv;
-   for(let j=0;j<p.count;j++){
-     const v=1-u.getY(j),t=(u.getX(j)-.5)*span,f=v*v;
-     const q=door?s.at(t*(.82+.18*v),height-f*(height+.19),.101*sin(6*t)+.39*v):
-       s.at(depth*(1-.196*v-.043*v*sin(t*.74)),height-f*(height+.12)+.138*sin(3*t),t*(.831+.183*v));
-     p.setXYZ(j,q.x,q.y,q.z);u.setY(j,v)
-   }
-   g.computeBoundingSphere();const mesh=draw(parent,g,falling,'悬泉 · 银丝',false);mesh.renderOrder=4;
-   const x=door?0:depth*.78,foot=s.at(x,.08);
-   const mat=new T.ShaderMaterial({
-     uniforms:{time:poolClock,night10:depthNight},transparent:true,depthWrite:false,
-     vertexShader:`uniform float time;varying float f;void main(){
-       float u=fract(position.x+time*(.873+.24*position.y));
-       vec3 v=vec3((position.y-.5)*(1.02+2.2*u),4.*u*(1.-u)*(.311+position.z*.577),(position.z-.5)*(.844+.648*u));
-       vec4 p=modelViewMatrix*vec4(v,1.);
-       gl_Position=projectionMatrix*p;gl_PointSize=clamp(32.*(.11+.917*position.z)/max(.12,-p.z),1.,12.);
-       f=(1.-smoothstep(.435,1.,u))*smoothstep(.0,.184,u);
+ const aerosol=new T.ShaderMaterial({
+   uniforms:{...stoneAtmosphere,sprayPX:sprayPixels},transparent:true,depthWrite:false,
+   vertexShader:`uniform float clock10,sprayPX;
+     attribute vec3 velocityK;attribute vec4 cycleK;
+     varying vec3 contactK;varying float seedK;
+     void main(){
+        float modeK=cycleK.z;
+        seedK=cycleK.w;
+        float t=fract(cycleK.x+clock10/cycleK.y),age=t*cycleK.y;
+        vec3 p=position+velocityK*age;
+        float mist=step(.5,modeK),fine=step(1.5,modeK);
+        float f=smoothstep(.0,.078+.22*mist,t)*(1.-smoothstep(.52+.26*(1.-mist),.996,t));
+        if(mist>.5){
+           p.xz+=vec2(.212*sin(6.*seedK+3.1*age),.176*cos(13.7*seedK+4.44*age))*t;
+           p.y+=.124*sin(16.3*seedK+2.14*age)*t;
+        }else p.y-=4.905*age*age;
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        float size=mix(.026+.108*seedK*seedK,(1.18+seedK*1.127)*(1.+1.061*t),mist);
+        size=mix(size,size*1.316,fine);
+        float px=size*sprayPX/max(.17,-mv.z);
+        gl_PointSize=mix(clamp(px,1.41,8.3),clamp(px,2.,159.),mist);
+        gl_Position=projectionMatrix*mv;
+        float fade=(1.-smoothstep(64.,115.,-mv.z))*smoothstep(-.047,.11,p.y);
+        float a=mix(min(1.,px*.91),mix(.216,.112,fine),mist);
+        contactK=vec3(a*f*fade,mist,t);
      }`,
-     fragmentShader:`uniform float night10;varying float f;void main(){
-        float a=1.-smoothstep(.055,.467,length(gl_PointCoord-.5));
-        gl_FragColor=vec4(vec3(.743,.91,.957)*(1.-.482*night10),a*f*.59);
+   fragmentShader:`uniform sampler2D grain10;uniform float clock10,night10;
+     varying vec3 contactK;varying float seedK;
+     void main(){
+        vec2 u=gl_PointCoord-.5;
+        float r=length(u),fade=1.-smoothstep(.023,.478,r);
+        if(r>.482||contactK.x<.0009)discard;
+        if(contactK.y>.5){
+           vec2 st=u*.651+vec2(seedK+.031*clock10,seedK*1.45-contactK.z*.376);
+           float curls=texture2D(grain10,st).g+.44*texture2D(grain10,st*2.79+.057).b;
+           fade*=.272+1.076*smoothstep(.482,.994,curls);
+        }
+        vec3 tone=mix(vec3(.697,.883,.856),vec3(.926,.978,.953),seedK);
+        if(contactK.y<.5){
+           float spec=1.-smoothstep(.028,.183,length(u+vec2(.066,.086)));
+           tone=mix(tone*.623,vec3(1.22,1.32,1.21),spec);
+           fade=1.-smoothstep(.212,.481,r);
+        }
+        gl_FragColor=vec4(tone*(1.-.452*night10),fade*contactK.x);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
      }`
-   });
-   const mist=new T.BufferGeometry(),v=[];
-   for(let j=0;j<(door?171:366);j++)v.push(hash(j,17),hash(j,233),hash(j,1741));
-   mist.setAttribute('position',new T.Float32BufferAttribute(v,3));
-   const spray=new T.Points(mist,mat);spray.position.copy(foot);spray.rotation.y=-s.yaw+(door?0:PI*.5);
-   spray.scale.set(span*.45,door?.643:1.656,1.59);spray.frustumCulled=false;parent.add(spray);
-   const foam=Pocket.glow(parent,foot.x,.197,foot.z,span*.719,0xc7e3df,.233);
-   foam.scale.y=span*.361;return foot
+ });
+ // Short, translucent splines for the denser sheets kicked up by the
+ // impact. Geometry follows the ballistic path, including the return leg.
+ const spindrift=new T.ShaderMaterial({
+    uniforms:stoneAtmosphere,transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:`uniform float clock10;attribute vec3 liftK;attribute vec4 dropK;
+       varying vec4 fibreK;
+       void main(){
+          float cycle=fract(clock10/dropK.x+dropK.y);
+          float age=max(.0,cycle-dropK.w*uv.y)*dropK.x;
+          vec3 p=position+liftK*age;
+          p.y-=4.905*age*age;
+          vec3 velocity=liftK-vec3(0.,9.81*age,0.);
+          vec3 right=normalize(cross(velocity,cameraPosition-p)+vec3(.00003));
+          float breadth=(.38+.62*uv.y)*(.78+.282*cos(dropK.y*64.+age*8.77));
+          p+=right*(uv.x-.5)*dropK.z*breadth;
+          vec4 v=modelViewMatrix*vec4(p,1.);
+          float wet=smoothstep(.004,.114,p.y)*(1.-smoothstep(63.,88.,-v.z));
+          fibreK=vec4(uv,wet*(1.-smoothstep(.729,.998,cycle)),dropK.y);
+          gl_Position=projectionMatrix*v;
+       }`,
+    fragmentShader:`varying vec4 fibreK;uniform sampler2D grain10;uniform float night10;
+       void main(){
+          float grain=texture2D(grain10,vec2(fibreK.y*.031+fibreK.w,fibreK.x*.096)).g;
+          float edge=(1.-smoothstep(.042,.488,abs(fibreK.x-.5)))*sin(fibreK.y*3.14159);
+          float shine=mix(.466,1.,smoothstep(.19,.683,grain));
+          vec3 c=mix(vec3(.373,.752,.76),vec3(.968,.999,.946),shine);
+          gl_FragColor=vec4(c*(1.-night10*.417),edge*fibreK.z*shine*.913);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+       }`
+ });
+ function fling(parent,k,r){
+    const xyz=[],uv=[],velocity=[],cycle=[],idx=[],s=k.bank;
+    const size=clamp(k.height/18,.876,1.18);
+    const portal=k.door;
+    for(let i=0;i<(portal?104:188);i++){
+       const u=r(.012,.988),p=k.stream(u,1),len=portal?r(1.626,3.792):r(1.749,6.214)*size;
+       const reach=r(.427,4.491),cross=r(-2.773,2.772),n=4;
+       const sign=u<.5?-1:1;
+       const x=portal?-.114*reach*s.dz*sign+cross*.651*s.dx:reach*s.dz*k.sign-cross*s.dx;
+       const z=portal?.114*reach*s.dx*sign+cross*.651*s.dz:-reach*s.dx*k.sign-cross*s.dz;
+       const life=2*len/9.81,seed=r(),breadth=portal?r(.019,.097):r(.037,.174),trail=r(.048,.187);
+       for(let j=0;j<=n;j++)for(let side=0;side<2;side++){
+          const v=xyz.length/3;
+          xyz.push(p.x,.049,p.z);velocity.push(x,len,z);
+          cycle.push(life,seed,breadth,trail);uv.push(side,j/n);
+          if(j&&side)idx.push(v-3,v-2,v,v-3,v,v-1)
+       }
+    }
+    const g=new T.BufferGeometry();
+    for(const [a,p,n]of [['position',xyz,3],['uv',uv,2],['liftK',velocity,3],['dropK',cycle,4]])g.setAttribute(a,new T.Float32BufferAttribute(p,n));
+    g.setIndex(idx);g.computeBoundingSphere();g.boundingSphere.radius+=8.36;
+    const mesh=draw(parent,g,spindrift,'飞溅 · 水花抛弧',false);mesh.renderOrder=6;k.arcs=mesh
  }
+
+ // Narrow impact fans around the two measured feet of a portal. They
+ // follow the same curved waterline in the exterior and the river pass.
+ const outwashMat=new T.ShaderMaterial({
+    uniforms:stoneAtmosphere,side:T.DoubleSide,transparent:true,depthWrite:false,
+    vertexShader:`uniform float clock10;
+       varying vec2 uvK;varying vec3 wetK;
+       void main(){
+          vec3 p=position;uvK=uv;
+          float phase=clock10*2.16+p.z*.73;
+          p.y+=.018*sin(phase+p.x*.787)+.011*cos(phase*2.17);
+          wetK=p;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+       }`,
+    fragmentShader:`uniform float clock10,night10;uniform sampler2D ripple10,grain10;
+       varying vec2 uvK;varying vec3 wetK;
+       void main(){
+          vec2 sampleK=wetK.xz*.083;
+          vec2 wind=texture2D(ripple10,sampleK+vec2(.061,-.042)*clock10).rg-.5;
+          vec2 eddy=texture2D(grain10,uvK*.131+.023*wind+vec2(.053,-.017)*clock10).gb;
+          vec2 drift=uvK+wind*.32+.23*(eddy-.5);
+          float r=length(vec2(max(.0,abs(drift.x)-.989),drift.y));
+          float plume=1.-smoothstep(.036,.662,r+.316*(eddy.x-.47));
+          float froth=smoothstep(.247,.66,eddy.x+.212*wind.y+.17*(eddy.y-.4));
+          float pulse=sin(r*13.18-5.721*clock10+eddy.x*3.322);
+          float ring=smoothstep(.263,.9,pulse)*exp(-1.173*r);
+          float edge=(1.-smoothstep(1.696,2.063,abs(uvK.x)))*(1.-smoothstep(.864,1.539,abs(uvK.y)));
+          float a=edge*(plume*(.34+.419*froth)+ring*.493);
+          vec3 c=mix(vec3(.173,.632,.668),vec3(.911,.984,.96),.44+.421*froth);
+          gl_FragColor=vec4(c*(1.-.591*night10),a*(1.-smoothstep(45.,105.,distance(wetK,cameraPosition))));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+       }`
+ });
+ function outwash(parent,k){
+    const p=[],uv=[],idx=[],s=k.bank;
+    for(let side of [-1,1]){
+       for(let j=0;j<=8;j++)for(let i=0;i<=22;i++){
+          const x=(i/22-.5)*4.132,r=(j/8-.5)*3.117;
+          const u=clamp(.5+side*(.25+x/4.986),0,1);
+          const a=s.at(side*(3.7925+x+.089*sin(7.032*u)),.066,.118*sin(16*u)+.37+r);
+          const n=p.length/3;p.push(...a.toArray());uv.push(x,r);
+          if(i&&j)idx.push(n-24,n-23,n,n-24,n,n-1)
+       }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);g.computeBoundingSphere();
+    k.outwash=draw(parent,g,outwashMat,'拱脚双涡 · 细浪',false);k.outwash.renderOrder=3
+ }
+
+ function profile(d,span,height,depth,door){
+    const bank=section(d),sign=depth<0?-1:1,out=abs(depth);
+    const lip=t=>sign*(out+.164*sin(t*1.01)+.111*cos(t*2.08));
+    const head=t=>height+.105*sin(1.211*t)+.046*cos(t*2.716);
+    const wet=t=>sign*(out*.791+.268*sin(.897*t)+.119*cos(1.763*t));
+    const lipGate=[];
+    if(door){
+       // At each source find the actual ceiling of the rock arch. Leave
+       // the central navigation channel open all the way down to the water.
+       for(let side of [-1,1])for(let j=0;j<=24;j++){
+          let a=0,b=1.374;
+          const t=j/24,goal=2.392+t*1.928;
+          for(let pass=0;pass<12;pass++){
+             const p=gallery(d,(a+b)*.5*side);
+             if(hypot(p.x-bank.x,p.z-bank.z)<goal)a=(a+b)*.5;else b=(a+b)*.5
+          }
+          lipGate.push(gallery(d,(a+b)*.5*side))
+       }
+    }
+    function stream(u,time,spray=0,gateSide=0){
+       const x=span*(u-.5),f=time*time;
+       if(door){
+          const side=gateSide||(u<.5?-1:1),j=abs(u-.5)*48,i=min(23,Math.floor(j)),base=side<0?0:25;
+          const p=lipGate[base+i].clone().lerp(lipGate[base+i+1],j-i);
+          const end=bank.at(side*(2.546+.089*sin(7.032*u)+2.493*abs(2*u-1)),0,.118*sin(16*u)+.37);
+          const h=p.y+.132;
+          p.lerp(end,time);p.y=h*(1-f)-.127*f;return p
+       }
+
+       const t=x*(.791+.209*time)+.077*sin(PI*time)*sin(14.13*u);
+       const y=head(t)*(1-f)-.114*f;
+       const drape=sin(PI*time)*(.21*sin(1.36*t+time*4)+.167*sin(t*2.213));
+       return point(d+t,L(lip(t),wet(t),time)+sign*(drape-spray),y)
+    }
+    return {d,span,height,depth,door,bank,sign,lip,head,wet,stream,foot:stream(.5,1)}
+ }
+ function fallSheet(parent,centre,span,height,depth=1,door=false,existing=null){
+   const k=existing||profile(centre,span,height,depth,door);
+   const {bank:s,stream}=k,positions=[],uv=[],rays=[],index=[];
+   function ply(cols,rows,a,b,shift,side=0){
+      const base=positions.length/3;
+      for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+        const u=i/cols,t=j/rows,v=L(a,b,u),f=sin(t*PI);
+        const layer=shift*f*(.829+.396*sin(1.33*t+u*6.471));
+        const p=stream(v,t,layer,side);
+        positions.push(p.x,p.y,p.z);uv.push(u,t);rays.push(door?-s.dz:s.dx,door?s.dx:s.dz,shift*6.451,sqrt(4.905/height));
+        const n=base+j*(cols+1)+i;
+        if(i&&j)index.push(n-cols-2,n-cols-1,n,n-cols-2,n,n-1)
+      }
+   }
+   if(door){ply(19,18,0,.5,0,-1);ply(19,18,.5,1,0,1)}else ply(43,26,0,1,0);
+   if(!door){
+      ply(12,17,.011,.354,.37);
+      ply(14,17,.487,.976,.284)
+   }
+   const g=new T.BufferGeometry();
+   for(let [a,v,n]of [['position',positions,3],['uv',uv,2],['currentK',rays,4]])g.setAttribute(a,new T.Float32BufferAttribute(v,n));
+   g.setIndex(index);g.computeBoundingSphere();
+   const mesh=draw(parent,g,falling,'悬泉 · 水脉',false);mesh.renderOrder=4;
+   const random=rnd(Math.round(centre*1087)),mist=new T.BufferGeometry(),source=[],motion=[],phase=[];
+   const size=door?.613:clamp(height/18,.924,1.18);
+   const directX=door?s.dx:s.dz*k.sign,directZ=door?s.dz:-s.dx*k.sign;
+   for(let mode of [0,1,2]){
+      const n=door?[182,31,13][mode]:[818,83,34][mode];
+      for(let i=0;i<n;i++){
+         const u=random(.041,.959),p=stream(u,1);
+         const v=mode===0?random(1.57,7.82)*size:random(.341,.983)*(1+.164*(mode-1))*size;
+         const a=mode===0?random(.84,5.19)*size:random(.477,1.441)*size;
+         const drift=random(-1,1)*(mode===0?2.22:.563);
+         const life=mode===0?2*v/9.81:random(1.57,3.51);
+         p.y=.057+random(0,.118);
+         source.push(p.x,p.y,p.z);
+         if(door){
+            const side=u<.5?-1:1;
+            motion.push(-a*s.dz*side*.241+drift*s.dx*.52,v,a*s.dx*side*.241+drift*s.dz*.52)
+         }else motion.push(a*directX+drift*directZ,v,a*directZ-drift*directX);
+         phase.push(random(),life,mode,random())
+      }
+   }
+   for(const [key,p,l]of [['position',source,3],['velocityK',motion,3],['cycleK',phase,4]])mist.setAttribute(key,new T.Float32BufferAttribute(p,l));
+   mist.computeBoundingSphere();mist.boundingSphere.radius+=6.714;
+   const spray=new T.Points(mist,aerosol);
+   spray.name='落水线 · 飞沫与水雾';spray.renderOrder=5;
+   spray.onBeforeRender=(renderer,scene,camera)=>{
+      sprayPixels.value=min(1638,(renderer.getRenderTarget()?.height||canv.height)*.5*camera.projectionMatrix.elements[5])
+   };
+   parent.add(spray);
+   fling(parent,k,random);
+   if(door)outwash(parent,k);
+   k.spray=spray;k.sheet=mesh;drops10.push(k);
+   return k.foot
+ }
+
 
  const basalt=R8.finish('海蚀岩 · 节理灰岩',textureRock,[.271,.312,.261],3.987,.18,34,0x625f4c,.78);
  const C=(tone,f=1)=>new T.Color(tone).multiplyScalar(f);
@@ -433,6 +685,51 @@ const Karst10=(()=>{
  }
  // A natural cap bridges each tidal notch. The standable crown is a
  // collision skin of the same triangles as the rock, not a box over the sea.
+ // Continuous, water-level penumbra below each real vault. It is a
+ // shallow, translucent colour wash, leaving the bed and waves readable.
+ // Its two edges follow the width of the actual passage.
+ const archShade=new T.ShaderMaterial({
+   side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:stoneAtmosphere,
+   vertexShader:`uniform float clock10;
+    varying vec2 withinK;varying vec3 worldK;
+    void main(){
+       vec3 p=position;
+       p.y+=.009*sin(clock10+2.328*p.x+.47*p.z)+.007*cos(.39*p.x-1.776*p.z+clock10*.771);
+       withinK=uv;worldK=p;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    }`,
+   fragmentShader:`uniform sampler2D ripple10,grain10;uniform float night10,clock10;
+    varying vec2 withinK;varying vec3 worldK;
+    void main(){
+       vec2 u=worldK.xz*.081;
+       vec4 wave=texture2D(ripple10,u+.034*clock10);
+       float foam=texture2D(grain10,u*.72+wave.rg*.079-.025*clock10).g;
+       float d=withinK.y;
+       float m=abs(withinK.x*2.-1.);
+       float shadow=smoothstep(.014,.741,d+.038*(foam-.45));
+       float edge=1.-smoothstep(.731,.986,m);
+       float flank=smoothstep(.162,.877,m);
+       float y=.632+.264*flank+.079*foam;
+       vec3 tint=mix(vec3(.014,.124,.132),vec3(.006,.027,.039),smoothstep(.192,.94,d));
+       tint*=.841+.447*wave.b;
+       tint+=vec3(.021,.037,.043)*smoothstep(.681,.874,wave.a+.49*(foam-.41))*(1.-d);
+       tint*=1.-.562*night10;
+       gl_FragColor=vec4(tint,shadow*edge*y);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+    }`
+ });
+ function veil(shore,entrance,till,dir){
+    const g=new T.PlaneGeometry(1,1,14,24),p=g.attributes.position,uv=g.attributes.uv;
+    for(let i=0;i<p.count;i++){
+       const u=uv.getX(i),t=uv.getY(i),d=L(entrance-dir*2.633,till,t);
+       const a=point(d,(2*u-1)*vault(d).w*1.248,.063);
+       p.setXYZ(i,a.x,a.y,a.z)
+    }
+    g.computeBoundingSphere();
+    const water=draw(shore,g,archShade,'拱脚 · 水面遮阴',false);
+    water.renderOrder=2
+ }
+
  function portal(gate,id){
    const {dir,start,back}=gate,at=local=>dir===1?local:length-local;
    const shore=group(id?'西湾石门':'泊云水帘',root),rock=batch(),m=model(shore,false);
@@ -546,11 +843,7 @@ const Karst10=(()=>{
      Pocket.glow(shore,p.x,p.y,p.z,1.916,0xffbb6d,.612)
    }
    fallSheet(shore,gate.d,10.231,7.661,1,true);
-   const dark=new T.MeshBasicMaterial({map:Pocket.dotMap,color:0x071e24,side:T.DoubleSide,transparent:true,depthWrite:false,opacity:.994});
-   for(let i=0;i<4;i++){
-     const p=point(L(entrance,till,(i+.35)/4),0,.081),q=draw(shore,new T.PlaneGeometry(24.934,19.117),dark,'洞口遮蔽',false);
-     q.rotation.x=-PI/2;q.position.copy(p);q.renderOrder=2
-   }
+   veil(shore,entrance,till,dir);
    m.end();flora.end();
    portals.push({gate,entrance,till,shore,rings})
  }
@@ -586,16 +879,34 @@ const Karst10=(()=>{
  // remains visible through the translucent water, especially below the eye.
  const glide={value:new T.Vector2()},wetMatrix={value:new T.Matrix4()},mirrorMap={value:null};
  const cascades=[[.218,-1,9.311,16.914],[.486,1,6.674,27.414],[.741,1,7.446,17.178],[.757,1,5.191,13.218]];
- // The waterfall and the pool use the same along-channel datum and impact
- // line. The farthest contact is only a few metres from its nearest bank.
- const pools=cascades.map(([frac,side,span])=>{
-    const d=frac*length;
-    return new T.Vector3(d,vault(d).w*.767*.795*side,span*.411)
+ const sources=cascades.map(([fraction,side,span,h])=>{
+    const d=length*fraction;
+    return profile(d,span,h,vault(d).w*.759*side,false)
  });
+ const pools=sources.map(a=>new T.Vector4(a.d,a.depth*.791,a.span*.5,a.sign));
+ function reserveFlow(d,x){
+    if(abs(x)<4)return x;
+    for(let s of sources){
+       const r=abs(d-s.d),e=s.span*.5;
+       if(r>=e+2.147||x*s.sign<0)continue;
+       const edge=abs(s.depth)+1.61;
+       const f=1-S(e+.084,e+2.147,r);
+       return s.sign*L(abs(x),max(abs(x),edge),f)
+    }
+    return x
+ }
+ const trace10=`
+     uniform vec4 basins10[4];
+     vec2 fallDistance10(vec2 channelK,vec4 profileK){
+        float t=clamp(channelK.x-profileK.x,-profileK.z,profileK.z);
+        float r=profileK.y+profileK.w*(.268*sin(t*.897)+.119*cos(t*1.763));
+        return vec2(channelK.x-profileK.x-t,channelK.y-r);
+     }`;
+
  const waterMaterial=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,depthWrite:false,
    uniforms:{...stoneAtmosphere,mirror10:mirrorMap,project10:wetMatrix,hull10:glide,basins10:{value:pools}},
-   vertexShader:`uniform float clock10;uniform mat4 project10;uniform vec2 hull10;
+   vertexShader:trace10+`uniform float clock10;uniform mat4 project10;uniform vec2 hull10;
      varying vec4 rim;varying vec3 worldP;varying vec2 channel;
      void main(){
        vec3 p=position;channel=uv;
@@ -603,10 +914,17 @@ const Karst10=(()=>{
        float ripple=sin(.91*uv.x-clock10*1.24+p.x*2.37)+.54*cos(p.z*2.157+clock10);
        float wake=exp(-.136*trail)*min(1.,trail*.36)*abs(hull10.y)*.0017;
        p.y+=.019*ripple+wake*sin(abs(uv.y)*11.-trail*1.57-clock10*12.);
+       for(int i=0;i<4;i++){
+          vec4 basin=basins10[i];
+          if(abs(channel.x-basin.x)>basin.z+9.6)continue;
+          float r=length(fallDistance10(channel,basin));
+          float beat=.067*sin(3.17*r-3.463*clock10)+.044*sin(.731*channel.x+6.83*clock10);
+          p.y+=exp(-.413*r)*beat;
+       }
        worldP=p;
        rim=project10*vec4(p,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
      }`,
-   fragmentShader:`uniform vec2 hull10;uniform vec3 basins10[4];uniform sampler2D ripple10,mirror10,grain10;uniform float clock10;
+   fragmentShader:trace10+`uniform vec2 hull10;uniform sampler2D ripple10,mirror10,grain10;uniform float clock10;
      varying vec4 rim;varying vec3 worldP;varying vec2 channel;
      void main(){
        vec2 st=channel*vec2(.098,.158)+vec2(-clock10*.069,.036*clock10);
@@ -615,20 +933,28 @@ const Karst10=(()=>{
        vec2 warp=(a.rg-.5)+(b.gb-.5)*.556;
        float churn=0.,rings=0.;
        for(int i=0;i<4;i++){
-          vec3 box=basins10[i];vec2 flow=channel-box.xy;
-          if(abs(flow.x)>box.z+8.6||abs(flow.y)>9.3)continue;
-          // An irregular curtain hits the water along a short line. Wave
-          // fronts travel away from its ends, losing strength as they spread.
-          flow.y+=box.y*.043*sin(.74*flow.x);
-          vec2 delta=vec2(max(0.,abs(flow.x)-box.z*.842),flow.y);
-          float r=length(delta)+.631*warp.y;
-          float q=texture2D(grain10,flow*.286+warp*.386-vec2(.012,.129)*clock10).g;
-          float rimPulse=sin(r*6.477-clock10*5.017+q*1.416)*exp(-.392*max(.0,r));
-          warp+=vec2(warp.y+.39,rimPulse)*rimPulse*.943;
-          rings+=max(.0,rimPulse)*.531;
-          float air=1.-smoothstep(.14,1.935+1.041*a.b,r+.341*q);
-          churn=max(churn,air*smoothstep(.239,.751,q*.923+b.g*.452+air*.24));
+          vec4 basin=basins10[i];vec2 st10=channel-basin.xy;
+          if(abs(st10.x)>basin.z+10.6||abs(st10.y)>10.93)continue;
+          vec2 delta=fallDistance10(channel,basin);
+          float r=length(delta);
+          vec2 side=delta/max(.035,r);
+          vec2 salt=texture2D(grain10,st10*.075+warp*.018+vec2(.019,-.037)*clock10).gb;
+          vec2 q=texture2D(grain10,st10*.094+salt*.081-vec2(.024,.018)*clock10).gb;
+          float foamy=texture2D(ripple10,st10*.107+vec2(.051,.039)*clock10+vec2(q.g,salt.x)*.109).g;
+          float noiseK=1.27*(q.x-.5)+.764*(salt.x-.5)+.38*(foamy-.5);
+          float phase1=6.32*r-clock10*5.187+noiseK*2.813;
+          float phase2=10.26*r-clock10*7.95+noiseK*4.49;
+          float decay=exp(-.416*r);
+          float shoulder=length(vec2(st10.x-.553*basin.z,st10.y+.16));
+          float pulse=sin(phase1)+.38*sin(phase2)+.327*cos(5.18*shoulder-4.77*clock10);
+          warp+=side*(pulse*.471*decay)+warp.yx*(q.y-.35)*decay;
+          rings+=smoothstep(.415,1.153,pulse)*decay*(.276+.885*salt.y);
+          float wash=1.-smoothstep(.044,2.643,r+1.74*noiseK);
+          float band=.19+.81*smoothstep(.449,.703,.71*salt.x+.38*q.g+.1*foamy);
+          float islands=smoothstep(.391,.653,.711*q.x+.33*foamy+.22*salt.y-.127);
+          churn=max(churn,wash*(.21+band*.624+.349*islands));
        }
+
        vec3 eye=normalize(cameraPosition-worldP);
        float f=.216+.784*pow(1.-clamp(eye.y,0.,1.),3.);
        vec2 tex=rim.xy/max(.001,rim.w)*.5+.5;
@@ -637,30 +963,37 @@ const Karst10=(()=>{
        float dl=abs(channel.y)-1.032-.311*max(0.,d);
        float wake=exp(-abs(dl)*4.-max(0.,d)*.197)*smoothstep(-2.291,2.,d)*smoothstep(0.,5.,abs(hull10.y));
        vec3 tint=vec3(.018,.115,.127)*(.58+.32*a.b+.37*b.a);
-       vec3 liquid=mix(tint,reflected*vec3(.71,.95,.975),f*.91);
+       vec3 liquid=mix(tint,reflected*vec3(.701,.934,.971),f*.886);
        float glitter=smoothstep(.661,.975,a.a*b.a+.274*b.b);
        liquid+=vec3(.154,.341,.374)*glitter*.43+vec3(.53,.723,.731)*wake*(.42+.72*a.g);
-       liquid=mix(liquid,vec3(.315,.732,.764),min(.59,rings*.74));
-       liquid=mix(liquid,vec3(.612,.882,.89),churn*.881);
+       liquid=mix(liquid,vec3(.342,.73,.763),min(.381,rings*.539));
+       liquid=mix(liquid,vec3(.513,.807,.821),min(.901,churn*.782));
        gl_FragColor=vec4(liquid,clamp(.543+.384*f+.352*wake+.422*churn+.083*rings,.51,1.));
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`
  });
- function reach(a,b,world){
+ function reach(a,b,world,holes,first,steps){
    const g=group('地下河 · '+zone((a+b)/2).name,world),r=rnd(68319+Math.floor(a*71)),body=batch();
-   const steps=Math.ceil((b-a)/1.672),qAt=f=>L(a,b,f);
+   const qAt=f=>L(a,b,f);
    const colour=(u,v,p)=>tint(qAt(v),p);
    // Wall and vault form a continuous horseshoe. Each span begins with the
    // exact same terminal ring as its neighbour, including the noisy ledges.
-   const hole=breach(a,b,steps);
-   body.grid(radialCount,steps,(u,v)=>gallery(qAt(v),PI*(u-.5)),colour,false,hole?.omit);
-   if(hole)chamber(world,hole);
+   const cuts=holes.filter(c=>first<=c.j+c.n&&first+steps>=c.j-c.n);
+   const omit=cuts.length?(u,v)=>cuts.some(c=>c.covers(u*radialCount,first+v*steps)):null;
+   const seam=(x,z)=>{
+      if(z!==0&&z!==steps&&!cuts.some(c=>abs(x-c.i)<=c.m&&abs(first+z-c.j)<=c.n&&
+         (abs(x-c.i)===c.m||abs(first+z-c.j)===c.n)))return;
+      return seamNormal(qAt(z/steps),PI*(x/radialCount-.5))
+   };
+   body.grid(radialCount,steps,(u,v)=>gallery(qAt(v),PI*(u-.5)),colour,false,omit,seam);
+   for(let c of cuts)c.owners.push(g);
    body.grid(14,steps,(u,v)=>{
      const d=qAt(v),p=point(d,(2*u-1)*vault(d).w*1.217,-1.241-2.786*sin(u*PI));
      p.y+=.33*N(d*.149,13*u);return p
    },(u,v,p)=>C(0x327162,.359+.847*N(p.x*.37,p.z*.54)));
-   const water=new T.PlaneGeometry(1,1,14,steps*2),pos=water.attributes.position,uv=water.attributes.uv;
+   const plunges=sources.some(k=>k.d>a-12&&k.d<b+12);
+   const water=new T.PlaneGeometry(1,1,24,steps*(plunges?3:2)),pos=water.attributes.position,uv=water.attributes.uv;
    for(let i=0;i<pos.count;i++){
      const d=qAt(uv.getY(i)),w=(2*uv.getX(i)-1)*(vault(d).w*1.148+.38),p=point(d,w,0);
      pos.setXYZ(i,p.x,p.y,p.z);uv.setXY(i,d,w)
@@ -680,7 +1013,7 @@ const Karst10=(()=>{
    for(let j=0;j<(b-a)*.794;j++){
       const d=r(a,b),v=vault(d),k=r()<.5?-1:1;
       const t=k*r(.16,1.166),p=gallery(d,t),s=section(d),x=-(p.x-s.x)*s.dz+(p.z-s.z)*s.dx;
-      if(hole&&abs(d-hole.d)<hole.width+2.52&&x*hole.side>-.893)continue;
+      if(cuts.some(h=>abs(d-h.d)<h.width+3.08&&x*h.side>-.974))continue;
       const count=2+Math.floor(4*r());
       for(let i=0;i<count;i++){
         const width=i?r(.066,.298):r(.304,1.247);
@@ -691,7 +1024,7 @@ const Karst10=(()=>{
    }
    for(let d=a+.786;d<b;d+=r(1.113,2.389)){
      const v=vault(d),k=r()<.5?-1:1,w=v.w,
-       x=k*max(4.583,w*r(.561,.949)),y=r(.091,.567)*v.h;
+       x=reserveFlow(d,k*max(4.583,w*r(.561,.949))),y=r(.091,.567)*v.h;
      const root=tint(d,point(d,x,2),1),radius=min(abs(x)-3.823,r(.291,2.09));
      horn(d,x,-2.154,y+2.154,radius,k*radius*.265,root,10);
      for(let j=0;j<2;j++)horn(d+r(-.665,.665),x+.337*k,-1.583,y*r(.155,.483)+1.643,radius*.477,r(-.129,.167),root,7)
@@ -705,7 +1038,7 @@ const Karst10=(()=>{
           const q=d+(u-.5)*w,s=vault(q);
           const crest=.473*cos(31.416*u+f)+.218*sin(59.7*u-5*t);
           const x=s.w*(1.046-.321*sin(u*PI)*(.887+.133*cos(5.7*t))+.044*crest+.262*pow(t,8)*sin(u*PI));
-          return point(q,side*max(4.448,x),-1.626+(high*(.711+.247*sin(PI*u))+.573*crest)*t+size*pow(t,3))
+          return point(q,reserveFlow(q,side*max(4.448,x)),-1.626+(high*(.711+.247*sin(PI*u))+.573*crest)*t+size*pow(t,3))
        },(u,t)=>stone.clone().multiplyScalar(.781+.251*sin(8*u+f)+.24*t))
      }
    }
@@ -727,7 +1060,7 @@ const Karst10=(()=>{
             const k=az+u*tau+t*.147;
             const e=radius*(.868+.141*sin(3*k-2*t)+.079*cos(5*k+t))*(1-pow(t,4));
             const level=-1.586+(1.586+h)*(.01+.99*(1-pow(1-t,2.1)));
-            return s.at(side*max(4.943,x+cos(k)*e),
+            return s.at(reserveFlow(mid,side*max(4.943,x+cos(k)*e)),
                level+h*(.155*sin(k*3.+az)+.137*cos(2*k))*(1-t*t),r*e*sin(k))
          },(u,t)=>col.clone().multiplyScalar(.628+.51*t+.117*cos(tau*u+az)))
       }
@@ -735,95 +1068,372 @@ const Karst10=(()=>{
    const modelled=body.mesh(g,mineral,'方解石与深色灰岩');
    panels.push({g,a,b,sheet,modelled});return g
  }
- function altar(world,frac,side,span,fallHeight){
-   const d=frac*length,s=section(d),v=vault(d),x=v.w*.767*side;
-   const alcove=group('钙华水台 · 悬泉',world),banks=batch(),r=rnd(Math.round(d*6));
-   // Travertine basins have a rounded projecting rim and a recessed upper pool.
-   for(let i=0;i<5;i++){
-      const h=fallHeight*(1-i*.187),out=abs(x)-i*.616,reach=span*(.921-i*.063);
-      banks.grid(21,6,(u,t)=>{
-        const k=i*.873+u*7.1,f=sin(u*PI),ledge=.117*sin(23*u+3.43*t)+.15*cos(k);
-        return s.at(side*(out+.49*(1-f)+1.367*pow(1-t,2)+ledge+.477*t),
-          h-.12-2.386*(1-t)+.218*cos(k),reach*(u-.5)+.21*i)
-      },(u,t,p)=>tint(d,p,1).multiplyScalar(.91+.36*t))
-   }
-   banks.mesh(alcove,mineral,'瀑肩 · 石灰阶池');
-   const p=fallSheet(alcove,d,span,fallHeight,x);
-   for(let i=0;i<3;i++){
-     const g=Pocket.glow(alcove,p.x,p.y+.46+i*.468,p.z,span*(1.078-i*.161),0x9bc9c9,.164);
-     g.scale.y*=.516
-   }
-   const flora=model(alcove,false);
-   for(let i=0;i<41;i++){
-     const p=s.at(x+r(-.558,.856),fallHeight-r(.33,2.31),r(-span*.5,span*.5));
-     const h=r(.362,2.193);
-     for(let j=0;j<6;j++){
-       const a=p.clone();a.y-=j*h/6;a.x+=.118*cos(j*.874);
-       const b=a.clone().add(new V(.13,-.239,.073)),c=a.clone().add(new V(-.19,-.211,-.18)),q=a.clone().add(new V(-.059,-.341,0));
-       flora.face(a.toArray(),b.toArray(),q.toArray(),c.toArray(),j%2?0x587044:0x446447,plain)
-     }
-   }
-   flora.end();
-   schedule.push({d,g:alcove,range:144})
- }
- // The throat follows the actual removed faces, then becomes elliptical.
- // Four asymmetrical light wells climb through the vault. At every seam
- // the first row reuses the exact chainage and angle of the vaulted shell.
- const wells=[[.215,1,3.74,.767],[.48,-1,8.13,1.01],[.509,1,4.347,.93],[.753,-1,4.239,.866]];
- function breach(a,b,steps){
-    const w=wells.find(([t])=>length*t>=a&&length*t<b);
-    if(!w)return null;
-    const [t,side,width,scale]=w,d0=t*length,dz=(b-a)/steps;
-    const i=Math.round(radialCount*(.5+side*.083)),m=max(2,Math.round(width*.486/vault(d0).w*radialCount/PI));
-    const n=max(2,Math.round(width/dz)),j=clamp(Math.round((d0-a)/dz),n+1,steps-n-1),d=a+dz*j;
-    const target=section(d),h=vault(d).h,shift=side*vault(d).w*.26;
-    const perimeter=[];
-    const rim=(u,v)=>{
-       const alpha=atan2((v-j)/n,(u-i)/m);
-       perimeter.push({p:gallery(a+dz*v,(u/radialCount-.5)*PI),alpha})
+ function altar(world,k){
+    const {d,sign,depth,span,height,bank,head,lip,wet}=k,w=span*.901;
+    const alcove=group('钙华水台 · 悬泉',world),banks=batch(),r=rnd(Math.round(d*112));
+    const start=t=>S(.407,.794,abs(t)/span),raw=(t,p)=>{
+       // The rock follows the same trajectory as the stream at this
+       // elevation, but deepens under the lip where erosion is strongest.
+       const v=sqrt(unit(1-p));
+       return abs(L(lip(t),wet(t),v))+.327+.16*sin(t*.86+2.61*p)+v*(1.498+.383*cos(t*.84))
     };
-    for(let u=i-m;u<i+m;u++)rim(u,j-n);
-    for(let v=j-n;v<j+n;v++)rim(i+m,v);
-    for(let u=i+m;u>i-m;u--)rim(u,j+n);
-    for(let v=j+n;v>j-n;v--)rim(i-m,v);
-    const omit=(u,v)=>abs(radialCount*u-i)<m&&abs(steps*v-j)<n;
-    const centre=target.at(shift,h+width*3.423,0);
-    const throat=(u,t)=>{
-       const {p,alpha}=perimeter[Math.round(u*perimeter.length)%perimeter.length];
-       const shape=1+.173*cos(5*alpha+t*4)+.099*sin(3*alpha+8.96*t);
-       const reach=width*(1-.193*sin(PI*t))*shape,up=centre.y+.117*sin(alpha*3.721);
-       const q=target.at(shift+.512*reach*cos(alpha)+width*.43*t,up,reach*sin(alpha));
-       const dy=L(p.y,up,t)+.417*sin(t*PI)*sin(alpha*4.773+2*t);
-       const r=p.clone().lerp(q,S(0,.336,t));r.y=dy;return r
-    };
-    return {omit,perimeter,throat,centre,d,h,side,width,scale}
- }
- function chamber(world,cut){
-    const {d,h,side,width,scale,centre,perimeter,throat}=cut,s=section(d),v=vault(d);
-    const g=group('天井 · '+zone(d).name,world),roof=batch(),rock=batch(),rng=rnd(37161+Math.floor(d*79));
-    const foot=s.at(-side*v.w*.316,.11);
-    rock.grid(perimeter.length,12,throat,(u,t,p)=>C(0x9c9f8e,.827+.376*cos(17*u)+1.765*t*t));
-    rock.mesh(g,mineral,'天井节理');
-    const top=s.at(side*v.w*.26+width*.43,centre.y,.001);
-    roof.grid(perimeter.length,2,(u,t)=>top.clone().lerp(throat(u,1),.001+.999*t),C(0xdbe7db,1.911));
-    const bright=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
-    roof.mesh(g,bright,'天隙顶光');
-    for(let i=0;i<6;i++){
-       const a=throat((i+.36)/6,.117).lerp(centre,.265),b=foot.clone().add(new V(rng(-2.11,2.11),0,rng(-3.47,3.47)));
-       Pocket.beam(g,a.toArray(),b.toArray(),width*(i?.362:.719),0xa9dacb,(i?.069:.117)*scale)
+    const root=(t,h)=>vault(d+t).w*1.26+.329+.198*sin(1.48*t+.25*h);
+    function faceAt(t,h){
+       const e=start(t),u=unit(h/head(t)),v=sqrt(max(0,1-u));
+       const tooth=.254*cos(h*2.362+.883*t)+.084*sin(3.814*t+21.33*u)+.161*cos(.821*t-.5*h);
+       const b=raw(t,u)+v*tooth+.126*sin(t*1.184)*sin(PI*u);
+       return point(d+t,sign*L(b,root(t,h),e),h)
     }
-    const halo=Pocket.glow(g,centre.x,h*.958,centre.z,width*3.674,0x95cfc4,.316*scale);
-    const streak=Pocket.glow(g,foot.x,.203,foot.z,width*2.897,0x73cdbf,.31*scale);streak.scale.y*=.298;
-    schedule.push({d,g,range:138,halo,bright,scale})
+    const low=-3.733;
+    // Cut a continuous spill sill and reveal its lower return. The water
+    // touches exactly the same series of points at the head; the older
+    // free-hanging ledges no longer have a gap behind their top edge.
+    const rows=[0,.048,.119,.168,.226,.259,.306,.343,.467,.576,.663,.701,.773,.82,.939,.978,.991,1];
+    const topAt=t=>head(t)+.308*start(t)*sin(.753*t);
+    const colour=(u,t,p)=>tint(d+L(-w,w,u),p,1).multiplyScalar(.979+.147*sin(u*9.881+t*1.113)+.133*t);
+    banks.grid(44,rows.length-1,(u,f)=>{
+       const t=L(-w,w,u),v=rows[Math.round(f*(rows.length-1))];
+       let p=faceAt(t,L(low,topAt(t),v));
+       if(v>.975)p.lerp(point(d+t,L(lip(t),sign*root(t,p.y),start(t)),p.y),S(.975,1,v));
+       return p
+    },colour);
+    banks.grid(44,7,(u,v)=>{
+       const t=L(-w,w,u),h=topAt(t);
+       return point(d+t,L(lip(t),sign*root(t,h),start(t)+(1-start(t))*v),
+          h+.184*sin(.531*t+v*3.91)*sin(PI*v)+.127*v)
+    },(u,v,p)=>colour(u,v,p).multiplyScalar(1.297));
+    // Thin, rippled flowstone terraces grow on the flanks. Their ends
+    // dissolve back into the common wall; the lip casts a dark return.
+    for(let i=0;i<6;i++){
+       const t0=span*(i%2?.33:-.33)+r(-.71,.71),mid=height*(.104+i*.146);
+       const extent=span*r(.232,.407),shelf=r(.489,1.112);
+       banks.grid(25,6,(u,t)=>{
+          const along=t0+extent*(u-.5)*2;
+          const wave=.289*sin(along*.84+i)+.061*sin(2.17*along+t*3.42);
+          const h=mid+wave-.819+1.019*t;
+          const p=faceAt(along,h),edge=section(d+along),v=.489+.511*sin(PI*u);
+          const f=shelf*(1.16*pow(sin(PI*t*.835),3.94)+.183*t-.791*pow(t,12))*v;
+          const project=f*sin(PI*u)-.215;
+          p.x+=sign*edge.dz*project;p.z-=sign*edge.dx*project;
+          return p
+       },(u,t,p)=>tint(d+t0,p,1).multiplyScalar(.613+.857*t))
+    }
+    // Small tapering calcite teeth spring from the same wet beds as the
+    // source. A dark, narrow mineral band traces the saturated rock.
+    for(let i=0;i<28;i++){
+       const t=span*(i%2?-1:1)*r(.309,.545),size=r(.05,.174);
+       const anchor=faceAt(t,topAt(t)-.304),h=r(.381,1.961);
+       const c=tint(d+t,anchor,1);
+       banks.grid(7,4,(u,v)=>{
+          const a=u*tau,diam=size*pow(1-v,.833)*(1+.19*sin(a*3+i));
+          return new V(anchor.x+diam*cos(a),anchor.y+.161-h*v,anchor.z+diam*sin(a))
+       },(u,v)=>c.clone().multiplyScalar(.623+.346*v))
+    }
+    k.rock=banks.mesh(alcove,mineral,'瀑肩 · 胶结石唇与钙华阶池');
+    fallSheet(alcove,d,span,height,depth,false,k);
+    k.group=alcove;schedule.push({d,g:alcove,range:145});
  }
+
+ // The opening belongs to a continuous survey strip. A shaft can span
+ // two construction sections without snapping to either one's frame.
+ const wells=[[.215,1,3.74,.767],[.48,-1,8.13,1.01],[.509,1,4.347,.93],[.753,-1,4.239,.866]];
+ const wellSkins=[];
+ function seamNormal(d,a){
+    return gallery(d,a+.019).sub(gallery(d,a-.019))
+       .cross(gallery(d+.376,a).sub(gallery(d-.376,a))).normalize()
+ }
+ function bore(start,end,count,steps){
+    const out=[],ds=(end-start)/(count*steps),da=PI/radialCount;
+    for(const [f,side,width,scale]of wells){
+       // Retain the four surveyed axes. The *outer* ring shares every
+       // single edge of the surrounding rock. The cut at the actual lip
+       // is made by polar resampling several metres inside that boundary.
+       const oldN=max(2,Math.round(width/ds));
+       const original=Math.floor((f*length-start)/(steps*ds))*steps;
+       const j=original+clamp(Math.round((f*length-start)/ds)-original,oldN+1,steps-oldN-1);
+       const d=start+j*ds,s=section(d),v=vault(d),i=Math.round(radialCount*(.5+side*.083));
+       const aspect=width>6?.673:.731,rx=width*aspect/(da*v.w),rz=width*1.073/ds;
+       const m=max(4,ceilSafe(rx*1.69)),n=max(5,ceilSafe(rz*1.676));
+       const local=(x,z)=>[d+z*ds,(i+x-radialCount*.5)*da];
+       const cursor=k=>{
+          let x,z;
+          if(k<2*m){x=k-m;z=-n}
+          else if(k<2*m+2*n){x=m;z=k-2*m-n}
+          else if(k<4*m+2*n){x=3*m+2*n-k;z=n}
+          else{x=-m;z=4*m+3*n-k}
+          return {x,z,a:atan2(z/n,x/m)}
+       };
+       const N=4*(m+n),base=[];
+       for(let k=0;k<N;k++){
+          const {x,z}=cursor(k),[u,a]=local(x,z),p=gallery(u,a);
+          base.push({p,c:tint(u,p),normal:seamNormal(u,a)})
+       }
+       const shift=side*v.w*sin(4*da),phase=d*.027;
+       const rough=(a,t=0)=>1+.095*sin(3*a+phase+t*.4)+.069*cos(5*a-1.7*t-phase)
+          +.044*sin(9*a+.7+phase+1.6*t)+.028*cos(14*a+phase-.6*t);
+       const arcs=Array.from({length:N*2},(_,k)=>{
+          const {x,z,a}=cursor(k*.5),u=cos(a),l=sin(a),r=rough(a);
+          const uv=local(rx*u*r,rz*l*r);
+          const lip=s.at(shift+width*aspect*r*u,0,width*1.073*r*l);
+          const key=.5+.19*sin(7*a+.33)+.18*cos(4*a+phase)+.13*sin(11*a);
+          lip.y=gallery(...uv).y-(.217+.854*key)*min(1.7,width*.217);
+          return {x,z,a,u,l,r,uv,lip,key}
+       });
+       const height=max(...arcs.map(q=>q.lip.y)),topY=height+width*1.713+3.76;
+       const centre=s.at(shift,0),lift=side*width*.343;
+       const rings=[base],rims=[];
+       for(const t of [.198,.399,.612,.774,.918,1]){
+          const arr=arcs.map(({x,z,u,l,r,uv,a,lip,key})=>{
+             const [along,angle]=local(L(x,rx*u*r,t),L(z,rz*l*r,t));
+             const p=gallery(along,angle).lerp(lip,S(.531,1,t));
+             const edge=sin(t*PI);
+             p.y+=edge*(.114*cos(8*a+phase+7*t)-.126*key+.219*cos(4*a-11*t+phase));
+             const c=tint(along,p);
+             const pale=C(0xb2afa0,.64+.21*key+.092*sin(3*a+phase));
+             c.lerp(pale,S(.43,1,t)*.384).multiplyScalar(.923+.074*cos(8.43*t+1.02*key-1.2)+.1*t);
+             if(t===1)rims.push(p);
+             return {p,c}
+          });
+          rings.push(arr)
+       }
+       // Bent solution flutes, a recessed drip lip and two flaring beds
+       // meet an irregular skylight. All angular harmonics close at 2π.
+       for(const [t,rad,shade]of [[.008,.982,.861],[.023,.951,.903],[.046,.941,.723],
+          [.068,.974,.621],[.102,1.013,.708],[.156,1.026,.769],[.226,.994,.936],
+          [.328,1.021,.818],[.422,1.084,.978],[.549,1.093,1.06],[.65,1.169,1.21],
+          [.752,1.167,1.34],[.84,1.215,1.39],[.921,1.314,1.69],[1,1.361,1.86]]){
+          rings.push(arcs.map(({u,l,a,key,lip})=>{
+             const r=rough(a,t)*rad;
+             const X=shift+width*aspect*r*u+lift*t;
+             const Z=width*(1.073*r*l-.13*t);
+             const y=L(lip.y,topY+.208*sin(3*a+phase),t)+.25*sin(t*PI)*sin(5*a+phase+t*5);
+             const p=s.at(X,y,Z);
+             const c=tint(d+Z,lip).lerp(C(0xc1cbb6,.818+.185*key),S(0,.35,t)*.52+.16);
+             c.multiplyScalar(shade*(1+1.29*t*t)*(.849+.22*key));
+             return {p,c}
+          }))
+       }
+       out.push({d,h:v.h,side,width,scale,phase,s,ds,m,n,i,j,shift,aspect,centre,rings,rims,
+          axis:s.at(shift+lift,topY,-width*.13),height,owners:[],
+          covers:(u,w)=>abs(u-i)<m&&abs(w-j)<n})
+    }
+    return out
+ }
+ function ceilSafe(v){return Math.ceil(v-1e-8)}
+ // A warped ring connects its exact polygonal boundary to a finer ring
+ // with twice the vertex count. The zipper triangles avoid T junctions.
+ function connectRings(rings,skyPoint=null){
+    const xyz=[],cols=[],idx=[];
+    let last=0,prev=0;
+    for(let row of rings){
+       const M=row.length,offset=xyz.length/3;
+       for(let {p,c}of row){
+          xyz.push(p.x,p.y,p.z);cols.push(c.r,c.g,c.b)
+       }
+       if(prev){
+          const mult=M/prev;
+          for(let j=0;j<prev;j++){
+             const a=last+j,b=last+(j+1)%prev;
+             const k=offset+j*mult,next=offset+((j+1)*mult)%M;
+             if(mult===1)idx.push(a,b,next,a,next,k);
+             else idx.push(a,b,k+1,a,k+1,k,b,next,k+1)
+          }
+       }
+       prev=M;last=offset
+    }
+    if(skyPoint){
+       const k=xyz.length/3;
+       xyz.push(skyPoint.x,skyPoint.y,skyPoint.z);cols.push(1,1,1);
+       for(let j=0;j<prev;j++)idx.push(last+j,last+(j+1)%prev,k)
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(cols,3));
+    g.setIndex(idx);g.computeVertexNormals();
+    const norm=g.attributes.normal;
+    for(let i=0;i<rings[0].length;i++){
+       const a=rings[0][i].normal;if(!a)continue;
+       const f=norm.getX(i)*a.x+norm.getY(i)*a.y+norm.getZ(i)*a.z<0?-1:1;
+       norm.setXYZ(i,f*a.x,f*a.y,f*a.z)
+    }
+    g.computeBoundingSphere();partial9.compress?.(g);return g
+ }
+ const skyWindow=new T.ShaderMaterial({
+    uniforms:stoneAtmosphere,side:T.DoubleSide,vertexColors:true,
+    vertexShader:`varying vec3 viewK,transK;
+      void main(){
+         viewK=position-cameraPosition;transK=color;
+         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`uniform sampler2D grain10;uniform float night10,clock10;
+      varying vec3 viewK,transK;
+      void main(){
+         vec3 ray=normalize(viewK);
+         vec2 st=ray.xz/max(.14,abs(ray.y));
+         vec3 veil=texture2D(grain10,st*.977+vec2(.003,.0008)*clock10).rgb;
+         vec3 day=mix(vec3(.765,1.047,1.135),vec3(1.737,1.813,1.551),smoothstep(.21,.77,veil.g));
+         vec3 moon=mix(vec3(.057,.118,.191),vec3(.172,.298,.382),veil.g);
+         vec3 sky=mix(day,moon,night10)*transK;
+         gl_FragColor=vec4(sky,1.);
+         #include <tonemapping_fragment>
+         #include <colorspace_fragment>
+      }`
+ });
+ const shaftLight=new T.ShaderMaterial({
+   uniforms:stoneAtmosphere,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:`varying vec2 rayUvK;varying float limbK;varying vec3 rayColK;
+      void main(){
+         rayUvK=uv;rayColK=color;
+         vec3 q=(modelViewMatrix*vec4(position,1.)).xyz;
+         limbK=abs(dot(normalize(q),normalize(normalMatrix*normal)));
+         gl_Position=projectionMatrix*vec4(q,1.);
+      }`,
+   vertexColors:true,
+   fragmentShader:`uniform sampler2D grain10;uniform float night10,clock10;
+      varying vec2 rayUvK;varying float limbK;varying vec3 rayColK;
+      void main(){
+         vec2 p=rayUvK;float t=p.y;
+         float w=texture2D(grain10,vec2(cos(6.28318*p.x)*.8+1.41*t+clock10*.014,sin(6.28318*p.x)*.8+.056*t)).g;
+         float f=pow(clamp(limbK,0.,1.),1.784);
+         float open=smoothstep(.0,.256,t)*(1.-smoothstep(.907,1.,t));
+         float veil=texture2D(grain10,vec2(.13*cos(6.283*p.x)+.047*t,.23*sin(6.283*p.x)-.004*clock10)).g;
+         float depth=(.271+.661*w+.42*veil)*(.51+.49*t);
+         gl_FragColor=vec4(rayColK,(1.-.827*night10)*.197*f*open*depth);
+         #include <colorspace_fragment>
+      }`
+ });
+ function chamber(world,cut){
+   const {d,h,side,width,scale,phase,s,shift,aspect,rings,rims,axis,height}=cut;
+   const groupWell=group('天井 · '+zone(d).name,world);
+   const rock=draw(groupWell,connectRings(rings),mineral,'天井节理 · 溶蚀岩唇',false);
+   const mouth=rings.at(-1).map(q=>({p:q.p,c:C(0x9db4aa,.986)})),dome=[mouth];
+   for(let i=1;i<8;i++){
+      const a=i*PI/16,dist=cos(a);
+      dome.push(mouth.map(({p})=>{
+         const t=axis.clone().lerp(p,dist);t.y+=width*.733*sin(a);
+         return {p:t,c:C(0xffffff,.75+.276*sin(a))}
+      }))
+   }
+   const sky=draw(groupWell,connectRings(dome,axis.clone().add(new V(0,width*.733,0))),
+                  skyWindow,'天隙顶光 · 弧穹',false);
+   const foot=s.at(-side*vault(d).w*.276,.074,.523);
+   const origin=s.at(shift,height+.88);
+   const rays=[],colors=[],normals=[],uv=[],tri=[];
+   const rng=rnd(12123+Math.round(d*7));
+   for(let j=0;j<7;j++){
+      const angle=phase+j*2.395,r=j?.216+.263*rng():.04;
+      const q=s.at(shift+width*r*cos(angle)*aspect,height+2.713,width*r*sin(angle));
+      const p=foot.clone().add(new V(rng(-.653,.653)*width,-.117,rng(-.692,.692)*width));
+      const n=18,h=5,offset=rays.length/3,colour=C(0xc8f1e5,scale*(j?.043:.082));
+      const radius=width*(j?(.126+.277*rng()):.776);
+      const direction=p.clone().sub(q).normalize(),u=new V(direction.y,-direction.x,0).normalize(),v=direction.clone().cross(u);
+      for(let i=0;i<=h;i++)for(let k=0;k<=n;k++){
+         const a=k/n*tau,f=i/h,w=radius*L(.228,1,f);
+         const N=u.clone().multiplyScalar(cos(a)).addScaledVector(v,sin(a));
+         const z=q.clone().lerp(p,f).addScaledVector(N,w);
+         rays.push(z.x,z.y,z.z);colors.push(colour.r,colour.g,colour.b);uv.push(k/n,1-f);normals.push(N.x,N.y,N.z);
+         const b=offset+i*(n+1)+k;
+         if(i&&k)tri.push(b-2-n,b-1-n,b,b-2-n,b,b-1)
+      }
+   }
+   const geom=new T.BufferGeometry();
+   for(const [k,p,n]of [['position',rays,3],['color',colors,3],['normal',normals,3],['uv',uv,2]])geom.setAttribute(k,new T.Float32BufferAttribute(p,n));
+   geom.setIndex(tri);geom.computeBoundingSphere();
+   const sun=draw(groupWell,geom,shaftLight,'日光穹厅 · 天隙透光',false);sun.renderOrder=2;
+   const halo=Pocket.glow(groupWell,origin.x,height-2.318,origin.z,width*3.73,0xb3ded4,.136*scale);
+   const glint=Pocket.glow(groupWell,foot.x,.171,foot.z,width*2.639,0x91e1d7,.154*scale);
+   glint.scale.y*=.191;
+   const info={d,g:groupWell,range:186,halo,glint,scale,owners:cut.owners};
+   schedule.push(info);
+   wellSkins.push({d,h,side,width,rock,sky,sun,anchor:rings[0].length,rim:rims,axis,owners:cut.owners,info})
+ }
+
+ // The last ring looks out into a short continuation of the real water
+ // surface and the corresponding landing, sharing the outdoor meshes. The
+ // hemisphere lies entirely beyond the portal, never inside the gallery.
+ const gateSky=new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:true,
+    uniforms:{...stoneAtmosphere,coastHaze:{value:scene.fog?.color||C(0xa5cacc)}},
+    vertexShader:`varying vec3 coastRay;
+       void main(){coastRay=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
+         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D grain10;uniform vec3 coastHaze;uniform float clock10,night10;
+       varying vec3 coastRay;
+       void main(){
+          vec3 v=normalize(coastRay);
+          float y=v.y;
+          vec2 p=vec2(atan(v.z,v.x)*.978,y*3.73);
+          float c=texture2D(grain10,p+clock10*vec2(.004,0.)).g;
+          vec3 ocean=mix(vec3(.028,.264,.309),vec3(.349,.707,.713),smoothstep(-.42,.018,y));
+          vec3 haze=.45*coastHaze+vec3(.416,.598,.612);
+          vec3 cloud=mix(vec3(.277,.653,.887),vec3(.998,.966,.831),smoothstep(.48,.81,c));
+          vec3 sky=mix(haze,cloud,smoothstep(.017,.55,y));
+          vec3 colorOut=mix(ocean,sky,smoothstep(-.011,.036,y));
+          colorOut*=mix(vec3(1.),vec3(.119,.184,.228),night10);
+          gl_FragColor=vec4(colorOut,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+       }`
+ });
+ function coastView(o,id,world,terminal){
+    const d=o.gate.d,dir=o.gate.dir,s=section(terminal);
+    const groupGate=group('潮雾洞口',world);
+    fallSheet(groupGate,d,10.231,7.661,1,true);
+    const jetty=stops[id].group.clone(true);
+    jetty.visible=true;jetty.name='经洞口远望 · '+stops[id].title;groupGate.add(jetty);
+    const horizon=draw(groupGate,new T.SphereGeometry(id?73:49,32,14,0,PI),gateSky,'湾外天光',false);
+    horizon.rotation.y=-s.yaw+(dir<0?PI:0);
+    horizon.position.copy(s.at(0,.082));
+    const ext=id?73:49,width=vault(terminal).w*1.148+.38;
+    const g=new T.PlaneGeometry(1,1,24,24),a=g.attributes.position,b=g.attributes.uv;
+    for(let i=0;i<a.count;i++){
+       const t=b.getY(i),u=2*b.getX(i)-1,l=ext*t,D=terminal-dir*l;
+       const x=u*(width+.463*l+.0079*l*l);
+       // Match the cave water at every single seam vertex, including UVs.
+       const p=point(D,x,0);
+       a.setXYZ(i,p.x,0,p.z);b.setXY(i,D,x)
+    }
+    g.computeBoundingSphere();
+    const sheet=draw(groupGate,g,waterMaterial,'海湾 · 外埠水道',false);
+    sheet.renderOrder=1;
+    // Continue the submerged sill beneath the new apron. Sharing the
+    // terminal ring prevents a pale under-water arc when looking back.
+    const bank=batch();
+    bank.grid(14,24,(u,t)=>{
+       const D=terminal-dir*t*ext,r=2*u-1,foot=vault(terminal).w*1.217;
+       const p=point(D,r*(foot+.521*t*ext+.0086*t*t*ext*ext),-1.241-2.786*sin(u*PI));
+       p.y+=.33*N(D*.149,13*u)-3.37*S(0,.81,t);return p
+    },(u,t,p)=>C(0x327162,.359+.847*N(p.x*.37,p.z*.54)).lerp(C(0x387879),S(0,.68,t)));
+    const bed=bank.mesh(groupGate,mineral,'潮下石槽 · 外湾延续');
+    // Reuse the outer arch survey at the portal, not the flat end of
+    // a cut cylinder. There is no geometry spanning the boat opening.
+    const returnRock=batch();
+    returnRock.grid(radialCount,9,(u,t)=>{
+       const p=gallery(terminal,(u-.5)*PI);
+       const q=o.rings[0][Math.round(u*radialCount)];
+       p.lerp(q,t);
+       const depth=sin(PI*t)*(.486+.197*sin(19.42*u));
+       p.x-=depth*s.dx*dir;p.z-=depth*s.dz*dir;
+       return p
+    },(u,t,p)=>tint(terminal,p,1).multiplyScalar(1.132+1.047*t));
+    const arch=returnRock.mesh(groupGate,mineral,'潮洞石唇 · 外拱收口');
+
+    const p=s.at(0,2.212,-dir*4.12);
+    const halo=Pocket.glow(groupGate,p.x,p.y,p.z,13.97,0xd1dad1,.247);
+    schedule.push({d,g:groupGate,halo,range:136,scale:1,coast:true});
+    return {g:groupGate,sheet,d,terminal,jetty,horizon,bed,arch}
+ }
+
  function studio(){
    const world=new T.Scene();world.name='云瀑地下河';world.background=C(0x0c242a);world.fog=new T.FogExp2(0x153137,.013);
    const ambient=new T.HemisphereLight(0xc6e8ef,0x739d98,1.154),
      fill=new T.DirectionalLight(0xffddb3,1.186),lamp=new T.PointLight(0xffbe74,5.18,7.31,1.92);
    fill.position.set(6,11,-8);world.add(ambient,fill,lamp);
    const start=portals[0].entrance-1,end=portals[1].entrance+1,count=Math.ceil((end-start)/41);
-   for(let i=0;i<count;i++)reach(L(start,end,i/count),L(start,end,(i+1)/count),world);
-   for(let [frac,side,span,h] of cascades)altar(world,frac,side,span,h);
+   const steps=Math.ceil((end-start)/count/1.672),holes=bore(start,end,count,steps);
+   for(let i=0;i<count;i++)reach(L(start,end,i/count),L(start,end,(i+1)/count),world,holes,i*steps,steps);
+   for(let c of holes)chamber(world,c);
+   for(let k of sources)altar(world,k);
    for(let d=30;d<length-58;d+=19.769){
       const v=vault(d),s=section(d),k=Math.round(d/19.769)%2?1:-1,x=k*max(4.021,min(7.21,v.w*.805)),
         p=s.at(x,.971),g=group('暗河 · 引航灯',world),light=model(g,false);
@@ -841,16 +1451,8 @@ const Karst10=(()=>{
    mesh.setAttribute('position',new T.Float32BufferAttribute(pts,3));
    stars.add(new T.Points(mesh,new T.PointsMaterial({color:0x91ccd8,size:.098,map:Pocket.dotMap,transparent:true,depthWrite:false,opacity:.834,blending:T.AdditiveBlending})));
    schedule.push({g:stars,d:length*.614,range:122});
-   for(const o of portals){
-      const d=o.gate.d,p=point(o.entrance,0,1.716);
-      const groupGate=group('潮雾洞口',world);
-      fallSheet(groupGate,d,10.231,7.661,1,true);
-      const sky=new T.MeshBasicMaterial({color:0x98bcc2,side:T.DoubleSide});
-      const disk=draw(groupGate,new T.CircleGeometry(11.76,36),sky,'潮雾背光',false);
-      disk.position.copy(p);disk.rotation.y=-section(o.entrance).yaw;
-      const halo=Pocket.glow(groupGate,p.x,2.111,p.z,15.6,0xb6d1cf,.413);
-      schedule.push({d,g:groupGate,halo,bright:sky,range:126,scale:1})
-   }
+   const exterior=portals.map((p,i)=>coastView(p,i,world,i?end:start));
+   const reflective=[...panels,...exterior];
    const mirror=new T.WebGLRenderTarget(512,288,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
    const camera=new T.PerspectiveCamera(),transition=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
    mirrorMap.value=mirror.texture;
@@ -864,23 +1466,23 @@ const Karst10=(()=>{
      if(mirror.width!==width||mirror.height!==h)mirror.setSize(width,h);
      const range10=high?138:optics.quality()===0?91:113;
      for(let {a,b,g} of panels)g.visible=d>=a-range10&&d<=b+range10;
-     for(let {g,d:s,range,halo,bright} of schedule){
-       g.visible=abs(s-d)<range;
-       if(g.visible&&bright){
-         const power=1-.884*depthNight.value;
-         bright.color.setRGB(power,power,1-.763*depthNight.value);
-         halo.material.opacity=.424*power
+     for(let {g,d:s,range,halo,glint,owners,scale,coast} of schedule){
+       g.visible=owners?owners.some(strip=>strip.visible):abs(s-d)<range;
+       if(g.visible&&glint){
+          const f=1-.819*depthNight.value;
+          halo.material.opacity=.134*scale*f;glint.material.opacity=.117*scale*f
        }
+       if(g.visible&&coast)halo.material.opacity=.223*(1-.847*depthNight.value)
      }
      lamp.position.copy(rider);
      if(always||state.time<prev||state.time-prev>(high?.032:.052)){
        prev=state.time;camera.copy(cam,false);camera.position.y=-cam.position.y;
        camera.rotation.set(-cam.rotation.x,cam.rotation.y,-cam.rotation.z,'YXZ');camera.updateMatrixWorld();
        wetMatrix.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-       for(const v of panels)v.sheet.visible=false;
+       for(const v of reflective)v.sheet.visible=false;
        const old=ren.getRenderTarget();
        try{ren.setRenderTarget(mirror);ren.clear();ren.render(world,camera)}
-       finally{for(const v of panels)v.sheet.visible=true;ren.setRenderTarget(old)}
+       finally{for(const v of reflective)v.sheet.visible=true;ren.setRenderTarget(old)}
      }
      if(blend>=.999){Pocket.drawScene(world);return}
      const w=min(canv.width,1440),y=Math.round(w/cam.aspect);
@@ -892,7 +1494,7 @@ const Karst10=(()=>{
        ren.render(overlay,screen)
      }finally{ren.autoClear=clear;ren.setRenderTarget(null)}
    }
-   return {world,render,mirror,transition,count,panels,schedule}
+   return {world,render,mirror,transition,count,panels,schedule,wellSkins,sources,drops10,pools,exterior}
  }
 
  let pocket=null,running=null;
@@ -1065,7 +1667,12 @@ const Karst10=(()=>{
      const m=min(lensD-gates[0].d,gates[1].d-lensD);
      s.blend=S(-2.747,2.631,m);s.draw=s.blend>.001?drawSession:null
    };
-   s.cast=t=>attach(s.draw?pocket.world:scene,t);
+   s.cast=t=>{
+     // Keep the current on the same clock as the live lens. A boat
+     // held motionless for a picture still sees the water drift by.
+     poolClock.value=t;depthNight.value=nightMix.value;
+     attach(s.draw?pocket.world:scene,t)
+   };
    s.net=()=>({from:s.from,driver:s.driver,d:s.d,mode:s.mode,age:s.age,gear:s.gear,hold:s.hold,speed:s.speed,
      revision:s.revision,ready:s.ready,done:s.done,time:Trips.clock()});
    s.enter=()=>{

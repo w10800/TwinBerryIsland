@@ -4,7 +4,7 @@
 <div id="loading" role="status" aria-live="polite">
  <div class="where10"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M19.5 10c0 5.1-5.3 10.3-7.5 12-2.4-1.7-7.5-6.9-7.5-12a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>澜心洲</div>
  <div class="wordmark10"><span class="voyage10">TWIN BERRY ISLAND</span><strong>双莓岛</strong><span class="edition10">10.2　·　澜江与山城</span></div>
- <div id="tide" aria-hidden="true"><i></i></div>
+ <div id="tide" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
  <span class="process10" id="arrivalState10">正在铺设山径和海岸街区…</span>
 </div>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
@@ -64,11 +64,18 @@
 </div>
 <div id="dialogue"><div><b id="speaker"></b><span>岛民</span></div><p id="speech"></p><div><button id="route">标在地图上</button><button id="bye">再见　E</button></div></div>
 <div id="shade" hidden><section id="sheet"><header><div><small>双莓岛　/　一起度假</small><h2 id="heading"></h2></div><button id="close" aria-label="关闭">×</button></header><div id="content"></div></section></div>
+<div id="graphicsRecovery10" role="alert" hidden><span id="graphicsStatus10"></span><button type="button" id="graphicsRetry10" hidden>重新打开</button></div>
 <div id="err" role="alert" hidden><span id="errorNote"></span><button id="closeError" type="button" hidden>关闭提示</button></div>
 <script>
 (()=>{
  const box=document.getElementById('err'),note=document.getElementById('errorNote'),dismiss=document.getElementById('closeError');
  dismiss.onclick=()=>{box.hidden=true};
+ window.addEventListener('unhandledrejection',e=>{
+   if(!document.body.dataset.ready){
+     box.hidden=false;
+     note.textContent='游戏载入异常　'+(e.reason?.message||'请重新载入游戏。')
+   }
+ });
  window.addEventListener('error',e=>{
    const ready=document.body.dataset.ready==='true';
    box.hidden=false;dismiss.hidden=!ready;
@@ -77,7 +84,30 @@
 })();
 </script>
 <!--ROOM--><!--LIB-->
-<script>(()=>{'use strict';
+<script>(async()=>{'use strict';
+// Release the inline DOM copy once this isolated, offline script is parsed.
+// Never keep keyboard shortcuts active behind the loading screen.
+const startup10=(()=>{
+ const script=document.currentScript;
+ const indicator=document.querySelector('#tide i'),label=document.getElementById('arrivalState10');
+ let last=-1;
+ function pause(labelText,progress){
+    if(labelText)label.textContent=labelText;
+    if(progress>last){
+       last=progress;
+       indicator.style.width=progress+'%';
+       indicator.parentElement.setAttribute('aria-valuenow',String(progress))
+    }
+    return new Promise(resolve=>setTimeout(resolve,0))
+ }
+ function input(e){
+    if(document.body.dataset.ready==='true'){removeEventListener('keydown',input,true);return}
+    e.stopImmediatePropagation()
+ }
+ addEventListener('keydown',input,true);
+ setTimeout(()=>script?.remove(),0);
+ return pause
+})();
 const data=/*data*/;
 const civicSpec=/*catalog*/;
 /*modules*/

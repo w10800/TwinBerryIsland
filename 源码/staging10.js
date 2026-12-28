@@ -49,7 +49,7 @@ const Stage10=(()=>{
  async function send(queue,cap,batch,serial){
     let i=0;
     while(i<queue.length&&cap>=43008){
-       if(serial!==ticket||ren.getContext().isContextLost()||ren.getRenderTarget())return;
+       if(serial!==ticket||document.hidden||ren.getContext().isContextLost()||ren.getRenderTarget())return;
        if(serial&&state.modal!=='map')return;
        let n=0,bytes=0;
        while(i<queue.length&&bytes<batch){
@@ -91,7 +91,7 @@ const Stage10=(()=>{
    return choices.sort((a,b)=>b.weight-a.weight)
  }
  function start(){
-    if(!enabled||fxPreference==='light')return;
+    if(!enabled||document.hidden||fxPreference==='light')return;
     // The microtask follows the other synchronous layout and LOD passes.
     mapLoad.push(Promise.resolve().then(()=>{
        collect();

@@ -5,7 +5,7 @@ if(liteDevice&&ren.capabilities.isWebGL2){
  const packed=new Set();
  scene.traverse(o=>{
   const g=o.geometry;
-  if(!g||packed.has(g)||!g.attributes.position||g.attributes.position.count<128)return;
+  if(!g||o.userData.keepFloats||o.isSkinnedMesh||packed.has(g)||!g.attributes.position||g.attributes.position.count<128)return;
   packed.add(g);
   for(const key of ['normal','color','finishUV']){
    const a=g.getAttribute(key);
@@ -16,9 +16,9 @@ if(liteDevice&&ren.capabilities.isWebGL2){
     for(let i=0;i<count;i++)v[i]=Math.round(clamp(a.array[i],-1,1)*32767);
     g.setAttribute(key,new T.BufferAttribute(v,a.itemSize,true))
    }else{
-    const v=new Uint16Array(count);
-    for(let i=0;i<count;i++)v[i]=T.DataUtils.toHalfFloat(a.array[i]);
-    g.setAttribute(key,new T.Float16BufferAttribute(v,a.itemSize))
+    const v=new T.Float16BufferAttribute(count,a.itemSize);
+    for(let i=0;i<count;i++)v.array[i]=T.DataUtils.toHalfFloat(a.array[i]);
+    g.setAttribute(key,v)
    }
   }
  });

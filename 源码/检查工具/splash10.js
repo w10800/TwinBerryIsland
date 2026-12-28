@@ -253,7 +253,21 @@
        let draw=0,tri=0;
        A.root.traverseVisible(o=>{if(o.geometry){if(o.isMesh)tri+=(o.geometry.index||o.geometry.attributes.position).count*(o.count||1)/3;draw++}});
        R.budget.push([y,draw,Math.round(tri)]);
-       if(y>=199)check(draw<=3&&tri<5600,'远景预算',draw,tri)
+       if(y>=199){
+           check(draw<=3&&tri<5600,'远景预算',draw,tri);
+           // From the starting shore the roof must still have four posts
+           // when fine geometry and hinges leave the render list.
+           VFX.proxy.updateWorldMatrix(true,true);
+           const ray=new T.Raycaster();
+           for(const side of [-1,1])for(const end of [-1,1]){
+              const x=Z.x+side*(6.451*.5-.642),z=101.875+end*(5.017*.5-.611);
+              for(const h of [.172,1.76,3.014]){
+                 ray.set(new V(x,Z.platform+h,z-.4),new V(0,0,1));
+                 ray.far=.66;
+                 check(ray.intersectObject(VFX.proxy,true).length>0,'远景遮阳棚立柱',side,end,h)
+              }
+           }
+       }
      }
    })
  }finally{

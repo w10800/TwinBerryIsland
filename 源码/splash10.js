@@ -1663,11 +1663,25 @@ const Splash10=(()=>{
    }
    for(let s of [-1,1]){
      const x=148.46+10.305*s;
-     m.panel(x,4.31,63.84,17.797,.117,6.201,teak,plain,0,[.303,0,0]);
-     m.panel(x,7.31,63.95,17.962,.171,6.586,stone,plain,0,[.273,0,0]);
+     // The grandstand rests on five stepped plinths. Match the near
+     // fabric profile at both rows of posts, including the open sea side.
+     for(let j=0;j<5;j++){
+       const z=65.62-1.098*j,y=YD+.362*(j+1);
+       m.panel(x,(y-.33)*.5,z,17.749,y+.33,1.102,stone);
+       m.panel(x,y+.391,z-.258,16.937,.272,.538,j===2?teal:teak)
+     }
+     const fabric=(a,t)=>[x+8.961*a,6.14+1.718*(1-t)+.781*(1-a*a)+.197*sin(a*TAU),60.697+6.558*t];
+     for(let j=0;j<12;j++){
+       const a=j/6-1,b=a+1/6;
+       m.face(fabric(a,0),fabric(b,0),fabric(b,1),fabric(a,1),j%5===0?teal:j%2?salt:0xe8dac4)
+     }
      for(let i of [-1,1]){
-       m.disc(x+8.213*i,3.929,61.13,.141,7.937,deep,plain,6);
-       m.disc(XT+2.737*s,TALL*.49,104.098+3.998*i,.199,TALL,deep,plain,7)
+       const a=8.216*i/8.961;
+       for(const t of [.066,.986]){
+          const [u,h,z]=fabric(a,t);
+          m.panel(u,h/2,z,.247,h+.141,.247,t>.5?bronze:deep)
+       }
+       m.disc(XT+2.737*s,TALL*.49,104.098+3.998*i,.225,TALL,deep,plain,7)
      }
      for(let j=0;j<54;j++){
        const a=channel(TAU*j/54,s*outer),b=channel(TAU*(j+1)/54,s*outer);
@@ -1685,12 +1699,65 @@ const Splash10=(()=>{
      m.panel(x,YD+3.318,105.469,12.347,.136,2.731,j%2?teal:salt);
      for(let s of [-1,1])m.disc(x+s*5.61,YD+1.642,105.42,.081,3.367,deep,plain,6)
    }
-   m.panel(XT,TALL+3.319,101.88,6.453,.247,5.014,teak);
-   m.panel(76.941,9.905,101.858,38.885,.349,2.561,stone,plain,0,[0,0,-.48]);
-   for(let [x,h,z] of landings)m.disc(x,h*.5,z,.108,h,deep,plain,6);
+   // The zipline is silhouetted against the sky from the arrival beach.
+   // Keep the load path continuous in this batch, out to the last LOD.
+   const shadeZ=101.875;
+   for(let i=0;i<9;i++){
+     const x=XT+6.451*((i+.5)/9-.5);
+     m.panel(x,TALL+3.344+.055*sin(2.848*i),shadeZ,6.455/9,.156,5.017,i%4?salt:teal)
+   }
+   for(let s of [-1,1]){
+     const z=shadeZ+s*(5.017*.5-.611),pierZ=104.098+s*3.998;
+     m.panel(XT,TALL+3.215,z,6.45,.263,.225,teal);
+     for(let k of [-1,1]){
+       const u=XT+k*(6.451*.5-.642);
+       m.panel(u,TALL+1.633,z,.249,3.35,.249,bronze);
+       m.pole([u,TALL+2.22,z],[u-k*.819,TALL+3.24,z],.094,gold,plain,5)
+     }
+     // Brace both faces and join the edge beams to the platform.
+     for(let n=0;n<4;n++){
+       const h=1.46+n*4.263,hi=h+4.216;
+       for(let k of [-1,1]){
+          m.pole([XT+2.737*k,h,pierZ],[XT-2.737*k,hi,pierZ],.113,n%2?teal:0xabc1c6,plain,5)
+       }
+       m.panel(XT,hi,pierZ,5.583,.198,.282,bronze);
+       m.panel(XT+s*2.737,hi,104.098,.213,.218,7.991,deep)
+     }
+     m.panel(XT,TALL-.382,pierZ,7.027,.316,.384,deep);
+     m.panel(XT,TALL+1.062,104.098+s*4.683,6.22,.101,.134,gold);
+     m.panel(XT+s*2.338,TALL+1.7,ZT,.278,3.49,.278,bronze);
+     m.panel(XT+s*3.471,TALL+1.062,104.098,.127,.114,9.482,bronze);
+     for(const z0 of [99.362,104.003,108.812])
+       m.panel(XT+s*3.471,TALL+.526,z0,.121,1.103,.144,bronze)
+   }
+   m.panel(XT,ZY+.354,ZT,4.977,.331,.353,deep);
+   m.panel(XT,ZY+.476,ZT-.172,2.938,.718,.171,teal);
+   m.panel(XT,ZY+.09,ZT,.264,.435,.401,bronze);
+   m.panel(XT,ZEND+.17,ZE,4.374,.35,.326,deep);
+   // Carry the same five stair pitches, four rests and guard rails as
+   // the close model instead of stretching one slab over the whole run.
+   let lower=94.176,base=YD;
+   for(let n=0;n<5;n++){
+      const upper=lower-18*.334,t=base+3.6,mid=(upper+lower)/2;
+      const angle=[0,0,-Math.atan2(3.6,18*.334)],len=hypot(3.6,18*.334);
+      m.panel(mid,base+1.672,stairZ,len+.184,.384,2.571,stone,plain,0,angle);
+      if(n<4)m.panel(upper-.554,t-.149,stairZ,1.151,.298,2.564,stone);
+      for(let k of [-1,1]){
+         const z=stairZ+k*1.187,x=upper-(n<4?.554:0);
+         m.panel(mid,base+2.921,z,len+.118,.098,.141,gold,plain,0,angle);
+         m.panel(mid,base+1.594,z,len+.213,.239,.214,teal,plain,0,angle);
+         m.panel(x,t/2,z,.263,t+.03,.27,deep);
+         for(let j=0;j<3;j++)m.panel(lower-6.012*j/3,base+j*1.2+.51,z,.1,1.268,.097,bronze);
+         if(n<4)m.panel(x,t+1.12,z,1.2,.109,.128,gold);
+         if(n)m.pole([x,t-3.872,z],[x+2.037,t-1.596,z],.112,teal,plain,5)
+      }
+      lower=upper-1.108;base=t
+   }
    for(let i=0;i<12;i++){
      const z=L(ZT,ZE,i/12),w=L(ZT,ZE,(i+1)/12);
-     m.pole([XT,lineY(z),z],[XT,lineY(w),w],.048,deep,plain,5)
+     // Cover a full pixel on a distant skyline so the rope does not
+     // break into a dashed line during the switch to the horizon batch.
+     m.pole([XT,lineY(z),z],[XT,lineY(w),w],.099,0x324851,plain,6)
    }
    m.end()
  }

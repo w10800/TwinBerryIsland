@@ -299,33 +299,6 @@ const Guests9=(()=>{
 
  // Character-local forward is positive Z. Walking and seated heights use
  // shoe contact, so the origin stays independent of each character’s scale.
- const temp=new V(),toe=new V();
- function paceFeet(s){
-   const a=s.actor,b=a.bones,H=s.lane.sit,F=s.ankle;
-   if(H){
-     a.root.position.y=s.y+H+.101-.49*a.scale;
-     for(let j of [7,13]){
-       const leg=b[j],knee=b[j+1],foot=b[j+2];
-       leg.rotation.z=(j===7?1:-1)*.091;
-       const y=foot.getWorldPosition(temp).y;
-       const adjust=clamp((y-s.y-F*a.scale)/.385,-.14,.22);
-       leg.rotation.x+=adjust;knee.rotation.x-=adjust
-     }
-     return
-   }
-   // A pair of sole samples per shoe prevents the planted heel from
-   // slipping through the stone in the low point of a walking stride.
-   let low=Infinity;
-   for(let j of [9,15]){
-     const shoe=b[j];
-     shoe.updateWorldMatrix(true,false);
-     for(let z of [-.049,.167]){
-       const h=toe.set(0,-F,z).applyMatrix4(shoe.matrixWorld).y;
-       low=min(low,h)
-     }
-   }
-   a.root.position.y+=clamp(s.y-low,-.02,.053)
- }
 
  // A hanging load follows the palm. For a book or drink, the desired
  // contact is on the prop instead. Solve the arm in two segments with a
@@ -469,11 +442,9 @@ const Guests9=(()=>{
    strength.setX(pads.count,shade);pads.setMatrixAt(pads.count++,padMatrix)
  }
  function shadows(s){
-   for(let i of [9,15]){
-     const shoe=s.actor.bones[i];
-     shoe.localToWorld(toe.set(0,-s.ankle,.051));
-     const lift=max(0,toe.y-s.y),yaw=s.yaw+(i===9?.058:-.058);
-     groundPad(toe.x,s.y,toe.z,yaw,.257+lift*.677,.424+lift*.647,.724*Math.exp(-14*lift))
+   for(const f of s.pedestrian10.feet){
+     const lift=f.clear;
+     groundPad(f.x,f.h,f.z,s.yaw+f.roll,.257+lift*.677,.424+lift*.647,.724*Math.exp(-17*lift))
    }
    if(s.lane.item==='case')groundPad(s.prop.position.x,s.y,s.prop.position.z,s.yaw,.491,.658,.636)
  }
@@ -651,7 +622,14 @@ const Guests9=(()=>{
    if(end){
      s.dir=s.next===last?-1:1;
      s.pauseLook=s.lane.look+(s.next===0?.362:0);
-     s.wait=(s.lane.item==='case'?1.291:2.484)+3.818*hash(s.lane.i,++s.turns)
+     const luggage=s.lane.item==='case';
+     const browse=['guide','read','basket','cup'].includes(s.lane.item);
+     s.wait=(luggage?1.711:browse?5.74:3.18)+(luggage?3.81:browse?6.512:4.847)*hash(s.lane.i,++s.turns)
+   }else if(hash(s.lane.i+s.turns*13,s.next+73)<.324){
+     // Look at an intermediate display on some visits. The point is a
+     // surveyed waypoint, away from doors, shelves and action markers.
+     s.pauseLook=s.lane.look+.267*s.dir;
+     s.wait=1.611+hash(s.next,s.lane.i+s.turns*5)*3.126
    }
    s.next=clamp(s.next+s.dir,0,last)
  }
@@ -767,14 +745,18 @@ const Guests9=(()=>{
    const look=talking?clamp((s.y+1.592-P.y-1.59)*.287,-.216,.232):
      p.item==='read'||p.item==='guide'||p.item==='book'?s.focus*.276:.036*sin(now*.833)-s.sip*.111;
    const actor=s.actor;
-   actor.root.position.set(s.x,s.y,s.z);actor.root.rotation.y=s.yaw;
+   const lip=p.sit>.495?.213:0;
+   const motion=Pedestrian10.pose(s,p,t,s.x+sin(s.yaw)*lip,s.y,s.z+cos(s.yaw)*lip,s.yaw,
+       actor.scale,Pedestrian10.style(cast[s.slot]),p.seed,s.velocity,p.sit);
+   Pedestrian10.sync(actor,motion);
    actor.pose(now,s.velocity,false,p.sit?'休息':'',look,talking&&s.talk>0);
+   Pedestrian10.finish(actor,motion,!talking&&!(p.sit||idle),false);
    if(talking&&p.sit){
      const d=shortAngle(Math.atan2(P.x-s.x,P.z-s.z)-s.yaw);
      actor.bones[1].rotation.y+=clamp(d*.326,-.269,.269);
      actor.bones[3].rotation.y+=clamp(d*.632,-.523,.523)
    }else if(idle)actor.bones[3].rotation.y+=.143*sin(now*.891);
-   paceFeet(s);carry(s,t);
+   carry(s,t);
    const sx=p.sit?.219:.036;
    s.shadow.position.set(s.x+sx*sin(s.yaw),s.y+.011,s.z+sx*cos(s.yaw));s.shadow.rotation.y=s.yaw;
    s.shadow.scale.set(.644,.848,.815);

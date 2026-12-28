@@ -646,6 +646,9 @@ const Quarters9=(()=>{
     f.title=text;
     const entry=point(f,0,0,0,PI);
     f.public={index:i,number:f.level,title:text,...entry};
+    // Retain the floor's actual outline for the acoustic pass, even
+    // when only the street-facing shell is drawn.
+    (b.record.enclosures??=[]).push({x,y,z,w,d,h,type,a:b.angle});
     b.record.floors.push(f.public);b.levels.push(f);return f
   }
   function apartment(x,z,w,d,floors,theme,y0,k,door,side,wing){
@@ -5409,7 +5412,7 @@ function courtLife({x,z,w,d,st,mirror,twice,G,gate,rear,wing,side,m}){
  Trips.point('hoodCourt','海风合院',556,1.674,-308,-1.22,.07,'石墙中间的木门通往庭院。向南是通往海滩的步道。');
  // V8's walkers retain their gait, greeting, collision and route callbacks.
  function resident(type,name,x,z,lines){
-   npc(type,name,x,z,0,2.14,lines);
+   npc(type,name,x,z,0,2.14,lines,'visitor');
    let person=people[people.length-1];person.ground=diskShadow();person.act.range=2.98
  }
  resident('host','阿禾 · 花艺师',709,-509.46,[

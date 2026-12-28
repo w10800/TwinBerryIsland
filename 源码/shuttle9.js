@@ -529,7 +529,7 @@ const Shuttle9=(()=>{
      const actor=makeActor(driver?(index===1?'coach':'host'):(index===1?'host':'guide'),null,driver?'driver':'visitor');
      const node=actor.root;
      node.name=driver?'接驳驾驶员':'观光乘客';
-     node.position.set(driver?.569:-.569,.517,driver?1.941:-1.043);
+     node.position.set(driver?.569:-.569,.92-.396*actor.scale,driver?2.058:-.924);
      node.traverse(o=>{
        if(!o.isMesh)return;
        o.userData.shuttleActor=true;
@@ -552,9 +552,8 @@ const Shuttle9=(()=>{
        }
        actor.pose(t,0,false,'休息',driver?.039:-.057,false);
        if(driver){
-         actor.bones[1].rotation.x=.032+.014*sin(t*1.01);
-         if(actor.grip?.morphTargetInfluences)actor.grip.morphTargetInfluences[3]=.978;
-         actor.rowWith(steering,.181,-1,.036,0)
+         const hip=a.position.y+.49*actor.scale;
+         CabinCrew10.steer(actor,t,steering.rotation.z,1.141-hip,2.401-a.position.z,.199,.643,.468-hip,2.491-a.position.z)
        }else{
          actor.bones[3].rotation.y-=.232+.144*cos(t*.243);
          for(let j of [7,13]){actor.bones[j].rotation.x=-1.323;actor.bones[j+1].rotation.x=1.343}

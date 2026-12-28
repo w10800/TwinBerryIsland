@@ -499,6 +499,9 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  }
  for(let [attr,a,k] of [['position',pos,3],['color',cols,3],['uv',uvs,2],['sewing',kinds,1],['skinWeight',weights,4]])geom.setAttribute(attr,new T.Float32BufferAttribute(a,k));
  geom.setAttribute('skinIndex',new T.Uint8BufferAttribute(ids,4));geom.setIndex(index);geom.computeVertexNormals();
+ // The shader closure outlives its garment builder. The typed attributes
+ // already own a copy of every value, including the original skin weights.
+ for(const scratch of [pos,cols,index,weights,ids,uvs,kinds])scratch.length=0;
  const pattern={source:geom,start:skirtStart*3,end:skirtCount*3,y0,female:female&&!operator};
  if(garmentPatterns10.size>=12)garmentPatterns10.delete(garmentPatterns10.keys().next().value);
  garmentPatterns10.set(patternKey,pattern);

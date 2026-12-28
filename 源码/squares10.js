@@ -13,6 +13,7 @@ const CitySquares10=(()=>{
    twin:['云庭连廊',Twin10,'进入大堂乘观景梯，经空中连廊到另一座塔。']
  };
  const hues=[0x336688,0x417487,0x377a72,0x7f5b41,0x4a7086,0x408273,0x5b7360,0xab6e59];
+ const closePool=Forms10.pool();
  const places=[],gardens=[],extensions=[],models=new Map(),silent={};
  for(const key of ['face','pole','disc','bulb','pipe','hoop','primitive','box','panel'])silent[key]=()=>{};
  const city=R8.group('市心 · 文化与滨水生活',scene);
@@ -29,7 +30,10 @@ const CitySquares10=(()=>{
     const holder=reuse?reuse.clone(true):new T.Group();root.add(holder);
     const [main,close,distant]=reuse?holder.children:['主体','近处陈设','轮廓'].map(t=>R8.group(t,holder));
     const batch=p=>reuse?silent:R8.model(p,p!==distant);
-    const m=batch(main),fine=batch(close),far=batch(distant);
+    // The inn owns its own dynamic visibility/index cache. Keep it
+    // separate; the other modules use static R8 close-detail batches.
+    if(reuse)Forms10.share(reuse.children[1],close);
+    const m=batch(main),fine=reuse||type==='inn'?batch(close):Forms10.model(close,true),far=batch(distant);
     const box=(u,v,w,d,lo,hi,kind='wall',angle=0)=>block(x+c*u+sn*v,z+c*v-sn*u,w,d,(angle+a)/rad,y+lo,y+hi,kind);
     const skin=depth=>{
        const register=Skins10.create(x,y,z,depth);
@@ -102,12 +106,14 @@ const CitySquares10=(()=>{
     s.stock=true
  }
  function update(cam,quality){
+    closePool.begin();
     const {x,y,z}=cam.position;
     for(const s of all){
        const r=s.type==='twin'&&s.q.eastCourt?clamp(x-s.x,0,84):0;
        const d=(s.x+r-x)**2+(s.z-z)**2+(s.y+11-y)**2;
        s.root.visible=d<2680**2;if(!s.root.visible)continue;
-       const close=d<(s.type==='ravine'?(quality===0?87:137):(quality===0?67:85))**2,primary=d<(quality===0?363:487)**2;
+       const cut=s.type==='ravine'?(quality===0?87:137):(quality===0?67:85);
+       const close=d<cut**2,primary=d<(quality===0?363:487)**2;
        s.main.visible=primary;s.distant.visible=!primary;s.close.visible=close;
        s.group.visible=close||s.type==='oasis'&&primary;
        const tower=s.type==='twin'||s.type==='podium';
@@ -115,7 +121,9 @@ const CitySquares10=(()=>{
           near(s);
           if(tower){s.close.visible=true;s.group.visible=true}
        }
+       closePool.mark(s.close,s.close.visible,d,tower?193:cut)
     }
+    closePool.end()
  }
  game.tick((t,dt)=>{
    for(const s of all)if(s.root.visible&&s.close.visible)for(const fn of s.updates)fn(t,dt)

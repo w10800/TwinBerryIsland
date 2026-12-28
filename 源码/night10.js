@@ -75,7 +75,7 @@ const Night10=(()=>{
        float swing=smoothstep(.0,.16,f)*(.27+.73*sin(3.14159*f));
        p.y+=swing*(.46*sin(tide*2.-p.x*.133+p.z*.14)+openPetals*1.42);
        p.z+=.45*swing*cos(tide*2.+p.x*.21);
-       energy*=.71+.61*pulse;
+       energy*=.32+.31*pulse;
      }
      if(k<.5){
        // Staggered foot-to-crown washes on real posts, then the awnings.
@@ -136,22 +136,22 @@ const Night10=(()=>{
  for(let booth=0;booth<3;booth++)for(let k of [-1,1]){
    const x=938+32*booth,ink=[.95,.09,1.96][(booth+(k>0?1:0))%3];
    for(let sign of [-1,1]){
-     seam(8,t=>[x+sign*(2.61+5.28*t),5.347,mid+k*7.105],Y,.073,ink,.66);
+     seam(8,t=>[x+sign*(2.61+5.28*t),5.347,mid+k*7.129],Y,.073,ink,.66);
      const profile=t=>[x+sign*8.064,6.058+1.438*sin(PI*t)+.287*cos(PI*t),mid+k*(20.417-12.831*t)];
      // Only the street-facing half is in this lighting precinct.
      seam(8,t=>profile((6+8*t)/14),Y,.103,ink,.73);
-     trace(6,t=>[x+7.122*sign,1.99+3.61*t,mid+k*8.741],X,.127,ink,.51)
+     trace(6,t=>[x+7.122*sign,1.99+3.61*t,mid+k*8.745],X,.127,ink,.51)
    }
    for(let j=0;j<22;j++){
      if(j>=7&&j<=14)continue;
-     trace(4,t=>[x-7.921+.72*(j+t),5.204-.117*sin(t*PI),mid+k*7.108],Y,.044,.103,.871)
+     trace(4,t=>[x-7.921+.72*(j+t),5.204-.117*sin(t*PI),mid+k*7.12],Y,.044,.103,.871)
    }
    seam(16,t=>[x-7.98+15.96*t,5.858,mid+k*7.562],Y,.106,ink,.51);
    // Fine fan over each valance, floating just above the fabric.
    for(let j=0;j<11;j++)trace(3,t=>[x+(j-5)*1.41,5.402+.953*t,mid+k*(7.122+2.132*t)],X,.376,ink,.147)
  }
  for(let i=0;i<9;i++){
-   const x=912+13.998*i,h=7.658+.291*sin(i*1.674);
+   const x=912+13.998*i,h=7.805+.184*sin(i*1.674);
    for(let k of [-1,1]){
      const z=mid+6.716*k;
      const spine=t=>[x,2.415+(h-2.29)*t,z-k*.11];
@@ -191,7 +191,7 @@ const Night10=(()=>{
       q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;
       warm=mix(champagne,rose,.39+.27*cos(a10.w+tide));
       cool=mix(celadon,pearl,.32+.13*sin(tide+a10.w));
-      power=b10.y*(.38+.78*swell(position.x)+.15*openPetals)*fadeAt(position)*(1.-smoothstep(50.,84.,length(cameraPosition-position)));
+      power=b10.y*(.26+.47*swell(position.x)+.11*openPetals)*fadeAt(position)*(1.-smoothstep(50.,84.,length(cameraPosition-position)));
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,`
     varying vec2 q; varying vec3 warm,cool; varying float power,leaves;
@@ -316,8 +316,8 @@ const Night10=(()=>{
      }
    }
    if(!satellite){
-     spark(...p,seed,1,1.821,.314,.869);
-     for(let i=0;i<46;i++){
+     spark(...p,seed,1,.721,.314,.441);
+     for(let i=0;i<22;i++){
        const a=i*2.399963,b=R8.hash(i,Math.floor(p[0]))*r*1.3;
        spark(p[0]+b*.371*sin(a),p[1]+sin(a)*b,p[2]+cos(a)*b,i*.319,1,.113+.254*R8.hash(i,38),i%4?.036:.937,.83)
      }
@@ -332,13 +332,9 @@ const Night10=(()=>{
    if(r>3.58)for(let a of [-1,1])flower([x+2.8*a,y+.94,mid+z+a*2.656],r*.377,i*.774+a*PI*.5,true)
  }
  for(let j=0;j<9;j++){
-   const x=912+j*13.998,h=7.836+.291*sin(j*1.674);
+   const x=912+j*13.998,h=7.983+.184*sin(j*1.674);
    for(let k of [-1,1]){
-     spark(x,h,mid+6.716*k,j+.61*k,0,1.53,.07,.857);
-     for(let i=0;i<12;i++){
-       const u=R8.hash(j,i);
-       spark(x+12.58*u,5.242+3.778*R8.hash(i+8,j),mid+k*(4.47+1.323*cos(i)),i+j,1,.092+.198*u,i%3?.916:.04,.73)
-     }
+     spark(x,h,mid+6.716*k,j+.61*k,0,.894,.07,.42);
    }
  }
  const petals=garden.seal(9),pollens=dust.seal(3);

@@ -511,7 +511,9 @@ TownWays10.build=function(q,kit,past){
         const l=at(s,outside,1.061),r=at(e,outside,1.061);
         face(l,r,at(e,outside,-.181),at(s,outside,-.181),trim);
         face(at(e,inside,1.061),at(s,inside,1.061),at(s,inside,.031),at(e,inside,.031),dark);
-        ribbon(p,t,edge-.277,edge+.016,1.062,concrete);
+        // Inset the cap toward the deck on both mirrored parapets.
+        const lipA=edge-side*.277,lipB=edge+side*.016;
+        ribbon(p,t,min(lipA,lipB),max(lipA,lipB),1.062,concrete);
         face(at(e,inside-side*.014,.927),at(s,inside-side*.014,.927),at(s,inside-side*.014,.856),at(e,inside-side*.014,.856),light,-1,1);
         wall(l,r,.39,min(s.y,e.y)-.251,max(s.y,e.y)+1.065,'rail')
      }

@@ -403,7 +403,7 @@ const Express10=(()=>{
  Trips.receivers.airportRail=p=>ride(p.from,p);
  detailCallbacks.push(camera=>{
     const eye=camera.position;
-    root.visible=eye.x>-.37e3&&eye.x<4090&&abs(eye.z)<1850&&!game.inside();
+    root.visible=eye.x>-.37e3&&eye.x<4090&&abs(eye.z)<1850&&!game.subsea();
     light.emissiveIntensity=.291+nightMix.value*2.183;
     for(let c of cars){
        const d=c.g.position.distanceToSquared(eye);

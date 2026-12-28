@@ -12,7 +12,7 @@ const Canal10=(()=>{
        copper=0xb99565,amber=0xffdd9a,bark=0x91775c,lake=0x4c877c,red=0xc65c43;
  const stone=R8.finish('晴川 · 水洗石',islandTextures.stone,[.38,.38,.38],3.72,.063,33,0x2b302e,.95);
  const steel=phong('晴川 · 喷砂铝',0xffffff,67,0x667580,{vertexColors:true});
- const roadbed=R8.finish('晴川 · 洗面沥青',boulders.paint.grit,[.139,.153,.157],4.09,.082,19,0x151819,.96);
+ const roadbed=R8.asphalt;
  const lum=phong('晴川 · 栏杆暖光',0xffffff,37,0xffedc5,{vertexColors:true,emissive:0xffdda3});
  const lowE=phong('晴川 · 湖蓝夹胶',0xffffff,100,0x9eabb7,{vertexColors:true,transparent:true,opacity:.339,depthWrite:false});
  const lowProgram=lowE.onBeforeCompile;
@@ -897,7 +897,7 @@ const Canal10=(()=>{
       ['曲玉亭','茶亭、叠石与睡莲',()=>warpTo('canalJade')],
       ['听风园','操作湖畔风标',()=>warpTo('canalWind')],
       ['鹭影湖','在静水区练习划艇',()=>warpTo('canalLake')],
-      ['南湾艇埠','从海边逆流上行',()=>warpTo('canalSouth')]
+      ['南湾艇埠','穿过三桥去北湾',()=>warpTo('canalSouth')]
    ])
  }
 
@@ -925,7 +925,7 @@ const Canal10=(()=>{
  function marina(){
    for(const d of piers){
       const lake=d===piers[2],name=lake?'鹭影湖公园':d.name;
-      const menu=()=>Trips.pick(name,'两人可分别登艇。转向后前进，按互动键下艇。',[
+      const menu=()=>Trips.pick(name,(lake?'鹭影湖 · 静水练习区':EstuaryFlow10.gauge(1))+'。两人可分别登艇，转向后前进，按互动键下艇。',[
         [lake?'湖心绕标':'三桥穿行',lake?'从西岸出发，依次接近湖中四个浮标。':'从弧桥到斜拉桥，再到轻钢桥。逆向亦可。',()=>launch(d,true),true],
         ['自由划艇','免费使用自己的皮艇。',()=>launch(d)],
         ['三园导览','查看园区与步行路线。',()=>tour(lake?2:0)]

@@ -35,6 +35,9 @@ window.exportSurfaces=async function(){
       if(!p)sources.set(key,p={x:0,y:0,z:0,total:0});
       p.x+=lx*area;p.y+=ly*area;p.z+=lz*area;p.total+=area
    };
+   // The offline exporter reads physical meshes without moving a camera.
+   const unpin=typeof Forms10==='undefined'?null:Forms10.pin(s.close);
+   try{
    for(const src of [s.main,s.close]){
       src.updateWorldMatrix(true,true);
       src.traverse(o=>{
@@ -68,6 +71,7 @@ window.exportSurfaces=async function(){
       }
    }
    if(triangles<700)throw Error('缺少公共区几何 '+id+' '+triangles);
+   }finally{unpin?.()}
    // Integrate nearby emissive strips and pendants by surface area. A
    // chandelier represented by many faces emits as one area light.
    for(let p of sources.values()){

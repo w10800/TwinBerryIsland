@@ -176,27 +176,179 @@ const LakeShore10=(()=>{
        }
     }
  });
- const waterfowl=form(894,({oval,blade,stem})=>{
-    oval([0,.104,-.031],.153,.137,.294,0x987552,12,6);
-    oval([0,.159,.079],.14,.128,.142,0x775237,9,5);
-    for(let s of [-1,1]){
-      oval([s*.106,.151,-.082],.059,.085,.184,0x625241,8,4);
-      blade([s*.147,.191,.014],[s*.157,.173,-.123],[s*.103,.134,-.292],.026,1.28,0x3b6865,0xe1d8b9);
-      stem([s*.039,.135,-.213],[s*.071,.197,-.379],.053,.008,0x382f27,5)
-    }
-    stem([0,.164,.123],[0,.276,.148],.07,.064,0x996538,8);
-    oval([0,.294,.166],.089,.094,.111,0x37615a,10,6);
-    oval([0,.236,.149],.079,.019,.074,0xe5ded0,10,3);
-    for(let s of [-1,1])oval([s*.076,.311,.209],.013,.013,.014,0x151816,5,3);
-    oval([0,.274,.288],.049,.024,.094,0xd9a348,7,4)
- });
+ // Little grebe. Local +Z follows the bird. Cross-sections run from the
+ // raised rump through the keel to the breast, then up the short neck.
+ // Both seasonal liveries and the striped chick use the same indexed skin.
+ function grebe(fine){
+    const winter=[],chick=[],part=[];
+    const g=form(894,({vertex,quad})=>{
+       const colour=new T.Color();
+       function v(p,summer,dull,young,lod,weight=0,tuft=0){
+          const i=vertex(p,summer,lod);
+          for(const [target,c] of [[winter,dull],[chick,young]]){
+             colour.set(c).multiplyScalar(lod);
+             target.push(min(255,Math.round(255*colour.r)),min(255,Math.round(255*colour.g)),min(255,Math.round(255*colour.b)))
+          }
+          part.push(weight,tuft);return i
+       }
+       function grid(n,m,point,loop=false){
+          let prev;
+          for(let j=0;j<=m;j++){
+             const row=[];
+             for(let k=0;k<(loop?n:n+1);k++)row.push(point(k/n,j/m,k,j));
+             if(prev)for(let k=0;k<n;k++){
+                const b=(k+1)%row.length;
+                quad(prev[k],prev[b],row[b],row[k])
+             }
+             prev=row
+          }
+       }
+       // Cubic station interpolation avoids pinched joints in the buoyant body.
+       function loft(stations,n,steps,sample){
+          const last=stations.length-1;
+          function row(t){
+             const j=min(last-1,Math.floor(t*last)),f=t*last-j;
+             return stations[j].map((a,k)=>{
+                const b=stations[j+1][k],da=.5*(b-stations[max(j-1,0)][k]),db=.5*(stations[min(j+2,last)][k]-a);
+                return a+f*(da+f*(3*(b-a)-2*da-db+f*(2*(a-b)+da+db)))
+             })
+          }
+          grid(n,last*steps,(s,t,k,j)=>sample(tau*s,t,row(t),k,j),true)
+       }
+       const mixFeather=(a,b,v)=>new T.Color(a).lerp(new T.Color(b),v);
+       // Each station carries independent nape/keel endpoints. Turning
+       // their chord from vertical to horizontal and back makes the head,
+       // throat, breast and back a single closed, deformable skin.
+       loft([[-.261,.122,-.261,.122,0],[-.247,.161,-.249,.062,.066],
+         [-.185,.193,-.192,-.014,.119],[-.102,.192,-.088,-.057,.146],
+         [-.016,.185,.049,-.061,.149],[.037,.182,.142,-.042,.132],
+         [.071,.191,.206,.009,.117],[.085,.209,.231,.069,.106],
+         [.083,.236,.236,.128,.092],[.076,.269,.221,.179,.076],
+         [.069,.314,.22,.219,.071],[.085,.362,.243,.243,.079],
+         [.119,.39,.258,.263,.087],[.172,.395,.266,.282,.076],
+         [.223,.375,.271,.294,.053],[.254,.345,.272,.306,.032],
+         [.268,.318,.268,.318,0]],
+         fine?32:18,fine?3:1,(a,t,[back,h,front,low,w])=>{
+          const s=.5+.5*sin(a),r=cos(a)*w,y=L(low,h,s),z=L(front,back,s);
+          const f=(.692+.354*s+.073*t)*(.967+.041*sin(9*a+7*t)+.032*cos(23*a-t));
+          const throat=S(.137,.254,y)*S(.012,.112,z);
+          const cap=S(.257,.298,y)*max(1-S(.087,.128,z),S(.294,.334,y+.151*(.17-z)-.007*sin(37*z)));
+          const stripe=y-.312+.139*(z-.174)+.011*sin(z*27.571);
+          const pale=max((1-S(.216,.26,z))*(1-S(.006,.028,abs(stripe-.033))),
+                         (1-S(.221,.26,z))*(1-S(.006,.026,abs(stripe+.019))),1-S(-.079,-.05,stripe));
+          const mantle=max(S(.062,.147,y)*(1-S(.067,.144,z)),1-S(-.231,-.135,z));
+          const mid=max(throat,S(.142,.197,z)*S(.116,.218,y));
+          const feather=(low,body,back,throat,head)=>mixFeather(mixFeather(mixFeather(
+             mixFeather(low,body,S(.016,.092,y)),back,mantle),throat,mid),head,cap);
+          const summer=feather(0xd2c6ac,0x8e7b64,0x494339,0xa04c27,0x232927);
+          const dull=feather(0xefe0ca,0xab967b,0x665949,0xd3b797,0x574c40);
+          const young=mixFeather(feather(0xf7e3b0,0xae946c,0x5c432f,0xe5c499,0x453023),
+             mixFeather(0x3e2e28,0xffe9bf,pale),S(.218,.268,y));
+          return v([r,y,z],summer,dull,young,f,S(.14,.257,y)*S(.003,.061,z),t<.218?.81:0)
+       });
+       // Upper and lower mandibles meet at a dark, slightly downturned seam.
+       for(const side of [-1,1]){
+          const upper=side>0;
+          loft([[.222,.047,.017],[.265,.032,.019],[.313,.021,.014],[.361,.009,.006],[.382,.002,.0015]],
+           fine?14:8,2,(a,t,[z,w,h])=>{
+            const s=sin(a)*side,base=.299-.006*t-.007*t*t;
+            const colour=t>.767?0xc5a765:upper?0x403627:0x826039;
+            return v([w*cos(a),base+side*(.0011+h*(.5+.5*s)),z],
+              colour,upper?0x655341:0x937354,t<.35?0x9b5630:0xf4b763,s<-.57?.396:.881+.201*s,1)
+           })
+       }
+       function bead(x,y,z,w,h,d,c,n){
+          grid(n,5,(u,t)=>{
+             const a=u*tau,b=(t-.5)*3.074;
+             return v([x+w*cos(b)*cos(a),y+h*sin(b),z+d*cos(b)*sin(a)],c,c,c,.93+.13*sin(b),1)
+          },true)
+       }
+       for(let side of [-1,1]){
+          // Bare gape patch, amber orbital ring, dark pupil and reflected sky.
+          bead(side*.053,.291,.241,.011,.012,.025,0xe8c358,8);
+          bead(side*.081,.327,.204,.012,.013,.014,0xbd9753,10);
+          bead(side*.086,.327,.205,.011,.011,.011,0x161719,10);
+          bead(side*.096,.331,.208,.0024,.0028,.0027,0xf7fbff,6);
+          if(fine)bead(side*.024,.309,.282,.0036,.0027,.008,0x292322,6);
+          // Overlapping coverts, then the elongated folded primaries.
+          for(let j=0;j<(fine?18:7);j++){
+             const f=j/(fine?17:6),angle=.11+.985*f;
+             grid(fine?4:2,fine?6:3,(u,t)=>{
+                const s=2*u-1,tip=.128-.029*f+.017*sin(3.73*j);
+                const z=L(tip,-.221+.036*f-.019*sin(7*j),t);
+                const taper=pow(sin(.091+2.96*t),.574),a=angle+s*(fine?.136:.246)*taper;
+                const r=sqrt(max(.014,1-((z+.018)/.253)**2));
+                const curl=.049*taper-.029-.009*s*s;
+                const x=(.149*r+curl)*cos(a);
+                const y=.064+.037*t+(.126*r+curl)*sin(a)-.021*s*s*taper+.014*t;
+                return v([side*x,y,z],f>.82?0x433a31:j%3?0x615443:0x76624a,
+                  j%3?0x887660:0x96846b,j%4?0x705438:0xd0ac7d,
+                  (.933+.126*(1-s*s)+.169*S(.79,.99,t))*(.836+.17*sin(a)),0,t*.62)
+             })
+          }
+          // The species has only a short, downy tail. Each feather fans
+          // slightly outwards, with a raised, uneven terminal edge.
+          for(let j=0;j<(fine?10:4);j++){
+             const u=j/(fine?9:3);
+             grid(2,4,(s,t)=>{
+               const dx=(s-.5)*(.039-.024*t),rise=sin(t*2.2)*(.033+.013*sin(j*1.31));
+               return v([side*(.011+u*.081+dx),.157+rise+.009*sin(s*PI)-.047*u,
+                  -.136-t*(.134+.022*cos(j*3.23)-.044*u)],j%3?0x5f5448:0xa08b73,
+                  0x9a8668,j%3?0x705235:0xc89d62,.78+.38*t,0,1)
+             })
+          }
+       }
+    });
+    g.setAttribute('winterGrebe',new T.Uint8BufferAttribute(winter,3,true));
+    g.setAttribute('youngGrebe',new T.Uint8BufferAttribute(chick,3,true));
+    g.setAttribute('grebeJoint',new T.Float32BufferAttribute(part,2));
+    g.setAttribute('grebeMotion',new T.InstancedBufferAttribute(new Float32Array(16),4).setUsage(T.DynamicDrawUsage));
+    return g
+ }
+ const waterfowl=grebe(true),smallFowl=grebe(false);
+ // Pose data belongs to each bird, not to the material or the world clock.
+ // The breast takes a small part of each nod; the bill and the eye turn as one.
+ const grebeKernel=`
+ attribute vec3 winterGrebe,youngGrebe;
+ attribute vec2 grebeJoint;
+ attribute vec4 grebeMotion;
+ vec3 grebeTurn(vec3 v,float blend){
+    float p=grebeMotion.x*blend;
+    vec3 a=vec3(v.x,v.y*cos(p)-v.z*sin(p),v.y*sin(p)+v.z*cos(p));
+    float h=grebeMotion.y*blend;
+    return vec3(a.x*cos(h)+a.z*sin(h),a.y,a.z*cos(h)-a.x*sin(h));
+ }
+ `;
+ function plumageShader(sh){
+   sh.vertexShader=grebeKernel+sh.vertexShader
+    .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+      objectNormal=grebeTurn(objectNormal,grebeJoint.x);`)
+    .replace('#include <color_vertex>',`#include <color_vertex>
+      vColor.xyz=mix(mix(color,winterGrebe,grebeMotion.w),youngGrebe,grebeMotion.z)*instanceColor;`)
+    .replace('#include <begin_vertex>',`#include <begin_vertex>
+      float chick10=grebeMotion.z;
+      vec3 base10=vec3(0.,.106,.107);
+      vec3 head10=vec3(0.,.305,.158);
+      vec3 young10=mix(position*vec3(.93,.99,.865),head10+(position-head10)*1.19-vec3(0.,.033,.039),grebeJoint.x);
+      vec3 local10=mix(position,young10,chick10);
+      local10.y+=grebeJoint.y*(.004+.004*sin(shoreT*5.+local10.z*25.));
+      transformed=base10+grebeTurn(local10-base10,grebeJoint.x);
+    `);
+   sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 pixel10=bankLocal*vec3(8.,18.,14.);
+     float barbs10=texture2D(bankNoise,vec2(pixel10.y+pixel10.x*.29,pixel10.z+pixel10.y*.35)).g;
+     outgoingLight*=.896+.193*barbs10;
+     outgoingLight+=diffuseColor.rgb*vec3(.112,.124,.108)*(1.-shoreNight*.85);
+     #include <opaque_fragment>`)
+ }
+
  const leaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
  const rock=R8.phong('山湖 · 雨蚀与苔衣',0xffffff,19,0x3c4645,{vertexColors:true});
  const timber=R8.phong('林径 · 盘根',0xffffff,7,0x141d11,{vertexColors:true});
  const moss=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
  const wetLeaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
  const plumage=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
- const rings=new T.MeshBasicMaterial({color:0xa8d6c6,side:T.DoubleSide,transparent:true,opacity:.421,depthWrite:false});
+ const rings=new T.MeshBasicMaterial({color:0xc9ebeb,side:T.DoubleSide,transparent:true,opacity:.488,depthWrite:false});
  const waveCode=`
     vec2 srf=bankP.xz;
     float lift=.028*sin(2.21*srf.y+srf.x+1.6*shoreT)+.012*sin(3.41*srf.x-.9*srf.y-3.1*shoreT);
@@ -218,9 +370,21 @@ const LakeShore10=(()=>{
           float bow=max(.0,position.y-.039);
           float a=dot(bankP.xz,vec2(.353,.181))+shoreT*1.921;
           transformed.xz+=bow*bow*vec2(.027,-.039)*(sin(a)+.327*sin(2.28*a+1.37*position.x));
-         `:type>=4?waveCode:''}
+         `:type===5?waveCode.replace('srf=bankP.xz','srf=instanceMatrix[3].xz'):type>=4?waveCode:''}
        `);
        sh.fragmentShader=vary+'uniform sampler2D bankNoise,surfTile;uniform float shoreNight,shoreT;\n'+sh.fragmentShader;
+       if(type===5)plumageShader(sh);
+       if(type===6){
+          sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`
+            transformed.y+=.005*sin(shoreT*4.4+bankLocal.x*11.);
+            #include <project_vertex>`);
+          sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`
+            #include <color_fragment>
+            float breaks10=.54+.36*cos(15.*bankLocal.x+2.*bankLocal.z+shoreT*1.5);
+            diffuseColor.a*=breaks10*(.72+.26*sin(8.*bankLocal.z+.45*shoreT));
+            diffuseColor.rgb*=1.-.79*shoreNight;
+          `)
+       }
        if(mat)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`
          #include <color_fragment>
          vec3 detail=texture2D(bankNoise,bankP.xz*.189).rgb;
@@ -279,8 +443,86 @@ const LakeShore10=(()=>{
  };
 
 
+ // Freshwater beaches use the same land surface, normal maps and time of
+ // day as the rest of the island. Vary the sand-to-duff transition by
+ // exposure and elevation instead of tinting all coastlines or the sea atlas.
+ function wetMargin(){
+   if(typeof landMat==='undefined'||!landMat)return;
+   const before=landMat.onBeforeCompile,cache=landMat.customProgramCacheKey();
+   landMat.customProgramCacheKey=()=>cache+'/reedMargin10';
+   landMat.onBeforeCompile=function(sh,...rest){
+     before.call(this,sh,...rest);
+     const marker='vec3 bumps=mix(texture2D(sandN,duneCoord)';
+     if(!sh.fragmentShader.includes('vec4 shoreSample10=atlasCoast10(uv)'))return;
+     sh.fragmentShader=sh.fragmentShader.replace(marker,`
+       bool lakeBank10=(wPos.x>2830.&&wPos.x<5450.&&wPos.z< -2000.&&wPos.z> -4790.)||
+                       (wPos.x> -5480.&&wPos.x< -4170.&&wPos.z< -2600.&&wPos.z> -3980.);
+       if(lakeBank10&&wPos.y<4.5){
+          float inlandLS=95.5-dot(shoreSample10.rg,vec2(510.,1.9921875));
+          float terrLS=smoothstep(-2.8,.1,inlandLS)*(1.-smoothstep(18.,33.,inlandLS));
+          float waveLS=.5+.24*sin(dot(uv,vec2(.0361,.074)))+.175*cos(dot(uv,vec2(.0887,-.103)));
+          float patchLS=clamp(.73*waveLS+.76*(moss.r-.381)+.118*terrainA.g,.0,1.);
+          float rockLS=smoothstep(.13,.9,.71*patchLS+.43*moss.g);
+          float fleckLS=clamp(.4*moss.g+.31*granule.r+.36*grains.b,.0,1.);
+          float lineLS=.239+patchLS*1.291+(fleckLS-.41)*.623;
+          float wetLS=1.-smoothstep(.041,.533,wPos.y+.256*(fleckLS-.38));
+          vec3 shaleLS=mix(vec3(.107,.109,.091),vec3(.295,.271,.207),fleckLS);
+          vec3 clayLS=mix(vec3(.196,.172,.121),vec3(.408,.355,.236),fleckLS);
+          vec3 bankLS=mix(shaleLS,clayLS,rockLS)*(.92+.281*irregularity)*(1.-.28*wetLS);
+          vec3 mossLS=mix(vec3(.084,.119,.058),vec3(.237,.257,.131),rockLS)*(.79+.62*moss.g);
+          sand=mix(sand,bankLS,terrLS*(1.-.121*smoothstep(.71,.96,patchLS)));
+          turf=mix(turf,mossLS,terrLS*.548);
+          grass=max(grass,terrLS*smoothstep(lineLS-.196,lineLS+.521,wPos.y));
+       }
+     `+marker)
+   }
+ }
+ wetMargin();
+
+ // Low eroded shelves. Every point on the visible intertidal skin belongs
+ // to the same triangles queried by walking, swimming and aerial landing.
+ // One shelf cannot stitch to the next across an inlet.
+ const shelfMesh=form(9401,({vertex,quad})=>{
+    const rows=[];
+    for(let j=0;j<=5;j++){
+       const row=[];
+       for(let i=0;i<=10;i++){
+          const u=i*.2-1,t=j*.2;
+          const arc=1-u*u,cut=.17*sin(u*6.14+.91)+.081*cos(u*12.8);
+          const x=u+.159*sin(t*2.15)*arc,z=-.749+t*(1.206+(.668+cut)*arc);
+          const shoulder=.83+.224*sin(5.4*u+.9)+.124*cos(8.7*u-t*3.2);
+          const fade=S(.0,.47,t)*S(0,.483,1-t)*S(0,.578,1-abs(u));
+          const height=-.228-.964*z+1.014*shoulder*fade-(j===5?.36:0);
+          row.push(vertex([x,height,z],height>.43?0x84836a:height>.07?0x9d907a:0x786e5e,.79+.28*hash(i,j)))
+       }
+       if(j)for(let i=0;i<10;i++)quad(rows[j-1][i],row[i],row[i+1],rows[j-1][i+1]);
+       rows.push(row)
+    }
+ });
+ // Mid-distance texture is supplied by clumps of low alder and bank scrub.
+ // The skirts disappear into the terrain. These are not additional tree
+ // trunks or road blockers. Nearest foliage uses the existing reed assets.
+ const edgeCrown=form(73455,({vertex,tri,quad,rng})=>{
+    for(let j=0;j<6;j++){
+       const x=(j-2.5)*.288,z=rng(-.273,.238),w=rng(.262,.463),h=(1-.477*abs(x))*rng(.539,1.273);
+       const shades=[0x4b653c,0x395641,0x5a7041,0x668143,0x3d6041,0x738647];
+       const c=shades[j],top=vertex([x+rng(-.12,.12),h,z+rng(-.11,.13)],c,1.16);
+       const shoulder=[],low=[];
+       for(let n=0;n<6;n++){
+          const a=tau*n/6+j;
+          shoulder.push(vertex([x+w*.762*cos(a),h*rng(.478,.849),z+.387*sin(a)],c,rng(.678,1.173)));
+          low.push(vertex([x+w*cos(a-.142),-.262,z+.414*sin(a-.142)],c,.434))
+       }
+       for(let n=0;n<6;n++){
+          const k=(n+1)%6;
+          tri(top,shoulder[k],shoulder[n]);quad(low[n],shoulder[n],shoulder[k],low[k])
+       }
+    }
+ });
+
+
  const mats=new T.PlaneGeometry(1,1).rotateX(-.5*PI);
- const ripple=new T.RingGeometry(.952,1,24,1,.181,5.627).rotateX(-.5*PI);
+ const ripple=new T.RingGeometry(.966,1,42,1,.141,5.94).rotateX(-.5*PI);
  const groups=[],cells=new Map(),margins=new Map(),sites=LakeWalk100.sites;
  const footprints=[],counts={},reserved=partial9.walk100.reserved;
  const key=(x,z)=>Math.floor(x/24)*2048+Math.floor(z/24);
@@ -308,6 +550,8 @@ const LakeShore10=(()=>{
        slate=batch(horizonLOD9.stone(boulders.geo.stone5L),granite,'湖岸片岩',19,118),
        lily=batch(pads,wetLeaf,'睡莲',34,69),
        buttress=batch(roots,timber,'露根',19,40),
+       fan=batch(shelfMesh,rock,'冲积岬角',71,1350),
+       hedge=batch(edgeCrown,leaf,'浅岸灌丛',128,1350),
        birds=batch(waterfowl,plumage,'滨水小䴙䴘',4,78),
        trails=batch(ripple,rings,'微波',9,51);
  const catalogue=groups.map(q=>q.mesh.name.slice(5));
@@ -508,6 +752,147 @@ const LakeShore10=(()=>{
  }
 
 
+ // A coarse spatial index contains only the two lake rims; no city tiles,
+ // public paths or lake islands are regenerated. The fine reed clumps retain
+ // their original 24 m culling cells and the original random stream.
+ const banks=new Map(),shoreStats=[],bankKey=(x,z)=>Math.floor(x/144)*256+Math.floor(z/144);
+ const shelfPos=shelfMesh.attributes.position,shelfIdx=shelfMesh.index.array;
+ function broad(id,x,y,z,w,h,d,a,ink){
+    const key=bankKey(x,z);
+    let section=banks.get(key);
+    if(!section)banks.set(key,section={x:144*(Math.floor(x/144)+.5),z:144*(Math.floor(z/144)+.5),items:[]});
+    section.items.push({id,x,y,z,w,h,d,a,ink});counts[catalogue[id]]++
+ }
+ function freeBank(x,z,r){
+    if(!clear(x,z,r)||reserved(x,z,r))return false;
+    if(typeof LakeLinks100.reserved==='function'&&LakeLinks100.reserved(x,z,r))return false;
+    if(typeof CoastLink100!=='undefined'&&CoastLink100.reserved(x,z,r))return false;
+    if(typeof Boroughs10!=='undefined'&&Boroughs10.terrain?.jadeWest?.reserved(x,z,r))return false;
+    // Avoid the approach to the switchbacks, the overwater street,
+    // the original star walk, and the mountain hut's long sightline.
+    if(x>4690-r&&x<5500+r&&z> -3416-r&&z< -3081+r)return false;
+    // The surveyed fault starts above three metres and twelve metres
+    // inland. Keep its face and foot clear, retaining the low wet fringe.
+    if(x< -4870+r&&x> -5500-r&&z< -2850+r&&z> -3486-r&&
+       (groundY(x,z)>2.21||coast(x,z)<-10.43))return false;
+    if(sq(x-sites[x<0?1:0].station.x)+sq(z-sites[x<0?1:0].station.z)<sq(45+r))return false;
+    return true
+ }
+ function marginsOfLake(index){
+    const route=Province.rings[15+index],rand=random(26319+index*13661);
+    const total={name:sites[index].name,bars:0,thickets:0,reeds:0,gravel:0,run:0};
+    shoreStats.push(total);
+    let gap=2,run=0,nextBar=0;
+    for(let i=0;i<route.length;i++){
+       const p=route[i],q=route[(i+1)%route.length];
+       run+=hypot(p[0]-q[0],p[1]-q[1]);
+       if(run<gap)continue;
+       gap=run+rand(4.6,12.1);
+       let [x,z]=p;
+       const a=coast(x+5,z)-coast(x-5,z),b=coast(x,z+5)-coast(x,z-5),d=hypot(a,b);
+       if(d<5.9)continue;
+       const nx=a/d,nz=b/d,angle=Math.atan2(nx,nz);
+       const delta=coast(x,z);if(abs(delta)>7)continue;
+       x-=nx*delta;z-=nz*delta;
+       if(!freeBank(x,z,3.71))continue;
+       const shift=(u,v)=>[x+u*nz+nx*v,z-u*nx+nz*v];
+       const wet=noise(.0117*x,.0165*z),exposure=noise(x*.026+38,z*.022);
+       const grove=S(.249,.664,.621*wet+.379*exposure);
+       if(run>nextBar&&exposure>.357&&rand()<.661){
+          const w=rand(6.8,15.211),depth=rand(4.36,8.77);
+          const h=depth/6.007,turn=angle+rand(-.114,.114),offset=-.037;
+          if(freeBank(x,z,w+depth+2)&&coast(x+nx*7.7,z+nz*7.7)>5.86){
+             const c=cos(turn),s=sin(turn);
+             const world=k=>{
+                const u=w*shelfPos.getX(k),v=depth*shelfPos.getZ(k);
+                return [x+c*u+s*v,offset+shelfPos.getY(k)*h,z-s*u+c*v]
+             };
+             // A sheet's outermost row must terminate below the bed. Reject
+             // sharp corners, avoiding ledges visible from below when swimming.
+             const P=Array.from({length:shelfPos.count},(_,k)=>world(k));
+             if(P.every(([u,y,v],k)=>k>10&&k<55&&k%11!==0&&k%11!==10||y<groundY(u,v)+.064)){
+                const add=Skins10.create(0,0,0,3.36);
+                for(let j=0;j<shelfIdx.length;j+=6)
+                   add(P[shelfIdx[j]],P[shelfIdx[j+1]],P[shelfIdx[j+2]],P[shelfIdx[j+5]]);
+                broad(fan,x,offset,z,w,h,depth,turn,shade(0xe3dfd4,rand(.831,1.043)));
+                nextBar=run+w*1.94+rand(2,18);
+                total.bars++
+             }
+          }
+       }
+       if(grove>.172&&rand()<grove*.966){
+          const n=1+Math.floor(3.64*grove*rand());
+          for(let j=0;j<n;j++){
+             const [u,v]=shift(rand(-8.73,9.873),-rand(2.851,14.23)-j*1.715);
+             const size=rand(2.428,6.436),alt=groundY(u,v);
+             if(!freeBank(u,v,size+1.5)||alt<.278||alt>5.52)continue;
+             const H=rand(1.361,5.242)*(.719+.54*wet)*(.87+.29*noise(.063*u,.031*v));
+             broad(hedge,u,alt-.173,v,size,H,rand(2.453,6.432),angle+rand(-.712,.766),
+               shade(index?0xbfd3c2:0xccdda9,rand(.81,1.267)));
+             total.thickets++
+          }
+       }
+       // Reed tongues, pebble fans and the occasional stone interrupt the
+       // shallows next to the distant groves; no large new trunk colliders.
+       const count=exposure>.462?8:3;
+       for(let j=0;j<count;j++){
+          const [u,v]=shift(rand(-4.881,4.129),rand(-3.88,1.841));
+          if(!clear(u,v,1.637))continue;
+          const size=rand(.688,1.439),y=groundY(u,v);
+          if(y<-.41||y>.985)continue;
+          if(wet>.443&&j%4){
+             deposit(strand,u,v,size*1.15,size*.971,size*1.142,rand(0,tau),shade(0xc2cc9c,rand(.83,1.16)),-.055);
+             total.reeds++
+          }else{
+             deposit(pebble,u,v,size*1.12,size*.845,size,rand(0,tau),shade(0xbfc6b9,rand(.867,1.193)),.01);
+             total.gravel++
+          }
+       }
+       if(exposure>.373&&rand()<.641){
+          // Re-use eroded granite with a submerged foot along the wet edge.
+          const [u,v]=shift(rand(-6.1,6.1),-rand(.49,3.86));
+          if(!freeBank(u,v,5.627))continue;
+          const size=rand(.49,1.554);
+          boulder(u,v,size,true)
+       }
+    }
+    total.run=Math.round(run)
+ }
+
+ marginsOfLake(0);marginsOfLake(1);
+ const broadCells=[];
+ function drawMargins(eye,q){
+    const range=q===2?1320:q===1?1050:836;
+    const i=Math.floor(eye.x/144),j=Math.floor(eye.z/144),reach=Math.ceil(range/144)+1;
+    broadCells.length=0;
+    for(let x=i-reach;x<=i+reach;x++)for(let z=j-reach;z<=j+reach;z++){
+       const cell=banks.get(x*256+z);
+       if(!cell)continue;
+       const u=cell.x-eye.x,v=cell.z-eye.z;
+       cell.distance=u*u+v*v;
+       if(cell.distance<sq(range+116)&&!sight.outside(u,v,119,false))broadCells.push(cell)
+    }
+    broadCells.sort((a,b)=>a.distance-b.distance);
+    const far2=sq(range),crowns=groups[hedge];
+    for(const cell of broadCells)for(const row of cell.items){
+       const u=row.x-eye.x,v=row.z-eye.z,r=u*u+v*v;
+       if(r>far2||sight.outside(u,v,18,false))continue;
+       if(row.id===hedge){
+          if(r<sq(39)){
+             // Resolve large, distant crown blocks into nearby twig clusters.
+             for(let j=-1;j<=1;j++){
+                const d=j*row.w*.477,x=row.x+cos(row.a)*d,z=row.z-sin(row.a)*d,s=row.h*.693;
+                emit(under,x,groundY(x,z)-.09,z,s,s*.757,s,row.a+.71*j,row.ink)
+             }
+             continue
+          }
+          if(crowns.mesh.count>=crowns.room)continue
+       }
+       emit(row.id,row.x,row.y,row.z,row.w,row.h,row.d,row.a,row.ink)
+    }
+ }
+
+
  const sight=packScene9.horizon(),previous=new V(1e5,0,0),visible=[],up=new V(0,1,0);
  const mat4=new T.Matrix4(),normal=new V(),scale=new V(),origin=new V(),spin=new T.Quaternion(),tilt=new T.Quaternion();
  const states={quality:-1,instances:0,draws:0,triangles:0,roots:0,active:false};
@@ -566,38 +951,100 @@ const LakeShore10=(()=>{
        }
     }
  }
+ // The excursion parameter has a positive derivative: feeding slows
+ // progress, but the family never jumps or flips when a visit resumes.
+ const nests=sites.map((site,i)=>{
+    const a=PI-site.yaw;
+    return {centre:site.at(i?6.521:12.63,i?28.112:33.739),c:cos(a),s:sin(a),a}
+ });
+ function birdPose(index,j,t,out){
+    const {centre,c,s}=nests[index];
+    const phase=t*.226+index*2.84,run=phase+.275*sin(phase*2.0+.4);
+    const f=run-.148*j,young=j===2,follow=young?.073*sin(1.123*t):.041*j*sin(.817*t);
+    const du=1.794*sin(f)-j*.831+follow,dv=1.07*cos(f)+.591*j+.087*sin(2*f);
+    const next=t*.1347+.343*j+.126*index;
+    const cycle=next-Math.floor(next);
+    const dive=S(.296,.356,cycle)*(1-S(.421,.506,cycle));
+    const chew=.066*sin(73.*cycle)*S(.429,.478,cycle)*(1-S(.509,.612,cycle));
+    const bearing=nests[index].a+Math.atan2(1.794*cos(f),-1.07*sin(f)+.174*cos(2*f));
+    out.x=centre.x+c*du+s*dv;out.z=centre.z-s*du+c*dv;
+    out.k=young?.563:j?.884:.964;
+    out.a=bearing+.054*sin(t*4.622+j);
+    out.dip=.029+.038*sin(t*3.67+j)+dive*(young?1.154:1.096)+chew;
+    out.turn=(.298*sin(.913*t+j*2.48)+.143*cos(1.92*t+j))*(1-.9*dive);
+    out.young=young?1:0;
+    out.y=.004+out.k*(.007*sin(t*3.46+f)-.019*dive);
+    out.touch=dive>.673;
+    return out
+ }
+ const birdSample={},wakeSample={},white=new T.Color(0xffffff),ringInk=new T.Color();
  function flock(t,eye){
     const a=groups[birds],b=groups[trails];
     a.mesh.count=b.mesh.count=0;
     if(habitat>=0){
-       const site=sites[habitat],u=habitat?6.521:12.63,v=habitat?28.112:33.739;
-       const near=eye.distanceToSquared(site.station)<sq(quality===0?46:74);
-       if(near){
-          const f=t*.233+habitat*2.84,dx=1.79*cos(f),dz=-1.08*sin(f);
-          const bearing=PI-site.yaw+Math.atan2(dx,dz);
-          for(let i=0;i<(habitat?3:2);i++){
-             const k=i===0?1:i===1?.863:.463;
-             const p=site.at(u+1.79*sin(f)-i*.77,v+1.08*cos(f)+i*.57);
-             const angle=bearing+.098*sin(3.92*f+i);
-             emit(birds,p.x,.044,p.z,k,k,k,angle,shade(i===0?0xffeace:i===1?0xc3b395:0xfed594));
-             for(let j=0;j<2;j++){
-               const cycle=(i*.37+j*.5+t*.417)%1,w=(.234+cycle*.933)*k;
-               const dist=(.151+cycle*.627)*k;
-               emit(trails,p.x-dist*sin(angle),.059,p.z-dist*cos(angle),w,1,w*.63,angle,
-                     shade(0xffffff,(1-cycle)*.587+.632))
+       const centre=nests[habitat].centre;
+       const d2=eye.distanceToSquared(centre);
+       if(d2<sq(quality===0?47:79)&&!sight.outside(centre.x-eye.x,centre.z-eye.z,5,false)){
+          const near=quality===0?10:quality===1?16:24;
+          const geo=d2<sq(near+(a.mesh.geometry===waterfowl?1.7:0))?waterfowl:smallFowl;
+          a.mesh.geometry=geo;a.tri=geo.index.count/3;
+          // Twelve game weeks form a local feather cycle; no system date,
+          // timer or modification of the shared clock is needed.
+          const days=typeof IslandClock==='undefined'?0:IslandClock.total/1440;
+          const moult=.5-.5*cos(days*tau/84);
+          const buffer=geo.attributes.grebeMotion;
+          for(let j=0;j<3;j++){
+             const p=birdPose(habitat,j,t,birdSample);
+             const k=p.k;
+             if(corridor(p.x,p.z,.46))continue;
+             buffer.setXYZW(a.mesh.count,p.dip,p.turn,p.young,sat(moult*.91+(j===1?.089:0)));
+             emit(birds,p.x,p.y,p.z,k,k,k,p.a,white);
+             // The wake is evaluated from the earlier path, not dragged
+             // rigidly behind the current heading around a bend.
+             for(let n=0;n<2;n++){
+                const u=(j*.291+n*.5+t*.563)%1;
+                const past=birdPose(habitat,j,t-u*1.776,wakeSample);
+                const x=past.x-.131*k*sin(past.a),z=past.z-.131*k*cos(past.a);
+                if(!corridor(x,z,.48))emit(trails,x,.021,z,k*(.151+u*.62),1,k*(.139+u*.458),past.a,
+                  ringInk.setRGB(.26,.59,.534).multiplyScalar(1.51-.44*u))
+             }
+             if(p.touch){
+                const x=p.x+.341*k*sin(p.a+p.turn),z=p.z+.341*k*cos(p.a+p.turn);
+                if(!corridor(x,z,.45))emit(trails,x,.018,z,.177*k,1,.142*k,p.a,ringInk.setRGB(.54,.76,.713))
              }
           }
+          buffer.needsUpdate=true
        }
     }
     submit(a);submit(b)
  }
+
+ // Resolve the nearest detail first. Cull the smallest additional groups
+ // if all materials overlap in the reflection of a busy cove.
+ const trimOrder=[leafFall,flowers,bed,frond,tuft,under,hedge,pebble,strand,lily,buttress,slate,stone];
+ function budget(q){
+    let n=0,t=0;
+    for(const g of groups){
+       const count=g.id<birds?g.requested:g.mesh.count;
+       g.mesh.count=count;g.mesh.visible=count>0;
+       if(count){n++;t+=g.tri*count}
+    }
+    const ceiling=q===0?41200:q===1?61500:84600;
+    for(let i=0;i<trimOrder.length&&(n>14||t>ceiling);i++){
+       const g=groups[trimOrder[i]],o=g.mesh;
+       if(!o.count)continue;
+       const lost=n>14?o.count:min(o.count,Math.ceil((t-ceiling)/g.tri));
+       t-=lost*g.tri;o.count-=lost;
+       if(!o.count){n--;o.visible=false}
+    }
+ }
  function refresh(camera,q,force){
     const eye=camera.position;
-    // No walk between the two small rectangles. A normal town, airport or
-    // high-altitude frame does not iterate a single shoreline cell.
-    const west=eye.x> -5024&&eye.x< -4424&&eye.z< -2734&&eye.z> -3281;
-    const east=eye.x>3254&&eye.x<4148&&eye.z> -3010&&eye.z< -2010;
-    if(eye.y>201||(!east&&!west)){
+    // A cheap basin test rejects every out-of-district camera. The plate
+    // geometry is static and no shoreline search takes place on idle frames.
+    const west=eye.x> -5630&&eye.x< -4030&&eye.z< -2450&&eye.z> -4120;
+    const east=eye.x>2650&&eye.x<5630&&eye.z< -1810&&eye.z> -4970;
+    if(eye.y>428||(!east&&!west)){
        if(!farAway)for(let g of groups){g.mesh.visible=false;g.mesh.count=0}
        states.draws=states.instances=states.triangles=states.roots=0;
        states.active=false;root.visible=false;habitat=-1;farAway=true;quality=-1;return
@@ -627,15 +1074,15 @@ const LakeShore10=(()=>{
           if(g.mesh.count>=g.room||x*x+z*z+sq(a.y-eye.y)>g.distance||sight.outside(x,z,2.47,false))continue;
           emit(a.id,a.x,a.y,a.z,a.w,a.h,a.d,a.angle,a.ink,a.dx,a.dz)
        }
-       for(let g of groups)if(g.id<birds)submit(g);
-       states.roots=groups[buttress].mesh.count
+       drawMargins(eye,q);
+       for(let g of groups)if(g.id<birds){g.requested=g.mesh.count;submit(g)}
     }
-    flock(waveTime.value,eye);
+    flock(waveTime.value,eye);budget(q);states.roots=groups[buttress].mesh.count;
     states.instances=states.triangles=states.draws=0;
     for(let g of groups)if(g.mesh.visible){
        states.instances+=g.mesh.count;states.triangles+=g.mesh.count*g.tri;states.draws++
     }
  }
  detailCallbacks.push(refresh);
- return {root,states,counts,footprints,clear,corridor,refresh}
+ return {root,states,counts,footprints,clear,corridor,refresh,shoreStats,birdPose:(habitat,member,t)=>birdPose(habitat,member,t,{})}
 })();

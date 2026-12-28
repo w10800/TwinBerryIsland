@@ -162,10 +162,25 @@ const Liner100=(()=>{
 
  // Low-floor, panoramic electric coach. Local +Z is the nose, -X the
  // pavement. A shared hull serves all lines; only close vehicles own doors.
+ const crew=CabinCrew10.pool('host'),places=[[.516,.986,1.247,undefined,1.318,1.69,.19,.57,.596,1.627],[-.485,.96,-1.586,undefined,.548]];
  const detailed=new T.Group(),door=group('移门',detailed),trim=group('饰面',detailed);
  {
    const m=model(detailed,false),d=model(door,false),q=model(trim,false);
-   const glass=R8.softGlass;
+   const glass=CabinCrew10.laminate(R8.softGlass.clone());
+   CabinCrew10.blades(q,.94,1.175,2.392,.118,coal,paint);
+   CabinCrew10.stopLamp(detailed,2.404,-2.32,.901,.826,[.946,-2.535,.167,.091]);
+   CabinCrew10.wheel(trim,q,places[0],ink,paint);
+   m.panel(.516,.74,1.228,.461,.338,.408,ink,paint,.043);
+   m.panel(.516,.905,1.221,.603,.162,.504,sea,R8.wool,.063);
+   m.panel(.516,1.259,.976,.617,.707,.137,sea,R8.wool,.057,[-.091,0,0]);
+   q.panel(.516,1.657,.937,.379,.151,.128,sky,R8.wool,.051);
+   q.panel(.516,.566,1.64,.656,.064,.417,ink,paint);
+   m.panel(.516,1.018,2.038,.82,.26,.425,ink,paint,.065);
+   m.panel(0,1.238,-2.339,2.042,.373,.138,sea,paint,.041);
+   m.panel(0,1.429,-2.334,2.045,.062,.104,ink,paint);
+   m.panel(0,1.078,-2.484,1.237,.169,.064,ink,paint);
+   for(let j=0;j<4;j++)q.panel(0,1.015+j*.039,-2.518,1.169,.015,.026,metal,paint,0,[.278,0,0]);
+   m.panel(0,2.404,-2.298,.951,.059,.032,0x87262c,paint);
    m.panel(0,.315,0,2.127,.28,4.973,ink,paint,.122);
    m.panel(0,.478,0,2.163,.105,4.896,sea,paint,.048);
    m.panel(0,.534,0,2.048,.027,4.662,0xd5c5a9,R8.oak);
@@ -177,17 +192,29 @@ const Liner100=(()=>{
      m.panel(s*.823,2.428,0,.078,.027,4.41,sky,glow);
      m.panel(0,.832,s*2.257,2.174,.693,.497,sky,paint,.142);
      m.panel(0,.681,s*2.492,1.937,.223,.043,sea,paint,.021);
-     m.panel(0,1.756,s*2.287,1.977,1.348,.045,frost,glass,0,[-s*.118,0,0]);
+     m.panel(0,s>0?1.756:1.906,s>0?2.287:-2.269,1.977,s>0?1.348:1.059,.045,frost,glass,0,[-s*.118,0,0]);
      m.panel(0,2.329,s*2.233,2.074,.273,.131,ink,paint,.053);
      for(let k of [-1,1]){
        m.pole([k*1.009,1.009,s*2.36],[k*1.003,2.54,s*2.181],.076,ink,paint,10);
-       m.panel(k*.682,.94,s*2.499,.481,.084,.048,s>0?sky:0xe04427,s>0?glow:R8.luminous,.018);
-       q.panel(k*.991,1.324,s*2.391,.124,.238,.086,ink,paint,.037);
-       q.panel(k*.991,1.332,s*2.436,.093,.169,.019,metal,paint)
+       if(s>0){
+         m.panel(k*.695,.928,2.495,.535,.18,.046,ink,paint,.022);
+         m.panel(k*.697,.972,2.52,.462,.034,.016,sky,glow);
+         for(let x of [.566,.719])q.pole([k*x,.889,2.517],[k*x,.889,2.536],.046,sky,glow,11);
+         q.panel(k*.871,.893,2.531,.094,.037,.013,gold,R8.luminous);
+         q.pole([k*.962,1.385,2.345],[k*1.123,1.55,2.324],.024,ink,paint,8);
+         q.panel(k*1.121,1.575,2.324,.137,.274,.089,ink,paint,.037);
+         q.panel(k*1.121,1.577,2.277,.107,.203,.011,metal,paint)
+       }else{
+         m.panel(k*.848,.96,-2.493,.241,.376,.061,ink,paint,.03);
+         m.panel(k*.927,.969,-2.524,.043,.311,.016,0xdd3127,R8.luminous);
+         m.panel(k*.826,.946,-2.521,.167,.091,.016,0xbb2d26,paint);
+         q.panel(k*.82,1.054,-2.524,.152,.046,.018,gold,paint);
+         q.panel(k*.82,.845,-2.524,.142,.034,.018,sky,paint)
+       }
      }
      q.panel(0,.87,s*2.517,.507,.128,.027,ink,paint);
      for(let k=-1;k<=1;k++)q.panel(k*.077,.885,s*2.534,.049,.059,.018,k===0?gold:frost,paint);
-     q.panel(0,2.332,s*2.303,1.19,.037,.011,gold,R8.luminous);
+     if(s>0)q.panel(0,2.332,2.303,1.19,.037,.011,gold,R8.luminous);
      for(let [z,width] of s===1?[[0,4.463]]:[[-1.63,1.204],[1.213,2.042]]){
        m.panel(s*1.025,.805,z,.11,.591,width,sky,paint);
        m.panel(s*1.083,.685,z,.009,.098,width,sea,paint);
@@ -215,9 +242,11 @@ const Liner100=(()=>{
        q.pole([s*.088,.895,z-.153],[s*.088,1.136,z-.153],.026,metal,paint);
        q.panel(s*.088,1.132,z,.074,.065,.344,ink,paint,.026)
      }
-     // Forward luggage shelves are kept below the seated sightline.
-     m.panel(s*.659,.736,1.551,.652,.291,.882,sea,paint,.072);
-     m.panel(s*.659,.918,1.551,.667,.084,.881,0xd8cbb3,R8.oak,.037);
+     // The right-side shelf stops short of the driver's footwell.
+     if(s<0){
+       m.panel(-.659,.736,1.551,.652,.291,.882,sea,paint,.072);
+       m.panel(-.659,.918,1.551,.667,.084,.881,0xd8cbb3,R8.oak,.037)
+     }
      q.pole([s*.899,.539,1.974],[s*.899,2.404,1.974],.032,metal,paint,9)
    }
    d.panel(-1.082,.773,-.419,.058,.592,1.202,sea,paint,.027);
@@ -252,18 +281,22 @@ const Liner100=(()=>{
  function borrow(){
    const g=detailed.clone(),wheels=[];
    for(let k of [-1,1])for(let j of [-1,1])wheels.push(g.getObjectByName('车轮'+k+' '+j));
-   root.add(g);const q={g,wheels,trim:g.getObjectByName('饰面'),door:g.getObjectByName('移门')};
+   root.add(g);const q={g,wheels,brake:g.getObjectByName('制动灯组'),wheel:g.getObjectByName('方向盘'),trim:g.getObjectByName('饰面'),door:g.getObjectByName('移门')};
    pool.push(q);return q
  }
  let count=0,far=0;
- function draw(p,dist,ride){
+ function draw(p,dist,ride,car){
    angles.set(-p.pitch,PI-p.yaw,0,'YXZ');
    if(dist<61**2||ride){
      const o=pool[count++]||borrow();
      o.g.visible=true;o.g.position.set(p.x,p.y+.015,p.z);o.g.rotation.copy(angles);
      o.trim.visible=dist<31**2||ride;
      o.door.position.set(-p.open*.115,0,p.open*1.252);
-     for(let wheel of o.wheels)wheel.rotation.x=p.d/.361
+     const steering=clamp(-car.bend,-.494,.494);
+     o.brake.visible=car.brake||p.speed<.1||car.slow;
+     o.wheel.rotation.z=-steering*1.342;
+     crew.add(o.g,places,ride?0:dist,o.wheel.rotation.z,car);
+     for(let wheel of o.wheels)wheel.rotation.set(p.d/.361,wheel.position.z>0?steering:0,0,'YXZ')
    }else if(far<128){
      matrix.compose(anchor.set(p.x,p.y+.015,p.z),rotation.setFromEuler(angles),one);
      batches[0].setMatrixAt(far,matrix);batches[1].setMatrixAt(far++,matrix)
@@ -300,7 +333,7 @@ const Liner100=(()=>{
    if(stamp===t)return;stamp=t;
    const hero=Trips.active?.liner,ride=hero?.vehicle,peer=Trips.peer(),eye=cam.position;
    const now=Trips.clock(),delta=previous<0?0:clamp(now-previous,0,.17);
-   previous=now;count=0;far=0;local.length=0;
+   previous=now;count=0;far=0;local.length=0;crew.begin();
    glow.emissiveIntensity=.132+nightMix.value*1.742;
    for(let l of lines){
      if(l!==hero?.line&&!inView(l,eye)&&!inView(l,P))continue;
@@ -322,13 +355,17 @@ const Liner100=(()=>{
          const gap=mod(peer.age-o.age+l.cycle*.5,l.cycle)-l.cycle*.5;
          step+=clamp(gap,-step*.372,step*.372)
        }
+       const yaw=p.yaw,speed=p.speed;
        setCar(o,o.age+step);
+       o.slow=p.speed<speed-.005;
+       o.bend=step>.001&&p.speed>.21?Math.atan(3.144*angle(p.yaw-yaw)/(p.speed*step)):o.bend||0;
        if(ride===o&&hero.stopAt!=null)p.open=max(p.open,S(hero.stopAt-.321,hero.stopAt+.141,t));
        if(abs(p.x-P.x)<103&&abs(p.z-P.z)<103)local.push(p);
        const dist=(p.x-eye.x)**2+(p.z-eye.z)**2+(p.y-eye.y)**2;
-       if(dist<reach**2||ride===o)draw(p,dist,ride===o)
+       if(dist<reach**2||ride===o)draw(p,dist,ride===o,o)
      }
    }
+   crew.end(t);
    for(let i=count;i<pool.length;i++)pool[i].g.visible=false;
    for(let m of batches){
      m.count=far;m.visible=far>0;
@@ -541,12 +578,9 @@ const Liner100=(()=>{
      const p=ride.vehicle.p,together=Trips.together(s);
      for(let j=0;j<2;j++){
        if(j!==index&&!together)continue;
-       const m=partnerModels[j],c=seat(p,j);
+       const m=partnerModels[j];
        m.root.visible=j!==index||outside();
-       if(m.root.visible){
-         m.root.position.set(c.x,c.y,c.z);
-         m.root.rotation.set(-p.pitch,PI-p.yaw,0,'YXZ');m.pose(t,0,false,'休息')
-       }
+       if(m.root.visible)CabinCrew10.passenger(m,t,p,j?.485:-.485,.975,-.404,.563)
      }
    };
    s.net=()=>({from:a.index,to:b.index,slot:ride.vehicle.slot,age:ride.vehicle.age,start:s.start,ready:+(ride.phase>0),done:+(ride.phase===3)});

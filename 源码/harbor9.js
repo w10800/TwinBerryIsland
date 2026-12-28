@@ -1990,7 +1990,7 @@ const Harbor9=(()=>{
    const tmp=new T.Object3D();let previous=-1;
    Trips.handlers.push(t=>{
      const eye=cam.position;
-     birds.visible=!game.inside()&&eye.z< -211&&abs(eye.x)<539&&eye.y<263;
+     birds.visible=!game.subsea()&&eye.z< -211&&abs(eye.x)<539&&eye.y<263;
      if(!birds.visible||t-previous<.046&&t>=previous)return;
      previous=t;
      let count=0;

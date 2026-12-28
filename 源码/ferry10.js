@@ -75,7 +75,7 @@ const Ferry10=(()=>{
        const wave=1.691*time+.013*p.x+.009*p.z;
        const roll=clamp(-.047*s*s*drift,-.182,.182)+.021*sin(wave*.69);
        const heave=.042*sin(wave)+.027*sin(wave*1.72);
-       return {x:p.x,z:p.z,y:heave,yaw:heading,roll,tilt:.016*cos(wave)-.043*min(1,s/19),speed:s,d,reverse}
+       return {x:p.x,z:p.z,y:heave,yaw:heading,roll,tilt:.016*cos(wave)-.043*min(1,s/19),speed:s,d,reverse,remaining:reverse?d:length-d}
     }
     return {a:a.n,b:b.n,length,duration:t[total],at,yaw,pose}
  }
@@ -90,9 +90,10 @@ const Ferry10=(()=>{
   alloy=0x879ca6,rubber=0x132832,pearl=0xe8dbc2,deck=0xb38b61;
  const {plain,brushed,ipe,luminous,shadedGlass}=R8;
  const paint=R8.phong('快艇 · 海蓝清漆',0xffffff,81,0x8ba9b6,{vertexColors:true});
- const parked=[],wake=waterTrail();
+ const parked=[];
  function launch(){
     const shell=group('乘风号 · 离岛快艇',root),m=model(shell,false);
+    transom10(m,true);
     const shape=(s,u,v,h)=>{
        const flare=1-.946*pow(u,3.78);
        return [s*v*flare*(.949+.055*sin(PI*u)),h+.386*pow(u,4.663),6.577*u-3.083]
@@ -143,7 +144,7 @@ const Ferry10=(()=>{
     m.pole([-.716,.683,-2.777],[.716,.683,-2.777],.029,alloy,brushed);
     m.end();return shell
  }
- const vessel=launch();vessel.visible=false;
+ const vessel=launch(),wake=vesselWash10(root,vessel,true);vessel.visible=false;
  function landingDock(d){
    const {x,z}=d.landing,f=d.sign,l=abs(d.road-z),dock=group(d.name,root,x,0,z,f>0?0:PI);
    const m=model(dock),slab=(u,v,y,w,h,k,tone)=>{
@@ -185,10 +186,9 @@ const Ferry10=(()=>{
  function rider(seat){return point(vessel,seat?.421:-.452,.343,-.716)}
  function display(p,time){
     shown=p;vessel.visible=!!p;
-    if(!p){wake(time,false);return}
+    if(!p){wake(null,time);return}
     vessel.position.set(p.x,p.y,p.z);vessel.rotation.set(p.tilt,PI-p.yaw,p.roll,'YXZ');
-    const trail=point(vessel,0,.161,-2.922);
-    wake(time,true,trail.x,trail.z,p.yaw,p.speed)
+    wake(p,time,p.remaining)
  }
  function seated(i,t,visible){
     const person=partnerModels[i],at=rider(i);

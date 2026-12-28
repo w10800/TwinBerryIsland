@@ -232,7 +232,7 @@ function makeActor(type,costume=null,role=''){
   interest+=(look-interest)*(1-Math.exp(-8*dt));attention+=(+conversation-attention)*(1-Math.exp(-5*dt));
   talking=conversation?talking+dt:0;
   const speech=conversation&&talking<3.85?(.51+.31*sin(t*17.4)+.19*sin(28.44*t+phase))*(.65+.35*sin(3.3*t)):0;
-  gait+=dt*(3.1+stride*6.1+run*2.48);const step=sin(gait),pace=cos(gait);
+  gait=root.userData.pedestrianCycle10??(gait+dt*(3.1+stride*6.1+run*2.48));const step=sin(gait),pace=cos(gait);
   const resting=relax*(idle?0:1);
   const settle=resting*sin(.656*t+phase);
   const rock=relax*.014*shift+stride*.018*pace+.007*settle;
@@ -358,5 +358,7 @@ function makeActor(type,costume=null,role=''){
   }
  }
  pose(0);
+ // Vendors and close-range pedestrians may be created after the lighting pass.
+ partial9.lantern?.lighting?.actor(root);
  return {root,pose,scale,rowWith,standOn,eyeHeight:asset.eyes[0][1]*scale,bones}
 }

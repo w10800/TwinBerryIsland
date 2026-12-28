@@ -139,6 +139,15 @@ const Mall10=(()=>{
          float rack=abs(mod(pM.z-2.,16.)-8.);
          float vitrine=exp(-1.32*min(abs(uM-24.89),abs(uM-29.57)))*exp(-.86*abs(rack-4.71));
          float shelf=exp(-2.12*abs(uM-33.46))*(.6+.4*cos(10.16*hM));
+         // Local spill beneath the recessed aluminium rail, including the
+         // top valance. Fade over the backboard and stop at the side jambs.
+         float bayM=(1.-smoothstep(1.87,2.12,abs(rack-4.71)))
+                   *(1.-smoothstep(.31,.51,abs(uM-33.59)))
+                   *smoothstep(.43,.57,hM)*(1.-smoothstep(3.54,3.61,hM));
+         float dropM=mod(3.572-hM,.619);
+         float fanM=exp(-3.73*dropM);
+         float bounceRackM=.34+.91*fanM+.43*max(0.,nM.y)+.19*smoothstep(2.8,3.5,hM);
+         fixtureM+=vec3(1.,.783,.544)*bayM*bounceRackM*(.864+.224*tideDusk);
          float edge=exp(-2.7*abs(uM-22.94))*exp(-1.22*abs(hM-3.86));
          fixtureM+=vec3(1.,.811,.616)*(.162+.49*tideDusk)*(vitrine+shelf+edge);
        }
@@ -430,15 +439,49 @@ const Mall10=(()=>{
    // The tide band projects substantially beyond the floor plate. Leave
    // the inside of the ring hollow, especially at the atrium and stairs.
    const ledge=Skins10.create(X,F,Z,.756);
+   // The two ground-floor aprons already carry a level walkway at F.
+   // Cut the projecting sill at the jambs. Use the same interpolation
+   // for every strip so its stone, metal and support sheet end together.
+   const gates=n?[]:[[0,27,-5.52,5.52],[1,-39,-16,-10.5]];
+   for(const [axis,line,lo,hi] of gates){
+     for(let i=outer.length-2;i>=0;i--){
+       const a=outer[i],b=outer[i+1],cross=1-axis;
+       if(abs(a[cross]-line)>.00001||abs(b[cross]-line)>.00001)continue;
+       const cuts=[lo,hi].map(u=>(u-a[axis])/(b[axis]-a[axis]))
+         .filter(q=>q>.00001&&q<.99999).sort((u,v)=>u-v);
+       if(cuts.length)for(const row of [outer,t,shadeLine,lip]){
+         const pts=cuts.map(q=>interp(row[i],row[i+1],q));
+         row.splice(i+1,0,...pts)
+       }
+     }
+   }
+   function endSill(i){
+     const a=outer[i],b=t[i],c=lip[i];
+     m.face(v(a,-.605),v(a,.151),v(b,.151),v(b,-.605),pearl,stone);
+     m.face(v(b,.139),v(b,.237),v(c,.237),v(c,.139),gold,metal)
+   }
    both(t,(a,b,i)=>{
-     const j=(i+1)%t.length;
-     ledge(v(a,y+.151),v(outer[i],y+.151),v(outer[j],y+.151),v(b,y+.151))
+     const j=(i+1)%t.length,p=outer[i],q=outer[j];
+     for(const [axis,line,lo,hi] of gates){
+       const centre=(p[axis]+q[axis])*.5;
+       if(centre<=lo||centre>=hi||abs(p[1-axis]-line)>.00001||abs(q[1-axis]-line)>.00001)continue;
+       if(abs(p[axis]-lo)<.00001||abs(p[axis]-hi)<.00001)endSill(i);
+       if(abs(q[axis]-lo)<.00001||abs(q[axis]-hi)<.00001)endSill(j);
+       return
+     }
+     const strip=(mesh,path,bottom,h,c,M)=>{
+       mesh.face(v(path[i],bottom),v(path[i],bottom+h),v(path[j],bottom+h),v(path[j],bottom),c,M)
+     };
+     const across=(from,to,h,c,M,dy=0)=>{
+       m.face(v(from[i],h),v(to[i],h+dy),v(to[j],h+dy),v(from[j],h),c,M)
+     };
+     ledge(v(a,y+.151),v(p,y+.151),v(q,y+.151),v(b,y+.151));
+     strip(m,t,y-.51,.67,pearl,stone);strip(m,lip,y+.139,.098,gold,metal);
+     strip(m,shadeLine,y-.608,.105,0xb18d6e,wood);
+     across(t,shadeLine,y-.512,0x675c50,metal,-.017);
+     across(t,outer,y+.151,sand,stone);across(shadeLine,outer,y-.605,reed,wood,.044);
+     strip(far,t,y-.54,.78,pearl,flat)
    });
-   band(m,t,y-.51,.67,pearl,stone);band(m,lip,y+.139,.098,gold,metal);
-   band(m,shadeLine,y-.608,.105,0xb18d6e,wood);
-   flange(m,t,shadeLine,y-.512,0x675c50,metal,-.017);
-   flange(m,t,outer,y+.151,sand,stone);flange(m,shadeLine,outer,y-.605,reed,wood,.044);
-   band(far,t,y-.54,.78,pearl,flat);
    if(n===6)return;
    const frame=round(0,1,77.88,51.88,8.94,13);
    both(frame,(a,b,i)=>{
@@ -729,7 +772,6 @@ const Mall10=(()=>{
        let h=y-a.y;
        a.g.visible=h>(a.rise>8?-11.25:-.61)&&h<a.rise&&hypot(x-a.x,z-a.z)<a.radius*(q===0?.87:1)
      }
-     for(let p of vitrineLOD)p.mid.visible=!p.d.visible
    });
    game.tick(t=>{
      if(!shell.visible)return;
@@ -1181,43 +1223,16 @@ const Mall10=(()=>{
    session.lens=t=>Trips.camera(X+3.66*s,F+1.77,Z-3.26,PI+s*.462+session.pan,.528+session.tilt,65);
    Trips.begin(session)
  }
- // The vitrines use the same anchors at every distance. Their contents switch
- // from fitted accessories to light shelf stock when seen from a bridge.
- const vitrineLOD=[];
- function baySilhouette(g,d,key,c){
-   let index='mid-'+key;
-   if(!kits.has(index)){
-     let low=new T.Group(),q=model(low,false);
-     for(let s of sides){
-       let x=4.71*s;
-       for(let j=0;j<4;j++){
-         let y=.553+.619*j;
-         for(let i=0;i<6;i++){
-           let u=x-1.65+i*.66,h=.219+.261*hash(j,i);
-           q.panel(u,y+h*.5,-4.615,.31+.141*hash(i,j),h,.284,[sand,pearl,c,sea,gold][(i+j)%5],flat)
-         }
-       }
-       for(let z of [4.11,-.57])for(let i=0;i<3;i++){
-         let u=x+(i-1)*1.09;
-         if(key==='wear'){
-           let outline=[[-.31,.79],[.31,.79],[.26,1.28],[.414,1.18],[.486,1.284],[.34,1.449],[.101,1.534],[-.101,1.534],[-.34,1.449],[-.486,1.284],[-.414,1.18],[-.26,1.28]];
-           for(let j=0;j<outline.length;j++){
-             let a=outline[j],b=outline[(j+1)%outline.length];
-             q.face([u,1.27,z],[u+a[0],a[1],z],[u+b[0],b[1],z],[u,1.27,z],[sea,clay,pearl][i],flat)
-           }
-         }else{
-           q.disc(u,1.015,z,.192,.429,[ink,c,gold][i],flat,7);
-           q.disc(u,.836,z,.263,.131,gold,flat,7)
-         }
-       }
-     }
-     q.end();kits.set(index,low)
-   }
-   let mid=kits.get(index).clone();g.add(mid);vitrineLOD.push({mid,d})
+ // The stone cap finishes at .767. The stepped inserts share exact
+ // elevations with their SKUs, including the joint below the felt liner.
+ const shelfLift=level=>level===4?.144:level===3?.078:0;
+ function inserts(fabric,front){
+   if(fabric)return [-1,0,1].map(i=>({x:i*1.125,w:1.095,h:.797}));
+   return front?[{x:-.85,w:1.677,h:.839},{x:.425,w:.826,h:.951},{x:1.275,w:.826,h:.81}]:
+       [{x:-1.275,w:.826,h:.889},{x:-.425,w:.826,h:.811},{x:.85,w:1.677,h:.915}]
  }
  function boutique(q,key,x,z,c){
    const fabric=key==='wear',food=['restaurant','cafe','bakery'].includes(key);
-   const tint=fabric?0xb59c79:food?0x91644c:key==='tech'?0x324b4f:0x696b5b;
    for(let s of sides){
      let u=x+s*1.734;
      q.panel(u,1.768,z-.393,.039,2.056,.044,gold,metal);
@@ -1239,13 +1254,6 @@ const Mall10=(()=>{
      q.panel(x,y1,z,3.582,.019,.884,0xabc9c4,glass);
      q.panel(x,y1,z+.435,3.591,.017,.018,gold,metal);
      q.panel(x,y1-.014,z-.421,3.576,.036,.028,champ,light)
-   }
-   for(let i=-1;i<=1;i++){
-     let u=x+i*(z>0?1.09:1.204);
-     let h=fabric?.014:.054;
-     q.disc(u,.771+h*.5,z,.394,h,tint,cloth,22);
-     q.disc(u,.773+h,z,.397,.007,gold,metal,22);
-     q.disc(u,.779+h,z,.389,.008,fabric?sand:tint,cloth,22);
    }
  }
  function boutiqueEnd(m,s,x,c){
@@ -1404,9 +1412,83 @@ const Mall10=(()=>{
    [['glass','lamp','shell'],['soap','towel','salt','oil'],['wood','glass','oil','salt'],['postcard','shell','flowers','jam']],
    [['bread','bun','loaf','milk'],['meal','fish','water','juice'],['cake','juice','coffee','berry'],['juice','meal','water','coffee']]
  ];
+ // Each tenant has two distinct edits. All strings are catalogue keys,
+ // including the companion pieces. Nothing is billed as a bundle.
+ const edits=[
+   ['breeze grove orchid sun towel','orchid breeze grove socks shell'],
+   ['shell flowers postcard lamp tea soap jam','postcard shell flowers towel salt oil tea'],
+   ['lens postcard lamp kit goggles water sun','lens lamp postcard sun socks kit towel'],
+   ['lamp postcard tea flowers shell jam coffee','soap towel lamp tea flowers shell oil salt'],
+   ['coffee cake juice meal milk bun bread','cake juice tea coffee berry jam loaf'],
+   ['loaf bread milk bun jam coffee cake','cake bun bread berry tea juice loaf jam'],
+   ['jam berry postcard shell flowers tea cake','flowers lamp postcard jam shell soap towel'],
+   ['soap salt oil towel flowers tea sunscreen','towel soap oil salt sunscreen shell sun'],
+   ['goggles sun towel sunscreen water kit socks','towel sun water sunscreen goggles soap shell'],
+   ['grove breeze orchid towel socks','breeze orchid grove shell sun'],
+   ['socks sun kit water sunscreen towel goggles','kit socks sun water bread juice sunscreen'],
+   ['lens goggles postcard lamp towel sun kit','postcard lens goggles kit sunscreen water shell'],
+   ['lamp shell postcard tea flowers towel soap','postcard lamp flowers shell tea jam lens'],
+   ['shell tea soap flowers lamp salt oil','flowers shell tea soap towel jam postcard'],
+   ['tea jam flowers cake berry bun milk','flowers tea cake jam coffee bread postcard'],
+   ['orchid grove breeze flowers sun','grove orchid breeze towel shell'],
+   ['glass lamp shell flowers postcard soap tea','lamp glass shell salt oil wood flowers'],
+   ['soap towel salt oil flowers sunscreen tea','salt oil towel soap shell sun kit'],
+   ['wood glass oil salt lamp shell postcard','oil wood salt glass flowers soap tea'],
+   ['postcard shell flowers jam tea lens lamp','shell jam postcard flowers berry soap towel'],
+   ['bread bun loaf milk jam coffee berry','loaf milk bun bread juice cake tea'],
+   ['meal fish water juice salt oil tea','juice meal water fish coffee bread berry'],
+   ['cake juice coffee berry bun jam tea','berry cake coffee milk juice bread flowers'],
+   ['juice meal coffee water berry milk bun','coffee juice water meal cake tea loaf']
+ ].map(a=>a.map(s=>s.split(' ')));
+ const shelfPlans=[[5,4,5,4,6],[4,5,5,5,5],[5,5,4,5,5],[4,5,4,5,6]];
+ const stockWidth={water:.08,milk:.103,juice:.148,jam:.142,shell:.215,lamp:.22,glass:.258,
+    towel:.288,tea:.266,soap:.272,bun:.198,berry:.229,lens:.325,sun:.315,goggles:.303,
+    postcard:.315,loaf:.302,fish:.307,wood:.303,salt:.233,oil:.255,flowers:.235,sunscreen:.251,
+    bread:.28,meal:.29,coffee:.212,cake:.241,socks:.266,kit:.256};
+ function editShelf(n,slot,side,fabric){
+    const id=n*4+slot,style=id*2+(side>0?1:0),keys=edits[id][side>0?1:0];
+    const plan=fabric?[3,3]:shelfPlans[(id+style)%4],rows=[];
+    for(let l=0;l<plan.length;l++){
+       const count=plan[l],base=.548+l*(fabric?1.238:.619),rise=shelfLift(l);
+       const line=[];
+       for(let j=0;j<count;j++){
+         const k=(style+l)%2?count-1-j:j;
+         const code=fabric?(l?[2,4,1]:[0,1,3])[k]:(k+[0,3,1,5,2][l]+style)%keys.length;
+         const product=keys[code],hanger=!stockWidth[product],seed=style*41+l*7+j;
+         const scale=(hanger?.91:fabric?1.052:l===4?.663:l===3?.779:count===5?.839:.91)*(1-.027*hash(seed,1));
+         const reach=(hanger?.512:stockWidth[product])*scale;
+         const weight=.36+.5*hash(seed,3)+(reach<.147?.19:0);
+         line.push({product,seed,scale,hanger,reach,weight})
+       }
+       const slack=4.038-line.reduce((a,b)=>a+2*b.reach+.083,0);
+       const total=line.reduce((a,b)=>a+b.weight,0);
+       let x=-2.019;
+       for(let j=0;j<count;j++){
+         const {product,seed,scale,hanger,reach,weight}=line[j];
+         const width=2*reach+.083+slack*weight/total;
+         const hand=hash(seed,6)<.49?-1:1;
+         const available=width-2*reach-.076;
+         const boxed=available>.139&&hash(seed,19)>.18;
+         const cw=boxed?min(available,.418):0;
+         const spacing=boxed?.027:0;
+         const centre=x+width*.5,offset=centre-hand*(cw+spacing)*.5;
+         const depth=(l>=3?.056:-.002)-.023*hash(seed,9);
+         const cover=fabric?1.116:.504;
+         const pack=boxed?{dx:hand*(reach+spacing+cw*.5),w:cw,
+             h:min(cover-rise-.018,(fabric?.36:.23)+.21*hash(seed,4)),
+             d:min(.321,.116+.555*cw),z:-.052+.078*hash(seed,17)}:null;
+         rows.push({key:product,x:offset,z:depth,y:base+rise,scale,
+           tagZ:(.333-depth)/scale,tagY:-rise/scale,clip:false,head:base+cover,
+           room:width*.5-.022,packDepth:-.104,tagTilt:rise?.061:undefined,
+           boxed:pack,shelf:l});
+         x+=width
+       }
+    }
+    return rows
+ }
  const places=[],adverts=[];
  function sale(id,name,n,x,z,a,goods){
-   const spec={id:'tideShop'+id,name,x:X+x,z:Z+z,y:Yf(n),a,goods};
+   const spec={id:'tideShop'+id,name,x:X+x,z:Z+z,y:Yf(n),a,goods,gallery:id.startsWith('_')};
    places.push(spec);partial9.shopfront?.register(spec);
    return key=>partial9.shopfront?.browse(spec.id,typeof key==='string'?key:undefined)
  }
@@ -1414,8 +1496,12 @@ const Mall10=(()=>{
     const slot=(s>0?2:0)+k,list=displays[n][slot],prefix='_'+n+'_'+slot+'_';
     const a=-s*PI/2,x=29*s,z=k?-6:10,isFabric=key==='wear';
     const offer=(id,u,v,goods)=>sale(prefix+id,name,n,x-s*v,z+s*u,a,goods);
-    const goods=list.slice(0,isFabric?2:3).map((product,i)=>({
-       key:product,x:(isFabric?-.632:-.605)+i*(isFabric?1.29:.758),z:-.05,y:1.046,scale:isFabric?.812:1.016,tagZ:.353
+    const hot=key==='cafe'||key==='bakery';
+    const count=isFabric?3:min(list.length,4);
+    const pitch=isFabric?.833:count===4?(hot?.488:.657):.815;
+    const goods=list.slice(0,count).map((product,i)=>({
+       key:product,x:(i-(count-1)/2)*pitch+(hot?.392:0),z:i%2?-.016:-.099,
+       y:1.046,scale:isFabric?.729:hot?.752:count===4?.86:1.016,tagZ:.349,room:pitch*.5-.008
     }));
     const atTill=offer('counter',0,0,goods);
     adverts.push({n,s,k,key,name,slot,range:list});
@@ -1425,22 +1511,24 @@ const Mall10=(()=>{
        const u=side*4.71;
        const pick=i=>list[(i+list.length*6+(side>0?2:0))%list.length];
        for(let j=0;j<2;j++){
-          const pos=j?-.57:4.11,spread=j?1.204:1.09;
-          const row=[-1,0,1].map(i=>({key:pick(1+i+j),x:i*spread,y:isFabric?.797:.837,z:0,
-             scale:isFabric?.954:key==='gift'?1.087:1,tagZ:isFabric?.32:.331}));
+          const pos=j?-.57:4.11,steps=inserts(isFabric,!j),row=[];
+          let ix=0;
+          for(let tray of steps){
+            const pair=tray.w>1.5;
+            for(let dx of pair?[-.425,.425]:[0]){
+              const order=j?[2,0,3,1]:[0,1,2,3];
+              const index=isFabric?ix+j:list.length===3?(j?[1,0,2,0]:[0,1,2,1])[ix]:order[ix]+(j&&list.length===5?1:0);
+              const scale=isFabric?.94:tray.h>.92?.843:pair?.912:.965;
+              row.push({key:pick(index),x:tray.x+dx,y:tray.h,z:isFabric?.021:ix%2?-.018:-.057,
+                 scale,head:isFabric?2.5:['restaurant','cafe','bakery'].includes(key)?1.407:1.529,tagZ:.347,room:isFabric?.523:.398,packDepth:-.091});
+              ix++
+            }
+          }
           const see=offer((j?'isle':'window')+side,u,pos,row);
           if(!j)action(n,s*21.831,z+s*u,name+' · 橱窗选购',()=>see(),2.792,.46);
           action(n,x-s*(j?.958:2.723),z+s*u,name+(j?' · 展台':' · 窗边陈列'),()=>see(),1.946,.662)
        }
-       const rows=[];
-       for(let level=0;level<(isFabric?2:4);level++){
-         let count=isFabric||level===2?3:level===0?5:4;
-         for(let i=0;i<count;i++){
-            const product=pick(i+level),scale=isFabric?.915:count===3?.94:count===5?.753:.86;
-            rows.push({key:product,x:(i-(count-1)*.5)*(3.917/count),z:-.052,
-              y:.548+level*(isFabric?1.238:.619),scale,tagZ:isFabric?.286:.341})
-         }
-       }
+       const rows=editShelf(n,slot,side,isFabric);
        const shelf=offer('rack'+side,u,-4.583,rows);
        action(n,x+s*3.044,z+s*u,name+' · 货架选购',()=>shelf(),2.45,.654)
     }
@@ -1529,13 +1617,37 @@ const Mall10=(()=>{
        if(key==='wear'&&j%2)continue;
        let py=.507+j*.619;
        m.panel(v,py,-4.583,4.291,.082,.706,reed,wood);
-       m.panel(v,py-.061,-4.298,4.143,.047,.058,bronze,metal);
-       m.panel(v,py-.052,-4.366,4.156,.023,.041,champ,light)
+
+       const lift=key==='wear'?0:shelfLift(j);
+       if(lift){
+         // Clear bent-glass risers keep the small stock in sight from the
+         // aisle. Price clips stay at the front edge of the lower board.
+         const base=py+.041;
+         m.panel(v,base+lift-.006,-4.572,4.063,.012,.566,0xb6d3d0,glass);
+         for(let side of [-1,0,1])m.panel(v+side*2.022,base+(lift-.012)*.5,-4.572,.014,lift-.012,.566,0xb6d3d0,glass)
+       }
+     }
+     // A slim folded lip conceals the diodes. Aim the diffuser toward
+     // the rear panel, with the final rail let into the top fascia.
+     for(let l=1;l<=5;l++){
+       if(key==='wear'&&l<5&&l%2)continue;
+       const h=l===5?3.551:.466+l*.619;
+       m.panel(v,h-.015,-4.337,4.094,.03,.115,0xa99478,metal);
+       m.panel(v,h-.021,-4.278,4.098,.044,.01,bronze,metal);
+       m.panel(v,h-.028,-4.371,4.036,.009,.046,0xffdfb3,light,0,[.233,0,0])
      }
      for(let t of [4.11,-.57]){
        pad(m,v,0,t,3.986,.139,1.008,.283,gold,metal,3);
        pad(m,v,.139,t,3.844,.612,1.002,.284,pearl,stone,3);
        m.panel(v,.749,t,3.752,.036,.999,gold,metal);
+       const fabric=key==='wear',food=['restaurant','cafe','bakery'].includes(key);
+       const tint=fabric?0xb59c79:food?0x91644c:key==='tech'?0x324b4f:0x696b5b;
+       for(let {x:dx,w,h} of inserts(fabric,t>0)){
+         const u=v+dx;
+         m.panel(u,(.767+h-.015)/2,t,w-.022,h-.782,.778,tint,wood);
+         m.panel(u,h-.012,t,w,.006,.795,0xb39b77,metal);
+         pad(m,u,h-.009,t,w-.009,.009,.786,.047,fabric?sand:food?0xe5d4bc:0x98a59d,stone,2)
+       }
        seat(v,t,3.984,1.012,key==='wear'?1.96:1.561);
        for(let j of [-1,1]){
          const xx=v+j*.98;
@@ -1558,7 +1670,7 @@ const Mall10=(()=>{
    m.panel(0,3.653,5.443,3.855,.156,.791,0x8f8071,metal);
    label(g,0,4.269,6.003,3.775,0,name,eng);
    label(d,0,.566,.576,1.764,0,name,eng);
-   d.add(fitted(key));baySilhouette(g,d,key,c);m.end();
+   d.add(fitted(key));m.end();
    stockSpace(n,s,k,key,name);
    if(key==='cafe'&&n===1)point('cafe','中庭咖啡',1,-27.011,10,-PI/2,-.052,'二层西廊。可选购咖啡、便当与甜点。')
  }
@@ -2021,7 +2133,7 @@ const Mall10=(()=>{
    shadow(x,y,z,2.31,1.467);inside(x,z,3.021,1.301,y,y+.915,'seat');
    const dishes=kind==='mall'?['tea','cake']:kind==='cafe'?['coffee','cake']:['meal','juice'];
    const order=sale('meal'+places.length,stack[n]+' · 临窗双人座',n,x,z,0,
-     dishes.map((key,j)=>({key,x:j?.411:-.411,y:.823,z:0,scale:.589,tagZ:.36,tagY:-.006})));
+     dishes.map((key,j)=>({key,x:j?.411:-.411,y:.823,z:0,scale:.589,tagZ:.36,tagY:-.006,pack:false})));
    action(n,x,z+1.372,kind==='mall'?'听潮茶座 · 入座':'双人桌 · 入座或点餐',()=>{
      Trips.pick(n===11?'望海餐厅':n===10?'听潮茶室':n===12?'风帆露台':'临窗双人座','坐下后拖动视角，按空格把风景收进纪念册。',[
        ['入座','临窗观景',()=>linger(stack[n],x-1.057,y+1.319,z,n>=10?2.528:2.14,-.19),true],
@@ -2073,7 +2185,7 @@ const Mall10=(()=>{
    const offer=[['coffee','juice','cake','bun'],['postcard','shell','flowers'],['breeze','orchid','grove'],
       ['lens','postcard','lamp'],['tea','jam','cake','coffee'],['meal','fish','cake','juice']][n-6];
    const serve=sale('upper'+n,titles[n-6],n,x,-19.647,0,
-     offer.map((key,j)=>({key,x:(j-(offer.length-1)/2)*(n===8?1.42:1.063),y:1.09,z:.061,tagZ:.36})));
+     offer.map((key,j)=>({key,x:(j-(offer.length-1)/2)*(n===8?1.42:1.063),y:1.09,z:.061,tagZ:.36,room:n===8?.645:.494})));
    action(n,x,-17.658,titles[n-6]+' · '+(food?'挑选餐点':'柜台选购'),()=>serve(offer[0]),2.571,.893);
    const count=n>=10?4:3;
    for(let i=0;i<count;i++){

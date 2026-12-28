@@ -87,6 +87,7 @@ const IslandClock=(()=>{
    $('night').querySelector('span').textContent=label;
    $('night').querySelector('use').setAttribute('href','#'+icon);
    if($('watch')){
+     if($('tidalReading'))$('tidalReading').textContent=EstuaryFlow10.gauge(0)+'　/　'+EstuaryFlow10.gauge(1);
      $('watch').textContent=hh;
      $('timeNote').textContent='第 '+d+' 天 · '+label;
      $('daySpan').textContent=rate?('一天约 '+(Math.round(240/rate)/10)+' 分钟'):'定格天色';
@@ -110,8 +111,11 @@ const IslandClock=(()=>{
    lunar9.value.set(-sin(lunar),cos(lunar)*.77,-.34-.16*cos(lunar)).normalize();
    // A single direct light switches from grazing sun to reflected moonlight.
    // Spherical interpolation around the horizon avoids a zero-length ray.
-   let blend=hermite(1108,1173,k),sunAz=Math.atan2(solar9.value.x,solar9.value.z),moonAz=Math.atan2(lunar9.value.x,lunar9.value.z);
-   const az=sunAz+shortAngle(moonAz-sunAz)*blend,alt=max(.063,solar9.value.y)*(1-blend)+max(.063,lunar9.value.y)*blend;
+   let blend=hermite(1073,1162,k),sunAz=Math.atan2(solar9.value.x,solar9.value.z),moonAz=Math.atan2(lunar9.value.x,lunar9.value.z);
+   // Do not leave an almost horizontal shadow projector on after
+   // sunset. Diffuse sky takes over before the moon rises.
+   const az=sunAz+shortAngle(moonAz-sunAz)*blend;
+   const alt=max(.077,solar9.value.y)*(1-blend)+max(.271,lunar9.value.y)*blend;
    fx.dir.value.set(sin(az)*sqrt(1-alt*alt),alt,cos(az)*sqrt(1-alt*alt));
    skyMotion9.value.set(cos(m*TAU/1440),sin(m*TAU/1440),drift*.000093%1,drift%1800)
  }
@@ -122,7 +126,8 @@ const IslandClock=(()=>{
    <div class="sunRuler"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
    <div id="hourSet">${samples.map(([m,label,cl])=>`<button data-hour="${m}" data-sky="${preset.indexOf(m)}" class="${cl}"><i></i>${label}</button>`).join('')}</div>
    <div id="rates">${rates.map(v=>`<button data-rate="${v}">${v?v+'×':'暂停'}</button>`).join('')}</div>
-   <p class="note">${zone}只改变天色，住宿和生产按实际时间计算。<br>按 <kbd>N</kbd> 切换日落，<kbd>Shift + B</kbd> 轮换晚霞。</p>
+   <p class="note">${zone}同时改变天色和潮向，住宿和生产按实际时间计算。<br>按 <kbd>N</kbd> 切换日落，<kbd>Shift + B</kbd> 轮换晚霞。</p>
+   <p class="note" id="tidalReading" aria-live="polite"></p>
    <div class="row"><button id="sunGo">去落日露台</button><button id="west" class="principal">转向天际</button></div>`);
    $('sheet').className='sunClock';
    for(let e of document.querySelectorAll('[data-hour]'))e.onclick=()=>send({minutes:+e.dataset.hour});

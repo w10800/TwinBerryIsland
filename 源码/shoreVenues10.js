@@ -1,6 +1,7 @@
 // The river lots follow the tangent of the bank. Floors, façade skins,
 // furniture, merchandise and POIs must all use that same unrounded frame.
 const ShoreVenues10=(()=>{
+ const closePool=Forms10.pool();
  const base=R8.group('澜江与望星湖 · 沿岸生活',scene),places=[],byId=new Map(),animated=[];
  const terraces={A:JadeAB10,B:JadeAB10,C:JadeCD10,D:JadeCD10,E:JadeE10,P:JadeP10};
  const river={A:PearlA10,B:PearlB10,C:PearlA10,D:PearlD10,E:PearlD10,P:PearlP10};
@@ -28,7 +29,9 @@ const ShoreVenues10=(()=>{
     const root=R8.group(id,park?.root||base,x,y,z,a);
     const [main,close,distant,group]=['结构','陈设','天际线','展品与招牌'].map(name=>R8.group(name,root));
     const actions=[],counters=[],updates=[];
-    const m=R8.model(main,true),fine=R8.model(close,true),far=R8.model(distant,false);
+    // Independent activity parks inspect and animate their own close
+    // meshes, so only shoreline buildings use the deferred form pool.
+    const m=R8.model(main,true),fine=park?R8.model(close,true):Forms10.model(close,true),far=R8.model(distant,false);
     const box=(u,v,w,d,lo,hi,kind='wall',angle=0)=>block(x+c*u+s*v,z+c*v-s*u,w,d,(a+angle)/rad,y+lo,y+hi,kind);
     const turn=([u,h,v])=>[c*u+s*v,h,c*v-s*u];
     function skin(depth){
@@ -82,18 +85,22 @@ const ShoreVenues10=(()=>{
     p.stock=true
  }
  function update(camera,quality){
+    closePool.begin();
     const {x,y,z}=camera.position,low=quality===0;
     for(const p of places){
        const dy=y-p.y,d=(x-p.x)**2+(z-p.z)**2+(dy-clamp(dy,0,p.height))**2;
        p.root.visible=d<(p.aquarium?3350:p.lot.w>80?3710:2490)**2;
        if(!p.root.visible)continue;
        const large=p.lot.group==='P'||p.aquarium||p.lot.w>=44;
-       const close=d<(large?(low?77:104):(low?54:74))**2;
+       const cut=large?(low?77:104):(low?54:74);
+       const close=d<cut**2;
        const main=d<(p.aquarium||p.lot.w>80?627:(large?452:(low?252:371)))**2;
        p.main.visible=main;p.distant.visible=!main;
        p.group.visible=p.close.visible=close;
-       if(close)near(p)
+       if(close)near(p);
+       closePool.mark(p.close,close,d,cut)
     }
+    closePool.end()
  }
  game.tick((t,dt)=>{
     for(const p of animated)if(p.root.visible&&p.close.visible)for(const fn of p.updates)fn(t,dt)

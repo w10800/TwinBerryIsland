@@ -349,23 +349,56 @@ function streetFace10(visibleRooms=Array.from({length:4},()=>new T.Vector4(-3,0,
  };
  return m
 }
+// Every city quad uses the same AC diagonal. Share only immutable index
+// bytes, with independent per-mesh attributes and exact count for ray casts.
+const streetIndex10=(()=>{
+ let small=null,large=null;
+ return n=>{
+    const wide=n>=16384;
+    let table=wide?large:small;
+    if(!table||table.length<6*n){
+       const capacity=wide?Math.max(n,32768,table?table.length/3:0):16383;
+       table=wide?new Uint32Array(capacity*6):new Uint16Array(capacity*6);
+       for(let j=0,v=0;j<table.length;j+=6,v+=4){
+          table[j]=v;table[j+1]=v+1;table[j+2]=v+2;
+          table[j+3]=v;table[j+4]=v+2;table[j+5]=v+3
+       }
+       if(wide)large=table;else small=table
+    }
+    return new T.BufferAttribute(table.subarray(0,n*6),1)
+ }
+})();
 function streetKit10(parent,mat,name,shadow=false){
- // One compact vertex stream per area. Each quad is flat-shaded, so
- // details such as recessed windows never smooth across building corners.
- const p=[],rgb=[],axes=[],uv=[],type=[],ints=[],a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),ink=new T.Color();
+ // Keep one flat normal, colour and facade descriptor per face while
+ // surveying. A fixed page has no spare JS array capacity to retain.
+ const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),ink=new T.Color();
+ const page=512;
+ let chunks=[],batch=null,faces=0,bytes=true,shorts=true,finished=false;
  function face(A,B,C,D,colour,style=-1,across=1,up=1,phase=0,shade=0,start=0){
-   const k=p.length/3;
    b.fromArray(B).sub(a.fromArray(A)).cross(c.fromArray(C).sub(a)).normalize();
    if(!b.lengthSq())return;
-   ink.set(colour);
-   const r=Math.round(ink.r*255),g=Math.round(ink.g*255),l=Math.round(ink.b*255);
-   const x=Math.round(b.x*127),y=Math.round(b.y*127),z=Math.round(b.z*127);
-   for(let point of [A,B,C,D]){
-      p.push(...point);axes.push(x,y,z);rgb.push(r,g,l);type.push(style,phase,shade)
+   const j=faces%page;
+   if(!j){
+      batch={p:new Float32Array(page*12),n:new Int8Array(page*3),rgb:new Uint8Array(page*3),
+             spec:new Float32Array(page*6)};
+      chunks.push(batch)
    }
-   uv.push(0,start,across,start,across,start+up,0,start+up);
-   ints.push(k,k+1,k+2,k,k+2,k+3)
+   const {p,n,rgb,spec}=batch,k=j*12,t=j*3,r=j*6;
+   p[k]=A[0];p[k+1]=A[1];p[k+2]=A[2];p[k+3]=B[0];p[k+4]=B[1];p[k+5]=B[2];
+   p[k+6]=C[0];p[k+7]=C[1];p[k+8]=C[2];p[k+9]=D[0];p[k+10]=D[1];p[k+11]=D[2];
+   ink.set(colour);
+   rgb[t]=Math.round(ink.r*255);rgb[t+1]=Math.round(ink.g*255);rgb[t+2]=Math.round(ink.b*255);
+   n[t]=Math.round(b.x*127);n[t+1]=Math.round(b.y*127);n[t+2]=Math.round(b.z*127);
+   spec[r]=style;spec[r+1]=phase;spec[r+2]=shade;
+   spec[r+3]=across;spec[r+4]=start;spec[r+5]=start+up;
+   if(shorts){
+      const x=spec[r+3],y=spec[r+4],z=spec[r+5];
+      if(x!==(x&65535)||y!==(y&65535)||z!==(z&65535))bytes=shorts=false;
+      else if(x>255||y>255||z>255)bytes=false
+   }
+   faces++
  }
+
  function horizontal(x,y,z,w,d,colour,k=-1,light=0){
    w*=.5;d*=.5;
    face([x-w,y,z+d],[x+w,y,z+d],[x+w,y,z-d],[x-w,y,z-d],colour,k,1,1,light)
@@ -379,14 +412,39 @@ function streetKit10(parent,mat,name,shadow=false){
    horizontal(x,y+h,z,w,d,colour,k,light)
  }
  function end(){
-    if(!p.length)return null;
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-    g.setAttribute('normal',new T.Int8BufferAttribute(axes,3,true));
-    g.setAttribute('color',new T.Uint8BufferAttribute(rgb,3,true));
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    g.setAttribute('zone100',new T.Float32BufferAttribute(type,3));
-    g.setIndex(ints);g.computeBoundingSphere();
+    if(!faces||finished)return null;
+    finished=true;
+    const g=new T.BufferGeometry(),count=faces*4;
+    const half=count>=140&&ren.capabilities.isWebGL2&&T.DataUtils?.toHalfFloat;
+    const p=new Float32Array(count*3),normal=new Int8Array(count*3),rgb=new Uint8Array(count*3);
+    const uv=bytes?new Uint8Array(count*2):shorts?new Uint16Array(count*2):new Float32Array(count*2);
+    // Allocate by count, not by passing a typed array to a copying constructor.
+    const type=half?new T.Float16BufferAttribute(count*3,3):new T.BufferAttribute(new Float32Array(count*3),3);
+    const zones=type.array;
+    for(let i=0,face=0;face<faces;i++){
+       const part=chunks[i],qty=Math.min(page,faces-face),n=part.n,c=part.rgb,s=part.spec;
+       p.set(qty===page?part.p:part.p.subarray(0,qty*12),face*12);
+       for(let j=0;j<qty;j++,face++){
+          const from=j*3,to=face*12,at=j*6,m=face*8;
+          const v=half?half(s[at]):s[at],a=half?half(s[at+1]):s[at+1],d=half?half(s[at+2]):s[at+2];
+          for(let e=to;e<to+12;e+=3){
+             normal[e]=n[from];normal[e+1]=n[from+1];normal[e+2]=n[from+2];
+             rgb[e]=c[from];rgb[e+1]=c[from+1];rgb[e+2]=c[from+2];
+             zones[e]=v;zones[e+1]=a;zones[e+2]=d
+          }
+          uv[m+1]=uv[m+3]=s[at+4];uv[m+2]=uv[m+4]=s[at+3];uv[m+5]=uv[m+7]=s[at+5]
+       }
+       chunks[i]=null
+    }
+    // Some city surveys keep callbacks from this scope. Do not leave
+    // any materialisation scratch space reachable through a callback.
+    chunks=batch=null;
+    g.setAttribute('position',new T.BufferAttribute(p,3));
+    g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
+    g.setAttribute('color',new T.BufferAttribute(rgb,3,true));
+    g.setAttribute('uv',new T.BufferAttribute(uv,2));
+    g.setAttribute('zone100',type);
+    g.setIndex(streetIndex10(faces));g.computeBoundingSphere();
     const mesh=new T.Mesh(g,mat);mesh.name=name;
     mesh.receiveShadow=true;mesh.castShadow=shadow;
     parent.add(mesh);return mesh
@@ -635,6 +693,7 @@ const Boroughs10=(()=>{
        if(q.marine){armature(b);skyline(q,b,kit,past)}
        else{
          Frontage10.walls(b,salons,upperShape,terraceShape);
+         SuiteLife10.install(b);
          Frontage10.building(q,b,streetWindows.shell(b,kit),past);
          streetWindows.register(b)
        }
@@ -718,9 +777,11 @@ const Boroughs10=(()=>{
           panel(x,2.12,z,.442,4.24,.444,0xcebd9f,stone);
           panel(x,4.042,z,.743,.194,.79,0x9d8c6f,bronze)
        }
-       // Setback leaves are open, with the handles clear of the aisle.
-       panel(k*2.911,1.657,8.068,1.591,3.251,.039,0xc8d9ce,privateGlass);
-       panel(k*2.242,1.116,8.421,.046,.726,.093,brass,bronze);
+       // Doors10 supplies the sliding glass and its paired pulls.
+       if(!partial9.doors10){
+          panel(k*2.911,1.657,8.068,1.591,3.251,.039,0xc8d9ce,privateGlass);
+          panel(k*2.242,1.116,8.421,.046,.726,.093,brass,bronze)
+       }
        for(let z of [-5,-1,3,6])panel(k*4.972,4.09,z,7.961,.065,.053,0xfcdb9d,lamp);
        for(let z of [-6.53,-2.707,1.162,4.931])panel(k*5.004,4.157,z,9.942,.126,.151,0xa7836b,walnut);
        floral(m,k*7.98,0,6.686,1.26,role%2)
@@ -2409,8 +2470,12 @@ const Boroughs10=(()=>{
    for(let [x,z,dir,s] of q.lights){
       const h=q.dense?6.39:5.26,y=q.streetY?.(x,z)??q.G;
       const east=dir?s:0,south=dir?0:s;
-      trim.box(x,y,z,.139,h,.139,slate);
-      trim.box(x-east*.338,y+h-.147,z-south*.338,dir?.925:.287,.106,dir?.287:.925,light,-1,1);
+      // Seat the column below both graded paving and any verge infill.
+      // Keep the registered centre and the original lamp socket.
+      trim.box(x,y-.108,z,.139,h+.108,.139,slate);
+      trim.box(x-east*.338,y+h-.152,z-south*.338,dir?.925:.287,.152,dir?.287:.925,slate);
+      const X=x-east*.388,Z=z-south*.388,Y=y+h-.155,u=dir?.365:.109,v=dir?.109:.365;
+      trim.face([X-u,Y,Z-v],[X+u,Y,Z-v],[X+u,Y,Z+v],[X-u,Y,Z+v],light,-1,1,1,1);
       block(x,z,.168,.168,0,y,y+h,'post');
       streetLights.push([x,y+h-.156,z]);
     }
@@ -2628,7 +2693,8 @@ const Boroughs10=(()=>{
      }
      candidate(0,-5.948,'岛民服务 · 存取行李',()=>Life9.service('luggage'));
      candidate(-2.653,-6.284,'旅人画册 · '+upperThemes10[series][6],()=>upperAlbum10(b,k,series));
-     candidate(5.736,4.773,'窗边落座 · 看景合影',()=>upperSeat10(b,k))
+     candidate(5.736,4.773,'窗边落座 · 看景合影',()=>upperSeat10(b,k));
+     SuiteLife10.prompt(b,k,u,v,candidate);
    }
    if(!b.town.marine&&k<b.n&&typeof Fitout10!=='undefined'){
      const f=Frontage10.nook(b,k),ac=Fitout10.boxes(f.theme,!!k).action;
@@ -2783,6 +2849,7 @@ const Boroughs10=(()=>{
     }else{
        const kind=(b.variant+k-1)%7;
        const shell=display('独立层 '+kind,g=>upperRoom(g,kind,false,true));
+       SuiteLife10.show(b,k,borrow);
        if(shell.userData.lettering!==hand){
           shell.userData.lettering=hand;
           shell.traverse(o=>{
@@ -2881,7 +2948,10 @@ const Boroughs10=(()=>{
     const artwork={drawing:'directory/'+q.key,pixels:552,paint:(p,w,h)=>guideArt(q,p,w,h)};
     for(let sign of [-1,1])R8.plaque(g,0,1.363,.103*sign,q.name,'',2.346,sign<0?PI:0,artwork);
     g.position.set(q.x+8.236,q.G,q.z+10.017);
-    block(g.position.x,g.position.z,2.493,.211,0,q.G,q.G+2.331,'sign');
+    // Turn the map parallel to the north/south walk. Its 2.49 m span
+    // used to reach into the coach access path at x + 6.938.
+    g.rotation.y=q.marine?0:PI*.5;
+    block(g.position.x,g.position.z,2.493,.211,g.rotation.y/rad,q.G,q.G+2.331,'sign');
     q.near.add(g)
  }
  for(let q of areas){

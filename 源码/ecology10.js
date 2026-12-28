@@ -92,6 +92,9 @@ const Nature10=(()=>{
  // A coarse distance grid supplies height, but route protection uses the
  // true road edge and the swept radius of the canopy at turns.
  function protectedAt(x,z){
+    // The airport exclusion ends at z=119. The coastal spline starts
+    // at z=176. Reserve the intervening 16 m deck and its canopy setback.
+    if(z>=119&&z<176.25&&abs(x-2840)<15.52)return true;
     if(partial9.airportOverlook?.reserved(x,z,5.7))return true;
     if(partial9.pocketVale?.reserved(x,z,3.9)||partial9.meadowParks?.reserved(x,z,4.7))return true;
     if(partial9.estuaryTown?.reserved(x,z,4.28)||partial9.flowerAxis?.reserved(x,z,3.6)||partial9.tideLandings?.reserved(x,z,5.6))return true;
@@ -158,7 +161,8 @@ const Nature10=(()=>{
        }else if(grade>6.66||grade>3.96&&spec>.18)continue;
        const seaward=-coast(x,z),m=hash(329+b,-667+a*331);
        const height=(9.36+8.433*hash(a*3-41,b+89)+wet*5.48)*(1-.46*S(1.46,6.33,grade))*(.76+.24*S(0,36,seaward));
-       const h=lensHeight(x,y,z,height);
+       const h=Airport10.treeHeight(x,y,z,lensHeight(x,y,z,height));
+       if(h<=0)continue;
        const kind=seaward<36&&m<.72-.32*humidity&&grade<4.3?4:floorKind(y,wind,m);
        out[n]=x;out[n+1]=y;out[n+2]=z;out[n+3]=h;out[n+4]=kind;
        out[n+5]=hash(a*43+7,b*761+6);
@@ -263,6 +267,8 @@ const Nature10=(()=>{
  }
 
  function streetTree(x,y,z,h,k,paved=false,town=null){
+    h=Airport10.treeHeight(x,y,z,h);
+    if(h<=0)return;
     const key=tileKey(Math.floor(x/tile),Math.floor(z/tile));
     let t=streets.get(key);if(!t){t=[];streets.set(key,t)}
     if(t.some((v,i)=>i%6===0&&(v-x)**2+(t[i+2]-z)**2<11.19))return;

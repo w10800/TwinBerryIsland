@@ -276,8 +276,95 @@ const AirTour10=(()=>{
      for(let j=0;j<n;j++)b.face(p(j,z,r),p(j+1,z,r),p(j+1,z1,r1),p(j,z1,r1),c,m||skin)
    }
  }
+ // The inner and outer Fowler panels have different sweep and dihedral.
+ // Cut the original loft at the hinge. Each panel has a closed leading
+ // spar, matching end ribs, top and undersurface. Parked clones keep the
+ // neutral transforms, even while the tour aircraft is on short final.
+ const surfaces108=[],configuration={flaps:0,spoilers:0,gear:'DOWN'};
+ function highLift108(b,s,j,chord){
+    const start=j===1?.545:0,end=1;
+    const P=(u,v,t)=>{
+       const a=chord(j-1,v,t),c=chord(j,v,t);
+       return [L(a[0],c[0],u),L(a[1],c[1],u),L(a[2],c[2],u)]
+    };
+    const hinge=.721;
+    const endRib=(obj,at,u,col)=>{
+       for(let [l,r] of [[hinge,.89],[.89,1]])
+          obj.face(at(u,l,1),at(u,r,1),at(u,r,-1),at(u,l,-1),col,skin)
+    };
+    // Fixed root fillet and closed rear web. The wing retains its
+    // original thickness; a view from below sees the rail bearings.
+    if(start){
+       for(let [l,r] of [[hinge,.89],[.89,1]])for(let t of [-1,1])
+          b.face(P(0,l,t),P(start,l,t),P(start,r,t),P(0,r,t),t>0?porcelain:skyGrey,skin);
+       endRib(b,P,start,metal)
+    }
+    b.face(P(start,hinge,1),P(end,hinge,1),P(end,hinge,-1),P(start,hinge,-1),0x415566,skin);
+    if(j===2)endRib(b,P,1,metal);
+    function axisPart(name,u,v,t,spoiler=false){
+       const g=frame(name,detail),a=new V(...P(u,v,t)),axis=new V(...P(end,v,t)).sub(a).normalize();
+       g.position.copy(a);
+       const geo=model(g),at=(x,f,d,dy=0)=>{
+          const p=P(x,f,d);return [p[0]-a.x,p[1]-a.y+dy,p[2]-a.z]
+       };
+       surfaces108.push({g,a,axis,s,spoiler,index:j});return {geo,at}
+    }
+    const {geo,at}=axisPart((s>0?'左':'右')+(j===1?'内':'外')+'襟翼',start,hinge,-1);
+    const l=start+.004,r=end-.004;
+    for(const [p,q] of [[hinge,.89],[.89,.969],[.969,1]])for(let k of [-1,1]){
+       geo.face(at(l,p,k),at(r,p,k),at(r,q,k),at(l,q,k),q===1?0xb8c9d1:k>0?0xdeeaee:0xb2c7d2,skin)
+    }
+    endRib(geo,at,l,metal);endRib(geo,at,r,metal);
+    geo.face(at(l,hinge,1),at(r,hinge,1),at(r,hinge,-1),at(l,hinge,-1),0x6b7d85,skin);
+    for(let u of j===1?[.784]:[.217,.792]){
+       const rail=P(u,hinge,-1);
+       b.pole(P(u,.516,-1),[rail[0],rail[1]-.09,rail[2]],.066,metal,skin,8);
+       const q=at(u,hinge,-1);
+       geo.pole([q[0]-.106,q[1]-.035,q[2]],[q[0]+.106,q[1]-.035,q[2]],.057,0x5c7786,skin,8);
+       // A taper around the moving carriage, not a fairing over the flap.
+       const skinPoint=(z,k,rad)=>[q[0]+rad*cos(k*PI*.25),q[1]-.072+rad*sin(k*PI*.25),q[2]+z];
+       const profile=[[.246,.039],[.094,.107],[-.31,.095],[-.68,.012]];
+       for(let h=1;h<profile.length;h++)for(let i=0;i<8;i++){
+          const edge=(idx,k)=>skinPoint(profile[idx][0],k,profile[idx][1]);
+          geo.face(edge(h-1,i),edge(h-1,i+1),edge(h,i+1),edge(h,i),pearl,skin)
+       }
+    }
+    geo.end();
+    if(j!==2)return;
+    const brake=axisPart((s>0?'左':'右')+'地面扰流板',.064,.409,1,true);
+    // These panels coincide with a planar station interval of the loft.
+    for(let k=0;k<3;k++){
+       const u=.061+.294*k,v=u+.283;
+       const edge=(x,f,y)=>brake.at(x,f,1,y);
+       const corners=[[u,.409],[v,.409],[v,.703],[u,.703]];
+       for(let t of [.009,.032])
+          brake.geo.face(...corners.map(([x,f])=>edge(x,f,t)),t>.01?pearl:0x67808b,skin);
+       for(let i=0;i<4;i++){
+          const A=corners[i],B=corners[(i+1)%4];
+          brake.geo.face(edge(...A,.009),edge(...A,.032),edge(...B,.032),edge(...B,.009),metal,skin)
+       }
+    }
+    brake.geo.end()
+ }
+ // Pure functions of the same clock as pose(). No history or separate
+ // interpolation to diverge on pause, quick travel or co-passenger sync.
+ function controls108(t,p){
+    const depart=13*rise(pushEnd+.35,taxiEnd-1.14,t)*(1-rise(376,1850,p.distance));
+    const remaining=pathLength-p.distance;
+    const approach=12*rise(6620,3860,remaining)+17*rise(2840,926,remaining);
+    const flap=t<touch?depart+approach:29*(1-rise(taxiHome-.479,taxiHome+2.394,t));
+    const brake=rise(touch+.073,touch+.686,t)*(1-rise(taxiHome-3.146,taxiHome-.448,t));
+    configuration.flaps=flap;configuration.spoilers=43*brake;
+    configuration.gear=p.retract===0?'DOWN':p.retract===1?'UP':'TRANSIT';
+    for(let {g,a,axis,s,spoiler,index} of surfaces108){
+       const deflection=spoiler?brake*43:-flap*(index===1?1:.914);
+       const travel=spoiler?0:flap/29;
+       g.quaternion.setFromAxisAngle(axis,s*deflection*rad);
+       g.position.set(a.x,a.y-.046*travel,a.z-.164*travel)
+    }
+ }
  function wingShell(b,s,tail,cheap){
-    const rows=tail?[[.09,4.25,-8.42,-11.673,.28],[4.948,4.977,-10.692,-12.19,.102]]:
+    const rows=tail?[[.09,4.521,-8.42,-11.673,.28],[4.948,4.977,-10.692,-12.19,.102]]:
       [[.88,1.981,3.423,-2.961,.682],[4.659,2.015,2.055,-2.353,.464],
        [10.7,2.455,-.164,-3.257,.227],[13.773,2.911,-1.555,-3.478,.119],
        [14,3.97,-2.163,-3.59,.067],[13.963,4.392,-2.686,-3.717,.021]];
@@ -287,15 +374,19 @@ const AirTour10=(()=>{
     };
     const steps=cheap?[0,.22,.788,1]:[0,.034,.145,.409,.703,.721,.89,1];
     for(let j=1;j<rows.length;j++){
+     const moving=!cheap&&!tail&&j<=2;
+     if(moving)highLift108(b,s,j,chord);
      for(let k=1;k<steps.length;k++){
+       if(moving&&steps[k]>.721)break;
        for(let top of [-1,1]){
          const tone=j>=4?(j===5?lagoon:ocean):k===1?chrome:!cheap&&k===5?metal:top>0?porcelain:skyGrey;
          b.face(chord(j-1,steps[k-1],top),chord(j,steps[k-1],top),chord(j,steps[k],top),chord(j-1,steps[k],top),tone,k===1?alloy:skin)
        }
      }
      if(!cheap&&!tail&&j<=3){
-       const a=chord(j,.188,1),d=chord(j,.992,1);
+       const a=chord(j,.188,1),d=chord(j,moving?.721:.992,1);
        b.pole(a,d,.012,metal,matt,5);
+       if(moving)continue;
        const u=chord(j-1,.767,-1),v=chord(j,.767,-1);
        b.bulb((u[0]+v[0])*.5,(u[1]+v[1])*.5-.077,(u[2]+v[2])*.5-.153,.138,.151,.813,pearl,skin)
      }
@@ -344,13 +435,21 @@ const AirTour10=(()=>{
        const span=L(.269,.091,f);
        return [s*span,L(4.258,8.839,f),L(L(-6.221,-11.046,f),L(-12.312,-13.355,f),q)]
     };
-    const stripes=[0,.18,.237,.317,.825,1];
+    const stripes=[.049,.18,.237,.317,.825,1];
     for(let i=1;i<stripes.length;i++){
        const a=stripes[i-1],e=stripes[i];
        b.face(outside(a,0),outside(a,1),outside(e,1),outside(e,0),
           [0,ink,aqua,lagoon,ocean,ink][i],skin)
     }
-    b.face(outside(0,0),outside(1,0),[-s*.091,8.839,-11.046],[-s*.269,4.258,-6.221],ocean,skin);
+    // Stop the fin just inside the shell. Its old root pierced the
+    // headliner and exposed a blue rectangle over the aft aisle.
+    if(s>0){
+       const a=stripes[0],other=(t,u)=>{const [x,y,z]=outside(t,u);return [-x,y,z]};
+       b.face(outside(a,0),outside(1,0),other(1,0),other(a,0),ocean,skin);
+       b.face(outside(a,1),other(a,1),other(1,1),outside(1,1),ink,skin);
+       b.face(outside(1,0),outside(1,1),other(1,1),other(1,0),ink,skin);
+       b.face(outside(a,0),other(a,0),other(a,1),outside(a,1),ink,skin)
+    }
     if(!cheap){
        for(let i=0;i<2;i++){
           const a=outside(.564+.073*i,.401+.214*i),r=.462-.084*i;
@@ -378,7 +477,7 @@ const AirTour10=(()=>{
    b.end()
  }
  // Landing gear pivots about the bays. The two bogies fold inboard.
- const wheelSet=new T.CylinderGeometry(1,1,1,18),hubSet=new T.CylinderGeometry(1,1,1,12);
+ const wheelSet=new T.CylinderGeometry(1,1,1,24),hubSet=new T.CylinderGeometry(1,1,1,12);
  for(let s of [-1,0,1]){
     const leg=frame(s?'主起落架':'前起落架',tree),b=model(leg,false),pivot=s?1.963:1.657,
         r=s?.461:.338,zc=s?-1.36:9.197,axle=r-pivot;
@@ -477,12 +576,85 @@ const AirTour10=(()=>{
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();
    return g
  }
+ // Two posts and a transverse seat beam per pair; exactly three arm
+ // rests serve each two-seat bank. The dark pocket and tray slip behind
+ // the belt anchors, away from the adjacent passenger's knees.
+ function cabinRails(b){
+    const jig=new T.Group(),unit=model(jig,false),cap=model(jig,false);
+    const positions=new T.Matrix4();
+    const repeat=(part,near)=>{
+       const mesh=new T.InstancedMesh(part.geometry,part.material,near?4:15);
+       mesh.name=near?'座椅 · 控制与转轴':'座椅 · 双联扶手与交叉支撑';
+       let n=0;
+       for(let i=-7;i<=7;i++)if(!near||abs(i)>=6){
+         mesh.setMatrixAt(n++,positions.makeTranslation(0,0,i*pitch))
+       }
+       mesh.computeBoundingSphere();b.parent.add(mesh)
+    };
+    for(let s of [-1,1]){
+       for(let u of [.473,1.017]){
+         b.panel(s*u,2.36,0,.051,.014,14.482,0x576c75,lining);
+         b.panel(s*u,2.367,0,.016,.001,14.464,metal,lining)
+       }
+       {
+          const z=0;
+          const pad=(u,h,v,w,H,D,c,mat=lining)=>unit.panel(s*u,h,z+v,w,H,D,c,mat);
+          pad(.809,2.679,-.025,1.076,.067,.286,0x294656);
+          for(let u of [.473,1.017]){
+             pad(u,2.396,-.036,.082,.058,.384,metal);
+             for(let t of [-1,1]){
+                const p=[s*u,2.423,z-.04+t*.151],q=[s*u,2.676,z-.04+t*.059];
+                unit.pole(p,q,.031,chrome,lining,5)
+             }
+          }
+          for(let u of [.292,.809,1.324]){
+             pad(u,2.784,-.169,.041,.237,.081,0x415b67);
+             pad(u,2.903,-.194,.039,.302,.058,0x6c858e);
+             pad(u,3.044,-.046,.046,.039,.435,0x254250);
+             pad(u,3.073,-.048,.052,.021,.429,0xbb9879);
+             pad(u,3.054,-.258,.047,.052,.044,metal);
+             {
+                cap.panel(s*u,3.087,.104,.027,.009,.046,0x436172,lining);
+                cap.pole([s*u-.027,3.041,z-.211],[s*u+.027,3.041,z-.211],.019,chrome,lining,9)
+             }
+          }
+       }
+    }
+    unit.end();const count=jig.children.length;cap.end();
+    jig.children.forEach((part,j)=>repeat(part,j>=count))
+ }
+ function lapWebbing(b){
+    // Full strap width is measured in the seat frame. Occupied belts
+    // arc over the thighs. Unoccupied belts rest open on the cushion.
+    for(let row=-7;row<=7;row++)for(let x of seatX108){
+       const z=row*pitch,i=occupiedRows.findIndex(([n,u])=>row===n&&u===x);
+       const seated=i>=0,col=seated?0x364756:0x4c616b,h=2.932+.012*cos(i*2.837);
+       for(let s of [-1,1]){
+          const line=seated?[[.223,2.777,-.115],[.221,2.944,.049],[.196,h+.095,.137],
+             [.113,h+.122,.156],[.02,h+.126,.163]]:
+             [[.219,2.783,-.114],[.207,2.847,-.087],[.108,2.849,-.017],[.059,2.85,.049+.047*s]];
+          const edge=(j,k)=>{
+             const [u,y,v]=line[j];return [x+s*u,y+k*(j<2?.007:.002),z+v+k*.021]
+          };
+          for(let j=1;j<line.length;j++){
+             b.face(edge(j-1,-1),edge(j-1,1),edge(j,1),edge(j,-1),col,lining)
+          }
+          const [u,H,v]=line[line.length-1];
+          if(!seated||s>0){
+             const a=x+(seated?0:s*u);
+             b.panel(a,H+.006,z+v,seated?.069:.047,.015,.049,chrome,lining);
+             b.panel(a,H+.014,z+v,.027,.006,.036,s>0?0x6c8691:night,lining)
+          }
+       }
+    }
+ }
+ const seatX108=[-1.067,-.551,.551,1.067];
  const seatBatches=[];
  function rowArray(parent,geometry,mat,name,x=0,y=0,z=0,angle=0,range=0){
     const seats=new T.InstancedMesh(geometry,mat,range===1?16:range===2?44:60),m=new T.Matrix4();
     seats.name=name;
     let index=0;
-    for(let i=-7;i<=7;i++)for(let p of [-1.068,-.574,.574,1.068]){
+    for(let i=-7;i<=7;i++)for(let p of seatX108){
         if(range===1&&abs(i)<6||range===2&&abs(i)>=6)continue;
         m.makeRotationY(angle);m.setPosition(x+p,y,z+i*pitch);seats.setMatrixAt(index++,m)
     }
@@ -491,12 +663,11 @@ const AirTour10=(()=>{
  function seatbacks(){
     const jig=new T.Group(),b=model(jig,false);
     const soft=(x,y,z,w,h,d,r,col,m=hide,a=0)=>{
-       const g=cushion(w,h,d,r,min(.013,r*.49,d*.35),r>.039?5:3);
+       const g=cushion(w,h,d,r,min(.013,r*.49,d*.35),r>.039?4:2);
        b.primitive(g,x,y,z,1,1,1,col,m,[a,0,0]);g.dispose()
     };
-    b.panel(0,2.535,-.038,.167,.338,.218,0x425b6a,alloy);
-    b.panel(0,2.439,-.059,.321,.049,.394,metal,alloy);
-    soft(0,2.816,-.034,.437,.164,.483,.055,0x397681);
+    soft(0,2.775,-.034,.454,.15,.478,.051,0x397681);
+    b.panel(0,2.708,-.051,.424,.047,.397,0x193946,lining);
     soft(0,3.203,-.296,.439,.863,.159,.073,0x163d53,hide,-.117);
     soft(0,3.591,-.336,.427,.292,.182,.091,0x2d6771);
     soft(0,3.604,-.338,.337,.249,.194,.058,0xdfd0b5);
@@ -505,13 +676,15 @@ const AirTour10=(()=>{
        const x=side*.203;
        b.pipe([[x,3.494,-.384],[x*.993,3.633,-.391],[x*.904,3.698,-.391],[x*.607,3.729,-.391]],.0027,sand,lining,4,7);
        b.pole([side*.143,3.528,-.438],[side*.143,3.659,-.438],.0014,wood,lining,4);
-       b.panel(side*.226,3.006,-.056,.039,.077,.468,0x173542,lining);
-       b.panel(side*.226,3.052,-.056,.04,.018,.446,wood,lining);
-       b.panel(side*.226,2.923,-.201,.036,.148,.083,chrome,alloy)
+       b.pole([side*.161,2.985,-.387],[side*.161,3.121,-.401],.0058,metal,lining,6);
+       b.panel(side*.161,2.991,-.383,.023,.029,.039,chrome,lining);
     }
     soft(0,3.298,-.399,.358,.219,.043,.022,0x132833,hide);
     soft(0,3.052,-.367,.338,.184,.034,.017,0xc5c2ad,lining);
     b.panel(0,3.128,-.391,.061,.019,.014,metal,alloy);
+    b.panel(0,3.109,-.396,.017,.042,.012,0x455a69,lining);
+    b.panel(0,2.84,-.371,.326,.021,.01,0x122d3c,lining);
+    b.panel(.093,2.841,-.378,.035,.03,.007,metal,lining);
     soft(0,2.83,-.352,.337,.171,.031,.024,0x214856);
     b.panel(.046,2.921,-.358,.167,.051,.012,pearl,lining);
     b.panel(.045,2.935,-.368,.154,.009,.011,lagoon,lining);
@@ -521,8 +694,8 @@ const AirTour10=(()=>{
     // The middle eleven rows sit behind the close seat backs. They keep
     // the same outlines, screens and armrests but omit the hidden stitching.
     const middle=new T.Group(),far=model(middle,false);
-    far.panel(0,2.562,-.062,.211,.344,.246,metal,lining);
-    far.panel(0,2.816,-.034,.437,.164,.483,0x397681,lining);
+    far.panel(0,2.775,-.034,.454,.15,.478,0x397681,lining);
+    far.panel(0,2.708,-.051,.424,.047,.397,0x193946,lining);
     far.panel(0,3.201,-.296,.439,.866,.159,0x153b49,lining,0,[-.117,0,0]);
     const pad=cushion(.407,.29,.186,.072,.014,2);
     far.primitive(pad,0,3.591,-.336,1,1,1,0x295965,lining);
@@ -531,7 +704,9 @@ const AirTour10=(()=>{
     far.panel(0,3.298,-.399,.358,.219,.042,ink,lining);
     far.panel(0,3.052,-.367,.338,.184,.034,0xcecfbd,lining);
     far.panel(0,2.832,-.352,.337,.171,.031,0x223947,lining);
-    for(const side of [-1,1])far.panel(side*.226,3.017,-.054,.039,.078,.468,wood,lining);
+    far.panel(0,3.128,-.391,.06,.026,.014,metal,lining);
+    far.panel(0,2.84,-.373,.323,.019,.008,0x112e3c,lining);
+    far.panel(.027,2.928,-.356,.194,.033,.014,0x9ac8c5,lining);
     far.end();
     for(let part of middle.children)rowArray(cabin,part.geometry,part.material,'云湾座椅 · 中排',0,0,0,0,2);
     const map=R8.canvasTexture(512,288,(ctx,w,h)=>{
@@ -591,31 +766,60 @@ const AirTour10=(()=>{
   ['#bbc4bf','#c79362','#3f3a46',.935],['#80715e','#efc294','#294457',.989]
  ];
  // Leave the aisle and both window viewpoints free.
- const occupiedRows=[[-5,-.574],[-5,1.068],[-4,.574],[-3,-1.068],[-2,.574],[-2,1.068],
-    [-1,-.574],[0,1.068],[1,-1.068],[1,-.574],[2,.574],[3,-1.068],[4,-.574],[4,1.068],[5,.574],[6,-1.068]];
+ const occupiedRows=[[-5,-.551],[-5,1.067],[-4,.551],[-3,-1.067],[-2,.551],[-2,1.067],
+    [-1,-.551],[0,1.067],[1,-1.067],[1,-.551],[2,.551],[3,-1.067],[4,-.551],[4,1.067],[5,.551],[6,-1.067]];
+ // Keep the existing adult skeleton and the rest pose outside this aircraft.
+ // In the local sagittal plane solve both leg links once, with the shoe
+ // parallel to the 7 mm sole datum used by the wardrobe meshes.
+ const carpetY=2.3665;
+ function seatFit(a,type,i){
+    const scale=a.scale,legAngles=[],hip=2.932+.012*cos(i*2.837),z=-.039;
+    for(let k of [7,13]){
+       const u=a.bones[k].position,v=a.bones[k+1].position,w=a.bones[k+2].position;
+       const ankle=carpetY+scale*(casts[type].joints[k+2][1]-.007);
+       const dy=(hip-ankle)/scale+u.y,dz=(.299+.013*sin(i*1.27+k)-z)/scale-u.z;
+       const h=hypot(v.y,v.z),l=hypot(w.y,w.z),d=hypot(dy,dz);
+       const bend=(b,c)=>Math.acos(clamp((d*d+b*b-c*c)/(2*d*b),-1,1));
+       const angle=Math.atan2(dz,dy);
+       const thigh=Math.atan2(v.z,-v.y)-angle-bend(h,l);
+       const shank=Math.atan2(w.z,-w.y)-angle+bend(l,h);
+       legAngles.push([thigh,shank-thigh,-shank])
+    }
+    a.root.position.set(occupiedRows[i][1],hip-.49*scale,pitch*occupiedRows[i][0]+z);
+    return legAngles
+ }
+ function seated(a,t,i){
+    a.pose(t,0,false,'休息');
+    const b=a.bones;
+    b[0].rotation.set(0,0,0);
+    b[1].rotation.set(.083+.009*cos(t*.714),.013*sin(t*.38),.006*cos(t*.433));
+    b[2].rotation.y+=.059*sin(t*.62);
+    b[3].rotation.y+=(.151+.088*(i%3))*sin(.473*t+i*9.37);
+    b[3].rotation.x+=i%3?.116:.052;
+    for(let j=0;j<2;j++){
+       const id=4+j*6,s=j?-1:1,leg=a.sitting108[j];
+       b[id].rotation.set(-.617,-s*.104,-s*.156);
+       b[id+1].rotation.set(-.808,-s*(.396+.042*sin(t*.604)),-s*.116);
+       b[id+2].rotation.set(.052,-s*.078,0);
+       for(let k=0;k<3;k++)b[id+3+k].rotation.set(leg[k],0,0)
+    }
+ }
  function guests(t,view){
     const visible=view===3||t>3.153&&t<boardEnd;
     travellers.visible=visible;
     if(!local||t<.11)return;
     if(passengers.length<occupiedRows.length){
-       const i=passengers.length,[row,x]=occupiedRows[i];
+       const i=passengers.length;
        const look=['host','ranger','coach','host','guide','ranger'][(i*7+2)%6];
        const a=makeActor(look,clothing[(i*5+1)%6]),g=a.root;
        travellers.add(g);g.name='旅客 · '+(i+1);
-       g.position.set(x,2.955-.49*a.scale,pitch*row-.053);
-       g.rotation.y=.071*cos(73*i);
        if(g.userData.visitorDye)g.userData.visitorDye.value=(i*5+2)%9;
-       a.pose(5+i*.362,0,false,'休息');
+       a.sitting108=seatFit(a,look,i);
+       seated(a,t+i*.716,i);
        passengers.push(a)
     }
     if(!visible)return;
-    for(let i=0;i<passengers.length;i++){
-       const a=passengers[i],p=t+.716*i;
-       a.pose(p,0,false,'休息');
-       a.bones[2].rotation.y+=.085*sin(p*.62);
-       a.bones[3].rotation.y+=(.182+.174*(i%3))*sin(.473*p+i*9.37);
-       a.bones[3].rotation.x+=i%3?.14:.03
-    }
+    for(let i=0;i<passengers.length;i++)seated(passengers[i],t+.716*i,i)
  }
  let furnished=false;
  function furnish(){
@@ -624,14 +828,18 @@ const AirTour10=(()=>{
 
    b.panel(0,2.31,.12,2.598,.113,19.918,0x233843,carpet);
    b.panel(0,2.37,.28,.581,.014,18.424,0x33515b,carpet);
-   const roofY=x=>4.354-.194*x*x;
+   const roofY=x=>4.43-.277*x*x;
    for(let j=0;j<14;j++){
       const x=(j-7)*.07,u=x+.07;
       b.face([x,roofY(x),-8.917],[u,roofY(u),-8.917],[u,roofY(u),9.597],[x,roofY(x),9.597],0xdfdbce,lining)
    }
    for(let s of [-1,1]){
       b.panel(s*.322,2.374,-.15,.019,.021,17.194,0x917c5a,lining);
-      b.panel(s*1.198,2.677,-.427,.189,.526,16.784,0xbcc7c9,lining);
+      // The heel cove follows the real shell, clear of window-seat legs.
+      for(let a of [-.44,-.352,-.264,-.176]){
+        const edge=(u,z)=>sideAt(s,z,u,-.108);
+        b.face(edge(a,-8.01),edge(a,8.01),edge(a+.088,8.01),edge(a+.088,-8.01),0x879ca2,lining)
+      }
       function liner(a,d,steps){
          for(let i=0;i<steps;i++){
            const u=L(a,d,i/steps),v=L(a,d,(i+1)/steps);
@@ -640,41 +848,144 @@ const AirTour10=(()=>{
          }
       }
       liner(-.455,.048,6);liner(.656,1.209,6);
-      const path=[[.411,4.307],[.443,4.285],[.456,4.271],[.467,4.251],
-        [.477,4.166],[.493,4.117],[.531,4.063],[.582,4.027],[.622,4.013],
-        [.703,4.004],[.966,3.997],[1.088,3.966],[1.126,3.901]];
-      const section=(a,z,ox=0)=>[s*(a[0]+ox),a[1],z];
-      const cover=(z0,z1,base)=>{
-         for(let j=1;j<path.length;j++){
-           const a=path[j-1],c=path[j],o=base?.009:0;
-           b.face(section(a,z0,o),section(c,z0,o),section(c,z1,o),section(a,z1,o),
-             base?0x625b55:j===2?0x9d8b72:j===3?0xede4c9:j>9?0xc7cecd:0xe7e3da,lining)
+      // The bins live INSIDE the barrel. A continuous suspension rail and
+      // transverse cheeks carry the load floor. The front plug opening
+      // remains clear at z=8.261. Only the two working lids are articulated.
+      const out=(u,h,v,w,H,D,c,mat=lining)=>b.panel(s*u,h,v,w,H,D,c,mat);
+      const profile=[[.455,4.355],[.449,4.326],[.439,4.256],[.434,4.159],
+         [.441,4.111],[.456,4.075],[.479,4.043],[.511,4.02],[.551,4.005],[.586,4.003]];
+      const end=8.5*pitch;
+      const cheek=[[.47,4.357],[.696,4.286],[.902,4.141],[1.009,4.009],
+         [.572,4.009],[.491,4.046],[.461,4.114]];
+      const point=(q,z)=>[s*q[0],q[1],z];
+      const run=(a,d,c,z0=-end,z1=end)=>b.face(point(a,z0),point(a,z1),point(d,z1),point(d,z0),c,lining);
+      run([.571,3.976],[1.051,3.976],0xe0e3df);
+      run([1.051,3.976],[1.051,4.011],0xb0bdbf);
+      run([1.051,4.011],[.571,4.011],0x73848a);
+      run([.571,4.011],[.571,3.976],0x4d6068);
+      for(let i=0;i<=2;i++)run(cheek[i],cheek[i+1],0x6c767a);
+      out(.484,4.357,0,.081,.041,2*end,0x606d72);
+      out(.556,3.989,0,.035,.029,2*end,0xc9b495);
+      out(.568,3.975,0,.014,.008,2*end,0xffebc3,hot);
+      out(.392,4.368,0,.104,.041,2*end,0xf3f1e9);
+      out(.423,4.345,0,.029,.012,2*end,0xffeccb,hot);
+      out(.322,4.375,0,.032,.008,2*end,0x849399);
+      for(let j=0;j<=9;j++){
+         const v=-end+min(2*j,17)*pitch;
+         for(let sign of [-1,1])for(let i=0;i<cheek.length;i++){
+            const z=v+.009*sign;
+            b.face(point(cheek[i],z),point(cheek[(i+1)%cheek.length],z),[s*.667,4.132,z],[s*.667,4.132,z],0x728287,lining)
          }
-      };
-      cover(-8.97,s>0?8.134:9.575,true);
-      b.panel(s*.43,4.284,.263,.031,.018,18.428,0xffeabe,hot);
-      b.panel(s*.608,3.992,.21,.026,.014,18.29,0xffde9b,hot);
-      for(let i=-8;i<=8;i++){
-         const z=i*pitch;
-         cover(z-.468,z+.468,false);
-         b.panel(s*.462,4.161,z,.026,.031,.188,0x61757b,lining);
-         b.panel(s*.443,4.165,z,.013,.019,.154,chrome,alloy);
-         b.panel(s*.787,3.978,z,.267,.022,.423,0xb6c0bd,lining);
-         for(let p of [-1,1]){
-            b.disc(s*.766,3.963,z+.11*p,.061,.012,0x526167,lining,12);
-            b.disc(s*.766,3.954,z+.11*p,.041,.009,p===1?0xfbe9c3:0xd3d3bf,p===1?hot:lining,12)
+         for(let i=0;i<cheek.length;i++)run(cheek[i],cheek[(i+1)%cheek.length],0x59696e,v-.009,v+.009);
+         b.pole([s*.467,4.319,v],[s*.647,4.297,v],.022,chrome,lining,7);
+         b.pole([s*.645,4.304,v],[s*.962,4.039,v],.026,metal,lining,7);
+         if(j===9)break;
+         const width=(j===8?1:2)*pitch-.009,z=v+.5*(width+.009);
+         const opening=(s>0&&j===7)||(s<0&&j===2);
+         const lid=opening?frame('行李舱 · 上翻门',cabin):null;
+         const obj=opening?model(lid,false):b;
+         const origin=opening?[s*.455,4.355,z]:[0,0,0];
+         const xyz=(u,h,v)=>[s*u-origin[0],h-origin[1],v-origin[2]];
+         const skinPoint=(i,t,inside=0)=>xyz(profile[i][0]+inside,profile[i][1],z+t*width*.5);
+         // Share vertices along each roll so specular light turns around
+         // the lower lip without the dark bands of the planar lining.
+         const doorSkin=new T.BufferGeometry(),coords=[],indices=[];
+         for(let i=0;i<profile.length;i++){
+            for(const t of [-1,1])coords.push(...skinPoint(i,t));
+            if(!i)continue;
+            const a=2*i;
+            indices.push(a-2,a,a+1,a-2,a+1,a-1)
          }
-         b.panel(s*.872,3.966,z,.018,.012,.089,lagoon,hot);
-         b.panel(s*1.331,3.52,z+.471,.018,.837,.014,0xc6ced0,lining)
+         doorSkin.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+         doorSkin.setIndex(indices);doorSkin.computeVertexNormals();
+         obj.primitive(doorSkin,0,0,0,1,1,1,0xe7e8e1,lining);doorSkin.dispose();
+         for(let i=1;i<profile.length;i++){
+            if(opening){
+               obj.face(skinPoint(i-1,-1,.015),skinPoint(i,-1,.015),skinPoint(i,1,.015),skinPoint(i-1,1,.015),0xb6c1c1,lining);
+               for(let t of [-1,1])obj.face(skinPoint(i-1,t),skinPoint(i,t),skinPoint(i,t,.015),skinPoint(i-1,t,.015),metal,lining)
+            }
+         }
+         const pad=(u,h,p,w,H,D,c)=>obj.panel(...xyz(u,h,z+p),w,H,D,c,lining);
+         pad(.431,4.166,0,.012,.06,.214,0x9ca8a8);
+         pad(.424,4.161,0,.007,.037,.172,0x445965);
+         pad(.415,4.178,0,.022,.015,.163,0xe6e2d9);
+         pad(.414,4.177,.088,.021,.012,.016,lagoon);
+         if(opening){
+           lid.position.set(...origin);obj.end();bins.push([lid,s]);
+           for(let k of [-1,1]){
+             const lane=z+k*.414;
+             const shape=cushion(.288,.161,.684,.043,.012,4);
+             b.primitive(shape,s*.704,4.092,lane,1,1,1,k<0?0x43657d:0xb57d52,lining);
+             shape.dispose();
+             for(let m of [-1,1])out(.558,4.092,lane+m*.176,.008,.128,.031,0x314653);
+             out(.539,4.094,lane,.014,.021,.151,0x354b55);
+             for(let m of [-1,1])out(.549,4.094,lane+m*.079,.032,.032,.019,chrome)
+           }
+         }
       }
-      b.panel(s*.373,4.307,.06,.023,.017,17.823,0xd4c49b,hot)
+      // A row-specific passenger service unit with two adjustable air
+      // outlets, a pair of recessed reading lights and a call button.
+      const lens=new T.CircleGeometry(1,16).rotateX(HALF);
+      for(let i=-7;i<=7;i++){
+         const z=i*pitch,close=abs(i)>=5;
+         out(.813,3.966,z,.392,.024,.436,0xabb9b8);
+         out(.817,3.952,z,.345,.009,.395,0xe3e4dc);
+         for(let u of [.731,.897]){
+            b.disc(s*u,3.946,z+.079,.061,.012,0x627478,lining,close?14:9);
+            b.primitive(lens,s*u,3.939,z+.079,.043,1,.043,u<.81?0xffedce:0xe2dfcf,u<.81?hot:lining);
+            b.disc(s*u,3.944,z-.077,.043,.017,0x9aa8a9,lining,close?11:8);
+            b.primitive(lens,s*u,3.934,z-.077,.028,1,.028,0x344952,lining)
+         }
+         out(.813,3.942,z-.014,.036,.012,.044,lagoon,lining);
+         out(.813,3.933,z-.014,.016,.006,.021,0xbaf7ef,hot);
+         out(1.331,3.52,z+.471,.018,.837,.014,0xc6ced0)
+      }
+      lens.dispose();
+      // Rear/forward returns step in from the end ribs of the load floor.
+      out(.785,4.061,-8.421,.518,.174,.789,0xd7dcd9);
+      if(s<0)out(.791,4.088,8.787,.441,.184,1.517,0xd6dad7)
+   }
+   for(let j=-7;j<=7;j++){
+      const z=pitch*j;
+      b.panel(0,4.404,z,.398,.024,.147,0x98a3a4,lining);
+      b.panel(0,4.389,z,.338,.01,.094,0xe8edeb,hot);
+      for(let side of [-1,1]){
+         b.panel(side*.284,2.381,z,.016,.008,.134,0xe3dfb9,hot);
+         b.panel(side*.256,4.402,z,.029,.008,.847,0xd5d8d3,lining)
+      }
    }
    seatbacks();
+   const railGroup=frame('座轨 · 共用扶手和腰带',cabin),rails=model(railGroup,false);
+   cabinRails(rails);lapWebbing(rails);rails.end();seatBatches.push(railGroup);
+   // A contact shadow stays with each shoe on the moving deck. One small
+   // texture shared by the foot pairs, independent of sun and flight phase.
+   const penumbra=R8.canvasTexture(64,64,ctx=>{
+      const fade=ctx.createRadialGradient(32,32,0,32,32,32);
+      fade.addColorStop(0,'rgba(0,0,0,.86)');fade.addColorStop(.49,'rgba(0,0,0,.56)');
+      fade.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=fade;ctx.fillRect(0,0,64,64)
+   },'鞋底柔影');
+   const contact=new T.InstancedMesh(new T.PlaneGeometry(.212,.398).rotateX(-HALF),
+      new T.MeshBasicMaterial({map:penumbra,transparent:true,depthWrite:false}),occupiedRows.length*2);
+   const M=new T.Matrix4();let index=0;
+   for(const [row,x] of occupiedRows)for(const k of [-1,1])contact.setMatrixAt(index++,
+     M.makeTranslation(x+.099*k,carpetY+.002,pitch*row+.357));
+   contact.name='客舱 · 接地影';contact.computeBoundingSphere();railGroup.add(contact);
 
    b.panel(0,3.386,9.565,2.497,2.186,.111,pearl,lining);
    b.panel(0,3.324,9.489,.896,1.877,.07,ink,lining);
    b.panel(0,3.91,9.448,.195,.117,.009,lagoon,hot);
-   b.panel(0,3.266,-8.916,2.207,1.796,.091,sand,lining);
+   for(let s of [-1,1]){
+      const edge=i=>sideAt(s,-8.924,-.579+(HALF+.579)*i/23,-.058);
+      for(let i=0;i<23;i++)b.face(edge(i),edge(i+1),[0,3.36,-8.924],[0,3.36,-8.924],0xd0d5d3,lining);
+      b.panel(s*.63,3.146,-8.842,.29,1.448,.079,0xe1dfd3,lining);
+      b.panel(s*.474,3.148,-8.793,.019,1.478,.043,metal,lining);
+      b.panel(s*.64,3.378,-8.793,.145,.024,.029,0x6b838a,lining)
+   }
+   b.panel(0,3.287,-8.916,2.207,1.84,.091,sand,lining);
+   b.panel(0,3.118,-8.833,.9,1.503,.081,0x1c4354,lining);
+   b.panel(0,3.206,-8.782,.364,.252,.024,0x537483,lining);
+   b.panel(.358,3.186,-8.764,.053,.213,.035,metal,lining);
+   b.panel(0,4.19,-8.842,.819,.043,.077,0xffe9bb,hot);
    b.panel(-.921,3.051,8.729,.541,1.369,1.012,pearl,lining);
    for(let y of [2.632,2.971,3.314,3.621])b.panel(-.64,y,8.711,.027,.042,.654,metal,alloy);
    b.end();
@@ -785,12 +1096,14 @@ const AirTour10=(()=>{
    }
    b.panel(.204,3.786,11.245,.041,1.031,.059,0x182a33,matt,.012);
    b.end();
-   let last=-1,ctx;
+   let last=-1,ctx,lastGear='',lastDetent=-1,lastBrake=false;
    const texture=R8.canvasTexture(832,244,c=>{ctx=c},'航电 · 主飞行显示');
    texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
    R8.printOn(flightDeck,texture,0,3.049,10.837,1.152,.337,PI);
    refreshDeck=(p,age)=>{
-      if(abs(age-last)<.235)return;
+      const detent=Math.round(configuration.flaps),braking=configuration.spoilers>1;
+      if(abs(age-last)<.235&&configuration.gear===lastGear&&detent===lastDetent&&braking===lastBrake)return;
+      lastGear=configuration.gear;lastDetent=detent;lastBrake=braking;
       last=age;
       const block=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
       const type=(x,y,s,c='#cdecf2',size=23)=>{
@@ -817,6 +1130,9 @@ const AirTour10=(()=>{
          type(x,116,String(22+Math.round(min(69,p.speed*.56))),'#abeaca');
          type(x,188,'N1 '+(i+1),'#7cbfc7',21)
       }
+      block(587,206,232,28,'#101b20');
+      type(641,227,'FLP '+detent,'#d5eafa',17);
+      type(753,227,braking?'SPLR  G DN':'G '+lastGear,lastGear==='TRANSIT'?'#ffc57d':lastGear==='DOWN'?'#8ae9bf':'#d8e9f3',16);
       texture.needsUpdate=true
    }
  }
@@ -839,11 +1155,13 @@ const AirTour10=(()=>{
  };
  let local=null;
  function placeAircraft(p,t,view=0){
-   apronShade.update(p);
+   apronShade.update(p);controls108(t,p);
    tree.position.set(p.x,p.y,p.z);
    tree.rotation.set(-p.pitch,p.yaw,p.roll,'YXZ');
    for(const [leg,s]of legs){
-      leg.visible=p.retract<.98;
+      const stow=rise(.38,1,p.retract);
+      leg.position.y=s?1.963:1.657+.231*stow;
+      leg.visible=p.retract<1;
       leg.rotation.set(s?0:HALF*p.retract,0,-s*HALF*p.retract)
    }
    const open=1-rise(6.611,boardEnd-.166,t)+rise(parked,parked+1.13,t);
@@ -854,6 +1172,10 @@ const AirTour10=(()=>{
    if(flightDeck.visible){cockpit();refreshDeck(p,t)}
    cabin.visible=!!local&&(view===1||view===2||view===3||t>3.5&&t<boardEnd);
    if(cabin.visible&&!furnished)furnish();
+   for(const [lid,s] of bins){
+      const closed=rise(boardEnd-.696+(s>0?0:.293),boardEnd+.241+(s>0?0:.293),t);
+      lid.rotation.z=-s*1.413*(1-closed)
+   }
    if(local)guests(t,view);
    for(const seats of seatBatches)seats.visible=view===3||t<boardEnd;
  }
@@ -868,7 +1190,7 @@ const AirTour10=(()=>{
     const close=lens||!!local||d<212*212;
     apronShade.o.visible=lens||d<497*497||parking.some(o=>eye.distanceToSquared(o.dock.position)<491*491);
     fine.visible=close&&!flightDeck.visible;coarse.visible=!close;
-    for(const [leg]of legs)if(!local)leg.visible=close;
+    if(!local)for(const [leg]of legs)leg.visible=close;
     for(let o of parking){
        const range=eye.distanceToSquared(o.dock.position);
        o.dock.visible=range<1170*1170;
@@ -1049,5 +1371,5 @@ const AirTour10=(()=>{
    }
  });
  return {root,tree,gate,park,parking,board,pose,duration,pathLength,boardEnd,pushEnd,taxiEnd,wheelsOff,touch,taxiHome,parked,
-     get active(){return local},views,sectors}
+     get active(){return local},get configuration(){return {...configuration}},views,sectors}
 })();

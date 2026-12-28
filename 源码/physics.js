@@ -22,7 +22,7 @@ const pace={walk:7.35,sprint:13.8,swim:5.16,swimFast:8.24,kayak:9.52,kayakFast:1
 // The old swim exit height also applies to docks with a solid fascia.
 function stepEdge10(x,z,startFoot,base,obstacle){
  if(state.travel||state.boat||P.y!==startFoot||!grounded&&fall>0)return false;
- const y=P.y,shore=(grounded?y<.15:waterJump10&&y<.15)&&!game.inside();
+ const y=P.y,shore=(grounded?y<.15:waterJump10&&y<.15)&&!game.subsea();
  let top=base;
  if(obstacle){
   if(obstacle.kind!=='slab'&&obstacle.kind!=='stair')return false;
@@ -59,7 +59,7 @@ function stepEdge10(x,z,startFoot,base,obstacle){
 function traverseGround(x,z,startFoot=P.y){
  const radius=state.travel==='scooter'?.378:bodyRadius;
  let base=walkSupport10(x,z,P.y,radius),diff=base-P.y;
- const climb=grounded&&P.y<.15&&!game.inside()&&base<=.986&&base>-.01;
+ const climb=grounded&&P.y<.15&&!game.subsea()&&base<=.986&&base>-.01;
  if((diff>(grounded?stepLimit:.018)||base>startFoot+stepLimit)&&!climb)return stepEdge10(x,z,startFoot,base,null);
  // Preserve individual rock steps while rejecting a cliff that rises across
  // multiple substeps faster than the radius of the body can climb.
@@ -146,7 +146,8 @@ function seek(dt){
  const onBoard=state.travel==='foil';
  const speed=state.boat?(highSpeed?pace.kayakFast:pace.kayak):onBoard?SurfDrive10.setpoint(dt):
  state.travel==='scooter'?(highSpeed?pace.scooterFast:pace.scooter):state.swim?(highSpeed?pace.swimFast:pace.swim):highSpeed?pace.sprint:pace.walk;
- const dx=input.x*speed,dz=input.z*speed,oldX=P.x,oldZ=P.z,wasAir=!grounded;
+ const current=onBoard||state.boat?partial9.tide10?.load(P.x,P.z,input.x,input.z,speed,!!state.boat)??1:1;
+ const dx=input.x*speed*current,dz=input.z*speed*current,oldX=P.x,oldZ=P.z,wasAir=!grounded;
  const drag=state.boat?4.95:onBoard?(SurfDrive10.ctrl.brake?36.1:speed>state.speed?4.83:7.51):state.travel?7.63:state.swim?9.87:grounded?18:8.92;
  // Sweep with actual momentum even during a fast throttle cut. Each
  // substep must still test the nose, rider and tail at narrow piers.
@@ -182,15 +183,16 @@ function seek(dt){
   if(onBoard&&!state.travel)break
  }
  if(state.boat){myBoat.yaw+=shortAngle(P.yaw-myBoat.yaw)*(1-Math.exp(-6*dt));if(hypot(P.x-20,P.z-31)>10)stamp('paddle')}
- state.swim=P.y<-.12&&!game.inside()&&!state.boat&&state.travel!=='foil'&&grounded;
+ state.swim=P.y<-.12&&!game.subsea()&&!state.boat&&state.travel!=='foil'&&grounded;
  if(state.swim&&state.travel==='scooter'){state.travel='';toast('滑板车已收好 · 按 R 换冲浪板',2)}
  // A standing passenger should neither bob nor play walking sounds.
  state.speed=hypot(P.x-oldX,P.z-oldZ-rideZ)/dt;
- const t0=walkTime;walkTime+=state.speed*dt*1.36;
- if(!state.swim&&grounded&&!state.boat&&!state.travel&&Math.floor(t0/PI)!==Math.floor(walkTime/PI))tone(76,.105,.068);
+ walkTime+=state.speed*dt*1.36;
+ if(!state.swim&&grounded&&!state.boat&&!state.travel&&(wasAir||state.speed>.183))
+    partial9.foley?.foot(state.speed*dt,state.speed,wasAir);
  if(!grounded||wasAir)viewY=P.y;
  else viewY+=(P.y-viewY)*(1-Math.exp(-dt*(abs(P.y-viewY)>.57?20:15)));
- if(!game.inside())viewY=max(-1.19,viewY);
+ if(!game.subsea())viewY=max(-1.19,viewY);
  if(state.travel)viewY=min(viewY,P.y+.38);
  tilt+=(clamp(state.speed/6.,0,1)-tilt)*(1-Math.exp(-dt*13));
  const lean=onBoard&&state.travel?clamp(-input.side*.155-SurfDrive10.ctrl.bend*.118,-.306,.306)*clamp(state.speed/15,0,1):-input.side*.115;

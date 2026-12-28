@@ -7,7 +7,7 @@ const Forecourt10=(()=>{
  const H=1.704,X=2700,link={x:2840,y:H,z:176,width:16},both=[-1,1];
  const ice=0xeaf1ef,pearl=0xc7d7db,sky=0x7aa8c2,ocean=0x316f94,navy=0x133c5a,ink=0x172e3b,
       grey=0x788e99,rubber=0x243139,tint=0x315468,sand=0xc4ae89,amber=0xffc65d,red=0xd85238;
- const tar=R8.finish('空港 · 车道',boulders.paint.grit,[.14,.14,.14],3.663,.057,17,0x131820,.924);
+ const tar=R8.asphalt;
  const light=R8.phong('站前雨廊 · 灯槽',0xffffff,35,0xa8cbdb,{vertexColors:true,emissive:0xc6ecff});
  const groups=new Map(),roads=[],vehicles=[],stations=[],islands=[],apron=[],shade=[];
  const flora=landscapeGroup('航站区绿岛');
@@ -42,7 +42,7 @@ const Forecourt10=(()=>{
     R8.plaque(cell(x,z,1).parent,x,y,z,title,en,w,a,{bg:'#183e5e',ink:'#fefff7',rim:'#98d4ed'})
  }
  function taxiway(pts,width,divided=false,surface=H+.035){
-    const r=width*.5;
+    const r=width*.5,transfer=abs(pts[0][0]-2366.319)<.008&&pts[0][1]===26.27;
     const angles=pts.map((p,i)=>{
       const a=pts[max(0,i-1)],b=pts[min(i+1,pts.length-1)];
       return Math.atan2(b[0]-a[0],b[1]-a[1])
@@ -56,12 +56,12 @@ const Forecourt10=(()=>{
       band(-r,r,surface,0x63747c,tar);
       for(let k of both){
          band(k*(r-.267),k*(r-.151),surface+.011,ice);
-         if(divided)band(.069*k,.133*k,surface+.014,amber);
+         if(divided||transfer)band(.069*k,.133*k,surface+.014,amber);
          if(abs(p[0]-2700)>14.04&&abs(q[0]-2700)>14.04){
             band((r+.018)*k,(r+.964)*k,surface-.008,pearl,stone)
          }
       }
-      if(length>10)for(let j=1.43;j<length-3;j+=7.4){
+      if(!transfer&&length>10)for(let j=1.43;j<length-3;j+=7.4){
          for(let side of divided?both:[0]){
            const point=t=>[L(p[0],q[0],t/length)+r*.497*side*cos(a),L(p[1],q[1],t/length)-r*.497*side*sin(a)];
            strip(cell(...point(j),1),point(j),point(j+3.04),.11,surface+.014,ice)
@@ -72,10 +72,120 @@ const Forecourt10=(()=>{
     roads.push({points:pts,width})
  }
  const arc=(x,z,r,a,b,n=12)=>Array.from({length:n+1},(_,k)=>[x+r*cos(L(a,b,k/n)),z+r*sin(L(a,b,k/n))]);
+ // Match the two six-metre carriageways on the coastal approach. The
+ // final width, 34 mm walking edge and cycle strip all meet the bridge
+ // at its surveyed station rather than overlapping the first road bay.
+ function throat(){
+   const lines=cell(link.x,153,1),bed=cell(link.x,153);
+   const lanes=[[2840,176],[2840,153],[2840,118],[2840,84.79]];
+   taxiway(lanes.slice(2),16,true);
+   roads[0].points=lanes;
+   const at=(x,z,h=0)=>[link.x+x,H+.035*(1-R8.smooth(151,176,z))+h,z];
+   const survey=z=>{
+      const k=R8.smooth(118,173,z);return {z,k,side:8-2*k,trim:L(-.008,.034,k)}
+   };
+   for(let i=0;i<24;i++){
+      const p=survey(118+58*i/24),q=survey(118+58*(i+1)/24);
+      const a=(x,h)=>at(x,p.z,h),b=(x,h)=>at(x,q.z,h);
+      bed.face(a(-p.side),b(-q.side),b(q.side),a(p.side),0x556377,tar);
+      for(let k of both){
+         const paint=(l,r,w,c,h)=>lines.face(a(k*l,h),b(k*r,h),b(k*(r+w),h),a(k*(l+w),h),c,plain);
+         bed.face(a(k*p.side,p.trim),b(k*q.side,q.trim),b(k*(8.964-.964*q.k),q.trim),a(k*(8.964-.964*p.k),p.trim),0xd9cdb7,stone);
+         bed.face(a(k*p.side,-.08),b(k*q.side,-.08),b(k*q.side,q.trim),a(k*p.side,p.trim),0xb0b4b0,stone);
+         paint(.074+.014*p.k,.074+.014*q.k,.078,0xe0b159,.014);
+         paint(p.side-.267-.107*p.k,q.side-.267-.107*q.k,.113,ice,.013);
+         if(i%3!==1)paint(.497*p.side,.497*q.side,.094,ice,.017);
+         if(i>=2){
+            const t=v=>.914*R8.smooth(.021,.953,v);
+            const f0=p.side+.069,f1=q.side+.069;
+            const up=p.trim+.009,vr=q.trim+.009;
+            lines.face(a(k*f0,up),b(k*f1,vr),b(k*(f1+t(q.k)),vr),a(k*(f0+t(p.k)),up),0x3e827d);
+            lines.face(a(k*(f0-.038),up+.005),b(k*(f1-.038),vr+.005),
+               b(k*(f1+.061),vr+.005),a(k*(f0+.061),up+.005),ice)
+         }
+      }
+   }
+ }
+ // One feeder feeds directly into P1's outer aisle. The other finishes
+ // with a return nose beyond the last parking entrance. Keep the centre
+ // paths in the same index order as the survey used by the coach.
+ function lotEnds(){
+   const z=102.18,curve=5.47,cx=2453-86.681+curve,cz=96.71,W=4.3655;
+   const n=24,m=cell(cx,cz),f=cell(cx,cz,1);
+   const west=roads[3],east=roads[2];
+   const h=H+.027,low=H+.009;
+   const P=(x,z,y=h)=>[x,y,z];
+   // Merge the inner two parking lanes before the quarter-turn.
+   for(let j=1;j<=9;j++){
+      const s=(i,w)=>L(5.7225,W,R8.smooth(0,9,i))*w;
+      const pt=(i,u,y=h)=>P(L(2392,cx,i/9),z+u,y);
+      m.face(pt(j-1,-s(j-1,1)),pt(j,-s(j,1)),pt(j,s(j,1)),pt(j-1,s(j-1,1)),0x63747c,tar);
+      for(let k of both){
+         const x=s(j-1,k),v=s(j,k);
+         f.face(pt(j-1,x-.26*k,h+.012),pt(j,v-.26*k,h+.012),pt(j,v-.148*k,h+.012),pt(j-1,x-.148*k,h+.012),ice);
+         m.face(pt(j-1,x,h-.008),pt(j,v,h-.008),pt(j,v+.964*k,h-.008),pt(j-1,x+.964*k,h-.008),pearl,stone);
+         f.face(pt(j-1,x,h+.017),pt(j,v,h+.017),pt(j,v+.225*k,h+.017),pt(j-1,x+.225*k,h+.017),pearl,stone);
+         f.face(pt(j-1,.058*k,h+.014),pt(j,.058*k,h+.014),pt(j,.13*k,h+.014),pt(j-1,.13*k,h+.014),amber)
+      }
+   }
+   for(let i=0;i<=n;i++){
+      const pos=(j,d=0,t=0)=>{const a=PI*.5+PI*.5*j/n;return P(cx+(curve+d)*cos(a),cz+(curve+d)*sin(a),L(h,low,j/n)+t)};
+      const [x,,v]=pos(i);west.points.push([x,v]);
+      if(!i)continue;
+      const band=(r,l,t,c,material=plain,obj=f)=>obj.face(pos(i-1,r,t),pos(i,r,t),pos(i,l,t),pos(i-1,l,t),c,material);
+      band(-W,W,0,0x63747c,tar,m);
+      for(let k of both){
+         band(k*(W-.269),k*(W-.151),.012,ice);
+         band(k*W,k*(W+.964),-.008,pearl,stone,m);
+         band(k*W,k*(W+.226),.027,pearl,stone);
+         band(k*.054,k*.123,.014,amber)
+      }
+   }
+   const A=3172,r=6.27,cy=H+.029,outer=r+.913;
+   const sheet=cell(A,z),d=cell(A,z,1);
+   east.points.pop();east.points.push([3163,z],[3168,z+3.491],[A,z+3.491]);
+   for(let i=1;i<=36;i++){
+      const p=(j,r,h)=>P(A+r*sin(PI*j/36),z+r*cos(PI*j/36),cy+h);
+      const band=(a,b,h,c,material=plain,kit=d)=>kit.face(p(i-1,a,h),p(i,a,h),p(i,b,h),p(i-1,b,h),c,material);
+      const here=p(i,3.491,0);east.points.push([here[0],here[2]]);
+      band(.82,r,0,0x63747c,tar,sheet);
+      band(r,outer,-.006,pearl,stone,sheet);
+      band(r,r+.208,.062,ice,stone);
+      band(r-.265,r-.145,.011,ice);
+      band(.989,1.087,.012,amber);
+      const a=p(i-1,r,.061),b=p(i,r,.061);
+      d.face(a,b,p(i,r,-.096),p(i-1,r,-.096),grey,stone);
+      const u=p(i-1,outer,-.006),v=p(i,outer,-.006);
+      sheet.face(u,v,p(i,outer,-.192),p(i-1,outer,-.192),grey,stone)
+   }
+   sheet.disc(A,cy+.004,z,.824,.137,pearl,stone,32);
+   d.disc(A,cy+.086,z,.572,.039,0x516b70,brushed,24);
+   d.disc(A,cy+.119,z,.295,.041,amber,brushed,18);
+   bodyAt(A,z,1.327,1.327,H-.061,cy+.121,'slab');
+   // Blunt arrows follow the seaward return and the ramp to P1.
+   function arrow(x,v,y,a){
+      const u=(t,w)=>[x+cos(a)*t-sin(a)*w,v+sin(a)*t+cos(a)*w],p=cell(x,v,1);
+      strip(p,u(-.975,0),u(.657,0),.161,y,ice);
+      for(let k of both)strip(p,u(.902,0),u(.102,k*.419),.153,y,ice)
+   }
+   arrow(A+3.672,z,cy+.019,-PI*.5);
+   arrow(A-5.822,z-1.571,cy+.019,PI);arrow(A-5.822,z+1.551,cy+.019,0);
+   arrow(cx+6.932,z-2.44,h+.021,PI);arrow(cx+6.932,z+2.419,h+.021,0)
+ }
+
  function surface(x,z){
    if(x<2258||x>3238||z< -216||z>176.154)return null;
    if(z<17.4)return x>2949&&x<3235&&z> -211&&z< -42?H:null;
-   if(x>=2832&&x<=2848&&z>=62)return H;
+   if(x>=2832&&x<=2848&&z>=62)return z>118?H+.035*(1-R8.smooth(151,176,z)):H;
+   if(z>=93.93&&z<=96.71){
+      const gap=min(abs(x-2453),abs(x-3026));
+      if(gap<=4.366||abs(gap-86.681)<=4.366)return H+.009
+   }
+   if(x<2372&&z>=96.71){
+      const d=hypot(x-2371.789,z-96.71);
+      if(d>=.882&&d<10.061)return H+.009+.018*Math.atan2(z-96.71,max(0,2371.789-x))*2/PI
+   }
+   if(x>=3172&&hypot(x-3172,z-102.18)<7.19)return H+.029;
    if((x>2359&&x<2547||x>2932&&x<3120)&&z>=23&&z<=94)return H;
    if((x>=2724&&x<=2832&&z>95&&z<111)||(x>=2848&&x<3173&&z>95&&z<109))return H;
    if(x>=2372&&x<2547&&z>96&&z<109)return H;
@@ -90,12 +200,13 @@ const Forecourt10=(()=>{
    const west=arc(2583,53.99,11.56,-PI*.5,-PI*1.5);
    const inbound=arc(2820.8,65.63,23.2,0,-PI*.5);
    const outbound=arc(2815.9,85.65,20.1,-PI*.5,0);
-   taxiway([[2840,176.15],[2840,153],[2840,118],[2840,84.79]],16,true);
+   throat();
    taxiway([[2844,84.81],[2844,72.78],...inbound,[2810,42.43],[2711.4,42.43],[2688.6,42.43],[2592,42.43],
       ...west,[2591.91,65.55],[2688.6,65.55],[2711.4,65.55],[2808,65.55],...outbound],7.785);
    // Short feeder loops to the parking aisles stay north of the elevated railway.
    taxiway([[2847.993,102.18],[2921,102.18],[3017,102.18],[3172,102.18]],12.54,true,H+.029);
-   taxiway([[2576.17,62.57],[2568.73,72.131],[2558.76,89.87],[2554.97,96.261],[2547.314,101.61],[2541.134,102.18],[2372,102.18]],11.445,true,H+.027);
+   taxiway([[2576.17,62.57],[2568.73,72.131],[2558.76,89.87],[2554.97,96.261],[2547.314,101.61],[2541.134,102.18],[2392,102.18]],11.445,true,H+.027);
+   lotEnds();
    for(let x of [2583,2700,2818])for(let z of [42.43,65.55]){
      if(x!==2700&&z>60)continue;
      for(let j=-4;j<=4;j++)rect(x,z+.762*j,x===2700?13.713:4.441,.403,H+.066,ice,plain,1)

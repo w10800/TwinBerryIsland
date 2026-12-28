@@ -17,7 +17,7 @@ const characterShadows=(()=>{
  const v=new V(),spot=new V();let count=0;
  function update(q,force){
   uniforms.peopleRadius.value=0;
-  if(!enabled||!q||game.inside())return;
+  if(!enabled||!q||game.subsea())return;
   const nearest=roster.filter(m=>m.root.visible&&m.root.position.distanceToSquared(cam.position)<(q===2?23*23:14*14))
     .sort((a,b)=>a.root.position.distanceToSquared(cam.position)-b.root.position.distanceToSquared(cam.position));
   if(!nearest.length)return;

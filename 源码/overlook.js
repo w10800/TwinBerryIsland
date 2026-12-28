@@ -150,7 +150,7 @@ const Lookout=(()=>{
  function start(id=0){
    if(state.full)return;
    if(Trips.active)Trips.leave(true);
-   if(state.ride||state.boat||state.travel||state.airborne||game.inside())warpTo('start',{silent:true});
+   if(state.ride||state.boat||state.travel||state.airborne||game.subsea())warpTo('start',{silent:true});
    let s={kind:'scenic',title:'双莓岛 · 实机取景',id,zoom:1};
    function next(d){
      s.id=(s.id+d+stations.length)%stations.length;s.pan=s.tilt=0;s.zoom=1;optics.reset()
@@ -175,7 +175,7 @@ const Lookout=(()=>{
  // Continuous, user-controlled overhead view. The visitor stays where they
  // were until explicitly choosing a nearby landmark or a safe landing.
  function survey(){
-   if(Trips.active||state.ride||state.boat||state.airborne||game.inside()||state.travel){
+   if(Trips.active||state.ride||state.boat||state.airborne||game.subsea()||state.travel){
      if(state.modal)closeSheet();
      toast('先在岸上站稳，再打开全岛航拍。');return
    }

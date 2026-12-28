@@ -196,7 +196,7 @@ const Gateway10=(()=>{
  const labels=new Map();
  function sign(m,x,y,z,t,en,w,a=0){
   const key=t+en;
-  if(!labels.has(key))labels.set(key,canvasTexture(768,208,(c,W,D)=>{
+  if(!labels.has(key))labels.set(key,R8.signTexture(768,208,(c,W,D)=>{
    c.fillStyle='#243332';c.fillRect(0,0,W,D);c.fillStyle='#e4c799';c.textAlign='center';
    c.font='500 76px "Songti SC",serif';c.fillText(t,W/2,103,710);
    c.font='27px Georgia';c.fillText(en,W/2,166,706);

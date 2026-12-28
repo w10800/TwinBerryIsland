@@ -143,10 +143,15 @@ const TownRoofs10=(()=>{
 
  // Local u is mirrored about the lift core by the district plan. A single
  // column schedule feeds the rendered frame, shaft soffit and hard limits.
- function assemble(id){
+ // The district permanently owns its contact surfaces and shell. Only
+ // a first close visit needs the decorative faces. borrow() keeps the
+ // resulting geometry for all later instances of that roof family.
+ function closeFaces(){return assemble(this.id,true)}
+ function assemble(id,detail=false){
     const body=[],fine=[],far=[],solids=[],skins=[],posts=[],tops=[],beds=[];
     const uvBase=[0,0,1,0,1,1,0,1];
     function face(list,a,b,c,d,col,s=0,axis=0){
+       if((list===fine)!==detail)return;
        const p=[a,b,c,d],uv=[];
        if(!s)list.push([p,col,s,uvBase]);
        else{
@@ -547,7 +552,9 @@ const TownRoofs10=(()=>{
              garden(6.312,4.264,7.193,1.614,h,47);
              break}
     }
-    return {id,body,fine,far,solids,skins,posts,tops,beds}
+    if(detail)return fine;
+    const shape={id,body,far,solids,skins,posts,tops,beds};
+    return Object.defineProperty(shape,'fine',{get:closeFaces,enumerable:true})
  }
 
  // One static nursery atlas, four small instanced meshes. The distribution

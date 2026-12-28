@@ -35,16 +35,19 @@ const packScene9=(()=>{
        for(let i=0;i<target.length;i++)target[i]=Math.round(source[i]*255);
        g.setAttribute(key,new T.BufferAttribute(target,3,true))
      }else if(half){
-       const target=new Uint16Array(source.length);
+       const out=new T.Float16BufferAttribute(source.length,3),target=out.array;
        for(let i=0;i<target.length;i++)target[i]=half(source[i]);
-       g.setAttribute(key,new T.Float16BufferAttribute(target,3))
+       g.setAttribute(key,out)
      }
    }
  }
- function finish(){
+ function sweep(){
    scene.traverse(o=>{
      if(!o.isSkinnedMesh&&!o.userData?.keepFloats)compact(o.geometry,o.material)
    });
+ }
+ function finish(){
+   sweep();
    // Runtime buildings use the same packing only after the initial authoring
    // passes have finished editing their geometry.
    partial9.compress=compact
@@ -123,5 +126,5 @@ const packScene9=(()=>{
    const list=o.children;
    for(let i=0;i<list.length;i++)visibleWorld(list[i])
  }
- return {compact,finish,horizon,selected,visibleWorld}
+ return {compact,finish,sweep,horizon,selected,visibleWorld}
 })();

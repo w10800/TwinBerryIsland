@@ -456,7 +456,8 @@ function finish(mat,body,k){
    sh.fragmentShader=declarations+sh.fragmentShader;
   }
   if(k==='lagoon'){
-   sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
+   Object.assign(sh.uniforms,EstuaryFlow10.uniforms);
+   sh.fragmentShader='#define TIDAL_PASSAGE10\n'+EstuaryFlow10.code+'\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
    float overheadSea=smoothstep(530.,1476.,cameraPosition.y);
    float distanceSea=smoothstep(92.,1160.,distW)*(1.-overheadSea*.921);
    vec3 mistSea=mix(vec3(.431,.629,.731),vec3(.739,.423,.54)*sunsetWeight.x+vec3(.433,.263,.457)*sunsetWeight.y+vec3(.629,.399,.36)*sunsetWeight.z,sundown);
@@ -522,14 +523,23 @@ const facetWater=`
  vec2 starR=abs(uSea-vec2(4120.,-3405.))/vec2(1330.,1395.);
  float mirrorLake=1.-step(1.,max(mirrorR.x,mirrorR.y));
  vec4 coastField10=atlasCoast10(uSea);
- float inland10=1.-coastField10.a;
- float fresh10=max(inland10,mirrorLake+1.-step(1.,max(starR.x,starR.y)));
- float tSea=moment*(1.-.273*fresh10);
+ vec4 reachInfo=vec4(0.);
+ #ifdef TIDAL_PASSAGE10
+   reachInfo=reach10(uSea);
+ #endif
+ float inland10=reachInfo.z;
+ float fresh10=mirrorLake+1.-step(1.,max(starR.x,starR.y));
+ float sheltered10=max(fresh10,inland10*.862);
+ float tSea=moment*(1.-.273*sheltered10);
  vec2 wn=swell(uSea,tSea,farF);
  vec2 longWaves=texture2D(seaTiles,uSea*.037+vec2(.005,.0038)*tSea).gr-.5;
  vec2 ripples=texture2D(seaTiles,turnV*uSea*.067+vec2(-.008,.015)*tSea).rg-.5;
  wn+=(longWaves*.785+ripples*.482)*smoothstep(7.,61.,distW);
- wn*=1.-fresh10*(.258+.134*mirrorLake);
+ wn*=1.-sheltered10*(.258+.134*mirrorLake);
+ if(inland10>.001){
+    vec2 tideRipples10=texture2D(seaTiles,reachInfo.xy*vec2(.0625,.146)).gr-.5;
+    wn+=inland10*tideRipples10*(.058+.154*abs(reachInfo.w));
+ }
  
  float radius=length(uSea-wake.xy);
  float ripPhase=sin(radius*12.-moment*4.);
@@ -659,7 +669,7 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
  // Fine silt, shadowed vegetation and slate gravel replace the coral
  // tint. Grazing angles travel farther through the water column. The
  // true reflection, contact wake, sky and sunset still come from above.
- if(fresh10>.001){
+ if(sheltered10>.001){
     float reeds10=smoothstep(.275,.746,.563*n.g+.267*g.b+.17*bedLight.g);
     float ripple10=(trough.g-.5)*.17+(bedLight.g-.364)*.492+(quartz.r-.164)*.417;
     vec3 silt10=mix(vec3(.767,.729,.584),vec3(.451,.496,.354),reeds10);
@@ -667,13 +677,16 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
     float dark10=smoothstep(15.,134.,d+39.*patchiness);
     vec3 deep10=mix(vec3(.068,.394,.43),vec3(.079,.326,.282),mirrorLake);
     deep10=mix(deep10,vec3(.053,.201,.254),.797*dark10);
-    // Long ribbons of current run across the channel. Narrow western
-    // reaches breathe with the tide, away from the quiet lake water.
+    // The tide transports a narrow slick of silt. Islands remain
+    // separate pieces of land. The two enclosed lakes have no current.
     if(inland10>.001){
-       vec2 currentUV=vec2(uSea.x-.546*tSea,uSea.y+10.*sin(.0082*uSea.x)+6.51*n.r);
-       float flow=texture2D(turbulence,currentUV*vec2(.00293,.0293)).g;
-       vec3 pool=mix(vec3(.155,.444,.434),vec3(.054,.244,.321),smoothstep(5.,104.,d+15.*n.g));
-       pool*=.972+.113*(flow-.44)+.092*rough;
+       vec2 currentUV=vec2(reachInfo.x,reachInfo.y+1.49*n.r+1.25*sin(reachInfo.x*.073631));
+       float flow=texture2D(turbulence,currentUV*vec2(.015625,.087)).g;
+       float froth=texture2D(turbulence,currentUV*vec2(.0390625,.185)+flow*.206).b;
+       vec3 pool=mix(vec3(.134,.482,.492),vec3(.047,.262,.351),smoothstep(5.,104.,d+15.*n.g));
+       pool=mix(pool,vec3(.074,.378,.37),(.5-.5*reachInfo.w)*.365);
+       pool*=.972+.159*(flow-.44)+.092*rough;
+       pool+=vec3(.13,.217,.198)*smoothstep(.49,.723,.56*flow+.44*froth)*abs(reachInfo.w)*smoothstep(1.,7.,d);
        deep10=mix(deep10,pool,inland10);
        silt10=mix(silt10,silt10*vec3(.728,.856,.873),inland10);
     }
@@ -683,9 +696,9 @@ const seaMat=finish(new T.MeshLambertMaterial({color:0xffffff}),facetWater+`
     vec3 lake10=mix(deep10,silt10,trans10);
     lake10+=.061*(caustic-.17)*shallowView;
     lake10+=vec3(.54,.78,.77)*(.064*rough+.043*(g.r-.5)+.061*wn.y);
-    c=mix(c,lake10,(.915+.062*inland10)*fresh10);
-    glance=clamp(glance+fresh10*(.055+.063*inland10)*smoothstep(.0,11.,d)*(1.-drone10*.78),.014,.95);
-    surfGlow=mix(surfGlow,impulse*max(.0,ripPhase-.38)*.15,.884*fresh10);
+    c=mix(c,lake10,(.915+.062*inland10)*sheltered10);
+    glance=clamp(glance+sheltered10*(.055+.063*inland10)*smoothstep(.0,11.,d)*(1.-drone10*.78),.014,.95);
+    surfGlow=mix(surfGlow,impulse*max(.0,ripPhase-.38)*.15,.884*sheltered10);
  }
  diffuseColor.rgb=pow(clamp(c,.005,1.),vec3(2.2));
 `,'lagoon');

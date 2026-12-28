@@ -14,6 +14,38 @@ const Airport10=(()=>{
  const alloy=phong('空港 · 拉丝铝镁',0xffffff,83,0x87959b,{vertexColors:true});
  const shell=phong('空港 · 珠光白',0xffffff,56,0x707a81,{vertexColors:true});
  const tar=R8.finish('空港 · 跑道摩擦层',boulders.paint.grit,[.138,.165,.141],3.674,.095,16,0x161a1e,.929);
+ // Keep the grip texture and its triplanar relief. Rubber is worn into
+ // the same material, so it cannot lift off the ground at a glancing angle.
+ const asphaltFinish=tar.onBeforeCompile;
+ tar.onBeforeCompile=function(sh,...args){
+   asphaltFinish.call(this,sh,...args);
+   sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',`
+     #include <emissivemap_fragment>
+     float trackZ=millP.z+390.;
+     float footPx=min(.9,fwidth(trackZ));
+     if(abs(trackZ)<5.5){
+       // Local X increases eastward. TB108 touches facing west at 4400,
+       // the main gear 1.36 m aft, with pairs of tyres on 4.666 m centres.
+       float inRun=1330.-abs(millP.x-650.);
+       float lane=trackZ+.048*sin(.061*inRun)+.026*sin(.163*inRun+trackZ);
+       float rack=abs(lane)-2.333;
+       float offset=abs(abs(rack)-.223);
+       float patchNoise=.74+.40*aF.r+.16*aF.b;
+       float trail=1.-smoothstep(.066,.169+footPx,offset);
+       trail*=.14/(.14+footPx);
+       float tread=1.-smoothstep(.006,.028+footPx,abs(offset-.059));
+       float run=inRun+8.*rack+2.1*trackZ;
+       float touchdown=smoothstep(146.,291.,run)*(1.-smoothstep(315.,602.,run));
+       float roll=smoothstep(224.,361.,run)*(1.-smoothstep(760.,1210.,run));
+       float scatter=1.-smoothstep(.07,1.66,abs(rack));
+       float grain=.71+.14*sin(19.*lane+run*.037)+.11*sin(46.*lane+run*.021);
+       float rub=(.47*scatter*grain+.31*trail*(1.-.63*tread))*(touchdown+.28*roll);
+       rub*=millP.x>650.?1.:.67;
+       float fresh=smoothstep(277.,281.,inRun+1.3*rack)*(1.-smoothstep(285.,349.,inRun));
+       if(millP.x>650.)rub+=.34*trail*fresh;
+       diffuseColor.rgb*=1.-min(.84,patchNoise*rub);
+     }`)
+ };
  const glass=phong('空港 · 浅海玻璃',0xffffff,112,0x829ba9,{vertexColors:true,transparent:true,opacity:.251,depthWrite:false});
  const soft=phong('空港 · 织光',0xffffff,26,0x5b5245,{vertexColors:true,emissive:0xffdaa4});
  const light=phong('空港 · 冷光',0xffffff,33,0xaabece,{vertexColors:true,emissive:0xb3e0ff});
@@ -82,7 +114,9 @@ const Airport10=(()=>{
  }
  function line(m,a,b,r,c,mat=alloy,n=7){m.pole(a,b,r,c,mat,r<.166?min(4,n):n)}
  function led(x,y,z,tint=amber,power=.49){
-   Skyline9.lamp(X+x,y,z,power,tint===amber?.237:.859,.896);
+   // The strip has its own directional point pass. A duplicate isotropic
+   // halo here would turn the reciprocal red and green lamps white.
+   if(z> -365||z< -415)Skyline9.lamp(X+x,y,z,power,tint===amber?.237:.859,.896);
    lamps.push([x,y,z,tint,power])
  }
  function point(id,name,x,y,z,yaw,desc,op=null,pitch=-.076){
@@ -123,6 +157,29 @@ const Airport10=(()=>{
  game.surface(paved);
 
 
+ // Corridor tied to the runway, evaluated once per candidate (not per
+ // frame). Preserve the existing runway, rail and approach exclusions.
+ // Feather the otherwise ruler-straight edge of the reserved land. Let
+ // the far end of each fan rise away from the threshold, in WORLD Y.
+ function treeHeight(x,y,z,h){
+   if(x<1440||x>6290||z< -650||z> -130)return h;
+   const dx=max(0,2020-x,x-4680),dz=abs(z+390);
+   const line=64+min(57,.132*dx);
+   if(dz<=line&&dx<=392)return 0;
+   const feather=R8.noise(.0117*x+7,.0138*z)*32-16;
+   const fade=S(311,833,dx);
+   const d=dz+feather;
+   const edge=S(101+16*S(0,160,dx),207,d);
+   const canopy=L(edge,1,fade);
+   const side=max(0,dz-line);
+   // Leave enough room for irregular crowns, not just their trunk centres.
+   const cap=(H+.045*max(0,dx-65)+.45*side-y-1.55)/1.122;
+   if(cap<3.4)return 0;
+   if(canopy<1&&hash(Math.floor(x*13),Math.floor(z*23))>.36+.64*canopy)return 0;
+   const height=min(h*(.31+.69*canopy),cap);
+   return height<3.4&&height<h?0:height
+ }
+
  // Markings are flat quads. The running surface is sampled in paved(), not
  // replicated across thousands of movement and collision cells.
  function patch(x,z,w,d,c,mat=plain,y=.022,level=0){
@@ -147,6 +204,46 @@ const Airport10=(()=>{
    }
    return q
  }
+ // Pilot coordinates, in metres from the near end of the digit.
+ // Right = +Z facing 09, -Z facing 27. Draw closed counterforms for 0
+ // and 9, and use true diagonals on 2 and 7 instead of display segments.
+ const thresholds=[];
+ function designator(a,s){
+   const id=s<0?'09':'27',m=batch(a,-390,0);
+   thresholds.push({id,x:X+a,z:-390,forward:-s,right:-s});
+   for(let j=0;j<2;j++){
+     const digit=id[j],u=j?1.26:-8.46;
+     const pt=([r,f])=>[a-s*(48+f),H+.024,-390-s*(u+r)];
+     const ink=(...v)=>m.face(...v.map(pt),white,enamel);
+     if(digit==='0'||digit==='9'){
+       const bottom=digit==='0'?0:8.6;
+       const bevel=(e,k)=>[[e+k,bottom+e],[7.2-e-k,bottom+e],[7.2-e,bottom+e+k],[7.2-e,20-e-k],
+           [7.2-e-k,20-e],[e+k,20-e],[e,20-e-k],[e,bottom+e+k]];
+       const out=bevel(0,1.54),hole=bevel(1.61,.51);
+       for(let n=0;n<8;n++){
+          const k=(n+1)%8;
+          ink(out[n],out[k],hole[k],hole[n])
+       }
+       if(digit==='9'){
+          ink([5.66,8.6],[7.2,10.14],[7.2,1.82],[5.59,2.43]);
+          ink([5.59,2.43],[7.2,1.82],[5.38,0],[4.77,1.61]);
+          ink([4.77,1.61],[5.38,0],[.65,0],[.65,1.61])
+       }
+     }else if(digit==='2'){
+       ink([0,15.4],[1.61,15.4],[1.61,17.83],[0,18.46]);
+       ink([0,18.46],[1.61,17.83],[2.17,18.39],[1.54,20]);
+       ink([1.54,20],[2.17,18.39],[5.03,18.39],[5.66,20]);
+       ink([5.66,20],[5.03,18.39],[5.59,17.83],[7.2,18.46]);
+       ink([7.2,18.46],[5.59,17.83],[5.59,13.33],[7.2,12.88]);
+       ink([7.2,12.88],[5.59,13.33],[0,4.28],[1.61,3.83]);
+       ink([1.61,3.83],[0,4.28],[0,1.61],[1.61,1.61]);
+       ink([0,0],[7.2,0],[7.2,1.61],[0,1.61])
+     }else{
+       ink([0,18.39],[7.2,18.39],[7.2,20],[0,20]);
+       ink([5.48,18.39],[1.04,0],[2.79,0],[7.2,18.39])
+     }
+   }
+ }
  function printed(){
    const start=-680,end=1980,w=end-start,mid=(start+end)*.5;
    patch(mid,-390,w+15,58.81,0x7b8686,tar,-.031);
@@ -155,42 +252,42 @@ const Airport10=(()=>{
    patch(15.5,-111,467,278,0xabb3b4,stone,.002);
    patch(0,50.898,32,50.22,0xc9d2cf,stone,.003);
    roads.push({name:'09 / 27',x:3350,z:-390,w:2660,d:48},{name:'A',x:3350,z:-263,w:2614,d:26});
-   for(let j=0;j<62;j++){
-     const x=start+111+39.87*j;
-     patch(x,-390,24.84,.75,white);
-     led(x,-.001+H+.087,-390,white,.97)
+   for(let j=-20;j<=20;j++){
+     const x=mid+60*j;
+     patch(x,-390,30,.91,white);
+     for(const delta of [-15,0,15,30])led(x+delta,H+.086,-390,white,.83)
    }
    for(let s of signs){
      const a=s<0?start:end;
-     patch(mid,-390+s*22.753,w-.172,.488,white);
-     patch(a-s*2.682,-390,.583,45.1,white);
+     patch(mid,-390+s*22.753,w-.172,.54,white);
+     patch(a-s*2.8,-390,1.46,45.1,white);
      for(let k=0;k<12;k++){
-       const v=(k-5.5)*3.309+(k>5?.416:-.416);
-       patch(a-s*20.775,-390+v,29.58,1.749,white)
+       const v=(k-5.5)*3.309+(k>5?.83:-.83);
+       patch(a-s*21,-390+v,30,1.77,white)
      }
-     // Threshold identification, with reciprocal numbers facing the pilot.
-     const digits=s<0?['0','9']:['2','7'];
-     for(let j=0;j<2;j++){
-       const c=digits[j],z=-390-s*(j?4.355:-4.355),x=a-s*57.365;
-       const lines={'0':'abcdef','9':'abcdfg','2':'abdeg','7':'abc'}[c];
-       for(const [key,a0,b0,du,dv] of [['a',6.8,0,1.511,6.184],['b',3.4,2.37,6.86,1.435],
-         ['c',-3.4,2.37,6.86,1.435],['d',-6.8,0,1.511,6.184],['e',-3.4,-2.37,6.86,1.435],
-         ['f',3.4,-2.37,6.86,1.435],['g',0,0,1.511,6.184]]){
-           if(lines.includes(key))patch(x-s*a0,z-s*b0,du,dv,white)
-       }
-     }
-     for(let k=0;k<5;k++)for(let j of signs){
-       const x=a-s*(151+k*149.654);
-       if(k===1)patch(x,-390+11.817*j,44.717,5.82,white);
-       else for(let l=0;l<(k<3?3:2);l++)patch(x,-390+j*(10.622+2.41*l),22.137,1.112,white)
+     designator(a,s);
+     for(let j of signs){
+       patch(a-s*300,-390+11.817*j,45,5.82,white);
+       for(let [dist,count] of [[150,3],[450,2],[600,2],[750,1],[900,1]])
+         for(let l=0;l<count;l++)patch(a-s*dist,-390+j*(10.42+2.54*l),22.5,1.22,white)
      }
      for(let k=0;k<17;k++){
        const z=-390+(k-8)*2.704;
-       led(a-s*1.571,H+.152,z,0x88f0bd,1.32)
+       led(a-s*1.571,H+.081,z,0x88f0bd,1.32);
+       patch(a-s*1.571,z,.292,.393,gun,alloy,.011,1);
+       patch(a-s*1.571+s*.072,z,.092,.244,0x76d9a7,enamel,.016,1);
+       patch(a-s*1.571-s*.072,z,.092,.244,0xde5839,enamel,.016,1)
      }
      for(let k=0;k<10;k++){
        const x=a+s*(21.621+k*14.95),count=k===4?13:4;
-       for(let l=0;l<count;l++)led(x,H+.263,-390+2.351*(l-(count-1)*.5),k<3?0xff7257:white,1.07)
+       const m=batch(x,-390);
+       m.panel(x,H+.011,-390,.146,.135,2.351*(count-1)+.474,gun,alloy);
+       for(let l=0;l<count;l++){
+         const z=-390+2.351*(l-(count-1)*.5);
+         led(x,H+.263,z,white,1.07);
+         m.panel(x,H+.139,z,.273,.126,.345,zinc,alloy);
+         m.panel(x+.117*s,H+.207,z,.141,.091,.271,white,light)
+       }
      }
    }
    for(let s of signs){
@@ -215,16 +312,22 @@ const Airport10=(()=>{
             const a=c[i-1],b=c[i];
             m.face([x,H+.008,z],[a[0],H+.008,a[1]],[b[0],H+.008,b[1]],[x,H+.008,z],0x7d898c,tar)
          }
-         flightLine(c)
+         if(z===-263)flightLine(c);
+         // Follow the actual r=22 turn used by AirTour10.taxi. At the
+         // thresholds stop on the edge stripe to keep the digits clear.
+         else if(x!==start+40&&x!==end-40){
+            flightLine(quarter(x+s*22,-368,22,-s,-1),.216,amber)
+         }
        }
-       for(let j=0;j<2;j++){
-         const z=-348.1+j*.68;
+       if(s<0)for(let j=0;j<2;j++){
+         const z=-346.6+j*.68;
          patch(x,z,25.823,.269,amber,plain,.036);
-         for(let q=-6;q<=6;q++)patch(x+q*2.013,z+1.511,1.23,.257,amber,plain,.036)
+         for(let q=-6;q<=6;q++)patch(x+q*2.013,z-1.511,1.23,.257,amber,plain,.036)
        }
        for(let i=0;i<5;i++)led(x+s*12.681,H+.089,-355+i*17.031,0x7faaff,.61)
      }
-     patch(x,-335,.218,109,amber,plain,.036);
+     const head=x===start+40||x===end-40?-367:-368;
+     patch(x,(head-285)/2,.218,-285-head,amber,plain,.036);
    }
    patch(mid,-263,2580,.268,amber,plain,.038);
    for(let i=0;i<148;i++)led(-626+17.504*i,H+.063,-263,0x66d69f,.541);
@@ -1420,6 +1523,11 @@ const Airport10=(()=>{
        }
        bodyAt(x,z,3.631,.325,H-.121,H+1.226,'sign',dir/rad)
     }
+    // A low fascia on the apron-facing side, above the projecting jetty.
+    box(0,18.66,-116.821,22.48,4.15,.39,navy,alloy,0);
+    box(0,16.61,-117.032,22.49,.062,.058,iceBlue,ribbon,0);
+    printSign(0,18.61,-117.049,19.47,'双 莓 国 际 机 场','TWIN BERRY    INTERNATIONAL    AIRPORT',PI);
+    bodyAt(0,-116.821,22.48,.475,16.58,20.75,'sign');
     for(let [i,x] of links.entries()){
        const tag='A'+(i+1);
        board(x-37.677,-293.8,'A',tag+' →',-PI*.347);
@@ -1452,6 +1560,22 @@ const Airport10=(()=>{
         for(let k=-2;k<=2;k++)m.panel(x+k*1.316,H+.277,at,1.192,.442,.514,k%2?white:0xe9b947,alloy);
         anchor(x,at,6.798,1.171,1.565,'signal',.746)
       }
+    }
+    // Thousands of feet remaining, measured separately in each direction.
+    // Always north of the runway, well outside taxi exits and light housings.
+    for(let n=1;n<=8;n++){
+       const tex=R8.canvasTexture(128,128,p=>{
+          p.fillStyle='#131e24';p.fillRect(0,0,128,128);
+          p.fillStyle='#f6f4e9';p.font='700 116px Arial';p.textAlign='center';
+          p.fillText(String(n),64,105)
+       },'跑道剩余距离 '+n);
+       for(const s of signs){
+          const x=(s<0?-680:1980)-s*n*304.8,z=-435.4,m=batch(x,z);
+          m.panel(x,H+.902,z,.184,1.232,1.236,gun,alloy);
+          for(let side of signs)m.panel(x,H+.062,z+side*.379,.127,.539,.104,zinc,alloy);
+          R8.printOn(m.parent,tex,x-s*.107,H+.902,z,1.176,1.176,-s*PI*.5);
+          anchor(x,z,.203,1.244,1.616,'signal',1.618)
+       }
     }
     for(let x of [-339,442,1372]){
        const z=-316.134,m=batch(x,z);
@@ -1621,11 +1745,6 @@ const Airport10=(()=>{
    // Recessed edge and threshold lighting, including colour change on
    // approach. The last part of each reciprocal direction carries amber.
    for(let s of signs){
-     for(let j=0;j<38;j++){
-       let x=-645+j*70;
-       trim.panel(x,H+.053,-390+s*23.279,67.63,.015,.29,j<4||j>33?warm:0xbcdcff,pearlLED);
-       for(let e of signs)led(x+e*17.41,H+.182,-390+s*23.279,j<4||j>33?amber:white,.733)
-     }
      for(let j=0;j<36;j++){
        let x=-619+j*72.51;
        if(links.every(t=>abs(x-t)>45)){
@@ -1701,7 +1820,22 @@ const Airport10=(()=>{
       vertexShader:`attribute vec3 lampHue;attribute float lampSize;uniform float airportDusk,pixelsAir;varying vec3 signalCol;
       void main(){vec4 v=modelViewMatrix*vec4(position,1.);float d=length(v.xyz);
         float decay=1.-smoothstep(2380.,4400.,d);
-        signalCol=lampHue*(.084+1.871*airportDusk)*decay*(1.-.633*smoothstep(780.,2130.,d));
+        vec3 shade=lampHue;
+        float along=position.x-650.;
+        float side=abs(position.z+390.);
+        if(abs(side-24.292)<.05&&abs(along)>730.){
+          float facing=sign(along)*(cameraPosition.x-(along+3350.));
+          shade=mix(vec3(1.07,.56,.088),shade,smoothstep(-3.,3.,facing));
+        }
+        if(abs(abs(along)-1328.429)<.05&&side<22.){
+          float entering=sign(along)*(cameraPosition.x-(along+3350.));
+          shade=mix(vec3(1.06,.045,.018),shade,smoothstep(-2.,2.,entering));
+        }
+        if(abs(along)>1330.&&side<17.){
+          float fromEnd=sign(along)*(cameraPosition.x-(along+3350.));
+          shade*=.06+.94*smoothstep(-2.,2.,fromEnd);
+        }
+        signalCol=shade*(.084+1.871*airportDusk)*decay*(1.-.633*smoothstep(780.,2130.,d));
         v.z+=.084;
         gl_Position=projectionMatrix*v;
         gl_PointSize=clamp((5.72+lampSize*764./max(22.,d))*pixelsAir,3.48,49.);
@@ -1740,5 +1874,5 @@ const Airport10=(()=>{
    if(abs(P.x-X)<168&&abs(P.z+31.109)<138&&P.y<36)for(let o of belts)o.set(t);
    if(abs(P.x-X)<515&&abs(P.z+91)<498)for(let f of moving)f(t)
  });
- return {root,marks,hall,gate,lounge,actions:spots10,doors,lifts:liftStops,runway:roads[0],surfaces:roads,seats,belts,paved}
+ return {root,marks,hall,gate,lounge,actions:spots10,doors,lifts:liftStops,runway:roads[0],surfaces:roads,seats,belts,paved,thresholds,treeHeight}
 })();

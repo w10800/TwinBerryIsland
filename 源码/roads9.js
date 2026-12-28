@@ -178,17 +178,18 @@ const Roads9=(()=>{
  // per section. Longitudinal texture coordinates continue across tile seams.
  const finish=phong('沥青、珊瑚石与跨海桥木栈道',0xffffff,28,0x21201c,{vertexColors:true});
  finish.userData.islandLight=true;
- finish.customProgramCacheKey=()=>'roads9:ash-coral-weave';
+ finish.customProgramCacheKey=()=>'roads9:sand-coral-weave';
  finish.onBeforeCompile=shader=>{
+    Asphalt10.attach(shader);
     Object.assign(shader.uniforms,{
-      asphalt9:{value:boulders.paint.grit},coral9:{value:islandTextures.stone},
+      coral9:{value:islandTextures.stone},
       wood9:{value:islandTextures.deck},random9:{value:lut},eveningRoad:nightMix
     });
     const common='varying vec3 paving9;varying vec3 pavement9;\n';
     shader.vertexShader=common+'attribute vec3 stripes9;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
      pavement9=position;paving9=stripes9;`);
     shader.fragmentShader=common+`
-     uniform sampler2D asphalt9,coral9,wood9,random9;
+     uniform sampler2D coral9,wood9,random9;
      uniform float eveningRoad;
      float cut9(float x,float w){
         float f=max(.00001,fwidth(x));
@@ -199,14 +200,10 @@ const Roads9=(()=>{
      vec3 grain9=texture2D(random9,pavement9.xz*.7089).rgb;
      float mat9=paving9.z;
      if(mat9<.5){
-       vec3 grit9=texture2D(asphalt9,pavement9.xz*.276).rgb;
-       float value9=dot(grit9,vec3(.213,.61,.177));
-       float salt9=texture2D(random9,pavement9.xz*.0297).r;
-       float wheel9=abs(abs(move9.x)-2.433);
-       float wear9=1.-smoothstep(.034,.383,abs(wheel9-.839));
+       vec3 grit9=blacktop10(pavement9.xz);
+       float wear9=tire10(abs(move9.x)-2.433,.839);
        float gap9=cut9(move9.y*.08333,.0007);
-       float tar9=clamp(.778+.792*value9+.29*(salt9-.5)+.36*(grain9.b-.5)-.104*wear9-.093*gap9,.47,1.389);
-       diffuseColor.rgb*=vec3(.911,.944,.972)*tar9;
+       diffuseColor.rgb*=vec3(.96,.971,.984)*(grit9.r-wear9-.074*gap9);
      }else if(mat9<1.5){
        vec2 stoneST=move9*vec2(1.621,1.246);
        stoneST.y+=.5*mod(floor(stoneST.x),2.);

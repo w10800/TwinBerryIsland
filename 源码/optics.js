@@ -178,7 +178,7 @@ const optics=(()=>{
  function reflect(camera,yNow,t,quality,always=false){
   const eye=camera.position;
   const hq=quality===2,ultra=fxPreference==='ultra';
-  if(!quality||game.inside()||eye.y<.077||eye.y>689||forward.y>.65){
+  if(!quality||game.subsea()||eye.y<.077||eye.y>689||forward.y>.65){
     fx.bounce.value=offshore.bounce.value=0;lastLevel=-1;return
   }
   const speed=state.speed||0;
@@ -250,7 +250,7 @@ const optics=(()=>{
    fx.quality.value=q*.5;
    for(const refresh of detailCallbacks)refresh(cam,q,always);
    sky.position.copy(cam.position);
-   fx.disturb.value.set(P.x,P.z,game.inside()||P.y>2.38||state.travel==='wing'?0:clamp(state.speed*.27,0,state.travel==='foil'?.243:1),t);
+   fx.disturb.value.set(P.x,P.z,game.subsea()||P.y>2.38||state.travel==='wing'?0:clamp(state.speed*.27,0,state.travel==='foil'?.243:1),t);
    sea.position.set(Math.round(cam.position.x*2)/2,0,Math.round(cam.position.z*2)/2);cam.getWorldDirection(forward);
    // Snap the orthographic shadow camera to the neighbourhood of the player.
    // A smaller frustum greatly improves the visible timber and palm silhouettes.
@@ -326,7 +326,7 @@ const optics=(()=>{
  // Link each shader variant once. In particular the two sides of
  // laminated glass and the water and foam groups share a mesh.
  function prime(){
-   if(!web2||liteDevice)return;
+   if(!web2)return;
    primeTextures();
    if(!ren.extensions.has('KHR_parallel_shader_compile'))return;
    const last=ren.getRenderTarget(),variants=new Set(),used=new WeakMap();

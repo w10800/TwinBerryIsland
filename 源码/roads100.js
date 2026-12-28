@@ -215,24 +215,26 @@ const Arteries10=(()=>{
  const asphalt=0x585f63,edge=0xb7bbba,zinc=0x86969b,cream=0xe3e1d5,slate=0x375366,
     white=0xf2efd9,amber=0xe8af56,copper=0xa88759;
  const material=R8.phong('外环 · 玄青沥青',0xffffff,26,0x302f2c,{vertexColors:true});
- material.customProgramCacheKey=()=>'outer-roads-100';
+ material.customProgramCacheKey=()=>'outer-roads-100/fine';
  material.userData.islandLight=true;
  material.onBeforeCompile=sh=>{
-   sh.uniforms.raGrain={value:lut};sh.uniforms.raNight=nightMix;
+   Asphalt10.attach(sh);
+   sh.uniforms.raNight=nightMix;
    const header='varying vec2 mark100;\n';
    sh.vertexShader=header+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       mark100=uv;`);
-   sh.fragmentShader=header+'uniform sampler2D raGrain;uniform float raNight;\n'+sh.fragmentShader
+   sh.fragmentShader=header+'uniform float raNight;\n'+sh.fragmentShader
    .replace('#include <color_fragment>',`#include <color_fragment>
     float u100=abs(mark100.x),d100=mark100.y;
     float dx100=max(.004,fwidth(mark100.x)),dy100=max(.01,fwidth(d100));
     float light100=0.;
     if(u100<11.){
-      float n100=texture2D(raGrain,mark100*.149).r-.5;
+      vec3 n100=blacktop10(mark100);
       float f100=1.-smoothstep(.06,.49,dx100);
       float asphalt100=smoothstep(6.10,6.10+max(.04,dx100),u100);
-      vec3 paint100=mix(vec3(.096,.119,.134),vec3(.506,.518,.493),asphalt100);
-      paint100*=1.+n100*.191*f100;
+      float tracks100=max(tire10(u100-1.553,.827),tire10(u100-4.483,.911));
+      vec3 paint100=mix(vec3(.096,.119,.134)*(n100.r-tracks100),
+                        vec3(.506,.518,.493)*(1.+n100.g*.091),asphalt100);
       float flags100=1.-smoothstep(1.71,1.82+dy100,abs(mod(d100,8.)-4.));
       float middle100=1.-smoothstep(.069,.107+dx100,abs(u100-.163));
       float shoulder100=1.-smoothstep(.073,.101+dx100,abs(u100-5.794));
@@ -240,10 +242,12 @@ const Arteries10=(()=>{
       float bike100=1.-smoothstep(.037,.063+dx100,abs(u100-8.109));
       float bricks100=(1.-smoothstep(.008,.021+dy100,abs(mod(d100,1.473)-.736)))*asphalt100;
       paint100=mix(paint100,vec3(.066,.257,.29),.704*asphalt100*(1.-smoothstep(7.918,8.11,u100)));
-      paint100=mix(paint100,vec3(.91,.852,.721),max(shoulder100,max(dashed100,bike100))*(.39+.61*f100));
-      paint100=mix(paint100,vec3(.899,.594,.178),middle100*(.29+.71*f100));
+      float line100=(1.-smoothstep(.23,1.01,dx100))*(.38+.62*f100);
+      dashed100*=1.-smoothstep(1.4,5.74,dy100);
+      paint100=mix(paint100,vec3(.91,.852,.721),max(shoulder100,max(dashed100,bike100))*line100);
+      paint100=mix(paint100,vec3(.899,.594,.178),middle100*line100);
       diffuseColor.rgb=paint100*(1.-.447*bricks100*f100);
-      light100=.078+.14*max(middle100,shoulder100);
+      light100=.078+.14*line100*max(middle100,shoulder100);
     }else if(mark100.x>24.&&mark100.x<30.){
       light100=.23+.86*(1.-smoothstep(.18,.35+dy100,abs(mod(d100,14.)-7.)));
     }
@@ -406,7 +410,8 @@ const Arteries10=(()=>{
    }
  }
  function marker(line,reverse){
-   const id=reverse?line.a:line.b,d=min(82,line.length*.27);
+   // Before the first bend on R27, outside the extended runway axis.
+   const id=reverse?line.a:line.b,d=min(line.id===26&&!reverse?24.91:82,line.length*.27);
    const p=point(line,reverse?line.length-d:d),k=reverse?1:-1;
    const a=Math.atan2(-k*sin(p.yaw),k*cos(p.yaw))+PI;
    const b=point(line,reverse?line.length-d:d,7.281*k);
@@ -598,7 +603,7 @@ const Arteries10=(()=>{
  frame.copy(saved);
  detailCallbacks.push(camera=>{
    const p=camera.position,range=min(9800,1960+max(0,p.y-320)*3.9);
-   root.visible=!game.inside();
+   root.visible=!game.subsea();
    for(let o of tiles){
      const s=o.geometry.boundingSphere;
      o.visible=p.y>1011||s.center.distanceToSquared(p)<(range+s.radius)**2

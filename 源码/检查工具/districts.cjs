@@ -8,7 +8,26 @@ const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.res
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
+ streaming:['checkForms10'],
+ artkarst:['checkKarstWell10'],
+ artaqua:['checkAqua10'],
+ arttram:['checkTramFit10', 'checkTramDeck10', 'checkTramRoad10'],
+ artcabins:['checkCabins10'],
+ artairport:['checkAirfield102'],
+ artlake:['checkLakeReeds10'],
+ artwakes:['checkWash10'],
+ artshops:['checkDisplays10'],
+ artdoors:['checkDoors10', 'checkMallDoors10'],
+ artpicnic:['checkPicnicDetails10'],
+ arthousing:['checkHousing102'],
+ artstreets:['checkStreetSignals10'],
+ artroads:['checkReefGate10'],
+ artskybus:['checkSkybus10'],
+ artsuites:['checkSuiteLife10'],
+ artcrowd:['checkCrowdRhythm10'],
+ artwaterfall:['silverCatchment'],
  directory:['checkDoorIndex10'],
+ sounds:['checkSound10'],
  atlas:['landmarks10','checkWildMap10','checkStreetGuide10'],
  meadow:['checkFieldGuests10','checkMeadowShortcuts10','checkMeadowLines10','checkMeadowAccess10','checkMeadowSport10','checkMeadowBotany10','checkMeadowRide10','checkMeadowWorkshop10','checkMeadowPicnic10'],
  wild:['checkGardenWalks10','checkSongbirds10','checkAnchorPlants10','valeCheck10','checkSward10','checkAirfield10','checkAirportOverlook10'],
@@ -33,7 +52,7 @@ const groups={
  traffic:['checkTraffic10','checkSlowStreets10','checkFootbridge10'],
  crossings:['m1Crossing10'],
  bankTraffic:['checkBankTraffic10'],
- channel:['riverChannel10','gradeSeams10','pierFoot10','checkTideLandings10','checkRiverRun10'],
+ channel:['checkEstuaryFlow10','riverChannel10','gradeSeams10','pierFoot10','checkTideLandings10','checkRiverRun10'],
  estuary:['flowerAxisCheck10','checkEstuaryTown10','checkEstuaryNetwork10'],
  feiting:['checkRiverGate10','checkRiverClub10','checkRiverSuites10'],
  underground:['passroad10','passForest10','passLinks10','passRoute10','karstCheck','karstRoute10'],
@@ -87,6 +106,7 @@ function verify(key,out){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
+  if(key==='checkForms10')assert(out.stops.length===5&&out.checks>20&&out.models>=150&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
   if(key==='checkDoorIndex10')assert(out.towns===29&&out.doors===1032&&out.arrivals===2064&&out.openings>=116&&out.negativeTests===261);
   if(key==='checkCourtLight10')assert(out.courts===98&&out.addresses===14&&out.corners>46000&&out.probes>=105);
   if(key==='checkRoofMesh10')assert(out.summary.near===1012&&out.summary.far===1012&&out.summary.negative===515);

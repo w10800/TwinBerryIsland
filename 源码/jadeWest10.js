@@ -617,6 +617,115 @@ const JadeWest10=(()=>{
    Skyline9.lamp(u,y+h-.129,v,short?.483:.828,.249,1.143);
    lamps.push([u,y+h-.129,v])
  }
+ // Only the elevated stretches of the east switchback use this section.
+ // Form a continuous single-cell box from the same stations as the deck.
+ // The longer crossing gets deeper haunches above each bearing and free
+ // headroom at midspan. Neither survey nor carriageway elevation changes.
+ const inletDepth=p=>1.489+.649*max(0,1-abs(p.l-414.7)/16,1-abs(p.l-456.5)/16);
+ function inletBox(m,f,l,p,n,skin,start,finish,open){
+    const section=(o,s)=>{
+       const h=inletDepth(o),w=o.w+(s>0?(o.stop||0)*3.346:0);
+       const Q=(k,d)=>point(o,s*k,-d);
+       return [Q(w,.465),Q(w-.232,.677),Q(4.383,.677),Q(3.91,.934),
+        Q(3.37,h-.094),Q(3.197,h),Q(0,h)]
+    };
+    const facet=(batch,a,b,h,k,c,mat=plain)=>batch.face(a[h],b[h],b[k],a[k],c,mat);
+    // Keep the original tread as the only top face. A second underside
+    // sheet starts inside the deck, below the existing 449 mm slab.
+    skin(point(p,-3.63,-.424),point(n,-3.63,-.424),point(n,3.63,-.424),point(p,3.63,-.424));
+    for(const side of both){
+       const a=section(p,side),b=section(n,side);
+       for(let j=0;j<6;j++){
+          const c=[0xd5d3c9,0x999e9f,0x73838b,0xa9b0b0,0x85959c,0x677681][j];
+          facet(m,a,b,j,j+1,c,j===3?travertine:plain)
+       }
+       facet(l,a,b,0,2,0xc6c7bf);facet(l,a,b,2,5,0x88939a);facet(l,a,b,5,6,0x77828b);
+       // A weathered ledge, a narrow shadow recess and a folded rain drip.
+       const lip=(o,off,dy)=>point(o,side*(o.w+(side>0?(o.stop||0)*3.346:0)+off),dy);
+       const A=lip(p,.049,-.104),B=lip(n,.049,-.104);
+       m.face(lip(p,0,.022),lip(n,0,.022),B,A,pearl);
+       fascia(m,A,B,.296,0xd7d6cc);fascia(f,low(A,-.267),low(B,-.267),.046,edge);
+       m.face(low(A,-.295),low(B,-.295),lip(n,0,-.469),lip(p,0,-.469),slate);
+       if(!open[side]){
+          const i=lip(p,-.228,.169),j=lip(n,-.228,.169);
+          m.face(i,j,lip(n,-.012,.169),lip(p,-.012,.169),pearl);
+          fascia(m,i,j,.147,0x9d9f98);
+          barrier(i,j,.067,min(i[1],j[1])-.201,max(i[1],j[1]),'kerb');
+          const h=lip(p,-.155,1.071),k=lip(n,-.155,1.071);
+          f.face(h,k,lip(n,-.032,1.071),lip(p,-.032,1.071),0xb2bdbc,brushed);
+          fascia(f,h,k,.066,steelTint,brushed)
+       }
+       // Close both ends of a box at the actual transition to the cut.
+       for(let end of [0,1]){
+          if(!(end?finish:start))continue;
+          const row=end?b:a,o=end?n:p;
+          m.face(row[0],row[6],point(o,0,-.478),row[0],0x989690,frameMat);
+          for(let j=1;j<6;j++)m.face(row[0],row[j],row[j+1],row[0],0x9c9c93,frameMat);
+          const top=point(o,side*(o.w-.147),-.465),toe=base(top,.597);
+          const tail=point(o,side*(o.w-1.118),-.47);
+          tail[0]+=o.dx*(end?-1:1)*2.489;tail[2]+=o.dz*(end?-1:1)*2.489;
+          const tip=base(tail,.628);tail[1]=max(tip[1]+.144,min(top[1]-.281,tip[1]+1.387));
+          m.face(top,tail,tip,toe,0x989484,frameMat);
+          f.face(top,tail,low(tail,-.114),low(top,-.114),0xdddace,travertine);
+          const floor=min(toe[1],tip[1]);
+          if(top[1]>floor+.02)barrier(top,tail,.19,floor,top[1],'abutment')
+       }
+    }
+ }
+ function inletPier(m,f,l,p){
+    const yaw=Math.atan2(p.dx,p.dz),bed=p.y-inletDepth(p),baseY=bed-1.161;
+    const store=(o,u,h,w,t,d,c,mat=plain)=>{
+       const [x,,z]=point(p,u);o.panel(x,h,z,w,t,d,c,mat,0,[0,yaw,0])
+    };
+    const volume=(u,w,d,y,h,k)=>{
+       const [x,,z]=point(p,u);body(x,z,w,d,yaw/rad,y,h,k)
+    };
+    // A flared pier table with a distinct bearing shelf and isolated pads.
+    const face=(u,y,d)=>[p.x-p.dz*u+p.dx*d,y,p.z+p.dx*u+p.dz*d];
+    const frame=(w,h,d)=>[face(-w,h,-d),face(w,h,-d),face(w,h,d),face(-w,h,d)];
+    const bands=(a,b,c,mat)=>{
+       for(let j=0;j<4;j++){const k=(j+1)%4;m.face(a[j],a[k],b[k],b[j],c,mat)}
+    };
+    const upper=frame(4.359,bed-.234,.832),ledge=frame(4.359,bed-.651,.832),bottom=frame(3.107,baseY,.733);
+    m.face(...upper,0xb0b3ae);m.face(...bottom,0x888f8c);
+    bands(upper,ledge,0xc5c6bd,travertine);bands(ledge,bottom,0xaeb2ae,plain);
+    store(l,0,bed-.526,8.34,1.122,1.579,0xb4b7b4);
+    volume(0,8.722,1.669,bed-.692,bed-.233,'beam');
+    volume(0,7.46,1.576,baseY,bed-.69,'beam');
+    for(let s of both){
+       const u=s*2.347;
+       store(m,u,bed-.076,1.354,.329,1.157,edge);
+       store(f,u,bed-.178,1.415,.057,1.182,steelTint,brushed);
+       volume(u,1.37,1.193,bed-.244,bed+.095,'beam');
+       const [x,,z]=point(p,u),h=baseY-groundY(x,z);
+       const w=h>10?1.658:1.432,shoe=w+1.337;
+       let lo=Infinity,hi=-Infinity;
+       for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
+          const [a,,b]=face(u+shoe*j*.25,0,shoe*k*.25),g=groundY(a,b);
+          lo=min(lo,g);hi=max(hi,g)
+       }
+       const base=lo-.619,top=min(hi+.298,baseY-.112);
+       if(top>base+.02){
+          store(m,u,(base+top)*.5,shoe,top-base,shoe,0x898780,frameMat);
+          store(m,u,top-.102,shoe+.082,.211,shoe+.082,0xb7b3a3,travertine);
+          store(l,u,(base+top)*.5,shoe,top-base,shoe,0x979992);
+          volume(u,shoe+.088,shoe+.088,base,top+.01,'pier')
+       }
+       const foot=min(top,baseY-.052);
+       store(m,u,(baseY+foot)*.5,w,baseY-foot+.083,w*.854,0xb9bcb5,travertine);
+       store(l,u,(baseY+foot)*.5,w,baseY-foot+.151,w*.854,0xb1b4ad);
+       volume(u,w,w*.854,foot-.047,baseY+.046,'pier');
+       if(h>2.11){
+          store(m,u,foot+.24,w+.297,.488,w*.854+.318,0xabb1ac,travertine);
+          volume(u,w+.301,w*.854+.322,foot,foot+.494,'pier');
+          store(f,u,baseY-.156,w+.122,.126,w*.854+.094,steelTint,brushed);
+          for(let t of both){
+             const a=face(u+.34*s,foot+.483,t*w*.428),b=face(u+.34*s,baseY-.175,t*w*.428);
+             f.face(a,b,face(u+s*.482,baseY-.175,t*w*.428),face(u+s*.482,foot+.483,t*w*.428),0x838d8e)
+          }
+       }
+    }
+ }
  const bronzeTone=0x80634c;
  function road(r){
    const street=r.type==='road',pts=r.pts,sheet=Skins10.create(0,0,0,street?.449:.294);
@@ -624,6 +733,7 @@ const JadeWest10=(()=>{
     // Crossings are different top surfaces, even when both arcs belong
     // to this same survey. Choose by foot level at the underpass.
     const down=east?Skins10.create(0,0,0,.449):null;
+    const boxSheets=east?new Map():null;
     const water=p=>p.y<4.11&&coast(p.x,p.z)>-7;
    const high=p=>p.y-groundY(p.x,p.z)>(street?3.093:1.293)||water(p);
    let last=-99,next=12.6,carry=false;
@@ -679,11 +789,17 @@ const JadeWest10=(()=>{
      }
      if(bridge){
        const depth=street?.478:.321;
-       m.face(low(a,-depth),low(d,-depth),low(c,-depth),low(b,-depth),coal);
+       if(east){
+         const depth=Math.ceil((max(inletDepth(p),inletDepth(n))-.424)*20)/20;
+         if(!boxSheets.has(depth))boxSheets.set(depth,Skins10.create(0,0,0,depth));
+         const start=!carry,finish=i<pts.length-1&&!high(n)&&!high(pts[i+1]);
+         inletBox(m,f,l,p,n,boxSheets.get(depth),start,finish,{'-1':gate(r,mid,-(w+t)/2),1:gate(r,mid,(w+t)/2)})
+       }else m.face(low(a,-depth),low(d,-depth),low(c,-depth),low(b,-depth),coal);
        if((p.l-last>reach||!carry)&&(!east||safePier(p))){
-         bridgePier(m,f,l,p,street,water(p),terrace);last=p.l
+         if(east)inletPier(m,f,l,p);else bridgePier(m,f,l,p,street,water(p),terrace);
+         last=p.l
        }
-       if(street)for(let s of both){
+       if(street&&!east)for(let s of both){
          const u=point(p,s*w*.52,-.45),v=point(n,s*t*.52,-.45);
          fascia(m,u,v,.611,slate);fascia(l,u,v,.611,slate)
        }

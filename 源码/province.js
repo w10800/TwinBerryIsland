@@ -772,8 +772,8 @@ function ring(coordinates,idx){
    const t=Math.round(clamp(d+95.5,0,511)*128);
    pack[k*4]=t>>8;pack[k*4+1]=t&255;pack[k*4+3]=255
  }
- // The alpha channel carries the salt-water fraction. Both atlas levels
- // sample the same river survey, including the tapered mixing zones at sea.
+ // Alpha is the bank exposure mask. It is not a measure of salinity.
+ // The two navigable inlets use the separate reversible tide survey.
  function estuary(x0,z0,spacing,height,start){
     const xmin=max(0,Math.floor((pearl10.axis[0].x-x0)/spacing)),xmax=min(W-1,Math.ceil((pearl10.axis.at(-1).x-x0)/spacing));
     for(let i=xmin;i<=xmax;i++){

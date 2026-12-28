@@ -123,7 +123,8 @@ const CoastLink100=(()=>{
  const root=group('海岸环廊 · 机场、晴川和西峡通道'),road=coastalLinks100();
  const chalk=0xd8dedf,blue=0x456b82,steel=0x62777d,slate=0x334354,ivory=0xf6ebcc,amber=0xe0b159;
  const glow=phong('岛路 · 地灯',0xffecce,30,0x382c14,{emissive:0xffbd6a});
- const surface=R8.finish('海峡 · 蓝灰路面',boulders.paint.grit,[.073,.106,.072],2.346,.064,18,0x181413,.62);
+ const surface=R8.asphalt;
+ const coaches=Asphalt10.material('海峡 · 客运车道',true);
  const piers=[],lights=[],slopes=[];
  const span=(r,u,y=0,d=0)=>[r.x+u*r.u+d*r.dx,r.h+y,r.z+u*r.v+d*r.dz];
  const V3=(r,u,y,d=0)=>new V(...span(r,u,y,d));
@@ -193,7 +194,15 @@ const CoastLink100=(()=>{
        if(d>=32)continue;
        a.w=10+1.6*(1-R8.smooth(11,32,d))
     }
-    let m=null,f=null,u=0,lastPier=-1e6,lastLamp=-1e6;
+    let m=null,f=null,marks,u=0,lastPier=-1e6,lastLamp=-1e6;
+    const routeOffset=r=>{
+       const lane=.432*r.w;
+       return key==='airport'?R8.lerp(4,lane,R8.smooth(1,47,r.d)):
+              R8.lerp(lane,4.12,R8.smooth(length-42,length-6,r.d))
+    };
+    const guided=key==='airport'||key==='reef';
+    const bell=r=>key==='reef'?.083*R8.smooth(length-43,length-7,r.d):
+       key==='airport'?.083*(1-R8.smooth(6,44,r.d)):0;
     let endpoint=0;
     const gate=key==='west'&&typeof Roads9!=='undefined'&&Roads9.byId?.west?.valleyGate;
     if(gate)valleyJunction(path,gate);
@@ -201,7 +210,7 @@ const CoastLink100=(()=>{
     for(let j=1;j<=finish;j++){
        const a=rows[j-1],b=rows[j],x=(a.x+b.x)/2,z=(a.z+b.z)/2,h=.5*(a.h+b.h);
        if(!m){
-         endpoint=min(j+118,finish);
+         endpoint=min(j+118,finish);marks=[];
          const mid=rows[(j+endpoint)>>1];
          m=model(R8.visibility(group(name,root),mid.x,mid.h,mid.z,2372+id*252),false);
          f=model(R8.visibility(group(name+' · 细部',root),mid.x,mid.h,mid.z,513))
@@ -211,16 +220,26 @@ const CoastLink100=(()=>{
        const strip=(g,l,r,t,c,mix=plain,repeat=1)=>g.face(span(a,l*a.w,t),span(b,l*b.w,t),span(b,r*b.w,t),span(a,r*a.w,t),c,mix);
        const mouth=joins&&joins.openJunction(j-1);
        const stop=joins&&min(abs(j-.5-joins.west.i),abs(j-.5-joins.east.i));
-       strip(m,mouth?-.667: -1,1,0,0x556377,surface);
+       strip(m,mouth?-.667: -1,1,0,0x556377,guided?coaches:surface);
+       if(guided){
+          const u=routeOffset(a),v=routeOffset(b);
+          marks.push(-a.w,u,-b.w,v,b.w,v,a.w,u)
+       }
+       const A=bell(a),B=bell(b);
        for(let k of [-1,1]){
+          // Ease the seaward end out by 66 cm rather than dropping the
+          // whole shared cycle strip into the terminal in a single bay.
+          const course=(kit,start,end,rise,tint,mat=plain,lo=1,hi=1)=>
+             kit.face(span(a,k*(start+A*lo)*a.w,rise),span(b,k*(start+B*lo)*b.w,rise),
+                      span(b,k*(end+B*hi)*b.w,rise),span(a,k*(end+A*hi)*a.w,rise),tint,mat);
           if(!mouth||k>0){
-             strip(m,k*.667,k,.034,0xd9cdb7,R8.travertine);
-             strip(f,k*.673,k*.691,.046,ivory);
-             strip(f,k*.619,k*.633,.013,ivory);
-             strip(f,k*.674,k*.814,.043,0x3e827d)
+             course(m,.667,1,.034,0xd9cdb7,R8.travertine,1,0);
+             course(f,.673,.691,.046,ivory);
+             course(f,.619,.633,.013,ivory);
+             course(f,.674,.814,.043,0x3e827d,plain,1,.72)
           }
           if(!mouth)strip(f,k*.011,k*.021,.013,amber);
-          if(j%2&&width>15&&(!joins||stop>8))strip(f,k*.318,k*.329,.019,0xf2efe3);
+          if(j%2&&width>15&&(!joins||stop>8))course(f,.318,.329,.019,0xf2efe3,plain,.573,.573);
           const e=k*a.w,v=k*b.w,p0=span(a,e),p1=span(b,v);
           const d=deck?.888:max(.411,h-min(a.low,b.low)+.27);
           if(!mouth||k>0)m.face(p0,p1,span(b,v,-d),span(a,e,-d),deck?chalk:0x847760,plain);
@@ -266,7 +285,11 @@ const CoastLink100=(()=>{
           bodyAt(base[0],base[2],.159,.159,a.h,a.h+6.642,'streetlight');
           lights.push(roof)
        }
-       if(j>=endpoint){m.end();f.end();m=f=null}
+       if(j>=endpoint){
+          const cluster=m.end();
+          if(guided)Asphalt10.bind(cluster,coaches,marks);
+          f.end();m=f=null
+       }
     }
     // The long, pier-free section over the ferry channel is hung from
     // curved steel ribs with vertical stainless-steel hangers.

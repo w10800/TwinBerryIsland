@@ -15,7 +15,8 @@ function addRect(table,x,z,w,d,angle,bottom,top,kind,track=false){
  if(table===walls)bounds.push(r);
  if(track)r.cells=[];
  for(let i=Math.floor((x-rx)/5);i<=Math.floor((x+rx)/5);i++)for(let j=Math.floor((z-rz)/5);j<=Math.floor((z+rz)/5);j++){
-  const k=(i+2048)*4096+j+2048;if(!table.has(k))table.set(k,[]);table.get(k).push(r);
+  const k=(i+2048)*4096+j+2048,bucket=table.get(k);
+  if(bucket)bucket.push(r);else table.set(k,[r]);
   if(track)r.cells.push(k)
  }
  return r
@@ -58,7 +59,12 @@ function floorArea(x,z,w,d,angle,y){addRect(floors,x,z,w,d,angle,y,y,'floor')}
 // inside a triangle always wins over a neighbouring edge. At an outer lip
 // only the closest point within the requested foot radius can support it.
 const Skins10=(()=>{
- const cells=new Map();
+ // A cell holds triangle IDs. Each local triangle needs only ten doubles,
+ // shared by all cells that it crosses. Keep the last page writable so even
+ // tiny ramps and public stairs share an allocation. The render mesh, the
+ // winding and the full precision of the old barycentric test are unchanged.
+ const cells=new Map(),pages=[];
+ let count=0;
  function create(x0,y0,z0,depth){
    const sheet={depth},local=new Map();
    function tri(a,b,c){
@@ -66,16 +72,22 @@ const Skins10=(()=>{
      const dx=b[0]-a[0],dz=b[2]-a[2],dy=b[1]-a[1],ex=c[0]-a[0],ez=c[2]-a[2],ey=c[1]-a[1];
      const det=dx*ez-dz*ex;if(abs(det)<1e-9)return;
      const lo=x+min(0,dx,ex),hi=x+max(0,dx,ex),back=z+min(0,dz,ez),front=z+max(0,dz,ez);
-     const f={x,y,z,dx,dy,dz,ex,ey,ez,inv:1/det,lo,hi,back,front};
+     const id=count++,j0=(id&2047)*10;
+     if(!j0)pages.push(new Float64Array(20480));
+     const buf=pages[id>>>11];
+     buf[j0]=x;buf[j0+1]=y;buf[j0+2]=z;
+     buf[j0+3]=dx;buf[j0+4]=dy;buf[j0+5]=dz;
+     buf[j0+6]=ex;buf[j0+7]=ey;buf[j0+8]=ez;buf[j0+9]=1/det;
      for(let i=Math.floor((lo-1)/5);i<=Math.floor((hi+1)/5);i++)
      for(let j=Math.floor((back-1)/5);j<=Math.floor((front+1)/5);j++){
        const k=locKey(i*5,j*5);
-       if(!local.has(k)){
-         const faces=[];local.set(k,faces);
-         if(!cells.has(k))cells.set(k,[]);
-         cells.get(k).push({sheet,faces})
+       let faces=local.get(k);
+       if(faces)faces.push(id);
+       else{
+         faces=[id];local.set(k,faces);
+         const layer={sheet,faces},bucket=cells.get(k);
+         if(bucket)bucket.push(layer);else cells.set(k,[layer])
        }
-       local.get(k).push(f)
      }
    }
    return (a,b,c,d)=>{tri(a,b,c);if(d)tri(a,c,d)}
@@ -89,13 +101,18 @@ const Skins10=(()=>{
      const t=clamp((u*du+v*dv)/l,0,1),d=(u-t*du)**2+(v-t*dv)**2;
      if(d<best){best=d;h=y+dy*t}
    }
-   for(const f of faces){
-     if(x<f.lo-r||x>f.hi+r||z<f.back-r||z>f.front+r)continue;
-     const u=x-f.x,v=z-f.z,a=(u*f.ez-v*f.ex)*f.inv,b=(v*f.dx-u*f.dz)*f.inv;
-     if(a>=-1e-8&&b>=-1e-8&&a+b<=1.00000001){h=f.y+a*f.dy+b*f.ey;break}
-     edge(u,v,f.y,f.dx,f.dz,f.dy);
-     edge(u,v,f.y,f.ex,f.ez,f.ey);
-     edge(u-f.dx,v-f.dz,f.y+f.dy,f.ex-f.dx,f.ez-f.dz,f.ey-f.dy)
+   for(const id of faces){
+     const g=pages[id>>>11],j=(id&2047)*10;
+     const X=g[j],dx=g[j+3],ex=g[j+6];
+     if(x<X+min(0,dx,ex)-r||x>X+max(0,dx,ex)+r)continue;
+     const Z=g[j+2],dz=g[j+5],ez=g[j+8];
+     if(z<Z+min(0,dz,ez)-r||z>Z+max(0,dz,ez)+r)continue;
+     const Y=g[j+1],dy=g[j+4],ey=g[j+7],inv=g[j+9];
+     const u=x-X,v=z-Z,a=(u*ez-v*ex)*inv,b=(v*dx-u*dz)*inv;
+     if(a>=-1e-8&&b>=-1e-8&&a+b<=1.00000001){h=Y+a*dy+b*ey;break}
+     edge(u,v,Y,dx,dz,dy);
+     edge(u,v,Y,ex,ez,ey);
+     edge(u-dx,v-dz,Y+dy,ex-dx,ez-dz,ey-dy)
    }
    sheet.x=x;sheet.z=z;sheet.r=r;sheet.h=h;return h
  }
@@ -233,30 +250,47 @@ function stopMotion(){
 function place(x,z,yaw=PI,pitch=-.04,foot=null){
  stopMotion();P.x=x;P.z=z;P.y=foot??surfaceAt(x,z,1.65);P.yaw=yaw;P.pitch=pitch;viewY=P.y;
  state.travel='';forcedView=null;state.autoLand=state.climbing=false;state.bank=0;state.boat=false;
- state.swim=P.y<-.12&&!game.inside();state.warp++;state.nearest=null
+ state.swim=P.y<-.12&&!game.subsea();state.warp++;state.nearest=null
 }
 function toast(msg,secs=3){
  $('toast').textContent=msg;$('toast').classList.add('up');state.noticeUntil=performance.now()+1000*secs
 }
-const sound={enabled:true,level:0};
+const sound={enabled:true,ctx:null,master:null};
+try{sound.enabled=localStorage.getItem('twinberry.sound10')!=='off'}catch{}
 function unlock(){
- if(!sound.enabled)return;
- try{
+ if(!sound.enabled||!partial9.foley)return;
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)return;
  if(!sound.ctx){
- let ac=sound.ctx=new (window.AudioContext||window.webkitAudioContext)();let mix=sound.master=ac.createGain();mix.gain.value=.42;mix.connect(ac.destination);
- let len=ac.sampleRate*3,buf=ac.createBuffer(1,len,ac.sampleRate);let samples=buf.getChannelData(0),q=0;
- for(let n=0;n<len;n++){q=(q+.09*(Math.random()*2-1))*.962;samples[n]=q}
- let source=ac.createBufferSource(),filter=sound.filter=ac.createBiquadFilter(),gain=sound.gain=ac.createGain();filter.frequency.value=950;gain.gain.value=.12;
- source.buffer=buf;source.loop=true;source.connect(filter).connect(gain).connect(mix);source.start()
+    try{
+       const ac=new Audio({latencyHint:'interactive'});
+       const bus=ac.createGain(),limit=ac.createDynamicsCompressor();
+       bus.gain.value=.443;
+       limit.threshold.value=-13;limit.knee.value=9;limit.ratio.value=4;
+       limit.attack.value=.004;limit.release.value=.181;
+       bus.connect(limit).connect(ac.destination);
+       partial9.foley.attach(ac,bus);
+       sound.ctx=ac;sound.master=bus
+    }catch(e){console.warn('暂时无法初始化岛上声音',e.message);return}
  }
- if(sound.ctx.state==='suspended')sound.ctx.resume().catch(()=>{})
- }catch(e){}
+ if(sound.ctx.state==='suspended'||sound.ctx.state==='interrupted')sound.ctx.resume().catch(()=>{})
+}
+function soundEnabled10(enabled){
+ sound.enabled=!!enabled;
+ if(sound.enabled)unlock();
+ const ac=sound.ctx;
+ if(ac){
+    const gain=sound.master.gain,t=ac.currentTime;
+    gain.cancelScheduledValues(t);gain.setValueAtTime(gain.value,t);
+    gain.linearRampToValueAtTime(sound.enabled?.443:0,t+.045)
+ }
+ try{localStorage.setItem('twinberry.sound10',sound.enabled?'on':'off')}catch{}
+ const control=$('audio');control.classList.toggle('muted',!sound.enabled);
+ control.setAttribute('aria-pressed',String(sound.enabled));
+ control.title=sound.enabled?'静音':'打开声音'
 }
 function tone(freq,duration=.23,volume=.08,offset=0){
- let ac=sound.ctx;if(!ac||!sound.enabled)return;
- let oscillator=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime+offset;oscillator.frequency.value=freq;
- oscillator.type='sine';gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(volume,now+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
- oscillator.connect(gain).connect(sound.master);oscillator.start(now);oscillator.stop(now+duration+.04)
+ if(sound.enabled&&sound.ctx)partial9.foley?.cue(freq,duration,volume,offset)
 }
 function chime(){tone(659,.5,.14);tone(988,.67,.12,.105)}
 function stamp(id,other=false){
@@ -269,7 +303,7 @@ function stamp(id,other=false){
  if(id==='pair'&&!other){chime();toast('双人纪念 · 一起比心成功')}
  if(typeof renderStamps==='function')renderStamps()
 }
-const game={P,seen:state.seen,floor:floorArea,block,surface:f=>surfaces.push(f),inside:()=>false,
+const game={P,seen:state.seen,floor:floorArea,block,surface:f=>surfaces.push(f),subsea:()=>false,inside:(x=P.x,y=P.y,z=P.z)=>game.subsea(x,y,z)||!!partial9.indoor?.room(x,y,z),
  get dark(){return state.dark},get boating(){return state.boat},
  tick:f=>ticks.push(f),poi:(id,name,x,z,desc,r=5)=>{const p={id,name,x,z,desc,r};spots.push(p);if(!spotIndex10.has(id))spotIndex10.set(id,p);return p},
  action:(x,y,z,range,label,fn)=>{let a={x,y,z,range,label,fn};acts.push(a);return a},

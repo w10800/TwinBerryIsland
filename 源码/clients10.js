@@ -72,7 +72,18 @@ const Clients10=(()=>{
      const id=100000+i*64+rows.length,seed=hash(id,157),alt=hash(id,431);
      const uniform=kind==='礼宾'||kind==='店员';
      const speed=settings.speed??(.841+.372*alt);
-     const plan=itinerary(points,speed,settings.pause??(2.53+seed*3.34),face);
+     // Keep the tested traffic crossing, field schedules and companion
+     // walkers on their shared absolute clocks. At an indoor destination
+     // stay long enough to browse, rather than bouncing off the counter.
+     const ambient=mode==='shore'||mode==='field';
+     const linger=!ambient&&!uniform&&kind!=='结伴逛街';
+     let pause=settings.pause??(2.53+seed*3.34);
+     if(linger){
+        const short=points.length>1&&span(points[0],points.at(-1))<6.9;
+        pause+=(short?5.428:1.24)+alt*(short?5.37:2.271)
+     }
+     const plan=itinerary(points,speed,pause,face);
+     plan.ease=!ambient;
      const l={i:id,to:s.id,kind,name:names[(Math.floor(hash(i,237)*names.length)+rows.length*7)%names.length],
         style:settings.style??(uniform?rows.length%2+2:Math.floor(4*hash(id,871))),
         phase:settings.phase??seed,speed,scale:.942+.081*hash(id,623),sit:0,wait:0,
@@ -208,11 +219,24 @@ const Clients10=(()=>{
    let j=0;
    while(j<segments.length-1&&segments[j+1].t<=t)j++;
    const {a,b,d,yaw,t:start}=segments[j],u=clamp((t-start)/d,0,1);
-   const turn=segments[(j+segments.length-1)%segments.length].yaw;
-   const moving=a!==b;
-   return {x:L(a.x,b.x,u),z:L(a.z,b.z,u),y:L(a.y,b.y,u),
-       yaw:blend(turn,yaw,S(0,min(moving?.324:.685,d),t-start))+(moving?0:.143*sin(.971*time+l.phase*13)),
-       speed:moving?l.speed:0}
+   const last=segments[(j+segments.length-1)%segments.length],next=segments[(j+1)%segments.length];
+   const moving=a!==b,soft=c.plan.ease;
+   let step=u,v=moving?l.speed:0,angle=blend(last.yaw,yaw,S(0,min(moving?.324:.685,d),t-start));
+   if(soft&&moving){
+      // Integrate a short trapezoidal velocity profile. Only departure
+      // and arrival ease, never a row of adjacent sampling points.
+      const startRest=last.a===last.b,finishRest=next.a===next.b;
+      const p=t-start,edge=min(.329,.217*d);
+      const A=startRest?edge:0,B=finishRest?edge:0,run=d-.5*(A+B);
+      const r=A>0&&p<A?.5*p*p/A:B>0&&p>d-B?run-.5*(d-p)*(d-p)/B:p-.5*A;
+      step=clamp(r/run,0,1);
+      v*=d/run*(A>0&&p<A?p/A:B>0&&p>d-B?(d-p)/B:1);
+      if(startRest)angle=yaw
+   }else if(!moving){
+      angle+=.098*sin(.971*time+l.phase*13)+.049*sin(.373*time+l.phase*18);
+      if(soft&&next.a!==next.b)angle=blend(angle,next.yaw,S(max(.1,d-.789),d,t-start))
+   }
+   return {x:L(a.x,b.x,step),z:L(a.z,b.z,step),y:L(a.y,b.y,step),yaw:angle,speed:v}
  }
  function free(l,x,z,y){
     if(l.client.bound)return l.client.bound(x,z,y);

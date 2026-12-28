@@ -248,7 +248,7 @@ const MoonBay10=(()=>{
     deckLights.computeBoundingSphere();deckLights.renderOrder=1;root.add(deckLights);
     detailCallbacks.push((camera,q)=>{
       const e=camera.position,d2=e.x**2+e.y**2+(e.z-43)**2;
-      root.visible=!game.inside()&&d2<468**2;
+      root.visible=!game.subsea()&&d2<468**2;
       light.emissiveIntensity=.112+nightMix.value*1.921;
       lanterns.visible=nightMix.value>.024&&d2<221**2;
       deckLights.visible=d2<184**2&&nightMix.value>.027;
@@ -2111,7 +2111,7 @@ const MoonBay10=(()=>{
    game.tick(t=>{
      if(drinkSession&&state.ride!==drinkSession.ride)drinkSession.done();
      const d=hypot(P.x-x,P.z-z);
-     if(d>39.67||game.inside()){if(actor)actor.root.visible=false;return}
+     if(d>39.67||game.subsea()){if(actor)actor.root.visible=false;return}
      if(!actor){actor=makeActor('host');root.add(actor.root);actor.root.position.set(x,seaDeck,z)}
      actor.root.visible=true;
      actor.root.rotation.y=clamp(Math.atan2(P.x-x,P.z-z),-.746,.746);
@@ -2631,7 +2631,7 @@ const MoonBay10=(()=>{
  action(25.61,.751,74.613,2.238,'浮岛茶吧 · 点单',()=>Life9.service('cafe'),()=>abs(P.y-seaDeck)<.835,.368);
  Trips.shortcuts.reef=drink;
  game.tick(t=>{
-   if(!root.visible||game.inside()||P.x**2+(P.z-45)**2>143**2)return;
+   if(!root.visible||game.subsea()||P.x**2+(P.z-45)**2>143**2)return;
    for(let {g,rest,x} of flags){
      const attr=g.attributes.position,a=attr.array;
      for(let i=0;i<a.length;i+=3){

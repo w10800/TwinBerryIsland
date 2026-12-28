@@ -4,8 +4,8 @@
 const Shopfront10=(()=>{
  const {items}=civicSpec,all=Object.keys(items),tables=new Map(),squares=new Map();
  const stock=new Map(),root=R8.group('岛上商铺 · 柜面实物',scene);
- const batches=[],tmp=new T.Object3D(),eye=new V(),view=new V(),project=new V(),fr=new T.Frustum();
- const matrix=new T.Matrix4(),nearby=[],cell=(i,j)=>i*8192+j;
+ const active=[],tmp=new T.Object3D(),eye=new V(),view=new V(),project=new V(),fr=new T.Frustum();
+ const hull=new T.Sphere(project,.5),matrix=new T.Matrix4(),nearby=[],cell=(i,j)=>i*8192+j;
  let dirty=true,atlas=null,focus=null,looking=null,drawn=0;
  const specs={
    water:'清凉的随身水瓶',bread:'椰蓉与烘烤面皮',berry:'当季的蓝莓和草莓',milk:'牧场鲜奶',
@@ -22,7 +22,7 @@ const Shopfront10=(()=>{
     if(tables.has(id))return id;
     if(!id||typeof name!=='string'||![x,y,z,a].every(Number.isFinite)||!goods?.length)
       throw new Error('柜台数据有误 '+id);
-    const b={id,name,x,y,z,a,c:cos(a),s:sin(a),goods,points:null};
+    const b={id,name,x,y,z,a,c:cos(a),s:sin(a),goods,points:null,gallery:!!desc.gallery};
     let radius=0;
     for(const row of goods){
        if(!Object.hasOwn(items,row.key)||![row.x,row.y,row.z,row.scale??1,row.turn??0].every(Number.isFinite)||!(row.scale==null||row.scale>0))throw Error('商品位置有误 '+id+'/'+row.key);
@@ -34,56 +34,181 @@ const Shopfront10=(()=>{
     let list=squares.get(k);if(!list)squares.set(k,list=[]);
     list.push(b);dirty=true;return id
  }
+ // Conservative half widths and swept radii, including the support or tray.
+ // Reserve stock goes in the gap, never beyond the current shelf run.
+ const spans={water:.076,milk:.099,juice:.146,jam:.14,shell:.214,lamp:.219,glass:.257,
+   towel:.287,tea:.265,soap:.271,bun:.197,berry:.227,lens:.323,sun:.313,goggles:.301,
+   postcard:.314,loaf:.301,fish:.306,wood:.3,salt:.232,oil:.253,flowers:.233,sunscreen:.249,
+   bread:.278,meal:.288,coffee:.21,cake:.239,socks:.265,kit:.254};
+ function arrange(b){
+    const slots=b.points;
+    for(let i=0;i<slots.length;i++){
+       const v=slots[i],row=b.goods[i],cloth=!!items[v.key].cloth;
+       if(row.boxed){
+          const {w,h,d,dx,z}=row.boxed;
+          const style=packaging[v.key]??0,dz=z-row.z;
+          const dye=new T.Color(tones[(i+style+row.shelf)%tones.length]).multiply(v.spill);
+          v.spare={x:v.x+v.c*dx+v.s*dz,y:v.y,z:v.z-v.s*dx+v.c*dz,angle:v.angle,
+             style,dye,w,h,d,scale:max(w,d,h)*1.8};
+          continue
+       }
+       const side=cloth?.51:spans[v.key]||.253;
+       let left=Infinity,right=Infinity;
+       for(let j=0;j<slots.length;j++){
+          if(i===j)continue;
+          const a=b.goods[j];
+          if(abs(row.y-a.y)>.15||abs(row.z-a.z)>.17||abs((a.turn||0)-(row.turn||0))>.04)continue;
+          const dx=(a.x-row.x)*cos(row.turn||0)-(a.z-row.z)*sin(row.turn||0);
+          if(dx>0)right=min(right,dx*.5);else left=min(left,-dx*.5)
+       }
+       const depth=(row.packDepth??-.087*v.scale)+.029*v.scale*sin(row.y*13+i*2.78);
+       const direction=right===left?(i%2?1:-1):right>left?1:-1;
+       const available=min(row.room??min(.488*v.scale,.48),max(left,right));
+       // Slots at either end of an undeclared span must face inwards.
+       let hand=direction,space=available;
+       if(!row.room&&!Number.isFinite(max(left,right))){
+          if(!Number.isFinite(min(left,right)))space=min(.293*v.scale,space);
+          hand=-direction;space=min(space,min(left,right))
+       }
+       if((row.turn&&!row.room)||row.pack===false||!v.label)continue;
+       // Folded shirts sit below sleeve height. Their clearance uses
+       // the hem and hanger base, not the shoulder-to-shoulder width.
+       const edge=(cloth?.32:side)*v.scale+.014;
+       const k=min(1.19,v.scale*(1.048+.132*cos(row.y*7.21+i*2.03)),(space-edge-.014)/.195);
+       if(k<.601)continue;
+       const dx=(edge+k*.098)*hand;
+       v.spare={x:v.x+dx*v.c+depth*v.s,y:v.y,z:v.z-dx*v.s+depth*v.c,
+          scale:k,angle:v.angle,offset:dx};
+    }
+ }
  function materialize(b){
     if(b.points)return b.points;
     b.points=b.goods.map((row,i)=>{
       const angle=b.a+(row.turn||0),scale=row.scale??1;
-      return {table:b,index:i,key:row.key,scale,angle,s:sin(angle),c:cos(angle),label:row.label!==false,
-       x:b.x+b.c*row.x+b.s*row.z,y:b.y+row.y,z:b.z+b.c*row.z-b.s*row.x,
-       tagZ:scale*(row.tagZ??.3),tagY:scale*(row.tagY??0),tagW:scale*(row.tagW??.34)}
+      const s=sin(angle),c=cos(angle);
+      const x=b.x+b.c*row.x+b.s*row.z,y=b.y+row.y,z=b.z+b.c*row.z-b.s*row.x;
+      const tagZ=scale*(row.tagZ??.3),tagY=scale*(row.tagY??0);
+      const tilt=row.tagTilt??(tagY<-.025?-.08:row.y>1.63?-.064:row.y>1.17?-.282:-.485);
+      const inset=tagZ+.031*sin(tilt)+.0028*cos(tilt);
+      return {table:b,index:i,key:row.key,scale,angle,s,c,head:row.head??Infinity,spill:spill[row.shelf]||neutral,label:row.label!==false,x,y,z,
+        tagZ,tagY,clip:row.clip??(tagY<-.025),tagW:.098,tilt,cardX:x+s*inset,cardZ:z+c*inset,
+        cardY:y+tagY+.005+.031*cos(tilt)-.0028*sin(tilt),spare:null}
     });
+    arrange(b);
     return b.points
  }
  function batch(g,m,title,capacity=24){
-    const obj={mesh:null,g,m,title,capacity};
+    const obj={mesh:null,g,m,title,capacity,owners:[],changed:true};
+    const tint=m===paperStock||(!m.isMeshBasicMaterial&&!m.transparent&&m.vertexColors&&m!==cardMetal);
     function build(n){
        const mesh=new T.InstancedMesh(g,m,n);
        mesh.frustumCulled=false;mesh.name=title;mesh.receiveShadow=!m.isMeshBasicMaterial;
+       if(tint){
+         mesh.setColorAt(0,neutral);
+         mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+       }
        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;
        if(obj.mesh){
          mesh.instanceMatrix.array.set(obj.mesh.instanceMatrix.array);
+         if(tint)mesh.instanceColor.array.set(obj.mesh.instanceColor.array);
          mesh.count=obj.mesh.count;root.remove(obj.mesh);obj.mesh.dispose()
        }
-       obj.capacity=n;obj.mesh=mesh;root.add(mesh)
+       obj.capacity=n;obj.changed=true;obj.mesh=mesh;root.add(mesh)
     }
     build(capacity);
-    obj.add=mat=>{
+    // Stable shelf slots reuse both transforms and illumination. A new
+    // view only dirties batches with a changed prefix. Picked samples
+    // deliberately have no stable owner and can turn freely every frame.
+    obj.add=(mat,owner,dye=neutral)=>{
+       const n=obj.mesh.count;
+       if(!n)active.push(obj);
+       if(owner&&obj.owners[n]===owner){obj.mesh.count++;return}
+       obj.owners[n]=owner;obj.changed=true;
        if(obj.mesh.count===obj.capacity)build(obj.capacity*2);
+       if(tint)obj.mesh.setColorAt(obj.mesh.count,dye);
        obj.mesh.setMatrixAt(obj.mesh.count++,mat)
     };
-    batches.push(obj);return obj
+    return obj
  }
- // A single type atlas for all counters. Raised paper inserts are
- // independent of the price text, so there is no coplanar flicker.
+ // The 98 x 61 mm card is independent of SKU scale, even for garments.
+ // A single atlas gives each insert a high-contrast name and sale price.
+ let paperStock,inserts;
  function paper(key){
    const cols=4,rows=Math.ceil(all.length/cols);
-   if(!atlas)atlas=R8.canvasTexture(1536,rows*168,(g,w,h)=>{
-      g.textAlign='center';g.textBaseline='middle';
-      for(let [i,id] of all.entries()){
+   if(!atlas){
+     atlas=R8.canvasTexture(1280,rows*200,(g,w,h)=>{
+       g.textAlign='center';g.textBaseline='middle';
+       const font='"PingFang SC","Microsoft Yahei",sans-serif';
+       for(let [i,id] of all.entries()){
          const product=items[id];
-         g.save();g.translate((i%4)*384,Math.floor(i/4)*168);
-         g.fillStyle='#faeed5';g.fillRect(0,0,384,168);
-         g.strokeStyle='#a97a42';g.lineWidth=3;g.strokeRect(11,11,362,146);
-         g.fillStyle='#193f3d';g.font='600 44px "PingFang SC","Microsoft Yahei",sans-serif';
-         g.fillText(product.name.replace(' · ',' '),192,52,335);
-         g.fillStyle='#975026';g.font='bold 56px "PingFang SC","Microsoft Yahei",sans-serif';g.fillText(product.price+' 岛币',192,116,318);
+         g.save();g.translate((i%cols)*320,Math.floor(i/cols)*200);
+         g.fillStyle='#fff8e6';g.fillRect(0,0,320,200);
+         g.fillStyle='#153a38';g.font='600 49px '+font;
+         g.fillText(product.name.replace(' · ',' '),160,53,285);
+         g.fillStyle='#bf9d69';g.fillRect(19,91,282,3);
+         const price=String(product.price);
+         g.fillStyle='#102f32';g.font='bold 87px '+font;
+         g.fillText(price,117,143,181);
+         g.font='600 38px '+font;g.fillText('岛币',244,148,86);
          g.restore()
-      }
-    },'柜面 · 实售价签');
-   const index=all.indexOf(key),g=new T.PlaneGeometry(1,168/384);
-   const uv=g.attributes.uv;
-   for(let n=0;n<4;n++)uv.setXY(n,(index%cols+.009+uv.getX(n)*.982)/cols,1-(Math.floor(index/cols)+.014+(1-uv.getY(n))*.972)/rows);
-   return batch(g,new T.MeshBasicMaterial({map:atlas,toneMapped:false}),'黄铜卡夹 · '+items[key].name)
+       }
+     },'实售价签 · 棉纸');
+     paperStock=new T.MeshBasicMaterial({map:atlas,toneMapped:false});
+     // All labels share a quad. Its per-instance XY offset selects the
+     // price in the immutable atlas. The paper itself remains untinted.
+     paperStock.customProgramCacheKey=()=>'counter-atlas-v2';
+     paperStock.onBeforeCompile=sh=>{
+        sh.vertexShader=sh.vertexShader.replace('#include <color_vertex>',`
+          #include <color_vertex>
+          #if defined(USE_INSTANCING_COLOR) && defined(USE_MAP)
+            vMapUv+=instanceColor.xy;
+            vColor.xyz=vec3(1.);
+          #endif
+        `)
+     };
+     const g=new T.PlaneGeometry(.094,.0575),uv=g.attributes.uv;
+     for(let n=0;n<4;n++)uv.setXY(n,(.01+uv.getX(n)*.98)/cols,(.016+uv.getY(n)*.968)/rows);
+     inserts=batch(g,paperStock,'实价 · 棉纸',96)
+   }
+   const index=all.indexOf(key),offset=new T.Color((index%cols)/cols,1-(Math.floor(index/cols)+1)/rows,1);
+   return {g:inserts.g,m:paperStock,get mesh(){return inserts.mesh},
+      add:(mat,owner)=>inserts.add(mat,owner,offset)}
+ }
+ const parcels=[],tones=[0xf0d8b2,0xa4dec8,0xadcce7,0xe7bdb1,0xded3aa,0xc3cec9];
+ const packaging={
+    jam:2,tea:2,salt:2,oil:2,coffee:2,water:2,milk:2,juice:2,
+    bread:1,loaf:1,cake:1,meal:1,berry:1,bun:1,
+    goggles:3,lens:3,kit:3,glass:3,fish:3,
+    socks:4,grove:4,breeze:4,orchid:4,towel:4,
+    lamp:5,flowers:5,shell:5,sun:5
+ };
+ function parcel(style){
+    if(!parcels[style]){
+       const node=new T.Group(),q=R8.model(node,false);
+       Goods10.parcel(q,style);q.end();
+       const o=node.children[0];
+       parcels[style]=batch(o.geometry,o.material,'同款礼装 · '+style,32)
+    }
+    return parcels[style]
+ }
+ const neutral=new T.Color(1,1,1);
+ function warm(level){
+    // Linear gain for the under-shelf diffuser, including the valance.
+    const a=level===4?3.24:level===3?2.78:2.45;
+    return new T.Color(a,a*.893,a*.726)
+ }
+ const spill=[0,1,2,3,4].map(warm);
+ const silhouettes=new Map(),spares=new Map();
+ function simple(key,filled){
+   const cache=filled?spares:silhouettes;
+   if(!cache.has(key)){
+      const node=new T.Group(),q=R8.model(node,false);
+      (filled?Goods10.pack:Goods10.outline)(q,key);
+      q.end();
+      const o=node.children[0];
+      cache.set(key,batch(o.geometry,o.material,(filled?'备货 · ':'陈列 · ')+items[key].name))
+   }
+   return cache.get(key)
  }
  function product(key){
    if(stock.has(key))return stock.get(key);
@@ -94,10 +219,29 @@ const Shopfront10=(()=>{
    const detail=group.children.map(o=>batch(o.geometry,o.material,'实物 · '+items[key].name));
    const obj={key,height,detail,tag:paper(key)};stock.set(key,obj);return obj
  }
- let backing,shadow,marker;
+ let backing,foot,clip,shadow,marker,cardMetal;
  function trim(){
    if(backing)return;
-   backing=batch(new T.BoxGeometry(1.044,.478,.034),R8.phong('黄铜嵌条',0xc39e65,78,0x564124),'斜靠价牌',128);
+   const metal=cardMetal=R8.phong('香槟金卡座',0xffffff,63,0x5c4932,{vertexColors:true});
+   function holder(name,fn){
+     const group=new T.Group(),q=R8.model(group,false);
+     fn(q);q.end();return batch(group.children[0].geometry,metal,name,96)
+   }
+   backing=holder('折边卡框',q=>{
+     q.panel(0,0,0,.098,.061,.003,0x9d815d);
+     q.panel(0,.0298,.0017,.097,.0015,.001,0xdbc392);
+     for(let s of [-1,1])q.panel(s*.0482,0,.0016,.0014,.058,.001,0xd1b88a)
+   });
+   foot=holder('嵌槽座脚',q=>{
+     q.panel(0,.002,-.008,.088,.004,.038,0x71614c);
+     q.panel(0,.005,-.008,.092,.002,.035,0xb99a69);
+     q.panel(0,.007,.002,.089,.004,.004,0xddc6a0);
+     q.panel(0,.007,-.004,.089,.004,.004,0xa6895c)
+   });
+   clip=holder('层板夹',q=>{
+      q.panel(0,.046,-.015,.05,.087,.004,0x867358);
+      q.panel(0,.088,-.053,.051,.005,.08,0xb0976c)
+   });
    const shade=R8.canvasTexture(64,64,g=>{
      const a=g.createRadialGradient(32,32,1,32,32,31.8);
      a.addColorStop(0,'rgba(33,17,6,.63)');a.addColorStop(.57,'rgba(31,21,15,.26)');a.addColorStop(1,'rgba(31,20,13,0)');
@@ -137,30 +281,52 @@ const Shopfront10=(()=>{
    }
    fr.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    const radius=quality===0?15:quality===1?20:24;
-   for(const batch of batches)batch.mesh.count=0;
+   const detail=quality===0?4.12:quality===1?4.77:5.46;
+   for(const b of active){b.mesh.count=0;b.mesh.visible=false}
+   active.length=0;
    let best=null;
    for(const row of nearby){
       const r2=(row.x-x)**2+(row.z-z)**2;
-      if(abs(row.y-y)>5.46||r2>(radius+row.radius)**2)continue;
+      const range=row.gallery?radius+12:radius;
+      if(abs(row.y-y)>(row.gallery?7.27:5.46)||r2>(range+row.radius)**2)continue;
       for(const v of materialize(row)){
          const dist=(v.x-x)**2+(v.z-z)**2+(v.y-y)**2;
-         if(dist>radius**2)continue;
-         project.set(v.x,v.y+.235,v.z);
-         if(!fr.containsPoint(project)&&dist>4.34)continue;
-         if(!backing)trim();
-         const obj=product(v.key),pick=focus?.item===v;
-         const twist=pick?focus.pan:0,lift=pick?(items[v.key].cloth?.037:.064)*R8.smooth(0,.247,focus.age):0;
-         const pose=matrixAt(v.x,v.y+lift,v.z,v.angle+twist,v.scale);
-         for(const mesh of obj.detail)mesh.add(pose);
-         drawn++;
-         if(dist>11.8**2)continue;
-         shadow.add(matrixAt(v.x,v.y+.003,v.z,v.angle,v.scale*(items[v.key].cloth?.664:.624)));
-         if(looking===v)best=v;
-         if(!v.label)continue;
-         const dy=v.y+v.tagY,tagH=v.tagW*.205,tilt=-.456;
-         const x1=v.x+v.s*v.tagZ,z1=v.z+v.c*v.tagZ;
-         backing.add(matrixAt(x1,dy+tagH,z1,v.angle,v.tagW,tilt));
-         obj.tag.add(matrixAt(x1+.023*v.tagW*v.s,dy+tagH+.011*v.tagW,z1+.023*v.tagW*v.c,v.angle,v.tagW,tilt))
+         if(dist>range**2)continue;
+         project.set(v.x,v.y+(items[v.key].cloth?.55:.235)*v.scale,v.z);
+         hull.radius=(items[v.key].cloth?.784:.562)*v.scale;
+         if(dist>4.34&&!fr.intersectsSphere(hull))continue;
+         const pick=focus?.item===v,sharp=pick||looking===v||dist<detail*detail;
+         if(!sharp){
+            simple(v.key,false).add(matrixAt(v.x,v.y,v.z,v.angle,v.scale),v,v.spill);
+            drawn++
+         }else{
+            if(!backing)trim();
+            const obj=product(v.key);
+            const twist=pick?focus.pan:0,rise=min(items[v.key].cloth?.037:.064,v.head-(v.y-v.table.y)-obj.height*v.scale);
+            const lift=pick?max(0,rise)*R8.smooth(0,.247,focus.age):0;
+            const pose=matrixAt(v.x,v.y+lift,v.z,v.angle+twist,v.scale);
+            for(const mesh of obj.detail)mesh.add(pose,pick?null:v,v.spill);
+            drawn++;
+            shadow.add(matrixAt(v.x,v.y+.002,v.z,v.angle,v.scale*(items[v.key].cloth?.664:.624)),v);
+            if(looking===v)best=v;
+            if(v.label){
+               const dy=v.y+v.tagY,x1=v.x+v.s*v.tagZ,z1=v.z+v.c*v.tagZ;
+               const h=.005+.031*cos(v.tilt),off=.031*sin(v.tilt);
+               backing.add(matrixAt(x1+off*v.s,dy+h,z1+off*v.c,v.angle,1,v.tilt),v);
+               foot.add(matrixAt(x1,dy,z1,v.angle,1),v);
+               if(v.clip)clip.add(matrixAt(x1,dy,z1,v.angle,1),v);
+               obj.tag.add(matrixAt(v.cardX,v.cardY,v.cardZ,v.angle,1,v.tilt),v)
+            }
+         }
+         if(v.spare&&dist<(quality===0?53:131)){
+            const a=v.spare;
+            if(a.style!==undefined){
+               tmp.position.set(a.x,a.y,a.z);tmp.scale.set(a.w,a.h,a.d);
+               tmp.rotation.set(0,a.angle,0,'YXZ');tmp.updateMatrix();
+               parcel(a.style).add(tmp.matrix,a,a.dye)
+            }else simple(v.key,true).add(matrixAt(a.x,a.y,a.z,a.angle,a.scale),a,v.spill);
+            if(sharp)shadow.add(matrixAt(a.x,a.y+.002,a.z,a.angle,a.scale*.28),a)
+         }
       }
    }
    root.visible=drawn>0;
@@ -170,9 +336,16 @@ const Shopfront10=(()=>{
         marker.scale.setScalar(best.scale);marker.position.set(best.x,best.y+.009,best.z)
       }
    }
-   for(const b of batches){
+   for(const b of active){
       const mesh=b.mesh;mesh.visible=mesh.count>0;
-      if(!mesh.visible)continue;
+      if(mesh.count>b.last)b.changed=true;
+      b.last=mesh.count;
+      if(!b.changed)continue;
+      b.changed=false;
+      const colors=mesh.instanceColor;
+      if(colors){
+         colors.clearUpdateRanges?.();colors.addUpdateRange?.(0,3*mesh.count);colors.needsUpdate=true
+      }
       const buf=mesh.instanceMatrix;
       buf.clearUpdateRanges?.();buf.addUpdateRange?.(0,16*mesh.count);buf.needsUpdate=true
    }
@@ -187,7 +360,21 @@ const Shopfront10=(()=>{
     const h=product(v.key).height*v.scale;
     const x=v.x-eye.x,y=v.y+h*.529-eye.y,z=v.z-eye.z,t=x*aim.x+y*aim.y+z*aim.z;
     const across=(P.x-v.x)*v.s+(P.z-v.z)*v.c;
-    const miss=hypot(x-t*aim.x,y-t*aim.y,z-t*aim.z);
+    let miss=hypot(x-t*aim.x,y-t*aim.y,z-t*aim.z);
+    if(strict&&miss>.026&&t>.09){
+       // A tap on the card or the neighbouring refill belongs to the same
+       // paid SKU. Keep the original centre authoritative in a tight bay.
+       if(v.label){
+          const a=v.cardX-eye.x,b=v.cardY-eye.y,c=v.cardZ-eye.z,d=a*aim.x+b*aim.y+c*aim.z;
+          const r=hypot(a-d*aim.x,b-d*aim.y,c-d*aim.z);
+          if(r<.07)miss=min(miss,r+.014)
+       }
+       if(v.spare){
+          const p=v.spare,a=p.x-eye.x,b=p.y+(p.h?p.h*.48:.103*p.scale)-eye.y,c=p.z-eye.z,d=a*aim.x+b*aim.y+c*aim.z;
+          const r=hypot(a-d*aim.x,b-d*aim.y,c-d*aim.z);
+          if(r<(p.h?min(p.h,p.w)*.53:.127*p.scale))miss=min(miss,r+.027)
+       }
+    }
     if(strict){
        if(t<.09||miss>max(.242,h*.47,.12+min(t,3)*.076)||across<-.641)return Infinity;
        for(let j=1,k=Math.ceil(w/.182);j<k-2;j++){
@@ -359,7 +546,8 @@ const Shopfront10=(()=>{
       // View the actual model on its shelf. A high, shallow view of the
       // front rail keeps upper shelves clear of the camera.
       const scale=v.scale,h=it.height*scale;
-      const range=scale*(spec().cloth?1.888:1.165);
+      // Include the lower rail when the sample is on a raised shelf.
+      const range=scale*(spec().cloth?1.888:1.165)+(v.tagY<-.03?.467:0);
       const a=v.angle,side=spec().cloth?.066:.023;
       const target=v.y+h*.447+min(.051,scale*.059);
       centre.set(v.x,target,v.z);

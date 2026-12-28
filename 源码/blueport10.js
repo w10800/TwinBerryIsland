@@ -147,7 +147,7 @@ const Azure10=(()=>{
  };
  function ivory(){return 0xf6e7c1}
  for(let side of [-1,1])for(let k of [2025,2054,2102])promenade(CX+side*55,k,CX+side*188,k);
- promenade(2440,1925,2440,2016.5);promenade(2261,2011.87,2619,2011.87);
+ promenade(2440,1951.04,2440,2016.5);promenade(2261,2011.87,2619,2011.87);
  // Along the entrance plaza two shell-like roofs shelter the ferry view.
  for(let s of [-1,1]){
     const x=CX+s*26.866,z=1999.162;

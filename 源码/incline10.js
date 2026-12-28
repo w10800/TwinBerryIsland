@@ -21,14 +21,18 @@ const Incline10=(()=>{
        lamp=0xffdf9a,apricot=0xf19964,pine=0x24796d,dark=0x132930;
  const sides=[-1,1],columns=[],gates=[],cars=[];
  const railDrop=.535,railEnd=1.563;
+ // Horizontal car datum. The rail section is measured perpendicular to
+ // the grade, so its crown and the rolling circle need a cosine correction.
+ const floorY=.016,rim=.171,crown=-railDrop-.622+.038/cos(pitch);
+ const wheelAxis=z=>crown+fall*z+rim/cos(pitch);
  const steelLength=length+2*railEnd/cos(pitch);
  const track=(s,h,w,t,c,mat)=>m.panel(s,h-railDrop-fall*run*.5,-run*.5,w,t,steelLength,c,mat,0,[-pitch,0,0]);
- const anchors=Skins10.create(0,0,0,.486);
+ const anchors=Skins10.create(0,0,0,crown+railDrop+1.056+.2395/cos(pitch));
  for(const s of sides){
     const u=s*lane;
     track(u,-1.056,2.245,.479,0x859798,metal);
     low.panel(u,-1.04-railDrop-fall*run*.5,-run*.5,2.263,.512,steelLength,0x889ea7,plain,0,[-pitch,0,0]);
-    const point=(v,d)=>axis(v,d,-.584-railDrop).toArray();
+    const point=(v,d)=>axis(v,d,crown).toArray();
     anchors(point(u-1.139,-railEnd),point(u-1.139,run+railEnd),point(u+1.139,run+railEnd),point(u+1.139,-railEnd));
     for(const k of sides){
        track(u+k*.707,-.791,.132,.288,slate,metal);
@@ -86,6 +90,31 @@ const Incline10=(()=>{
     }
     columns.push([d,h,top,lo,hi])
  }
+ // All leaves within one frame share their channels and their geometry.
+ // Only a moving doorway uploads matrices, with no per-frame allocations.
+ function slides(parent,name,leaves,build){
+    const parts=new T.Group(),kit=model(parts,false);
+    build(kit);kit.end();
+    const xform=new T.Matrix4(),meshes=parts.children.map(o=>{
+       const inst=new T.InstancedMesh(o.geometry,o.material,leaves.length);
+       inst.name=name+' · '+o.material.name;inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
+       parent.add(inst);return inst
+    });
+    let before=-1;
+    return open=>{
+       if(open===before)return;
+       for(let j=0;j<leaves.length;j++){
+          const o=leaves[j],p=o.door.position;
+          p.x=L(o.closed,o.open,open);xform.makeTranslation(p.x,p.y,p.z);
+          for(const m of meshes)m.setMatrixAt(j,xform)
+       }
+       for(const m of meshes){
+          m.instanceMatrix.needsUpdate=true;
+          if(before<0){m.computeBoundingSphere();m.boundingSphere.radius+=.86}
+       }
+       before=open
+    }
+ }
  const stops=[upper,lower].map((a,i)=>{
     const end=i?run:0,init=inverse(a.x,a.z),e=i?1:-1,h=-end*fall;
     const deckStart=2.085,reach=abs(init.d-end),v=end+e*(reach+deckStart)*.5,side=3.326;
@@ -115,17 +144,36 @@ const Incline10=(()=>{
        m.panel(t*2.654,h+3.374,-k,.086,.046,5.824,lamp,lit);
        for(let j=0;j<13;j++)f.panel(t*1.959,h+.012,-(end+e*(2.45+j*.323)),.754,.018,.031,brass,metal);
        const p=end+e*2.222;
+       // Fixed comb plate bridges the 69 mm air gap at a stopped car.
+       const sill=end+2.027*e;
+       m.panel(t*lane,h-.011,-sill,1.542,.054,.169,silver,metal);
+       plank(t*lane,h-.011,sill,1.542,.054,.169,'slab');
+       for(let tooth=-9;tooth<=9;tooth++)f.panel(t*lane+tooth*.073,h+.017,-sill,.011,.003,.144,slate,metal);
+       for(let k of sides){
+         const u=t*lane+k*.835;
+         m.panel(u,h+1.226,-p,.084,2.455,.152,pearl,metal);
+         m.panel(u,h+.234,-p,.137,.466,.19,slate,metal);
+         m.panel(u,h+1.232,-p+.082*(-e),.027,1.371,.029,lamp,lit)
+       }
+       for(let [u,w] of [[.253,.427],[2.597,.923]]){
+          m.panel(t*u,h+1.165,-p-.141*(-e),w,2.316,.048,tint,glass);
+          m.panel(t*u,h+.234,-p-.141*(-e),w,.452,.087,ink,metal);
+          m.panel(t*u,h+1.149,-p-.141*(-e),w,.047,.067,brass,metal)
+       }
        // Boarding is handled exclusively by the physical door animation.
        plank(t*1.51,h+1.265,p,3.04,2.531,.067,'door');
-       for(const b of sides){
-          const g=group('月台屏蔽门',detail),panel=model(g,false);
-          panel.panel(0,1.112,0,1.274,2.203,.033,0x95bfd5,glass);
-          for(let j of sides)panel.panel(.594*j,1.121,0,.041,2.237,.083,slate,metal);
-          panel.panel(0,1.145,0,1.167,.22,.048,t===1?pine:ink,metal);
-          panel.panel(0,1.289,0,1.141,.022,.053,lamp,lit);
-          panel.end();g.position.set(t*1.336+b*.631,h,-p);
-          gates.push({g,t,b,i,x:g.position.x})
-       }
+       const leaves=sides.map(b=>{
+          const door=new T.Object3D(),closed=t*lane+b*.397;
+          door.position.set(closed,h,-p+.047*t);
+          return {door,closed,open:closed+b*.76}
+       });
+       const move=slides(detail,'月台屏蔽门',leaves,panel=>{
+          panel.panel(0,1.112,0,.791,2.203,.033,0x95bfd5,glass);
+          for(let j of sides)panel.panel(.371*j,1.121,0,.041,2.237,.083,slate,metal);
+          panel.panel(0,1.145,0,.741,.162,.048,t===1?pine:ink,metal);
+          panel.panel(0,1.289,0,.741,.022,.053,lamp,lit)
+       });
+       gates.push({move,t,i});
        const way=-e;
        f.panel(t*1.337,h+2.781,-p,2.314,.462,.157,0x153142,metal);
        f.panel(t*1.337,h+2.493,-p,2.376,.032,.083,0xffe0a8,lit);
@@ -145,8 +193,17 @@ const Incline10=(()=>{
  function cabin(index){
     const dir=index?-1:1,g=group('听岚 · '+(index?'B':'A')+'号车',root);
     const shell=model(g,false),tone=index?pine:ink,doors=[];
+    const rubber=0x263037,alum=0x92a2ab,linen=index?0x96beb5:0x92b2c6;
+    const wheels=[];
+
     shell.panel(0,-.108,0,2.192,.216,3.98,dark,metal,.077);
-    shell.panel(0,.008,0,2.113,.016,3.963,index?0xbb9766:0xac805d,ipe);
+    shell.panel(0,.008,0,2.113,.016,3.88,index?0xc6b595:0xb1a394,ipe);
+    // Low sills and clear transverse strips make the horizontal reference
+    // readable against the much steeper background, even in profile.
+    for(let k of sides){
+       shell.panel(k*.509,.016,0,.019,.002,3.582,brass,metal);
+       shell.panel(k*.986,.072,0,.058,.124,3.69,silver,metal)
+    }
     shell.panel(0,2.749,0,2.255,.245,4.02,tone,metal,.091);
     shell.panel(0,2.894,0,2.13,.085,3.64,pearl,metal,.034);
     for(let k of sides){
@@ -154,29 +211,46 @@ const Incline10=(()=>{
        shell.panel(k*1.061,.314,0,.096,.612,3.958,tone,metal);
        shell.panel(k*1.103,.641,0,.025,.064,3.871,brass,metal);
        shell.panel(k*.896,2.585,0,.122,.062,3.939,lamp,lit);
-       shell.pole([k*.92,1.105,-1.90],[k*.92,1.105,1.9],.038,silver,metal,10);
+       // Two inward-facing, wall-mounted seats; the centre aisle remains
+       // free when standing or passing the passenger on the opposite side.
+       shell.panel(k*.806,.344,0,.418,.073,.773,alum,metal,.028);
+       shell.panel(k*.811,.408,0,.379,.082,.782,linen,R8.wool,.043);
+       shell.panel(k*.973,.707,0,.056,.564,.749,linen,R8.wool,.042,[0,0,-k*.044]);
+       shell.panel(k*.983,1.055,0,.052,.053,.786,silver,metal);
        for(let t of sides){
+          shell.pole([k*.962,.093,t*.293],[k*.625,.339,t*.293],.035,slate,metal,10);
+          shell.panel(k*.943,.187,t*.316,.122,.346,.083,tone,metal);
+          shell.pole([k*.913,1.085,t*.519],[k*.913,1.085,t*1.702],.026,silver,metal,12);
+          shell.pole([k*.913,.618,t*.519],[k*.913,2.343,t*.519],.024,silver,metal,10);
+          shell.pole([k*.914,1.085,t*1.702],[k*1.019,1.085,t*1.702],.028,slate,metal,10);
           shell.panel(k*1.018,1.313,t*1.911,.14,2.626,.142,pearl,metal);
-          shell.panel(k*.762,1.309,t*1.955,.482,2.605,.044,tint,glass);
-          shell.panel(k*.866,.047,t*.881,.237,.11,.045,apricot,metal);
-          const door=group('对开门',g),p=model(door,false);
-          p.panel(0,1.288,0,.646,2.577,.038,0xc4e3eb,glass);
-          p.panel(k*-.296,1.296,0,.041,2.591,.08,pearl,metal);
-          p.panel(0,.492,0,.636,.973,.083,tone,metal);
-          p.panel(0,.988,0,.64,.042,.094,brass,metal);
-          p.end();door.position.set(k*.313,.003,t*1.917);
-          doors.push({door,k,t})
+          shell.panel(k*.873,1.309,t*1.964,.297,2.605,.031,tint,glass);
+          shell.panel(k*.889,.426,t*1.981,.33,.804,.04,tone,metal);
+          // The leaves overlap in separate channels at full opening. No
+          // blade projects through the body or into the opposite car.
+          for(let j=0;j<2;j++){
+             const door=new T.Object3D(),closed=k*(.18+j*.358);
+             door.position.set(closed,0,t*(1.846+.063*j));
+             doors.push({door,k,t,closed,open:k*(.876+j*.043)})
+          }
        }
     }
+    const move=sides.map(t=>slides(g,'双轨收纳门',doors.filter(o=>o.t===t),p=>{
+       p.panel(0,1.568,0,.359,1.592,.022,0xb9dbe8,glass);
+       for(let k of sides)p.panel(k*.169,1.198,0,.019,2.371,.048,rubber,metal);
+       p.panel(0,.4,0,.354,.772,.046,tone,metal);
+       p.panel(0,.794,0,.357,.042,.049,brass,metal);
+       p.panel(0,1.297,0,.348,.023,.026,pearl,metal)
+    }));
     // Brushed door runners, a rubber threshold, hand straps and small
     // status lamps keep the doors legible from street and cabin viewpoints.
     for(const side of sides){
        shell.panel(0,2.48,side*1.884,2.046,.214,.171,tone,metal);
        shell.panel(0,2.38,side*1.795,1.18,.025,.039,lamp,lit);
-       shell.panel(0,.021,side*1.866,1.806,.017,.15,slate,metal);
-       shell.panel(0,.033,side*1.795,1.579,.008,.043,0xe0ba69,metal);
-       shell.panel(side*.836,1.211,1.855,.208,.46,.086,slate,metal,.02);
-       for(let j=0;j<3;j++)shell.panel(side*.836,1.324-j*.106,1.809,.083,.043,.018,j===0?0x80f5da:silver,j?metal:lit);
+       shell.panel(0,.016,side*1.866,1.806,.002,.15,slate,metal);
+       shell.panel(0,.017,side*1.795,1.579,.002,.043,0xe0ba69,metal);
+       shell.panel(side*.849,1.211,1.768,.208,.46,.086,slate,metal,.02);
+       for(let j=0;j<3;j++)shell.panel(side*.849,1.324-j*.106,1.721,.083,.043,.018,j===0?0x80f5da:silver,j?metal:lit);
        shell.pole([side*.784,2.239,-1.87],[side*.784,2.239,1.87],.03,brass,metal,9);
        for(let k=-1;k<=1;k++){
           const v=k*1.116,z=side*.784;
@@ -195,24 +269,55 @@ const Incline10=(()=>{
     for(const k of sides){
        shell.panel(k*1.109,.238,0,.027,.112,3.421,0x7ac3cc,metal);
        shell.panel(k*1.124,.172,0,.013,.016,3.687,brass,metal);
-       for(let j=0;j<5;j++){
-          const z=.22*(j-2);
-          shell.panel(k*1.112,.386+.076*cos(j*.868),z,.027,.077+.035*sin(j*.49),.124,pearl,metal,.013);
+       shell.panel(k*1.107,.097,0,.028,.099,3.979,slate,metal);
+       for(let side of sides){
+          shell.panel(k*1.113,.355,side*1.086,.026,.118,.049,silver,metal);
+          shell.panel(k*.681,-.203,side*.883,.416,.079,.402,alum,metal)
        }
-       shell.pole([k*.698,-.715,0],[k*.698,-.418,1.19],.071,silver,metal,8);
-       shell.pole([k*.698,-.715,0],[k*.698,-.236,-1.19],.071,silver,metal,8)
     }
-    // Levelling cradle: rail height changes under a horizontal cabin.
+    // The cabin remains level. A deep tapered chassis follows both rail
+    // crowns. Both axles share one instanced rolling assembly per car.
+    const zWheel=1.165,offset=wheelAxis(0);
     for(const k of sides){
-       shell.pole([k*.71,-.19,0],[k*.71,-.973,.126],.14,slate,metal,8);
-       for(let s of sides){
-          const z=1.238*s,y=-.416-railDrop+fall*z;
-          shell.pole([k*.706,y,z],[k*.706,-.154,0],.082,slate,metal,8);
-          shell.pole([k*.712-.146,y,z],[k*.712+.146,y,z],.177,dark,metal,12);
-          shell.pole([k*.712-.181,y,z],[k*.712+.174,y,z],.076,silver,metal,10)
+       const side=k*.846;
+       const p=(z,u)=>[side+u,wheelAxis(z)+.036,z];
+       for(let j of sides){
+         const a=p(-1.328,j*.061),b=p(1.328,j*.061);
+         shell.face(a,b,[b[0],-.153,b[2]],[a[0],-.153,a[2]],tone,metal);
+         const z=j*zWheel;
+         shell.panel(side,wheelAxis(z),z,.139,.211,.307,slate,metal,.026);
+         shell.pole([k*.565,wheelAxis(z),z],[k*.968,wheelAxis(z),z],.059,silver,metal,16);
+         shell.pole([k*.903,wheelAxis(z),z],[k*.967,wheelAxis(z),z],.105,alum,metal,16);
+         shell.panel(k*.836,-.213,j*1.292,.229,.071,.49,rubber,metal)
+       }
+       for(const z of [-1.328,1.328]){
+         const a=p(z,-.061),b=p(z,.061);
+         shell.face(a,b,[b[0],-.15,z],[a[0],-.15,z],slate,metal)
+       }
+       shell.panel(side,offset+.041,0,.157,.107,2.78/cos(pitch),alum,metal,0,[-pitch,0,0]);
+       shell.pole([side,-.245,-.563],[side,wheelAxis(-1.16),-1.16],.063,silver,metal,10);
+       for(let j of [-1,0,1])shell.panel(k*.918,wheelAxis(-.87)+.224,j*.171-.922,.025,.091,.066,brass,metal)
+    }
+    // The wheels have moving hubs, treads and a retaining flange on the
+    // gauge side. Their centres are one normal radius off the running face.
+    const axle=group('轮轴',g),tool=model(axle,false);
+    for(let k of sides){
+       const roll=(a,b,r,c,n=32)=>tool.pole([k*a,0,0],[k*b,0,0],r,c,metal,n);
+       roll(.633,.782,rim,rubber);roll(.593,.617,rim+.016,slate);
+       roll(.783,.799,.134,alum,24);roll(.8,.813,.085,slate,18);
+       for(let j=0;j<6;j++){
+         const a=j*PI/3,y=.111*cos(a),z=.111*sin(a);
+         tool.pole([k*.797,y,z],[k*.811,y,z],.014,brass,metal,7)
        }
     }
-    shell.end();return {index,dir,u:dir*lane,g,doors,d:0,h:0}
+    tool.end();
+    const other=axle.clone();g.add(other);
+    for(let z of [-zWheel,zWheel]){
+      const w=z<0?axle:other;w.position.set(0,wheelAxis(z),z);wheels.push(w)
+    }
+    shell.panel(0,offset+.141,0,1.658,.117,.286,slate,metal,0,[-pitch,0,0]);
+    shell.panel(0,offset+.219,0,.433,.214,.818,alum,metal,0,[-pitch,0,0]);
+    shell.end();return {index,dir,u:dir*lane,g,doors,wheels,move,d:0,h:0}
  }
  cars.push(cabin(0),cabin(1));m.end();f.end();low.end();
  let parked=0,active=null;
@@ -223,15 +328,13 @@ const Incline10=(()=>{
     for(const car of cars){
        const d=run*(car.index?1-u:u);
        car.h=-d*fall;car.d=d;car.g.position.set(car.u,car.h,-d);
-       for(const o of car.doors){
-          const open=o.t===1&&d<.01?left:o.t===-1&&d>run-.01?right:0;
-          o.door.position.x=o.k*(.313+open*.58)
-       }
+       for(const w of car.wheels)w.rotation.x=-d/(rim*cos(pitch));
+       car.move[0](d>run-.01?right:0);car.move[1](d<.01?left:0)
     }
     for(const g of gates){
        const car=cars[g.t>0?0:1];
        const present=abs(car.d-stops[g.i].end)<.01;
-       g.g.position.x=g.x+(present?g.b*(g.i?right:left)*.941:0)
+       g.move(present?(g.i?right:left):0)
     }
  }
  const gate=t=>S(0,.831,t)*(1-S(2.369,3.174,t));
@@ -249,24 +352,84 @@ const Incline10=(()=>{
     const p=stops[index],q=at(seat?.795:-.795,p.h,p.end+p.e*4.526);
     return {x:q.x,y:q.y,z:q.z,yaw:index?ang:ang+PI,pitch:-.123}
  }
+ // Shoes, knees and eyes share the level floor frame. Keep the animation's
+ // pant and jacket deformation, but plant the two soles at known heights.
+ const thigh=new V(),target=new V(),knee=new V(),bend=new V(),rest=new V();
+ const rotation=new T.Quaternion(),joint=new T.Quaternion();
+ function passenger(i,p,yaw,sit,time,wave){
+    positionRider(i,p.x,p.y,p.z,yaw,sit>.47?'休息':'',0,time,wave,true);
+    const a=partnerModels[i],b=a.bones;
+    const hip=b[0],root=a.root;
+    // Both seated pelvis offsets include the clothing thickness over the
+    // 449 mm cushion. Ankle offsets come from the two neutral skeletons.
+    hip.position.y=L(i?.914:.893,i?.573:.624,sit);
+    hip.position.x*=1-sit;
+    hip.rotation.z*=1-sit;
+    for(let j=0;j<2;j++){
+       const k=7+6*j,s=j?-1:1,leg=b[k],shin=b[k+1],shoe=b[k+2];
+       b[k-3].rotation.set(L(.098,-.471,sit),-.08*s,s*L(.141,.183,sit));
+       b[k-2].rotation.set(L(-.297,-.863,sit),.043*s,-.061*s);
+       const u=shin.position.length(),v=shoe.position.length();
+       // All vectors below are in the pelvis parent's local space, prior
+       // to the character's stature scale and the rail endpoint rotation.
+       thigh.copy(leg.position).applyQuaternion(hip.quaternion).add(hip.position);
+       target.set(s*L(.111,.146,sit), (i?.094645:.099783)-.005, L(-.013,.411,sit)).sub(thigh);
+       const d=clamp(target.length(),abs(u-v)+.0002,u+v-.0001);
+       target.normalize();
+       const q=(u*u-v*v+d*d)/(2*d);
+       bend.set(s*.034,0,1);
+       bend.addScaledVector(target,-bend.dot(target)).normalize().multiplyScalar(Math.sqrt(max(0,u*u-q*q)));
+       knee.copy(target).multiplyScalar(q).add(bend);
+       target.multiplyScalar(d).sub(knee);
+       rotation.setFromUnitVectors(rest.copy(shin.position).normalize(),knee.normalize());
+       leg.quaternion.copy(hip.quaternion).invert().multiply(rotation);
+       joint.setFromUnitVectors(rest.copy(shoe.position).normalize(),target.normalize());
+       shin.quaternion.copy(rotation).invert().multiply(joint);
+       shoe.quaternion.copy(joint).invert()
+    }
+    root.visible=true
+ }
+ function aboard(car,i,from,share,sit){
+    const s=i?1:-1,dir=from?-1:1;
+    const shift=S(.053,.832,sit);
+    const p=at(car.u+s*L(share?.343:0,.707,shift),car.h+floorY,car.d);
+    const yaw=ang+(from?PI:0)-s*dir*PI*.5*S(0,.696,sit);
+    return {p,yaw}
+ }
+ function threshold(p,car,seat,share,start,age,link){
+    // Finish the lateral change inside the platform, then walk through the
+    // open side along a straight line. Reverse that order upon arrival.
+    const k=share?(seat?.343:-.343):0;
+    const shoulder=at(car.u+k,p.h,p.end+p.e*3.245);
+
+    const t=S(.809,2.359,age);
+    const progress=S(.032,.792,age);
+    const h=S(0,1,(2.471-(1-t)*3.245)/.243);
+    const origin=link?shoulder:start;
+    const floor=age<.81?L(origin.y,shoulder.y,progress):shoulder.y+floorY*h;
+    return new V(L(L(origin.x,shoulder.x,progress),A.x+dx*p.end-dz*(car.u+k),t),
+        floor,L(L(origin.z,shoulder.z,progress),A.z+dz*p.end+dx*(car.u+k),t))
+ }
  function ride(i,link){
     if(Trips.active||!stops[i])return false;
     const p=stops[i],q=stops[1-i],id=link?link.slot:parked^i;
     if(id!==0&&id!==1)return false;
     const car=cars[id],sign=i?-1:1;
-    const original={x:P.x,y:P.y,z:P.z},seat=state.seat,side=state.joined?(seat?.343:-.343):0;
+    const original={x:P.x,y:P.y,z:P.z},seat=state.seat,share=state.joined||!!link;
     const target=exit(1-i,seat),title='听岚斜梯 · '+q.tag;
-    const mode={kind,title,from:i,to:1-i,age:link?.age||0,token:link?.id,slot:id,view:0,
+    const mode={kind,title,from:i,to:1-i,age:link?.age||0,token:link?.id,slot:id,view:0,seated:false,blend:0,
        endMessage:'已在较近的站台下车。',transferGoal:state.nav};
-    const yaw=ang+(i?PI:0);
     let moving=false;
     mode.buttons=[
        ['KeyC',()=>['窗边','随车','车内'][mode.view],()=>{mode.pan=mode.tilt=0;mode.view=(mode.view+1)%3}],
+       ['KeyQ',()=>mode.seated?'起身':'入座',()=>{
+          if(mode.age<total-3.574)mode.seated=!mode.seated
+       }],
        ['Space','拍照',()=>Trips.snapshot(title)],['KeyE','下一景',()=>{mode.pan=mode.tilt=0;mode.view=(mode.view+1)%3},'main']
     ];
-    mode.net=()=>({from:i,to:1-i,slot:id,age:mode.age,time:Trips.clock(),mode:mode.view});
+    mode.net=()=>({from:i,to:1-i,slot:id,age:mode.age,time:Trips.clock(),mode:mode.view,seat:mode.blend});
     mode.exit=()=>exit(mode.age<total*.5?i:1-i,seat);
-    mode.free=()=>{active=null;parked=(mode.age<total*.5?i:1-i)^id;pose(parked,0,0);state.speed=0};
+    mode.free=()=>{partnerModels[seat].root.visible=false;active=null;parked=(mode.age<total*.5?i:1-i)^id;pose(parked,0,0);state.speed=0};
     mode.tick=(dt,input)=>{
        const leader=link&&Trips.together(mode);
        if(leader&&Number.isFinite(leader.age)){
@@ -275,31 +438,39 @@ const Incline10=(()=>{
        }else mode.age=min(total,mode.age+dt);
        const t=mode.age;animate(i,id,t);
        if(t>=total-.0001){Trips.leave(true,target);toast('到达'+q.tag,1.72);return}
-       const now=at(car.u+side,car.h+.016,car.d),out=S(duration+4.32,duration+5.85,t);
-       const enter=S(.825,2.356,t);
-       if(t<2.356&&!link){
-          const shoulder=at(car.u+side,p.h,p.end+p.e*3.281);
-          now.x=L(L(original.x,shoulder.x,S(.01,.824,t)),now.x,enter);
-          now.y=L(original.y,now.y,enter);now.z=L(L(original.z,shoulder.z,S(.01,.824,t)),now.z,enter)
-       }
-       P.x=L(now.x,target.x,out);P.y=L(now.y,target.y,out);P.z=L(now.z,target.z,out);
-       P.yaw=yaw;P.pitch=-.074;
+       if(t>total-3.574)mode.seated=false;
+       const want=mode.seated&&t>3.21;
+       mode.blend=clamp(mode.blend+(want?1:-1)*dt/.716,0,1);
+       const sit=S(0,1,mode.blend);
+       const held=aboard(car,seat,i,share,sit);
+       // A late join starts in the cabin, never across the mountain.
+       let now=held.p;
+       if(t<2.359)now=threshold(p,car,seat,share,original,t,link);
+       if(total-t<2.359)now=threshold(q,car,seat,share,target,total-t,false);
+       P.x=now.x;P.y=now.y;P.z=now.z;
+       P.yaw=held.yaw;P.pitch=-.074;
        state.speed=0;
        if(input){mode.pan=clamp(mode.pan+input.h*dt*1.352,-PI,PI);mode.tilt=clamp(mode.tilt+input.v*dt,-1.145,1.091)}
        moving=t>3.174&&t<duration+3.174;
        Trips.status(t<3.174?'开门上车':moving?'往'+q.tag+' · 海拔 '+Math.round(P.y)+' m':'抵达'+q.tag,
-          '拖动看窗外 · C 切换镜头　空格拍照',t/total)
+          '拖动环顾 · Q 入座或起身 · C 换镜头 · 空格拍照',t/total)
     };
     mode.enter=()=>{active=mode;mode.tick(0)};
+    mode.cast=time=>{
+       if(state.localAvatar)passenger(seat,P,P.yaw,S(0,1,mode.blend),time,false)
+    };
     mode.lens=()=>{
+       state.localAvatar=false;
        if(mode.view===2&&moving){
-          const u=at(car.u+7.42*sign,car.h+4.377,car.d-5.85*sign);
+          const u=at(car.u+7.42*car.dir,car.h+4.377,car.d-5.85*sign);
           if(cameraClear(u.x,u.y,u.z,.3)){
              Trips.gaze(u,at(car.u,car.h+1.36,car.d),54);state.localAvatar=true;return
           }
        }
-       const v=mode.view===1?sign*1.27:0;
-       Trips.camera(P.x,P.y+1.576,P.z,yaw+v+mode.pan,clamp(-.099+mode.tilt,-1.292,1.29),69)
+       const sit=S(0,1,mode.blend);
+       const v=mode.view===1?sign*L(1.27,.983,sit):0;
+       const eye=partnerModels[seat].eyeHeight-L(0,seat?.341:.275,sit)*partnerModels[seat].scale;
+       Trips.camera(P.x,P.y+eye,P.z,P.yaw+v+mode.pan,clamp(-.099+mode.tilt,-1.292,1.29),69)
     };
     return !!Trips.begin(mode)
  }
@@ -315,11 +486,17 @@ const Incline10=(()=>{
  // smoothed world-space avatar alone would trail it by several metres.
  function castCompanion(time){
     const t=Trips.peer();
-    if(!valid(t)||t.age<2.36||t.age>duration+4.32)return;
+    if(!valid(t))return;
     if(active&&(!Trips.together(active)||active.slot!==t.slot))return;
     const i=1-state.seat,car=cars[t.slot];
-    const q=at(car.u+(i?.343:-.343),car.h+.016,car.d);
-    positionRider(i,q.x,q.y,q.z,ang+(t.from?PI:0),'',0,time,state.peer.wave,true);
+    const age=active?active.age:t.age;
+    if(age<.81||age>total-.81)return;
+    const sit=age>3.174&&age<total-2.552?S(0,1,Number.isFinite(t.seat)?t.seat:0):0;
+    const held=aboard(car,i,t.from,true,sit);
+    let pos=held.p;
+    if(age<2.359)pos=threshold(stops[t.from],car,i,true,stops[t.from],age,true);
+    if(total-age<2.359)pos=threshold(stops[t.to],car,i,true,exit(t.to,i),total-age,false);
+    passenger(i,pos,held.yaw,sit,time,false);
     friendGround.visible=false;peerTag.hidden=true
  }
  Trips.handlers.push(castCompanion);
@@ -344,7 +521,8 @@ const Incline10=(()=>{
  function contact(x,z,y,r,h){
     if(x<5377||x>5401||z> -3214||z< -3382)return false;
     const p=inverse(x,z);
-    return cars.some(c=>abs(p.u-c.u)<1.088+r&&abs(p.d-c.d)<1.99+r&&y<A.y+c.h+2.942&&y+h>A.y+c.h-.992)
+    return cars.some(c=>abs(p.u-c.u)<1.088+r&&abs(p.d-c.d)<2.011+r&&y<A.y+c.h+2.942&&
+      y+h>A.y+c.h+(abs(p.d-c.d)>1.369+r?-.237:wheelAxis(clamp(c.d-p.d,-1.165,1.165))-.185))
  }
  function map(path,rect,inside){
     if(!inside(5390,-3300,118))return;
@@ -352,6 +530,6 @@ const Incline10=(()=>{
     path([[upper.x,upper.z],[lower.x,lower.z]],1.283,'#f6ca7a');
     for(const p of stops)rect(p.x,p.z,7.46,6.77,'#b27c4a',-ang/rad)
  }
- return {stops,cars,root,columns,ride,at,inverse,run,length,duration,total,kind,map,contact,travel,castCompanion,get active(){return active}}
+ return {stops,cars,root,columns,ride,at,inverse,run,length,duration,total,kind,map,contact,travel,castCompanion,floorY,crown,rim,fall,pitch,get active(){return active}}
 })();
 partial9.incline=Incline10;

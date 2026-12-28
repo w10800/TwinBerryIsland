@@ -271,7 +271,7 @@ function location10(x,y,z){
   return ''
 }
 function discover(){
- let underground=game.inside();state.nearest=null;let score=Infinity;
+ let underground=game.subsea();state.nearest=null;let score=Infinity;
  if(Trips.active){$('action').hidden=true;$('ride').hidden=true;return}
  if(!state.ride&&!state.boat&&!dialogueNPC&&!state.airborne&&state.travel!=='wing'){
   if(state.nav==='@line10')Connections10.update();
@@ -326,7 +326,7 @@ function updateHUD(tm){
   }
   const room9=Resort9.roomHere(),home9=Land9.containing(P.x,P.z)?.p;
   const live=location10(P.x,P.y,P.z);
-  const area=room9?civicSpec.hotels[room9.id].name+' '+room9.code:home9?(home9.blueprint?.name||home9.id+' · '+civicSpec.build[home9.kind].name):Trips.active?Trips.active.title:state.travel==='wing'?'岛屿上空':live?live:game.inside()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
+  const area=room9?civicSpec.hotels[room9.id].name+' '+room9.code:home9?(home9.blueprint?.name||home9.id+' · '+civicSpec.build[home9.kind].name):Trips.active?Trips.active.title:state.travel==='wing'?'岛屿上空':live?live:game.subsea()?(P.z<-10?'海底长阶':P.z<0?'地下影院':'海底卧室'):
    (nearby&&closest<max(9,nearby.r)?nearby.name:abs(P.x)<53&&P.z>-32&&P.z<83?'月牙湾':coast(P.x,P.z)>5?'外潟湖':P.z< -225&&abs(P.x)<169?'中央港':P.x< -300?'草莓岛':P.x>862&&P.z< -418&&P.z> -616?'汐光集':P.x>446&&P.z< -212&&P.z> -812?'榕荫里':P.x<0?'草莓岬':'蓝莓岸');
   if($('region').textContent!==area)$('region').textContent=area;
   let angle=((Math.round(P.yaw/rad)%360)+360)%360;
@@ -351,8 +351,9 @@ let fairy=new T.PointsMaterial({size:2.7,map:new T.CanvasTexture(glowCtx),transp
 let lights=new T.Points(new T.BufferGeometry().setFromPoints(recorded.lamps.map(x=>new V(...x))),fairy);scene.add(lights);
 let torch=new T.PointLight(0xffd69a,0,14,1.6);scene.add(torch);
 function lighting(t,dt){
- const inside=game.inside();
+ const inside=game.subsea(),shelter=Shelter10.advance(dt);
  IslandClock.light(t);
+ EstuaryFlow10.update(t);
  const night=state.night,hue=duskMix.value,deep=state.midnight;
  const rose=night*hue.x,indigo=night*hue.y;
  sun.color.setRGB(1,.872-.517*night-.063*rose-.116*indigo,.692-.56*night+.113*rose+.147*indigo);
@@ -361,20 +362,17 @@ function lighting(t,dt){
  hemi.groundColor.setRGB(.741-.35*night+.099*rose,.628-.37*night+.009*rose-.062*indigo,.484-.18*night+.094*rose+.185*indigo);
  sun.color.lerp(IslandClock.moonlight,deep);
  hemi.color.lerp(IslandClock.cobalt,deep);hemi.groundColor.lerp(IslandClock.navy,deep);
- sun.intensity=sun.intensity*(1-deep)+.714*deep;
- hemi.intensity=hemi.intensity*(1-deep)+.91*deep;
+ const afterglow=R8.smooth(.009,.156,solar9.value.y);
+ sun.intensity=sun.intensity*(1-deep)*(.084+.916*afterglow)+.596*deep;
+ hemi.intensity=hemi.intensity*(1-deep)+.91*deep+.24*(1-afterglow)*(1-deep);
  lights.visible=night>.01;fairy.opacity=night;torch.intensity=inside?2:night*.28+deep*3.29;torch.position.set(P.x,P.y+2.5,P.z);
  scene.fog.color.setRGB(.69-night*.19+.19*rose-.023*indigo,.865-night*.50-.032*rose-.148*indigo,.914-night*.595+.179*rose+.189*indigo);
  scene.fog.color.lerp(IslandClock.mist,deep);
  const altitude=R8.smooth(510,1750,cam.position.y);
- scene.fog.density=inside?.0007:(.00146-.00091*clamp((cam.position.y-14)/144,0,1))*(1.-altitude)+min(.000132,.209/max(1400,cam.position.y))*altitude;
+ scene.fog.density=inside?.0007:((.00146-.00091*clamp((cam.position.y-14)/144,0,1))*(1.-altitude)+min(.000132,.209/max(1400,cam.position.y))*altitude)*(1-.731*shelter);
  partial9.passRoad?.adapt(cam.position);
  if(altitude>0)sea.scale.setScalar(1.+altitude*max(.7,cam.position.y/1605));else sea.scale.set(1,1,1);
- if(sound.ctx&&sound.enabled){
- let wave=.5+.2*sin(t*.84)+.2*sin(t*1.2),boost=clamp((30-hypot(P.x+143,P.z+34))/27,0,1),co=coast(P.x,P.z);
- sound.filter.frequency.value=inside?180:760+920*wave+boost*1510;
- sound.gain.gain.value=inside?.108:.038+.5*boost+clamp((co+35)/36,.0,1)*(.10+.17*wave)+(state.boat?state.speed*.022:0)
- }
+ partial9.foley?.update();
 }
 let lastTime=0,resFactor=1,measured=0,frameBudget=0;
 let slowPeriods10=0,fastPeriods10=0,lastResize10=-5000;
@@ -385,9 +383,31 @@ function resize(){
  ren.setPixelRatio(min(ultra?max(1.275,native):native,ultra?2.5:high?2:low?1.2:1.7,sqrt(pixelCap/(w*h)))*resFactor);
  ren.setSize(w,h,false)
 }
+// A WebGL reset is recoverable while this page is still alive. Leave the
+// room and save data intact. Rebuild the texture passes on the next frame.
+let lostView10=false,contextTimer10=0;
+canv.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();lostView10=true;clearKeys();
+ const box=$('graphicsRecovery10');box.hidden=false;
+ $('graphicsStatus10').textContent='正在恢复游戏画面…';
+ $('graphicsRetry10').hidden=true;
+ clearTimeout(contextTimer10);
+ contextTimer10=setTimeout(()=>{
+    if(!lostView10)return;
+    $('graphicsStatus10').textContent='显卡暂时没有恢复。重新打开会中止当前活动，未保存的编辑将丢失。';
+    $('graphicsRetry10').hidden=false
+ },16000)
+});
+$('graphicsRetry10').onclick=()=>{if(lostView10)location.reload()};
+canv.addEventListener('webglcontextrestored',()=>{
+ clearTimeout(contextTimer10);
+ lostView10=false;lastTime=0;
+ ren.shadowMap.needsUpdate=true;optics.reset();resize();
+ $('graphicsRecovery10').hidden=true
+});
 function run(tm){
  const elapsed=lastTime?(tm-lastTime)/1000:.016,dt=clamp(elapsed,0,.16);lastTime=tm;
- if(!document.hidden){
+ if(!document.hidden&&!lostView10){
  Citizen.tick(dt);IslandClock.tick(tm,dt);Life9.tick();
  if(!state.modal){
   state.time+=dt;
@@ -429,6 +449,6 @@ Stage10.start();
 packScene9.finish();
 resize();place(1.523,-23.619,PI-(innerHeight>innerWidth?.367:.18),-.089);
 Promise.all([...mapLoad,Citizen.init()]).then(()=>{
-Trips.init();Lookout.show();$('loading').hidden=true;document.body.dataset.ready='true';network();
+Trips.init();Lookout.show();startup10('',100);$('loading').hidden=true;document.body.dataset.ready='true';network();
 requestAnimationFrame(run);
 });

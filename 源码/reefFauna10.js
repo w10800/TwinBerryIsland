@@ -1,5 +1,8 @@
 // 澜心海洋馆 • 动物、洄游路线与随行镜头。坐标原点、可见性及帧循环归场馆所有。
-function ReefFauna10(ctx){
+function ReefFauna10(ctx,lensCode=''){
+ const viewThrough=lensCode||`
+   vec3 aquariumImage(vec3 p,vec3 e){return p;}
+   float wetSpan(vec3 e,vec3 p){return length(p-e);}`;
  const {group,at}=ctx,{PI,sin,cos,abs,min,max,hypot,sqrt,pow,atan2}=Math,tau=2*PI;
  const clamp=(x,a,b)=>max(a,min(b,x)),unit=x=>clamp(x,0,1),mix=(a,b,q)=>a+(b-a)*q;
  const ease=x=>(x=unit(x),x*x*(3-2*x));
@@ -235,13 +238,14 @@ function ReefFauna10(ctx){
  // The direction of motion is the first column of the instance frame.
  // The skin is evaluated entirely on the GPU. 'rhythm' carries the phase,
  // signed curvature, individual pigmentation and swimming effort.
- const vertexShader=`
+ const vertexShader=viewThrough+`
   uniform float family;
   attribute vec4 tissue;
   attribute vec3 pigment;
   attribute vec4 rhythm;
   varying vec3 restP,skinN,waterP,eyeW,dye;
   varying vec4 code;
+  varying float underwater;
   vec2 swivel(vec2 v,float a){
     float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);
   }
@@ -323,6 +327,9 @@ function ReefFauna10(ctx){
     waterP=tank.xyz;
     skinN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*n);
     eyeW=cameraPosition-(modelMatrix*tank).xyz;
+    vec3 eyeLocal=waterP+eyeW;
+    underwater=wetSpan(eyeLocal,waterP);
+    tank.xyz=aquariumImage(waterP,eyeLocal);
     gl_Position=projectionMatrix*modelViewMatrix*tank;
   }
  `;
@@ -332,6 +339,7 @@ function ReefFauna10(ctx){
   uniform float family,seaTime,dusk;
   varying vec3 restP,skinN,waterP,eyeW,dye;
   varying vec4 code;
+  varying float underwater;
   float rnd(vec2 p){
    vec3 s=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
    s+=dot(s,s.yzx+33.33);return fract((s.x+s.y)*s.z);
@@ -514,8 +522,28 @@ function ReefFauna10(ctx){
     vec3 result=pigmentLinear*light;
     result+=vec3(.61,.92,1.)*(glint*(pupil?.811:family<.5?.057:.16)+.079*pow(1.-facing,3.43));
     result+=vec3(.20,.75,.93)*shafts*(.039+.133*diff);
-    float fog=1.-exp(-max(0.,dist-1.36)*.026);
-    result=mix(result,mix(vec3(.016,.192,.219),vec3(.007,.076,.148),dusk),fog*.85);
+    // A dry walk to the acrylic adds no underwater extinction.
+    float east=step(0.,waterP.x);
+    float deep=clamp((11.91-waterP.y)*.084,0.,1.);
+    float d=max(.0,underwater-.553);
+    vec3 transmission=exp(-vec3(.107,.041,.028)*d);
+    vec3 source=mix(vec3(.013,.232,.283),vec3(.006,.104,.232),east);
+    vec3 haze=source*(1.42-.926*deep)*(1.-.171*dusk);
+    float wash=.5+.5*cos(dot(waterP,vec3(.936,.31,.748))+sin(waterP.z*.471+seaTime*.28));
+    result*=vec3(1.019,.995,.974)-vec3(.212,.089,.021)*deep;
+    result+=vec3(.041,.077,.092)*pow(wash,6.)*diff;
+    // Retain a silver rim on edge-on fins and a dark silhouette
+    // against the bright crown. The close follow camera stays neutral.
+    float crownView=smoothstep(.26,.89,-eye.y);
+    float sideView=smoothstep(1.68,4.32,dist);
+    float rim=pow(1.-facing,2.8);
+    float silver=family>4.5?1.:.28;
+    result*=1.+.14*sideView-.17*crownView;
+    result+=vec3(.26,.41,.47)*silver*rim*sideView*(1.-crownView);
+    result=mix(haze,result,transmission);
+    result*=1.-.29*rim*crownView*sideView;
+    float luma=dot(result,vec3(.21,.71,.08));
+    result=max(vec3(.0),mix(vec3(luma),result,1.+.137*sideView));
     gl_FragColor=vec4(result,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -559,12 +587,12 @@ function ReefFauna10(ctx){
  const reefLane=lane(1,4.2,3,7.82,1.726,7.19,.046);
  const tara=add(turtles,reefLane,0,0,0,.882,71,.294);
  add(turtles,lane(-1,4.181,-4,7.7,1.74,23.05,.045),0,0,0,.792,83,.354);
- const skyTurtle=add(turtles,lane(0,8.988,-3,1.812,7.16,12.333,.388),0,0,0,.936,79,.295);
+ const skyTurtle=add(turtles,lane(0,9.18,-3,6.79,3.16,6.42,.247),0,0,0,.936,79,.295);
  const patrol=lane(1,4.123,-6,7.863,1.726,7.367,.051);
  const tip=add(sharks,patrol,0,0,0,1.01,173,.364);
  add(sharks,patrol,patrol.length*.484,0,.194,.841,211,.254);
  add(sharks,lane(-1,4.057,7,7.712,1.731,25.062,.06),0,0,0,.958,196,.379);
- const pelagic=lane(0,9.035,4,1.554,7.594,16.217,.368);
+ const pelagic=lane(0,9.436,4,5.872,3.786,7.41,.215);
  const eagle=add(rays,pelagic,0,0,0,.988,82,.314);
  add(rays,pelagic,pelagic.length*.529,.404,.186,.844,94,.388);
  function school(b,lane,n,radius,scale,drift){
@@ -574,7 +602,7 @@ function ReefFauna10(ctx){
     const shift=(col*1.268+row*.531+.204*hash(j,34)+.149*sin(col*.919))*-lane.sign;
     const height=(row-.5)*.182+.157*(hash(j,2)-.5);
     const speed=b===scads?421:331;
-    const a=add(b,lane,shift,(row-.5)*radius+.107*(hash(j,39)-.5),height,scale*(.82+.19*hash(j,7)),speed+Math.floor(76*hash(j,35)),drift);
+    const a=add(b,lane,shift,(row-.5)*radius+.107*(hash(j,39)-.5),height,scale*(b===scads?1.146:1.129)*(.82+.19*hash(j,7)),speed+Math.floor(76*hash(j,35)),drift);
     if(!i)head=a
    }
    return head
@@ -583,12 +611,12 @@ function ReefFauna10(ctx){
  school(butterflies,lane(-1,2.53,-6,7.55,2.001,22.3,.042),12,.88,.328,.162);
  const surgeon=school(tangs,lane(1,6.055,-5,7.52,1.928,5.93,.059),7,.95,.406,.244);
  school(tangs,lane(-1,6.034,5,7.92,1.961,31.18,.051),7,.91,.416,.221);
- school(tangs,lane(0,7.43,5,3.854,5.336,15.677,.14),8,1.15,.382,.091);
+ school(tangs,lane(0,7.511,5,8.26,1.814,10.911,.143),8,1.15,.382,.091);
  for(const s of halves){
    school(scads,lane(s,2.502,-8*s,7.81,1.79,s>0?8.61:24.72,.053),10,.911,.411,.16);
    school(scads,lane(s,5.814,7*s,7.491,1.861,s>0?11.28:6.83,.078),8,.918,.449,.242)
  }
- const shoal=school(scads,lane(0,7.425,-7,2.768,5.948,14.346,.13),16,1.131,.436,.117);
+ const shoal=school(scads,lane(0,7.496,-7,7.878,1.998,24.972,.113),16,1.131,.436,.117);
  const temp=new T.Matrix4();
  for(const b of batches){
    const {g,family,list,parent}=b;
@@ -695,7 +723,7 @@ function ReefFauna10(ctx){
    const ray=f===RAY,turtle=f===TORTOISE;
    const angle=clamp(azimuth,-1.06,1.06)+(turtle?.332:ray?.21:.154);
    const slim=close?0:unit((1.09-aspect)/.54);
-   const r=(turtle?2.134+slim*.49:ray?2.974+slim*1.87:f===SHARK?1.96+slim*1.159:1.021)*(close?.907:1);
+   const r=(turtle?2.134+slim*.49:ray?2.974+slim*1.87:f===SHARK?1.96+slim*1.159:1.164)*(close?.907:1);
    const dy=clamp(elevation,-.781,.817);
    const alt=ray?.486+dy*.876:turtle?.343+dy*.89:.136+dy*.859+(f===SHARK?.767*slim:0);
    const direction=a.path.sign,cs=cos(alt)*r,fore=sin(angle)*cs,right=cos(angle)*cs*direction;

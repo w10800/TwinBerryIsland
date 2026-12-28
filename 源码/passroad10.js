@@ -165,13 +165,14 @@ const PassRoad10=(()=>{
  const wash=phong('北岭 · 迎宾灯带',0xfff7da,34,0xac8656,{emissive:0xffcc8c,emissiveIntensity:.56});
  const cold=phong('北岭 · 余光',0xacf3ef,52,0x7ba5ad,{emissive:0x63dfee,emissiveIntensity:.39});
  const base=phong('雨洗玄武岩 · 公路',0xffffff,19,0x292c31);
- base.customProgramCacheKey=()=>'passRoad:running-surface';
+ base.customProgramCacheKey=()=>'passRoad:running-surface/sand';
  base.onBeforeCompile=sh=>{
-   Object.assign(sh.uniforms,{passNoise:{value:lut},passNight:nightMix,passGrit:{value:boulders.paint.grit}});
+   Asphalt10.attach(sh);
+   Object.assign(sh.uniforms,{passNoise:{value:lut},passNight:nightMix});
    sh.vertexShader='attribute vec3 passEdge; varying vec3 passLane,passWorld;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     passLane=passEdge;passWorld=position;`);
-   sh.fragmentShader='uniform sampler2D passNoise,passGrit;uniform float passNight;varying vec3 passLane,passWorld;\n'+sh.fragmentShader
+   sh.fragmentShader='uniform sampler2D passNoise;uniform float passNight;varying vec3 passLane,passWorld;\n'+sh.fragmentShader
     .replace('#include <color_fragment>',`
     #include <color_fragment>
     float lateralP=abs(passLane.y),chainP=passLane.x,shelterP=passLane.z;
@@ -189,10 +190,10 @@ const PassRoad10=(()=>{
     // across the joint before transitioning to the tunnel's dark courses.
     float rimDistance=min(chainP,${A.length.toFixed(4)}-chainP);
     float mountainP=smoothstep(43.,147.,rimDistance);
-    vec3 scarpP=texture2D(passGrit,passWorld.xz*vec2(.073,.072)).rgb;
-    float grainP=dot(scarpP,vec3(.314,.516,.17));
-    vec3 edgeStoneP=vec3(.09084,.12477,.18447)*clamp(mix(vec3(1.),mix(scarpP,vec3(grainP),.62)*2.346,.78),.21,1.88);
-    vec3 rockP=mix(edgeStoneP,vec3(.093,.108,.12)*(.936+.173*dustP.r),mountainP);
+    vec3 sandP=blacktop10(passWorld.xz);
+    vec3 edgeStoneP=vec3(.093,.125,.173);
+    vec3 rockP=mix(edgeStoneP,vec3(.093,.108,.12),mountainP)*
+               (sandP.r-tire10(lateralP-2.85,.924)*smoothstep(7.,24.,rimDistance));
     vec3 tileP=mix(vec3(.412,.381,.319),vec3(.059,.228,.246),trackP);
     tileP*=1.-.281*slabP*detailP;
     vec3 tintP=mix(rockP,tileP,kerbP);

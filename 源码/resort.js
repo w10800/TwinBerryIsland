@@ -368,7 +368,7 @@ const Resort9=(()=>{
    const id=[text,sub,base,fg].join('|');
    if(!labelCache.has(id)){
      const W=w>3?512:320,H=W/4;
-     const t=R8.canvasTexture(W,H,(p,W,H)=>{
+     const t=R8.signTexture(W,H,(p,W,H)=>{
        p.fillStyle=base;p.fillRect(0,0,W,H);
        p.fillStyle=fg;p.textAlign='center';p.textBaseline='middle';
        p.font='600 '+Math.round(H*(sub?.394:.518))+'px "PingFang SC",sans-serif';
@@ -3352,7 +3352,7 @@ const Resort9=(()=>{
  function nameplate10(m,x,y,z,title,sub,width,wood=false,angle=0){
    const key=title+'/'+sub;
    if(!lettering10.has(key)){
-     const tex=R8.canvasTexture(768,184,(p,W,H)=>{
+     const tex=R8.signTexture(768,184,(p,W,H)=>{
        p.clearRect(0,0,W,H);p.textAlign='center';p.textBaseline='middle';
        p.shadowBlur=2;p.shadowColor='#403c37';p.shadowOffsetY=3;
        p.fillStyle='#fff5dd';p.font='500 80px "Songti SC", "PingFang SC", serif';

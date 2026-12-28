@@ -169,6 +169,8 @@ const Greenway10=(()=>{
 
  // Lightweight, open-sided low-speed EV. Distances to axles, wheel rolling
  // and the two rear passenger sockets stay fixed to this same frame.
+ CabinCrew10.laminate(glass);
+ const crew=CabinCrew10.pool('host'),places=[[.397,.943,1.065,.974,1.291,1.48,.167,.537,.597,1.372],[-.433,.943,-1.071,.967,.601]];
  function template(){
    const g=new T.Group(),detail=group('内饰',g);
    const m=model(g),q=model(detail,false);
@@ -180,11 +182,17 @@ const Greenway10=(()=>{
    m.panel(0,2.309,0,1.988,.056,4.017,teal,paint,.022);
    q.panel(0,2.494,0,1.57,.033,3.29,ink,paint,.012);
    for(let j=0;j<15;j++)q.panel(0,2.513,-1.538+j*.217,1.521,.01,.011,metal,trim);
+   CabinCrew10.wheel(detail,q,places[0],ink,paint);
+   CabinCrew10.blades(q,.79,1.122,1.805,.074,iron,paint);
+   CabinCrew10.stopLamp(g,1.927,-1.768,.776,.69,[.872,-2.014,.184,.066]);
+   m.panel(0,1.927,-1.749,.811,.059,.02,0xa03225,paint);
+   m.panel(.397,1.048,1.71,.662,.193,.223,ink,paint,.051);
    for(let k of [-1,1]){
      q.panel(k*.689,2.263,0,.066,.047,3.64,foam,lamp);
      for(let a of [-1,1]){
        let v=1.821*a;
        m.pole([k*.867,.648,v],[k*.838,2.344,v-.116*a],.051,teal,paint,10);
+       if(a<0)continue;
        m.pole([k*.824,1.681,v],[k*1.038,1.721,v-.086*a],.022,metal,trim,8);
        q.panel(k*1.032,1.726,v-.094*a,.141,.249,.071,ink,paint,.034);
        q.panel(k*1.036,1.736,v-.134*a,.121,.221,.011,metal,trim)
@@ -192,14 +200,28 @@ const Greenway10=(()=>{
      m.panel(0,.797,k*1.804,1.842,.584,.373,teal,paint,.113);
      m.panel(0,1.042,k*1.795,1.786,.122,.334,foam,paint,.052);
      m.panel(0,1.632,1.739*k,1.661,1.231,.041,pale,glass,0,[-.074*k,0,0]);
-     for(let h of [-1,1])q.panel(h*.651,.861,k*1.988,.356,.084,.057,k>0?foam:0xd95237,k>0?nose:paint,.026);
-     q.panel(0,.749,k*1.998,.668,.156,.019,ink,paint);
-     for(let j=-2;j<=2;j++)q.panel(j*.096,.749,k*2.011,.017,.109,.016,metal,trim);
+     if(k>0){
+       for(let h of [-1,1]){
+         m.panel(.644*h,.86,1.974,.367,.137,.064,ink,paint,.026);
+         m.panel(.644*h,.894,2.007,.291,.034,.013,foam,nose);
+         q.pole([.558*h,.829,2.002],[.558*h,.829,2.016],.038,foam,nose,12);
+         q.panel(.744*h,.829,2.009,.085,.034,.011,0xfab249,R8.luminous);
+         m.panel(.672*h,.841,-1.973,.291,.199,.059,ink,paint,.026);
+         m.panel(.69*h,.872,-2.003,.194,.071,.015,0xbf241d,R8.luminous);
+         m.panel(.785*h,.843,-2.003,.031,.152,.015,0xde3128,R8.luminous);
+         q.panel(.696*h,.792,-2.003,.102,.028,.014,0xf8aa42,paint)
+       }
+       q.panel(0,.744,1.998,.668,.142,.019,ink,paint);
+       for(let j=-2;j<=2;j++)q.panel(j*.096,.749,2.011,.017,.109,.016,metal,trim);
+       m.panel(0,.855,-1.989,.846,.163,.019,ink,paint);
+       for(let j=0;j<3;j++)q.panel(0,.802+j*.051,-2.002,.773,.019,.014,metal,trim,0,[.236,0,0]);
+       m.panel(0,.681,-1.989,.34,.098,.022,foam,paint);
+     }
      m.panel(0,2.147,k*1.775,1.716,.362,.083,ink,paint,.028);
      q.panel(k*.87,.448,0,.086,.056,3.577,pale,paint);
      m.panel(k*.897,.286,-.095,.201,.077,2.056,metal,trim,.032)
    }
-   for(let z of [-1.098,.04,1.166]){
+   for(let z of [-1.098,.04,1.051]){
       m.panel(0,.728,z,1.53,.256,.461,teal,paint,.059);
       m.panel(0,.876,z,1.631,.134,.528,0xb4dcd6,seat,.063);
       m.panel(0,1.141,z-.233,1.594,.429,.128,foam,seat,.061,[-.139,0,0]);
@@ -209,8 +231,7 @@ const Greenway10=(()=>{
       }
       q.pole([-.807,1.39,z-.317],[.808,1.39,z-.317],.021,metal,trim,9)
    }
-   q.hoop(.378,1.261,1.564,.174,.021,ink,paint,'y',19);
-   q.pole([.378,.714,1.667],[.378,1.263,1.564],.037,metal,trim,10);
+   q.panel(.397,1.348,.802,.511,.307,.127,teal,seat,.054,[-.139,0,0]);
    m.end();q.end();
    for(let k of [-1,1])for(let side of [-1,1]){
      const w=group('轮'+k+side,g,k*.881,.318,side*1.299),b=model(w,false);
@@ -235,12 +256,12 @@ const Greenway10=(()=>{
    for(let u of [-.866,.866])for(let v of [-1.733,1.733])m.panel(u,1.583,v,.103,1.491,.107,ink,paint);
    for(let k of [-1,1]){
      m.panel(0,1.592,k*1.731,1.67,1.361,.04,pale,glass);
-     m.panel(0,.899,k*1.992,1.664,.083,.019,foam,k>0?nose:paint);
+     m.panel(0,.899,k*1.992,1.664,.083,.019,k>0?foam:0xcf3727,k>0?nose:R8.luminous);
      m.pole([-.943,.304,k*1.271],[.943,.304,k*1.271],.312,iron,paint,7)
    }
    m.end();
    const entry=cycle*slot/10,q=sample(entry);
-   const car={slot,g,simple,detail,wheels,age:entry,q,p:pose(q.d),brake:false,wheel:0};
+   const car={slot,g,simple,detail,wheels,stop:g.getObjectByName('制动灯组'),rim:g.getObjectByName('方向盘'),age:entry,q,p:pose(q.d),brake:false,wheel:0};
    cars.push(car);return car
  }
  for(let j=0;j<10;j++)vehicle(j);
@@ -255,6 +276,9 @@ const Greenway10=(()=>{
    if(near){
      detail.visible=d<47**2||Trips.active?.green===o;
      let steer=shortAngle(pose(o.q.d+1.05).yaw-pose(o.q.d-1.05).yaw);
+     o.rim.rotation.z=clamp(steer*1.36,-.65,.65);
+     o.stop.visible=o.brake||o.q.waiting||o.q.t>period-moving*.239;
+     crew.add(g,places,Trips.active?.green===o?0:d,o.rim.rotation.z,o);
      for(let w of wheels)w.rotation.set(o.wheel,w.position.z>0?-.62*steer:0,0,'YXZ')
    }
  }
@@ -304,6 +328,7 @@ const Greenway10=(()=>{
    const step=previous<0?0:clamp(now-previous,0,.185);
    previous=now;
    const riding=Trips.active?.green,other=Trips.peer();
+   crew.begin();
    if(t-lastScan>.224||lastScan<0){
      lastScan=t;
      peopleNear=typeof Crowd10==='undefined'?[]:Crowd10.list.filter(v=>close(v.x,v.z)&&abs(v.y-Y0)<1.8)
@@ -334,11 +359,12 @@ const Greenway10=(()=>{
      }
      renderCar(o)
    }
+   crew.end(t)
  }
  game.tick(tick);
 
 
- for(let o of cars)renderCar(o);
+ crew.begin();for(let o of cars)renderCar(o);crew.end(0);
  function walkPoint(a,seat=state.seat){
     const [x,z]=a.out(2.581,seat?.733:-.733);
     return {x,y:Y0,z,yaw:a.at.yaw-PI*.5,pitch:-.092}
@@ -440,9 +466,9 @@ const Greenway10=(()=>{
        if(s.phase!==2)return;
        for(let j=0;j<2;j++){
          if(j!==seatIndex&&!together)continue;
-         const m=partnerModels[j],p=passenger(s.green,j);
+         const m=partnerModels[j];
          m.root.visible=j!==seatIndex||visible();
-         if(m.root.visible){m.root.position.set(p.x,p.y,p.z);m.root.rotation.set(0,PI-p.yaw,0);m.pose(t,0,false,'休息')}
+         if(m.root.visible)CabinCrew10.passenger(m,t,s.green.p,j?.421:-.421,.943,.074,.601)
        }
     };
     s.net=()=>({slot:s.green.slot,age:s.green.age,from,to:s.to,start:s.start,ready:+(s.phase>0),done:+(s.phase===3)});

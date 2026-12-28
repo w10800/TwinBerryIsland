@@ -671,7 +671,7 @@ const RiverCity10=(()=>{
    turn++;
    lit.emissiveIntensity=.146+nightMix.value*1.636;
    beacons.emissiveIntensity=.041+nightMix.value*1.832;
-   root.visible=!game.inside()&&abs(eye.x-1100)<1418&&abs(eye.z+236)<1366;
+   root.visible=!game.subsea()&&abs(eye.x-1100)<1418&&abs(eye.z+236)<1366;
    if(!root.visible)return;
    for(let q of sectors.values()){
       const distance=hypot(q.x-eye.x,q.z-eye.z);

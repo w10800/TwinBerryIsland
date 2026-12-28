@@ -34,8 +34,8 @@ function speak(npc){
  $('route').textContent='标记 '+bySpot(id).name;$('route').onclick=()=>{navigateTo(id);closeTalk()};
  $('bye').onclick=closeTalk;chime()
 }
-function npc(type,name,x,z,yaw,len,lines){
- const model=makeActor(type),tag=marker('guideLabel');
+function npc(type,name,x,z,yaw,len,lines,role=''){
+ const model=makeActor(type,null,role),tag=marker('guideLabel');
  tag.textContent='◌　'+name;scene.add(model.root);
  const n={type,name,model,tag,x,z,y:surfaceAt(x,z),yaw,len,lines,said:-1};
  people.push(n);n.act=game.action(x,n.y,z,3.55,'和'+name.split(' · ')[0]+'说话',()=>speak(n))
@@ -97,7 +97,7 @@ function standDown(){
  P.y=surfaceAt(P.x,P.z);state.swim=P.y<-.12;toast('已下艇 · 靠近皮艇可以再次登艇',2.2)
 }
 function boardBoat(){
- if(state.boat||game.inside())return;
+ if(state.boat||game.subsea())return;
  stopMotion();state.boat=true;state.paddled=true;
  P.x=myBoat.x;P.z=myBoat.z;P.y=-.65;P.yaw=myBoat.yaw;P.pitch=-.26;toast('沿视线划行，转动视角掌舵。互动键下艇。')
 }
@@ -118,7 +118,9 @@ function boatCanGo(x,z){
  }
  return true
 }
+const guideFeet10=Pedestrian10.shadows(scene,16,'向导 · 双足接触');
 function actorsUpdate(t,dt){
+ guideFeet10.reset();
  Outfit9.update();
  let time=t+state.timeDiff||t;
  for(let [i,n] of people.entries()){
@@ -127,7 +129,11 @@ function actorsUpdate(t,dt){
   // Walk the short path while the visitor is away. Pause before greeting,
   // so the ground, dialogue range and the speaking face all stay together.
   const wander=clamp((r-6.45)/2.69,0,1);
-  const cruising=dialogueNPC===n?0:wander*wander*(3-2*wander);
+  // Wait at a viewpoint for a while, then resume along exactly the
+  // same checked path. The dialogue and collision follow the adult.
+  const breakTime=(time+i*17.83)%(19.641+1.284*(i%6));
+  const duty=clamp((breakTime-2.85)/1.17,0,1)*clamp((19.641+1.284*(i%6)-breakTime)/1.37,0,1);
+  const cruising=dialogueNPC===n?0:wander*wander*(3-2*wander)*duty;
   n.patrol+=dt*.47*cruising;
   const w=n.patrol;
   const x=n.x+n.len*sin(w),z=n.z+.22*cos(w),d=rangeOf({x,z}),y=surfaceAt(x,z,1.65);
@@ -136,22 +142,29 @@ function actorsUpdate(t,dt){
   const meet=Math.atan2(P.x-x,P.z-z);
   const facing=meet+shortAngle(moving-meet)*cruising;
   n.model.root.rotation.y+=shortAngle(facing-n.model.root.rotation.y)*(1-Math.exp(-9*dt));
-  n.model.root.visible=!game.inside()&&d<(fxPreference==='light'?33:62);
-  n.ground.position.set(x,y+.043,z);n.ground.visible=n.model.root.visible;
+  n.model.root.visible=!game.subsea()&&d<(fxPreference==='light'?33:62);
+  n.ground.position.set(x,y+.014,z);n.ground.visible=n.model.root.visible;
   if(n.model.root.visible){
    const height=(y+n.model.eyeHeight-cam.position.y);
    const look=(1-cruising)*clamp(Math.atan2(height,max(.44,d)),-.403,.39);
    let pace=.47*hypot(n.len*cos(w),.22*sin(w))*cruising;
-   n.model.pose(time,pace,!dialogueNPC&&d<5.8&&d>3.75&&(time+i*1.3)%7<2.6,'',look,dialogueNPC===n)
+   const wave=!dialogueNPC&&d<5.8&&d>3.75&&(time+i*1.3)%7<2.6;
+   const gait=Pedestrian10.pose(n,i,time,x,y,z,n.model.root.rotation.y,n.model.scale,
+        Pedestrian10.style(n.type),(i*.38197)%1,pace);
+   Pedestrian10.sync(n.model,gait);
+   n.model.pose(time,pace,wave,'',look,dialogueNPC===n);
+   Pedestrian10.finish(n.model,gait,d>4.631,!wave&&!dialogueNPC);
+   guideFeet10.draw(gait,false)
   }
-  showLabel(n.tag,x,y+2.24,z,d<12&&d>.7&&!game.inside()&&!dialogueNPC)
+  showLabel(n.tag,x,y+2.24,z,d<12&&d>.7&&!game.subsea()&&!dialogueNPC)
  }
+ guideFeet10.flush();
  const peer=state.peer;
  for(let i=0;i<2;i++){
   partnerModels[i].root.visible=false;boats[i].root.visible=false;
   for(let a of Object.values(fleets[i]))a.root.visible=false
  }
- const my=boats[state.seat];my.root.visible=!game.inside();
+ const my=boats[state.seat];my.root.visible=!game.subsea();
  my.root.position.set(myBoat.x,0,myBoat.z);my.root.rotation.y=PI-myBoat.yaw;my.pose(t,state.boat?state.speed:0,state.boat);
  rideBoat.x=myBoat.x;rideBoat.z=myBoat.z;
  friendGround.visible=false;ownPose(time);

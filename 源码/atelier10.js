@@ -163,7 +163,7 @@ const Finish10=(()=>{
  function typeface(text,english,warm=false){
    const key=text+english+warm;
    if(stamped.has(key))return stamped.get(key);
-   const t=R8.canvasTexture(768,160,(g,w,h)=>{
+   const t=R8.signTexture(768,160,(g,w,h)=>{
      g.textAlign='center';g.textBaseline='middle';
      g.fillStyle=warm?'#ffedc9':'#213a3b';
      g.font='600 75px "Songti SC","Noto Serif SC",serif';g.fillText(text,w*.5,56,739);
