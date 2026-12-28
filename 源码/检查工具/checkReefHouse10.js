@@ -1,7 +1,7 @@
 (()=>{
  // Standalone game-scope expression. Use an idle offline test save.
  // All motion between the named starts uses the game's ground or lift solver.
- const out={failed:[],checks:0,passages:0,steps:0,metres:0,flight:0,rides:0,frames:0,events:[],sessions:[],lifts:[],cameras:0,showFrames:0};
+ const out={failed:[],checks:0,passages:0,steps:0,metres:0,flight:0,rides:0,frames:0,events:[],sessions:[],lifts:[],cameras:0,showFrames:0,capSamples:0,rimSteps:0,rimMetres:0};
  if(state.joined||Trips.active||state.modal||state.ride||state.boat||state.travel||state.airborne)return JSON.stringify({...out,failed:['请在离线空闲场景运行']});
  const X=4435,Y0=4.34,Z=-1045,H=16.4;
  const at=(x,y,z)=>new V(X+x,Y0+y,Z+z),original={...P},old={time:state.time,peer:state.peer,nav:state.nav,seat:state.seat,third:state.third,nearest:state.nearest,started:state.started,warp:state.warp,localAvatar:state.localAvatar,noticeUntil:state.noticeUntil};
@@ -98,6 +98,17 @@
     })
    }
    for(let s of [-1,1]){
+    test('直梯顶盖和净高 '+s,()=>{
+     for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+       const p=at(s*36.9+i*.396,H+4.6,s*9.681+j*.396);
+       const top=Skins10.support(p.x,p.z,p.y,.04,-Infinity);
+       check(Number.isFinite(top)&&top>Y0+H+3.776&&top<Y0+H+4.501,'missing cap',s,i,j,top);
+       check(Skins10.overlaps(p.x,p.z,top-.141,top+.036,.04),'cap leak',s,i,j);
+       check(!Skins10.overlaps(p.x,p.z,top+.024,top+bodyHeight,.04),'blocked cap',s,i,j);
+       if(i===0&&j===0)check(abs(top-Y0-H-4.426)<.001,'cap summit',top);
+       out.capSamples++
+     }
+    });
     test('两台直梯换乘 '+s,()=>{
      put(0,0,37*s);go(0,0,0);go(36.9*s,0,0);go(36.9*s,0,s*5.8);ride(s,1,false,false);
      go(36.9*s,H,0);go(0,H,0);go(-36.9*s,H,0);go(-36.9*s,H,-s*5.8);ride(-s,2,true,false);
@@ -117,6 +128,22 @@
     })
    }
    test('光潮',()=>{put(0,H,0);activity('鲸翼花园 · 调度两岸光潮','reefLight10')});
+   for(const side of [-1,1])test('鲸翼花园沿栏一圈 '+side,()=>{
+     // Start at the south return and walk all the way past both lift exits.
+     const ring=i=>{
+       const t=side*i*Math.PI/1200,x=sin(t),z=cos(t);
+       const r=(abs(x)**4.4+abs(z)**4.4)**(-1/4.4)*(.991+.016*cos(4*t+.36)+.017*sin(3*t-.31));
+       return [45.25*x*r*.946,H,34.64*z*r*.946]
+     };
+     put(...ring(0));
+     for(let i=1;i<=2400;i++){
+        const [x,y,z]=ring(i),p=at(x,y,z),length=hypot(P.x-p.x,P.z-p.z);
+        const moved=traverseGround(p.x,p.z);riseAndFall(.019);
+        check(moved&&grounded&&ok(P)&&hypot(P.x-p.x,P.y-p.y,P.z-p.z)<.044,'rim',i,loc());
+        out.rimSteps++;out.rimMetres+=length
+     }
+   });
+   out.rimMetres=+out.rimMetres.toFixed(2);
    test('甲板临边',()=>{
      for(let i=0;i<96;i++){
        const t=i*Math.PI*2/96,x=sin(t),z=cos(t),r=(abs(x)**4.4+abs(z)**4.4)**(-1/4.4)*(.991+.016*cos(4*t+.36)+.017*sin(3*t-.31));

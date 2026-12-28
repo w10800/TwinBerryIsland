@@ -130,7 +130,10 @@ function showMap(given){
         const isCay=entry.z> -1000;
         focus(entry.x,entry.z,isCay?710:759);choose(isCay?'harborCay':'orchardPick',false)
        }
-     }else choose(entry.id,false);
+     }else{
+       choose(entry.id,!!entry.wild);
+       if(entry.wild)targets.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+     }
      return
    }
    const x=view.x+(u-atlas.width/2)*view.width/atlas.width,z=view.z+(v-atlas.height/2)*view.width/atlas.width;

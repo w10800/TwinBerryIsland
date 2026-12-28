@@ -330,9 +330,9 @@ function Twin10(ctx){
    }
    roofFace(U,O,W,W,0xacd3dd,softGlass);
    // Radial blades and warm soffit, reflected in the glazed central oculus.
-   if(v!==6)f.pole(up(P,-.356),up(U,-.356),.063,frame,brushed,7);
-   f.pole(up(U,-.358),up(W,-.358),.046,strip,luminous,6);
-   f.pole(up(U,-.285),up(O,-.285),.038,accent,brushed,6);
+   if(v!==6)rail(f,up(P,-.356),up(U,-.356),.126,.071,frame,brushed);
+   rail(f,up(U,-.358),up(W,-.358),.091,.046,strip,luminous);
+   rail(f,up(U,-.285),up(O,-.285),.071,.038,accent,brushed);
    if(j%4===3)for(let b=1;b<5;b++){
     const u=b/5,x=delta3(A,B,u),q=delta3(P,Q,u);
     m.panel(x[0],(q[1]+y+waist)/2,x[2],.118,q[1]-y-waist,.118,accent,brushed)
@@ -342,11 +342,502 @@ function Twin10(ctx){
 
   }
  }
+ // Cantilevers follow the real edge of the glass at each storey. The
+ // visible top and the landing skin always use the same triangle diagonal.
+ // The light well and both sides used for transfers remain clear.
+ const shell=[0xf2eee3,0xefe8d9,0xb3e2ec,0xdbe6f2,0xfff5e2,0xdfe8e6,0xf7f3ec,0xe6eef6][v];
+ const copper=[0xbf8b4f,0xa17246,0x3b7d89,0xc4945e,0xb58c53,0xb6826c,0x315a87,0x927468][v];
+ const coreTrim=[0x335975,0x526453,0x214861,0x284469,0x1e3648,0x556776,0x26456e,0x273c5c][v];
+ const warmEdge=[0xffdfa3,0xffe6c9,0xb9f5fc,0xf8deb0,0xffe5b8,0xffd0af,0xd4f4ff,0xf6dabb][v];
+ // A bevelled rail with the end grain hidden in the posts or next
+ // member. No extra mesh, and no closed cylinder at every joint.
+ function rail(batch,A,B,w,h,c,material=metal,d=c){
+   const x=B[0]-A[0],y=B[1]-A[1],z=B[2]-A[2],l=hypot(x,z),r=hypot(l,y);
+   if(r<.0001)return;
+   const dx=l?z/l:1,dz=l?-x/l:0;
+   const u=(p,o,k)=>[p[0]+dx*w*o+dz*y*h*k/r,p[1]+l*h*k/r,p[2]+dz*w*o-dx*y*h*k/r];
+   const a=u(A,-.5,0),b=u(A,.5,0),c0=u(A,0,1),p=u(B,-.5,0),q=u(B,.5,0),r0=u(B,0,1);
+   batch.face(a,p,q,b,c,material);
+   batch.face(b,q,r0,c0,d,material);
+   batch.face(c0,r0,p,a,c,material)
+ }
+ function rim(r,j,s,t,dy=0){
+   const A=r.a[(j+16)%16],B=r.a[(j+17)%16],x=B[0]-A[0],z=B[2]-A[2],u=t/hypot(x,z);
+   return [A[0]+x*s+z*u,r.y+dy,A[2]+z*s-x*u]
+ }
+ function ledge(t,r,i,n){
+   const top=i===1,wrap=t.i!==3,drop=top?[.644,.83,.557,.711,.902,.549,.776,.64][v]:
+      [.432,.547,.313,.449,.537,.326,.502,.431][v];
+   const skin=sheet(r.y+.016,drop);
+   // The west return of B ends on facet 6. Facet 7 is its open bridge
+   // portal, as is facet -1 on the opposite face at the east market.
+   const west=t.i===0,low=wrap?(west||east&&i===first?0:-3):1,high=west?10:6;
+   let last=null;
+   const length=[3.121,2.759,2.492,2.489,3.157,2.744,2.354,2.881][v];
+   for(let j=low;j<=high;j++){
+      const count=j===3||j===7||j===-1?(v===5||v===2||v===7?6:3):1;
+      for(let k=0;k<count+(j===high);k++){
+         const u=k/count,s=j+u;
+         const p=rim(r,j,u,.012),dx=p[0]-r.x,dz=p[2]-r.z,L=hypot(dx,dz);
+         const U=dx/t.rx,Z=dz/t.rz;
+         const corner=min(1,max(.164,(s-low)*.85),max(.164,(high+1-s)*.85));
+         // Taper near the inner returns, rather than narrowing the portals.
+         const bound=t.i<2&&U*t.sign<-.612?.78:1e3;
+         let w=top?length:[1.39,1.822,.712,1.138,1.391,1.693,1.156,1.52][v],h=.016;
+         const lobe=sin((U*2.4+Z*1.773)+n*.967+t.i*.944);
+         if(v===0){w*=.862+.271*Z-.218*U*t.sign;h+=.237*(1.-U*U)}
+         if(v===1){w*=n%2===0?1+.28*U:.923-.31*U}
+         if(v===2){w*=.857+.33*lobe;h+=.445*lobe}
+         if(v===3){w*=.931+.122*cos(PI*U);h+=.127*cos(PI*U)}
+         if(v===4){w*=.952+.162*U*t.sign;h+=.562*abs(U)}
+         if(v===5){w*=.867+.282*lobe;h+=.423*lobe}
+         if(v===6){w*=.811+.35*Z}
+         if(v===7){w*=.936+.165*(k%2?1:-1);h+=(j===3||j===7||j===-1)?.49*(k%2):.18}
+         const reach=min(bound,corner*w,abs(U)>.5&&t.i<2?(28.787-abs(p[0]))*L/abs(dx):1e3);
+         const point=(d,y)=>[p[0]+dx*d/L,p[1]+y,p[2]+dz*d/L];
+         const cur={a:point(-.041,.016),b:point(reach,h),lip:point(reach+.012,h-drop*.668),
+            lip2:point(reach+.014,h-drop*.766),foot:point(reach,h-drop),back:point(-.041,.016-drop)};
+         if(last){
+            const A=last,B=cur;
+            const trim=v===7&&k%2?band:shell;
+            skin(A.a,A.b,B.b,B.a);
+            m.face(A.a,A.b,B.b,B.a,top?stone:band,metal);
+            m.face(A.foot,A.back,B.back,B.foot,top?copper:coreTrim,top?oak:metal);
+            m.face(A.b,A.lip,B.lip,B.b,trim,metal);
+            m.face(A.lip,A.foot,B.foot,B.lip,coreTrim,metal);
+            if(top||v===1||v===5){
+               f.face(A.lip,A.lip2,B.lip2,B.lip,warmEdge,luminous);
+               if(top){
+                 const u=delta3(A.foot,A.back,.47),w=delta3(B.foot,B.back,.47);
+                 f.face(up(u,-.014),up(w,-.014),up(delta3(w,B.back,.073),-.014),up(delta3(u,A.back,.073),-.014),warmEdge,luminous);
+                 f.face(A.foot,up(A.foot,-.054),up(A.back,-.054),A.back,frame,brushed)
+               }
+            }
+            if(top||n%2===0)far.face(A.b,A.foot,B.foot,B.b,trim,metal)
+         }
+         if(!last||j===high&&k===count)m.face(cur.a,cur.b,cur.foot,cur.back,coreTrim,metal);
+         last=cur
+      }
+   }
+ }
+ // Form a triangular, sun-facing metal or stone return on the tangent of
+ // one bay. A top and bottom coordinate belong to their own surveyed ring.
+ function mullion(t,r,j,u,height,w,d,lean=0){
+    const a=rim(r,j,u,.049),b=rim(r,j,u+w,.049),k=rim(r,j,u+w*.542,d);
+    const A=up(rim(r,j,u-lean,.051),height),B=up(rim(r,j,u+w+lean,.051),height);
+    const K=up(rim(r,j,u+w*.542,d*1.216),height);
+    m.face(a,k,K,A,v===3?copper:stone,travertine);
+    m.face(k,b,B,K,coreTrim,metal);
+    const t1=delta3(a,k,.84),t2=delta3(A,K,.84);
+    f.face(up(t1,.182),up(k,.182),up(K,-.106),up(t2,-.106),copper,brushed);
+    shield(a,k,K,A);shield(k,b,B,K)
+ }
+ function lower(t,rings){
+   if(t.i===2)return;
+   const A=t.i===0,annex=t.i===3;
+   const bands=[
+      [1,5,9,first],[1,2,4,6,8,10,first],[1,6,first],[1,2,8,first],
+      [1,5,9,first],[1,3,4,7,8,12,13],[1,4,7,10,first],[1,4,8,first]
+   ][v];
+   let n=0;
+   for(let i of new Set(bands)){
+      if(i>=t.n||annex&&i!==1&&i!==first&&i!==bands[2])continue;
+      ledge(t,rings[i],i,n++)
+   }
+   if(annex)return;
+   arcade(t,rings[0]);
+   const face=A?7:15;
+   const flutes=[2,3,2,6,3,2,4,3][v];
+   if(v!==1&&v!==3&&v!==5&&v!==6)for(let j of [3,face]){
+      for(let k=0;k<flutes;k++){
+         const u=(k+.5)/flutes,d=v===3?.037:v===6?.061:.048;
+         mullion(t,rings[0],j,u-d*.5,7.334,d,v===3?.289:.434,v===0||v===4?.087:0)
+      }
+      // The glazed podium reads as a tall, recessed lobby. The supports
+      // splay out to meet the soffit without adding any ground footprints.
+      if(v===0||v===4||v===7){
+         for(let k of [-1,1]){
+            const u=k===-1?.5/flutes:1-.5/flutes;
+            for(let wing of [-1,1]){
+               const p=rim(rings[0],j,u,.317,4.512),q=rim(rings[0],j,u+wing*.14,1.121,7.052);
+               rail(m,p,q,.276,.151,copper,brushed,frame);brace(p,q,.281)
+            }
+         }
+      }
+   }
+   // Keep the lower rooms open behind the blue glass. The fine seam is
+   // on the skin; the leading edge and shadow return are real geometry.
+   for(let j of [3,face]){
+      const count=[2,3,3,6,2,2,4,4][v];
+      for(let k=0;k<count;k++){
+         const blade=(i)=>{
+            const r=rings[i],z=(i-1)/max(first-1,1);
+            let u=(k+.5)/count;
+            if(v===0)u=.5+(u-.5)*(.612+.889*z);
+            if(v===1)u=(k+1)/4+.049*sin((i-1)*PI*.5);
+            if(v===2)u=.497+(u-.5)*.701+.236*sin(z*PI*1.53+.653*t.i-.78);
+            if(v===4)u=.5+(u-.5)*1.64*cos(PI*(i-1)/4);
+            if(v===5)u=.5+(u-.5)*1.26+.081*sin(i*.677);
+            if(v===6)u=[.052,.333,.667,.948][k];
+            if(v===7)u+=((i-1)%4<2?1:-1)*.072;
+            u=max(.036,min(.964,u));
+            const width=[.044,.051,.061,.026,.047,.033,.063,.069][v],h=(k%2?.444:.309);
+            const d=v===3?.627:v===4?.669:h;
+            const l=rim(r,j,u-width*.5,.029),q=rim(r,j,u+width*.5,.029);
+            const m=rim(r,j,u,d);
+            return [l,m,q]
+         };
+         let lo=blade(1);
+         for(let i=1;i<min(15,t.n-1);i++){
+            const hi=blade(i+1);
+            if(!t.open.includes(i)){
+               const bright=k%2===1||v===2?copper:shell;
+               m.face(lo[0],lo[1],hi[1],hi[0],bright,metal);
+               bladeBody(lo,hi);
+               if(v===2||v===4||v===7){
+                  const a=delta3(lo[1],lo[2],.132),b=delta3(hi[1],hi[2],.132);
+                  m.face(lo[1],a,b,hi[1],shell,metal);
+                  m.face(a,lo[2],hi[2],b,coreTrim,metal)
+               }else m.face(lo[1],lo[2],hi[2],hi[1],v===6?0x39708e:coreTrim,metal)
+            }
+            lo=hi
+         }
+      }
+   }
+ }
+
+
+ // The canopy has a continuous waterproof skin, a warm underside,
+ // folded fascia and a narrow rain ledge. Its outer edge varies with
+ // the section, so the eight streets do not share an entrance outline.
+ function roofArc(u){
+   const a=abs(u),rise=1-u*u;
+   switch(v){
+    case 0:return 1.546*rise*(1-.827*u);
+    case 1:return a<=.41?1.121:a<=.71?.683*(.7-a)/.3+.461:.461*(1-a)/.3;
+    case 2:return rise*(1.121+.729*sin(4.551*u));
+    case 3:return 1.843*sqrt(max(0,rise));
+    case 4:return .219*rise+1.69*max(0,1-2*abs(a-.5));
+    case 5:return rise*(1.163+.801*cos(5.581*u));
+    case 6:return 1.233*abs(sin((u+1)*PI*1.5));
+    default:return .427*rise+1.157*(1-abs(2*(u*2.5+.5-floor(u*2.5+.5))-1))
+   }
+ }
+ function porch(a,z,arc){
+   const depth=[.351,.56,.387,.438,.561,.309,.542,.406][v];
+   const put=ctx.skin(depth),brow=u=>{
+      const e=1-u*u,h=arc(u);
+      const length=[2.957+1.223*u,2.247+.976*e,2.378+1.295*sin(2.61*u),
+         1.434+2.413*sqrt(e),1.06+3.349*abs(u),2.911+.859*cos(5.74*u),
+         1.793+1.292*abs(sin((u+1)*PI*1.5)),1.716+.946*abs(sin(2.5*PI*u))][v];
+      const lift=[1.181*u,-.14,.64*u,.26,.847*abs(u),.449*cos(6.13*u),.238,.623*abs(u)][v];
+      const A=[a*u,h,z],B=[(a+[.433,.283,.389,.264,.597,.616,.231,.433][v])*u,h+lift,z+length];
+      return {A,B,C:up(B,-depth),D:up(A,-depth)}
+   };
+   let p=brow(-1);
+   for(let k=0;k<20;k++){
+      const q=brow((k+1)/10-1);
+      put(p.A,p.B,q.B,q.A);
+      m.face(p.A,p.B,q.B,q.A,v===4||v===0?shell:band,metal);
+      m.face(p.C,p.D,q.D,q.C,k%4===0?copper:wood,oak);
+      m.face(p.B,p.C,q.C,q.B,v===7&&k%2?band:shell,metal);
+      const a0=up(p.C,.109),b0=up(q.C,.109);
+      rail(m,a0,b0,.089,.044,coreTrim);
+      rail(f,up(a0,-.079),up(b0,-.079),.052,.023,warmEdge,luminous);
+      if(k===0)m.face(p.A,p.D,p.C,p.B,coreTrim,metal);
+      if(k===19)m.face(q.A,q.B,q.C,q.D,coreTrim,metal);
+      if(k%2===0){
+         const A=delta3(p.C,p.D,.111),B=delta3(p.C,p.D,.963);
+         rail(f,up(A,-.069),up(B,-.069),.072,.069,gold,brushed,frame)
+      }
+      far.face(p.A,p.B,q.B,q.A,shell,metal);
+      far.face(p.B,p.C,q.C,q.B,accent,metal);
+      p=q
+   }
+   for(let s of sides){
+      const anchor=[s*5.71,3.156,14.56];
+      for(let j of [.713,.938]){
+         const p=brow(j*s).C;
+         rail(m,anchor,p,.225,.147,v===4?copper:accent,metal,frame);
+         brace(anchor,p,.225)
+      }
+   }
+ }
+
+
+ // The lower chord is profiled in elevation. Each bridge carries an
+ // independent soffit, with its actual underside available to Flight10.
+ // No suspended fitting crosses the two glazed floor strips.
+ function soffit(x0,x1,y,wide,main){
+   const n=wide?28:16,bottom=wide?.466:.41,w=main?2.43:1.066;
+   const thickness=.127,cast=ctx.skin(thickness);
+   const colour=blend(coreTrim,band,.384);
+   const station=(k,s)=>{
+      const u=k/n,t=2*u-1,a=abs(t);
+      const sag=[.681*sin(PI*u),.342+.286*abs(sin(PI*u*3)),.567+.297*s*sin(TAU*u),
+         .974*(1.-t*t),.891*(1.-a),.39+.368*sin(2.5*PI*u+s*.64),
+         .387+.276*abs(cos(TAU*u)),k%2?.667:.114][v];
+      return [mix(x0,x1,u),y-bottom-.14-(main?1:.32)*sag*(wide?1.39:1),g+w*s]
+   };
+   for(let k=1;k<=n;k++){
+      const a=station(k-1,-1),b=station(k-1,1),c=station(k,1),d=station(k,-1);
+      const material=v===1||v===4||v===5?oak:metal;
+      cast(up(a,thickness),up(b,thickness),up(c,thickness),up(d,thickness));
+      // On the asymmetric soffit both physical and rendered triangles
+      // are divided along a-c; the air above is outside the walkway.
+      m.face(a,b,c,d,k%3===0?band:colour,material);
+      for(let [p,q,s] of [[a,d,-1],[b,c,1]]){
+         m.face(p,q,up(q,thickness),up(p,thickness),shell,metal);
+         const A=[p[0],y-bottom-.022,p[2]],B=[q[0],y-bottom-.022,q[2]];
+         if(main){
+            const C=up(p,.081),D=up(q,.081);
+            m.face(C,A,B,D,coreTrim,metal);
+            solid((p[0]+q[0])*.5,p[2],q[0]-p[0]+.011,.076,min(p[1],q[1]),A[1],'beam');
+            far.face(p,q,B,A,accent,metal)
+         }
+         const shift=(a,d,b=0)=>[a[0],a[1]+b,a[2]-s*d];
+         f.face(shift(p,.151,-.012),shift(q,.151,-.012),shift(q,.205,-.012),shift(p,.205,-.012),warmEdge,luminous);
+         if(main){
+            const xx=v===7||v===4?k%2===0?1:.02:s>0?.28:.69;
+            const u=delta3(up(p,.04),up(q,.04),xx);
+            const arm=delta3(A,B,1-xx);
+            rail(f,[u[0],u[1],u[2]+s*.062],[arm[0],arm[1],arm[2]+s*.062],.083,.055,copper,brushed,accent)
+         }
+      }
+      const u=delta3(a,d,.066),t=delta3(b,c,.066);
+      f.face(up(a,-.019),up(b,-.019),up(t,-.019),up(u,-.019),v%2?wood:copper,brushed)
+   }
+ }
+
+
+ // Short envelope segments track both the rake of each exposed strut and
+ // the lateral drift of the louvres. No collider spans a full window.
+ function brace(A,B,w){
+    const dx=B[0]-A[0],dz=B[2]-A[2],L=hypot(dx,dz),N=max(1,Math.ceil(L/.71));
+    for(let i=0;i<N;i++){
+       const a=delta3(A,B,i/N),b=delta3(A,B,(i+1)/N);
+       solid((a[0]+b[0])/2,(a[2]+b[2])/2,L/N+w*.96,w+.012,min(a[1],b[1])-w/2,max(a[1],b[1])+w/2,'brace',atan2(-dz,dx))
+    }
+ }
+ function bladeBody(lo,hi){
+    const dx=lo[2][0]-lo[0][0]+hi[2][0]-hi[0][0],dz=lo[2][2]-lo[0][2]+hi[2][2]-hi[0][2];
+    const angle=atan2(-dz,dx),c=cos(angle),s=sin(angle);
+    const n=max(1,Math.ceil(hypot(hi[1][0]-lo[1][0],hi[1][2]-lo[1][2])/1.037));
+    for(let k=0;k<n;k++){
+       let x0=Infinity,x1=-Infinity,z0=x0,z1=x1;
+       for(let p of [k/n,(k+1)/n])for(let j=0;j<3;j++){
+          const [x,y,z]=delta3(lo[j],hi[j],p);
+          const X=x*c-z*s,Z=x*s+z*c;
+          x0=min(x0,X);x1=max(x1,X);z0=min(z0,Z);z1=max(z1,Z)
+       }
+       const x=(x0+x1)/2,z=(z0+z1)/2;
+       solid(x*c+z*s,-x*s+z*c,x1-x0+.019,z1-z0+.016,mix(lo[0][1],hi[0][1],k/n),mix(lo[0][1],hi[0][1],(k+1)/n),'wall',angle)
+    }
+ }
+
+
+ // A plinth follows the outward-facing bays only. Leave the two portal
+ // faces, the concourse and the inner returns clear. The back of each
+ // reveal coincides with the outside plane of the glazed shopfront.
+ function arcade(t,r){
+   if(![1,2,3,5,6].includes(v))return;
+   const j0=t.i===0?3:-1;
+   const shelter=v===3?ctx.skin(.362):null;
+   const corner=k=>k>0&&k<4;
+   const wall=v===1?0xd3bca3:v===3?0x213c57:v===5?0x8b5145:0x245a78;
+   for(let k=0;k<=4;k++){
+     const j=j0+k,a=r.a[(j+16)%16],b=r.a[(j+17)%16],isTip=corner(k);
+     const L=hypot(b[0]-a[0],b[2]-a[2]),ang=atan2(a[2]-b[2],b[0]-a[0]);
+     const p=(u,y,d)=>rim(r,j,u,d,y);
+     const cover=(l,h,lo,hi,d)=>{
+        const a=p((l+h)/2,(lo+hi)/2,.5*d);
+        solid(a[0],a[2],(h-l)*L+.014,d+.023,lo,hi,'wall',ang)
+     };
+     const strip=(batch,l,h,lo,hi,d,c,mat=metal)=>{
+        batch.face(p(l,lo,d),p(h,lo,d),p(h,hi,d),p(l,hi,d),c,mat)
+     };
+     const panel=(l,h,lo,hi,d,c,mat=travertine)=>{
+        const A=p(l,lo,d),B=p(h,lo,d),C=p(h,hi,d),D=p(l,hi,d);
+        m.face(A,B,C,D,c,mat);
+        m.face(A,D,p(l,hi,.041),p(l,lo,.041),c,mat);
+        m.face(C,B,p(h,lo,.041),p(h,hi,.041),c,mat);
+        if(lo>.12)m.face(A,p(l,lo,.041),p(h,lo,.041),B,coreTrim,metal);
+        if(hi<7.106)m.face(C,p(h,hi,.041),p(l,hi,.041),D,c,mat);
+        cover(l,h,lo,hi,d)
+     };
+     // With two mitred returns make an unbroken corner. A narrow metal
+     // joint keeps the individual stone/ceramic modules legible up close.
+     const joint=(y0,y1,d,c)=>{
+        if(!k)return;
+        const A=p(0,y0,d),B=rim(r,j-1,1,d,y0),C=up(B,y1-y0),D=up(A,y1-y0);
+        m.face(A,B,C,D,c,metal);shield(A,B,C,D)
+     };
+     if(v===1){
+        const ivory=0xede5cf,beige=0xb29477;
+        if(isTip){
+           panel(.001,.999,.017,7.343,.488,k===2?beige:ivory);joint(.017,7.343,.488,wall);
+           for(let i=0;i<7;i++){
+              strip(f,.008,.992,.412+i*.961,.435+i*.961,.495,wall);
+           }
+           if(k===2){
+              panel(.11,.89,.954,5.978,.539,coreTrim,metal);
+              for(let i=0;i<5;i++){
+                 const u=(i+.5)/5;
+                 rail(f,p(.14+u*.72,1.239,.547),p(.14+u*.72,5.658,.547),.091,.053,copper,brushed,gold)
+              }
+           }
+           continue
+        }
+        // Recessed two-storey masonry loggia with a real soffit, an
+        // arched intrados, individual voussoirs and a lit brass liner.
+        joint(.014,7.341,.488,wall);
+        const n=j===3?2:3,w=.43/L;
+        for(let i=0;i<=n;i++){
+           const u=i/n,l=max(0,u-w),h=min(1,u+w);
+           panel(l,h,.026,7.331,.488,ivory);
+           panel(l,h,.021,.496,.566,wall);
+           panel(l,h,3.121,3.331,.587,beige);
+           strip(f,l,h,3.252,3.291,.594,gold,brushed)
+        }
+        for(let i=0;i<n;i++){
+           const l=i/n+w,h=(i+1)/n-w;
+           const bend=(u,d,offset)=>p(mix(l,h,(1-cos(PI*u))*.5),3.219+2.608*sin(PI*u)+offset,d);
+           for(let a=0;a<8;a++){
+              const u=a/8,s=(a+1)/8,A=bend(u,.488,0),B=bend(s,.488,0);
+              m.face(A,B,p(.5*(l+h)-.5*(h-l)*cos(PI*s),7.332,.488),
+                 p(.5*(l+h)-.5*(h-l)*cos(PI*u),7.332,.488),ivory,travertine);
+              m.face(A,bend(u,.053,0),bend(s,.053,0),B,wall,travertine);
+              f.face(bend(u,.499,0),bend(s,.499,0),bend(s,.499,.305),bend(u,.499,.305),a%2?beige:wall,travertine);
+              f.face(bend(u,.411,-.016),bend(s,.411,-.016),bend(s,.476,-.016),bend(u,.476,-.016),warmEdge,luminous)
+           }
+           // Nothing protrudes beyond the .5 m deep stone jambs.
+           cover(l,h,3.219,7.332,.494)
+        }
+        strip(f,0,1,6.519,6.62,.495,beige,brushed);
+        strip(f,0,1,6.65,6.69,.498,0xfbf0dc,brushed)
+     }else if(v===2){
+        if(!isTip)continue;
+        for(let n=0;n<4;n++){
+           const level=i=>(n?4.123+.663*n:.38)+.397*sin((i-.566)*1.494);
+           const d=.47+.098*n;
+           const a=level(k),b=level(k+1),h=n?.278:.464;
+           const A=p(0,a,d),B=p(1,b,d),C=up(B,h),D=up(A,h);
+           m.face(A,B,C,D,n===3?accent:coreTrim,metal);
+           m.face(B,A,p(0,a,.046),p(1,b,.046),copper,metal);
+           m.face(C,D,p(0,a+h,.046),p(1,b+h,.046),accent,metal);
+           f.face(A,B,up(B,.043),up(A,.043),warmEdge,luminous);
+           cover(0,1,min(a,b),max(a,b)+h,d);
+           if(k>1)joint(a,a+h,d,accent)
+        }
+     }else if(v===3){
+        // A projecting curved rainwalk turns the corner. The sprung edge
+        // picks up the brass flutes of the double-height music room.
+        const station=(i,l)=>{
+            const I=(j+i+16)%16;
+            const a=r.a[I],E=rim(r,I-1,1,1),F=rim(r,I,0,1);
+            const X=(E[0]+F[0])*.5-a[0],Z=(E[2]+F[2])*.5-a[2],d=l/(X*X+Z*Z);
+            return [a[0]+X*d,4.278+.339*sin((k+i)*PI/5),a[2]+Z*d]
+        };
+        const A=station(0,.023),B=station(0,1.99),C=station(1,1.99),D=station(1,.023);
+        const lo=p=>up(p,-.362);
+        shelter(A,B,C,D);
+        m.face(A,B,C,D,frame,metal);
+        m.face(lo(A),lo(B),lo(C),lo(D),copper,oak);
+        m.face(B,C,up(C,-.139),up(B,-.139),shell,metal);
+        m.face(up(B,-.291),up(C,-.291),lo(C),lo(B),shell,metal);
+        m.face(up(B,-.139),up(C,-.139),up(C,-.291),up(B,-.291),coreTrim,metal);
+        if(k===0)m.face(A,B,lo(B),lo(A),frame,metal);
+        if(k===4)m.face(D,C,lo(C),lo(D),frame,metal);
+        f.face(up(B,-.369),up(C,-.369),up(delta3(C,D,.102),-.369),up(delta3(B,A,.102),-.369),warmEdge,luminous);
+        for(let i=0;i<(isTip?2:7);i++){
+           const u=(i+.5)/(isTip?2:7);
+           rail(f,up(delta3(B,C,u),-.379),up(delta3(A,D,u),-.379),.078,.053,frame)
+        }
+        if(isTip){
+           panel(.002,.998,.014,7.202,.25,0x1d3145,metal);
+           joint(.014,7.202,.25,band)
+        }else{
+           panel(0,1,.023,.727,.179,coreTrim,metal);
+           panel(0,1,5.433,7.228,.197,coreTrim,metal)
+        }
+        const n=isTip?4:12;
+        for(let i=0;i<n;i++){
+           const u=(i+.5)/n,a=k+u;
+           const base=isTip?.263:3.82+1.347*abs(sin(a*6.83)),c=isTip||i%3?0xd1a771:accent;
+           const d=.436+.25*cos(a*2.447)**2;
+           const l=u-.196/n,h=u+.196/n;
+           panel(l,h,base,7.238,d,c,metal);
+           if(isTip)strip(f,l,h,base+.28,base+1.074+.71*cos(1.64*a),d+.01,warmEdge,luminous)
+        }
+     }else if(v===5){
+        if(isTip){
+           panel(.001,.999,.012,7.227,.322,wall);joint(.012,7.227,.322,wall);
+           for(let k=0;k<9;k++){
+              strip(f,.007,.993,.937+.672*k,.969+.672*k,.33,0x573731,brushed);
+              for(let i=0;i<2;i++){
+                 const l=.011+.5*i;
+                 strip(f,l,l+.478,.976+.672*k,1.485+.672*k,.327,[0xa86447,0x754039,0xaa6b50][(k+i)%3],travertine)
+              }
+           }
+        }else{
+           panel(0,1,.015,.923,.296,wall);
+           panel(0,1,5.96,7.204,.251,wall);
+           const n=8;
+           for(let i=0;i<n;i++){
+              const l=i/n,h=(i+1)/n;
+              if(i<2||i>5)panel(l,h,.917,6.395,.291,i%2?0x744337:wall,travertine);
+              const top=i%2===0?6.749:4.375;
+              {
+                 const A=p(l,top,.322),B=p(h,i%2===0?4.375:6.749,.322);
+                 rail(m,A,B,.229,.124,0xc4855a,metal,0x6b4b48);
+                 rail(m,up(A,-2.37),up(B,-2.37),.166,.091,copper,metal,0xb66746)
+              }
+              cover(l,h,2.005,6.899,.446)
+           }
+           for(let k=0;k<5;k++){
+              const Y=k===0?1.976:k===1?4.34:5.622+(k-2)*.494;
+              beam(m,p(0,Y,.369),p(1,Y,.369),.161,.327,k>1?0xbb7856:0x5d453f,metal,'wall');
+              strip(f,0,1,Y-.073,Y-.051,.54,k===1?warmEdge:copper,k===1?luminous:brushed)
+           }
+        }
+     }else if(v===6){
+        // A hand-set ceramic corner. Shift the glazed openings between
+        // courses so the base and the top read as one sculpted object.
+        const nc=isTip?2:8;
+        for(let i=0;i<nc;i++){
+           const q=i/nc,u=(i+.5)/nc,l=q+.012/L,h=(i+1)/nc-.012/L;
+           const opening=!isTip&&i>=1&&i<nc-1;
+           const bottom=(i===3||i===4)?.54:i%3===0?2.118:.967;
+           const top=(i===3||i===4)?6.392:i%3===0?4.059:5.506;
+           for(const [lo,hi] of opening?[[.022,bottom],[top,7.218]]:[[.022,7.218]]){
+              const d=.296+.169*(1+cos((k+u)*6.707));
+              panel(l,h,lo,hi,d,i%2?0xe9e2ce:0xb9d5d4);
+              const n=Math.ceil((hi-lo)/.994);
+              for(let z=0;z<n;z++){
+                 const y=mix(lo,hi,z/n),w=mix(lo,hi,(z+1)/n);
+                 const c=hash(k+i*23+14,z*13);
+                 const glaze=[0x2c5d75,0x548f9c,0xbed8cf,0xe5eee3,0x24516e][floor(c*4.999)];
+                 const A=p(l,y+.024,d+.01),B=p(h,y+.024,d+.01),C=p(h,w-.024,d+.01),D=p(l,w-.024,d+.01);
+                 const M=p(u,mix(y,w,.51),d+.093);
+                 f.face(A,B,M,M,glaze,brushed);
+                 f.face(B,C,M,M,blend(glaze,coreTrim,.229),brushed);
+                 f.face(C,D,M,M,blend(glaze,shell,.433),brushed);
+                 f.face(D,A,M,M,glaze,brushed)
+              }
+           }
+        }
+        joint(.022,7.195,.289,wall)
+     }
+   }
+ }
+
+
  // A vaulted, top-lit concourse. The east and west mouths are aligned
  // with the lobby openings. The third entrance only exists on odd plots.
  function hall(){
   const a=5.71,front=14.56,end=15.92,rear=g-half,south=g+half;
-  const H0=5.91,arc=u=>H0+1.47*cos(u*PI/2),vault=ctx.skin(.246);
+  const H0=5.91,arc=u=>H0+roofArc(u),vault=ctx.skin(.246);
+  porch(a,end,arc);
   const faceAt=(u,z)=>[u*a,arc(u),z];
   for(let i=0;i<20;i++){
    const u=i*.1-1,w=u+.1;
@@ -369,8 +860,8 @@ function Twin10(ctx){
    }
    for(const z of [rear,3.53,7.64,11.02,14.494,15.87]){
     const p=up(faceAt(u,z),-.315),q=up(faceAt(w,z),-.315);
-    f.pole(p,q,.096,frame,brushed,6);
-    if(z>7)f.pole(up(p,-.095),up(q,-.095),.022,strip,luminous,5)
+    rail(f,p,q,.172,.109,frame,brushed,band);
+    if(z>7)rail(f,up(p,-.033),up(q,-.033),.042,.026,strip,luminous)
    }
    far.face(A,D,C,B,sky?glass:stone,plain)
   }
@@ -422,6 +913,7 @@ function Twin10(ctx){
  function bridge(i){
   const y=H[i],market=i===first,spur=market&&triple;
   const bottom=y-.41,roof=y+4.57;
+  soffit(-portal,portal,y,false,market);
   const rear=g-half,south=g+half;
   function deck(x,z,w,d,glazed=false){
    physical(m,x,z,w,d,glazed?y-.097:bottom,y,glazed?0x80acda:stone,glazed?shadedGlass:travertine,'slab');
@@ -452,15 +944,18 @@ function Twin10(ctx){
     const p=delta3(a,b,j/n),q=delta3(a,b,(j+1)/n);
     const rise=u=>{
      const r=u/n;
-     if(v===1||v===7)return market?.38+3.68*(1-abs(2*r-1)):3.99-(u%2)*1.49;
+     if(v===1)return market?(u%3?.749:3.899):2.249+1.51*cos(r*TAU);
+     if(v===7)return market?(u%2?3.757:.639):3.99-(u%2)*1.49;
      if(v===2||v===5)return market?2.239+1.81*sin(r*TAU):3.2+.86*cos(r*TAU);
-     if(v===3||v===4)return market?(u%2?3.85:.45):3.99-1.54*abs(2*r-1);
+     if(v===3)return market?3.95-2.341*sin(PI*r):3.99-1.54*abs(2*r-1);
+     if(v===4)return market?.479+3.479*(1-abs(2*r-1)):3.989-(u%2)*1.581;
+     if(v===6)return market?.486+3.167*abs(sin(r*PI*3)):1.95-.884*cos(PI*r*4);
      return market?.3+3.611*sin(PI*r):3.97-1.551*sin(r*TAU)**2
     };
     const A=up(p,rise(j)),B=up(q,rise(j+1));
-    m.pole(A,B,.119,accent,brushed,6);
-    if(j%2===1)f.pole(A,up(p,4.44),.027,frame,brushed,6);
-    if(!market&&j%3===0)m.pole(up(p,.294),B,.073,band,plain,6)
+    rail(m,A,B,.294,.153,shell,metal,copper);
+    if(j%2===1)rail(f,A,up(p,4.44),.069,.032,frame,brushed);
+    if(!market&&j%3===0)rail(m,up(p,.294),B,.152,.077,band,metal)
    }
   }
   side([-portal,y,south],[portal,y,south]);
@@ -623,16 +1118,39 @@ function Twin10(ctx){
   m.disc(x,y+h+.008,z,r*.904,.038,0x544036,plain,n);
   if(tree){
    rod(m,x,z,y+h,y+3.22,.139,wood,oak,8);
-   for(let i=0;i<6;i++){
-    const a=i*2.398,cx=x+1.081*cos(a),cz=z+.921*sin(a),cy=y+3.237+.27*(i%3);
-    f.pole([x,y+1.97,z],[cx,cy,cz],.061,wood,oak,6);
-    for(let j=0;j<8;j++){
-     const pt=(k,s,r)=>[cx+r*cos(k*PI/4),cy+s,cz+r*sin(k*PI/4)];
-     m.face(pt(j,-.61,.4),pt(j+1,-.61,.4),pt(j+1,.071,1.054),pt(j,.071,1.054),leaf[i%4]);
-     m.face(pt(j,.071,1.054),pt(j+1,.071,1.054),pt(j+1,.718,.418),pt(j,.718,.418),leaf[(i+1)%4]);
-     m.face(pt(j,.718,.418),pt(j+1,.718,.418),[cx,cy+.897,cz],[cx,cy+.897,cz],0x95b76c)
-    }
+   // Small kentia palms in the raised planters. Each leaf has a separate
+   // drooping tip, folded blade and three staggered cuts along the edge.
+   const seed=(x*41+z*61)|0;
+   const c0=[0x284f3b,0x3a6645,0x3d6d52,0x32614b][v%4];
+   const c1=[0x7e9c55,0x749b62,0x95a666,0x89ac65][v%4];
+   const n=14+(v%2),tilt=hash(seed,3)*TAU;
+   for(let i=0;i<n;i++){
+      const a=tilt+i*2.401+.34*hash(seed,i*93),t=i/n,dx=cos(a),dz=sin(a);
+      const R=(1.526+.63*hash(seed,i*5))*(1-.589*t*t);
+      const base=y+2.812+.412*t,h=1.127+.896*t+.264*hash(seed,i*23);
+      const sag=1.587-.913*t;
+      const c=blend(c0,c1,.142+.511*t+.267*hash(seed,i*7));
+      const w=.209+.144*hash(seed,i*29),roll=.602-.811*hash(seed,i*11);
+      const pt=(u,s,cut=0)=>{
+         const k=w*s*(u<.642?sin(PI*min(.49,u*.866)):max(0,(1-u)*2.54));
+         const d=u*R+cut;
+         return [x+d*dx-k*dz,base+h*u*(2-u)-sag*u*u*u+k*roll-.364*abs(k),z+d*dz+k*dx]
+      };
+      for(let j=0;j<4;j++){
+         const l=j/4,u=(j+1)/4;
+         const A=pt(l,0),D=pt(u,0);
+         for(const s of sides){
+            const B=pt(l,s,0),C=pt(u,s,u<1?.052:0),F=pt((l+u)*.5,s*.56,-.03);
+            const col=s>0?c:blend(c,c0,.419);
+            if(j===3)m.face(A,B,D,D,col);
+            else if(j===0)m.face(A,C,D,D,col);
+            else m.face(A,B,C,D,col);
+            if(j>0)f.face(F,pt(l,s*.926,.051),pt(l+.168,s*1.424,.059),pt(l+.135,s,.045),blend(c,c1,.358))
+         }
+      }
    }
+
+
    far.disc(x,y+1.27,z,.157,2.56,wood,plain,5);
    for(let i=0;i<8;i++){
     const point=(j,q,h)=>[x+q*cos(j*PI/4),y+h,z+q*sin(j*PI/4)];
@@ -851,6 +1369,7 @@ function Twin10(ctx){
  function crossing(D){
   const B=towers[1],x0=B.x+B.rx,x1=D.x-D.rx,w=x1-x0,cx=(x1+x0)/2,y=H[first];
   const top=y+4.57;
+  soffit(x0,x1,y,true,true);
   physical(m,cx,g,w,2*half,y-.466,y,stone,travertine,'slab');
   physical(m,cx,g,w,2*half,top-.19,top,0x91a8bf,metal,'slab');
   far.panel(cx,y-.27,g,w,.548,2*half,band,metal);
@@ -869,7 +1388,11 @@ function Twin10(ctx){
     const pt=(j,upper)=>{
      const u=j/members,arc=sin(u*PI);
      const a=(.48+.1*sign)*sin(u*TAU);
-     const curve=upper?4.063-arc*(2.89+a):.082+arc*(2.81-a);
+     let curve;
+     if(v===0)curve=upper?4.021-1.134*arc:.367+2.749*arc;
+     if(v===1)curve=upper?(j%4===2?2.039:4.041):.441+.333*(1-(j%2));
+     if(v===2)curve=upper?4.063-arc*(2.89+a):.082+arc*(2.81-a);
+     if(v===3)curve=upper?3.877-2.096*arc:1.337+.845*cos(2*TAU*u);
      return [x0+u*w,y+curve,z+sign*(upper?.056:.162)]
     };
     for(const upper of [true,false]){
@@ -879,7 +1402,7 @@ function Twin10(ctx){
      m.face(up(a,.132),up(b,.132),[b[0],b[1]+.132,b[2]+sign*.132],[a[0],a[1]+.132,a[2]+sign*.132],frame,metal);
      far.face(up(a,-.18),up(b,-.18),up(b,.18),up(a,.18),color,metal);
     }
-    if(j%2===1)f.pole(pt(j,true),pt(j,false),.033,accent,metal,6)
+    if(j%2===1)rail(f,pt(j,true),pt(j,false),.094,.036,accent,metal)
    }
    // These narrow continuous members bound the outer truss and sill.
    solid(cx,z+sign*.16,w,.338,y-.509,top+.044);
@@ -1058,7 +1581,7 @@ function Twin10(ctx){
  const frontEdge=15.26;
  for(const t of towers){
   const rings=Array.from({length:t.n},(_,i)=>ring(t,i));
-  distant(t,rings);filigree(t,rings);
+  distant(t,rings);filigree(t,rings);lower(t,rings);
   for(let i=0;i<t.n;i++){
    const r=rings[i],opening=t.open.includes(i);
    if(i)slab(r,t.open.includes(i-1),opening);

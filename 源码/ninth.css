@@ -272,15 +272,19 @@ body:has(#shade:not([hidden]) :is(.sunClock,.construction)) #hud,body:has(#b9) #
  #content #chartButtons button{width:22px;height:22px}
  #sheet.atlas #chartFrame{width:fit-content;margin:auto}
 }
-#content .districts9{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-#sheet.atlas #index9 .targets{height:min(43dvh,442px)}
+#content .districts9{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#sheet.atlas #index9 .targets{height:clamp(159px,calc(88dvh - 373px),442px)}
+#sheet.atlas #index9 .districts9{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#749d91 #f4f1e7}
 #lifeBody .choice9.tours9{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:850px) and (orientation:portrait){
- #sheet.atlas #index9 .targets{height:clamp(106px,calc(91dvh - min(57vw,365px) - 354px),338px)}
- #content .districts9 button{padding:4px 1px}
+ #sheet.atlas #index9 .targets{height:clamp(113px,calc(91dvh - min(57vw,365px) - 368px),338px)}
+ #sheet.atlas #index9 .districts9{max-height:107px}
+ #content .districts9 button{padding:7px 1px;min-height:31px}
 }
 @media(max-height:615px) and (orientation:landscape){
- #sheet.atlas #index9 .targets{height:max(86px,calc(96dvh - 205px))}
+ #sheet.atlas #index9 .targets{height:max(86px,calc(96dvh - 209px))}
+ #sheet.atlas #index9 .districts9{max-height:99px}
+ #sheet.atlas #index9 .districts9 button{min-height:29px}
 }
 .weave9{width:1.9em;height:1.9em;display:inline-block;vertical-align:middle;margin-right:.58em;border-radius:50%;background-color:var(--shade);box-shadow:inset 0 0 0 1px #153a3529}
 .weave9.print1{background:repeating-linear-gradient(155deg,var(--shade) 0 3px,#eee6d5 3px 7px)}

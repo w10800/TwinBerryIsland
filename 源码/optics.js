@@ -233,7 +233,12 @@ const optics=(()=>{
       const high=eye.y>73;
       const cabin=Trips.active&&(Trips.active.kind!=='airTour10'||Trips.active.view!==0);
       const gap=high&&!cabin?eye.y-airspace.clearance(eye.x,eye.z):0;
-      const near=gap>156?2.481:gap>81?1.058:gap>26?.38:.085;
+      // A lookout with a fixed remote lens sees no foreground cabin.
+      // At 1 km the normal walking clip would collapse window and hull
+      // depths into one value. Return to the walking range on exit.
+      const scope=Trips.active?.kind==='airportOverlook10'?Trips.active:null;
+      const near=scope?(scope.index===1?51:scope.index===0?23:8):
+         gap>156?2.481:gap>81?1.058:gap>26?.38:.085;
       const limit=eye.y>401?8752:5000;
       if(cam.near!==near||cam.far!==limit){cam.near=near;cam.far=limit;cam.updateProjectionMatrix()}
    }

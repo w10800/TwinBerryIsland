@@ -2474,21 +2474,100 @@ const Boroughs10=(()=>{
     }
  }
 
+ // Each street directory and the island map share the same street paths.
+ // Make the north-up plate only when rendered. Both sides use one texture.
+ function guideArt(q,p,W,H){
+    const navy='#123749',ink='#183f49',gold='#f4ce8e',paper='#fff3d9';
+    const fill=(x,y,w,d,c)=>{p.fillStyle=c;p.fillRect(x,y,w,d)};
+    const dot=(x,y,r,c)=>{p.fillStyle=c;p.beginPath();p.arc(x,y,r,0,2*PI);p.fill()};
+    const type=(s,x,y,px,w,c=paper,align='left',weight=600)=>{
+       p.fillStyle=c;p.textAlign=align;p.textBaseline='middle';
+       p.font=weight+' '+px+'px "PingFang SC","Microsoft YaHei",sans-serif';
+       p.fillText(s,x,y,w)
+    };
+    const mapX=225,mapZ=293,k=172/max(q.w*.82,q.d*.82);
+    const ex=x=>mapX+(x-q.x)*k,ez=z=>mapZ+(z-q.z)*k;
+    fill(0,0,W,H,navy);fill(26,99,716,3,gold);
+    type(q.name,29,56,52,437);
+    type('街 区 导 览',606,42,20,143,gold,'right');
+    type('ISLAND   GUIDE',606,72,15,156,'#abced3','right');
+    fill(631,24,106,56,gold);
+    type(String(q.index+1).padStart(2,'0'),684,55,38,94,navy,'center');
+    // A numbered index is readable from the same four-metre E zone.
+    const keys=q.marine?[{x:q.buildings[12].x,z:q.buildings[12].z,title:'西帆塔'},
+       {x:q.buildings[13].x,z:q.buildings[13].z,title:'东帆塔'},
+       {x:q.buildings[11].x,z:q.buildings[11].z,title:'海钓码头'}]:
+       [...(q.civicSites||[]),q.ravine].filter(a=>a?.entry);
+    const spot=i=>keys[i].type==='oasis'||keys[i].type==='ravine'?'#337558':'#205272';
+    const symbol=(i,x,y,r)=>{
+        dot(x,y,r+2,paper);dot(x,y,r,spot(i));
+        type(String(i+1),x,y+1,r*1.32,2*r,paper,'center',750)
+    };
+    p.save();p.beginPath();p.rect(29,123,390,338);p.clip();
+    fill(29,123,390,338,q.marine?'#94cdcd':'#bbd1aa');
+    const rect=(x,z,w,d,c)=>fill(ex(x)-k*w/2,ez(z)-k*d/2,k*w,k*d,c);
+    const road=(pts,w,c='#f6ecce')=>{
+        if(!pts?.length)return;
+        p.beginPath();p.lineJoin='round';p.lineCap='round';
+        for(let [x,z] of pts)p.lineTo(ex(x),ez(z));
+        p.strokeStyle=c;p.lineWidth=max(1.14,w*k);p.stroke()
+    };
+    if(q.marine)rect(q.x,q.z-9,388,61,'#d5c398');
+    for(const b of q.buildings)rect(b.x,b.z,b.rx*2||(b.c?21:17),b.rz*2||(b.c?17:21),b.n>12?'#506f7b':'#78897f');
+    SlowStreets10.map(q,road);
+    if(q.circles10)Circles10.map(q,road);
+    for(const a of q.ways10?.links||[])road(a.points,a.width);
+    for(const a of q.express10?.links||[])road(a.points,a.width,'#597780');
+    for(let i=0;i<keys.length;i++){
+       const a=keys[i];
+       if(!q.marine)rect(a.x,a.z,a.rx*2||41,a.rz*2||40,spot(i)==='#337558'?'#79aba0':'#9aaaa0');
+       symbol(i,ex(a.x),ez(a.z),11)
+    }
+    dot(ex(q.x+8.24),ez(q.z+10),9,paper);dot(ex(q.x+8.24),ez(q.z+10),6,'#ba4434');
+    dot(56,151,21,navy);type('北',56,151,19,28,paper,'center');p.restore();
+    dot(464,150,9,'#f6916c');type('你在这里',489,151,23,196,gold);
+    for(let i=0;i<keys.length;i++){
+       const head=keys[i].title||keys[i].name||q.name,y=207+i*56;
+       symbol(i,464,y,16);type(head.split(' · ').at(-1),496,y+2,25,242)
+    }
+    fill(28,485,712,45,'#234c59');
+    type(q.marine?'帆塔连廊    ·    海风号巴士':'街口可查步行路线    ·    城际接驳免费',384,508,22,669,paper,'center',500)
+ }
  function marker(q){
     const g=new T.Group(),m=model(g,false);
-    m.panel(0,1.174,0,2.493,2.344,.188,styles[q.style-1],stone,.033);
+    m.panel(0,1.343,0,2.493,1.891,.184,styles[q.style-1],stone,.036);
+    for(let sign of [-1,1]){
+       m.panel(sign*1.214,1.21,0,.042,2.166,.215,brass,bronze);
+       m.panel(sign*.941,.257,0,.172,.514,.188,slate,bronze);
+       m.panel(sign*.941,.143,0,.245,.286,.211,sand,stone);
+       m.panel(0,2.249,sign*.112,2.365,.021,.028,light,lamp)
+    }
+    m.panel(0,.419,0,2.491,.068,.201,brass,bronze);
     m.panel(0,2.296,0,2.578,.094,.258,brass,bronze);
-    m.panel(0,2.171,-.138,2.345,.046,.049,light,lamp);
     m.end();
-    R8.plaque(g,0,1.72,-.107,q.name,String(q.index+1).padStart(2,'0')+'     /     TWIN BERRY',2.42,PI,{bg:'#1c4050',rim:'#eac58b',ink:'#fff6e2'});
-    R8.plaque(g,0,1.736,.113,q.name,'T W I N    B E R R Y',2.42,0,{bg:'#1c4050',rim:'#eac58b',ink:'#fff6e2'});
+    const artwork={drawing:'directory/'+q.key,pixels:552,paint:(p,w,h)=>guideArt(q,p,w,h)};
+    for(let sign of [-1,1])R8.plaque(g,0,1.363,.103*sign,q.name,'',2.346,sign<0?PI:0,artwork);
     g.position.set(q.x+8.236,q.G,q.z+10.017);
     block(g.position.x,g.position.z,2.493,.211,0,q.G,q.G+2.331,'sign');
     q.near.add(g)
  }
  for(let q of areas){
    q.id=q.marine?'azurePier':'ward'+q.key;
-   Trips.point(q.id,q.name,q.x+8.11,q.G,q.z+7.911,PI,-.072,q.theme+'街区。街口有楼层和店铺导览，附近有 '+q.buildings.length+' 栋建筑。',3.879);
+   // Give arrivals a sightline to the theatre, arcade or paired towers.
+   // Keep the guide two metres behind or to one side for both players.
+   const x=q.x+8.11,z=q.z+7.911;
+   const arriveAt={bay:'west',aero:'hall',falls:'hall',sail:'walk',south:'west',
+       quiet:'west',hearth:'west',seaside:'west',forest:'walk',garden:'podium',
+       fruit:'west',lake:'west',head:'podium',red:'west',north:'walk'};
+   const focus=arriveAt[q.key];
+   const aim=q.marine?q.hero:focus==='west'?q.centres.find(p=>p.x<q.x&&p.z>q.z):
+      focus==='hall'?q.centres[0]:q.sideSquare||q.centres.find(p=>p.type==='twin')||q.centres[0];
+   let yaw=q.marine?-1.943:Math.atan2(aim.x-x,z-aim.z);
+   let tilt=q.marine?.185:aim.type==='twin'||aim.type==='podium'?.218:aim.type==='oasis'?.012:.069;
+   if(focus==='walk'){
+      yaw=q.key==='sail'?-.138:q.key==='north'?-1.507:-.318;tilt=.017
+   }
+   Trips.point(q.id,q.name,x,q.G,z,yaw,tilt,q.theme+'街区。街口有楼层和店铺导览，附近有 '+q.buildings.length+' 栋建筑。',3.879);
    Trips.shortcuts[q.id]=()=>guide(q);marker(q)
  }
  function show(q,x,y,z,quality){

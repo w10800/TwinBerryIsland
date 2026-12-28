@@ -104,7 +104,15 @@ const Lookout=(()=>{
    ['合瓣水台','flowerAxis10',[3762,54,-1374],[3785,23,-1419],62,[3781,47,-1355],[3788,27,-1414],65],
    ['江畔礼堂','sqB3',[5555.883,31.634,-1001.001],[5559.399,33.96,-1015.948],69],
    ['澜江西口','riverWest10',[444,10.7,-1687],[463,2.2,-1665],58],
-   ['澜江入海','riverEast10',[8308,14,-1658],[8289,2,-1681],58]
+   ['澜江入海','riverEast10',[8308,14,-1658],[8289,2,-1681],58],
+   ['归帆步行桥','sailWalk10',[-3923,56,521],[-3905,26,570],56],
+   ['蝶汀谷 · 花溪','valeWing',[-3591.7,87,68.4],[-3670.3,1.81,16],68],
+   ['柳叶桥下','valeDrift',[-3680.072,3.41,-36.177],[-3679.43,2.198,-33.225],61],
+   ['林梢风铃','valeNest',[-3735,14,-5],[-3722,11,-18.317],58],
+   ['月溪柴窑','meadowG04',[-2011.395,130.49,-1394.112],[-2004.237,130.645,-1398.558],62],
+   ['帆影星盘','meadowG31',[-4955.252,32.406,147.793],[-4962.447,29.406,156.229],59],
+   ['听岚斜梯','inclineRidge10',[5442,154,-3154],[5395,85,-3209],61],
+   ['珊瑚月影剧场','meadowG23',[-4470.135,18.67,464.227],[-4462.97,15.67,455.765],59]
  ];
  function compose(id,t,pan=0,tilt=0,zoom=1){
    const [title,dest,p,target,f,phone,aim,vf]=stations[id],vertical=innerWidth/innerHeight<.963&&!!phone;
@@ -183,7 +191,7 @@ const Lookout=(()=>{
    const wheel=e=>{if(Trips.active===s&&!state.modal){e.preventDefault();zoom(clamp(e.deltaY*.00136,-.44,.44))}};
    const s={kind:'survey10',title:'双莓岛 · 自由航拍',pad:true,exit:null,
      buttons:[['KeyC',()=>mode?'平移':'转动',()=>mode=1-mode],
-       ['KeyR','全岛',home],['KeyF','留影',()=>Trips.snapshot('山海双城 · 航拍')],
+       ['KeyR','全岛',home],['KeyF','留影',()=>Trips.snapshot('澜江与山城 · 航拍')],
        ['KeyE','在此落地',choose,'main'],['KeyQ','返回',()=>Trips.leave(true)]],
      enter(){
        canv.addEventListener('wheel',wheel,{passive:false});

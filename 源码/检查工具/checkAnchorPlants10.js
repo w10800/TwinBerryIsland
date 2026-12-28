@@ -94,7 +94,7 @@
  try{
     for(const id of toggles)if(partial9[id])partial9[id]=null;
     clearKeys();stopMotion();state.peer=null;state.seat=0;state.travel='';
-    check(A.groups.length===544&&A.used<=6965&&A.used>=5100,'coverage',A.groups.length,A.used);
+    check(A.groups.length===1273&&A.used<=14514&&A.used>=14000,'coverage',A.groups.length,A.used);
     for(let i=0;i<A.used;i++){
        const p=A.sample(i),x=p.x,z=p.z,y=groundY(x,z),r=Arteries10.distance(x,z);
        const tree=p.model<4,expected=tree?'trunk':p.model<8?'shrub':'boulder';
@@ -141,7 +141,7 @@
        check(pos.array.every(Number.isFinite)&&ix.array.every(i=>i>=0&&i<pos.count),'geometry',o.name);
        R.buffer+=o.instanceMatrix.array.byteLength+o.instanceColor.array.byteLength
     }
-    check(R.groups>=505&&R.views===R.groups*9,'walk coverage');
+    check(R.groups>=1260&&R.views===R.groups*9,'walk coverage');
  }finally{
     toggles.forEach((k,i)=>partial9[k]=before[i]);state.seat=seat;state.peer=peer;state.nav=nav;
     clearKeys();place(save.x,save.z,save.yaw,save.pitch,save.y);A.update(cam,2,true)

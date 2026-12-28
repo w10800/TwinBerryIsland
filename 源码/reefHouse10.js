@@ -329,16 +329,30 @@ function ReefHouse10(ctx){
    each(outer,(a,b,i)=>{
      const j=(i+1)%B,u=eye[i],v=eye[j];
      deck(u,a,b,v);
-     m.face(u,a,b,v,0xc7d2cc,stone);
+     // A continuous timber walk follows the overhang. Its seams split
+     // the actual slab instead of drawing a thin second floor on top.
+     const plank=(p,q,k)=>{
+       const bend=.024*cos(TAU*k*4/B+.319)+.019*sin(TAU*k*3/B-.882);
+       return [p,P(p,q,.067),P(p,q,.072),P(p,q,.424),P(p,q,.759+bend),P(p,q,.77+bend),
+          P(p,q,.785+bend),P(p,q,.79+bend),P(p,q,.937),P(p,q,.944),q]
+     };
+     const A=plank(u,a,i),D=plank(v,b,j);
+     const timber=i%6===1?0xd2ae88:0xc9a681;
+     const bands=[[teak,ipe],[gold,metal],[0xc4d0cd,stone],[0xcdd5d1,stone],[0x367482,stone],
+        [0x528c94,stone],[gold,metal],[timber,ipe],[gold,metal],[0x436e78,stone]];
+     for(let k=0;k<bands.length;k++)m.face(A[k],A[k+1],D[k+1],D[k],...bands[k]);
+     // Warm guide lights on the water side, uninterrupted at the bends.
+     const foot=lift(railLine[i],.132),foot1=lift(railLine[j],.132);
+     lip(m,foot,foot1,.087,bronze,metal);
+     if(i%6!==3)lip(m,lift(foot,.052),lift(foot1,.052),.034,amber,lineLight);
      m.face(lift(v,-deckDepth),lift(b,-deckDepth),lift(a,-deckDepth),lift(u,-deckDepth),0x8caaae,pearl);
      lip(m,a,b,deckDepth,chalk,pearl);lip(m,u,v,deckDepth,bronze,metal);
      const ca=P(u,a,.067),cb=P(v,b,.067);
-     f.face(lift(u,.011),lift(ca,.011),lift(cb,.011),lift(v,.011),teak,ipe);
-     rod(lift(ca,.023),lift(cb,.023),.031,gold,metal,6);
+     rod(lift(ca,.019),lift(cb,.019),.022,gold,metal);
      const ra=railLine[i],rb=railLine[j];
      upright(m,ra,rb,H+.084,H+1.168,0x96c9d3,glazing);
      strip(m,lift(ra,1.19),lift(rb,1.19),.066,.087,gold,metal);
-     strip(f,lift(ra,.114),lift(rb,.114),.146,.096,bronze,metal);
+     strip(f,lift(ra,.065),lift(rb,.065),.084,.096,bronze,metal);
      fin(ra[0],H+.626,ra[2],.054,1.157,.054,bronze,metal);
      edge(ra,rb,.104,H,H+1.234);
      if(i%3===0){
@@ -569,7 +583,7 @@ function ReefHouse10(ctx){
    const ride=from=>Lift10.ride({id:id+(s>0?'E':'W'),title:name,stops,from,to:3-from,depth:sill-wait,half:1.114,slack:1.104,clearance:8.45});
    meta.lift.push({name,side:s,locations});
    // Shallow bronze returns cover the end of the structural core.
-   solid(m,x,z,4.364,shaft,0,H+3.641,ink,metal);
+   solid(m,x,z,4.364,shaft,0,H+3.641,0x265066,metal);
    for(let d of S){
     const u=x+d*2.194;
     m.panel(u,H/2,z,.052,H-.209,3.88,teak,oak);
@@ -611,11 +625,71 @@ function ReefHouse10(ctx){
      action('lift'+(s>0?'E':'W')+(idx+1),x,y,s*wait,2.268,
        name+(idx?' · 返回海底展厅':' · 前往鲸翼花园'),()=>ride(idx+1))
    }
-   solid(m,x,z,4.709,4.665,H+3.641,.238,snowShell,pearl);
+   // The lift overruns are part of the roof garden even at river distance.
+   // Return the rainscreen around the rear and terminate it in a small
+   // shell with its own raised edge, modelled underside and walkable top.
+   const capSkin=ctx.skin(.177),signedPower=v=>Math.sign(v)*abs(v)**.562;
+   const lid=(i,j)=>{
+      const a=TAU*i/36,u=j/5,b=signedPower(cos(a)),v=signedPower(sin(a));
+      return [x+u*(2.877+.251*v)*b,
+         H+3.963+.463*(1-u*u)+u*(.061*b-.076*v+.057*b*v),
+         z+s*u*v*(2.839+.232*b)]
+   };
+   // Shared apex and wrap seam avoid a pinwheel of split normals. Use the
+   // very same triangles for the character's footing and overhead clearance.
+   const vertices=[lid(0,0)],indices=[];
+   const triangle=(a,b,c)=>{
+      if(s>0)indices.push(a,c,b);else indices.push(a,b,c);
+      capSkin(vertices[a],vertices[b],vertices[c])
+   };
+   for(let j=1;j<=5;j++){
+      const start=vertices.length;
+      for(let i=0;i<36;i++)vertices.push(lid(i,j));
+      for(let i=0;i<36;i++){
+         const a=start+i,b=start+(i+1)%36;
+         if(j===1)triangle(0,a,b);
+         else{triangle(a-36,a,b);triangle(a-36,b,b-36)}
+      }
+   }
+   const cap=new T.BufferGeometry();
+   cap.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3));
+   cap.setIndex(indices);cap.computeVertexNormals();
+   m.primitive(cap,0,0,0,1,1,1,snowShell,pearl);
+   cap.dispose();
+   for(let j=0;j<36;j++){
+      const a=lid(j,5),b=lid(j+1,5);
+      lip(m,a,b,.198,ice,pearl);
+      lip(m,lift(a,-.126),lift(b,-.126),.061,cyan,lineLight);
+      m.face(lift(a,-.193),lift(b,-.193),lift(lid(j+1,1),-.649),lift(lid(j,1),-.649),teak,oak);
+      if(j%3===0)rod(lift(lid(j,1),.024),lift(lid(j,5),.024),.023,gold,metal)
+   }
+   for(let d of S){
+      const u=x+d*2.219;
+      // The longer timber fins frame a low-blue glass inset. Bronze pins
+      // align with the deck railing, leaving the lift doors unobstructed.
+      m.panel(u,H+1.879,z,.105,3.612,4.202,0x7bbed1,pearl);
+      for(let j=0;j<10;j++){
+         const back=z+s*(j-4.5)*.419;
+         const bottom=.163+.83*(.5+.5*sin(j*.53+d*.907));
+         m.panel(u+d*.086,H+(3.619+bottom)*.5,back,.147,3.619-bottom,.072,j%2?0xcea475:ice,j%2?ipe:pearl);
+         m.panel(u+d*.168,H+bottom+.147,back,.027,.247,.069,amber,lineLight)
+      }
+      wall(u,z,.451,4.201,H+.079,H+3.65)
+   }
+   const back=z+s*2.098;
+   m.panel(x,H+1.842,back,4.363,3.652,.102,0x417f91,pearl);
+   for(let j=-8;j<=8;j++){
+      const h=.331+.195*cos(j*.407);
+      m.panel(x+.25*j,H+1.859,back+s*.114,.054,3.493,.147,h>.4?snowShell:gold,h>.4?pearl:metal);
+      m.panel(x+.25*j,H+1.83,back+s*.195,.063,h,.047,cyan,lineLight)
+   }
+   for(let j=0;j<2;j++)m.panel(x,H+(j?3.578:.138),z,4.814,.118,4.562,gold,metal);
+   wall(x,back,4.393,.486,H+.077,H+3.67);
+   solid(m,x,z,4.69,4.647,H+3.641,.107,snowShell,pearl);
    m.panel(x,H+3.63,z-s*2.216,4.39,.054,.107,amber,lineLight);
    m.panel(x,7.536,sill*s-.064*s,3.88,.081,.16,cyan,lineLight);
-   const high=H+3.88;
-   for(let n=0;n<5;n++)f.panel(x+(n-2)*.621,high+.012,z,.038,.021,3.981,gold,metal)
+   m.panel(x,H+3.318,z-s*2.147,4.486,.217,.079,ice,pearl);
+   m.panel(x,H+3.19,z-s*2.21,4.041,.042,.046,cyan,lineLight)
  }
  const brassTone=0xbda37e;
  elevator(1);elevator(-1);
@@ -713,7 +787,41 @@ function ReefHouse10(ctx){
     }
    }
  }
- const stoneG=new T.IcosahedronGeometry(1,0);
+ // Reuse the riverbank leaf atlas for a single middle-distance batch.
+ // Fronds are rooted in the beds and fold out in three dimensions. Dense
+ // ginger stems and the flowers above remain visible from the seat.
+ const arbour=QuayPlant10.batch(),leafTint=new T.Color();
+ function spray(pt,yaw,h,spread,width,tile,colour,drape=0){
+    const ux=sin(yaw),uz=cos(yaw),nx=uz,nz=-ux;
+    const colour3=leafTint.set(colour);
+    const base=new V(ux*.19,.87,uz*.19).normalize(),top=new V(ux*.774,.534,uz*.774).normalize();
+    const tip=(t,k)=>{
+       const r=t*spread,shade=.64+.572*t,side=width*k;
+       return arbour.vertex(new V(pt[0]+r*ux+nx*side,
+         pt[1]+t*h+drape*(4*t*(1-t))-.177*abs(side)*t,
+         pt[2]+r*uz+nz*side),t<.637?base:top,colour3,shade,tile,.5+.5*k,t)
+    };
+    let a=tip(0,-1),b=tip(0,1);
+    for(let t of [.47,1]){
+       const c=tip(t,1),d=tip(t,-1);
+       arbour.face(a,b,c,d);a=d;b=c
+    }
+ }
+ function fanCrown(x,z,y,size,seed){
+    const a=seed*.612,side=sin(a)*size*.09,lean=cos(a)*size*.108;
+    const base=[x,y,z],joint=[x+side*.945,y+size*.824,z+lean*.927];
+    const tip=[x+side*.904,y+size*1.473,z+lean];
+    m.pole(base,joint,.096*size,0x897058,oak,7);
+    m.pole(joint,tip,.081*size,0x947556,oak,7);
+    for(let j=0;j<11;j++){
+       const t=(j+.5)/11,az=a+j*2.399;
+       const r=size*(.289+1.126*sqrt(1-t))*(.739+.276*hash(seed,j));
+       const h=size*(t*1.466-.749+.17*hash(47,j));
+       spray(tip,az,h,r,size*(.184+.171*hash(seed+j,77)),12+j%2,
+          j%3?0xc2d6ac:0xf8e6ad,.38*size)
+    }
+    wall(x+.46*side,z+.48*lean,.221*size,.216*size,y,y+size*1.51)
+ }
  function bed(x,z,s,wide,height,seed,bench){
    const steps=20;
    function outline(i,t,dy){
@@ -723,9 +831,9 @@ function ReefHouse10(ctx){
    for(let i=0;i<steps;i++){
      const a=outline(i,1,.655),b=outline(i+1,1,.655),c=outline(i,.923,.661),d=outline(i+1,.923,.661);
      lip(m,a,b,.643,0xd5c7b4,stone);
-     f.face(a,b,d,c,gold,metal);
-     rod(lift(a,-.124),lift(b,-.124),.023,amber,lineLight);
-     f.face(c,d,[x,height+.584,z],[x,height+.584,z],0x303e33,plain);
+     m.face(a,b,d,c,gold,metal);
+     lip(m,lift(a,.018),lift(b,.018),.055,amber,lineLight);
+     m.face(c,d,[x,height+.584,z],[x,height+.584,z],0x303e33,plain);
      if(i%2===0)edge(a,outline(i+2,1,.65),.218,height,height+.746)
    }
    wall(x,z,wide*1.68,1.94,height,height+.731);
@@ -733,20 +841,28 @@ function ReefHouse10(ctx){
      const u=x+j*wide*.25,v=z+s*(.573*(j/3)**2-.231);
      const h=.712+.283*hash(seed,j);
      foliage(u,height+.614,v,h,seed+j);
-     m.primitive(stoneG,u,height+.749,v,.649,.39,.475,j%2?0x58815b:0x436c50)
+     const base=[u,height+.617,v],phase=j*2.389+seed;
+     for(let k=0;k<6;k++){
+        const salt=hash(seed+21*k,j-33),bloom=(j+seed)%3===0&&k%3===0;
+        const crown=k%2===0?.677:1.165,ht=h*(crown+.577*salt);
+        spray(base,phase+k*2.392,ht,.524+.246*salt,.578+.226*salt,
+           bloom?4+seed%4:(k+j+seed)%4,bloom?0xffefe1:k%2?0xcbdeb9:0xc5dddf,.121)
+     }
+     if(bench&&j===(seed%2?2:-2)||!bench&&j===0)
+        fanCrown(u,v,height+.636,bench?1.679:1.314+.226*hash(seed,-7),seed)
    }
    if(!bench)return;
    const P=(u,d)=>[x+u,height,z+s*(1.541+d+.624*u*u/(wide*wide))];
    for(let j=0;j<12;j++){
     const u=(j-6)*wide*.109,v=(j-5)*wide*.109;
     const a=P(u,.05),b=P(v,.05),c=P(v,.766),d=P(u,.766);
-    f.face(lift(a,.447),lift(b,.447),lift(c,.447),lift(d,.447),teak,ipe);
+    m.face(lift(a,.447),lift(b,.447),lift(c,.447),lift(d,.447),teak,ipe);
     f.face(lift(a,.346),lift(d,.346),lift(c,.346),lift(b,.346),bronze,metal);
     for(let [p,q] of [[a,b],[d,c]]){
       lip(f,lift(p,.449),lift(q,.449),.104,teak,ipe);
       rod(lift(p,.352),lift(q,.352),.019,amber,lineLight)
     }
-    f.face(lift(a,.541),lift(b,.541),lift(b,.951),lift(a,.951),0x488284,wool);
+    m.face(lift(a,.541),lift(b,.541),lift(b,.951),lift(a,.951),0x488284,wool);
     if(j%3===0)f.panel(a[0],height+.44,a[2],.058,.902,.074,bronze,metal);
     if(j%4===0)f.panel(d[0],height+.182,d[2]-s*.301,.123,.367,.541,bronze,metal)
    }
@@ -758,7 +874,7 @@ function ReefHouse10(ctx){
     bed(26.642*t,18.757*s,s,3.643,H,171+s+t*5,false)
    }
  }
- stoneG.dispose();
+ arbour.finish(m.parent,'鲸翼花园 · 棕榈与海姜',QuayPlant10.foliage);
  // Approach maps and the two accessible portals. The map base is clear
  // of the host concession line. Raised inlay shows both shells in miniature.
  const view=(id,eye,target,fov)=>meta.views.push({id,eye,target,fov});

@@ -80,13 +80,19 @@ const Nature10=(()=>{
  function atlas(x,z){
     if(x> -1515&&x<1577&&z> -1631&&z<421)return true;
     if(x>-936&&x< -192&&z>424&&z<1342||x>301&&x<1179&&z>493&&z<1192||x> -281&&x<211&&z> -2822&&z< -2202)return true;
-    if(x>1736&&x<5146&&z> -584&&z<179||x>1550&&x<1821&&z>-211&&z<197)return true;
-    if(x>1564&&abs(z+390)<108||x>1480&&x<1896&&z>=-210&&z<192)return true;
+    // Retain the terminal, taxiways, runway lights and the rail forecourt.
+    // Measure the approach by climbing back along the final descent. Allow
+    // trees beyond it only where terrain and crown stay below the aircraft.
+    if(x>1804&&x<4895&&z> -523&&z<119||x>1480&&x<1896&&z>=-220&&z<147)return true;
+    if(x>1564&&x<7860&&abs(z+390)<108){
+       if(x<5010||groundY(x,z)+39>.091*(x-4580))return true
+    }
     return false
  }
  // A coarse distance grid supplies height, but route protection uses the
  // true road edge and the swept radius of the canopy at turns.
  function protectedAt(x,z){
+    if(partial9.airportOverlook?.reserved(x,z,5.7))return true;
     if(partial9.pocketVale?.reserved(x,z,3.9)||partial9.meadowParks?.reserved(x,z,4.7))return true;
     if(partial9.estuaryTown?.reserved(x,z,4.28)||partial9.flowerAxis?.reserved(x,z,3.6)||partial9.tideLandings?.reserved(x,z,5.6))return true;
     if(partial9.pearlBanks?.reserved(x,z,4.25)||partial9.pearlParks?.reserved(x,z,6))return true;
@@ -102,6 +108,24 @@ const Nature10=(()=>{
     if(q&&((x-q.x)/q.w)**2+((z-q.z)/q.d)**2<.79)return true;
     if(Province.star10?.reserve(x,z,4.12)||partial9.walk100?.reserved(x,z,3.7))return true;
     return false
+ }
+ // Trim only the crowns which overlap the observation deck's two
+ // long-lens sightlines. A feathered edge retains the surrounding grove.
+ function lensHeight(x,y,z,h){
+    const park=partial9.airportOverlook;
+    if(!park||x<1745||x>2730||z<84||z>304)return h;
+    const eye=park.eye;
+    for(const shot of park.shots){
+       const [tx,ty,tz]=shot.target,dx=tx-eye.x,dz=tz-eye.z;
+       if(dx<=0)continue;
+       const u=((x-eye.x)*dx+(z-eye.z)*dz)/(dx*dx+dz*dz);
+       if(u<=0||u>=1)continue;
+       const r=abs((x-eye.x)*dz-(z-eye.z)*dx)/hypot(dx,dz),width=6.65+u*34+h*.328;
+       if(r>=width+9)continue;
+       const maxH=max(4.18,(eye.y+(ty-eye.y)*u-y-3.86)/1.19);
+       h-=max(0,h-maxH)*(.991-.991*S(width,width+9,r))
+    }
+    return h
  }
  function getCell(i,j,renew=true){
     const key=tileKey(i,j),known=active.get(key);
@@ -133,7 +157,8 @@ const Nature10=(()=>{
           if(spec>.91*chance*tolerance)continue
        }else if(grade>6.66||grade>3.96&&spec>.18)continue;
        const seaward=-coast(x,z),m=hash(329+b,-667+a*331);
-       const h=(9.36+8.433*hash(a*3-41,b+89)+wet*5.48)*(1-.46*S(1.46,6.33,grade))*(.76+.24*S(0,36,seaward));
+       const height=(9.36+8.433*hash(a*3-41,b+89)+wet*5.48)*(1-.46*S(1.46,6.33,grade))*(.76+.24*S(0,36,seaward));
+       const h=lensHeight(x,y,z,height);
        const kind=seaward<36&&m<.72-.32*humidity&&grade<4.3?4:floorKind(y,wind,m);
        out[n]=x;out[n+1]=y;out[n+2]=z;out[n+3]=h;out[n+4]=kind;
        out[n+5]=hash(a*43+7,b*761+6);

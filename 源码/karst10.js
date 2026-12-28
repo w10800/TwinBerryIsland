@@ -326,19 +326,29 @@ const Karst10=(()=>{
       vec3 p=q*vec3(.184,.239,.184);
       vec3 a=texture2D(rock10,p.yz).rgb*f.x+texture2D(rock10,p.zx).rgb*f.y+texture2D(rock10,p.xy).rgb*f.z;
       vec3 b=texture2D(grain10,(p.xz+.52*p.y)*.244).rgb;
+      // Veins follow the local change in slope. Break broad, flat highlights
+      // without displacing the water contact or moving the navigation surface.
+      vec3 coarse=texture2D(grain10,q.xz*.114+q.y*vec2(.121,.045)+a.rg*.223).rgb;
+      N=normalize(N+(coarse-.5)*.312+(a.brg-a.rrr)*.504);
       float facet=clamp(.29+dot(a,vec3(.76,1.92,.63)),.23,1.72);
       float ripple=sin(q.y*5.03+q.x*.76+q.z*.47+5.7*b.r+1.4*a.r);
       float seam=smoothstep(.86,.98,ripple)*smoothstep(.27,.73,b.b);
+      float line=abs(q.y-.14+(a.b-.24)*.441);
       float wet=1.-smoothstep(.08,3.94,q.y+1.55*(b.g-.4));
+      float rind=.50+.50*sin(q.y*.874+.237*q.x+.169*q.z+1.81*b.g+coarse.b*.76);
       float flicker=texture2D(ripple10,p.xz*.54+p.y*.36+vec2(clock10*.034,-clock10*.057)).g;
       vec3 ray=launch10-q;float d=max(.17,length(ray));ray/=d;
       float pool=max(0.,dot(N,ray))/(.58+.147*d*d);
       float spec=pow(max(.0,dot(reflect(-ray,N),v)),43.);
       vec3 coveLight=vec3(.92,.53,.237)*(pool*.813+spec/(.39+.114*d*d));
       float direct=.72+.26*dot(N,normalize(vec3(.42,.84,-.52)));
-      vec3 tint=c*direct*(.79+.21*b.b)*facet*(1.-.22*seam);
+      vec3 tint=c*direct*(.733+.276*b.b)*facet*(1.-.287*seam);
+      tint*=mix(vec3(.711,.781,.824),vec3(1.175,1.086,.996),smoothstep(.089,.818,rind));
+      tint*=.673+.411*coarse.g+.118*smoothstep(.769,.965,rind);
       vec3 glints=vec3(.062,.317,.367)*wet*(.178+.761*smoothstep(.671,.977,flicker+.211*a.b));
       vec3 col=tint*mix(vec3(1.),vec3(.41,.69,.746),wet)+coveLight+glints*(.356+.577*facet);
+      col*=.653+.347*smoothstep(.012,.691,line);
+      col+=vec3(.089,.179,.192)*smoothstep(.733,.94,flicker+.19*b.b)*(1.-smoothstep(.031,1.663,line));
       float haze=1.-exp(-.009*max(0.,distance(q,cameraPosition)-22.));
       gl_FragColor=vec4(mix(col,vec3(.021,.047,.056),haze*haze),1.);
       #include <tonemapping_fragment>
@@ -358,9 +368,13 @@ const Karst10=(()=>{
       vec3 a=texture2D(ripple10,st).rgb;
       vec3 f=texture2D(grain10,st*vec2(1.793,.322)+a.rg*.048).rgb;
       float silk=smoothstep(.29,.82,a.g*.414+f.b*.883);
-      float trim=smoothstep(.0,.167,min(tc.x,1.-tc.x));
+      float strands=texture2D(grain10,vec2(tc.x*1.773+.064*a.r,tc.y*.117-clock10*.141)).g;
+      float uneven=.117*(f.g-.563)+.121*(strands-.44)+tc.y*.094*(a.b-.5);
+      float trim=smoothstep(.0,.143,min(tc.x,1.-tc.x)+uneven);
       float lace=.57+.43*cos(31.41*tc.x+5.12*f.g+2.11*a.r);
       float alpha=trim*(.103+.223*silk+.273*silk*lace+.27*smoothstep(.62,1.,tc.y));
+      alpha*=.261+.923*smoothstep(.059,.887,strands*1.184+.284*silk-.157);
+      alpha*=1.-.577*smoothstep(.13,.61,a.b+.38*f.g-.316*tc.y);
       gl_FragColor=vec4(mix(vec3(.315,.678,.677),vec3(.932,1.,.987),.275+.52*silk)*(1.-.43*night10),alpha);
       #include <colorspace_fragment>
     }`
@@ -571,9 +585,16 @@ const Karst10=(()=>{
  // Reflections are sampled from the mirrored underground scene. The bed
  // remains visible through the translucent water, especially below the eye.
  const glide={value:new T.Vector2()},wetMatrix={value:new T.Matrix4()},mirrorMap={value:null};
+ const cascades=[[.218,-1,9.311,16.914],[.486,1,6.674,27.414],[.741,1,7.446,17.178],[.757,1,5.191,13.218]];
+ // The waterfall and the pool use the same along-channel datum and impact
+ // line. The farthest contact is only a few metres from its nearest bank.
+ const pools=cascades.map(([frac,side,span])=>{
+    const d=frac*length;
+    return new T.Vector3(d,vault(d).w*.767*.795*side,span*.411)
+ });
  const waterMaterial=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,depthWrite:false,
-   uniforms:{...stoneAtmosphere,mirror10:mirrorMap,project10:wetMatrix,hull10:glide},
+   uniforms:{...stoneAtmosphere,mirror10:mirrorMap,project10:wetMatrix,hull10:glide,basins10:{value:pools}},
    vertexShader:`uniform float clock10;uniform mat4 project10;uniform vec2 hull10;
      varying vec4 rim;varying vec3 worldP;varying vec2 channel;
      void main(){
@@ -585,13 +606,29 @@ const Karst10=(()=>{
        worldP=p;
        rim=project10*vec4(p,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
      }`,
-   fragmentShader:`uniform vec2 hull10;uniform sampler2D ripple10,mirror10,grain10;uniform float clock10;
+   fragmentShader:`uniform vec2 hull10;uniform vec3 basins10[4];uniform sampler2D ripple10,mirror10,grain10;uniform float clock10;
      varying vec4 rim;varying vec3 worldP;varying vec2 channel;
      void main(){
        vec2 st=channel*vec2(.098,.158)+vec2(-clock10*.069,.036*clock10);
        vec4 a=texture2D(ripple10,st);
        vec4 b=texture2D(ripple10,st*.51-a.rg*.049-vec2(.057,.049)*clock10);
        vec2 warp=(a.rg-.5)+(b.gb-.5)*.556;
+       float churn=0.,rings=0.;
+       for(int i=0;i<4;i++){
+          vec3 box=basins10[i];vec2 flow=channel-box.xy;
+          if(abs(flow.x)>box.z+8.6||abs(flow.y)>9.3)continue;
+          // An irregular curtain hits the water along a short line. Wave
+          // fronts travel away from its ends, losing strength as they spread.
+          flow.y+=box.y*.043*sin(.74*flow.x);
+          vec2 delta=vec2(max(0.,abs(flow.x)-box.z*.842),flow.y);
+          float r=length(delta)+.631*warp.y;
+          float q=texture2D(grain10,flow*.286+warp*.386-vec2(.012,.129)*clock10).g;
+          float rimPulse=sin(r*6.477-clock10*5.017+q*1.416)*exp(-.392*max(.0,r));
+          warp+=vec2(warp.y+.39,rimPulse)*rimPulse*.943;
+          rings+=max(.0,rimPulse)*.531;
+          float air=1.-smoothstep(.14,1.935+1.041*a.b,r+.341*q);
+          churn=max(churn,air*smoothstep(.239,.751,q*.923+b.g*.452+air*.24));
+       }
        vec3 eye=normalize(cameraPosition-worldP);
        float f=.216+.784*pow(1.-clamp(eye.y,0.,1.),3.);
        vec2 tex=rim.xy/max(.001,rim.w)*.5+.5;
@@ -603,7 +640,9 @@ const Karst10=(()=>{
        vec3 liquid=mix(tint,reflected*vec3(.71,.95,.975),f*.91);
        float glitter=smoothstep(.661,.975,a.a*b.a+.274*b.b);
        liquid+=vec3(.154,.341,.374)*glitter*.43+vec3(.53,.723,.731)*wake*(.42+.72*a.g);
-       gl_FragColor=vec4(liquid,clamp(.543+.384*f+.352*wake,.51,1.));
+       liquid=mix(liquid,vec3(.315,.732,.764),min(.59,rings*.74));
+       liquid=mix(liquid,vec3(.612,.882,.89),churn*.881);
+       gl_FragColor=vec4(liquid,clamp(.543+.384*f+.352*wake+.422*churn+.083*rings,.51,1.));
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`
@@ -669,6 +708,29 @@ const Karst10=(()=>{
           return point(q,side*max(4.448,x),-1.626+(high*(.711+.247*sin(PI*u))+.573*crest)*t+size*pow(t,3))
        },(u,t)=>stone.clone().multiplyScalar(.781+.251*sin(8*u+f)+.24*t))
      }
+   }
+   // Overlapping shelves lead from the columns into the water.
+   // Keep the boat lane, pier approaches and navigation lights unobstructed.
+   const rng=rnd(7919+Math.floor(a*53.19));
+   for(let side of [-1,1])for(let d=a+1.286;d<b-1.8;d+=rng(3.19,8.36)){
+      const {w,opening}=vault(d);
+      if(w<8.772||opening<.481)continue;
+      const centre=w*rng(.747,.859);
+      for(let j=0,count=2+Math.floor(rng(0,4));j<count;j++){
+         const mid=d+(j?rng(-1.91,1.91):0),s=section(mid);
+         const x=centre+(j?rng(-1.07,1.529):.268);
+         const radius=min(x-5.143,rng(1.32,3.193)*(j?rng(.32,.82):1));
+         if(radius<.303)continue;
+         const h=radius*rng(.329,.739),r=rng(.668,1.331),az=rng(0,tau);
+         const col=tint(mid,s.at(x*side,h*.716),1).multiplyScalar(rng(.537,.807));
+         body.grid(9,4,(u,t)=>{
+            const k=az+u*tau+t*.147;
+            const e=radius*(.868+.141*sin(3*k-2*t)+.079*cos(5*k+t))*(1-pow(t,4));
+            const level=-1.586+(1.586+h)*(.01+.99*(1-pow(1-t,2.1)));
+            return s.at(side*max(4.943,x+cos(k)*e),
+               level+h*(.155*sin(k*3.+az)+.137*cos(2*k))*(1-t*t),r*e*sin(k))
+         },(u,t)=>col.clone().multiplyScalar(.628+.51*t+.117*cos(tau*u+az)))
+      }
    }
    const modelled=body.mesh(g,mineral,'方解石与深色灰岩');
    panels.push({g,a,b,sheet,modelled});return g
@@ -761,7 +823,7 @@ const Karst10=(()=>{
    fill.position.set(6,11,-8);world.add(ambient,fill,lamp);
    const start=portals[0].entrance-1,end=portals[1].entrance+1,count=Math.ceil((end-start)/41);
    for(let i=0;i<count;i++)reach(L(start,end,i/count),L(start,end,(i+1)/count),world);
-   for(let [frac,side,span,h] of [[.218,-1,9.311,16.914],[.486,1,6.674,27.414],[.741,1,7.446,17.178],[.757,1,5.191,13.218]])altar(world,frac,side,span,h);
+   for(let [frac,side,span,h] of cascades)altar(world,frac,side,span,h);
    for(let d=30;d<length-58;d+=19.769){
       const v=vault(d),s=section(d),k=Math.round(d/19.769)%2?1:-1,x=k*max(4.021,min(7.21,v.w*.805)),
         p=s.at(x,.971),g=group('暗河 · 引航灯',world),light=model(g,false);

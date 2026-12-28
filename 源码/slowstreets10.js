@@ -529,6 +529,140 @@ const SlowStreets10=(()=>{
    n.mouth10=['walk','bay','transition','tee','cross'][motor];
    return true
  }
+ // At the town guide, Liner100.access takes the four sides of a
+ // 13.876 m walking square. Elsewhere use the two pavement ends.
+ function ordinaryArm(q,s,n,dir){
+   if(!n?.main||!localJunction(q,n)||n.doubleTurn||s.b-s.a<14)return null;
+   if(n.edges.some(p=>p.doubleWay||p.mall10||p.sail10||p.shift10))return null;
+   const arms=n.edges.filter(p=>p.motor);
+   if(arms.length<3)return null;
+   const h=s.road.orientation,edge=dir===1?s.b:s.a,side=h?dir:-dir;
+   const hub=!n.h.j&&!n.v.j;
+   const into=arms.find(v=>v!==s&&v.road===s.road);
+   const right=arms.find(v=>v.road!==s.road&&(v.prev===n?1:-1)===side);
+   const left=arms.find(v=>v.road!==s.road&&v!==right);
+   const incoming=s.service.filter(l=>l.dir===dir&&l.a<=edge+.03&&l.b>=edge-.03);
+   const exit=p=>p&&p.service.some(a=>a.dir===(p.prev===n?1:-1)&&incoming.some(b=>b.seed===a.seed));
+   const turn=exit(right),through=exit(into);
+   const back=incoming.some(a=>a.folded&&s.service.some(b=>b.seed===a.seed&&b.dir!==dir))&&!through;
+   if(!hub&&into&&!s.traffic&&!n.shop)return null;
+   if(!!s.road.j&&into&&!incoming.length&&!s.traffic)return null;
+   if(s.openings?.some(g=>g.a<edge+12.76&&g.b>edge-12.76))return null;
+   const centre=h?n.x:n.z;
+   return {n,dir,edge,side,hub,into,right,left,turn,through,back,bus:hub&&s.bus,
+      walk:hub?centre-dir*6.938:edge-dir*1.98,stop:edge-dir*3.978}
+ }
+ // Driver coordinates: u increases ahead of the driver, v to their
+ // right. Split at the street's own changes of grade, just like the lane.
+ function laneArrows(s,m,kit){
+   const r=s.road,R=s.driveWidth*.5,all=m.hub&&!r.j;
+   const width=!r.j?1.52:R*.497;
+   const distance=all&&m.bus?12.472:8.97;
+   if(s.b-s.a<distance*2+4.3)return;
+   const X=m.edge-m.dir*distance,sign=m.side;
+   if(s.openings?.some(g=>g.a<X+2&&g.b>X-2))return;
+   const ivory=0xf2ead5;
+   function draw(offset,kind){
+      if(!kind)return;
+      function ribbon(u,w,la,ra,lb=la,rb=ra){
+         const a=X+m.dir*u,b=X+m.dir*w;
+         const from=min(a,b),to=max(a,b),cuts=meters(r,from,to);
+         const across=(d,p,q)=>sign*(offset+p+(q-p)*(d-a)/(b-a));
+         for(let j=1;j<cuts.length;j++){
+            const c=cuts[j-1],d=cuts[j],x=across(c,la,lb),y=across(c,ra,rb),v=across(d,la,lb),z=across(d,ra,rb);
+            band(kit,r,c,d,min(x,y),max(x,y),min(v,z),max(v,z),.025,ivory,-1,1)
+         }
+      }
+      if(kind==='ahead'){
+         ribbon(-1.531,.274,-.091,.091);
+         ribbon(.274,1.292,-.486,.486,-.025,.025)
+      }else if(kind==='back'){
+         ribbon(-1.412,.58,.366,.538);
+         ribbon(.58,.917,.366,.538,.069,.247);
+         ribbon(.58,.917,-.538,-.366,-.247,-.069);
+         ribbon(.917,1.026,-.247,.247);
+         ribbon(.038,.58,-.538,-.366);
+         ribbon(-.839,.038,-.473,-.431,-.873,-.031)
+      }else{
+         const t=kind==='right'?1:-1;
+         const a=(u,w,v1,v2,v3=v1,v4=v2)=>ribbon(u,w,t*v1,t*v2,t*v3,t*v4);
+         a(-1.481,.118,-.582,-.394);
+         a(.118,.309,-.582,-.394,-.491,-.231);
+         a(.309,.501,-.491,.213,-.246,.213);
+         a(-.018,.405,.213,.235,.213,.952);
+         a(.405,.828,.213,.952,.213,.235)
+      }
+   }
+   const next=m.into?'ahead':m.left?'left':m.right?'right':null;
+   const outer=m.turn?'right':m.through?'ahead':m.right?'right':next;
+   if(!r.j){
+      draw(width,m.back?'back':next);
+      draw(4.396,m.bus?'back':outer)
+   }else draw(width,m.back?'back':outer)
+ }
+ function approachMarks(q,s,m,kit){
+    const r=s.road,R=s.driveWidth*.5,k=m.side,d=m.walk;
+    const N=max(2,floor((R-.286)/.866)),w=m.hub?.932:1.096;
+    const base=m.hub?.032:.026;
+    for(let i=-N;i<=N;i++)strip(kit,r,d-w,d+w,.866*i,.418,base,0xf1ebd9,-1,1);
+    strip(kit,r,m.stop-.119,m.stop+.119,k*R*.5,R-.392,.029,0xf3edd9,-1,1);
+    s.zebras.push(d);
+    if(m.hub){
+       const u=d-m.dir*1.317,v=m.edge-m.dir*4.364;
+       for(const i of [-1,1]){
+          strip(kit,r,min(u,v),max(u,v),i*.114,.078,.021,0xf2ba58,-1,1);
+          for(const k of [1.586,4.317]){
+             const a=d-m.dir*k;
+             strip(kit,r,a-.464,a+.464,3*i,.116,.023,0xe7e2ce,-1)
+          }
+       }
+       // A terminal coach reverses at station 19.7 on a radius of 4.32.
+       // Its swept opening cannot carry a solid centreline.
+       if(m.bus){
+          const centre=(r.orientation?m.n.x:m.n.z)-m.dir*19.7;
+          for(let j=0;j<8;j++){
+             const a=.143+j*PI/8,b=a+.127;
+             const p=(t,w)=>pt(r,centre+m.dir*w*sin(t),k*w*cos(t),.024);
+             kit.face(p(a,4.261),p(a,4.379),p(b,4.379),p(b,4.261),0xe4bb77,-1)
+          }
+       }
+    }
+    laneArrows(s,m,kit)
+ }
+ // A few curved guide dashes stay inside the walking square. No stripe
+ // enters a fourth arm, an unpaved shoulder or an upstream bus stop.
+ function centreGuides(n,kit){
+    const {x,z}=n,y=max(n.h.grade(x),n.v.grade(z));
+    const Y=y+.032;
+    for(const u of [-1,1])for(const v of [-1,1]){
+       const X=x+7.888*u,Z=z+7.888*v;
+       // Tactile paving is inlaid, with no duplicate coplanar quads.
+       for(let i=-2;i<=2;i++)
+          kit.horizontal(X+u*i*.152,y+.024,Z,.122,.753,i%2?0xe0bb74:0xc19450,-1);
+       // The 6.32 metre turning radius and the 1.805 m lane offset
+       // are the same as Traffic10's swept ninety-degree turn.
+       if(n.turnHead)continue;
+       const point=(a,r)=>[x+u*(8.125-r*sin(a)),Y,z+v*(8.125-r*cos(a))];
+       for(let j=0;j<4;j++){
+          const t=.443+j*.189,b=t+.098;
+          const A=point(t,6.243),B=point(b,6.243),C=point(b,6.397),D=point(t,6.397);
+          if(u*v<0)kit.face(A,B,C,D,0xddd6bd,-1);
+          else kit.face(D,C,B,A,0xddd6bd,-1)
+       }
+    }
+    if(n.turnHead)for(const s of n.edges){
+       if(!s.motor)continue;
+       const m=s.prev===n?s.inkA:s.inkB;if(!m?.back)continue;
+       const h=s.road.orientation;
+       const p=(a,R)=>h?[x+m.dir*R*sin(a),Y,z+m.dir*R*cos(a)]:
+          [x-m.dir*R*cos(a),Y,z+m.dir*R*sin(a)];
+       for(let k=0;k<10;k++){
+          const a=.058+PI*k/10,b=a+.158;
+          kit.face(p(a,3.739),p(a,3.901),p(b,3.901),p(b,3.739),0xf4cf84,-1)
+       }
+    }
+ }
+
  function crossings(n,s,dir){
    if(!n||n.junction10||!s.motor||s.kind==='access'||s.b-s.a<13)return false;
    if(!n.h.j&&!n.v.j)return true;
@@ -546,8 +680,9 @@ const SlowStreets10=(()=>{
    if(!s.motor||L<2)return;
    const h=r.orientation,R=s.driveWidth*.5;
    const paint=0xede5ca,amber=0xf2ba58;
+   const first=s.inkA=ordinaryArm(q,s,s.prev,-1),last=s.inkB=ordinaryArm(q,s,s.next,1);
    const line=(lo,hi,side,w,y,c,glow=0)=>{
-      lo=max(a,lo);hi=min(b,hi);
+      lo=max(first?a+(first.bus?10.186:4.364):a,lo);hi=min(last?b-(last.bus?10.186:4.364):b,hi);
       // No longitudinal paint on top of a merging lane or zebra.
       if(s.openings)for(const p of s.openings){
          if(hi<=p.a||lo>=p.b)continue;
@@ -563,7 +698,7 @@ const SlowStreets10=(()=>{
         for(let d=a+5;d<b-2;d+=12.38)line(d,d+.27,dir*5.81,.126,.024,0xffdc99,1);
         // A pair of forward lane chevrons points the right way on both
         // sides of the median. East is +X and south is +Z.
-        if(L<34)continue;
+        if(L<34||(dir===1?last:first))continue;
         const side=(h?1:-1)*dir;
         const d=dir===1?b-11.4:a+11.4;
         if(s.openings?.some(p=>d>p.a-1.46&&d<p.b+1.46))continue;
@@ -588,6 +723,8 @@ const SlowStreets10=(()=>{
         line(d,d+.203,k*2.393,.152,.024,0xf7cd7c,1)
    }
    for(const side of [-1,1]){
+     const guide=side===1?last:first;
+     if(guide){approachMarks(q,s,guide,kit);continue}
      const n=side===1?s.next:s.prev;
      if(n?.doubleWay||n?.edges.some(v=>v.sail10))continue;
      const arms=localJunction(q,n)?n.edges.filter(e=>e.motor):null;
@@ -663,7 +800,11 @@ const SlowStreets10=(()=>{
  function crossing(q,n,kit,past){
    if(n.doubleWay)return DoubleWay10.crossing(n.doubleWay,kit,past);
    if(n.dogleg10&&Dogleg10.centre(q,n,kit,past))return;
-   if(localJunction(q,n)&&streetMouths(q,n,kit,past))return;
+   if(localJunction(q,n)&&streetMouths(q,n,kit,past)){
+      if(!n.h.j&&!n.v.j&&n.edges.length===4&&n.edges.every(s=>(s.prev===n?s.inkA:s.inkB)?.hub))
+         centreGuides(n,kit);
+      return
+   }
    const {x,z,h,v}=n,y=max(h.grade(x),v.grade(z));
    const X=v.width/2,Z=h.width/2;
    const arm=(r,dir)=>n.edges.find(s=>s.road===r&&(dir>0?s.prev:s.next)===n);

@@ -175,7 +175,8 @@ function actorsUpdate(t,dt){
  }
  if(seenChat!==peer.seq&&peer.chat){seenChat=peer.seq;toast(peerNow()+'　'+peer.chat,3.5);tone(780)}
  bubble.hidden=!peer.chat;bubble.textContent=peer.chat;
- tagText.textContent=peerNow()+' · '+Math.round(d)+' m'+(peer.mode?'　'+peer.mode:'');
+ const activity=peer.mode==='飞行翼'?'喷射背包':peer.mode;
+ tagText.textContent=peerNow()+' · '+Math.round(d)+' m'+(activity?'　'+activity:'');
  showLabel(peerTag,x,y+(peer.boat?2.7:peer.mode==='飞行翼'?3.56:2.36),z,same&&d>.6&&d<75)
 }
 

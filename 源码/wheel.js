@@ -378,7 +378,7 @@ const MoonWheel=(()=>{
     }else if(s.delay>0&&((s.delay-=dt)<=0))s.view=s.beforeView;
     if(s.clock>=60)Trips.finish('wheel');
     Trips.status('+'+pos.y.toFixed(1)+' m　·　'+(s.view===3?'合影':s.view===0?'西侧海面':s.view===1?'三叠瀑':'舱外')+'　'+Math.floor(s.clock)+' / 120 秒',
-     s.flash>0?'一起看镜头　'+Math.ceil(s.flash):s.clock>51&&s.clock<73?'到轮顶了 · 切换望瀑视角，或拍一张合照':'拖动环顾 · 按 E 换饮品，N 看日落，B 换晚霞',s.clock/120);
+     s.flash>0?'一起看镜头　'+Math.ceil(s.flash):s.clock>51&&s.clock<73?'到轮顶了 · 切换望瀑视角，或拍一张合照':'拖动环顾 · 按 E 换饮品，N 看日落，Shift + B 换晚霞',s.clock/120);
     if(s.clock>=120&&!s.flash&&!(s.delay>0))out()
    };
    s.lens=()=>{

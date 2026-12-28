@@ -721,6 +721,48 @@ const AirTour10=(()=>{
  solids(standX,standZ,0,true);
 
 
+ // Soft contact under the wheel bogies, nacelles and belly. The same
+ // metre-scaled pattern serves the two parked aircraft and TB 108. The
+ // moving patch stays horizontal as the aeroplane pitches for rotation.
+ const apronShade=(()=>{
+   const size=34;
+   const texture=R8.canvasTexture(512,512,(p,w,h)=>{
+      p.translate(w*.5,h*.5);p.scale(w/size,h/size);
+      function shadow(x,z,width,depth,strength,a=0){
+         p.save();p.translate(x,z);p.rotate(a);p.scale(width,depth);
+         const b=p.createRadialGradient(0,0,.03,0,0,1);
+         b.addColorStop(0,'rgba(13,30,39,'+strength+')');
+         b.addColorStop(.61,'rgba(14,26,35,'+.588*strength+')');
+         b.addColorStop(1,'rgba(18,39,42,0)');
+         p.fillStyle=b;p.fillRect(-1,-1,2,2);p.restore()
+      }
+      shadow(0,.9,3.027,13.59,.36);shadow(0,.93,1.739,12.46,.266);
+      shadow(0,-10.157,6.6,2.871,.279);
+      shadow(0,9.198,.699,.863,.926);
+      for(let k of [-1,1]){
+         shadow(6.942*k,-.538,9.151,3.637,.286,-.21*k);
+         shadow(4.344*k,3.241,1.563,2.693,.528);
+         shadow(2.339*k,-1.271,.837,1.286,.886);
+         for(let j of [-1,1])shadow(2.339*k,-1.271+.388*j,.422,.341,.838)
+      }
+   },'机腹与轮胎接触光影');
+   const mat=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,
+      polygonOffsetFactor:-1,polygonOffsetUnits:-1,opacity:.94});
+   const unit=new T.PlaneGeometry(size,size);unit.rotateX(-PI/2);
+   const o=new T.InstancedMesh(unit,mat,3);
+   o.frustumCulled=false;o.name='双莓航空 · 停机位与滑行接地';
+   o.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(o);
+   const M=new T.Matrix4();
+   parking.forEach(({x,z,dock},i)=>o.setMatrixAt(i,M.makeRotationY(dock.rotation.y).setPosition(x,ground+.045,z)));
+   const update=p=>{
+      o.count=p.altitude<.068?3:2;
+      if(o.count===3){
+         o.setMatrixAt(2,M.makeRotationY(p.yaw).setPosition(p.x,ground+.045,p.z));
+         o.instanceMatrix.needsUpdate=true
+      }
+   };
+   return {o,update}
+ })();
  const flightDeck=frame('前挡与仪表遮光罩',tree);
  let refreshDeck=null;
  function cockpit(){
@@ -797,6 +839,7 @@ const AirTour10=(()=>{
  };
  let local=null;
  function placeAircraft(p,t,view=0){
+   apronShade.update(p);
    tree.position.set(p.x,p.y,p.z);
    tree.rotation.set(-p.pitch,p.yaw,p.roll,'YXZ');
    for(const [leg,s]of legs){
@@ -818,17 +861,21 @@ const AirTour10=(()=>{
  detailCallbacks.push(camera=>{
     const eye=camera.position;
     const d=eye.distanceToSquared(tree.position);
+    // The scope resolves the landing gear at a kilometre. Keep the
+    // ordinary aircraft batches for all other views of the airfield.
+    const lens=Trips.active?.kind==='airportOverlook10'&&Trips.active.index===1;
     tree.visible=!!local||d<1640*1640;
-    const close=!!local||d<212*212;
+    const close=lens||!!local||d<212*212;
+    apronShade.o.visible=lens||d<497*497||parking.some(o=>eye.distanceToSquared(o.dock.position)<491*491);
     fine.visible=close&&!flightDeck.visible;coarse.visible=!close;
     for(const [leg]of legs)if(!local)leg.visible=close;
     for(let o of parking){
        const range=eye.distanceToSquared(o.dock.position);
        o.dock.visible=range<1170*1170;
-       o.near.visible=range<133*133;o.far.visible=!o.near.visible;
+       o.near.visible=lens||range<133*133;o.far.visible=!o.near.visible;
        for(let i=2;i<o.dock.children.length;i++)o.dock.children[i].visible=o.near.visible
     }
-    boarding.visible=eye.distanceToSquared(boarding.position)<247*247;
+    boarding.visible=lens||eye.distanceToSquared(boarding.position)<247*247;
     const t=waveTime.value;
     flash.color.setScalar((t%1.22<.074||t%1.22>.193&&t%1.22<.263)?4.81:.112);
     beacon.color.setScalar(.116+4.11*Math.pow(max(0,cos(5.22*t)),22));

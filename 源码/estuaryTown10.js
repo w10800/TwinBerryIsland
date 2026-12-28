@@ -148,14 +148,16 @@ function gradeEstuaryTown10(plan,tiles){
    }
    return 0
  };
- for(let i=1;i<N-1;i++){
+ // An overlay must inherit all four edges of the existing 4 m survey.
+ // A zero border would ease sunken town lots up to the raw hillside.
+ for(let i=0;i<N;i++){
    const x=left+4*i,u=center(x,true).z,l=center(x,false).z,bankEdge=edge(x),r=sample(x);
    const feather=1-S((max(lo-x,x-hi)-5)/18);
    const limit=max(0,x-5290,5690-x),street=1-S(limit/22);
-   for(let j=1;j<M-1;j++){
+   for(let j=0;j<M;j++){
      const z=back+4*j,k=i+j*N,prev=previous(x,z);
      heights[k]=prev;
-     if(z-bankEdge<=6||z> -904||!feather)continue;
+     if(!i||!j||i===N-1||j===M-1||z-bankEdge<=6||z> -904||!feather)continue;
      const raw=groundY(x,z),start=raw+prev,sea=S((z-bankEdge-6)/4.8),lower=z-l,upper=z-u;
      let h=start;
      if(upper<10){

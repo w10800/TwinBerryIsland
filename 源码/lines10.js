@@ -311,6 +311,7 @@ const IslandLines10=(()=>{
 
     partial9.starIsle10?.connect(stop,walk);
     partial9.pocketVale?.connect(stop,walk);
+    partial9.airportOverlook?.connect(stop,walk,stops);
     // Jade West · the six surveyed alignments, not straight links between doors.
     {
        const J=typeof JadeWest10==='undefined'?null:JadeWest10;

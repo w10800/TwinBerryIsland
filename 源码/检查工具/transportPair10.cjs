@@ -128,19 +128,46 @@ const ready=new Promise((resolve,reject)=>{
     await screen(d,'T3');await reset();
   }
   if(enabled('townLiner')){
-    await go('wardriver','百川商务区');await next(a,0);await next(a,0);await step('townLiner',2841);
+    phase='百川商务区 · 转乘接驳';
+    await go('wardriver','百川商务区');
+    // Locally featured venues precede the coach on the town directory.
+    const transfer=a.locator('.outingRows button').filter({hasText:'城际观光接驳'});
+    await transfer.waitFor({state:'visible',timeout:12500});
+    assert.equal(await transfer.count(),1);
+    await transfer.click();
+    const firstLine=a.locator('.outingRows button').filter({hasText:/步行至站台|本站上车/}).first();
+    await firstLine.waitFor({state:'visible',timeout:12500});
+    await firstLine.click();await step('townLiner',2841);
     await until(()=>data(d).ready&&data(a).ready,68000);await time(1933);
     assert.equal(data(a).slot,data(d).slot);
     await session(a,'KeyC');await session(a,'KeyC');await time(600);
     await screen(a,'city');await screen(d,'city');await reset()
   }
   if(enabled('jet')){
-    phase='jet';await a.keyboard.press('KeyF');await time(1280);
+    phase='jet';
+    // Use the same street-side start even when running just this phase.
+    await btn(a,'#radar');await a.locator('#seek9').fill('百川商务区');
+    await btn(a,'[data-place="wardriver"]');await btn(a,'#warp');
+    await a.locator('#shade').waitFor({state:'hidden'});
+    await a.keyboard.press('KeyF');await time(1280);
     await until(()=>pack.get(d).peer.mode==='飞行翼');
     await btn(d,'#radar');await btn(d,'#joinPeer');
     await until(()=>pack.get(a).peer.mode==='飞行翼');
-    await a.keyboard.down('KeyW');await a.keyboard.down('ShiftLeft');await time(1407);
-    await until(()=>pack.get(d).peer.speed>100);await a.keyboard.up('KeyW');await a.keyboard.up('ShiftLeft');
+    await d.locator('.label.friend').filter({hasText:'喷射背包'}).waitFor({state:'attached',timeout:9800});
+    // Now the street entrance looks towards the glazed tower. Climb
+    // above the tallest roof before testing sustained horizontal speed.
+    const floor=pack.get(d).peer.y;
+    await a.keyboard.down('ShiftLeft');await a.keyboard.down('Space');
+    try{
+      await until(()=>pack.get(d).peer.y>floor+199,23000);
+      await a.keyboard.up('Space');await a.keyboard.down('KeyW');
+      await until(()=>pack.get(d).peer.speed>100,10200);
+      const start=pack.get(d).peer;
+      await until(()=>{const p=pack.get(d).peer;return Math.hypot(p.x-start.x,p.z-start.z)>148&&p.speed>115},13800);
+      console.log('高速越过街区',pack.get(d).peer.speed,'m/s')
+    }finally{
+      for(const k of ['Space','KeyW','ShiftLeft'])await a.keyboard.up(k)
+    }
     await a.keyboard.press('KeyX');await until(()=>pack.get(d).peer.speed<.333,4000);
     console.log('双人飞行与刹车',pack.get(d).peer.y,pack.get(a).peer.y);await screen(a,'jet')
   }
@@ -150,5 +177,8 @@ const ready=new Promise((resolve,reject)=>{
    console.error(phase,client,e.message.slice(-860));
    for(let p of [a,d])if(p&&!p.isClosed())try{await screen(p,'FAIL');console.log((await p.locator('body').innerText()).slice(0,345))}catch{}
    process.exitCode=1
- }finally{if(b)await b.close();room.kill()}
+ }finally{
+    room.kill();
+    if(b)await b.close()
+ }
 })()

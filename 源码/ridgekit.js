@@ -179,7 +179,7 @@ const R8=(()=>{
    }
  });
  function plaque(parent,x,y,z,title,english,w=2.2,a=0,options={}){
-   const key=JSON.stringify([title,english,options.bg,options.rim,options.ink]);
+   const key=JSON.stringify([title,english,options.bg,options.rim,options.ink,options.drawing]);
    let record=plaqueStore.get(key);
    if(!record){
     const tex=new T.CanvasTexture(dummy);
@@ -188,15 +188,21 @@ const R8=(()=>{
     record={tex,last:0};plaqueStore.set(key,record)
    }
    const tex=record.tex;
-   const card=printOn(parent,tex,x,y,z,w,w*198/768,a);
+   const height=options.paint?options.pixels:198;
+   const card=printOn(parent,tex,x,y,z,w,w*height/768,a);
    card.userData.signRange10=clamp(w*51,83,290)**2;
    card.onBeforeRender=()=>{
     record.last=state.time;
     if(tex.image!==dummy)return;
     resident.add(record);
-    const canvas=document.createElement('canvas'),W=768,H=198;
+    const canvas=document.createElement('canvas'),W=768,H=height;
     canvas.width=W;canvas.height=H;
     const p=canvas.getContext('2d');
+    if(options.paint){
+       options.paint(p,W,H);
+       tex.image=canvas;tex.needsUpdate=true;
+       return
+    }
     p.fillStyle=options.bg||'#173f39';p.fillRect(0,0,W,H);
     p.strokeStyle=options.rim||'#d0b789';p.lineWidth=2;p.strokeRect(9,9,W-18,H-18);
     p.textAlign='center';p.fillStyle=options.ink||'#f7efdc';

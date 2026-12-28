@@ -537,7 +537,8 @@ const Arteries10=(()=>{
        const r1=side*10;
        const floor=(q,k)=>at(q,r1,-(elevated?h:max(.271,k+.081)));
        g.face(at(a,r1),floor(a,ah),floor(b,bh),at(b,r1),elevated?edge:0x9c937d);
-       if(max(ah,bh)<1.145&&!elevated)continue;
+       // Windwing Park replaces this single R31 east rail bay with a guarded ramp.
+       if(max(ah,bh)<1.145&&!elevated||line.id===30&&side===1&&a.z>232.15&&b.z<239.56)continue;
        const rail=9.813*side,A=at(a,rail),B=at(b,rail);
        g.face(at(a,rail,.71),at(b,rail,.71),at(b,rail,1.026),at(a,rail,1.026),zinc,27,a.d,b.d);
        g.face(at(a,rail,1.027),at(b,rail,1.027),at(b,rail+.106*side,1.027),at(a,rail+.106*side,1.027),cream);

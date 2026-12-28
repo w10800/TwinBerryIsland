@@ -88,18 +88,40 @@ const FlowerAxis10=(()=>{
     // the deck above the higher shoulder of the bank on both sides.
     for(let j=1;j<=n;j++)pts[j].y=max(pts[j].y,pts[j-1].y-grade*D(pts[j],pts[j-1]));
     for(let j=n;j;j--)pts[j-1].y=max(pts[j-1].y,pts[j].y-grade*D(pts[j-1],pts[j]));
+    // Meet the *edge* of the sloping quay. Both approaches are oblique.
+    // A square end or a shared centre height cuts across one lane at each
+    // end. Taper each edge separately into the surveyed street surface.
+    const quay=id==='west'||id==='museum';
+    const shoulder=(x,z)=>{
+       const p=bank.center(x,true);return {h:p.y,d:p.z-z-bank.UW}
+    };
+    const edgePoint=(p,d,h=0)=>{
+       if(!quay)return rim(p,d,h);
+       const x=p.x+d*p.nx,z=p.z+d*p.nz;
+       if((id==='west'?p.l:route.len-p.l)>33)return rim(p,d,h);
+       const v=shoulder(x,z);
+       const y=min(p.y,v.h+.007+grade*max(0,v.d));
+       return [x,y+h,z]
+    };
+    if(quay)for(let p of pts){
+       const h=edgePoint(p,0)[1];
+       if(h<p.y)p.y=h
+    }
     for(let j=1;j<=n;j++){
        const a=pts[j-1],b=pts[j],w=a.w;
        const {m,f}=patch(a.x);
        index(a,b,w);
-       const band=(kit,k,t,h,c,mat)=>kit.face(rim(a,k,h),rim(a,t,h),rim(b,t,h),rim(b,k,h),c,mat);
+       const band=(kit,k,t,h,c,mat)=>kit.face(edgePoint(a,k,h),edgePoint(a,t,h),edgePoint(b,t,h),edgePoint(b,k,h),c,mat);
        // All layers trace the same diagonal as the physical surface.
-       const A=rim(a,-w),B=rim(a,w),C=rim(b,w),E=rim(b,-w);
+       const A=edgePoint(a,-w),B=edgePoint(a,w),C=edgePoint(b,w),E=edgePoint(b,-w);
+       const inside=u=>shoulder(u[0],u[2]).d;
+       if(quay&&max(inside(A),inside(B),inside(C),inside(E))<-.05)continue;
        skin(A,B,C,E);
        far.face(A,B,C,E,shade(wood?0xb28660:sand,.966+.051*hash(j,127)),wood?R8.ipe:stone);
        for(let e of [-1,1]){
           const v=e*w;
-          const P=rim(a,v),Q=rim(b,v);
+          const P=edgePoint(a,v),Q=edgePoint(b,v);
+          const setback=quay?min(inside(P),inside(Q)):Infinity;
           const ca=land(P[0],P[2]),cb=land(Q[0],Q[2]);
           const dark=wood?0x504942:0x9f9985;
           far.face(P,Q,above(Q,-.284),above(P,-.284),dark,plain);
@@ -110,8 +132,8 @@ const FlowerAxis10=(()=>{
           band(m,v-.453*e,v-.511*e,.015,teal,metal);
           band(f,v-.521*e,v-.555*e,.018,bronze,metal);
           const rail=wood?j>1&&j<n:max(a.y-ca,b.y-cb)>.824&&j>2&&j<n-2;
-          if(rail){
-             const p=rim(a,v-e*.08),q=rim(b,v-e*.08);
+          if(rail&&setback>.347){
+             const p=edgePoint(a,v-e*.08),q=edgePoint(b,v-e*.08);
              m.pole(p,above(p,1.041),.042,ink,metal,6);
              if(wood&&j===n-1)m.pole(q,above(q,1.041),.042,ink,metal,6);
              for(let h of [.193,.411,.623,.815])f.pole(above(p,h),above(q,h),.011,silver,metal,4);
@@ -121,8 +143,8 @@ const FlowerAxis10=(()=>{
           }
           if(wood){
              m.face(above(P,-.131),above(Q,-.131),above(Q,-.168),above(P,-.168),bronze,metal);
-             if(j%5===0){
-                const base=rim(a,v*.681,-.214);
+             if(j%5===0&&setback>.479){
+                const base=edgePoint(a,v*.681,-.214);
                 if(base[1]-ca>.246){
                    const y0=land(base[0],base[2])-.247;
                    if(base[1]>y0)far.pole([base[0],y0,base[2]],base,.198,dark,plain,8);
@@ -134,18 +156,18 @@ const FlowerAxis10=(()=>{
        if(wood)far.face(above(A,-.281),above(E,-.281),above(C,-.281),above(B,-.281),ink,plain);
        const q=wood?5:1,edge=a.w-.368;
        for(let i=0;i<q;i++){
-          const p=lerp3(rim(a,-edge,.013),rim(b,-edge,.013),i/q),v=lerp3(rim(a,edge,.013),rim(b,edge,.013),i/q);
+          const p=lerp3(edgePoint(a,-edge,.013),edgePoint(b,-edge,.013),i/q),v=lerp3(edgePoint(a,edge,.013),edgePoint(b,edge,.013),i/q);
           const u=.018/D(a,b);
           f.face(p,v,above(lerp3(v,C,u),.002),above(lerp3(p,E,u),.002),wood?0x765842:0xbcb6a9,plain)
        }
     }
     routes.push(route);links[id]=route;return route
  }
- const west=bank.center(3672.15,true),landing=bank.center(3977.842,true),A=PearlBanks10.city[4];
+ const west=bank.center(3674.48,true),landing=bank.center(3977.842,true),A=PearlBanks10.city[4];
  const W=[3722,-1424],N=[3786,-1446],E=[3855,-1424],B=[3882,-1413],C=[3922,-1380],F=[4018,-1378],J=[4061,-1381];
  const P0=[3786,-1479],Q=[3859,-1447],U=[3786,-1392];
- const start=[west.x,west.z,west.y+.015];
- curve('west',5.26,[start,[3671,-1386,20.811],[3683,-1406],[3698,-1419],W],.112);
+ const start=[west.x,west.z,west.y+.012];
+ curve('west',5.26,[start,[3674.65,-1381.4,19.92],[3675,-1388,20.37],[3683,-1406],[3698,-1419],W],.101);
  curve('grove',4.234,[W,[3699,-1436],[3670,-1465],[3677,-1482],[3707,-1492],[3753,-1485],P0]);
  curve('gateNW',4.455,[[3792.31,-1497.38,21.77],[3789,-1488],P0]);
  curve('thicket',5.53,[P0,[3782,-1461],N]);
@@ -167,7 +189,7 @@ const FlowerAxis10=(()=>{
  curve('portal',6.96,[J,[4080,-1396],[4093,A.z], [4112.427,A.z,A.y+.018]]);
  curve('moon',5.67,[F,[4034,-1368],[4028,-1357],[4013,-1353.76]]);
  curve('museum',3.59,[[4013,-1353.76],[4006,-1348,21.723],[3994,-1346.11,20.931],[3981,-1340.43,19.964],
-    [3976.75,-1331,19.35],[3976.331,-1316,18.59],[3977.113,-1300,18.311],[landing.x,landing.z,landing.y+.016]],.087,true);
+    [3976.75,-1331,19.35],[3976.331,-1316,18.59],[3977.113,-1300,18.224],[landing.x,landing.z,landing.y+.008]],.087,true);
  curve('azalea',4.966,[J,[4078,-1370],[4081,-1350],[4066,-1336],[4054,-1346],[4047,-1366],[4038,-1376]]);
 
  // Inlaid junction tables cover only the branching points. The ramp to
@@ -470,6 +492,9 @@ const FlowerAxis10=(()=>{
  const flora=landscapeGroup('花汀云廊 · 乔木和宿根花境',2110);
  const district=Boroughs10.towns.find(a=>a.key==='aero');
  function urban(x,z,r){
+    // The city gardener already surveyed these clearings, including
+    // the full walking line to each glade and a space for landing.
+    if(partial9.groves?.reserve(x,z,min(1.916,r+.283)))return true;
     if(x<3650||x>4095||z> -1355||z< -1494)return true;
     if(z> -1374&&x<3760||z> -1400&&x<3717)return true;
     for(let a of district.streets){
@@ -879,6 +904,11 @@ const FlowerAxis10=(()=>{
     }
  });
  frame.copy(saved);
- return {root,routes,links,reserved,map,trees,blooms,views,bodies,lights,actions,plots,bays,pools,near,access,navigation,clock,main,play,control}
+ function tyre(x,z,y){
+    if(x<3640||x>4120||z< -1512||z> -1285||!near(x,z,.188))return false;
+    const h=Skins10.support(x,z,y+.102,.166,y);
+    return h>y&&h-y<=.102&&!solidAtFoot(x,z,h,.166,1.22)
+ }
+ return {root,routes,links,reserved,map,tyre,trees,blooms,views,bodies,lights,actions,plots,bays,pools,near,access,navigation,clock,main,play,control}
 })();
 partial9.flowerAxis=FlowerAxis10;

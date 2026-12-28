@@ -7,7 +7,7 @@ const Chart9=(()=>{
  const departments=[
    ['whole','全岛',-132,-2741,17920],
    ['pearl','澜江两岸',4295,-1082,1591],['feiting','飞汀湾',5440,-1004,904],['jadeWest','流晶西坡',5149,-3084,1042],
-   ['azure','蓝礁湾',2440,2037,584],['core','双莓湾',-6,-318,1571],['wild','林野公园',-132,-2741,17920],['wards','城镇街区',-132,-2741,17920],['airport','机场',2714,-124,563],['islets','近海小岛',168,-561,3292],['canal','晴川河',1124,-234,855],
+   ['azure','蓝礁湾',2440,2037,584],['core','双莓湾',-6,-318,1571],['wild','林野公园',48,-2670,18720],['wards','城镇街区',-132,-2741,17920],['airport','机场',2714,-124,563],['islets','近海小岛',168,-561,3292],['canal','晴川河',1124,-234,855],
    ['bay','月牙湾',-18,12,674],['cove','岚湾里',-315,-80,268],['port','中央港',0,-391,484],
    ['peak','云瀑山',-766,-621,1622],['town','榕荫里',594,-531,901],['lake','星湾湖',838,-931,509],
    ['beach','贝帆海滩',598,-12,509],['fair','汐光集',1001,-502,324],['north','果丘海峡',221,-1030,1530],
@@ -240,7 +240,7 @@ const Chart9=(()=>{
  }
  make();
  function category(k){
-   if(/^meadowG\d\d$|^vale(Wing|Drift|Nest)$/.test(k))return 'wild';
+   if(/^meadowG\d\d$|^vale(Wing|Drift|Nest)$|^airportOverlook10$/.test(k))return 'wild';
    if(/^sq(?:Walk|[ABC]\d)/.test(k))return 'feiting';
    if(/^pearl|^pb[A-EP]\d|^river(?:West|East)10$|^flowerAxis10$/.test(k))return 'pearl';
    if(/^jadeWest|^incline|^jadeVista10|^jw[A-EP]\d/.test(k))return 'jadeWest';
@@ -294,8 +294,10 @@ const Chart9=(()=>{
  }
  for(const p of MeadowParks10.places){
     const themes={Ride:'骑行 骑车 单车',Botany:'植物 园艺 花园',Sport:'运动 球场',Picnic:'野餐 露营',Workshop:'工坊 手作'};
-    add(p.id,[p.lot.code,p.lot.road,themes[p.lot.group],p.x<0?'草莓岛':'蓝莓岛'].join(' '))
+    const pair=['Sport','Picnic'].includes(p.lot.group)?'双人 合作 同伴 结伴':'';
+    add(p.id,[p.lot.code,p.lot.road,themes[p.lot.group],pair,p.button.label,p.x<0?'草莓岛':'蓝莓岛'].join(' '))
  }
+ add('airportOverlook10','风翼观机园 飞机 拍飞机 看飞机 观景台 望远镜 观机台 客机 航站楼 机场 R31 校西 南屿');
  for(const id of ['valeDrift','valeWing','valeNest'])add(id,'蝶汀谷 蝴蝶 花溪 叶舟 树屋 林梢 珊瑚航海城 归帆');
  add('starDial10','望星湖 湖心岛 月轮岛 星盘 三星合相 星环湖畔');
  add('starReed10','望星湖 湖心岛 环湖桥 听水亭');
@@ -330,7 +332,7 @@ const Chart9=(()=>{
  add('flowerAxis10','花城广场 科学馆 花园 滨江 水庭');
  add('sailWalk10','航海城 归帆步行街 珊瑚航海城 步行广场');
  for(const stop of Incline10.stops)add(stop.id,'山间斜梯 斜行电梯 山地电梯 观景电梯 直达 望星湖 流晶东湾 东湾水街 玻璃车厢');
- const recent=['pearlAquarium10','sailWalk10','inclineRidge10','jadeVista10','pearlCruiseNorth','sqA1','flowerAxis10','riverWest10','sqWalk10','jwP1','pbP2','jwA3','pearlNorthArch','pearlStage10','pbB2','pbP1','pearlKite10','jwE1','pbP3','citywork_podium','citystep_twin','brisa','cityhead_podium','starDial10','karstEast','passCave10','mall','wheel','splashFlow10','cityjade_podium','ibis','citygarden_podium','airportGate','azurePier','azureFlight','airportRailCity','starLens100','skipStone100','ferrySouth10','laguna','splashFlow10','grottoPool','wardstep','wardriver','wardwoods','islet1','canalCityTiles','canalJade','canalWind','airportHall','eastPond','canalLake','cove10','glaze10','lakeGallery10','lakeGlass10','skyCable','portFilm','crescent','hoodPutt','mallSky','bayClub','crestGate','mistLake','crestTop','cliffWalk','beachClub','tide','palm','visitor','market','bank','hospital','mall','harborHub','harborCay','hoodSquare','hoodRoof','nightShow','orchardPick','lotA01','lotB01','lotC01','wheel','peak','start'];
+ const recent=['pearlAquarium10','valeWing','sailWalk10','inclineRidge10','airportOverlook10','meadowG01','meadowG23','jadeVista10','pearlCruiseNorth','sqA1','valeDrift','meadowG32','flowerAxis10','riverWest10','sqWalk10','jwP1','pbP2','jwA3','pearlNorthArch','pearlStage10','pbB2','pbP1','pearlKite10','jwE1','pbP3','citywork_podium','citystep_twin','brisa','cityhead_podium','starDial10','karstEast','passCave10','mall','wheel','splashFlow10','cityjade_podium','ibis','citygarden_podium','airportGate','azurePier','azureFlight','airportRailCity','starLens100','skipStone100','ferrySouth10','laguna','splashFlow10','grottoPool','wardstep','wardriver','wardwoods','islet1','canalCityTiles','canalJade','canalWind','airportHall','eastPond','canalLake','cove10','glaze10','lakeGallery10','lakeGlass10','skyCable','portFilm','crescent','hoodPutt','mallSky','bayClub','crestGate','mistLake','crestTop','cliffWalk','beachClub','tide','palm','visitor','market','bank','hospital','mall','harborHub','harborCay','hoodSquare','hoodRoof','nightShow','orchardPick','lotA01','lotB01','lotC01','wheel','peak','start'];
  const listedCore10=[...new Set([...recent,...atlasOrder])].filter(id=>{
    const p=bySpot(id);return p&&p.x>-620&&p.x<750&&p.z>-797&&p.z<150&&!/^lot/.test(id)
  });
@@ -348,6 +350,7 @@ const Chart9=(()=>{
        ranked.sort((a,b)=>a[1]-b[1]);return ranked.map(q=>q[0])
     }
     if(view.zone==='core')return listedCore10;
+    if(view.zone==='wild')return ['valeWing','valeDrift','valeNest','airportOverlook10',...MeadowParks10.places.map(p=>p.id)];
     if(view.zone==='pearl'||view.zone==='jadeWest'||view.zone==='feiting')return [...new Set([...recent,...atlasOrder])].filter(k=>entries[k]&&category(k)===view.zone);
     if(view.zone==='lodging')return lodging10.filter(k=>entries[k]);
     if(view.zone==='whole')return [...new Set([...recent,...atlasOrder])].filter(k=>entries[k]&&k!=='pin'&&k!=='peer');
@@ -364,7 +367,7 @@ const Chart9=(()=>{
  function viewOf(k){
    const pt=k==='pin'?customSpot:bySpot(k);
    if(!pt)return;
-   if(view.zone==='whole'||view.zone==='wards'||view.search||abs(view.x-pt.x)>.403*view.width||abs(view.z-pt.z)>.26*view.width){
+   if(view.zone==='whole'||view.zone==='wards'||view.zone==='wild'||view.search||abs(view.x-pt.x)>.403*view.width||abs(view.z-pt.z)>.26*view.width){
      const kind=category(k);focus(pt.x,pt.z,kind==='wards'?887:kind==='build'?297:kind==='north'||kind==='peak'?660:kind==='town'?514:kind==='traffic'?361:kind==='cove'?216:309)
    }
  }
@@ -380,7 +383,8 @@ const Chart9=(()=>{
    const px=x=>w/2+(x-X)*zoom,pz=z=>h/2+(z-Z)*zoom;
    const broad=big&&view.width>=4870&&!view.search,regional=big&&view.width>=9100;
    const isTiny=big&&canvas.clientWidth<453;
-   const radius=big?isTiny?31:24:6;
+   const wild=broad&&view.zone==='wild',reservedPins=[];
+   const radius=big?wild?(isTiny?36:25):isTiny?31:24:6;
    const inside=(x,z,slop=0)=>abs(x-X)<w/(2*zoom)+slop&&abs(z-Z)<h/(2*zoom)+slop;
    ctx.save();ctx.fillStyle='#2c7f8b';ctx.fillRect(0,0,w,h);
    ctx.imageSmoothingEnabled=true;
@@ -467,6 +471,7 @@ const Chart9=(()=>{
           rect(b.entryHut.x,b.entryHut.z,5.24,4.198,'#a56d4a')
        }
        partial9.pocketVale?.map(path,rect,inside);
+       partial9.airportOverlook?.map(path,rect,inside);
        partial9.meadowParks?.map(path,rect,inside);
        if(inside(4130,-3386,1428))partial9.starIsle10?.map(path,rect,inside);
        if(inside(5120,-3100,694))partial9.jadeWest?.map(path,rect,inside);
@@ -689,8 +694,8 @@ const Chart9=(()=>{
          }
       }
       for(let [key,x,z,title,en,c] of [
-         ['peak',-4270,-2010,'草 莓 岛','S T R A W B E R R Y','#5e3025'],
-         ['town',4465,-3920,'蓝 莓 岛','B L U E B E R R Y','#1c414f']
+         ['peak',-4270,wild?-5310:-2010,'草 莓 岛','S T R A W B E R R Y','#5e3025'],
+         ['town',4465,wild?-5530:-3920,'蓝 莓 岛','B L U E B E R R Y','#1c414f']
       ]){
          if(!inside(x,z,66))continue;
          ctx.save();
@@ -704,8 +709,9 @@ const Chart9=(()=>{
          if(!isTiny)ctx.fillText(en,px(x),pz(z)+38);
          ctx.restore()
       }
+      if(wild)reservedPins.push(...occupied,[px(P.x),pz(P.z),45,26]);
       const inland=Boroughs10.towns.filter(q=>view.zone==='wards'||(!isTiny&&['river','jade','sail','forest','north','lodge'].includes(q.key))).map(q=>[q.id,q.x,q.z,q.name,0,-33]);
-      for(let [zone,x,z,title,dx,dz] of view.zone==='wards'?inland:regional?[...allSymbols,...inland]:[...symbols,...inland]){
+      for(let [zone,x,z,title,dx,dz] of wild?[]:view.zone==='wards'?inland:regional?[...allSymbols,...inland]:[...symbols,...inland]){
          let u=px(x),v=pz(z),size=isTiny?40:26;
          if(!inside(x,z,11))continue;
          ctx.font='550 '+size+'px "PingFang SC",sans-serif';
@@ -737,7 +743,7 @@ const Chart9=(()=>{
 
    Connections10.overlay(ctx,big,px,pz,stroke,view);
    const chosen=selID==='pin'?customSpot:bySpot(selID),list=big?listed():atlasOrder;
-   const positions=[];
+   const positions=[],wildPins=[];
    const drawPin=(id,i,selected=false)=>{
       const p=id==='pin'?customSpot:bySpot(id);if(!p||!inside(p.x,p.z,2.64))return;
       if(p.indoor10&&!selected&&!view.search&&goal?.id!==id)return;
@@ -748,25 +754,32 @@ const Chart9=(()=>{
         if(goal?.id===id)dot(u,v,18,'#c47e24');
         dot(u,v,i<6?11:7.8,id.startsWith('lot')&&Land9.current(id.slice(3))?'#ce8645':i<6?'#c06047':'#1b625c');return
       }
-      if(broad&&!selected)return;
-      if(broad&&selected){dot(u,v,10.6,'#eb8f55','');return}
-      const spacing=2.17*radius;
+      if(broad&&!wild&&!selected)return;
+      if(broad&&!wild&&selected){dot(u,v,10.6,'#eb8f55','');return}
+      const spacing=radius*(wild?2.39:2.17);
       for(let pt=0;pt<108;pt++){
        if(pt){const r=Math.ceil(pt/12)*spacing,a=.5236*(pt%12)+.31*Math.ceil(pt/12);u=u0+cos(a)*r;v=v0+sin(a)*r}
        if(u<radius||v<radius||u>w-radius||v>h-radius)continue;
+       if(wild&&reservedPins.some(([a,b,c,d])=>abs(a-u)<.5*c+radius+8&&abs(b-v)<d+radius+8))continue;
        if(positions.every(k=>(k.u-u)**2+(k.v-v)**2>=spacing*spacing))break
       }
       if(hypot(u-u0,v-v0)>radius){
        ctx.beginPath();ctx.moveTo(u0,v0);ctx.lineTo(u,v);ctx.strokeStyle='#153d39b7';ctx.lineWidth=2.52;ctx.stroke()
       }
-      if(selected){ctx.beginPath();ctx.arc(u,v,radius+7,0,TAU);ctx.lineWidth=6;ctx.strokeStyle='#ffdc78';ctx.stroke()}
-      dot(u,v,radius,selected?'#ab4e31':village.includes(id)?'#b66937':state.seen.has(id)?'#347657':'#144f4b',id==='pin'?'★':String(i+1));
+      if(wild&&hypot(u-u0,v-v0)>radius)dot(u0,v0,4.7,'#fff6d8','','#305744');
+      function badge(){
+         if(selected){ctx.beginPath();ctx.arc(u,v,radius+7,0,TAU);ctx.lineWidth=6;ctx.strokeStyle='#ffdc78';ctx.stroke()}
+         dot(u,v,radius,selected?'#ab4e31':wild?(id.startsWith('vale')?'#754c29':'#124847'):village.includes(id)?'#b66937':state.seen.has(id)?'#347657':'#144f4b',id==='pin'?'★':String(i+1))
+      }
+      if(wild)wildPins.push(badge);else badge();
       positions.push({u,v});
-      view.pins.push({u,v,id,w:radius*1.32,h:radius*1.32})
+      view.pins.push({u,v,id,w:radius*(wild?1.151:1.32),h:radius*(wild?1.151:1.32),wild})
    };
    if(broad&&goal)stroke([[P.x,P.z],[goal.x,goal.z]],3.3,'#fff2b9',[5,8]);
    if(big&&chosen&&(list.includes(selID)||selID==='pin'))drawPin(selID,list.indexOf(selID),true);
    for(let i=0;i<list.length;i++)if(!big||!Connections10.preview&&list[i]!==selID)drawPin(list[i],i);
+   // Draw leaders first. A neighbouring line must never cross a number.
+   for(const draw of wildPins)draw();
    if(!big&&customSpot&&state.nav==='pin')drawPin('pin',7);
    if(!big&&goal){
     const gx=px(goal.x)-w/2,gz=pz(goal.z)-h/2;

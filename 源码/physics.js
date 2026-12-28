@@ -83,7 +83,9 @@ function traverseGround(x,z,startFoot=P.y){
    if(wheel==='canopy'&&typeof TownWays10==='function'&&TownWays10.tyre(u,v,y))continue;
    if(wheel==='canopy'&&partial9.passRoad?.tyre(u,v,y))continue;
    if(wheel==='canopy'&&partial9.jadeWest?.tyre(u,v,y))continue;
+   if(wheel==='canopy'&&partial9.flowerAxis?.tyre(u,v,y))continue;
    if(wheel==='canopy'&&partial9.meadowParks?.tyre(u,v,y))continue;
+   if(wheel==='canopy'&&partial9.airportOverlook?.tyre(u,v,y))continue;
    if(wheel==='canopy'&&(partial9.pearlBanks?.tyre(u,v,y)||partial9.pearlParks?.tyre(u,v,y)||partial9.estuaryTown?.tyre(u,v,y)||partial9.pearlCruise?.tyre(u,v,y)))continue;
    // One wheel meets a low kerb before the deck does. Raise only that
    // probe and recheck the tyre and fork, leaving the rider at deck level.
