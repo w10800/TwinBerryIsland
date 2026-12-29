@@ -44,13 +44,13 @@ def preview_files(tag, commit):
         raise SystemExit("请先将对应发行版中的实机预览放回项目目录。")
     seen = set()
     for row in manifest.splitlines():
-        match = re.fullmatch(r"([a-f0-9]{64})  ([^/\\:*?\"<>|\x00-\x1f]+\.(?:html|jpg|mp4))", row)
+        match = re.fullmatch(r"([a-f0-9]{64})  ((?:商场漫游/)?[^/\\:*?\"<>|\x00-\x1f]+\.(?:html|jpg|mp4))", row)
         if not match or match[2].startswith(".") or match[2] in seen:
             raise SystemExit("预览清单存在无效条目")
         expected, filename = match.groups()
         seen.add(filename)
         file = folder / filename
-        if not file.is_file() or file.is_symlink():
+        if file.parent.is_symlink() or not file.is_file() or file.is_symlink() or file.name.startswith("."):
             raise SystemExit("缺少预览文件 " + filename)
         yield file, expected
     if not seen:
@@ -113,7 +113,8 @@ def package(tag, previews=False):
             shutil.copyfile(game, full)
             with zipfile.ZipFile(full, "a") as archive:
                 for file, expected in preview_files(tag, commit):
-                    entry = archive_entry("实机预览/" + file.name, 0o644, zip_time)
+                    rel = file.relative_to(ROOT / "实机预览").as_posix()
+                    entry = archive_entry("实机预览/" + rel, 0o644, zip_time)
                     h = sha256()
                     with file.open("rb") as src, archive.open(entry, "w") as dest:
                         for chunk in iter(lambda: src.read(1024 * 1024), b""):

@@ -147,18 +147,22 @@
     }
     const gap=min(x-a.a,a.b-x,z-b.a,b.b-z);
     if(gap<2.25)return;
-    // Walk across the opening at the pedestrian stop line, with
-    // standing lanes within the kerb and no overlap with lamp sites.
+    // Follow the true street normal at a curve. On the wide avenue
+    // the crossing is aligned with the through walkway in the central
+    // junction, and with the tactile apron at side-street mouths.
     for(let e of [-1,1]){
-       const offset=e*(a.width*.5+1.91);
-       const v=z+offset;if(v<b.a+.12||v>b.b-.12)continue;
-       const start=max(a.a+.071,x-b.width*.5),end=min(a.b-.071,x+b.width*.5);
+       const v=z+e*(!a.j&&!b.j?22.15:a.width*.5+1.98);
+       if(v<b.a+.12||v>b.b-.12)continue;
+       const c=x+b.bend(v),w=b.j?b.width*.5-.43:22.15;
+       const start=max(a.a+.071,c-w),end=min(a.b-.071,c+w);
        who=[r(x),r(z),e];
        if(drive(start,end,u=>pt(u,b.grade(v),v),'side crossing',false,.144,.169))summary.lane++
     }
     for(let e of [-1,1]){
-       const u=x+e*(b.width*.5+1.91);if(u<a.a+.12||u>a.b-.12)continue;
-       const start=max(b.a+.071,z-a.width*.5),end=min(b.b-.071,z+a.width*.5);
+       const u=x+e*(!a.j&&!b.j?22.15:b.width*.5+1.98);
+       if(u<a.a+.12||u>a.b-.12)continue;
+       const c=z+a.bend(u),w=a.j?a.width*.5-.43:22.15;
+       const start=max(b.a+.071,c-w),end=min(b.b-.071,c+w);
        who=[r(x),r(z),e];
        if(drive(start,end,v=>pt(u,a.grade(u),v),'vertical side crossing',false,.144,.169))summary.lane++
     }
@@ -198,7 +202,7 @@
     const h=e.r.orientation,side=e.side;
     const at=(u,v,y)=>pt(e.x+side*(h?u:-v),y,e.z+side*(h?v:u));
     who=[e.kind,r(e.x),r(e.z)];
-    const lane=e.r.width*.5-(e.r.j?2.9:4);
+    const lane=e.r.width*.5-(e.r.j?2.9:3.5);
     const width=lane+.29,reach=e.kind==='drop'?3.72:e.kind==='garden'?3.31:6.5;
     for(let i of [.04,.55,.874,.997])for(let v of [-1,0,1]){
        const p=at(i*reach,v*(width-.023),q.G);

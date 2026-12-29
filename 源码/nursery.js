@@ -5,24 +5,32 @@ const nursery=(()=>{
  for(let key of ['figpot','figleaves','palmpot','palmleaves','aloe','fern']){
   const tissue=key==='fern'||key.endsWith('leaves');
   const m=mats[key]=new T.MeshPhongMaterial({map:a[key],normalMap:a[key+'N'],
-    specular:tissue?0x313326:0x1d1511,shininess:tissue?32:16,
-    side:tissue?T.DoubleSide:T.FrontSide,alphaTest:tissue?.385:0});
+    specular:tissue?0x262a20:0x1d1511,shininess:tissue?23:16,
+    // The scanned fronds carry a 21-texel colour bleed under their
+    // silhouette. Use the same cut value in the colour and shadow passes.
+    side:tissue?T.DoubleSide:T.FrontSide,alphaTest:key.endsWith('leaves')?.421:0});
   m.name='Conservatory '+key;
-  m.normalScale.setScalar(tissue?.79:1.13);
-  m.customProgramCacheKey=()=>tissue?'garden-tissue':'garden-pot';
+  m.normalScale.setScalar(tissue?.617:1.13);
+  m.customProgramCacheKey=()=>tissue?'garden-tissue103':'garden-pot';
   if(!tissue)continue;
   m.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{gardenT:waveTime,gardenSun:fx.dir,gardenDusk:nightMix});
    s.vertexShader='uniform float gardenT;varying vec3 bladePos;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    bladePos=(instanceMatrix*vec4(position,1.)).xyz;
+    bladePos=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
     float flutter=sin(dot(bladePos,vec3(.85,1.45,.79))+gardenT*.91)+.19*cos(7.*position.y+gardenT*2.82);
     transformed.x+=flutter*.012*position.y;
     transformed.z+=.006*cos(gardenT*1.24+bladePos.x)*position.y;`);
    s.fragmentShader='uniform vec3 gardenSun; uniform float gardenDusk; varying vec3 bladePos;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-    vec3 wN=inverseTransformDirection(normal,viewMatrix);
-    float translucency=pow(max(0.,dot(normalize(bladePos-cameraPosition),gardenSun)),2.45);
-    vec3 lightThrough=diffuseColor.rgb*vec3(1.109,1.,.45);
-    outgoingLight+=lightThrough*(.078+.47*translucency*max(.0,-dot(wN,gardenSun)))*(1.-.76*gardenDusk);
+    // Transmitted sunlight follows the curved leaf instead of flashing
+    // with the tiny specular ridges. Fade the glow indoors and after dusk.
+    vec3 wN=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
+    vec3 view103=normalize(bladePos-cameraPosition);
+    float forward103=pow(max(0.,dot(view103,gardenSun)),2.45);
+    float thin103=clamp((diffuseColor.g-.023)*6.,0.,1.);
+    float sun103=max(.0,-dot(wN,gardenSun));
+    float scatter103=(.156+.39*forward103)*sun103*(.66+.34*thin103);
+    vec3 lightThrough=diffuseColor.rgb*vec3(1.087,1.041,.562);
+    outgoingLight+=lightThrough*(.106+scatter103)*(1.-.835*gardenDusk);
     #include <opaque_fragment>`)
   }
  }

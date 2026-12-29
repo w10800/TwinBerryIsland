@@ -147,8 +147,9 @@ const Chart9=(()=>{
        ctx.fillStyle=place.aquarium?'#fcda8e':'#d5e6e0';ctx.fillRect(-w*.5,-d*.5,w,d);ctx.restore()
     }
     for(let route of [...Arteries10.routes,...CoastLink100.routes]){
-      line(route.points,'#163a475c',41);
-      line(route.points,'#fff0c5c7',17)
+      const span=route.lanes===12?route.width:17;
+      line(route.points,'#163a475c',span+24);
+      line(route.points,'#fff0c5c7',span)
     }
     ctx.fillStyle='#ebd7b5';
     for(let [a,b,c,d] of Azure10.polygons)ctx.fillRect(a,c,b-a,d-c);
@@ -278,6 +279,8 @@ const Chart9=(()=>{
  const tags=new Map();
  const add=(id,names)=>tags.set(id,(tags.get(id)||'')+' '+names);
  for(const q of Boroughs10.towns){
+    if(q.mall?.passage)add(q.mall.id,'B1 地下展廊 地下通道 '+q.mall.passage.name);
+    if(q.mall)add(q.mall.id,[q.name,q.mall.theme,q.mall.style.en,'购物中心 大商场 商业街 百货 奢侈品 购物 中庭 电梯 扶梯 连廊 过街天桥 餐饮 娱乐'].join(' '));
     if(q.express10)add(q.id,'立交桥 高架 匝道 互通');
     if(Footbridge10.byTown.has(q.key)){
        const b=Footbridge10.byTown.get(q.key);
@@ -295,7 +298,7 @@ const Chart9=(()=>{
        else add(p.id,'文化中心 表演 艺术')
     }
     add(q.ravine.id,'水岸公园 河流 栈道 观景');
-    for(const c of q.spines)add(c.id,'商业街 步行街 商铺 '+c.stores)
+    for(const c of [...q.spines,...(q.mall?.walks||[])])add(c.id,'商业街 步行街 商铺 '+c.stores)
  }
  for(const p of WoodlandGardens10.parks)
     add(p.id,'观鸟 观鸟园 林间花园 鸟类图鉴 观鸟径 长椅 森林步道 拍小鸟 '+WoodlandGardens10.names[p.bird]);
@@ -489,6 +492,155 @@ const Chart9=(()=>{
      const kind=category(k);focus(pt.x,pt.z,kind==='wards'?887:kind==='build'?297:kind==='north'||kind==='peak'?660:kind==='town'?514:kind==='traffic'?361:kind==='cove'?216:309)
    }
  }
+ // The original lot centres are still the navigation anchors. Decks,
+ // ground-floor walls and pool openings have their own local coordinates.
+ // Project once here, not every time the radar or atlas is repainted.
+ const bayPlates10=(()=>{
+    const east=[0,4.4,26.96,23.56],villa=[0,4.25,30.86,27.5];
+    const pads={
+       A:[0,4.65,55.78,33.7],D:villa,C1:villa,C2:villa,
+       F:[0,7.75,35.8,34.5],H:[0,0,23.3,16],J:[0,0,23.01,18.018],
+       E1:[.606,4.613,25.748,23.134],E2:east,E3:east,G:east,Q:[0,1.87,24.56,18.58],
+       P:[0,-2,41,25],L:[.5,-5.5,40,24.86],K:[0,-3,46,36]
+    };
+    const pane=[0,.2,21.62,11.42];
+    const bodies={
+       E1:[.3345,.2,20.951,11.42],E2:pane,E3:pane,Q:pane,G:pane,
+       K:[0,-3,42,31],P:[-.5,-2,39,22],L:[.43,-5.4,39.26,24.388]
+    };
+    const surfaces=[];
+    for(const s of data.sites){
+       const rectAt=([u,v,w,d],c)=>{
+          const [x,z]=local(s,u,v);
+          surfaces.push([x,z,w,d,c,s.rotation])
+       };
+       rectAt(pads[s.id]||[0,0,s.w+3.3,s.d+4.3],'#f7e1ac');
+       rectAt(bodies[s.id]||[0,0,s.w,s.d],s.id==='K'?'#536e73':'#ac7953');
+       if(s.id==='K')rectAt([0,-3,36,27],'#90a39f');
+       for(const [i,[w,d]] of s.pools.entries()){
+          const u=s.id==='A'?(i?16:-7):0;
+          const v=s.id==='F'?17.5:s.id==='A'?(i?16.5:17):pads[s.id]===villa?14:pads[s.id]===east||s.id==='E1'?12.65:s.d/2+3;
+          const [x,z]=local(s,u,v);
+          const live=recorded.pools.find(p=>abs(p[0]-x)<.08&&abs(p[1]-z)<.08);
+          surfaces.push(live?[live[0],live[1],live[2],live[3],'#33adbd',live[4]]:
+             [x,z,w,d,'#33adbd',s.rotation])
+       }
+       // The rooftop bath is not part of the set of sea-level mirrors.
+       if(s.id==='F')rectAt([-1.36,-.2,13.16,5.46],'#67cbd4')
+    }
+    return surfaces
+ })();
+
+ // Two inset plans in world metres. Build these once from the actual lots,
+ // independent of which hotel rooms and pier meshes are currently visible.
+ // The moving radar reuses the same paper tile as the neighbouring streets.
+ const waterfront10=(()=>{
+   const hotel=typeof Retreat10==='undefined'?null:Retreat10;
+   const port=typeof Wharf10==='undefined'?null:Wharf10;
+   const site=hotel?.origin,tiers=[],baths=[],banks=[],planks=[],halls=[];
+   const sand='#f1dfbf',wood='#ca9567',pool='#35b8c8',ivory='#fff2cf';
+   function fan(width,front){
+      const points=[[-10.72,-12.35],[10.72,-12.35],[width,-5.5]];
+      for(let i=0;i<=24;i++){
+         const a=PI*i/24,c=cos(a);
+         points.push([width*Math.sign(c)*Math.pow(abs(c),.798),3.1+(front-3.1)*Math.pow(sin(a),.798)])
+      }
+      points.push([-width,-5.5]);return points
+   }
+   if(site){
+      // Retreat10 widens the balconies towards the bay. The foremost suite
+      // in each four-storey band supplies the actual outer slab dimensions.
+      for(const i of [0,4,8]){
+         const s=hotel.rooms[i];
+         if(s)tiers.push(fan(s.width,s.front))
+      }
+      for(const [x,z,w,d] of recorded.pools){
+         const u=x-site.x,v=z-site.z;
+         if(u-w*.5>=-15&&u+w*.5<=18.57&&v-d*.5>=-16&&v+d*.5<=25.95)
+            baths.push([u-w*.5,v-d*.5,w,d])
+      }
+   }
+   const terraces=[
+      [-12,-31.463,4.03,30.93],[-8.232,-20.689,11.43,9.344],
+      [-23.56,-22.416,19.043,4.344],[-21.466,-6.185,3.886,28.119],
+      [-17.43,2.166,4.89,3.594],[-28.668,-14.424,11.63,11.641],
+      [1.784,-.65,33.568,30.7],[3.827,20.321,27.87,11.244]
+   ].map(([x,z,w,d])=>[x-w/2,z-d/2,w,d]);
+   const roofColours={harborlab:'#477592',salon:'#77a7a6',press:'#528691',
+      expo:'#6093ac',shells:'#be8062',signal:'#5e83a2'};
+   if(port){
+      // Preserve the narrow northern and southern links. Only the actual
+      // pier rectangles are paved. The passage between banks stays water.
+      for(const pier of port.paths)for(const [l,r,a,b,bridge] of pier)
+         (bridge?planks:banks).push([l,a,r-l,b-a]);
+      for(const b of port.buildings){
+         const pts=[];
+         for(let i=0;i<4;i++){
+            const u=b.x+(i===0||i===3?1:-1)*(b.w/2-2.5);
+            const v=b.z+(i<2?1:-1)*(b.d/2-2.5);
+            for(let j=0;j<=3;j++){
+               const a=(i+j/3)*PI*.5;
+               pts.push([u+2.5*cos(a),v+2.5*sin(a)])
+            }
+         }
+         halls.push({pts,x:b.x,z:b.z,s:b.s,w:b.w,d:b.d,roof:roofColours[b.id]||'#658b9b'})
+      }
+   }
+   function draw(ctx,px,pz,zoom,inside){
+      const hotelHere=site&&inside(site.x-8,site.z-10.5,37);
+      const pierHere=banks.length&&inside(-7,-167.2,119);
+      if(!hotelHere&&!pierHere)return;
+      const close=zoom>=1.15;
+      const fill=(x,z,w,d,c)=>{
+         ctx.fillStyle=c;ctx.fillRect(x,z,w,d)
+      };
+      // Draw adjoining slabs as a single fill, without internal seams
+      // at fractional minimap zooms.
+      const slabs=(rects,c)=>{
+         ctx.beginPath();
+         for(const p of rects)ctx.rect(p[0],p[1],p[2],p[3]);
+         ctx.fillStyle=c;ctx.fill()
+      };
+      const area=(points,c)=>{
+         ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
+         for(let j=1;j<points.length;j++)ctx.lineTo(points[j][0],points[j][1]);
+         ctx.closePath();ctx.fillStyle=c;ctx.fill()
+      };
+      if(hotelHere){
+         ctx.save();ctx.translate(px(site.x),pz(site.z));ctx.scale(zoom,zoom);
+         slabs(terraces,sand);
+         fill(-33.74,-19.61,10.14,10.37,'#729593');
+         if(tiers[0])area(tiers[0],'#355d74');
+         if(tiers[1])area(tiers[1],'#6797ab');
+         if(tiers[2])area(tiers[2],'#a1c9c5');
+         if(close){
+            fill(-10.42,-15.96,4.28,4.4,ivory);
+            fill(-9.67,-12.78,2.83,1.14,wood);
+         }
+         for(const [x,z,w,d] of baths){
+            fill(x-.34,z-.34,w+.68,d+.68,ivory);
+            fill(x,z,w,d,pool)
+         }
+         ctx.restore()
+      }
+      if(pierHere){
+         ctx.save();ctx.translate(px(0),pz(0));ctx.scale(zoom,zoom);
+         slabs(banks,'#eadbbd');slabs(planks,wood);
+         fill(-123,-181.325,94,5.45,ivory);
+         fill(45,-180.625,65,5.45,ivory);
+         for(const b of halls){
+            if(!inside(b.x,b.z,18))continue;
+            area(b.pts,b.roof);
+            if(!close)continue;
+            fill(b.x-b.w/2+3.46,b.z-b.d/2+3.46,b.w-6.92,b.d-6.92,'#b9d3ca');
+            fill(b.x-1.66,b.z+b.s*b.d/2-1.17,3.32,2.34,ivory)
+         }
+         ctx.restore()
+      }
+   }
+   return draw
+ })();
+
  // The radar follows the player. Retain a small border of static land
  // and pavement so each compass update need only reproject that tile.
  // Vehicles, owned plots, active courses and markers are always live.
@@ -538,14 +690,7 @@ const Chart9=(()=>{
    }else{
     if(inside(3,0,325)){
      for(let r of data.routes)path(r.pts,r.width,r.kind==='roof'?'#bd8553':'#f2d7ac');
-     for(let s of data.sites){
-      rect(s.x,s.z,s.w+3.3,s.d+4.3,'#f7e1ac',s.rotation);
-      rect(s.x,s.z,s.w,s.d,'#ac7953',s.rotation);
-      for(let [i,[u,v]] of s.pools.entries()){
-        const [x,z]=local(s,s.id==='A'?(i?16:-7):0,s.d/2+3);
-        rect(x,z,u,v,'#33adbd',s.rotation)
-      }
-     }
+     for(const p of bayPlates10)rect(p[0],p[1],p[2],p[3],p[4],p[5]);
      for(let r of Ridge.runs){
        const pts=[];for(let u=0;u<=r.len;u+=2.65){const p=r.at(u);pts.push([p.x,p.z])}stroke(pts,max(1.3,1.17*zoom),'#ffc693')
      }
@@ -659,12 +804,22 @@ const Chart9=(()=>{
               path(points,6.9,'#925447');path(points,4.2,'#f7c170')
            }
         }
+        if(q.mall)Galleria10.map(q,rect,path);
         if(q.ravine?.info){
            const p=q.ravine;
            rect(p.x,p.z,p.rx*2,p.rz*2,'#77ae83');
            const a=p.at(0,0,-49),b=p.at(0,0,49);
            path([[a.x,a.z],[b.x,b.z]],p.variant===0?21:10,'#54acbe');
-           const v=p.at(-27,0,0),w=p.at(27,0,0);path([[v.x,v.z],[w.x,w.z]],18,'#ead9ba')
+           // Repaint the bridge after the water. Square ends keep its full
+           // carriageway aligned with the avenues on either side.
+           const span=p.info.bridge,angle=p.a/rad;
+           const band=(v,w,c)=>{
+              const t=p.at(0,0,v);
+              rect(t.x,t.z,span.extent*2,w,c,angle)
+           };
+           band(0,span.edgeZ*2,'#f6cf85');
+           for(const side of [-1,1])band(side*span.entryZ,3.4,'#f4e6ca');
+           band(0,2,'#6e9562')
         }
         if(q.eastCourt){
           const p=q.eastCourt;
@@ -682,7 +837,7 @@ const Chart9=(()=>{
            const lo=min(...xs),hi=max(...xs),a=min(...zs),b=max(...zs);
            r.extents=[(lo+hi)*.5,(a+b)*.5,max(hi-lo,b-a)*.5+15]
          }
-         if(inside(...r.extents))path(r.points,18,'#f0ddaf')
+         if(inside(...r.extents))path(r.points,r.lanes===12?r.width:18,'#f0ddaf')
       }
     }
     if(!broad&&inside(3350,-111,1360))airfield(ctx,px,pz,zoom);
@@ -708,6 +863,7 @@ const Chart9=(()=>{
      }
     }
 
+    if(!broad)waterfront10(ctx,px,pz,zoom,inside);
     // Footprints are independent of the instant at which a facade loads.
     // The centre of the old villa walk is also the new promenade connection.
     if(!broad&&inside(-315,-94,153)){
@@ -725,9 +881,13 @@ const Chart9=(()=>{
        path([[-219,4.3],...Arcade10.canal],4.37,'#cf995b')
     }
     if(!broad&&inside(-22,-72,88)){
-      rect(-46,-78.4,41,32,'#536e73');rect(-46,-78.4,36,27,'#90a39f');
-      rect(-34,-110,31,17,'#b5755f');rect(-47,-110,17,10,'#40aebe');
-      rect(-10.5,-87,16,11,'#e0a66b');rect(-45,-52,19,9,'#7fae7d');
+      rect(-35.195,-106.25,48.61,24.72,'#f1dfbf');
+      rect(-25.57,-107.769,22.55,18.748,'#b5755f');
+      rect(-48.825,-111.699,15.891,9.16,'#40aebe');
+      rect(-10.682,-94.889,3.527,2.588,'#f1dfbf');
+      rect(-10.682,-86.281,17.643,15.046,'#e0a66b');
+      rect(-45,-57.521,5.127,2.683,'#f1dfbf');
+      rect(-51.93,-51.746,19.519,8.422,'#7fae7d');
       path([[-20.82,-44],[-34,-60.68]],4.6)
     }
     if(!broad&&inside(850,-844,162)){
@@ -927,6 +1087,7 @@ const Chart9=(()=>{
    }
    // Draw leaders first. A neighbouring line must never cross a number.
    for(const draw of wildPins)draw();
+   if(!big&&!bake)Galleria10.radar(ctx,px,pz,zoom);
    if(!big&&customSpot&&state.nav==='pin')drawPin('pin',7);
    if(!big&&goal){
     const gx=px(goal.x)-w/2,gz=pz(goal.z)-h/2;

@@ -97,6 +97,7 @@ const Doors10=(()=>{
      angle,span-(shop?.266:theatre?.224:.217),h-(shop?.01:theatre?.022:.062),{
       name:s.title,track:-.351,tint:finishes[s.variant%8]
    });
+   if(shop)r.playerLead=s.info?.doorLead??8.3;
    const top=samples.map(p=>[(p.x-r.x)*r.c-(p.z-r.z)*r.s,(p.x-r.x)*r.s+(p.z-r.z)*r.c]);
    top.sort((a,b)=>a[0]-b[0]);r.arc=top.filter((p,j)=>!j||p[0]-top[j-1][0]>.003)
  }
@@ -142,6 +143,10 @@ const Doors10=(()=>{
    add('arcade-'+b.key,'arcade',b.x,p.y,p.door,0,5.498,3.753,{name:b.name,track:-.339})
  }
 
+ for(const m of Galleria10.malls){
+   add('arcadeEntry_'+m.q.key,'galleria',m.gate.x,m.G,m.gate.t+.34,PI,8.42,3.878,
+      {name:m.title,track:-.224,tint:m.style.stone})
+ }
  // Every state is bounded by the swept width of the actual leaves. The
  // inner leaf moves fastest; outer leaves park on separate parallel rails.
  const stride=.164;
@@ -220,7 +225,7 @@ const Doors10=(()=>{
      if(!(u<half+(visual?.4:passenger?1.28:1.49)))return;
      const v=dx*r.s+dz*r.c-r.track;
      const dist=max(v,-v-(r.n-1)*stride,0);
-     const lead=visual?1.32:passenger?3.58:state.travel||state.airborne?8.72:5.47;
+     const lead=visual?1.32:passenger?3.58:state.travel||state.airborne?8.72:(r.playerLead??5.47);
      if(!(dist<lead))return;
      if(passenger&&u>half+.22&&dist>1.58)return;
      approach=true;
@@ -566,7 +571,34 @@ const Doors10=(()=>{
     }
     Object.assign(status,{visible:entered,active:open,fine:close,tested:nearby.length,draws,triangles:tris,capacityChanges:swaps})
  }
+ // Feet and glass share the exact moving pane, including the handle.
+ // Only query a door when a substep is within one reach of its track.
+ // The sensor still gets the previous foot pose if the display missed a frame.
+ const sweepCells=new Map(),strideCell=12,stepKey=(x,z)=>Math.floor(x/strideCell)*16384+Math.floor(z/strideCell);
+ for(const r of all)if(r.kind==='kite'){
+    const w=r.half+1.4;
+    for(let u=Math.floor((r.x-w)/strideCell);u<=Math.floor((r.x+w)/strideCell);u++)
+     for(let v=Math.floor((r.z-w)/strideCell);v<=Math.floor((r.z+w)/strideCell);v++){
+       const k=u*16384+v;
+       if(!sweepCells.has(k))sweepCells.set(k,[]);
+       sweepCells.get(k).push(r)
+     }
+ }
+ const foot={x:0,y:0,z:0};
+ function sweep(x,y,z,radius,height){
+    const doors=sweepCells.get(stepKey(x,z));
+    if(!doors)return false;
+    for(const r of doors){
+       if(y>r.y+r.h||y+height<r.y)continue;
+       const dx=x-r.x,dz=z-r.z;
+       if(abs(dx*r.c-dz*r.s)>r.half+radius+.3||abs(dx*r.s+dz*r.c-r.track)>radius+.28+(r.n-1)*stride)continue;
+       foot.x=x;foot.y=y;foot.z=z;
+       advance(r,clock(),null,null);
+       if(touches(r,foot,radius,height))return true
+    }
+    return false
+ }
  detailCallbacks.push(refresh);
- return {group,all,byId,refresh,coord,local,touches,motion,depth,status}
+ return {group,all,byId,refresh,coord,local,touches,motion,depth,status,sweep}
 })();
 partial9.doors10=Doors10;

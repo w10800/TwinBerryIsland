@@ -44,7 +44,7 @@ const StreamGarden10=(()=>{
     vec3 rock=gardenSample(gardenRock10,wp*.169,upG);
     vec3 slate=gardenSample(gardenMoss10,wp*.364,upG);
     vec3 sand=texture2D(gardenSand10,groundUV*.319).rgb;
-    float h=parkLocal.y+.765;
+    float h=parkLocal.y+.962;
     float y=h+(grain.g-.5)*.19+(n01-.5)*.284;
     float steep=1.-smoothstep(.56,.925,abs(upG.y)+.27*(n01-.5)+.092*(detail.r-.16));
     float outcrop=smoothstep(.43,.72,steep*.83+.32*(n00+.4*n01)+vColor.r*.209);
@@ -91,7 +91,13 @@ const StreamGarden10=(()=>{
     float caustic=pow(max(0.,1.-abs(n1+n2-.996)*8.),3.7);
     bottom+=vec3(.051,.097,.066)*caustic*(1.-deep*.701)*attenuation;
     vec3 colour=mix(bottom,env*.66,reflectance)+vec3(.956,.921,.788)*gleam*.76;
-    float shade=mix(.26,1.,smoothstep(9.,14.6,abs(parkLocal.z)));
+    // Match the underside of the 48 m road bridge, including the outboard
+    // capstone. Water continues between the bank piers, even at night.
+    float lip=abs(parkLocal.z);
+    float shade=mix(.172,1.,smoothstep(23.6,28.7,lip));
+    float rim=exp(-4.54*abs(lip-24.82+.085*sin(u.x*5.9+n2)));
+    float inner=(1.-smoothstep(20.5,24.,lip))*max(0.,cos(lip*.905));
+    colour+=vec3(.73,.41,.184)*gardenNight10*(.678*rim+.147*inner)*(micro.y+.62);
     float crest=smoothstep(.51,.943,micro.r*.51+n2*.366+n1*.222);
     colour=mix(colour,vec3(.764,.891,.854),whitewater*(.072+crest*.81));
     outgoingLight=colour*shade*mix(vec3(1.),vec3(.134,.205,.324),gardenNight10);

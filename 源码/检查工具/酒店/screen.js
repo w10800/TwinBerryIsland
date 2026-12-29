@@ -60,8 +60,8 @@ window.captureHotel=async q=>{
  if(q.room){
    const [id,n,closed,dim]=q.room;
    spec=Resort9.hotelRooms.find(o=>o.id===id&&o.n===n);
-   const profile=Citizen.profile;
-   Object.defineProperty(Citizen,'profile',{configurable:true,get:()=>({...profile,hotel:{id,room:String(n),until:Citizen.now()+220}})});
+   const profile=Citizen.profile,until=Citizen.now()+220;
+   Object.defineProperty(Citizen,'profile',{configurable:true,get:()=>({...profile,hotel:{id,room:String(n),until}})});
    spec.closed=!!closed;spec.lit=!dim;
    if(!['tide','palm'].includes(id))Resort9.enterHotel(id,n);
  }
@@ -82,6 +82,12 @@ window.captureHotel=async q=>{
  cam.fov=q.fov||59;cam.updateProjectionMatrix();cam.updateMatrixWorld();
  actorsUpdate(state.time,.124);Trips.cast(state.time,.222);lighting(state.time,.109);discover();
  for(let i=0;i<12;i++)Resort9.motion(.06);
+ // Start with the actual upholstery at this room's eye, including when
+ // the caller has jumped several floors or across the island.
+ for(let i=0;i<132;i++){
+    Upholstery103.update(cam,2);
+    if(i>3&&!Upholstery103.usage().preparing)break
+ }
  ren.info.autoReset=false;ren.info.reset();optics.reset();optics.frame(true);
  if(q.room&&prev)Object.defineProperty(Citizen,'profile',prev);
  return {img:canv.toDataURL('image/jpeg',.952),draws:ren.info.render.calls,tris:ren.info.render.triangles}

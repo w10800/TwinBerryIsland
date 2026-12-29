@@ -64,7 +64,7 @@
        check(head.y-y>5.1&&head.y-y<5.7,'headroom',q.key,x,z);
        const sidePos=side*((r.orientation?z:x)-r.cross-r.bend(post.station));
        check(sidePos>2.85,'in traffic',q.key,x,z,sidePos);
-       const width=r.j?max(R+.957,r.width*.5-2.08):7.31;
+       const width=r.j?max(R+.957,r.width*.5-2.08):S.pavement(q,r,d);
        for(let w of [-.734,0,.734]){
           const a=S.at(r,d+w,-width),b=S.at(r,d+w,width);
           walk(t,a.x,a.z,b.x,b.z,w);walk(t,b.x,b.z,a.x,a.z,w)
@@ -96,8 +96,8 @@
        const h=q.streetY(x,z);
        check(h-surfaceAt(x,z,h)<.06,'lamp gap',q.key,x,z);summary.lamps++
      }
-     const cx=q.x+6.938;
-     for(let v=8.81;v<=11.29;v+=.183){
+     const cx=q.x+22.15;
+     for(let v=22.11;v<=26.71;v+=.183){
        check(!solidAtFoot(cx,q.z+v,q.G,.398,1.846,false),'directory',q.key,v);
        summary.hubPassages++
      }
@@ -125,7 +125,10 @@
        }
      }
    }
-   check(summary.masts===summary.approaches&&summary.added>=100,'coverage',summary.masts);
+   // The main-road contractor now paints its own zebra approaches, so
+   // count all furnished crossings including the integral ones.
+   check(summary.masts===summary.approaches&&summary.masts>=500&&summary.live>=240&&
+      summary.walks===6*summary.approaches,'coverage',summary.masts,summary.walks);
    check(issues.walking===undefined,'crossing continuity')
  }finally{
    for(let [city,clock] of restore)city.clock=clock;

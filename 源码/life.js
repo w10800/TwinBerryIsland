@@ -38,7 +38,8 @@ function npc(type,name,x,z,yaw,len,lines,role=''){
  const model=makeActor(type,null,role),tag=marker('guideLabel');
  tag.textContent='◌　'+name;scene.add(model.root);
  const n={type,name,model,tag,x,z,y:surfaceAt(x,z),yaw,len,lines,said:-1};
- people.push(n);n.act=game.action(x,n.y,z,3.55,'和'+name.split(' · ')[0]+'说话',()=>speak(n))
+ people.push(n);n.act=game.action(x,n.y,z,3.55,'和'+name.split(' · ')[0]+'说话',()=>speak(n));
+ n.act.reach10=()=>n.model.root.visible&&Interaction10.person(n.act,n.model.eyeHeight)
 }
 npc('guide','小满 · 向导',5.62,-19.73,-2.15,.72,[
  ['想看三叠瀑吗？按 Y 或点云瀑山，去乘缆车。中站水幕后的沙盘能给你指路。','cable'],
@@ -71,7 +72,7 @@ function diskShadow(){
 }
 people.forEach(n=>n.ground=diskShadow());
 const friendGround=diskShadow();
-const partnerModels=[makeActor('red'),makeActor('blue')];
+const partnerModels=[playerSlot103('red'),playerSlot103('blue')];
 for(let a of partnerModels){scene.add(a.root);a.root.visible=false}
 const boats=[makeCanoe('#e46a41'),makeCanoe('#3b87cb')];
 for(let b of boats)scene.add(b.root);
@@ -140,20 +141,32 @@ function actorsUpdate(t,dt){
   n.act.x=x;n.act.z=z;n.act.y=y;n.model.root.position.set(x,y,z);
   const moving=Math.atan2(n.len*cos(w),-.22*sin(w));
   const meet=Math.atan2(P.x-x,P.z-z);
-  const facing=meet+shortAngle(moving-meet)*cruising;
-  n.model.root.rotation.y+=shortAngle(facing-n.model.root.rotation.y)*(1-Math.exp(-9*dt));
+  // A guide returning to their post faces the scenery. Only a real
+  // approach or conversation warrants turning toward a visitor.
+  const close=dialogueNPC===n||d<5.28||n.watching&&d<6.32;
+  if(close&&!n.watching&&d>2.14&&dialogueNPC!==n&&time>(n.nextHello??-1)){
+     n.helloUntil=time+1.578;n.nextHello=time+16.34+i*.81
+  }
+  n.watching=close;
+  const resting=n.yaw+shortAngle(moving-n.yaw)*cruising;
+  const facing=close?meet:resting;
+  const root=n.model.root;
+  if(!root.visible)root.rotation.y=facing;
+  const gap=shortAngle(facing-root.rotation.y);
+  root.rotation.y+=clamp(gap*(1-Math.exp(-5.77*dt)),-dt*3.38,dt*3.38);
   n.model.root.visible=!game.subsea()&&d<(fxPreference==='light'?33:62);
   n.ground.position.set(x,y+.014,z);n.ground.visible=n.model.root.visible;
   if(n.model.root.visible){
    const height=(y+n.model.eyeHeight-cam.position.y);
-   const look=(1-cruising)*clamp(Math.atan2(height,max(.44,d)),-.403,.39);
+   const look=close?clamp(Math.atan2(height,max(.44,d)),-.403,.39):0;
    let pace=.47*hypot(n.len*cos(w),.22*sin(w))*cruising;
-   const wave=!dialogueNPC&&d<5.8&&d>3.75&&(time+i*1.3)%7<2.6;
+   const wave=close&&!dialogueNPC&&d>2.051&&abs(gap)<.93&&time<n.helloUntil;
    const gait=Pedestrian10.pose(n,i,time,x,y,z,n.model.root.rotation.y,n.model.scale,
         Pedestrian10.style(n.type),(i*.38197)%1,pace);
    Pedestrian10.sync(n.model,gait);
-   n.model.pose(time,pace,wave,'',look,dialogueNPC===n);
-   Pedestrian10.finish(n.model,gait,d>4.631,!wave&&!dialogueNPC);
+   const aim=close?shortAngle(meet-root.rotation.y):0;
+   n.model.pose(time,pace,wave,'',look,dialogueNPC===n,0,aim);
+   Pedestrian10.finish(n.model,gait,!close,!wave&&!dialogueNPC);
    guideFeet10.draw(gait,false)
   }
   showLabel(n.tag,x,y+2.24,z,d<12&&d>.7&&!game.subsea()&&!dialogueNPC)

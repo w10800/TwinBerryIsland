@@ -41,8 +41,9 @@ const SailPromenade10=(()=>{
     if(city.loops.some(l=>l.legs.some(e=>e.road===walk)))throw Error('归帆街内仍有机动车')
  }
  function segment(q,r,s){
-    if(s.bus||s.traffic||s.service.length)throw Error('步行街车流未清空');
-    s.sail10=true;s.mall10='sail';s.kind='promenade';s.motor=false
+    // Through traffic uses the boulevard. The two pedestrian galleries
+    // sit behind the same flush kerbs as the other 27 districts.
+    lot(q).segments.push(s)
  }
 
  const tide=0x638986,ink=0x284b55,shell=0xd8c9ae,salt=0xece2ce,brass=0xa98554,coral=0xbc7154,
@@ -170,8 +171,14 @@ const SailPromenade10=(()=>{
     const d=lot(q),{segments,crossings,seats,art,plants,lights,awnings,actions}=d;
     const {group,model,hash,travertine:stone,luminous:lit,brushed:metal,plain,ipe:teak,oak,wool,shadedGlass:glass}=R8;
     turnBay(q,v,kit,past);
-    d.root=group(title,q.near||scene);d.entry={x:q.x,y:q.G,z:q.z-38.35};
-    d.waypoints=[{x:q.x,y:q.G,z:v.walk.a},...crossings.map(({x,y,z})=>({x,y,z})),{x:q.x,y:q.G,z:v.walk.b}];
+    for(const n of q.slow10.nodes)if(n.v===v.walk){
+       const approaches=n.edges.filter(s=>s.road===n.h&&s.motor);
+       const lane=max(0,...approaches.map(s=>s.driveWidth*.5));
+       crossings.push({x:q.x+22.15,z:n.z,y:q.G,lane,Z:n.h.width/2,motor:!!lane,j:n.h.j,
+          marks:lane?[q.x+22.15]:[],signals:[]})
+    }
+    d.root=group(title,q.near||scene);d.entry={x:q.x+22.15,y:q.G,z:q.z-38.35};
+    d.waypoints=[{x:q.x+22.15,y:q.G,z:v.walk.a},...crossings.map(({x,y,z})=>({x,y,z})),{x:q.x+22.15,y:q.G,z:v.walk.b}];
     const groups=[],flora=landscapeGroup('归帆 · 岸街绿荫',1037),G=q.G,X=q.x;
     const get=z=>{
        const k=max(0,min(3,floor((z-417)/120)));
@@ -218,9 +225,11 @@ const SailPromenade10=(()=>{
        body(x,z,.188,.188,-.04,h+.083,'post');lights.push({x,z,h,y:G})
     }
     function bench(e,z,label='归帆街 · 看人来人往',cafe=false){
-       const {m,f}=get(z),x=X+e*(cafe?5.44:4.81);
+       const {m,f}=get(z),x=X+e*(cafe?25.65:25.61);
        const L=cafe?3.014:3.455;
-       pad(x,z,2.368,L+.866,.036,0x8b9b92);
+       const apron=X+e*25.434;
+       pad(apron,z,2.943,L+.866,.036,0x8b9b92);
+       body(apron,z,2.943,L+.866,-.263,.033,'slab');
        m.panel(x,G+.258,z,.664,.446,L,0xbba890,stone);
        m.panel(x,G+.478,z,.744,.088,L+.088,wood,teak);
        m.panel(x+e*.367,G+.773,z,.089,.444,L,0xa26946,teak,0,[-.001,0,-e*.106]);
@@ -252,7 +261,7 @@ const SailPromenade10=(()=>{
        seats.push(p)
     }
     function mast(e,z,style=0){
-       const {m,f}=get(z),x=X+e*4.863,span=style?4.185:5.17;
+       const {m,f}=get(z),x=X+e*25.34,span=style?4.185:5.17;
        const roof=Skins10.create(0,0,0,.143),color=style?0xcce3d8:0xf4e8ca;
        const path=(s,k)=>{
           const wave=sin(PI*s),knot=.262*wave;
@@ -300,7 +309,7 @@ const SailPromenade10=(()=>{
        bench(e,z,style?'潮园 · 树下小憩':'归帆街 · 帆下听风',style===1)
     }
     function bed(e,z,L,seed,tree=true){
-       const {m,f}=get(z),x=X+4.842*e,W=1.936;
+       const {m,f}=get(z),x=X+25.36*e,W=1.936;
        const tint=seed%3?0xd3c9b5:0xb7b4a9;
        m.panel(x,G+.286,z,W,.546,L,tint,stone);
        m.panel(x,G+.523,z,W+.091,.101,L+.104,0xb8aa90,stone);
@@ -335,7 +344,7 @@ const SailPromenade10=(()=>{
     // The silhouettes of three racing dinghies at the theatre corner.
     // A timber hull, separate sail cloths, shrouds and a copper waterline.
     function fleet(e,z){
-       const x=X+e*4.876,{m,f}=get(z);
+       const x=X+e*25.219,{m,f}=get(z);
        m.panel(x,G+.272,z,2.113,.487,7.716,ink,stone);
        m.panel(x,G+.514,z,2.042,.038,7.568,pool,glass);
        body(x,z,2.111,7.719,0,2.79,'sculpture');
@@ -364,7 +373,7 @@ const SailPromenade10=(()=>{
        art.push({x,z})
     }
     function board(e,z,name,sub){
-       const x=X+e*4.989,{m,f}=get(z),y=G+1.616;
+       const x=X+e*25.22,{m,f}=get(z),y=G+1.616;
        m.panel(x,y,z,.161,1.038,2.866,ink,metal);
        for(let k of sides){
           m.panel(x,G+.611,z+k*1.177,.096,1.206,.096,brass,metal);
@@ -376,7 +385,7 @@ const SailPromenade10=(()=>{
        art.push({x,z,index})
     }
     function scope(e,z){
-       const x=X+e*4.966,{m,f}=get(z);
+       const x=X+e*23.567,{m,f}=get(z);
        m.disc(x,G+.086,z,.271,.168,brass,metal,12);
        m.disc(x,G+.727,z,.073,1.421,ink,metal,9);
        m.disc(x,G+1.401,z,.147,.214,brass,metal,12);
@@ -389,38 +398,37 @@ const SailPromenade10=(()=>{
        body(x,z,.538,.513,0,1.71,'post');
        art.push({x,z,index:act(x-e*.783,z,1.892,'望远镜 · 看水园',()=>rest(x,z,e,'归帆街 · 观水台',true))})
     }
-    // No posts in either 6.44 m fast walk or the old ±7.31 m shop walks.
-    // The shop doors, boat controls and both stair landings remain clear.
-    for(let e of sides){
-       for(let [z,L,tree]of [[427,5.11,0],[460,4.717,1],[504,5.122,1],[534,4.182,0],
-          [580,4.241,0],[609,4.327,1],[646,5.413,1],[686,4.417,1],[727,4.191,0],
-          [757,4.381,1],[801,5.138,1],[831,4.378,1],[874,4.052,0]]){
-          bed(e,z,L,z+e,!!tree)
-       }
-       for(let z of [435.5,456.8,509.19,539.82,574.68,604.812,652.72,680.7,731.27,753.33,805.7,826.6,879.618]){
-          light(X+e*5.847,z,z>525&&z<586?1.213:3.157)
-       }
-    }
-    mast(-1,484);mast(1,492,1);mast(-1,621.8);mast(1,698.6);mast(-1,711.8,1);mast(1,784.7,1);mast(-1,854.91);
-    bench(-1,498);bench(1,481.26);bench(-1,552,'水园 · 西岸长椅');bench(1,561.722,'水园 · 东岸长椅');
-    bench(1,618.13);bench(-1,694.2);bench(1,717.1);bench(-1,788.06);bench(1,855.14);
-    fleet(1,637.11);fleet(-1,776.17);
-    board(-1,634.62,'归帆步行街','G U I F A N    /    S A I L    W A L K');
-    board(1,706.57,'水园 · 帆影南街','CANAL GARDEN    /    SOUTH MARKET');
-    scope(1,550.675);scope(-1,563.593);
-    // A bronze compass identifies each approach. Tall elements are set
-    // back from the original stop lines and passenger transfer posts.
-    for(const k of crossings)if(k.motor){
-       const {x,z,lane}=k;
-       for(let e of sides)for(let side of sides){
-          const u=x+side*3.63,l=z+e*(lane+.553);
-          light(u,l,.942);
-          k.signals.push({x:u,z:l})
+    // The sculpture, sail shades and low benches line the outer edge.
+    // The entire 3.5 m through sidewalk is left continuous at the crossing.
+    const occupied=[];
+    function station(e,nominal,radius,make,search=22){
+       for(let j=0;j<=search*2;j++){
+          const z=nominal+(j%2?1:-1)*Math.ceil(j/2);
+          if(z<v.walk.a+radius+1.33||z>v.walk.b-radius-1.33)continue;
+          if(crossings.some(c=>abs(c.z-z)<c.Z+radius+2.17)||abs(z-q.ravine.z)<28.63+radius)continue;
+          if(q.mall?.cells.some(c=>(c.x-X)*e>0&&abs(c.x-X)-c.rx<35&&abs(c.z-z)<radius+5.37))continue;
+          if(occupied.some(p=>p.e===e&&abs(p.z-z)<radius+p.radius+.82))continue;
+          occupied.push({e,z,radius});make(z);return
        }
     }
+    for(const e of sides){
+       station(e,e<0?780:633,4.65,z=>fleet(e,z));
+       station(e,e<0?625:706,1.61,z=>board(e,z,e<0?'归帆步行街':'水园 · 帆影南街',
+         e<0?'G U I F A N    /    S A I L    W A L K':'CANAL GARDEN    /    SOUTH MARKET'));
+       for(const [i,z]of [479,611,719,795,868,903].entries())
+          station(e,z,5.54,p=>mast(e,p,(i+(e>0?1:0))%2));
+       for(let z of [432,498,615,757,878,914])station(e,z,2.25,p=>bench(e,p));
+       for(let z of [429,467,507,607,642,714,765,799,834,880])
+          station(e,z,2.48,p=>bed(e,p,4.71,p+e,false),16);
+       for(let z of [436,474,516,601,715,752,793,853,901])
+          station(e,z,.255,p=>light(X+e*25.743,p,3.157),9)
+    }
+    scope(1,q.ravine.z-6.325);scope(-1,q.ravine.z+6.593);
+    for(const k of crossings)if(k.motor)for(let e of sides)for(let s of sides)
+       k.signals.push({x:X+e*23.61,z:k.z+s*(k.lane+.553)});
     flora.finish();
     for(let g of groups){if(!g)continue;g.m.end();g.f.end();g.a.end()}
-    Trips.point(id,title,X,G,d.entry.z,0,-.165,'从水园木桥步行到星峡双塔和剧场，沿潮园市集逛到街尾。横街有过往车辆，过街请走斑马线。',3.66);
+    Trips.point(id,title,d.entry.x,G,d.entry.z,0,-.079,'沿东侧行廊经过水园，北行可到蝶汀谷。西侧有帆船展台与观景座。',1.21);
     Trips.shortcuts[id]=choose
  }
  function people(q,lane,stay){
@@ -429,14 +437,14 @@ const SailPromenade10=(()=>{
     // Stop on the near kerb; the next visitor starts on the far side.
     for(let [i,s]of d.segments.entries())for(let e of sides){
        if(s.b-s.a<18)continue;
-       const night=e>0||i%2===1,x=q.x+e*1.721;
+       const night=e>0||i%2===1,x=q.x+e*21.61;
        const to=i===2?q.ravine.id:i===3?'citysail_twin':id;
        const l=lane(to,x,e<0?s.a+2.57:s.b-2.57,x,e<0?s.b-2.57:s.a+2.57,{h:q.G,night});
        l.road=s.road;l.story='沿着铜色地砖走，水园木桥的两侧都能看船。';d.lanes.push(l)
     }
     for(let p of d.art)if(!p.index){
        const e=p.x>q.x?1:-1;
-       const person=stay(id,q.x+2.946*e,p.z,PI*e*.5,q.G,'看船模');
+       const person=stay(id,q.x+23.162*e,p.z,PI*e*.5,q.G,'看船模');
        person.story='这三艘小帆船的帆向都不一样。风从水园过来，傍晚这里最凉快。';d.lanes.push(person)
     }
  }

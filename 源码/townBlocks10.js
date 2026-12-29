@@ -22,6 +22,7 @@ const TownBlocks10=(()=>{
  const mix=(a,b,t)=>a+(b-a)*t;
  const lift=(a,y)=>[a[0],y,a[2]];
  function site(q,r,skip,other,clearance=.21){
+   if(q.mall&&(GalleriaPlan10.reserved(q,r.x,r.z,r.rx,r.rz,clearance)||SlowStreets10.reserved(q,r.x,r.z,r.rx,r.rz,clearance)))return false;
    for(const s of q.streets){
      const h=s.orientation,j=h?r.x:r.z,k=h?r.z:r.x,l=h?r.rx:r.rz;
      const lo=max(s.a,j-l-.17),hi=min(s.b,j+l+.17);

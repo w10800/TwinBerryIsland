@@ -22,8 +22,18 @@
      const v=list.find(o=>o.kind==='步行'&&o.speed>0&&o.x>11&&o.x<17.9);
      if(v){
        let p=safeSite(v.x+.923,v.z,v.y,false,1.07);
-       if(p){place(p.x,p.z,0,0,p.y);Crowd10.update(state.time,.016);discover();
+       if(p){
+         place(p.x,p.z,Math.atan2(v.x-p.x,p.z-v.z),-.064,p.y);
+         Crowd10.update(state.time,.016);
+         const at=Crowd10.list.find(a=>a.lane===v.lane);
+         if(at){P.yaw=Math.atan2(at.x-P.x,P.z-at.z);Crowd10.update(state.time,0)}
+         discover();
          if(state.nearest&&typeof state.nearest.label==='function'&&state.nearest.label().includes('聊聊')){
+           const heading=P.yaw,turn=state.nearest;
+           P.yaw+=Math.PI;interact();
+           if(state.modal||state.nearest||!$('action').hidden)throw Error('街头旅客背身触发');
+           P.yaw=heading;Crowd10.update(state.time,0);discover();
+           if(state.nearest!==turn)throw Error('转回旅客后未恢复交谈');
            interact();crowdChat=$('heading').textContent;closeSheet()
          }
        }

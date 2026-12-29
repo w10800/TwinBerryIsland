@@ -222,7 +222,10 @@
       state.peer=null;
       if(conversation>5||g.kind==='audience')continue;
       for(let k=0;k<way.length;k+=3){
-         move(way[k],true);update(g);discover();
+         move(way[k],true);
+         const peer=update(g).find(o=>dist(P,o)<2.15);
+         if(peer){P.yaw=Math.atan2(peer.x-P.x,P.z-peer.z);P.pitch=-.11;B.update(state.time,0)}
+         discover();
          if(label(state.nearest).includes('聊聊')){conversation++;break}
       }
    }

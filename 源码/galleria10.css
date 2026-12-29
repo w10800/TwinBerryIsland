@@ -1,0 +1,77 @@
+#sheet.gallery10{width:min(94vw,820px);overscroll-behavior:contain}
+.gallery10 .gaHead{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:13px;color:#54716c;margin-bottom:15px}
+.gaHead span:first-child{letter-spacing:.18em;color:#876437;font:600 13px Georgia,serif}
+.gaBody{display:grid;grid-template-columns:1fr 1.08fr;gap:22px}
+.gaBoard{position:relative;display:flex;align-items:center;justify-content:center;background:#eae9d9;border-radius:15px;overflow:hidden}
+.gaPlot{position:relative;width:min(100%,calc(var(--gaRatio)*clamp(188px,34vh,304px)));margin:auto}
+.gaPlot svg{width:100%;height:100%;display:block}
+.gaBoard>span{position:absolute;right:9px;top:8px;color:#47675b;font-size:12px}
+#content .gaPlot button{display:grid;place-items:center;position:absolute;transform:translate(-50%,-50%);color:var(--gaInk);background:#fffff7;width:27px;height:27px;border-radius:50%;font:600 16px Georgia;padding:0;border:1px solid #758579}
+#content .gaPlot button[aria-pressed=true],#content .gaPlot button:hover{background:#f5d592;box-shadow:0 0 0 2px white}
+.gaLegend{font-size:12px;color:#395656;display:flex;align-items:center;justify-content:center;padding:8px 0 12px}
+.gaLegend i{display:inline-block;width:10px;height:10px;background:var(--gaInk);border-radius:2px;margin-right:5px}
+.gaLegend i:nth-child(2){background:#b88946;height:4px;width:14px}
+.gaLegend i:last-child{background:#d54a38;border-radius:100%}
+.gaLevel,.gaQuick,.gaTools{display:flex;gap:6px;align-items:center}
+#content .gaLevel button,#content .gaQuick button{flex:1 1 auto;font-size:13px;padding:8px 5px;border-radius:9px}
+#content .gaLevel button[aria-pressed=true],#content #gaVisit{background:var(--gaInk);color:white}
+#content .gaLevel b{font-size:19px;color:var(--gaInk);margin-right:6px}
+.gaCaption{font-weight:600;margin:12px 0;line-height:1.4}
+.gaCaption small{display:block;color:#647770;font-weight:400;font-size:13px;margin-top:4px}
+#content #gaVisit{width:100%;margin-bottom:8px}
+.gaTools input{min-width:0;flex:1}
+.gaTools select{min-height:40px;border-radius:9px;background:#e4ede3;border:1px solid #c1d6ca;color:#145049;font-weight:500;font-size:14px;padding:4px}
+.gaLine{font-size:12.5px;color:#596f67;padding:12px 0}
+.gaEast,.gaWest{min-width:0}
+#gaRows{max-height:clamp(238px,50vh,423px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+#content #gaRows button{display:grid;grid-template-columns:auto 1fr auto auto;width:100%;gap:9px;margin-bottom:6px;background:#f0eddf;align-items:center;text-align:left;padding:11px 10px}
+#content #gaRows button:hover{background:#ece0c9}
+#gaRows span{font-weight:600;white-space:nowrap;font-size:12px;color:#8b6534}
+#gaRows small{color:#56746d;font-size:12px}
+#gaRows i{font-size:17px;color:#7d5932;font-style:normal}
+@media(max-width:700px){
+ #sheet.gallery10 #content{padding:5px 15px 20px}
+ #sheet.gallery10 header{padding:12px 15px 8px}
+ #sheet.gallery10 h2{font-size:20px}
+ .gaBody{display:block}
+ .gaWest{margin-bottom:16px}
+ .gaPlot{width:min(100%,calc(var(--gaRatio)*195px))}
+ .gaHead span:first-child{display:none}
+ .gallery10 .gaHead{margin-bottom:8px}
+ .gaLegend{padding:5px 0}
+ .gaCaption{margin:7px 0}
+}
+@media(min-width:701px) and (max-height:520px){
+ #sheet.gallery10{max-height:96dvh;width:min(97vw,900px)}
+ #sheet.gallery10 header{padding:7px 15px 1px}
+ #sheet.gallery10 header small,.gallery10 .gaHead{display:none}
+ #sheet.gallery10 h2{font-size:19px}
+ #sheet.gallery10 #content{padding:3px 15px 10px}
+ .gaPlot{width:min(100%,calc(var(--gaRatio)*max(92px,31dvh)))}
+ .gaLegend{padding:3px 0}
+ .gaCaption{margin:3px 0;font-size:13px;display:flex;gap:9px;flex-wrap:wrap}
+ .gaCaption small{margin:0}
+ #content .gaLevel button,#content .gaQuick button,#content #gaVisit{padding:6px 4px}
+ #content #gaVisit{margin:1px 0 5px}
+ .gaLine{padding:6px 0}
+ #gaRows{max-height:calc(93dvh - 137px)}
+}
+
+#content #gaPlan{position:absolute;right:6px;bottom:5px;padding:4px 9px;color:white;background:#16423cee;border:1px solid #fff9dc99;box-shadow:0 1px 5px #1232;font-size:12px}
+#content #gaPlan:hover{background:#82592a}
+#content .gaPlot button[hidden]{display:none}
+.gaBay{cursor:pointer}
+.gaBay:hover polygon,.gaBay.active polygon{stroke:#123c34;stroke-width:1.25;fill:#dc9959}
+
+.gaPan{width:100%;min-width:0;overflow:hidden}
+.gaPan.gaEnlarged{max-height:clamp(206px,38dvh,338px);overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-width:thin}
+.gaEnlarged .gaPlot{width:max(100%,var(--gaZoom),calc(var(--gaRatio)*289px))}
+#content #gaZoom{position:absolute;left:6px;bottom:5px;padding:5px 11px;color:white;background:var(--gaInk);border:1px solid #fff9dc99;box-shadow:0 1px 5px #1232;font-size:12px}
+#content #gaZoom[hidden]{display:none}
+#content #gaZoom:hover{background:#82592a}
+.gaBay text{font-weight:700;text-anchor:middle;dominant-baseline:central;fill:white;pointer-events:none;stroke:#32292375;stroke-width:.538px;paint-order:stroke fill}
+.gaBay:focus-visible polygon{fill:#dc9959;stroke:#143737;stroke-width:.9}
+#gaRows em{font:600 11px/1.7 system-ui;color:white;margin-right:7px;width:21px;text-align:center;border-radius:5px;display:inline-block;text-shadow:0 1px 2px #1b201d91}
+.gaEnlarged .gaPlot{cursor:grab;user-select:none}
+.gaEnlarged:active .gaPlot{cursor:grabbing}
+@media(max-height:520px){.gaPan.gaEnlarged{max-height:37dvh}}

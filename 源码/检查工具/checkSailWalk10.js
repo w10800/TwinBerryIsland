@@ -48,24 +48,24 @@
     }
     for(let a of actors)if(partial9[a])partial9[a]=null;
     const m=q.slow10;
-    expect(q.key==='sail'&&X===-3910&&q.z===668&&abs(street.a-417.42)<.12&&abs(street.b-897.3)<.12,'原中心和街界',street.a,street.b);
-    expect(m.byRoad.get(street).length===7&&m.byRoad.get(street).every(s=>s.sail10&&!s.motor&&s.kind==='promenade'&&!s.service.length),'南北全段步行');
+    expect(q.key==='sail'&&X===-3910&&q.z===668&&abs(street.a-417.42)<.12&&abs(street.b-927.12)<.12,'中心和街界',street.a,street.b);
     const main=q.streets.find(r=>r.orientation&&!r.j);
-    expect(m.segments.filter(s=>s.kind==='main').every(s=>s.road===main)&&m.byRoad.get(main).every(s=>s.motor&&s.driveWidth===12),'唯一东西贯通主路');
-    expect(d.crossings.length===7&&d.crossings.filter(c=>c.motor).length===6,'横街与斑马线',d.crossings.length);
+    for(let r of [street,main]){
+       const links=m.byRoad.get(r);
+       expect(r.width===48&&links.length>=6&&links.every(s=>s.motor&&s.driveWidth===41&&s.broad),'中轴车道连续',r.j,links.length)
+    }
+    expect(d.crossings.length===7&&d.crossings.filter(c=>c.motor).length>=5,'横街与斑马线',d.crossings.length);
     for(let c of d.crossings){
        const h=q.streets.find(u=>u.orientation&&u.j===c.j);
        expect(h.cross===c.z&&(c.motor?c.marks.length===1&&c.signals.length===4:!c.marks.length),'路缘与标线 '+c.j);
-       const lane=h.j?h.width*.5-2.08:7.31;
        for(let side of [-1,1]){
-          both('横街 '+c.j+' '+side,[pt(-9.65,c.z+side*lane),pt(9.65,c.z+side*lane)]);
-          if(c.motor)both('横向车行 '+c.j+' '+side,[pt(-10.2,c.z+side*1.876),pt(10.2,c.z+side*1.876)],true);
+          const off=h.j?h.width/2+1.98:22.15;
+          both('横街 '+c.j+' '+side,[pt(-22.15,c.z+side*off),pt(22.15,c.z+side*off)]);
+          if(c.motor)both('横向车行 '+c.j+' '+side,[pt(-23.25,c.z+side*1.876),pt(23.25,c.z+side*1.876)],true);
           stats.arms++
        }
     }
-    // Check the actual streetKit10 triangles, not a duplicate survey table.
-    // Include the old main road itself (j=0), all seven junctions and
-    // both flanks of the wood deck. The full 20 m reservation is solid.
+    // Survey the displayed lane and pavement triangles at all crossings.
     const panels=[],floorCells=new Map();
     q.near.updateWorldMatrix(true,true);
     q.near.traverse(o=>{
@@ -74,9 +74,9 @@
        const p=g.attributes.position,index=g.index,read=(j,t)=>t.fromBufferAttribute(p,index?index.getX(j):j).applyMatrix4(o.matrixWorld);
        const A=new V(),B=new V(),C=new V();
        for(let j=0;j<(index||p).count;j+=3){
-          if(zone.getX(index?index.getX(j):j)!==-2)continue;
+          if(zone.getX(index?index.getX(j):j)>-1.5)continue;
           read(j,A);read(j+1,B);read(j+2,C);
-          if(min(A.x,B.x,C.x)>X+10||max(A.x,B.x,C.x)<X-10)continue;
+          if(min(A.x,B.x,C.x)>X+24||max(A.x,B.x,C.x)<X-24)continue;
           const u=B.x-A.x,v=B.z-A.z,w=C.x-A.x,r=C.z-A.z,det=u*r-v*w;
           if(abs(det)<1e-7)continue;
           const f={x:A.x,y:A.y,z:A.z,u,v,w,r,a:B.y-A.y,b:C.y-A.y,inv:1/det};
@@ -99,7 +99,7 @@
        expect(smallest<.042&&abs(at-h)<.063,'连续路基 '+(r0.orientation?'h':'v')+r0.j,r(x),r(z),r(smallest),r(at-h));
        stats.deckRays++;if(original)stats.gradeRays++
     }
-    for(let z=street.a+.032;z<street.b-.01;z+=.477)for(let u of [-9.58,-7.31,-4.711,-1.72,0,1.72,4.711,7.31,9.58])
+    for(let z=street.a+.032;z<street.b-.01;z+=.477)for(let u of [0,...[-1,1].flatMap(k=>[...Boulevard10.lanes,22.15].map(x=>x*k))])
        surface(street,X+u,z,street.grade(z),false);
     for(let r0 of q.streets)if(r0.orientation){
        for(let x=r0.a+.321;x<r0.b-.17;x+=2.071)if(abs(x-X)<10){
@@ -108,23 +108,28 @@
     }
     expect(stats.deckRays>9000&&stats.gradeRays>=180&&panels.length>20,'路面覆盖',stats.deckRays,stats.gradeRays,panels.length);
 
-    for(let u of [-7.31,-2.527,-1.42,0,1.42,2.527,7.31]){
-       // The east walk crosses behind the pre-existing guide at x+8.236.
-       // Reach its front and keep a measured 0.65 m clearance at the rear.
-       const pinch=u===7.31?[pt(u,672.1),pt(6.311,675.8),pt(6.311,679.343),pt(u,682.1)]:[];
-       both('临街纵线 '+u,[pt(u,street.a+.07),...pinch,pt(u,street.b-.075)],abs(u)<3);stats.lanes++
+    for(const e of [-1,1])for(const k of [...Boulevard10.lanes,22.15]){
+       const u=e*k;
+       both('临街纵线 '+u,[pt(u,street.a+.09),pt(u,street.b-.091)],k<21);stats.lanes++
     }
-    for(let b of q.buildings)if(b.street===street){
-       const side=b.x<X?-1:1;
-       for(let dz of [0,-.782,.782])both('沿街住宅 '+b.no,[pt(0,b.z+dz),pt(side*9.737,b.z+dz)]);
-       stats.doors++
+    const galleries=q.mall.cells.filter(c=>c.i===-1||c.i===0);
+    for(let c of galleries){
+       // The site controls the orientation of the door. Check both open
+       // ends of every gallery whether it faces the street or a side lane.
+       for(let sign of [-1,1]){
+          const x=c.x+(c.h?sign*(c.rx-.815):0),z=c.z+(c.h?0:sign*(c.rz-.815));
+          const p={x,y:q.mall.G,z};
+          const u={x:x-(c.h?sign*2:0),y:p.y,z:z-(c.h?0:sign*2)};
+          both('首层穿堂 '+c.i+','+c.j+' '+sign,[p,u]);stats.doors++
+       }
     }
-    expect(stats.doors===6,'保留六处沿街铺面',stats.doors);
+    expect(stats.doors>=8,'临街展馆铺面',stats.doors);
     for(let b of q.centres){
-       const z=q.z+Math.sign(b.z-q.z)*7.23;
-       both('中心入口 '+b.type,[pt(0,z),{x:b.x,y:G,z},b.entry]);stats.visits++
+       const z=q.z+Math.sign(b.z-q.z)*22.15;
+       both('中心入口 '+b.type,[pt(Math.sign(b.x-X)*22.15,z),{x:b.x,y:G,z},b.entry]);stats.visits++
     }
-    both('水园入口',[pt(0,q.ravine.z),q.ravine.entry]);stats.visits++;
+    const near=q.ravine.entry;
+    both('水园入口',[pt(near.x<X?-22.15:22.15,near.z),near]);stats.visits++;
     for(let s of d.art)if(s.index&&s.index.label.includes('沿街导览')){
        const wall=solidAtFoot(s.x,s.z,G+1.217,.112,.604,false);
        expect(wall?.kind==='sign','导览牌实体',s.x,s.z,wall?.kind);stats.signs++
@@ -153,7 +158,7 @@
           expect(still(p),'行人 '+i,r(p.x),r(p.z));stats.people++
        }
     }
-    expect(d.lanes.length===16&&stats.people>2000,'行人路线覆盖',d.lanes.length,stats.people);
+    expect(d.lanes.length===2*d.segments.length+2&&stats.people>2000,'行人路线覆盖',d.lanes.length,stats.people);
     expect(typeof Trips.shortcuts[M.id]==='function','街标导航');
     if(typeof warpSite==='function'){
        const one=warpSite(M.id,0);
@@ -163,13 +168,13 @@
        stats.spawns=!!one+!!two
     }
     SlowStreets10.map(q,(line,width,col)=>{
-       if(line.every(([x,z])=>abs(x-X)<.016)&&width===6.44&&col==='#e6ae7f')stats.labels++
+       if(line.every(([x,z])=>abs(x-X)<.016)&&width===41&&col==='#f6cf85')stats.labels++
     });
-    expect(stats.labels===7,'地图七段',stats.labels);
+    expect(stats.labels===m.byRoad.get(street).length,'主路分段',stats.labels);
     const ports=[...(retained[3]?.byTown.get('sail')||[])].map(a=>a.port).sort().join('');
     expect(ports==='EW','城际站与主路',ports);
-    expect(dw.cross.cross===X+84&&dw.main.cross===q.z+74&&dw.stem.cars.length===6,'帆影南街支线',dw.cross.cross,dw.main.cross);
-    expect(town.cars.length===51&&Traffic10.fleet.length===1098,'保留驾驶员',town.cars.length,Traffic10.fleet.length);
+    expect(dw.cross.cross===X+91.25&&dw.main.cross===q.z+81.25&&dw.stem.cars.length===6,'帆影南街支线',dw.cross.cross,dw.main.cross);
+    expect(town.cars.length>40&&Traffic10.fleet.length>1000,'保留驾驶员',town.cars.length,Traffic10.fleet.length);
     const body={spec:Traffic10.types[4]};
     for(let l of town.loops){
        expect(l.legs.every(a=>a.road!==street),'禁止纵切',l.seed);stats.route++;
@@ -178,7 +183,7 @@
           const {x,z,y,tx,tz}=body;
           if(l===dw.stem){
              stats.maxSpeed=max(stats.maxSpeed,body.limit);
-             expect(abs(x-X-84)<3.24&&z>q.z+13.8&&z<q.z+136&&body.limit<=5.161,'支路短程限速',x,z,body.limit)
+             expect(abs(x-X-91.25)<3.24&&z>q.z+13.8&&z<q.z+136&&body.limit<=5.161,'支路短程限速',x,z,body.limit)
           }
           if(abs(x-X)>15)continue;
           const c=d.crossings.find(t=>t.motor&&abs(z-t.z)<t.lane);

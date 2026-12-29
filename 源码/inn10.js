@@ -6,8 +6,68 @@ function Inn10(ctx){
  // still owns the same parent, distance switches and the site foundation.
  const ownStart=ctx.fine.parent?.children.length??0;
  const f=ctx.fine.parent?R8.model(ctx.fine.parent,false):ctx.fine;
- const {plain,brushed:metal,oak,ipe,travertine:stone,wool,softGlass:glass,shadedGlass:blue,luminous:light,hash}=R8;
+ const {plain,brushed:metal,oak,ipe,wool,softGlass:glass,shadedGlass:blue,luminous:light,hash}=R8;
  const dusk=ctx.variant===1, name=dusk?'栖霞别院':'风帆客舍',H=3.54,L=[0,5.28,5.28+H,5.28+2*H,9.42+2*H],deck=L[4],origin=at(0,0,0);
+ // Reserve blocks and jointing for the facade. Bedrooms use plank,
+ // wet zones use porcelain and the lobby has a honed aggregate finish.
+ const stone=R8.finish(name+' · 细磨贝壳石',islandTextures.sand,[.681,.654,.723],5.34,.043,31,0x2b2926,.917);
+ const lime=R8.finish(name+' · 石灰涂层',islandTextures.fabric,[1.573,1.619,1.873],2.286,.017,14,0x212121,.927);
+ const boards=R8.phong(name+' · 梣木长板与瓷面',0xffffff,41,0x322f29,{vertexColors:true});
+ boards.customProgramCacheKey=()=> 'inn/floor-grain-1';
+ boards.onBeforeCompile=sh=>{
+   Object.assign(sh.uniforms,{innGrain10:{value:lut},innCut10:{value:dusk?1:0}});
+   sh.vertexShader='varying vec3 floorP10;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\n floorP10=position;');
+   sh.fragmentShader='varying vec3 floorP10;uniform float innCut10;uniform sampler2D innGrain10;\n'+sh.fragmentShader
+    .replace('#include <color_fragment>',`#include <color_fragment>
+     vec2 p10=floorP10.xz;
+     vec3 fleck10=texture2D(innGrain10,p10*.048).rgb;
+     vec3 roots10=texture2D(innGrain10,p10*.299).rgb;
+     vec3 broad10=texture2D(innGrain10,p10*.00147).rgb;
+     vec2 plan10=vec2(abs(p10.x)-11.72,p10.y);
+     float right10=p10.x<0.?-plan10.x:plan10.x;
+     bool suite10=floorP10.y>5.1&&floorP10.y<9.1&&abs(plan10.x)<8.89&&p10.y> -7.235&&p10.y<11.74;
+     bool bath10=suite10&&right10>1.702&&p10.y< -1.04;
+     vec2 board10=mix(p10,p10.yx,innCut10);
+     vec2 plank10=board10*vec2(.45249,4.85437);
+     vec2 width10=max(vec2(.0001),fwidth(plank10));
+     vec2 terrazzo10=p10*vec2(.833333,1.041666);
+     vec2 dt10=max(vec2(.0001),fwidth(terrazzo10));
+     vec2 tile10=p10*vec2(.79365,1.51515);
+     vec2 wt10=max(vec2(.0001),fwidth(tile10));
+     if(suite10&&!bath10){
+       plank10.x+=.438*floor(plank10.y);
+       vec2 off10=fract(plank10);
+       vec2 work10=floor(plank10);
+       vec3 r10=texture2D(innGrain10,(work10+.541)*.0737).rgb;
+       float knot10=.038*sin(plank10.x*6.24+r10.g*9.72)+.023*cos(plank10.x*15.42+work10.y);
+       vec2 g10=vec2(off10.x*.0091,(off10.y+knot10)*.0374)+r10.xy*.229;
+       vec3 fibre10=texture2D(innGrain10,g10).rgb;
+       float phaseGrain10=off10.y+knot10+.324*(fibre10.r-.5)+.034*sin(.83*work10.x+off10.y*9.24);
+       float arch10=.36*sin(72.*phaseGrain10)+.32*sin(132.*phaseGrain10)+.36*sin(33.*phaseGrain10);
+       float density10=.976+.257*(r10.b-.5)+.244*(fibre10.g-.5)+.031*arch10*(1.-smoothstep(.021,.085,width10.y));
+       vec2 end10=min(off10,1.-off10);
+       vec2 cut10=(1.-smoothstep(vec2(0.),.55*width10+vec2(.0011,.009),end10))*min(vec2(1.),vec2(.0022,.018)/width10);
+       float under10=1.-.312*max(cut10.x,cut10.y);
+       vec3 ash10=mix(vec3(.731,.607,.477),vec3(.475,.317,.227),innCut10);
+       vec3 long10=ash10*mix(vec3(1.),vec3(density10*under10),1.-smoothstep(.27,.81,width10.y));
+       diffuseColor.rgb*=long10;
+     }else{
+       vec2 grid10=bath10?tile10:terrazzo10;
+       vec2 step10=bath10?wt10:dt10;
+       vec2 d10=min(fract(grid10),1.-fract(grid10));
+       vec2 seam10=(1.-smoothstep(vec2(0.),step10*.58+.0028,d10))*min(vec2(1.),.0042/step10);
+       float line10=.193*max(seam10.x,seam10.y);
+       float cloud10=.985+.126*(broad10.g-.5)+.083*(fleck10.r-.5);
+       float chip10=smoothstep(.641,.753,roots10.g);
+       vec3 tint10=bath10?vec3(.779,.837,.821):vec3(.937,.909,.857);
+       diffuseColor.rgb*=tint10*(cloud10+.114*chip10-line10);
+     }
+    `)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      normal=normalize(normal+.024*(fleck10-.5));
+    `)
+ };
  const sides=[-1,1],PI=Math.PI,tau=2*PI,{sin,cos,abs,min,max,hypot}=Math;
  const milk=0xf5f3ea,bone=0xded9cb,sky=0xa7c9de,honey=0xffe4bc,brass=0xb1a186,umber=0x776755,
   dark=dusk?0x464544:0x354652,trim=dusk?0x756f65:0x526e78,accent=dusk?0x996d5c:0x477c89,
@@ -31,7 +91,7 @@ function Inn10(ctx){
   counters.push({title,x,y,z,goods});
   act(x,y,z+1.87,2.99,title+' · 挑选',fn)
  }
- const wall=(x,y,z,w,h,d,c,M=stone,B=m)=>{
+ const wall=(x,y,z,w,h,d,c,M=lime,B=m)=>{
   B.panel(x,y+h/2,z,w,h,d,c,M);box(x,z,w,d,y,y+h)
  };
  const pos=(p,y)=>[p[0],y,p[1]];
@@ -46,7 +106,7 @@ function Inn10(ctx){
  const ash=0xd3d1c9,plaster=dusk?0xe9e4db:0xeeeFEb,flint=dusk?0x85837f:0x91a0a5;
  const clear=i=>L[i+1]-L[i]-.403;
  const outer=typeof Veranda10==='undefined'?blue:Veranda10.glass(blue,{
-  x:origin.x,z:origin.z,rx:22,rz:17.4,angle:rotation,low:baseY,high:baseY+deck
+  x:origin.x,z:origin.z,rx:22,rz:17.4,angle:rotation,low:baseY,high:baseY+deck,inn:true
  });
  function lip(i,x){
   const u=x/22;
@@ -118,9 +178,10 @@ function Inn10(ctx){
  // The garden shares two indexed meshes. Curvature is sampled along each
  // leaf. The tint falls off towards the shaded joints and changes by whorl.
  function planting(B){
-  const vertices=[],shades=[],indices=[],colour=new T.Color();
-  function vertex(x,y,z,c,t){
+  const vertices=[],shades=[],indices=[],veins=[],colour=new T.Color();
+  function vertex(x,y,z,c,t,u,v){
    vertices.push(x,y,z);colour.set(c).multiplyScalar(t);
+   veins.push(Math.round((.001+.997*u)*65535),Math.round((.5+.49*v)*65535));
    shades.push(colour.r,colour.g,colour.b);return vertices.length/3-1
   }
   function close(){
@@ -128,9 +189,11 @@ function Inn10(ctx){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
    g.setAttribute('color',new T.Uint8BufferAttribute(shades.map(t=>Math.round(255*Math.min(1,t))),3,true));
+   g.setAttribute('uv',new T.Uint16BufferAttribute(veins,2,true));
    g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();partial9.compress?.(g);
-   R8.draw(B.parent,g,plain,'园庭 · 植叶',false);
-   vertices.length=shades.length=indices.length=0
+   const frond=typeof archipelagoPlants!=='undefined'?archipelagoPlants.shrub:plain;
+   R8.draw(B.parent,g,frond,'园庭 · 植叶',false);
+   vertices.length=shades.length=indices.length=veins.length=0
   }
   return {vertex,close,tri:(a,b,c)=>indices.push(a,b,c)}
  }
@@ -149,17 +212,39 @@ function Inn10(ctx){
    const e=hash(j,seed+413),r=s*(.328+.396*e),h=s*(.423+.461*hash(seed+71,j));
    const width=s*(tree?.059:.046+.049*hash(seed,j+14));
    const p=(t,b)=>{
-    const reach=r*(tree?.3+t*1.137:t),drop=tree?.612:.061;
-    const perp=width*(b*sin(PI*t)**.68+.416*sin(t*3.1+j));
-    return leafwork.vertex(x+reach*u+perp*v,y+h*((tree?.284:0)+t*(1.563-1.125*t-drop)+.082*sin(t*4+j)*t)+b*.037*s*t,z+reach*v-perp*u,c,
-      (tree?.566:.327)+.712*t+.084*b)
+    // The first vertex belongs to the printed stem endpoint. Ease the
+    // lateral shift in along the blade so small sprays cannot float.
+    const offset=tree?1-(1-t)**3:0;
+    const reach=r*(tree?.3*offset+t*1.137:t),drop=tree?.612:.061;
+    const span=width*max(0,sin(PI*t))**.73*(.97-.076*cos(j));
+    const perp=b*span+width*.46*sin(t*3.1+j)*t;
+    const curl=span*(b*.41*sin(3.56*t+j)-.34*abs(b));
+    return leafwork.vertex(x+reach*u+perp*v,
+      y+h*(.284*offset+t*(1.563-1.125*t-drop)+.082*sin(t*4+j)*t)+curl,
+      z+reach*v-perp*u,c,(tree?.633:.478)+.629*t+.043*b,t,b)
    };
-   let l=p(0,0),q=l;
-   for(let k=1;k<4;k++){
-    const a=p(k*.25,-1),b=p(k*.25,1);
-    leafwork.tri(l,a,b);if(k>1)leafwork.tri(l,b,q);l=a;q=b
+   // Share the smooth midrib and join the two flanks at a single tip.
+   // Winding is consistent across the whole blade, including its neck.
+   // Small buds and tree crowns retain the six-triangle footprint.
+   // Reserve the curved spine for freestanding lobby specimens.
+   if(tree||s<1.18){
+    let l=p(0,0),q=l;
+    for(let k=1;k<4;k++){
+     const t=k*.25,a=p(t,-1),b=p(t,1);
+     leafwork.tri(l,a,b);if(k>1)leafwork.tri(l,b,q);
+     l=a;q=b
+    }
+    leafwork.tri(l,p(1,0),q);continue
    }
-   leafwork.tri(l,p(1,0),q)
+   const bands=5;
+   let spine=p(0,0),l=spine,q=spine;
+   for(let k=1;k<bands;k++){
+    const t=k/bands,a=p(t,-1),m=p(t,0),b=p(t,1);
+    if(k>1){leafwork.tri(l,a,spine);leafwork.tri(spine,b,q)}
+    leafwork.tri(spine,a,m);leafwork.tri(spine,m,b);
+    l=a;q=b;spine=m
+   }
+   const tip=p(1,0);leafwork.tri(l,tip,spine);leafwork.tri(spine,tip,q)
   }
  }
  function foliage(x,y,z,s,seed){
@@ -248,9 +333,9 @@ function Inn10(ctx){
  function plate(i){
   const y=L[i],h=.403,reg=ctx.skin(h),end=15.21;
   const quad=(a,b,c,d)=>{
-   reg(a,b,c,d);m.face(a,b,c,d,dusk?0xded8cf:0xe1e1d9,stone);
+   reg(a,b,c,d);m.face(a,b,c,d,dusk?0xf0e6d7:0xeeeae3,boards);
    const lower=p=>[p[0],y-h,p[2]];
-   m.face(lower(a),lower(d),lower(c),lower(b),dusk?0xd6ccbd:0xe9e7df,stone)
+   m.face(lower(a),lower(d),lower(c),lower(b),dusk?0xefe6dc:0xf6f4ee,lime)
   };
   function flat(x0,x1,z0,z1){
    quad([x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0])
@@ -391,20 +476,160 @@ function Inn10(ctx){
  }
  // The four moving leaves share one finished geometry. No door is removed
  // from the collision grid, including when its guest or stay changes.
- let doorsBatch=null,veils=null;
+ let doorsBatch=null,veils=null,rightDrapes=null;
  const temp=new T.Matrix4();
  function sync(r){
   const i=r.n-1,x=r.u,y=r.base;
   temp.makeTranslation(x-r.slide,y,-7.2);doorsBatch.setMatrixAt(i,temp);
   const gathering=1-.731*r.draw;
   // The bedroom drape never crosses the centre opening of the loggia.
-  temp.makeScale(gathering,1,1);temp.setPosition(x-7.072,y+.079,11.251);veils.setMatrixAt(i,temp);
+  temp.makeScale(gathering,1,1);temp.setPosition(x-7.072,y,11.248);veils.setMatrixAt(i,temp);
   doorsBatch.instanceMatrix.needsUpdate=veils.instanceMatrix.needsUpdate=true
  }
- function batch(g,title){
-  const result=new T.InstancedMesh(g.geometry,g.material,4);
+ function batch(g,title,count=4){
+  const result=new T.InstancedMesh(g.geometry,g.material,count);
   result.name=name+' · '+title;result.frustumCulled=false;
   result.instanceMatrix.setUsage(T.DynamicDrawUsage);group.add(result);return result
+ }
+ // Sewn waves share smooth normals at every bend. The lower hem has
+ // enough slack to drop further between the pleats. It clears the floor
+ // and the nearest face of the balcony pull, even fully gathered.
+ function drape(width,count,taut,seed){
+    const p=[],c=[],index=[],nx=count*9;
+    const rows=[0,.005,.011,.032,.039,.113,.23,.37,.52,.68,.82,.91,.966,.973,.991,1];
+    const colour=new T.Color(),body=dusk?0xe6d4be:0xe6e4dc,hem=dusk?0xd1b698:0xc6ceca;
+    for(let j=0;j<rows.length;j++)for(let i=0;i<=nx;i++){
+       const u=i/nx,v=rows[j],a=u*count,fall=(1-v)**2;
+       const phase=tau*(a+.086*sin(1.613*a+seed)+.059*cos(2.59*a+2.37*v)
+          +.067*fall*sin(1.891*a+2.03*v+seed)+.031*sin(5.81*v-1.409*a));
+       const pinch=phase+(.16+.257*v)*sin(phase);
+       const reach=(.087+.007*taut-.018*fall)*(.903+.081*sin(a*1.285+seed));
+       const furl=sin(pinch);
+       const x=u*width+sin(PI*u)*(.041*fall*sin(1.694*a+v+seed)+.013*sin(phase));
+       const y=.025+2.918*v+fall*(.0131*cos(phase-.071)+.009*sin(1.378*a+seed));
+       const z=reach*furl+.027*sin(2.191*a+seed+4.061*v)*fall+.008*sin(7.032*v+.793*a);
+       p.push(x,y,z);
+       const occluded=.897+.095*furl-.111*max(0,-furl)**2+.042*cos(phase*.537+seed);
+       colour.set(v<=.011||v>=.991||i===0||i===nx?hem:body);
+       const line=(j===3||j===12)?.816:1;
+       colour.multiplyScalar(line*occluded*(.853+.147*fade(v*6))*(1-.124*fade((v-.911)*11)));
+       c.push(colour.r,colour.g,colour.b);
+       if(j&&i){
+          const d=j*(nx+1)+i;
+          index.push(d-nx-2,d-nx-1,d,d-nx-2,d,d-1)
+       }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    g.setAttribute('color',new T.Uint8BufferAttribute(c.map(q=>Math.round(linear(q)*255)),3,true));
+    // Reuse exact seam samples for distant folds. Draw only one range;
+    // compute normals before appending the sparser index strips.
+    g.setIndex(index);g.computeVertexNormals();
+    const bands=[[0,index.length]];
+    for(const [part,vertical] of [[7,[0,1,3,4,6,8,10,12,13,15]],[5,[0,3,5,8,12,15]],[4,[0,4,8,15]]]){
+       const start=index.length;
+       const id=(i,j)=>vertical[j]*(nx+1)+Math.round(i*9/part);
+       for(let j=1;j<vertical.length;j++)for(let i=1;i<=count*part;i++){
+          const a=id(i-1,j-1),b=id(i,j-1),c=id(i,j),d=id(i-1,j);
+          index.push(a,b,c,a,c,d)
+       }
+       bands.push([start,index.length-start])
+    }
+    g.setIndex(index);g.userData.drapeBands=bands;g.setDrawRange(...bands[0]);
+    g.computeBoundingBox();g.computeBoundingSphere();partial9.compress?.(g);
+    return {geometry:g,material:wool}
+ }
+ // Outer fixed panes and moving inner leaves are separated in depth.
+ // All jambs, stiles, catches and glass travel on the same two matrices.
+ const railZ=11.526,centreX=.504,shiftX=1.081;
+ let veranda=[];
+ function framedLeaf(){
+    const holder=new T.Group(),b=R8.model(holder,false);
+    b.face([-.466,.102,0],[.466,.102,0],[.466,2.719,0],[-.466,2.719,0],0xd3e4ec,outer);
+    for(const k of sides){
+       b.panel(k*.482,1.405,0,.044,2.732,.056,trim,metal);
+       b.panel(k*.451,1.405,0,.005,2.686,.046,brass,metal);
+       b.panel(-.387,1.114,k*.071,.024,.485,.024,brass,metal);
+       for(const y of [.901,1.327])b.panel(-.387,y,k*.041,.026,.022,.065,brass,metal)
+    }
+    for(const y of [.069,2.736])b.panel(0,y,0,.921,.072,.054,trim,metal);
+    // Matte etched safety marks on the moving glass only.
+    for(let i=0;i<6;i++)b.panel(-.29+.118*i,1.02,.002,.042,.007,.002,0xb7ccce,plain);
+    b.end();
+    return holder.children.map(g=>{
+       const mesh=batch(g,g.material===outer?'阳台滑门 · 玻璃':'阳台滑门 · 边框',8);
+       mesh.userData.loggiaLeaf=true;
+       return mesh
+    })
+ }
+ function balcony(r){
+    const x=r.u,y=r.base;
+    if(!veranda.length)veranda=framedLeaf();
+    const sideWidth=dusk?2.882:2.162;
+    temp.makeTranslation(x+7.038-sideWidth,y,11.248);
+    rightDrapes.setMatrixAt(r.n-1,temp);
+    rightDrapes.instanceMatrix.needsUpdate=true;
+    // Twin grooves in one flush saddle and a recessed powered head track.
+    f.panel(x,y+.011,railZ,4.327,.022,.187,trim,metal);
+    f.panel(x,y+2.793,railZ,4.336,.049,.204,trim,metal);
+    for(const k of sides){
+       f.panel(x,y+.024,railZ+k*.034,4.316,.005,.009,brass,metal);
+       f.panel(x,y+2.775,railZ+k*.089,4.308,.007,.007,brass,metal);
+       f.panel(x+k*.992,y+1.406,11.731,.091,2.812,.132,trim,metal);
+       // A transparent guard keeps a player's shoulder and feet out of
+       // the parking pocket. The entire moving pull sits behind this face.
+       const inner=x+k*.977,outer=x+k*2.159;
+       strip(f,[inner,11.393],[outer,11.393],y+.038,2.721,0xdbebe9,glass);
+       f.panel(outer,y+1.391,11.463,.042,2.738,.169,trim,metal);
+       f.panel(inner,y+1.391,11.393,.018,2.738,.023,brass,metal);
+       f.panel((inner+outer)*.5,y+.089,11.391,1.182,.118,.029,trim,metal);
+       box(x+k*1.568,11.558,1.182,.347,y,y+2.795,'glass')
+    }
+    // Insert the full swept envelope once in the spatial grid. The live
+    // narrow-phase footprint is the leaf and its two matching pull bars.
+    r.patio={open:0,angle:0,dwell:0,leaves:[],grips:[]};
+    function collider(k,d,h,end){
+       const b=box(x+k*1.05,railZ,2.118,d,y+h,y+end,'glass');
+       return b||((typeof bounds!=='undefined')?bounds[bounds.length-1]:null)
+    }
+    for(const k of sides){
+       const b=collider(k,.057,.021,2.78),h=collider(k,.171,.851,1.366);
+       if(b)b.w=.504;
+       if(h)h.w=.015;
+       r.patio.leaves.push(b);r.patio.grips.push(h)
+    }
+    positionPatio(r)
+ }
+ function positionPatio(r){
+    const p=r.patio;
+    for(let i=0;i<2;i++){
+       const k=sides[i],centre=centreX+shiftX*p.open;
+       temp.makeRotationY(k<0?PI:0);temp.setPosition(r.u+k*centre,r.base,railZ);
+       for(const m of veranda)m.setMatrixAt(2*(r.n-1)+i,temp);
+       const a=p.leaves[i],b=p.grips[i];
+       if(a&&b){
+          a.x=r.x+k*unitX.x*centre+unitZ.x*railZ;
+          a.z=r.z+k*unitX.z*centre+unitZ.z*railZ;
+          b.x=a.x-k*unitX.x*.387;b.z=a.z-k*unitX.z*.387
+       }
+    }
+    for(const m of veranda)m.instanceMatrix.needsUpdate=true
+ }
+ function advancePatio(r,mine,dt){
+    const p=r.patio,dx=P.x-r.x,dz=P.z-r.z;
+    const across=abs(dx*unitX.x+dz*unitX.z),dist=abs(dx*unitZ.x+dz*unitZ.z-railZ);
+    const h=P.y-r.y;
+    const lead=state.travel||state.airborne?7.98:3.912;
+    const nearby=mine&&h>-.216&&h<2.81&&across<1.737&&dist<lead;
+    if(nearby)p.dwell=.641;
+    else p.dwell=max(0,p.dwell-dt);
+    if(!mine)p.dwell=0;
+    const move=p.dwell>0;
+    if(move?p.open===1:p.open===0)return;
+    p.angle=linear(p.angle+(move?dt/.431:-dt/.723));
+    // Emergency clearance if a coalesced input frame arrives very close.
+    if(nearby)p.angle=max(p.angle,linear((lead-dist)/(lead-.766)));
+    p.open=fade(p.angle);positionPatio(r)
  }
  function door(r){
   const x=r.u,y=r.base,z=-7.2;
@@ -427,16 +652,10 @@ function Inn10(ctx){
     for(let j of [-1,1])b.panel(j*.884,1.251,k*.046,.02,2.457,.016,brass,oak)
    }
    b.end();doorsBatch=batch(holder.children[0],'房卡移门');
-   const veil=new T.Group(),w=R8.model(veil,false);
-   for(let j=0;j<56;j++){
-    const v=(i,h)=>[i*.101+.024*sin(h+i*.277),h,.126*(i%2)+.067*sin(i*.43+.24*h)];
-    for(let k=0;k<2;k++){
-     const low=k===0?0:.157,high=k===0?.157:2.89;
-     w.face(v(j,low),v(j,high),v(j+1,high),v(j+1,low),k===0?cedar:j%2?bone:milk,wool)
-    }
-   }
-   w.end();veils=batch(veil.children[0],'夹绢窗帘')
+   veils=batch(drape(6.021,14,false,dusk?2:5),'夹绢窗帘');
+   rightDrapes=batch(drape(dusk?2.882:2.162,dusk?8:6,true,dusk?6:9),'起居边帘')
   }
+  balcony(r);
   r.closed=true;r.draw=0;r.slide=0;sync(r);
   r.lock=box(x,z,2.12,.214,y,y+3.075,'innKey10');
   // Hosts which forward only the side effect still insert this same OBB.
@@ -446,12 +665,13 @@ function Inn10(ctx){
 
  function doors(t,dt){
   if(abs(P.x-origin.x)>39||abs(P.z-origin.z)>39){
-   if(!rooms.some(r=>r.slide>.0001||r.draw>.0001))return
+   if(!rooms.some(r=>r.slide>.0001||r.draw>.0001||r.patio.open>0))return
   }
   let eject=roomHere();
   const gain=1-Math.exp(-13.1*dt);
   for(const r of rooms){
    const mine=occupancy(r),open=mine&&abs(P.y-r.y)<2.024&&hypot(P.x-r.x,P.z-r.z+7.2)<3.26;
+   advancePatio(r,mine,dt);
    if(!mine&&r.lock.top<r.y+.02&&P.y<r.y+3.075&&P.y+bodyHeight>r.y+.01&&hit(r.lock,P.x,P.z,bodyRadius))eject=r;
    if(!mine)r.closed=true;
    const d=open?2.165:0,target=r.closed?0:1;
@@ -639,7 +859,24 @@ function Inn10(ctx){
      pos.push(x,y+h+.019,z);hue.set(dye);shade.push(hue.r,hue.g,hue.b);uv.push(32768,32768,0);
      for(let j=0;j<count;j++)ix.push(mid,cap+(j+1)%count,cap+j)
    }
-   return {cut:()=>cuts.push(ix.length),grid,pad,cushion,finish}
+   function turn(x,z,a,fn){
+      const first=pos.length,c=cos(a),s=sin(a);
+      fn();
+      for(let j=first;j<pos.length;j+=3){
+         const dx=pos[j]-x,dz=pos[j+2]-z;
+         pos[j]=x+dx*c+s*dz;pos[j+2]=z+dz*c-s*dx
+      }
+   }
+   // Radius includes the welt. The convex hull of the cushion remains
+   // within the 452 mm shell even at its tightest chord.
+   function curvedBack(x,z,fn){
+      const first=pos.length;fn();
+      for(let i=first;i<pos.length;i+=3){
+         const a=(pos[i]-x)/.388,r=clamp(z-pos[i+2],.063,.437);
+         pos[i]=x+r*sin(a);pos[i+2]=z-r*cos(a)
+      }
+   }
+   return {cut:()=>cuts.push(ix.length),grid,pad,cushion,finish,turn,curvedBack}
  }
  function bedSet(r,x,z,w,c,j){
   const y=r.base,twin=w<2;
@@ -649,7 +886,7 @@ function Inn10(ctx){
   const seed=r.n*1.761+x*.622;
   // A deep toe recess, timber side rails, upholstered mattress and a
   // continuous binding along the exposed edge at the head of the bed.
-  arc(f,x,y+.023,z,w-.143,.142,2.416,0x3e322a,ipe,.102);
+  arc(f,x,y,z,w-.143,.165,2.416,0x3e322a,ipe,.102);
   arc(f,x,y+.131,z,w+.016,.193,2.604,dusk?0x674531:0x76563d,ipe,.138);
   f.panel(x,y+.297,z+1.305,w-.191,.011,.009,brass,metal);
   j.pad(x,y+.313,z,w,.279,2.591,linen,.144);
@@ -730,7 +967,7 @@ function Inn10(ctx){
  }
  // The rug pile darkens continuously under the furniture footprint.
  // Its mitred border and a few irregular tassels continue around the edge.
- function roomRug(j,x,y,z,w,d,c,beds,twin=false){
+ function roomRug(j,x,y,z,w,d,c,beds,twin=false,anchors=null){
   const shade=(a,b,u,v,W,D,r)=>{
     const dx=max(0,abs(a-u)-W*.5),dz=max(0,abs(b-v)-D*.5);
     return Math.exp(-(dx*dx+dz*dz)/(r*r))
@@ -740,7 +977,9 @@ function Inn10(ctx){
   j.grid(18,18,(u,v)=>{
     const a=(u-.5)*w,b=(v-.5)*d,edge=min(u,v,1-u,1-v);
     let q=0;
-    if(beds){
+    if(anchors){
+      for(const [X,Z,W,D,r] of anchors)q=max(q,.637*shade(a,b,X-x,Z-z,W,D,r))
+    }else if(beds){
       q=max(.459*shade(a,b,0,2.042-z,twin?3.182:2.743,2.688,.261),.421*shade(a,b,0,4.177-z,twin?3.177:2.58,.492,.253));
       for(let k of sides)q=max(q,.413*shade(a,b,2.317*k,.974-z,.853,.723,.228))
     }else{
@@ -835,7 +1074,7 @@ function Inn10(ctx){
  }
  const bronzeTone=0x76593c;
  function nightstand(u,y,n,k){
-   arc(f,u,y+.021,.974,.729,.138,.639,umber,ipe,.101);
+   arc(f,u,y,.974,.729,.159,.639,umber,ipe,.101);
    arc(f,u,y+.151,.974,.893,.443,.826,dusk?0x70462f:0x866245,oak,.142,5);
    arc(f,u,y+.589,.974,.929,.021,.867,brass,metal,.152,5);
    arc(f,u,y+.608,.974,.939,.047,.881,dusk?0xc7ae95:0xd5cfc1,stone,.148,5);
@@ -967,6 +1206,384 @@ function Inn10(ctx){
  const portraits=dusk?
   [[-1.903,1.677,6.793,-4.812,1.219,1.547,67],[0.927,1.577,6.737,5.318,1.45,2.339,69],[-2.927,1.717,7.412,-4.651,1.237,1.91,61],[1.846,1.429,7.395,4.529,1.12,4.559,69]]:
   [[-0.345,1.603,6.24,-4.67,1.243,1.841,65],[-3.973,1.674,7.647,-4.729,1.329,1.674,63],[1.477,1.536,7.266,5.604,1.34,2.79,68],[1.651,1.406,7.775,4.918,1.111,4.458,71]];
+ // Cloth-covered travel journals. The shared atlas contains the printed
+ // spines, headbands and individual leaf edges. Pages, board and rounded
+ // hinge have their own faces even at the ends of a row.
+ function folios(){
+   const titles=['近岸风物','山谷物候','海岛植物','雨林纪行','浅水生物','候鸟图志','风与浪','潮汐观察',
+      '港城速写','现代建筑','街道漫步','小城屋顶','桥与码头','海湾光影','蓝图集','风帆手记',
+      '器物与家','陶瓷小史','造园笔记','花庭岁时','香木图谱','门前草木','苔与石','花房匠人',
+      '城南散步','月落之后','云间来信','听海日记','旅行速写','茶室图册','山居集','沿江书简'];
+   const hues=['#bca98a','#355b63','#b86d4f','#e4dfd0','#355069','#859477','#a68551','#624b48',
+     '#e8c982','#789dad','#cebdaa','#455361','#9c7056','#474b3b','#cbd3d2','#993f34'];
+   const bg=['#263640','#f8e3b6'];
+   const w=512,h=800,dx=64,dy=184;
+   if(!Inn10.covers){
+     const print=R8.canvasTexture(w,h,g=>{
+        g.textAlign='center';g.textBaseline='middle';
+        for(let i=0;i<32;i++){
+           const x=i%8*dx,y=(i>>3)*dy,variant=(i*9+(i>>3)*3)%16,colour=hues[variant];
+           g.fillStyle=colour;g.fillRect(x,y,dx,dy);
+           for(let u=2;u<61;u++){
+              const a=hash(i+45,u+209);
+              g.fillStyle=a>.5?'rgba(255,248,211,.03)':'rgba(37,31,22,.04)';
+              g.fillRect(x+u,y,1,dy)
+           }
+           const ink=bg[[0,3,5,8,9,10,14].includes(variant)?0:1];
+           g.fillStyle=ink;
+           for(const z of [9,13,167,171])g.fillRect(x+7,y+z,50,1.41);
+           g.fillRect(x+26,y+18,12,3);
+           g.font='bold 21px "Songti SC",serif';
+           [...titles[i]].forEach((ch,j)=>g.fillText(ch,x+32,y+43+j*24));
+           g.font='600 11px Georgia';
+           g.fillText(String(1+(i*15%32)).padStart(2,'0'),x+32,y+151);
+           g.fillStyle='rgba(39,30,18,.25)';
+           g.fillRect(x+7,y,2,dy);g.fillRect(x+55,y,2,dy)
+        }
+        g.fillStyle='#efe3ca';g.fillRect(0,736,w,64);
+        for(let k=0;k<112;k++){
+           g.fillStyle=k%3===0?'#c9b89a':'#e1d1b6';
+           g.fillRect(5+k*4.46,736,1+hash(k,61),64)
+        }
+     },'客舍 · 地方读本和书口');
+     Inn10.covers=R8.phong('客舍 · 布脊精装书',0xffffff,23,0x2b261f,{map:print})
+   }
+   const pos=[],uv=[],index=[];
+   let count=0;
+   function bind(x,y,z,width,height,depth,slot,flat){
+      count++;
+      const a=(slot%8)*dx,b=(slot>>3)*dy;
+      const vertex=(u,v,t,U,V)=>{
+         const i=pos.length/3;
+         pos.push(x+(flat?v*height:u*width),y+(flat?(1-u)*width:v*height),z-t);
+         uv.push((a+U)/w,1-(b+V)/h);return i
+      };
+      const bridge=(i,j)=>index.push(i,j,j+1,i,j+1,i+1);
+      const r=min(.021,width*.263);
+      let last;
+      for(let j=0;j<5;j++){
+         const u=.5+.5*sin((j/4-.5)*PI),t=r*(1-sin(PI*j/4));
+         const x0=vertex(u,0,t,4+u*56,181);vertex(u,1,t,4+u*56,3);
+         if(j)bridge(last,x0);
+         last=x0
+      }
+      // Front cover and back cover, with the fore-edge slightly inset.
+      for(const k of [0,1]){
+         const left=vertex(k,0,r,2,178);
+         vertex(k,1,r,2,5);
+         vertex(k,0,depth,5,178);
+         vertex(k,1,depth,5,5);
+         if(k)bridge(left,left+2);else bridge(left+2,left)
+      }
+      for(const k of [0,1]){
+         const left=vertex(0,k,r,2-a,744-b);
+         vertex(0,k,depth,2-a,788-b);
+         vertex(1,k,r,124-a,744-b);
+         vertex(1,k,depth,124-a,788-b);
+         if(k)bridge(left,left+2);else bridge(left+2,left)
+      }
+      const end=vertex(0,0,depth,3-a,742-b);
+      vertex(0,1,depth,3-a,790-b);
+      vertex(1,0,depth,108-a,742-b);
+      vertex(1,1,depth,108-a,790-b);
+      bridge(end+2,end)
+   }
+   function shelf(x,y,z,seed,style=0){
+      let u=x-1.697;
+      const first=hash(seed+181,7)>.51;
+      for(let k=0;k<4;k++){
+         const basic=seed*41+k*5;
+         if(k===Number(first)||k===3&&style===1){
+            const n=3+(seed+k)%3;
+            let base=y;
+            for(let j=0;j<n;j++){
+               const a=basic+17*j,d=.049+.031*hash(a,205);
+               bind(u+.043+.036*hash(a,8),base,z-.057*hash(a,6),d,.317+.095*hash(a,2),
+                 .226+.053*hash(a,1),(a+seed*9)&31,true);
+               base+=d
+            }
+            u+=.576
+         }else{
+            const n=7+Math.floor(hash(seed+k,23)*4);
+            for(let j=0;j<n;j++){
+               const a=basic+17*j,d=.049+.031*hash(a,140);
+               bind(u,y,z-.052*hash(a,31),d,.237+.164*hash(a,3),.189+.089*hash(a,1),(a+seed*7)&31,false);
+               u+=d+.003
+            }
+            const t=.209+.077*hash(basic,12);
+            f.panel(u+.009,y+t*.5,z-.122,.012,t,.203,brass,metal);
+            f.panel(u+.073,y+.007,z-.122,.14,.014,.203,brass,metal);
+            u+=.204
+         }
+      }
+      if(u<x+1.263){
+        // A turned bookend on the unoccupied end.
+        const cx=lerp(u,x+1.745,.511);
+        f.disc(cx,y+.02,z-.142,.112,.039,trim,metal,9);
+        f.disc(cx,y+.118,z-.142,.098,.157,seed%2?milk:tint,stone,11);
+        f.disc(cx,y+.201,z-.142,.061,.074,brass,metal,11)
+      }
+   }
+   function finish(){
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      g.setAttribute('uv',new T.Uint16BufferAttribute(uv.map(u=>Math.round(65535*linear(u))),2,true));
+      g.setIndex(index);g.computeVertexNormals();g.computeBoundingSphere();partial9.compress?.(g);
+      const o=R8.draw(f.parent,g,Inn10.covers,name+' · 旅行读本',false);
+      o.userData.bookCount=count;
+      pos.length=uv.length=index.length=0
+   }
+   return {shelf,finish}
+ }
+ const journals=folios();
+ // These are physical floor plans. The west bay is on the bedroom
+ // side, the east bay beyond the salon. Neither takes the centre walk.
+ const artFrames=R8.group('客舍 · 装裱画芯',f.parent);
+ function artwork(x,y,z,dir,width,id){
+   const height=width*9/16;
+   f.panel(x,y,z,.057,height+.139,width+.139,dusk?0x684737:0x574739,ipe);
+   f.panel(x+.032*dir,y,z,.008,height+.095,width+.095,brass,metal);
+   f.panel(x+.041*dir,y,z,.011,height+.079,width+.079,0xece4d5,plain);
+   const face=x+.0485*dir;
+   if(typeof Art103!=='undefined')Art103.print(artFrames,id,face,y,z,width,height,dir*PI*.5);
+   else{
+      // Standalone component test without the island's print collection.
+      f.panel(face,y,z,.002,height,width,dusk?0xb29674:0x6496a0,wool);
+      for(let a=0;a<17;a++){
+         const t=(a-8)/18;
+         f.panel(face+dir*.004,y+.094*height*sin(6*t+id),z+width*t,.008,
+            height*(.26+.19*cos(7*t+id)),width/21,a%4===2?brass:bone,oak)
+      }
+   }
+ }
+ function readingLamp(x,y,z,scale,dir){
+    const t=scale,p=(x0,h,z0)=>[x+x0*t*dir,y+h*t,z+z0*t];
+    f.disc(x,y+.018*t,z,.194*t,.036*t,0x3c3a36,metal,16);
+    f.disc(x,y+.041*t,z,.132*t,.014*t,brass,metal,14);
+    bar(f,p(0,.044,0),p(0,1.496,0),.016*t,brass,metal,8);
+    bar(f,p(0,1.494,0),p(.238,1.576,.041),.017*t,brass,metal,8);
+    bar(f,p(.238,1.576,.041),p(.238,1.437,.041),.012*t,brass,metal,8);
+    const [u,h,v]=p(.238,1.281,.041);
+    turn(u,y,v,[[.137*t,1.176*t],[.186*t,1.185*t],[.134*t,1.462*t],[.039*t,1.484*t]],0xf4e4c8,wool,19);
+    f.disc(u,y+1.18*t,v,.169*t,.009*t,honey,light,17);
+    f.disc(u,y+1.466*t,v,.137*t,.012*t,brass,metal,17)
+ }
+ function armchair(j,x,y,z,angle,shade,code){
+    const a=cos(angle),b=sin(angle),p=(u,h,v)=>[x+a*u+b*v,y+h,z+a*v-b*u];
+    for(const r of sides)for(const k of sides){
+       const foot=p(.347*r,.011,.281*k);
+       bar(f,foot,p(.242*r,.316,.235*k),.024,0x6e4c34,ipe,7);
+       f.disc(foot[0],y+.028,foot[2],.031,.056,brass,metal,8)
+    }
+    f.disc(x,y+.291,z,.414,.068,0x62432e,ipe,18);
+    // Swept arm rails curve around the occupant. The top edge bends
+    // down towards the hands, exposing the join to the timber chassis.
+    const arcPoint=(i,r,h)=>{
+       const u=(i/14-.5)*3.652;
+       return p(r*sin(u),.267+h*(.322+.196*cos(u)),-r*cos(u))
+    };
+    for(let i=0;i<14;i++){
+       const A=arcPoint;
+       f.face(A(i,.491,0),A(i,.491,.112),A(i+1,.491,.112),A(i+1,.491,0),0x967453,oak);
+       f.face(A(i,.491,.112),A(i,.491,.911),A(i+1,.491,.911),A(i+1,.491,.112),shade,wool);
+       f.face(A(i,.491,.911),A(i,.491,1),A(i+1,.491,1),A(i+1,.491,.911),0xb29f82,oak);
+       if(i%3===1){
+          const edge=t=>A(i,.493,t),offset=t=>A(i+.079,.493,t);
+          f.face(edge(.077),edge(.935),offset(.935),offset(.077),0xad8f69,oak)
+       }
+       f.face(A(i,.452,0),A(i+1,.452,0),A(i+1,.452,1),A(i,.452,1),shade,wool);
+       f.face(A(i,.452,1),A(i+1,.452,1),A(i+1,.491,1),A(i,.491,1),0x7e5f45,oak)
+    }
+    for(const i of [0,14])f.face(arcPoint(i,.452,0),arcPoint(i,.491,0),arcPoint(i,.491,1),arcPoint(i,.452,1),brass,metal);
+    j.turn(x,z,angle,()=>{
+       j.pad(x,y+.309,z+.102,.771,.172,.711,shade,.196);
+       j.curvedBack(x,z,()=>{
+          j.cushion(x,y+.432,z-.289,.778,.498,.212,shade,.074,.012,code,false)
+       });
+       j.cushion(x-.024,y+.469,z-.104,.411,.292,.149,code%2?tint:accent,.205,-.083,code+4,true)
+    });
+    box(x,z,.982,.949,y,y+.976,'seat',angle)
+ }
+ function journal(x,y,z,dir){
+    // A partly open journal, folded at the spine. The pen lies on a
+    // leather pad instead of hovering over the writing surface.
+    f.panel(x,y+.004,z,.496,.008,.751,trim,ipe);
+    for(const s of sides){
+       f.panel(x,y+.015,z+s*.104,.308,.014,.205,milk,plain);
+       for(let j=0;j<10;j++)f.panel(x+(j-4.5)*.021*dir,y+.0222,z+s*.104,.0018,.00038,.166,0xb1b7b1,plain)
+    }
+    f.panel(x,y+.018,z,.307,.006,.012,brass,metal);
+    const pen=z+.296;
+    bar(f,[x-.156,y+.016,pen],[x+.014,y+.016,pen],.008,0x1c303b,metal,7);
+    bar(f,[x-.162,y+.016,pen],[x-.143,y+.016,pen],.0084,brass,metal,7)
+ }
+ function desk(j,r,x,y,z,sign,style,inside){
+    const tint=dusk?0x99624c:0x547479;
+    const back=x+.345*sign;
+    f.panel(x,y+.757,z,.821,.076,2.734,cedar,oak);
+    f.panel(x-.407*sign,y+.751,z,.014,.017,2.659,brass,metal);
+    // A shallow drawer on the lamp side and a knee bay.
+    f.panel(x,y+.083,z-.953,.656,.166,.625,dark,ipe);
+    f.panel(x,y+.418,z-.953,.713,.609,.668,cedar,oak);
+    for(let q of [.287,.553]){
+       f.panel(x-.359*sign,y+q,z-.948,.026,.252,.647,dusk?0xc6a17d:0xbfa380,oak);
+       f.panel(x-.379*sign,y+q+.061,z-.948,.029,.014,.229,brass,metal)
+    }
+    for(const a of sides){
+       bar(f,[x+a*.313,y,z+1.21],[x+a*.313,y+.73,z+1.21],.028,trim,metal,8);
+       f.disc(x+a*.313,y+.024,z+1.21,.031,.047,brass,metal,8)
+    }
+    f.panel(back,y+.852,z,.056,.211,2.631,trim,metal);
+    // Two recessed sockets and a reader slot on the desk rail.
+    f.panel(back-sign*.032,y+.881,z-.379,.018,.108,.364,0x343938,metal);
+    for(let t of [-.113,0,.113]){
+       f.panel(back-sign*.044,y+.881,z-.379+t,.012,.071,.093,bone,plain);
+       if(t===.113)f.panel(back-sign*.052,y+.883,z-.379+t,.008,.019,.042,0x252827,plain);
+       else for(const k of sides)f.panel(back-sign*.052,y+.883,z-.379+t+.017*k,.009,.028,.011,inkCase,plain)
+    }
+    readingLamp(x+.038*sign,y+.795,z+.983,.491,-sign);
+    journal(x-.066*sign,y+.795,z+.073,sign);
+    if(style===1){
+       // A brass-framed vanity beside the daylight opening.
+       const vy=y+1.293,k=z-.966,centre=x+.137*sign;
+       f.disc(centre,y+.819,k,.163,.048,brass,metal,15);
+       bar(f,[centre,y+.842,k],[centre,vy,k],.017,brass,metal,9);
+       bar(f,[centre,vy,k],[centre-sign*.053,vy,k],.286,brass,metal,26);
+       bar(f,[centre-sign*.052,vy,k],[centre-sign*.061,vy,k],.264,0xc9d4d2,metal,26)
+    }else{
+       if(sign>0){
+          // Narrow windows have no wall to receive a picture.
+          for(const a of sides)f.panel(x+.346*sign,y+1.071,z+.413*a,.083,.208,.027,brass,metal);
+          f.panel(x+.36*sign,y+1.211,z,.188,.073,1.094,cedar,oak)
+       }else{
+          f.panel(x+.618*sign,y+1.929,z,.113,1.347,2.213,trim,ipe);
+          artwork(x+.541*sign,y+1.929,z,-sign,1.977,(style+(dusk?1:0))%3)
+       }
+       vase(x-.02*sign,y+.796,z-1.041,.438,11,true)
+    }
+    box(x,z,.849,2.761,y,y+.919);
+    const chair=x-sign*.967;
+    armchair(j,chair,y,z+.145,sign*PI*.5,tint,style+21);
+    const title=style===1?'窗边 · 梳妆台':'书写区 · 临桌小坐';
+    act(chair-sign*.881,y,z+.145,1.149,title,
+       ()=>sit(r.label+' · 书桌',chair,y+1.181,z+.145,x+.052*sign,y+.807,z+.019,58),inside)
+ }
+ const inkCase=0x252829;
+ function packingBench(x,y,z){
+    for(const k of sides)for(const a of sides){
+       const x0=x+k*.639,z0=z+a*.246;
+       bar(f,[x0,y+.006,z0],[x0,y+.428,z0-a*.482],.023,brass,metal,6);
+       f.disc(x0,y+.02,z0,.032,.036,trim,metal,7)
+    }
+    arc(f,x,y+.408,z,1.442,.061,.599,0x8d684d,oak,.075,2);
+    for(let k=-3;k<=3;k++)f.panel(x+k*.19,y+.477,z,.087,.018,.59,inkCase,ipe);
+    // Short leather weekender: two straps, lower shell and handle.
+    const u=x-.178;
+    arc(f,u,y+.486,z,.809,.269,.461,0x89664e,ipe,.099);
+    arc(f,u,y+.753,z,.814,.017,.464,brass,metal,.104);
+    arc(f,u,y+.769,z,.799,.078,.451,0x947152,ipe,.094);
+    for(const k of sides){
+      f.panel(u+.247*k,y+.671,z,.044,.359,.465,0x61412d,ipe);
+      f.panel(u+.247*k,y+.844,z,.044,.017,.465,dark,ipe);
+      f.panel(u+.247*k,y+.739,z+.242,.058,.057,.013,brass,metal);
+      f.panel(u+.137*k,y+.681,z+.253,.025,.074,.047,brass,metal)
+    }
+    f.panel(u,y+.684,z+.279,.277,.036,.029,0x4c352c,ipe);
+    box(x,z,1.444,.616,y,y+.855)
+ }
+ function windowSalon(j,r,style,inside){
+    const x=r.u,y=r.base,k=Math.sign(x),side=(u)=>x+k*u;
+    const tones=dusk?[0xad8164,0xc5a68b]:[0x668888,0xa3aea1];
+    // Warm wood reveal, perimeter gasket, a chamfered seat rail and two
+    // brass keepers on the interior face of the side casement.
+    const sill=side(8.633);
+    f.panel(sill,y+.647,7.726,.424,.036,6.314,cedar,oak);
+    f.panel(side(8.418),y+.638,7.726,.012,.019,6.306,brass,metal);
+    for(const z of [6.69,8.762]){
+       f.panel(side(8.715),y+1.525,z,.047,.323,.042,brass,metal);
+       f.panel(side(8.671),y+1.525,z,.044,.047,.041,trim,metal);
+       f.panel(side(8.646),y+1.43,z,.024,.219,.032,brass,metal)
+    }
+    for(const z of [4.687,10.763]){
+       f.panel(side(8.701),y+1.735,z,.084,2.142,.047,cedar,oak);
+       f.panel(side(8.656),y+1.735,z,.015,2.121,.009,brass,metal)
+    }
+    // A fine ceramic frit, local to the glazed opening.
+    for(let q=0;q<3;q++){
+       const mid=5.651+q*2.074;
+       for(let i=-4;i<=4;i++){
+          const z=mid+i*.069;
+          f.panel(side(8.778),y+1.041,z,.004,.009,i? .024:.062,pale,plain)
+       }
+    }
+    if(k<0&&style===0){
+       // 201: a pair of loose walnut chairs, a turned central table
+       // and a low pool of light facing the ceramic gallery.
+       roomRug(j,side(6.283),y,7.976,3.34,4.249,0xb6b0a1,false,false,[
+          [side(6.284),6.769,.644,.623,.267],[side(6.508),9.065,.644,.623,.267],[side(7.091),7.947,.412,.412,.192]
+       ]);
+       for(const v of sides){
+          const z=7.917+v*1.148,u=side(v<0?6.284:6.508);
+          armchair(j,u,y+.006,z,-PI*.5-v*1.086,tones[v<0?0:1],v+4);
+          act(side(5.064),y,z,1.278,v>0?'临窗 · 读画册':'临窗 · 看风景',
+            ()=>sit(r.label+' · 望海',u,y+1.211,z,side(9.21),y+1.424,7.81,64),inside)
+       }
+       const u=side(7.091),v=7.947;
+       turn(u,y+.006,v,[[.239,0],[.239,.052],[.117,.074],[.106,.472],[.239,.533]],0x866644,oak,17);
+       f.disc(u,y+.553,v,.403,.065,dusk?bone:milk,stone,22);
+       f.disc(u,y+.524,v,.407,.014,brass,metal,22);
+       f.disc(u+.061,y+.647,v,.069,.127,0x477575,stone,16);
+       f.disc(u+.061,y+.711,v,.054,.007,0x74452e,plain,16);
+       f.hoop(u+.139,y+.656,v,.043,.009,0x477575,stone,'z',11);
+       box(u,v,.814,.814,y,y+.737);
+       readingLamp(side(7.862),y,9.96,1,1);box(side(7.862),9.96,.395,.395,y,y+1.6)
+    }else if(k<0){
+       // 301: a fixed reading seat wraps the recess, leaving a route at
+       // the foot of the bed for the second guest.
+       const u=side(7.888),v=7.831;
+       arc(f,u,y,v,1.268,.113,4.108,dark,ipe,.101);
+       arc(f,u,y+.094,v,1.442,.228,4.299,cedar,oak,.119);
+       j.pad(u,y+.31,v,1.415,.157,4.242,tones[1],.087);
+       for(const a of sides){
+          j.cushion(u,y+.445,v+1.811*a,.991,.526,.272,tones[a>0?1:0],a<0?.117:-.114,.041,27+a,true);
+          j.cushion(u+.116,y+.47,v+1.61*a,.638,.352,.194,milk,.08,.079*a,16+a)
+       }
+       for(let i=-1;i<=1;i++){
+          f.panel(u+.731,y+.201,v+1.332*i,.041,.154,1.291,cedar,oak);
+          f.panel(u+.753,y+.234,v+1.332*i,.021,.023,.239,brass,metal)
+       }
+       box(u,v,1.519,4.313,y,y+.864,'seat');
+       act(side(6.388),y,v-.291,1.271,'书斋 · 窗边阅读',
+          ()=>sit(r.label+' · 窗台',u,y+1.127,v-.291,side(10.31),y+1.102,7.14),inside);
+       readingLamp(side(7.9),y,5.219,1,1);box(side(7.9),5.219,.396,.396,y,y+1.6)
+    }else if(style===1||style===2){
+       desk(j,r,side(8.026),y,7.687,1,style,inside)
+    }else{
+       // Low tea seats look along the window, rather than hinging
+       // through the side table of the salon.
+       const u=side(6.791),v=8.117;
+       roomRug(j,u,y,v,2.486,4.041,dusk?0xad8766:0x88978c,false,false,[
+          [u,v,1.349,1.037,.184],[u,v-1.191,.814,.766,.166],[u,v+1.191,.814,.766,.166]
+       ]);
+       for(const a of sides){
+          arc(f,u,y+.016,v+a*1.191,.893,.072,.813,cedar,oak,.086);
+          j.pad(u,y+.088,v+a*1.191,.896,.113,.822,tones[a>0?1:0],.107);
+          box(u,v+a*1.191,.902,.827,y,y+.246,'seat');
+          act(u-1.006,y,v+a*1.191,1.066,'茶室 · 临窗品茗',
+            ()=>sit(r.label+' · 临窗茶席',u,y+.978,v+a*1.191,u,y+.619,v),inside)
+       }
+       arc(f,u,y+.017,v,1.448,.369,1.145,0x725343,oak,.141);
+       f.panel(u,y+.392,v,1.263,.016,.843,tint,wool);
+       for(let a of sides)f.disc(u,y+.443,v+a*.294,.091,.081,milk,stone,14);
+       turn(u,y+.399,v,[[.097,0],[.151,.116],[.119,.196],[.067,.22],[.039,.249]],accent,stone,18);
+       box(u,v,1.45,1.147,y,y+.687)
+    }
+    // The short side of a west-side room also accommodates a writing
+    // desk behind the sleeping alcove. Keep the bed air gap unobstructed.
+    j.cut();
+    if(k<0||style===3)desk(j,r,x-8.016,y,-2.656,-1,style,inside);
+    packingBench(x-5.091,y,-4.767);
+ }
  function guest(n){
   const i=Math.floor((n-1)/2)+1,x=n%2?-11.72:11.72,y=L[i],
    style=dusk?[1,2,0,3][n-1]:n-1,twin=style===1,code=i+1+'0'+(n%2?1:2),c=[accent,0x6f8983,0x976958,dusk?0x7b7c51:0x436883][style];
@@ -978,8 +1595,8 @@ function Inn10(ctx){
   guestShell(x,y,i);
   // A recessed sideboard and slatted feature wall behind the bed.
   const b=x-4.67,tailor=tailoring(r);
-  roomRug(tailor,b,y,2.889,6.549,5.916,style===2?0xb1ab95:0xb3a595,true,twin);
-  wall(b,y,-.063,6.177,3.135,.259,bone,stone);
+  roomRug(tailor,b,y,2.889,6.549,5.916,style===2?0xc9b896:(dusk?0xbdafa1:0xa6bcbd),true,twin);
+  wall(b,y,-.063,6.177,3.135,.259,bone,lime);
   for(let j=-14;j<=14;j++)strip(f,[b+.202*j-.044,.157],[b+.202*j+.044,.149],y+.051,3.039,cedar,oak);
   headRail(tailor,b,y,c,style);
   if(style===2){
@@ -1006,7 +1623,15 @@ function Inn10(ctx){
   wall(x+1.718,y,-4.63,.209,3.137,4.945,bone,stone,f);
   wall(x+6.639,y,-1.12,4.533,3.137,.193,cedar,oak,f);
   for(let j=0;j<16;j++)strip(f,[x+4.68+j*.257,-.914],[x+4.773+j*.257,-.897],y+.04,3.075,umber,ipe);
+  f.panel(x+5.32,y+.092,-6.384,5.916,.184,.863,0x564836,ipe);
+  f.panel(x+5.32,y+.451,-6.369,5.994,.589,.926,cedar,oak);
   f.panel(x+5.32,y+.866,-6.319,6.058,.416,1.116,cedar,oak);
+  for(let q=0;q<6;q++){
+    const px=x+2.807+1.006*q;
+    f.panel(px,y+.419,-5.875,.986,.486,.065,dusk?0xbc926b:0xcfa980,oak);
+    f.panel(px,y+.851,-5.75,.993,.346,.032,dusk?0xc39671:0xd7ac86,oak);
+    f.panel(px,y+.943,-5.722,.376,.024,.037,brass,metal)
+  }
   f.panel(x+5.32,y+1.098,-6.319,6.109,.087,1.16,milk,stone);
   box(x+5.32,-6.319,6.131,1.181,y,y+1.167);
   for(let j of [3.811,6.946]){
@@ -1020,6 +1645,7 @@ function Inn10(ctx){
   }
 
   const tub=x+6.239;
+  arc(f,tub,y,-3.579,2.863,.061,1.569,trim,metal,.731,4);
   arc(f,tub,y+.059,-3.579,3.024,.608,1.697,milk,stone,.827,6);
   arc(f,tub,y+.667,-3.579,2.753,.016,1.427,0x79b7ae,plain,.681,6);
   bar(f,[tub-1.664,y,-3.593],[tub-1.664,y+.955,-3.593],.04,brass);
@@ -1032,26 +1658,35 @@ function Inn10(ctx){
   settee(tailor,x+4.876,y,3.883,3.68,bone);
   if(style===3)salonTable(x+4.73,y,5.826,true);
   else salonTable(x+4.867,y,5.88);
-  if(style===2||style===3){
-   wall(x+6.406,y,-.717,3.674,3.101,.26,dark,ipe,f);
-   for(let j=0;j<4;j++){
-    f.panel(x+6.409,y+.651+j*.596,-.426,3.686,.053,.489,cedar,oak);
-    for(let k=0;k<16;k++){
-     const h=.261+.19*hash(j,k);
-     strip(f,[x+4.701+k*.209,-.249],[x+4.871+k*.209,-.248],y+.68+j*.596,h,[accent,bone,umber,brass][(k+j)%4],plain)
-    }
-   }
+  const spine=x+6.409,library=style===2||style===3;
+  wall(spine,y,-.717,3.674,3.101,.26,dark,ipe,f);
+  for(const side of sides){
+     f.panel(spine+side*1.822,y+1.59,-.427,.063,2.831,.479,cedar,oak);
+     f.panel(spine+side*1.82,y+1.591,-.181,.019,2.831,.016,brass,metal)
   }
+  f.panel(spine,y+2.926,-.411,3.614,.063,.459,cedar,oak);
+  if(!library){
+     f.panel(spine,y+.413,-.421,3.571,.826,.474,cedar,oak);
+     for(let j=-1;j<=1;j++){
+        f.panel(spine+1.172*j,y+.456,-.169,1.149,.678,.048,0xb49773,oak);
+        f.panel(spine+1.172*j,y+.711,-.128,.306,.021,.034,brass,metal)
+     }
+  }
+  for(let j=library?0:1;j<4;j++){
+     const y0=y+.651+j*.596;
+     f.panel(spine,y0,-.426,3.612,.053,.489,cedar,oak);
+     f.panel(spine,y0-.032,-.321,3.421,.011,.017,0xffe8c8,light);
+     journals.shelf(spine,y0+.0265,-.206,17*n+5*j+Number(dusk),j%2)
+  }
+  box(spine,-.31,3.674,.348,y,y+2.998);
   bedside(x+4.816,y+2.177,5.857,y+3.113,.527);
+  tailor.cut();windowSalon(tailor,r,style,inside);
   // Private loggia, sliding opening on the central sightline.
   tailor.cut();
   settee(tailor,x+4.133,y,12.919,3.238,pale,true);
   tailor.finish();
   vase(x-6.829,y,13.556,1.015,n);box(x-6.829,13.556,.702,.701,y,y+1.18);
-  for(let j of [-1,1]){
-   f.panel(x+j*.996,y+1.411,11.729,.112,2.822,.142,trim,metal);
-   f.panel(x+j*.996,y+1.187,11.62,.041,.526,.069,brass,metal)
-  }
+  f.panel(x-4.859,y+.054,-6.411,6.426,.108,.782,0x4c3b2e,ipe);
   arc(f,x-4.859,y+.082,-6.411,6.567,2.963,.886,cedar,oak);
   for(let i=0;i<6;i++){
    f.panel(x-7.496+.992*i,y+1.586,-5.933,.948,2.887,.088,i%2?cedar:bone,i%2?oak:stone);
@@ -1169,15 +1804,8 @@ function Inn10(ctx){
     m.panel(k*21.647,y+.694,3.909,.718,.041,21.872,flint,metal);
    }else{
     wall(u,y,7.726,.446,h,6.22,dusk?bone:plaster);
-    f.panel(u-k*.243,y+1.724,7.604,.057,1.38,2.66,trim,metal);
-    f.panel(u-k*.279,y+1.724,7.604,.032,1.235,2.516,pale,wool);
-    // A narrow, layered relief of the hillside hangs over the credenza.
-    for(let j=0;j<9;j++){
-     const t=j/8;
-     strip(f,[u-k*.302,6.521+t*1.941],[u-k*.302,6.641+t*1.941],y+1.251,.411+.323*sin(t*PI),j%3?tint:cedar,oak)
-    }
-    wall(u-k*.472,y+.186,7.604,.54,.587,3.208,cedar,oak,f);
-    f.panel(u-k*.482,y+.79,7.604,.566,.036,3.272,milk,stone);
+    artwork(u-k*.254,y+1.724,7.604,-k,2.459,(i+(dusk?1:0))%3);
+    credenza(u-k*.482,y,7.604,-k,.536,3.208,.808);
     vase(u-k*.505,y+.808,7.074,.413,9,false);
    }
    // 440 mm stone cheeks and a separate sliding threshold.
@@ -1186,9 +1814,9 @@ function Inn10(ctx){
    wall(x+k*3.532,y+2.821,11.834,7.082,h-2.821,.489,plaster);
    f.panel(x+k*4.049,y+.022,11.643,6.147,.044,.329,trim,metal);
    f.panel(x+k*4.049,y+2.975,11.257,6.147,.087,.225,trim,metal);
-   if(k>0)for(let j=0;j<18;j++){
-    const p=t=>[x+7.132-t*(dusk?.149:.121),11.263+.118*(t%2)];
-    strip(m,p(j),p(j+1),y+.07,2.884,j%2?milk:bone,wool)
+   for(let j=0;j<=11;j++){
+    const t=x+k*(1.081+.534*j);
+    f.panel(t,y+2.911,11.258,.015,.052,.021,brass,metal)
    }
    f.panel(u-k*.238,y+.05,2.051,.034,.1,17.938,flint,stone);
    f.panel(x+k*4.96,y+.051,-7.015,7.823,.102,.051,flint,stone)
@@ -1594,6 +2222,38 @@ function Inn10(ctx){
    }
   }
  }
+ // Three flush doors above recessed toe-kicks. Keep the cabinet, its
+ // feet, rear cleat and adjacent wall on one measured datum.
+ function credenza(x,y,z,side,w,d,h){
+    const body=dusk?0x8b684f:0xb19271,timber=dusk?0x865a40:0xa5825c;
+    const W=w*.5,front=x+side*W,top=y+h;
+    f.panel(x,y+.067,z,w-.091,.134,d-.144,0x43342c,ipe);
+    for(const k of sides)for(const j of sides){
+       f.panel(x+k*(W-.059),y+.069,z+j*(d*.5-.119),.059,.138,.063,bronzeTone,metal)
+    }
+    f.panel(x,y+.135,z,w+.008,.022,d-.014,brass,metal);
+    f.panel(x,y+.142+(h-.184)*.5,z,w,h-.184,d,body,oak);
+    f.panel(x,top-.022,z,w+.046,.046,d+.046,dusk?0xe9dbbf:0xe9e5d8,stone);
+    const gap=.018,span=d/3;
+    for(const j of [-1,0,1]){
+       const v=z+j*span;
+       f.panel(front+.007*side,y+.153+(h-.216)*.5,v,.021,h-.216,span-gap,timber,oak);
+       const u=front+side*.026;
+       f.panel(u,y+h-.152,v,.024,.025,.272,brass,metal);
+       f.panel(u,y+h-.172,v,.021,.008,.247,0x604b36,ipe);
+       if(j!==1)f.panel(front+.012*side,y+.155+(h-.219)*.5,v+.5*span,.009,h-.219,.008,dark,ipe)
+    }
+    box(x,z,w+.054,d+.046,y,y+h);
+    // A tray and two cloth-bound photography volumes on the far end.
+    const u=x+side*.012,v=z-d*.292;
+    for(let j=0;j<2;j++){
+       const base=top+j*.061,Y=base+.03,S=.331-.027*j,Q=.422-.069*j;
+       f.panel(u,Y,v,S-.014,.048,Q-.013,0xe6d9bf,plain);
+       for(const edge of sides)f.panel(u,Y+edge*.027,v,S,.006,Q,j?accent:trim,wool);
+       f.panel(u+side*(S*.5-.004),Y,v,.01,.061,Q,j?accent:trim,wool);
+       f.panel(u+side*S*.5,Y,v,.006,.006,Q*.55,brass,metal)
+    }
+ }
  function roomFinish(x,y,style){
   cove(x-4.652,y+clear(1),4.362,7.392,7.464);
   cove(x+4.615,y+clear(1),5.136,6.931,7.963);
@@ -1608,20 +2268,18 @@ function Inn10(ctx){
   const sign=Math.sign(x);
   if(sign<0){
    const u=x-8.218;
-   f.panel(u,y+1.643,2.646,.073,1.336,2.227,bone,stone);
-   f.panel(u+.045,y+1.643,2.646,.022,1.241,2.149,tint,wool);
-   bar(f,[u+.052,y+1.682,2.675],[u+.076,y+1.682,2.675],.331,pale,metal,22);
    f.panel(u-.091,y+1.636,2.646,.218,1.382,2.267,trim,metal);
-   for(let j=0;j<3;j++)for(let t=0;t<10;t++){
-    const p=k=>[u+.079+j*.012,y+1.562-.124*j+.16*sin(k*.441+j),1.681+.193*k];
-    const a=p(t),b=p(t+1);f.face(a,b,[b[0],b[1]+.024,b[2]],[a[0],a[1]+.024,a[2]],dusk?umber:trim,metal)
-   }
-   wall(u+.197,y+.182,2.646,.497,.542,2.75,cedar,oak,f);
-   f.panel(u+.199,y+.747,2.646,.536,.046,2.811,milk,stone);
+   artwork(u+.043,y+1.643,2.646,1,2.143,(style+(dusk?2:1))%3);
+   // Fill the 40 cm recess between the lining and the return wall.
+   f.panel(u-.249,y+.384,2.646,.418,.768,2.743,cedar,oak);
+   f.panel(u-.363,y+1.651,2.646,.241,1.824,2.743,cedar,oak);
+   f.panel(u-.223,y+1.639,2.646,.061,1.589,2.497,bone,lime);
+   credenza(u+.197,y,2.646,1,.497,2.75,.77);
    vase(u+.184,y+.771,3.163,.398,27,false)
   }
   const a=x+2.73,b=8.742;
   // A window nook with a movable footrest, low round table and a loose throw.
+  f.disc(a,y+.018,b,.348,.036,bronzeTone,metal,12);
   f.disc(a,y+.221,b,.318,.382,trim,metal,12);
   f.disc(a,y+.474,b,.534,.147,style%2?bone:tint,wool,22);
   box(a,b,.986,.986,y,y+.581,'seat');
@@ -1646,7 +2304,7 @@ function Inn10(ctx){
  function finishing(){
   arrival();
   // Large-format paving runs from the entry promenade to the stone desk.
-  m.panel(0,.0007,-2.371,42.844,.004,28.666,dusk?0xbdb3a5:0xb3bfbd,stone);
+  m.panel(0,.0007,-2.371,42.844,.004,28.666,dusk?0xe5dace:0xe0e4db,boards);
   for(let k of sides){
    const X=k*(dusk?3.332:3.963);
    f.panel(X,.008,6.29,.027,.004,11.462,brass,metal);
@@ -1765,11 +2423,7 @@ function Inn10(ctx){
    for(let k=0;k<5;k++){
     f.panel(x,y+.411+k*.553,-2.976,3.692,.063,.411,cedar,oak);
     if(dusk){
-     for(let i=0;i<15;i++){
-      if(j===1&&k===2&&i>4&&i<10)continue;
-      const h=.237+hash(k+j,i)*.166;
-      strip(f,[x+(i-7)*.221-.094,-2.812],[x+(i-7)*.221+.094,-2.806],y+.461+k*.553,h,[bone,cedar,accent,trim][(i+j+k)%4],plain)
-     }
+     journals.shelf(x,y+.4425+k*.553,-2.811,103+18*j+7*k,k%2)
     }else for(let i of [-1,1]){
      const u=x+i*.803,h=y+.491+k*.553;
      f.panel(u,h,-2.983,.855,.123,.278,cedar,oak);bar(f,[u,h,-2.938],[u,h+.429,-2.938],.011,brass);
@@ -1803,7 +2457,7 @@ function Inn10(ctx){
  for(let i=0;i<4;i++)stairs(i);
  for(let i=0;i<5;i++)liftHall(i);
  for(let n=1;n<=4;n++)guest(n);
- facade();canopy();publicSpaces();finishing();leafwork.close();
+ facade();canopy();publicSpaces();finishing();leafwork.close();journals.finish();
  // Keep the original closures' room arrays private. Calls for other hotels
  // still pass through, including a previously installed Inn10.
  const prev={...Resort9};
@@ -1922,9 +2576,38 @@ function Inn10(ctx){
           behind(x,a.x,b.x,20.628,z,a.z,b.z,y,a.y,b.y,5)
   }
   const padded=new T.Box3();
+  // Rooms stay in the same static positions when a pair of leaves moves.
+  // Test the swept volumes, including both drawn and gathered curtains.
+  const gallery=[];
+  function register(object,left,right,back,front){
+     const portions=rooms.map(r=>new T.Box3(
+        new V(r.u+left,r.base-.08,back),new V(r.u+right,r.base+3.12,front)));
+     gallery.push({object,portions})
+  }
+  register(veils,-7.21,-.982,11.08,11.397);
+  register(rightDrapes,3.96,7.23,11.08,11.397);
+  for(const part of veranda)register(part,-2.131,2.131,11.422,11.658);
+  const samplePoint=new V();
+  function projectCurtains(x,y,z){
+     samplePoint.set(x,y,z);
+     for(const {object,portions} of gallery){
+        let d=Infinity;
+        for(const box of portions){
+           if(!frustum.intersectsBox(padded.copy(box).expandByScalar(.617))||hidden(box,x,y,z))continue;
+           d=min(d,box.distanceToPoint(samplePoint))
+        }
+        object.visible=Number.isFinite(d);
+        if(!object.visible)continue;
+        const g=object.geometry,bands=g.userData.drapeBands;
+        if(!bands)continue;
+        const i=d<3.57?0:d<9.33?1:d<22?2:3;
+        g.setDrawRange(bands[i][0],bands[i][1])
+     }
+  }
   function select(camera,x,y,z){
    localView.compose(camera.position,camera.quaternion,scale).invert().multiply(frame);
    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,localView));
+   projectCurtains(x,y,z);
    let changed=false;
    for(const cell of cells){
     const box=cell.bounds;
@@ -1982,5 +2665,5 @@ function Inn10(ctx){
  if(f!==ctx.fine)f.end();
  detailViews();
  shots[id]={eye:[-2.461,1.784,12.506],target:[.339,2.142,2.297],fov:68};
- return {name,id,rooms,levels,front,landing,actions,counters,shots,visit,enterHotel,roomHere,allowedAt,lift,ride,doors,plantingList}
+ return {name,id,rooms,levels,front,landing,actions,counters,shots,visit,enterHotel,roomHere,allowedAt,lift,ride,doors,plantingList,veranda,veils,rightDrapes}
 }

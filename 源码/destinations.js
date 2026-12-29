@@ -89,6 +89,9 @@ function warpTo(id,options={}){
   return false
  }
  const label=id==='peer'?peerNow()+'身边':id==='pin'?'自选落点':bySpot(id).name;
+ return arriveAt103(id,site,label,options)
+}
+function arriveAt103(id,site,label,options={}){
  if(state.ride){const ride=state.ride;state.ride=null;ride.done?.()}
  const alreadySeen=state.seen.has(id);
  game.cancelRace?.();partial9.connections?.cancel();state.nav='';clearKeys();closeTalk();

@@ -4,6 +4,7 @@ function groveFree10(q,x,z,gap){
  const {abs,max,hypot}=Math;
  const near=(p,w=0,d=w)=>p&&abs(p.x-x)<(p.rx||w)+gap&&abs(p.z-z)<(p.rz||d)+gap;
  if(near(q.ravine)||near(q.eastCourt)||near(q.sideSquare))return false;
+ if(q.mall&&GalleriaPlan10.reserved(q,x,z,gap))return false;
  for(const b of q.centres)if(near(b,29,24))return false;
  for(const b of q.buildings)if(near(b)||near(b.aw))return false;
  for(const p of q.parks)if(near(p,8.82))return false;

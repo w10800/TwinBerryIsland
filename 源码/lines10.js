@@ -115,7 +115,11 @@ const IslandLines10=(()=>{
        const line=service(l.code,'城际观光车','#37674c','townLiner');
        for(const a of [l.a,l.b]){
           const b=a.to,from=stop(a.q.id,a.q.name),to=stop(b.q.id,b.q.name);
-          const edge=link(from,to,line,a.length,a.time,()=>Liner100.board(a.index),()=>{
+          // Timetables start at the curb. Include the actual walk from
+          // the town's information point, across the widened junction, in
+          // the journey estimate and when comparing routes with a transfer.
+          const access=Liner100.access(a,{x:from.x,z:from.z,yaw:0},0);
+          const edge=link(from,to,line,a.length,a.time+access.duration,()=>Liner100.board(a.index),()=>{
              const pts=l.road.points.map(q=>[q[0],q[1]]);
              return a===l.a?pts:pts.reverse()
           },{town:a,arrival:b,via:a.dir+'口'});
@@ -168,10 +172,11 @@ const IslandLines10=(()=>{
     if(partial9.passRoad){
        const a=partial9.passRoad.alignment,r=CoastLink100.routes.find(q=>q.key==='west').rows;
        const sidewalk=j=>{
-          const q=r[j],u=-.781*q.w;
+          const q=r[j],u=-22.15;
           return {x:q.x+u*q.u,z:q.z+u*q.v,y:q.h}
        };
-       const valley=stops.get('wardwoods'),west=[{x:sidewalk(0).x,z:valley.z,y:valley.y}];
+       const valley=stops.get('wardwoods'),west=[{x:-1152.15,z:-2137.85,y:valley.y},
+         {x:-1152.15,z:-1908.25,y:valley.y},{x:sidewalk(0).x,z:-1908.25,y:valley.y}];
        const [jWest,jEast]=partial9.passRoad.tieIns;
        for(let j=0;j<a.west.i-6;j+=3)west.push(sidewalk(j));
        west.push(...jWest.walks[-1],a.at(30,6.31),a.at(41,6.31));
@@ -184,7 +189,7 @@ const IslandLines10=(()=>{
        }));
        east.push(...jEast.walks[-1].slice(i+1).reverse(),...jEast.crossing,...jEast.walks[1].slice(0,i).reverse());
        for(let j=a.east.i+7;j<r.length-3;j+=3)east.push(sidewalk(j));
-       east.push(sidewalk(r.length-3),[-192.47,-529.17,1.73],[-197.33,-529.91,1.73],[-202.15,-531.25,1.734],
+       east.push(sidewalk(r.length-3),[-206.16,-531.25,1.734],
           [-215.71,-531.25,1.734],[-215.71,-519.13,1.734],[-221.94,-519.13,1.734]);
        walk('passEast10','buswest1',east,'出海门站向北，沿西峡景观线南行至 T1 岚谷山门',true,'向东转上西峡景观线，沿大桥西侧步道去海门站')
     }
@@ -218,7 +223,7 @@ const IslandLines10=(()=>{
     walk('coastAirport10','airportHall',[[2700,70.125,1.704]],'沿航站楼前斑马线');
     walk('airportRailHall','airportHall',[[2700,135.32,9.704],[2700,75.3,1.704]],'经北侧坡道和站前广场');
     walk('airportHall','airportGate',[],'沿航站楼中轴步行');
-    walk('coastCampus10','wardsouth',[[2446.39,746.1],[2446.39,734.911]],'到十字路口换乘',true,'向南到大学城站');
+    walk('coastCampus10','wardsouth',[[2461.54,771.8],[2461.54,750.37]],'到十字路口换乘',true,'向南到大学城站');
     walk('coastReef10','azurePier',[[2448.984,1956.2]],'沿广场中央步道');
     walk('azurePier','azureFlight',[[2440,1975.91]],'沿双帆广场步道');
     // Both towers are open to visitors. Walk to the car on the correct
@@ -263,7 +268,7 @@ const IslandLines10=(()=>{
        const simplify=(raw,d)=>raw.filter((p,i)=>i===raw.length-1||i%d===0);
        walk(start.id,end.id,simplify(site.track,6),'沿湖岸木栈道');
        const reach=site.start==='starTrail100'?'wardlake':'wardhearth';
-       const path=simplify(line.points,8);
+       const path=simplify(line.points,site.start==='starTrail100'?8:3);
        const hinge=path[0],key='trail-'+site.start;
        const point={id:key,x:hinge.x,y:hinge.y,z:hinge.z,name:line.id,edges:[],side:true};
        stops.set(key,point);
@@ -274,10 +279,13 @@ const IslandLines10=(()=>{
           const road=Arteries10.routes.find(r=>r.a==='hearth'&&r.b==='quiet');
           if(road){
              const d=(road.row[150].d+road.row[151].d)*.5;
-             const edge=road.at(d,-9.869);
-             const run=[[stops.get(reach).x,road.at(0,-7.03).z]];
-             for(let i=0;i<d;i+=9)run.push(road.at(i,i<14?-7.03:-8.15));
-             run.push(road.at(d,-8.15),edge);
+             const edge=road.at(d,.131-road.width/2);
+             const town=Boroughs10.towns.find(q=>q.key==='hearth'),arm=town.streets.find(r=>!r.j&&r.orientation);
+             const run=[];
+             for(let x=stops.get(reach).x;x<arm.b;x+=3.5)
+               run.push([x,arm.cross+SlowStreets10.pavement(town,arm,x)]);
+             for(let i=0;i<d;i+=7.4)run.push(road.at(i,-road.verge));
+             run.push(road.at(d,-road.verge),edge);
              walk(reach,key,run,'沿镜湖公路人行道')
           }
        }else walk(reach,key,[[hinge.x,stops.get(reach).z]],'沿星环湖畔北街')
@@ -350,7 +358,8 @@ const IslandLines10=(()=>{
           const first=tap(main,main.pts[0],'west','玉西路口');
           const street=J.q.streets.find(r=>r.orientation&&!r.j);
           const town=stops.get('wardjade'),inTown=[];
-          for(let x=J.q.x;x>street.a;x-=5)inTown.push(SlowStreets10.at(street,x,7.596));
+          for(let x=J.q.x;x>street.a+3;x-=5)inTown.push(SlowStreets10.at(street,x,22.15));
+          inTown.push(SlowStreets10.at(street,street.a+2.35,22.15),SlowStreets10.at(street,street.a+2.35,7.596));
           pair(town,first,inTown,'沿流晶镇西侧人行道进入云栈路','沿玉西路回到流晶镇街区导览');
           function entrance(b,id){
              const door=stop(id),r=b.group==='E'?quay:main;
@@ -502,18 +511,16 @@ const IslandLines10=(()=>{
              const road=shore.city,q=anchor(road.at(-1),high,'云帆大道南口');
              // The guide and the riverside access are on the east pavement.
              // Passing the sign on the inside avoids two needless crossings.
-             const district=stops.get('wardaero'),p=road[0],x=p.x+6.248;
-             const edge=road[1];
+             const district=stops.get('wardaero');
              partial9.flowerAxis?.navigation(district,pair,stop);
-             pair(district,q,[[x-.98,district.z,district.y],[x,district.z+5.43,district.y],
-               [x,p.z-2,p.y],[p.x+4.76,edge.z,edge.y],...road.slice(2)],
+             pair(district,q,[...shore.cityWalk(district),...road.slice(2)],
                '沿云帆大道南行至澜江北岸','从云帆大道北行到科创港')
           }else{
              const road=shore.connector,q=anchor(road[0],high,'榕湾联络桥');
              const district=stops.get('wardwork'),p=road.at(-1);
              const town=Boroughs10.towns.find(v=>v.key==='work');
              const r=town.streets.find(v=>v.orientation&&v.j===-1);
-             const x=town.x-7.232,side=r.width*.5-2.069,steps=[];
+             const x=town.x-22.15,side=r.width*.5-2.069,steps=[];
              for(let u=p.x+11;u<x;u+=3.74)steps.push(SlowStreets10.at(r,u,side));
              steps.push(SlowStreets10.at(r,x,side),{x,z:district.z,y:district.y});
              const E=partial9.estuaryTown;
@@ -542,9 +549,9 @@ const IslandLines10=(()=>{
                 const cross=town.streets.find(v=>v.orientation&&v.j===-2);
                 const ray=(road,a,b,o)=>road.points(min(a,b),max(a,b)).sort((u,v)=>a<b?u-v:v-u)
                   .map(t=>SlowStreets10.at(road,t,o));
-                const street=axis.cross+7.211;
-                const fork=node(SlowStreets10.at(axis,cross.cross+side,7.211),'工场大道 · 北街口');
-                pair(district,fork,ray(axis,district.z,fork.z,7.211),'沿工场大道东侧北行','沿工场大道东侧南行');
+                const street=axis.cross+22.15;
+                const fork=node(SlowStreets10.at(axis,cross.cross+side,22.15),'工场大道 · 北街口');
+                pair(district,fork,ray(axis,district.z,fork.z,22.15),'沿工场大道东侧北行','沿工场大道东侧南行');
                 for(const i of [0,1,2]){
                    const leg=E.legs[i],target=node(leg.pts[0],['西花径','中花径','东花径'][i]);
                    top.push(target);
@@ -552,7 +559,7 @@ const IslandLines10=(()=>{
                       // Leave the drop-off at its open centre, clear of
                       // both posts. Cross at the painted zebra, then turn.
                       const gate={x:axis.cross,y:town.G,z:axis.a};
-                      pair(fork,target,[...ray(axis,fork.z,axis.a,7.211),gate,...E.tie,
+                      pair(fork,target,[...ray(axis,fork.z,axis.a,22.15),gate,...E.tie,
                          {x:axis.cross,y:E.rise,z:E.roadZ-4.864},{x:leg.x,y:E.rise,z:E.roadZ-4.864},...reverse(leg.pts)],
                          '经下客区过斑马线，沿中花径到商街','沿中花径上行，经过街斑马线到工场大道');
                       continue

@@ -20,6 +20,8 @@ function gradeTowns10(plan){
     for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
        if(!i||!j||abs(i)<=1&&abs(j)<=1||q.eastCourt&&i===2&&j===-1)continue;
        const X=x+i*sx,Z=z+j*sz;
+       if(q.dense&&(abs(i)===1||abs(j)===1||i===2&&q.eastCourt))continue;
+       if(q.mall&&GalleriaPlan10.reserved(q,X,Z,29))continue;
        if(typeof Elevated10!=="undefined"&&Elevated10.levelNode(q,X))continue;
        const h=streets.find(r=>r.orientation&&r.j===j),v=streets.find(r=>!r.orientation&&r.j===i);
        if(!h||!v)continue;
@@ -59,8 +61,31 @@ function gradeTowns10(plan){
           startRun=min(startRun,other.cross-r.a-margin);
           endRun=min(endRun,r.b-other.cross-margin)
        }
+       const primary=streets.find(other=>other.orientation!==h&&!other.j);
+       const curb=r.j&&primary?SlowStreets10.half(q,primary,r.cross):10;
+       // A shifted crossing lands exactly on the corresponding grade
+       // node. Retain the old pitch only beyond the last surveyed street.
+       const offsets=streets.filter(t=>t.orientation!==h).sort((a,b)=>a.cross-b.cross);
+       const revised=offsets.some(t=>t.revised);
+       const station=u=>{
+         if(!revised)return (u-along)/span;
+         const n=offsets.length-1;
+         if(u<=offsets[0].cross)return offsets[0].j+(u-offsets[0].cross)/span;
+         for(let i=1;i<=n;i++)if(u<=offsets[i].cross){
+           const a=offsets[i-1],b=offsets[i];
+           return mix(a.j,b.j,(u-a.cross)/(b.cross-a.cross))
+         }
+         return offsets[n].j+(u-offsets[n].cross)/span
+       };
        const raw=u=>{
-         const t=(u-along)/span;
+         let t=station(u);
+         // A side street stays level across every lane and the full
+         // pedestrian apron, even at a sloping shop frontage.
+         if(curb>10.001&&abs(t)<.843){
+           const reach=(curb+2.46)/span;
+           if(abs(t)<=reach)return 0;
+           t=Math.sign(t)*(.157+.686*(abs(t)-reach)/(.843-reach))
+         }
          const y=h?cross(t,r.j):cross(r.j,t);
          return y*min(ease(.68,max(.71,startRun),u-r.a),ease(.68,max(.71,endRun),r.b-u))
        };
@@ -84,7 +109,7 @@ function gradeTowns10(plan){
        }
     }
     q.streetY=(u,v)=>{
-      let best=21,result=G;
+      let best=28,result=G;
       for(const r of streets){
          const k=r.orientation?u:v;
          if(k<r.a-.05||k>r.b+.05)continue;
@@ -132,6 +157,8 @@ function gradeTowns10(plan){
        }
     }
     if(typeof gradeGroves10==='function')gradeGroves10(q,change);
+    for(const c of q.mall?.cells||[])change(c.x,c.z,c.rx+9,c.rz+9,(u,v,old)=>
+      mix(-.061,old,ease(4,9,max(abs(c.x-u)-c.rx,abs(c.z-v)-c.rz))));
     if(typeof Elevated10!=='undefined')Elevated10.formation?.(q,change);
     for(const b of [...q.parks,...q.buildings]){
        const rx=b.rx||8.26,rz=b.rz||8.26;
@@ -148,8 +175,9 @@ function gradeTowns10(plan){
     }
     for(const r of streets){
        const h=r.orientation,s=(r.a+r.b)*.5,l=(r.b-r.a)*.5;
-       change(h?s:r.cross,h?r.cross:s,h?l:22,h?22:l,(u,v,prev)=>{
-          const t=h?u:v,distance=hypot(max(r.a-t,t-r.b,0),max(0,abs((h?v:u)-r.cross-r.bend(t))-r.width*.5));
+       const extent=r.j?22:36,run=r.j?l:l+8;
+       change(h?s:r.cross,h?r.cross:s,h?run:extent,h?extent:run,(u,v,prev)=>{
+          const t=h?u:v,distance=hypot(max(r.a-t,t-r.b,0),max(0,abs((h?v:u)-r.cross-r.bend(t))-SlowStreets10.half(q,r,t)));
           if(distance>9)return prev;
           const delta=r.grade(t)-G;
           return min(prev,mix(delta-.067,prev,ease(3.96,9,distance)))

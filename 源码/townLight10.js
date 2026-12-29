@@ -6,6 +6,9 @@ const TownLight10=(()=>{
  function glaze(mesh,role){
    const base=mesh.material;
    if(!base?.isMeshPhongMaterial||!mesh.isMesh)return;
+   // Veranda10 already models local sky and room returns. Decorating a
+   // second time would leave the fixed panes brighter than moving doors.
+   if(base.userData.glassCourt)return;
    const key=base.uuid+'/'+role;
    if(mats.has(key)){mesh.material=mats.get(key);return}
    const mat=base.clone(),old=base.onBeforeCompile;

@@ -1,15 +1,39 @@
-// The room only carries the index of the worn shirt. Fitting-room previews
-// are local, and never replace a player's paid or saved outfit.
+// Each player owns a small local rig pool, independent of seat identity.
+// Preserve the actor handle cached by moving shadows, rides and cameras.
 const Outfit9=(()=>{
  const items=civicSpec.items;
  const choices=['',...Object.keys(items).filter(k=>items[k].cloth)];
  const name=k=>items[k]?.name||'上岛时的衣服';
+ const slots=Object.keys(civicSpec.appearance);
+ const last=[null,null];
+ function resolve(raw,seat,item=''){
+   const model=raw?.model==='red'||raw?.model==='blue'?raw.model:seat?'blue':'red';
+   const red=model==='red';
+   const v={model,face:red?'heart':'oval',body:red?'slim':'athletic',tone:'neutral',
+      eyes:red?'coffee':'slate',hair:red?'ribbon':'wind',tint:'natural',detail:red?'rose':'plain',
+      hat:'bare',glasses:'none',top:'resort',fabric:'berry',bottom:red?'skirt':'shorts',denim:'berry',shoes:'canvas'};
+   for(const key of slots){
+     const id=raw?.[key];
+     if(typeof id==='string'&&Object.hasOwn(civicSpec.appearance[key],id))v[key]=id
+   }
+   if(item&&v.top==='resort')v.top='shirt';
+   return v
+ }
+ function apply(i,raw,dye){
+   const actor=partnerModels[i],prev=last[i];
+   if(prev&&prev.dye===dye&&(prev.raw===raw||slots.every(k=>raw?.[k]===prev.raw?.[k])))return;
+   const appearance=resolve(raw,i,dye);
+   actor.select(appearance.model);
+   actor.appearance(appearance);
+   actor.root.userData.islandShirt9.value=dye;
+   last[i]={raw,dye}
+ }
  function update(){
    const f=Trips.active;
    const own=f?.kind==='fitting9'?f.preview:Citizen.profile.wear;
    const i=state.seat;
-   partnerModels[i].root.userData.islandShirt9.value=items[own]?.cloth||0;
-   partnerModels[1-i].root.userData.islandShirt9.value=state.peer?.outfit||0
+   apply(i,Citizen.profile.appearance,items[own]?.cloth||0);
+   apply(1-i,state.peer?.appearance,state.peer?.outfit||0)
  }
  function allowed(){
    return !state.ride&&!state.travel&&!state.boat&&!state.airborne&&!state.swim&&!Trips.active&&
@@ -94,5 +118,5 @@ const Outfit9=(()=>{
    s.free=()=>{ownGround.visible=false;update()};
    return Trips.begin(s)
  }
- return {update,fitting}
+ return {update,fitting,resolve}
 })();

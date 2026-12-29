@@ -18,7 +18,9 @@ const ReefGate10=(()=>{
     const m=model(base,false),f=model(near,false),ink=model(lens,false);
     const guides=[],piers=[];
     const width=z=>L(6,outer,S(Z,1935.26,z));
-    const dry=z=>8+4.26*S(Z,1931.39,z)-(12.26-promenade)*S(1937.45,T,z);
+    // Full-width arrival plaza behind the six paired approach lanes.
+    // The circular shore shuttle runs through the middle of the apron.
+    const dry=z=>24-(24-12.26)*S(Z+1.64,1935.75,z)-(12.26-promenade)*S(1937.45,T,z);
     const bed=z=>z<toe?0:1.34+(inner-1.34)*S(toe,1935.73,z);
     const lane=z=>L(4.12,R,S(Z,Z+10,z));
     const apron=z=>z<=neck?L(.034,.009,(z-Z)/(neck-Z)):.009;
@@ -163,13 +165,13 @@ const ReefGate10=(()=>{
     // Dropped toes lead to the same stone at the promenade. No split rail
     // gap remains between the quay and the two ends of the bridge deck.
     for(const k of [-1,1]){
-       const rail=(x,y)=>wp(k*x,Z,y),a=rail(7.883,quay.h+1.049),b=rail(10.34,BH+1.048);
+       const rail=(x,y)=>wp(k*x,Z,y),a=rail(23.883,quay.h+1.049),b=rail(25.34,BH+1.048);
        m.pole(a,b,.062,slate,brushed,7);
-       for(let t of [7.883,9.04,10.34]){
-          const h=L(quay.h+1.049,BH+1.048,(t-7.883)/2.457);
+       for(let t of [23.883,24.57,25.34]){
+          const h=L(quay.h+1.049,BH+1.048,(t-23.883)/1.457);
           m.pole(rail(t,BH-.229),rail(t,h),.057,slate,brushed,6)
        }
-       m.face(rail(7.883,quay.h+.151),rail(10.34,BH+.137),up(b,-.06),up(a,-.06),0x89acb4,R8.shadedGlass);
+       m.face(rail(23.883,quay.h+.151),rail(25.34,BH+.137),up(b,-.06),up(a,-.06),0x89acb4,R8.shadedGlass);
        f.pole(up(a,-.193),up(b,-.193),.017,lamp,R8.luminous,5);
        railBody([a[0],a[2]],[b[0],b[2]],.177,BH-.094,quay.h+1.108,'rail');
        if(k>0)for(let j=0;j<3;j++){

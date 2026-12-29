@@ -295,7 +295,9 @@ const Shopfront10=(()=>{
          project.set(v.x,v.y+(items[v.key].cloth?.55:.235)*v.scale,v.z);
          hull.radius=(items[v.key].cloth?.784:.562)*v.scale;
          if(dist>4.34&&!fr.intersectsSphere(hull))continue;
-         const pick=focus?.item===v,sharp=pick||looking===v||dist<detail*detail;
+         // Let a same-floor display keep the detailed sample across a narrow service aisle.
+         const near=quality===2&&abs(row.y+1.62-y)<2.2?row.goods[v.index].detailRange??detail:detail;
+         const pick=focus?.item===v,sharp=pick||looking===v||dist<near*near;
          if(!sharp){
             simple(v.key,false).add(matrixAt(v.x,v.y,v.z,v.angle,v.scale),v,v.spill);
             drawn++
@@ -377,19 +379,18 @@ const Shopfront10=(()=>{
     }
     if(strict){
        if(t<.09||miss>max(.242,h*.47,.12+min(t,3)*.076)||across<-.641)return Infinity;
-       for(let j=1,k=Math.ceil(w/.182);j<k-2;j++){
-         const f=j/k,ax=P.x+dx*f,az=P.z+dz*f,ay=P.y+1.599+(v.y+h*.45-P.y-1.599)*f;
-         for(const o of walls.get(locKey(ax,az))||blank){
-           if(o.top<=ay||o.bottom>=ay||!hit(o,ax,az,.016))continue;
-           if(o.top-o.bottom>1.95&&o.kind!=='rail'&&o.kind!=='window'&&o.kind!=='glass'&&
-             !(o.kind==='shop'&&min(o.w,o.d)<.05))return Infinity
-         }
-       }
     }
+    // Glass and operable doors use the same exact segment test as people.
+    // End just before the sample so its own counter doesn't hide it.
+    const endY=v.y+h*.49,shrink=Math.min(.027,.034/Math.max(.001,w));
+    if(!Interaction10.clear(P.x,P.y+1.59,P.z,v.x-dx*shrink,endY,v.z-dz*shrink,true))return Infinity;
     return miss+max(-t,0)*1.3+w*(strict?.048:.28)+(across<-.084?.268:0)
  }
  let chosen=null;
- const target={x:0,y:0,z:0,range:3.5,weight:1.13,label:'',fn:()=>{
+ const target={x:0,y:0,z:0,range:3.5,weight:1.13,label:'',reach10:()=>{
+    if(!chosen||viewWarp!==state.warp||state.ride||state.travel||state.airborne||state.modal)return false;
+    return aimAt(cam)===chosen
+ },fn:()=>{
     if(!chosen||abs(chosen.table.y-P.y)>1.112)return;
     browse(chosen.table.id,chosen.index)
  }};
@@ -431,7 +432,7 @@ const Shopfront10=(()=>{
    const loc=tables.get(id);if(!loc||state.travel||state.boat||state.ride||state.airborne||state.swim)return false;
    const entries=materialize(loc);
    cam.getWorldDirection(view);eye.copy(cam.position);
-   const list=entries.filter(inside);
+   const list=entries.filter(v=>inside(v)&&Number.isFinite(direct(v,view)));
    if(!list.length){toast('请走近柜台再挑选。',1.8);return false}
    let item=null,best=Infinity;
    for(const v of list){

@@ -37,7 +37,7 @@
       const n=Math.ceil(a.len/.413);
       for(let k=0;k<n;k++){
         const s=a.d+(b.d-a.d)*k/n;
-        for(let w=-10;w<=10;w+=.5){
+        for(let w=-A.half;w<=A.half;w+=.5){
            const p=R.at(s,w),h=A.surface(p.x,p.z,p.y),u=bank.at(p.x);
            const gap=min(-coast(p.x,p.z),max(u.n-p.z,p.z-u.s));
            const floor=groundY(p.x,p.z);
@@ -50,7 +50,7 @@
              wet++;clear=min(clear,h-1.023);
              expect(!obj&&a.mask===3,'water clearance',j,w,obj?.kind||obj)
            }
-           if(!w||abs(w)===8){
+           if(!w||abs(w)===8||abs(w)===22){
              expect(Flight10.fit(p.x,118,p.z),'118m flight',j,w,f(p.x),f(p.z));free++
            }
            walk++
@@ -102,7 +102,7 @@
    }
    // Surface traversal also verifies that the standing player cannot
    // fall between the station and the first road section.
-   for(const direction of [1,-1])for(const w of [-8,-4.32,0,4.32,8]){
+   for(const direction of [1,-1])for(const w of [-22.15,-18.875,-8,-4.32,0,4.32,8,18.875,22.15]){
      const n=Math.ceil(R.length/.271),point=i=>R.at((direction===1?i:n-i)*R.length/n,w);
      const start=point(0);
      place(start.x,start.z,start.yaw,0,start.y);state.travel=w?'scooter':'';

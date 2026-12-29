@@ -2,6 +2,7 @@
  // All public addresses in the live city. No purchases, save writes or
  // teleports between waypoints. Only the start of a new walk is placed.
  const all=CitySquares10.places,towns=Boroughs10.towns;
+ const movers=['traffic','liner','greenway','coastRide','riverRide'],originalTraffic=movers.map(k=>partial9[k]);
  const R={towns:towns.length,sites:all.length,types:{},variants:CitySquares10.models.size,
    checks:0,steps:0,walks:0,metres:0,spawns:0,actions:0,reachable:0,counters:0,sessions:0,
    walls:0,roofs:0,trees:0,stairs:0,lakeBridges:0,photos:0,solved:0,failed:[]};
@@ -50,7 +51,7 @@
    unique.add(id);
    check(s.root&&s.main?.geometry===undefined&&s.main?.children?.some(o=>o.geometry?.attributes?.position?.count>21)&&s.distant?.children?.length,id,'主结构或远景未提交');
    const q=s.q;
-   check(q.centres.includes(s)&&abs(abs(s.z-q.z)-q.sz*.5)<.5,id,'街区归属');
+   check(q.centres.includes(s)&&abs(s.z-q.z)>=48.9&&abs(s.z-q.z)<q.sz-24,id,'街区归属');
    check(!!CitySquares10.models.get(code),id,'建筑模板');
    // Simultaneous warps must yield distinct, valid feet on the street side.
    const pair=[];
@@ -67,7 +68,7 @@
       const other=warpSite(id,1);state.peer=null;
       check(other&&distance(pair[0],other)>1.18,id,'同行者已经到达时的落点')
    }
-   const side=abs(s.z-q.z)-7.142;
+   const side=abs(s.z-q.z)-22.15;
    const centre=abs(s.z-q.z);
    for(let dx of [0,-.862,.862]){
      const line=[[dx,side,q.G-s.y],[dx,23]];
@@ -75,8 +76,8 @@
    }
    // A walker can also approach from the adjacent corner of the central square.
    const streetSide=s.x<q.x?1:-1;
-   const u=(q.x+8.068*(s.x<q.x?-1:1)-s.x)*(s.a?-1:1);
-   walk(s,'十字路口至门廊',[[u,centre-7.219,q.G-s.y],[0,centre-7.219,q.G-s.y],[0,23]]);
+   const u=(q.x+22.15*(s.x<q.x?-1:1)-s.x)*(s.a?-1:1);
+   walk(s,'十字路口至门廊',[[u,centre-22.15,q.G-s.y],[0,centre-22.15,q.G-s.y],[0,23]]);
    for(let sign of [-1,1]){
       const p=s.at(sign*4.37,.16,24.01);
       check(!!solidAtFoot(p.x,p.z,p.y,.075,.327,false),id,'入口灯柱穿透',where(p))
@@ -301,11 +302,14 @@
    }
  }
  try{
+   // Isolate static paths, including the crossing to the west park.
+   // The independent fleet test exercises yielding and moving contacts.
+   for(const k of movers)partial9[k]=null;
    clear();sound.enabled=false;state.peer=null;state.seat=0;state.third=false;state.ride=null;Guests9.clear();
-   check(towns.length===28&&all.length===92,'应有28个街区92座公共中心',towns.length,all.length);
+   check(towns.length===28&&all.length===64&&Galleria10.malls.length===28,'28 座商场与 64 个市民场馆',towns.length,all.length);
    for(let town of towns){
       const set=all.filter(p=>p.q.key===town.key);
-      check(set.length===town.centres.length&&set.length>2&&set.some(p=>p.type==='oasis'),'街区缺公共中心',town.key)
+      check(set.length===town.centres.length&&set.length>=2&&set.some(p=>p.type==='oasis')&&town.mall.entry&&bySpot(town.mall.id),'街区缺公共中心',town.key)
    }
    for(let s of all){
       try{room(s);vegetation(s);venue(s);envelope(s);activities(s)}
@@ -315,6 +319,7 @@
    check(R.reachable===all.filter(s=>s.type!=='twin').reduce((sum,s)=>sum+s.actions.length,0),'非塔楼互动路线未覆盖',R.reachable);
    R.metres=f(R.metres)
  }finally{
+   movers.forEach((k,i)=>partial9[k]=originalTraffic[i]);
    clear();sound.enabled=save.sound;state.time=save.t;state.peer=save.peer;state.seat=save.seat;state.third=save.third;state.nav=save.nav;
    place(original.x,original.z,original.yaw,original.pitch,original.y)
  }

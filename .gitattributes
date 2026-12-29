@@ -15,5 +15,6 @@
 源码/horizon.js -diff linguist-generated
 源码/lightfield.js -diff linguist-generated
 源码/lodging10.js -diff linguist-generated
+源码/人物素材/islanders103.js -diff linguist-generated
 
 *.cmd -text whitespace=cr-at-eol

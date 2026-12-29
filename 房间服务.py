@@ -138,7 +138,7 @@ def number(data,key,limit):
 def journey(raw):
     # Only numeric activity state and a fixed list of activity IDs cross the LAN.
     # Camera frames, photos and device-local albums are always private.
-    if not isinstance(raw,dict) or raw.get('kind') not in ('cable','skyCable','blockPutt10','meadowSport10','meadowPicnic10','groveBird10','lift10','karst10','pearlCruise10','jadeIncline10','passRoad10','airTour10','townLiner','coastRide10','riverRide10','airportRail','isletFerry10','greenBus','hall','cave','race','peak','lodge','wheel','coral','home','summitRail','summitGlide','summitHike','summitWatch','harborFerry','hoodRest','bus9','lantern','beachSurf'):
+    if not isinstance(raw,dict) or raw.get('kind') not in ('moonDate103','cable','skyCable','blockPutt10','meadowSport10','meadowPicnic10','groveBird10','lift10','karst10','pearlCruise10','jadeIncline10','passRoad10','airTour10','townLiner','coastRide10','riverRide10','airportRail','isletFerry10','greenBus','hall','cave','race','peak','lodge','wheel','coral','home','summitRail','summitGlide','summitHike','summitWatch','harborFerry','hoodRest','bus9','lantern','beachSurf'):
         return None
     out={'kind':raw['kind']}
     for key in ('id', 'start', 'from', 'to', 'u', 'v', 'd', 'r', 'p', 'q', 'yaw', 'lat', 'age', 'score', 'choice', 'index', 'revision', 'done', 'x', 'z', 'y', 'angle', 'ready', 'driver', 'power', 'points', 'brake', 'left', 'right', 'next', 'slot', 'target', 'curtain', 'lamp', 'mark', 'toast', 'host', 'meal', 'fish', 'item', 'lock', 'tea', 'photo', 'gear', 'food', 'invite', 'hold', 'room', 'cycle', 'action', 'sync', 'bearing', 'stars', 'theme', 'tilt', 'pick', 'switch', 'time', 'split', 'hit', 'light', 'closed', 'card', 'route', 'sign', 'seat', 'found', 'token', 'key', 'mode', 's', 'f', 'speed', 'last', 'best', 'vector', 'a', 'b', 'c', 'k', 'rate', 'leg'):
@@ -161,6 +161,7 @@ def sync(d):
     pos={k:number(d,k,lim) for k,lim in [('x',9700),('y',1220),('z',9700),('yaw',100000),('pitch',2),('speed',160),('bank',1),('vy',96),('open',3),('warp',1e8)]}
     pos['trip']=journey(d.get('trip'))
     pos['outfit']=d['outfit'] if type(d.get('outfit')) is int and d['outfit'] in (1,2,3) else 0
+    pos['appearance']=civic.appearance(d.get('appearance'),accounts.cfg) if accounts else {}
     pos['boat']=bool(d.get('boat'));pos['wave']=bool(d.get('wave'))
     pos['parked']=bool(d.get('parked'));pos['bx']=number(d,'bx',9700);pos['bz']=number(d,'bz',9700);pos['byaw']=number(d,'byaw',100000)
     pos['chat']=str(d.get('chat') or '')[:46];pos['mode']=str(d.get('mode') or '')[:18]
@@ -281,4 +282,3 @@ if __name__=='__main__':
     finally:
         server.server_close()
         if lan:lan.shutdown();lan.server_close()
-

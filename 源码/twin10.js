@@ -7,16 +7,17 @@ function Twin10(ctx){
  const {sin,cos,abs,PI,min,max,hypot,atan2,floor}=Math,TAU=2*PI,sides=[-1,1];
  const v=variantIndex&7,triple=!!(v&1),portal=7.94,half=2.64;
  const east=v<4;
- // The exterior cool palette is independent of shop timber and brass.
+ // The observation galleries stay clear. Metallic fins and back-painted
+ // panels on closed floors continue the colours of the opposite mall.
  const [theme,N,g,delta,glass,band,accent,frame,stone]=[
-  ['白帆',32,2.1,1.42,0x1e609e,0x7794ac,0xe5effa,0x344e67,0xe1e5e7],
+  ['白帆',32,2.1,1.42,0x2b788a,0x9ab8b6,0xfff5dc,0x324d53,0xe1e5e7],
   ['澄湾',37,2.7,-1.67,0x155da6,0x6d8cad,0xd4e5f6,0x335472,0xe1e5ec],
-  ['潮旋',28,2.4,-1.38,0x1d518b,0x426988,0xa9d4f4,0x243e59,0xe5eaed],
-  ['银弦',41,2.2,1.34,0x285892,0x5f7e99,0xdbecfa,0x345577,0xe7e8e9],
-  ['星峡',35,2.6,-1.91,0x1b437b,0x314b70,0xb2ceef,0x233853,0xe4e9ee],
-  ['流霞',43,2.8,1.74,0x345f93,0x6985a1,0xc0d7ff,0x364e6e,0xf0edea],
-  ['蓝瓷',39,2.3,1.82,0x2068a2,0x6687a9,0xd4ebfc,0x335a77,0xd4dfef],
-  ['折页',30,2.4,-1.16,0x174c83,0x466791,0xcedcef,0x274364,0xe2e7ee]
+  ['潮旋',28,2.4,-1.38,0x859dac,0xc7d4d8,0xf6fcff,0x344b63,0xe5eaed],
+  ['银弦',41,2.2,1.34,0x74624f,0xb39269,0xffde96,0x422f27,0xe7e8e9],
+  ['星峡',35,2.6,-1.91,0x125164,0x517c88,0xcffbff,0x1b4558,0xe4e9ee],
+  ['流霞',43,2.8,1.74,0x5e978f,0x658d84,0xebf3db,0x2b5b51,0xf0edea],
+  ['蓝瓷',39,2.3,1.82,0x404a54,0x985b48,0xe29869,0x353232,0xd4dfef],
+  ['折页',30,2.4,-1.16,0x4b435d,0x793240,0xf0876e,0x452c3a,0xe2e7ee]
  ][v];
  const first=floor(N*.36),second=floor(N*.606),step=[3.72,3.55,3.91,3.58,3.83,3.53,3.65,3.89][v];
  const H=[0];for(let i=0;i<N;i++)H.push(H[i]+(i===0?7.84:i===first?5.87:i===second?5.64:step));
@@ -39,7 +40,7 @@ function Twin10(ctx){
    if(j>3)return new T.Vector4(j===4?67.27:101.37,g+9.72-(j===4?8.31:10.71),6.7,28);
    return t?new T.Vector4(t.x,t.z,Math.min(t.rx,t.rz),H[t.n-1]+4):new T.Vector4(0,0,0,-1)
   });
- const {bay,clear,metal}=skyGlazing10('tower/'+v,v,glass,volumes);
+ const {bay,clear,metal}=skyGlazing10('tower/'+v,v,glass,volumes,accent);
  const bayCode=(t,y,pitch)=>glazingBay10(t.i,y,pitch);
 
  const northEnd=triple?towers[2].south:0;
@@ -90,14 +91,14 @@ function Twin10(ctx){
   // between the street-facing towers is kept free of projecting fins.
   let x=t.x,z=t.z,rx=t.rx,rz=t.rz,turn=0;
   let corner=[3.69,4.17,3.99,3.84,3.29,4.1,4.01,3.08][v];
-  if(v===0){x+=s*q*.53*c;rx-=q*.34;rz-=q*.46;z-=.69*q}
+  if(v===0){x+=s*q*.53*c;rx-=q*.85;rz-=q*1.13;z-=1.26*q}
   if(v===1){x+=s*.26*q*c;rx+=.34*q*c;rz+=.174*q;z+=s*.627*q*c;corner+=q*.265}
-  if(v===2){turn=s*q*.178;rx-=.42*q;rz-=.663*q;corner+=q*.45}
-  if(v===3){rx-=q*.39;rz+=q*.24;corner-=q*.45;z-=s*q*.54}
-  if(v===4){rx-=q*.912;rz-=q*.76;x+=s*q*.49;corner+=q*1.13}
-  if(v===5){z+=q*(lo===1?-1:1)*1.55*c;rx-=.46*q;rz-=.78*q;x+=s*.83*q*c;turn=-s*.102*q}
-  if(v===6){rx-=q*.69;rz-=q*.49;corner-=q*.85}
-  if(v===7){turn=q*s*.106;rx-=q*.65;rz-=q*.89;z+=s*q*.761}
+  if(v===2){turn=s*q*.343;rx-=.97*q;rz-=1.128*q;corner-=q*1.173}
+  if(v===3){rx-=q*.63;rz+=q*.19;corner-=q*1.94;z-=s*q*.687}
+  if(v===4){rx-=q*1.92;rz-=q*1.518;x+=s*q*1.063;corner+=q*1.131}
+  if(v===5){z+=q*(lo===1?-1:1)*1.947*c;rx-=.736*q;rz-=1.04*q;x+=s*1.174*q*c;turn=-s*.176*q}
+  if(v===6){rx-=q*1.033;rz-=q*1.09;corner-=q*2.716}
+  if(v===7){turn=q*s*.218;rx-=q*1.248;rz-=q*1.45;z+=s*q*1.111}
   if(!t.sign)corner=min(corner,2.86);
   if(t.i===3)corner=min(4.47,corner+.51);
   // The crown flutes narrow around the public observation pavilion.
@@ -183,7 +184,7 @@ function Twin10(ctx){
     const r=rings[i],a=r.a[j],n=r.a[(j+1)%16],k=r.a[(j+15)%16];
     const dx=n[0]-k[0],dz=n[2]-k[2],l=hypot(dx,dz);
     const wave=sin(i/(t.n-1)*PI);
-    const width=(v===3?.119:.145)+.139*wave;
+    const width=[.247,.138,.309,.266,.283,.218,.332,.313][v]+.191*wave;
     const f0=(w,d)=>[a[0]+(w*dx+d*dz)/l,a[1],a[2]+(w*dz-d*dx)/l];
     const d=(.196+.181*wave)*(t.i===2?.6:1);
     return [f0(0,-.014),f0(-width*.5,d),f0(width*.5,d)]
@@ -262,14 +263,14 @@ function Twin10(ctx){
  }
  function crown(t,r){
   const {x,y,z,a}=r,underside=.274,roof=ctx.skin(underside),sgn=t.sign||1;
-  const rim=[],inner=[],O=[x,y+[7.9,5.1,7.4,6.6,6.1,7.22,10.4,6.88][v],z];
+  const rim=[],inner=[],O=[x,y+[10.72,5.1,9.71,12.71,9.25,8.36,13.4,8.88][v],z];
   for(let i=0;i<16;i++){
    const p=a[i],u=(p[0]-x)/t.rx*sgn,w=(p[2]-z)/t.rz,hueAngle=atan2(w,u);
    const lift=[
-    4.6+5.92*(1-u)*.5,5.74+1.56*u+1.09*w+.49*sin(2*hueAngle),
-    5.9+1.47*sin(2*hueAngle),4.53+2.53*(.5+.5*cos(3*hueAngle)),
-    4.56+3.67*abs(u),5.92+1.52*sin(hueAngle+t.i)+1.01*(1-w),
-    4.92+.26*cos(2*hueAngle),4.53+3.88*abs(u+w*.53)
+    4.6+10.76*(1-u)*.5,5.74+1.56*u+1.09*w+.49*sin(2*hueAngle),
+    8.29+3.48*sin(2*hueAngle),5.23+4.22*(.5+.5*cos(3*hueAngle)),
+    4.56+8.74*abs(u),7.17+2.41*sin(hueAngle+t.i)+1.76*(1-w),
+    4.92+.26*cos(2*hueAngle),4.53+6.21*abs(u+w*.53)
    ][v];
    rim.push(up(p,lift));
    const lip=delta3(O,rim[i],.433);

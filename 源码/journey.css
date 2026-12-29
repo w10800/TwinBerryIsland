@@ -31,7 +31,8 @@
 #content .outingRows button b{font-size:16px}
 #journalPics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
 #content #journalPics button{padding:8px;display:block;font-size:13px}
-#content #journalPics img,#content img#bigPhoto{width:100%;max-width:100%;border-radius:7px;margin-bottom:5px}
+#content #journalPics img,#content img#bigPhoto{width:100%;max-width:100%;border-radius:7px;margin-bottom:5px;object-fit:contain;max-height:60dvh}
+#content #journalPics img{aspect-ratio:16/9;display:block;background:#162925}
 .stampGrid{display:grid;grid-template-columns:1fr 1fr;gap:4px;color:#74857f;font-size:13px}
 #content .forestStamps button{margin:0;min-height:36px;padding:7px 12px;font-size:13px;text-align:left;border:1px solid #1f4d4212;background:#f3f5ef;color:#43685f;border-radius:8px}
 #content .forestStamps button.lit{background:#f5e6ca;color:#873b20;border-color:#efd6a6}
@@ -118,3 +119,94 @@
 #specimens small{font:600 10px Georgia;letter-spacing:.06em;color:#8a6150}
 #specimens b{font-size:17px;margin:3px 0}
 #specimens em{font-size:12px}
+
+/* Four illustrated destinations for the shore and the hotel. */
+#sheet.moonDates{width:min(96vw,766px)}
+#content #moonDatesLink{display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 13px;width:100%;background:#723e38;color:#fff2d9;border:1px solid #c88662;margin:2px auto 12px;border-radius:13px;font-size:15px;letter-spacing:.07em}
+#content #moonDatesLink:hover{background:#925746}
+#content #moonDatesLink span{font-weight:400;font-size:.83em;color:#ffe0b1}
+#content .dateLead{font-size:14px;color:#4d6c62;margin:4px 0 16px;line-height:1.65}
+#content .dateLead button{margin-top:10px;width:100%}
+.dateCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dateCard{border:1px solid #b5b59c;border-radius:19px;padding:15px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:11px 13px;align-items:center;background:#fffcf2}
+.dateCard svg,.berryLetter svg{display:block;width:100%}
+.dateCard aside{border-radius:52% 52% 16px 16px;padding:22px 7px 10px;color:#ffe2ac;background:#295f60;align-self:start}
+.dateCard.d2 aside{background:#37435f}.dateCard.d3 aside{background:#9f544b}.dateCard.d4 aside{background:#815135}
+#content .dateCard h3{margin:3px 0 4px;line-height:1.38;font-size:17px;color:#213d3a}
+#content .dateCard h3 em{margin-left:7px;color:#ac523c;display:inline-block;font-size:11px;font-weight:500;font-style:normal}
+#content .dateCard small{font-size:12px;line-height:1.48;color:#6e543d}
+#content .dateCard p{font-size:13px;line-height:1.56;margin:0;color:#41645d}
+#content .dateLinks{display:flex;grid-column:1/-1;gap:6px}
+#content .dateLinks button,#content .dateReturn button{padding:8px 9px;min-height:40px;font-size:13px}
+#content .dateLinks button:last-child{flex:1}
+.dateReturn{display:flex;align-items:center;gap:11px;color:#704b3b;font-size:13px;margin-top:13px}
+.dateReturn b{margin-left:auto}
+.berryLetter{padding:20px 23px;border:4px double #b09366;background:#fff9e7;color:#573e32;margin-bottom:16px}
+#content .berryLetter p{font-family:"Songti SC","STSong",serif;font-size:16px;line-height:1.95}
+#content .berryLetter h3{margin:16px 0 8px;color:#7a4831;font-family:"Songti SC",serif;font-size:22px}
+.berryLetter ol{margin:10px 0 20px;padding:0;list-style:none;display:grid;gap:12px}
+.berryLetter li{display:flex;align-items:center;gap:12px}
+.berryLetter li b,.berryLetter li small{display:block}
+.berryLetter li svg{width:40px;color:#99573f}
+.berryLetter footer{text-align:right;color:#94543b;font-size:13px}
+@media(max-width:675px){.dateCards{grid-template-columns:1fr}.dateCard{padding:12px;gap:7px 11px}.dateCard aside{padding-top:14px}
+#content #moonDatesLink{font-size:13px;padding:8px 10px;margin-bottom:8px}
+body[data-activity="moonDate103"] #sessionHint{font-size:12px;max-width:82vw}body[data-activity="moonDate103"] #sessionButtons{gap:5px}
+body[data-activity="moonDate103"] #sessionButtons button{font-size:12px;padding:8px 11px;min-height:39px}
+body[data-activity="moonDate103"] #tripTitle{max-width:calc(100vw - 90px);font-size:13px}}
+
+#sheet.postcard103{width:min(93vw,906px)}
+#content .cardPrint103 canvas{margin:auto;border:1px solid #bdab8a;max-width:100%;height:auto;width:auto;max-height:54vh;max-height:54dvh;display:block;object-fit:contain;box-shadow:0 9px 21px #4942191c}
+.turnPrint103{display:flex;justify-content:center;align-items:center;gap:15px;margin-top:15px}
+#content .turnPrint103 p{color:#4e554a;text-align:center;font-size:14px;margin:0}
+#content .turnPrint103 button{width:40px;height:40px;border-radius:50%;padding:0;flex:none;font:24px Georgia}
+#sheet.postcard103 #content .note103{font-size:12px;color:#575d4f;text-align:center;margin:10px 0 15px}
+@media(max-width:440px){
+#sheet.postcard103 .turnPrint103{gap:9px}
+#sheet.postcard103 #content .turnPrint103 p{font-size:13px}
+#content .berryLetter+.row button{font-size:13px;padding-inline:7px}}
+@media(max-height:490px){#content .cardPrint103 canvas{max-height:43dvh}}
+
+.bayLinks103{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#content #visitBayLink{display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 13px;width:100%;background:#19544f;color:#fff2d9;border:1px solid #51766c;margin:2px auto 12px;border-radius:13px;font-size:15px;letter-spacing:.05em}
+#content #visitBayLink span{font-weight:400;font-size:.83em;color:#c8e4da}
+#content #visitBayLink:hover{background:#246963}
+#sheet.bayIndex103{width:min(95vw,850px);overflow:auto;overscroll-behavior:contain}
+.bayFind,.baySections,.bayPlan,.bayStops button,.bayVenues button{display:flex;gap:8px;align-items:center}
+#content .bayFind input{background:#fffcf4;border:1px solid #83a69b;border-radius:10px;padding:11px;flex:1;min-width:0;font-size:16px;max-width:none;color:#204037}
+#content .bayVisits button{padding:9px 14px;line-height:1.43;font-size:13.5px}
+#content .bayVisits button:hover{background:#eee5d0;color:#264c42}
+.baySections{margin:9px 0 12px;overflow-x:auto;gap:5px;position:relative;scrollbar-width:thin}
+#content .baySections button{flex:none;padding:8px 10px;background:none;color:#4b685d;border-radius:6px;border:0;border-bottom:3px solid transparent}
+#content .baySections button[aria-pressed=true]{border-color:#9f5231;color:#7c432a;background:#efe2d3}
+.bayPlan{align-items:stretch;display:grid;grid-template-columns:195px minmax(0,1fr);gap:21px}
+.bayVenues,.bayStops{overflow:auto;overscroll-behavior:contain;position:relative;max-height:45dvh;scrollbar-color:#a6b7ab transparent;scrollbar-width:thin}
+#content .bayPlan button{display:flex;width:100%;min-width:0;white-space:normal;text-align:left;justify-content:start;border-radius:10px;color:#1a453f;background:#e8ede5;padding:12px;margin:0 0 6px}
+#content .bayVenues button{justify-content:space-between;min-height:45px;font-size:14px}
+#content .bayVenues button[aria-pressed=true]{color:ivory;background:#17584d}
+#content .bayVenues small{font-size:12px;color:inherit;opacity:.8;font-weight:500}
+#content .bayPlan h3{font:600 19px/1.3 "Songti SC",serif;margin:1px 0 3px;color:#164a44}
+#content .bayPlan p{font-size:13px;color:#67594e;margin:0 0 11px}
+#content .bayStops button{background:#f3ecdd;align-items:center;padding:12px;gap:11px}
+#content .bayStops button:hover,#content .bayStops button[aria-pressed=true]{background:#ecdfc6}
+#content .bayStops em{flex:0 0 42px;font:18px Georgia;color:#984828}
+#content .bayStops i{margin-left:auto;flex:none;font-size:12.5px;color:#275c53;font-style:normal}
+#content .bayStops span{font-size:14.5px;font-weight:600}
+#content .bayStops small{display:block;color:#526457;line-height:1.51;margin-top:3px;font-size:12.5px;font-weight:400}
+@media(max-width:695px){
+  .bayLinks103{gap:6px}#content #moonDatesLink,#content #visitBayLink{letter-spacing:0;font-size:14px;gap:5px;padding:9px 5px}
+  #content #moonDatesLink span,#content #visitBayLink span{font-size:11.5px}
+  .bayPlan{display:block}.bayVenues{display:flex;overflow-x:auto;gap:5px;margin-bottom:13px}
+  #content .bayVenues button{font-size:13px;flex:none;min-height:39px;width:auto;padding:6px 10px}
+  #content .bayStops button{gap:6px;padding:9px 7px}
+  #content .bayStops em{flex:0 0 32px;font-size:16px}
+  #content .bayVisits .bayFind button{padding:9px 8px;font-size:12.5px}
+}
+@media(max-height:530px){
+  #sheet.bayIndex103{padding:17px}
+  .baySections{margin:5px 0}
+  #content .bayPlan p{margin:0 0 5px;font-size:12px}
+  #content .bayStops button{padding:8px 10px}
+  #content .bayVisits .bayFind input{padding:7px}
+  .bayStops{max-height:max(155px,43dvh)}
+}

@@ -114,6 +114,10 @@ const StreetSignals10=(()=>{
  function stripe(kit,t){
    const {r,s,side,walk:d,stop,R,ink,n}=t;
    const pair=n.doubleWay&&t.existing,shifted=s.shift10;
+   if(s.broad&&t.existing){
+      t.span=!n.h.j&&!n.v.j?2.836:2.61;
+      t.island=true;return
+   }
    if(pair){
       // DoubleWay already supplies a 2.534 m zebra and tactile returns.
       // Its outside stop edge sits 7 mm short of the control point.
@@ -183,7 +187,7 @@ const StreetSignals10=(()=>{
        const gate=control?.gate;
        const source=gate||{shift:24*R8.hash(n.x|0,n.z|0)+(h?0:12)};
        const t={q,city,n,r,s,dir,side,center,edge,walk,stop,gate,source,ink,existing:original!==undefined,
-           R:s.driveWidth*.5,folded:!!control?.folded,span:0,addedArrows:0,island:false};
+           R:s.radius?s.radius(walk):s.driveWidth*.5,folded:!!control?.folded,span:0,addedArrows:0,island:false};
        stripe(kit,t);group.legs.push(t);lanes.push(t)
      }
    }
@@ -207,20 +211,23 @@ const StreetSignals10=(()=>{
    // In order of preference: a clear patch beyond the opposite zebra,
    // then the outer corner on the near side of an offset junction.
    const attempts=opposite?
-      [4.81,5.78,7.24,8.74,10.14,11.74,13.62,15.02,16.46,18].map(k=>half+k):[];
+      [4.81,5.78,7.24,8.74,10.14,11.74,13.62,15.02,16.46,18,20,22,24,27,31].map(k=>half+k):[];
    attempts.push(-half+1.59,-half+.96);
-   for(let k of [5.29,6.82,8.2,9.46,10.98,12.32,13.94,15.5])attempts.push(-half-k);
+   for(let k of [5.29,6.82,8.2,9.46,10.98,12.32,13.94,15.5,18,21,24,27,31])attempts.push(-half-k);
    for(let u of attempts){
       const radius=u>0?roadside:R,station=center+dir*u;
       if(station<r.a||station>r.b)continue;
       for(let inset of [.631,.962,.421,1.117]){
-         const foot=r.width*.5-inset;
+         const foot=SlowStreets10.half(q,r,station)-inset;
+         if(Boulevard10.doorway(q,r,station,side*foot))continue;
          const [x,y,z]=coordinate(r,station,side*foot);
-         if(abs(x-q.x-8.11)<3.02&&abs(z-q.z-8.413)<4.377)continue;
-         if(abs(x-q.x)<10.7&&abs(z-q.z)<10.7&&(abs(x-q.x)<7.862||abs(z-q.z)<7.862))continue;
-         if(legs.some(v=>abs((v.r.orientation?x:z)-v.walk)<v.span/2+.718))continue;
+         if(!r.j&&abs(foot-SlowStreets10.pavement(q,r,station))<1.31)continue;
+         if(abs(x-q.x-22.4)<3.32&&abs(z-q.z-22.4)<4.877)continue;
+         if(abs(x-q.x)<21.31&&abs(z-q.z)<21.31)continue;
+         if(legs.some(v=>abs((v.r.orientation?x:z)-v.walk)<v.span/2+.718&&
+            abs((v.r.orientation?z:x)-v.r.cross-v.r.bend(v.walk))<v.R+1.614))continue;
          if(legs.some(v=>{
-            const line=v.r,d=line.orientation?x:z,w=line.j?line.width*.5-2.08:7.31;
+            const line=v.r,d=line.orientation?x:z,w=SlowStreets10.pavement(q,line,d);
             return abs(abs((line.orientation?z:x)-line.cross-line.bend(d))-w)<.94
          }))continue;
          if((q.trees||[]).some(([a,b])=>(x-a)**2+(z-b)**2<3.12))continue;

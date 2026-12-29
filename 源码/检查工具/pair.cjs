@@ -34,7 +34,14 @@ const ready=new Promise((resolve,reject)=>{
     p.on('response',r=>{if(r.url().endsWith('/sync'))r.json().then(msg=>pack.set(p,msg)).catch(()=>{})});
     p.on('console',m=>{if(m.type()==='error'||m.text().includes('解码失败')){errs.push(m.text().slice(-281));console.log(errs.at(-1))}});
     p.on('pageerror',m=>{errs.push(m.stack.slice(-347));console.log(m.message)});
-    await p.goto(url,{timeout:65000});await p.waitForSelector('body[data-ready]');await p.waitForFunction(()=>['邀请同伴','双人在线'].includes(document.querySelector('#net').textContent),null,{polling:80,timeout:62000});
+    // The first client is already rendering when the second compiles.
+    // Wait for the actual ready flag after the document commits. Normal
+    // input, network and activity deadlines stay unchanged.
+    const began=Date.now();
+    await p.goto(url,{timeout:165000,waitUntil:'commit'});
+    await p.waitForSelector('body[data-ready=true]',{timeout:200000});
+    console.log('游戏就绪',client,Date.now()-began,'ms');
+    await p.waitForFunction(()=>['邀请同伴','双人在线'].includes(document.querySelector('#net').textContent),null,{polling:80,timeout:62000});
     await btn(p,'#help');await btn(p,'[data-command=camera]');await btn(p,'[data-fx=light]');await btn(p,'#viewBack')
   }
   await until(()=>pack.get(d)?.seat===1&&pack.get(a)?.peer);console.log('两人进入, 起点',pack.get(a).peer.x,pack.get(d).peer.x);await time(437);

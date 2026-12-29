@@ -69,8 +69,24 @@
  jump(entries.tea[0],entries.tea[1]);assert(state.seen.has('tea'),'tea stamp');
  assert(village.every(s=>state.seen.has(s)),'six goals',Array.from(state.seen));
  for(let i=0;i<people.length;i++){
-  const n=people[i];jump(n.x,n.z+.85);assert(label()?.includes(n.name.split(' · ')[0]),'talk '+n.type,label());
-  speak(n);assert($('speech').textContent.length>0,'reply '+n.type);closeTalk()
+  // The islander can be metres away from their home waypoint. Use the
+  // actor's current feet and step onto a clear patch facing the speaker.
+  const n=people[i],a=n.act;
+  jump(n.x,n.z+.85);
+  for(let k=0;k<24;k++){
+     const theta=k*PI/12,r=k<12?1.22:1.51;
+     const x=a.x+sin(theta)*r,z=a.z+cos(theta)*r;
+     if(solidAtFoot(x,z,a.y))continue;
+     jump(x,z,a.y,Math.atan2(a.x-x,z-a.z));
+     if(state.nearest===a)break
+  }
+  assert(state.nearest===a&&label()?.includes(n.name.split(' · ')[0]),'talk '+n.type,[label(),P.x,P.z,a.x,a.z]);
+  if(state.nearest!==a)continue;
+  const heading=P.yaw;
+  P.yaw=heading+PI;discover();assert(state.nearest!==a,'turned away '+n.type);
+  P.yaw=heading;discover();interact();
+  assert(dialogueNPC===n&&$('speech').textContent.length>0,'reply '+n.type);
+  if(dialogueNPC)closeTalk()
  }
  const actsNear=[];
  for(let a of acts){

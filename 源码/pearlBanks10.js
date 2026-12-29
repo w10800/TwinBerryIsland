@@ -165,7 +165,7 @@ function gradePearlBanks10(plan,tiles){
  }
  const [north,south]=banks;
  const axisEnd=north.center(4118,true);
- const city=[{x:hub.x,y:hub.G,z:townEnd.z-1.66},{x:hub.x,y:hub.G+.013,z:townEnd.z+2.413}];
+ const city=[{x:hub.x,y:hub.G,z:townEnd.z},{x:hub.x,y:hub.G+.013,z:townEnd.z+2.413}];
  for(let z of points(city[1].z,axisEnd.z,2.671).slice(1)){
     const t=S((z-city[1].z-4)/(axisEnd.z-city[1].z-11));
     city.push({x:hub.x,y:L(hub.G+.013,axisEnd.y,t),z})
@@ -564,6 +564,30 @@ const PearlBanks10=(()=>{
  // existing south kerb. The flanking garden is clear of the old guide.
  for(let p of city){p.nx=1;p.nz=0}
  ribbon(city,6.218,'云帆大道 · 滨江轴',false);
+ // A stone crosswalk on the plaza side of the street end. Turnaround
+ // traffic can use every lane up to the last station without sharing a
+ // line with pedestrians on the way to the north bank or the flower hall.
+ const esplanade=city[0],forecourt=batches(esplanade.x,esplanade.y,esplanade.z,'云帆花埠 · 步行接驳',231);
+ for(const side of sides){
+    const p=(u,v)=>[esplanade.x+u*side,esplanade.y+.018,esplanade.z+v];
+    for(let k=0;k<5;k++){
+       const a=6.213+(24-6.213)*k/5,b=6.213+(24-6.213)*(k+1)/5;
+       deck(forecourt.m,p(a,0),p(a,3.79),p(b,3.79),p(b,0),k%2?0xe4d7c4:0xe7dcca,stone);
+       reserve(esplanade.x+(a+b)*side*.5,esplanade.z+1.9,2.73)
+    }
+    for(const v of [.117,.272,3.61])stripe(forecourt.m,p(6.213,v),p(23.969,v),brass,.065,metal);
+    retaining(forecourt.m,p(6.213,3.79),p(24,3.79),.426);
+    retaining(forecourt.m,p(24,3.79),p(24,0),.426)
+ }
+ function cityWalk(district){
+    const {x,y,z}=esplanade;
+    return [
+       {x:x+21.47,z:district.z,y:district.y},
+       {x:x+21.47,z:district.z+5.43,y:district.y},
+       {x:x+22.15,z:z-2,y},{x:x+22.15,z:z+1.885,y:y+.018},
+       {x:x+5.05,z:z+1.885,y:y+.013},{x:x+3.87,y:city[1].y,z:city[1].z}
+    ]
+ }
  for(let p of connector.slice(0,2)){p.nx=0;p.nz=-1}
  ribbon(connector,3.17,'榕湾 · 工场西街联络线');
  const porches=new Map();
@@ -819,6 +843,6 @@ const PearlBanks10=(()=>{
        rect(b.x,b.z,b.w-4.6,b.d-4.6,b.group==='P'?'#f4dcaa':'#d9d6bd',b.a/rad)
     }
  }
- return {root,lots,groups,banks,roads,stairs,lights,trees,city,connector,landings,piers,bound,reserved,tyre,pathY,map}
+ return {root,lots,groups,banks,roads,stairs,lights,trees,city,cityWalk,connector,landings,piers,bound,reserved,tyre,pathY,map}
 })();
 partial9.pearlBanks=PearlBanks10;

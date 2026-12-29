@@ -4,7 +4,7 @@ const Forecourt10=(()=>{
  'use strict';
  const {group,model,visibility,plain,brushed,oak,travertine:stone,shadedGlass:glass,hash,lerp:L}=R8;
  const saved=frame.clone(),root=group('双莓国际机场 · 站前与机务');setFrame();
- const H=1.704,X=2700,link={x:2840,y:H,z:176,width:16},both=[-1,1];
+ const H=1.704,X=2700,link={x:2840,y:H,z:176,width:48},both=[-1,1];
  const ice=0xeaf1ef,pearl=0xc7d7db,sky=0x7aa8c2,ocean=0x316f94,navy=0x133c5a,ink=0x172e3b,
       grey=0x788e99,rubber=0x243139,tint=0x315468,sand=0xc4ae89,amber=0xffc65d,red=0xd85238;
  const tar=R8.asphalt;
@@ -72,38 +72,50 @@ const Forecourt10=(()=>{
     roads.push({points:pts,width})
  }
  const arc=(x,z,r,a,b,n=12)=>Array.from({length:n+1},(_,k)=>[x+r*cos(L(a,b,k/n)),z+r*sin(L(a,b,k/n))]);
- // Match the two six-metre carriageways on the coastal approach. The
- // final width, 34 mm walking edge and cycle strip all meet the bridge
- // at its surveyed station rather than overlapping the first road bay.
+ // The terminal forecourt is still 16 m wide. Flare only the 58 m
+ // between the last parking access and the first 48 m surveyed section.
+ // Share the interpolation knots with the collision provider.
+ const throatSteps=32;
+ function sectionAt(i){
+   const z=118+58*i/throatSteps,k=R8.smooth(118,172,z);
+   return {z,k,edge:L(8.964,24,k),curb:L(8,20.5,k),rise:L(-.008,.034,k),y:H+.035*(1-R8.smooth(151,176,z))}
+ }
+ const profile=Array.from({length:throatSteps+1},(_,i)=>sectionAt(i));
  function throat(){
-   const lines=cell(link.x,153,1),bed=cell(link.x,153);
+   const m=cell(link.x,153);
    const lanes=[[2840,176],[2840,153],[2840,118],[2840,84.79]];
    taxiway(lanes.slice(2),16,true);
    roads[0].points=lanes;
-   const at=(x,z,h=0)=>[link.x+x,H+.035*(1-R8.smooth(151,176,z))+h,z];
-   const survey=z=>{
-      const k=R8.smooth(118,173,z);return {z,k,side:8-2*k,trim:L(-.008,.034,k)}
-   };
-   for(let i=0;i<24;i++){
-      const p=survey(118+58*i/24),q=survey(118+58*(i+1)/24);
-      const a=(x,h)=>at(x,p.z,h),b=(x,h)=>at(x,q.z,h);
-      bed.face(a(-p.side),b(-q.side),b(q.side),a(p.side),0x556377,tar);
-      for(let k of both){
-         const paint=(l,r,w,c,h)=>lines.face(a(k*l,h),b(k*r,h),b(k*(r+w),h),a(k*(l+w),h),c,plain);
-         bed.face(a(k*p.side,p.trim),b(k*q.side,q.trim),b(k*(8.964-.964*q.k),q.trim),a(k*(8.964-.964*p.k),p.trim),0xd9cdb7,stone);
-         bed.face(a(k*p.side,-.08),b(k*q.side,-.08),b(k*q.side,q.trim),a(k*p.side,p.trim),0xb0b4b0,stone);
-         paint(.074+.014*p.k,.074+.014*q.k,.078,0xe0b159,.014);
-         paint(p.side-.267-.107*p.k,q.side-.267-.107*q.k,.113,ice,.013);
-         if(i%3!==1)paint(.497*p.side,.497*q.side,.094,ice,.017);
-         if(i>=2){
-            const t=v=>.914*R8.smooth(.021,.953,v);
-            const f0=p.side+.069,f1=q.side+.069;
-            const up=p.trim+.009,vr=q.trim+.009;
-            lines.face(a(k*f0,up),b(k*f1,vr),b(k*(f1+t(q.k)),vr),a(k*(f0+t(p.k)),up),0x3e827d);
-            lines.face(a(k*(f0-.038),up+.005),b(k*(f1-.038),vr+.005),
-               b(k*(f1+.061),vr+.005),a(k*(f0+.061),up+.005),ice)
-         }
-      }
+   for(let i=0;i<throatSteps;i++){
+     const a=profile[i],b=profile[i+1];
+     for(const s of both){
+       const p=(t,u,v=0)=>[link.x+s*u,t.y+v,t.z];
+       const band=(A,B,C,D,col,mat=plain,walk=false)=>{
+         const u=walk?a.rise:0,v=walk?b.rise:0;
+         if(B-A<=.00001&&D-C<=.00001)return;
+         m.face(p(a,A,u),p(b,C,v),p(b,D,v),p(a,B,u),col,mat)
+       };
+       const mark=0x556377;
+       band(0,.069,0,.069,mark,tar);
+       band(.069,.133,.069,.133,0xe0b159);
+       let left=.133,right=.133;
+       for(let j=0;j<5;j++){
+         const line=j?1+3.25*(j+1):4+.25*a.k,next=j?line:4+.25*b.k;
+         if(line+.106>a.curb-.38||i%4>1)continue;
+         band(left,line,right,next,mark,tar);
+         band(line,line+.106,next,next+.106,ice);
+         left=line+.106;right=next+.106
+       }
+       band(left,a.curb-.296,right,b.curb-.296,mark,tar);
+       band(a.curb-.296,a.curb-.148,b.curb-.296,b.curb-.148,ice);
+       band(a.curb-.148,a.curb,b.curb-.148,b.curb,mark,tar);
+       const u=a.curb+.216*a.k,v=b.curb+.216*b.k;
+       band(a.curb,u,b.curb,v,0xf6ebcc,plain,true);
+       band(u,u+1.145*a.k,v,v+1.145*b.k,0x3e827d,plain,true);
+       band(u+1.145*a.k,a.edge,v+1.145*b.k,b.edge,0xd9cdb7,stone,true);
+       m.face(p(a,a.curb),p(b,b.curb),p(b,b.curb,b.rise),p(a,a.curb,a.rise),0xb0b4b0,stone);
+       m.face(p(a,a.edge,a.rise),p(b,b.edge,b.rise),p(b,b.edge,-.181),p(a,a.edge,-.181),0xafa89b,stone)
+     }
    }
  }
  // One feeder feeds directly into P1's outer aisle. The other finishes
@@ -176,7 +188,13 @@ const Forecourt10=(()=>{
  function surface(x,z){
    if(x<2258||x>3238||z< -216||z>176.154)return null;
    if(z<17.4)return x>2949&&x<3235&&z> -211&&z< -42?H:null;
-   if(x>=2832&&x<=2848&&z>=62)return z>118?H+.035*(1-R8.smooth(151,176,z)):H;
+   if(z>=118&&z<=176){
+      const f=(z-118)*throatSteps/58,i=min(throatSteps-1,Math.floor(f)),a=profile[i],b=profile[i+1];
+      const u=abs(x-link.x),v=f-i;
+      if(u<=L(a.edge,b.edge,v))return L(a.y,b.y,v)+(u>L(a.curb,b.curb,v)?L(a.rise,b.rise,v):0);
+      return null
+   }
+   if(x>=2832&&x<=2848&&z>=62&&z<118)return H;
    if(z>=93.93&&z<=96.71){
       const gap=min(abs(x-2453),abs(x-3026));
       if(gap<=4.366||abs(gap-86.681)<=4.366)return H+.009

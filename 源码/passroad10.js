@@ -145,9 +145,12 @@ function mountainPass10(height){
  const gap=(x,z)=>z>Z-10&&z<Z+10&&(x>W-2&&x<W||x>E&&x<E+2);
  const omit=(x,z)=>(x===W-2||x===E)&&z>=Z-10&&z<Z+10;
  const precise=(x,z,w,d)=>z<=Z+10&&z+d>=Z-10&&(x<=W&&x+w>=W-2||x<=E+2&&x+w>=E);
+ // The opening cuts the near verge only. The island setback also
+ // covers the two full crossings and stop lines at stations 6.54..8.45.
  const openJunction=i=>abs(i+.5-exitW)<6||abs(i+.5-exitE)<6;
+ const medianRise=i=>S(9,13,min(abs(i-exitW),abs(i-exitE)));
  return mountainPass10.cache={W,E,C,Z,width,west,east,westLen,boreEnd,stopE,turnE,bend,first,last,points,length,
-    grade,half,widen,shaft,spring,vault,at,near,reserved,cut,gap,omit,precise,openJunction}
+    grade,half,widen,shaft,spring,vault,at,near,reserved,cut,gap,omit,precise,openJunction,medianRise}
 }
 
 
@@ -292,13 +295,18 @@ const PassRoad10=(()=>{
    let cut=westward?1:rows.length-2;
    const along=i=>westward?rows[i].d:A.length-rows[i].d;
    while(along(cut)<23)cut-=sign;
-   const finish=along(cut),H=outer.w*.667,D=outer.w-H;
+   const finish=along(cut),H=20.5,D=outer.w-H;
    const T=6*(main[end.i+1].d-main[end.i-1].d)*.5;
-   const radius=9.16,mouth=T-radius,reach=H+radius-10;
+   const radius=9.16,mouth=T-radius,reach=H+radius-outer.w;
    const seam=(o,u)=>[o.x-o.u*u,o.h,o.z-o.v*u];
    const raised=(p,k)=>[p[0],p[1]+k,p[2]];
    const xyz=p=>({x:p[0],y:p[1],z:p[2]});
-   const walkS=12.2;
+   const walkS=12.2,station=T/6;
+   // Intersect the kerb arc with every survey line it crosses. The
+   // elevation on either side of each line has a different derivative.
+   const turn=Array.from({length:19},(_,i)=>i/18);
+   for(let i=1;i*station<radius-.00001;i++)turn.push(2*Math.asin(i*station/radius)/PI);
+   turn.sort((a,b)=>a-b);
    function road(j,r){
       const i=Math.floor(j),t=j-i,o=main[end.i+i],p=main[end.i+i+1];
       const a=seam(o,o.w*r),b=seam(p,p.w*r);
@@ -312,8 +320,8 @@ const PassRoad10=(()=>{
    // The transition includes the banked east approach and its swept bend.
    function fan(u,v){
       const k=S(D+.093,radius,v);
-      if(k===1)return branch(v+H-10,u);
-      const a=road(u*6/T,.667+v/outer.w),b=branch(max(0,H+v-10),u);
+      if(k===1)return branch(v+H-outer.w,u);
+      const a=road(u*6/T,(H+v)/outer.w),b=branch(max(0,H+v-outer.w),u);
       return [L(a[0],b[0],k),L(a[1],b[1],k),L(a[2],b[2],k)]
    }
    const decay=d=>1-S(reach,finish,d);
@@ -332,13 +340,16 @@ const PassRoad10=(()=>{
    for(const k of [-1,1]){
       const lanes=[];
       // The ramp and the old carriageway use identical boundary vertices.
-      for(let i=0;i<=18;i++){
-         const t=i/18,v=radius*(1-cos(PI*t*.5)),u=T-radius*sin(PI*t*.5);
-         lanes.push({centre:r=>fan(k*u*r,v),verge:r=>arc(t,k,r*D),edge:u})
+      for(const t of turn){
+         const v=radius*(1-cos(PI*t*.5)),u=T-radius*sin(PI*t*.5);
+         lanes.push({centre:r=>fan(k*u*r,v),verge:r=>arc(t,k,r*D),edge:u,post:abs(t*6-Math.round(t*6))<1e-7})
       }
       const stations=[reach,walkS-2,walkS,walkS+2,walkS+3,walkS+4,walkS+6,walkS+8,finish];
       for(let i=westward?0:rows.length-1;westward?i<cut:i>cut;i-=sign){
-         const d=along(i);if(d>reach)stations.push(d)
+         // The fixed zebra and transition stations take precedence.
+         // Never issue overlapping 128 mm posts or a 20 mm coping panel
+         // where an intermediate approach sample nearly coincides.
+         const d=along(i);if(d>reach&&stations.every(s=>abs(d-s)>.16))stations.push(d)
       }
       for(const d of stations.sort((a,b)=>a-b)){
          if(d<reach+.0001||d>finish||abs(d-lanes.at(-1).d)<1e-4)continue;
@@ -350,10 +361,21 @@ const PassRoad10=(()=>{
       hooks.walks[k]=lanes.map(s=>xyz(s.verge(.578)));
       for(let i=0;i<lanes.length-1;i++){
         const p=lanes[i],q=lanes[i+1];
+        // Use fixed survey stations on the apron. Equal spans of two
+        // different widths would cross grade knots in the middle of a
+        // triangle and produce a vertical sliver beside the turning lane.
+        const ratio=(row,j)=>min(1,j*station/(row.d===undefined?row.edge:mouth));
         for(let j=0;j<6;j++){
-           const a=p.centre(j/6),b=q.centre(j/6),c=q.centre((j+1)/6),d=p.centre((j+1)/6);
-           m.face(a,b,c,d,tone,asphalt);roadSkin(a,b,c,d);
-           m.face(raised(a,-.886),raised(d,-.886),raised(c,-.886),raised(b,-.886),steel,plain)
+           const l=ratio(p,j),r=ratio(q,j),left=ratio(p,j+1),right=ratio(q,j+1);
+           if(left-l<1e-7&&right-r<1e-7)break;
+           const a=p.centre(l),b=q.centre(r),c=q.centre(right),d=p.centre(left);
+           if(right-r<1e-7){
+              m.face(a,b,d,d,tone,asphalt);roadSkin(a,b,d);
+              m.face(raised(a,-.886),raised(d,-.886),raised(b,-.886),raised(b,-.886),steel,plain)
+           }else{
+              m.face(a,b,c,d,tone,asphalt);roadSkin(a,b,c,d);
+              m.face(raised(a,-.886),raised(d,-.886),raised(c,-.886),raised(b,-.886),steel,plain)
+           }
         }
         const edge=(l,r,h,col,mat=plain)=>band(m,p.verge(l),q.verge(l),q.verge(r),p.verge(r),col,mat,h);
         const stripe=(u,v,c,h=.019)=>band(f,p.centre(1-u/p.edge),q.centre(1-u/q.edge),q.centre(1-v/q.edge),p.centre(1-v/p.edge),c,plain,h);
@@ -364,33 +386,46 @@ const PassRoad10=(()=>{
         }
         const crossing=p.d>=walkS-2&&q.d<=walkS+2;
         if(!crossing)stripe(.293,.451,ivory);
-        if(!crossing&&i>=17){
+        if(!crossing&&i>=turn.length-2){
            const a=.067,b=.239;
            band(f,p.centre(a/p.edge),q.centre(a/q.edge),q.centre(b/q.edge),p.centre(b/p.edge),0xedb243,plain,.014)
         }
         const x=p.verge(1),b=q.verge(1),y=raised(x,1.079),z=raised(b,1.079);
-        m.face(x,b,raised(b,-.893),raised(x,-.893),grey,plain);
-        m.face(raised(x,-.31),raised(b,-.31),raised(b,-.59),raised(x,-.59),steel,plain);
-        m.face(raised(x,-.095),raised(b,-.095),raised(b,-.151),raised(x,-.151),gold,lit);
+        // The rail axis used to coincide with the open edge. Its solid
+        // 153 mm footing needs a bearing under the outward half as well.
+        // Keep this coping inside the guard, beyond the 62 mm foot probe.
+        const lip=(row,r)=>{
+           const a=row.verge(0),s=.0765/hypot(r[0]-a[0],r[2]-a[2]);
+           return [r[0]+s*(r[0]-a[0]),r[1],r[2]+s*(r[2]-a[2])]
+        };
+        const C=lip(p,x),D1=lip(q,b);
+        m.face(raised(x,.034),raised(b,.034),raised(D1,.034),raised(C,.034),grey,plain);
+        const rim=(a,b,c,mat=plain)=>m.face(raised(C,a),raised(D1,a),raised(D1,b),raised(C,b),c,mat);
+        rim(.034,-.095,grey);rim(-.095,-.151,gold,lit);rim(-.151,-.31,grey);
+        rim(-.31,-.59,steel);rim(-.59,-.885,grey);
+        m.face(raised(C,-.885),raised(D1,-.885),raised(b,-.885),raised(x,-.885),steel,plain);
         band(m,p.verge(0),p.verge(1),q.verge(1),q.verge(0),steel,plain,-.885);
         m.pole(y,z,.061,steel,plain,6);
         f.pole(raised(x,.358),raised(b,.358),.031,grey,plain,5);
         f.face(raised(x,.211),y,z,raised(b,.211),0x8ab9cc,R8.shadedGlass);
-        if(i%3===0||i>18)m.pole(x,y,.064,steel,brushed,6);
+        if(p.post||p.d!==undefined)m.pole(x,y,.064,steel,brushed,6);
         link(x,b,.153,min(x[1],b[1])-.173,max(x[1],b[1])+1.108)
       }
       // A pair of advance crossings on the main road. Each stripe
       // follows the actual longitudinal slope and is split at the seam.
-      for(let j=0;j<17;j++){
-         const l=(j-8)*.876/11.6;
-         band(f,road(k*6.54,l-.021),road(k*7.74,l-.021),road(k*7.74,l+.021),road(k*6.54,l+.021),ivory,plain,.023)
+      for(let j=0;j<47;j++){
+         const l=(j-23)*.867/24;
+         band(f,road(k*6.54,l-.009),road(k*7.74,l-.009),road(k*7.74,l+.009),road(k*6.54,l+.009),ivory,plain,.023)
       }
-      const halfStop=k>0?-.59:.59;
+      const halfStop=k>0?-.836:.836;
       band(f,road(k*8.32,.025*k),road(k*8.45,.025*k),road(k*8.45,halfStop),road(k*8.32,halfStop),ivory,plain,.026);
       // Bypass the old centre paint inside the junction, using short
       // guide dashes to indicate the two straight-through lanes.
-      for(let j=-5;j<=5;j+=2)band(f,road(j,k*.312),road(j+.69,k*.312),
-        road(j+.69,k*.323),road(j,k*.323),0xeee9d6,plain,.014);
+      for(let line=1;line<6;line++){
+         const t=(1+line*3.25)/24;
+         for(let j=-5;j<=5;j+=2)band(f,road(j,k*(t-.0027)),road(j+.69,k*(t-.0027)),
+            road(j+.69,k*(t+.0027)),road(j,k*(t+.0027)),0xeee9d6,plain,.014)
+      }
       const paint=(a,b,l,r,c=ivory)=>band(f,branch(a,l),branch(b,l),branch(b,r),branch(a,r),c,plain,.031);
       for(let j=0;j<7;j++){
         const u=(j+.5)*.914;
@@ -890,7 +925,7 @@ const PassRoad10=(()=>{
  // A tyre extends beyond the rider's centre on a slope. Re-check
  // at its true pavement elevation without stepping over a barrier.
  function tyre(x,z,y){
-   if(x< -1340||x> -132||z< -1820||z> -994||A.near(x,z)>18.48)return false;
+   if(x< -1340||x> -132||z< -1820||z> -994||A.near(x,z)>25.83)return false;
    const b=A.near(x,z,true);
    if(abs(b-y)>.674){
       // At the curve the old centreline's nearest height describes

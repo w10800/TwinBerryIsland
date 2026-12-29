@@ -6,13 +6,13 @@ const Ferry10=(()=>{
  const docks=[],routeMemo=new Map();
  function terminal(n,id,name,x,z,sign,road){
    return {n,id,name,landing:{x,y:.62,z},berth:{x,z:z+sign*7},
-      approach:{x,z:z+sign*29},yaw:sign<0?PI:0,road,sign}
+      approach:{x,z:z+sign*29},yaw:sign<0?PI:0,road,sign,piles:[]}
  }
  docks[0]=terminal(0,'ferryNorth10','中央港 · 北湾艇埠',-42,-579,-1,-543);
  docks[12]=terminal(12,'ferrySouth10','贝帆海滩 · 南岸艇埠',466,81,1,42);
  for(let n=1;n<=11;n++){
     const q=n<=8?Islets10.byIndex[n]:Outlying10.byIndex[n];if(!q)continue;
-    docks[n]={n,id:q.id,name:q.name,story:q.story,landing:q.landing,berth:q.berth,approach:q.approach,yaw:q.yaw}
+    docks[n]={n,id:q.id,name:q.name,story:q.story,landing:q.landing,berth:q.berth,approach:q.approach,yaw:q.yaw,piles:q.piles||[]}
  }
  const north=[1,2,11],south=[8,5,10,4,3,9,6,7];
  const home=n=>north.includes(n)?NORTH:SOUTH;
@@ -89,15 +89,52 @@ const Ferry10=(()=>{
  const white=0xe8f0f1,teal=0x108986,hullBlue=0x13445d,gold=0xd6a160,orange=0xe97238,
   alloy=0x879ca6,rubber=0x132832,pearl=0xe8dbc2,deck=0xb38b61;
  const {plain,brushed,ipe,luminous,shadedGlass}=R8;
- const paint=R8.phong('快艇 · 海蓝清漆',0xffffff,81,0x8ba9b6,{vertexColors:true});
+ const wetFinish=typeof pierFinish10==='function'?pierFinish10:base=>base||ipe;
+ const paint=wetFinish(R8.phong('快艇 · 海蓝清漆',0xffffff,81,0x8ba9b6,{vertexColors:true}));
+ const cleatX=1.059,cleatZ=-2.824;
+ const shape=(s,u,v,h)=>{
+    const flare=1-.946*pow(u,3.78);
+    return [s*v*flare*(.949+.055*sin(PI*u)),h+.386*pow(u,4.663),6.577*u-3.083]
+ };
+ // One continuous bow pulpit. The rail follows the gunwale, wraps
+ // around the stem, and returns into two deck sockets. The intermediate
+ // feet and the welds use the same interpolated deck stations.
+ function pulpit(m){
+    const rail=[],steel=0xc1d2d5;
+    for(const s of [-1,1]){
+       const pt=(u,h)=>shape(s,u,1.096,h),run=[];
+       for(const [u,h] of [[.598,.702],[.598,.934],[.607,1.042],[.624,1.077],
+             [.67,1.084],[.73,1.084],[.79,1.084],[.85,1.084],[.901,1.084],[.947,1.084],[.977,1.084]]){
+          const p=pt(u,h);run.push(p);
+          if(h===.702||u===.67||u===.79||u===.901||u===.977){
+             const base=pt(u,.7),[x,y,z]=base;
+             m.disc(x,y+.012,z,.057,.027,rubber,plain,14);
+             m.disc(x,y+.041,z,.041,.036,steel,brushed,12);
+             if(h>.8)m.pole(base,p,.022,steel,brushed,9);
+             if(h>.8)m.bulb(...p,.031,.031,.031,steel,brushed)
+          }
+       }
+       if(s===-1)rail.push(...run,[0,1.46,3.471]);
+       else rail.push(...run.reverse());
+       // Twin-horn cleats lie astride the sheer, aft of the seats.
+       const x=cleatX*s;
+       m.panel(x,.716,cleatZ,.118,.033,.317,rubber);
+       m.panel(x,.737,cleatZ,.115,.023,.311,steel,brushed);
+       for(const d of [-1,1]){
+          m.disc(x,.802,cleatZ+.076*d,.025,.132,steel,brushed,12);
+          m.disc(x,.751,cleatZ+.132*d,.011,.012,alloy,brushed,7)
+       }
+       m.pipe([[x,.893,cleatZ-.181],[x,.868,cleatZ-.116],[x,.868,cleatZ+.116],[x,.893,cleatZ+.181]],.022,steel,brushed,9,12);
+       for(const d of [-1,1])m.bulb(x,.893,cleatZ+.181*d,.022,.022,.022,steel,brushed)
+    }
+    m.pipe(rail,.028,steel,brushed,10,88)
+ }
+
  const parked=[];
  function launch(){
     const shell=group('乘风号 · 离岛快艇',root),m=model(shell,false);
     transom10(m,true);
-    const shape=(s,u,v,h)=>{
-       const flare=1-.946*pow(u,3.78);
-       return [s*v*flare*(.949+.055*sin(PI*u)),h+.386*pow(u,4.663),6.577*u-3.083]
-    };
+    pulpit(m);
     for(let s of [-1,1]){
        const seams=[[.012,-.49],[.86,-.181],[1.084,.028],[1.126,.196],[1.142,.274],[1.174,.352],[1.18,.613],[1.182,.669],[1.166,.706]];
        const colors=[0,rubber,hullBlue,teal,white,gold,white,rubber,white];
@@ -109,7 +146,21 @@ const Ferry10=(()=>{
           }
           m.face(shape(s,u,1.166,.706),shape(s,v,1.166,.706),shape(s,v,1.027,.704),shape(s,u,1.027,.704),pearl);
           m.face(shape(s,u,1.027,.704),shape(s,v,1.027,.704),shape(s,v,1.004,.371),shape(s,u,1.004,.371),white);
-          if(u>.588)m.face(shape(s,u,1.036,.698),shape(s,v,1.036,.698),shape(0,v,0,.698),shape(0,u,0,.698),deck,ipe)
+          // The sole ends at the actual liner. A full-width box here
+          // projected through the hull just ahead of the console.
+          if(j<13){
+             const sole=t=>{
+                const p=shape(s,t,1.007,.371);p[1]=.376;return p
+             };
+             const side=t=>shape(s,t,1.004,.371);
+             const axis=t=>[0,.376,6.577*t-3.083];
+             m.face(sole(u),sole(v),axis(v),axis(u),deck,ipe);
+             m.face(side(u),side(v),sole(v),sole(u),white);
+             if(j===12)m.face(sole(v),axis(v),shape(0,v,0,.699),shape(s,v,1.028,.699),pearl)
+          }else{
+             m.face(shape(s,u,1.036,.698),shape(s,v,1.036,.698),shape(0,v,0,.698),shape(0,u,0,.698),deck,ipe);
+             m.face(shape(s,u,.594,.701),shape(s,v,.594,.701),shape(s,v,.614,.701),shape(s,u,.614,.701),0x785437,ipe)
+          }
        }
        m.face([0,-.39,-3.084],[s*.972,-.137,-3.084],[s*1.113,.667,-3.084],[0,.667,-3.084],white);
        m.panel(s*.496,.37,-3.343,.451,.817,.605,hullBlue,paint,.099);
@@ -118,33 +169,63 @@ const Ferry10=(()=>{
        m.panel(s*.791,.598,-1.867,.386,.422,1.487,pearl,plain,.047);
        m.panel(s*.971,.931,-1.851,.091,.641,1.562,teal,paint,.039);
        for(let j of [-1,1]){
-         const p=[s*1.012,.651,-.77+1.126*j],q=[s*.921,2.314,-.919+j*.988];
-         m.pole(p,q,.0347,alloy,brushed,8)
+         const z=-.77+1.126*j,p=shape(s,(z+3.083)/6.577,1.105,.699);
+         const q=[s*.921,2.314,-.919+j*.988];
+         m.disc(p[0],p[1]+.018,p[2],.055,.044,alloy,brushed,12);
+         m.pole(p,q,.032,alloy,brushed,10)
        }
-       const at=(u,h)=>shape(s,u,1.144,h);
-       m.pipe([at(.59,.727),at(.63,1.029),at(.79,1.044),at(.93,1.055),at(.985,.78)],.027,alloy,brushed,6,16);
-       for(let u of [.657,.814,.91])m.pole(at(u,.694),at(u,1.045),.021,alloy,brushed,6);
+       for(let j=1;j<seams.length;j++){
+          const a=seams[j-1],b=seams[j];
+          m.face(shape(s,1,...a),shape(0,1,...a),shape(0,1,...b),shape(s,1,...b),colors[j],paint)
+       }
+
+       // Coaming and anchored returns on the aft grab bar.
+       m.pipe([[s*.876,.676,-2.847],[s*.868,.881,-2.842],[s*.706,.924,-2.797],[s*.329,.924,-2.797]],.024,alloy,brushed,8,15);
+       m.pole([s*.876,.376,-2.847],[s*.876,.691,-2.847],.037,alloy,brushed,10);
+       m.pole([s*.329,.924,-2.797],[s*.329,.679,-2.777],.022,alloy,brushed,9);
        m.pole([s*.793,1.209,.775],[s*.709,1.883,.44],.031,alloy,brushed,8);
-       m.panel(s*.788,2.404,-.121,.09,.056,.129,s>0?0xf14827:0x50dda1,luminous)
+       m.panel(s*.788,2.402,-.121,.09,.056,.129,s>0?0xf14827:0x50dda1,luminous)
     }
-    m.panel(0,.313,-1.012,2.12,.127,4.026,deck,ipe);
-    for(let i=-8;i<=8;i++)m.panel(i*.118,.381,-1.01,.007,.01,3.963,0x76563e);
+    for(let i=-8;i<=8;i++){
+       const end=abs(i)===8?.291:.981;
+       m.panel(i*.118,.378,(end-3.064)/2,.007,.005,end+3.064,0x76563e)
+    }
     m.panel(0,.8,.576,1.584,.839,.508,white,paint);
     m.panel(0,1.212,.534,1.611,.108,.546,hullBlue,paint);
     m.panel(0,1.581,.6,1.447,.72,.033,0x85bfd1,shadedGlass,0,[-.45,0,0]);
     m.pole([-.71,1.884,.437],[.71,1.884,.437],.021,alloy,brushed,8);
-    m.hoop(-.325,1.074,.223,.166,.019,rubber,plain,'z',14);
-    m.panel(.261,1.121,.301,.411,.163,.044,rubber);
-    m.panel(.261,1.123,.274,.373,.136,.018,0x439d96,luminous);
-    for(let x of [-.452,.421])m.panel(x,.724,-.724,.556,.168,.446,pearl,plain,.069);
+    m.hoop(-.325,1.074,.223,.166,.019,rubber,plain,'z',28);
+    m.pole([-.325,1.074,.19],[-.325,1.074,.371],.052,alloy,brushed,12);
+    for(let a of [0,2.094,4.189])m.pole([-.325,1.074,.223],[-.325+.167*sin(a),1.074-.167*cos(a),.223],.011,alloy,brushed,6);
+    // Mechanical log. Each parked copy keeps its pointer at zero.
+    m.pole([.276,1.044,.263],[.276,1.044,.326],.132,rubber,plain,24);
+    m.hoop(.276,1.044,.26,.127,.009,alloy,brushed,'z',26);
+    for(let j=0;j<=16;j++){
+       const a=-2.2+.275*j,at=r=>[.276-r*sin(a),1.044+r*cos(a),.259];
+       m.pole(at(j%4?.101:.087),at(.112),.003,j>13?orange:pearl,luminous,6)
+    }
+    const hand=group('航速表 · 指针',shell,.276,1.044,.248),dial=model(hand,false);
+    dial.pole([0,0,0],[0,.094,0],.005,orange,luminous,6);
+    dial.pole([0,0,-.007],[0,0,.018],.014,alloy,brushed,9);
+    dial.end();hand.rotation.z=-2.2;
+    for(let x of [-.452,.421]){
+       m.disc(x,.405,-.724,.191,.06,alloy,brushed,16);
+       m.disc(x,.542,-.724,.067,.247,alloy,brushed,12);
+       m.panel(x,.724,-.724,.556,.168,.446,pearl,plain,.069);
+       m.panel(x,.954,-.955,.561,.482,.108,white,plain,.051,[-.12,0,0])
+    }
     m.panel(0,2.339,-.918,1.986,.09,2.286,teal,paint,.032);
     m.panel(0,2.286,-.918,1.912,.043,2.204,white);
     m.panel(0,2.256,-.571,.454,.023,.11,0xffecbe,luminous);
     m.hoop(0,.967,-2.787,.298,.06,orange,plain,'z',18);
-    m.pole([-.716,.683,-2.777],[.716,.683,-2.777],.029,alloy,brushed);
+    m.pole([-.882,.683,-2.777],[.882,.683,-2.777],.029,alloy,brushed);
+    for(let s of [-1,1]){
+       m.pole([s*.866,.68,-2.777],[s*.876,.68,-2.847],.032,alloy,brushed,9);
+       m.pole([s*.326,.914,-2.796],[s*.288,.936,-2.786],.017,pearl,plain,8)
+    }
     m.end();return shell
  }
- const vessel=launch(),wake=vesselWash10(root,vessel,true);vessel.visible=false;
+ const vessel=launch(),pointer=vessel.getObjectByName('航速表 · 指针'),wake=vesselWash10(root,vessel,true);vessel.visible=false;
  function landingDock(d){
    const {x,z}=d.landing,f=d.sign,l=abs(d.road-z),dock=group(d.name,root,x,0,z,f>0?0:PI);
    const m=model(dock),slab=(u,v,y,w,h,k,tone)=>{
@@ -165,7 +246,11 @@ const Ferry10=(()=>{
       for(let dy of [.37,.946])m.pole([s*1.747,1.68+dy,-l+.19],[s*1.747,1.68+dy,-edge-.13],.029,alloy,brushed,7);
       bodyAt(x+s*1.75,z-f*(l-run*.5),.079,run,1.57,2.641,'rail');
       for(let v of [-1.94,1.94]){
-         m.disc(s*4.393,.069,v,.169,1.79,rubber,plain,10);post(s*4.393,v,.635,.124,.39)
+         d.piles.push({x:x+f*s*4.393,z:z+f*v,r:.169,head:v>0});
+         m.disc(s*4.393,.069,v,.169,1.79,deck,wetFinish(),16);
+         m.disc(s*4.393,.939,v,.178,.082,alloy,brushed,16);
+         m.disc(s*4.393,1.01,v,.169,.065,0xffe4a0,luminous,14);
+         bodyAt(x+f*s*4.393,z+f*v,.338,.338,-.826,1.043,'pier')
       }
       m.panel(s*3.986,.987,-.67,.465,.723,1.875,white,paint);
       m.panel(s*3.986,1.36,-.669,.468,.049,1.891,teal,paint);
@@ -188,6 +273,7 @@ const Ferry10=(()=>{
     shown=p;vessel.visible=!!p;
     if(!p){wake(null,time);return}
     vessel.position.set(p.x,p.y,p.z);vessel.rotation.set(p.tilt,PI-p.yaw,p.roll,'YXZ');
+    pointer.rotation.z=-2.2+4.4*clamp(p.speed/40,0,1);
     wake(p,time,p.remaining)
  }
  function seated(i,t,visible){
@@ -329,17 +415,217 @@ const Ferry10=(()=>{
     return sameBoat(shown,x,z,r)||parked.some(q=>!dormant.has(q.n)&&sameBoat(q.p,x,z,r))
  }
  const ceiling=(x,z)=>contact(x,z,0,3.84)?4.026:0;
+ // One set of double-laid lines for the nearest berth. Update from
+ // the *actual* parked transform, after heave, pitch and roll. Never
+ // attach these to the in-service launch or to an invisible standby.
+ function tieLines(){
+    const sides=9,turns=40,span=38,bends=24,count=turns+span+bends+1;
+    const nodes=Array.from({length:count},()=>new V()),g=new T.BufferGeometry();
+    const live=()=>new T.BufferAttribute(new Float32Array(6*sides*count),3).setUsage(T.DynamicDrawUsage);
+    const xyz=live(),normal=live(),index=[],rgb=[];
+    for(let b=0;b<2;b++)for(let j=0;j<count;j++)for(let k=0;k<sides;k++){
+       const i=(b*count+j)*sides+k,l=k===sides-1?i-sides+1:i+1;
+       if(j)index.push(i-sides,l-sides,i,i,l-sides,l);
+       const whipping=j>turns+1&&j<turns+5||j>=turns+span-3&&j<turns+span;
+       const c=color(whipping?0x1f5461:0xf1cb89,.85+.15*cos(k*TAU/3));
+       rgb.push(c.r,c.g,c.b)
+    }
+    g.setIndex(index);g.setAttribute('position',xyz);g.setAttribute('normal',normal);
+    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    const rope=R8.draw(root,g,R8.wool,'双股系泊缆 · 桩环至艉栓',true);
+    rope.visible=rope.frustumCulled=false;
+    const t=new V(),u=new V(),v=new V(),n=new V();
+    function connect(ship,post,b){
+       const s=b?1:-1,hand=ship.rotation.y,cs=cos(hand),sn=sin(hand);
+       // Two full turns around the fixed post, with room below its cap.
+       const top=post.tie||.807,R=post.r+.024;
+       for(let j=0;j<=turns;j++){
+          const a=TAU*2*j/turns,x=-s*R*cos(a),z=R*sin(a);
+          nodes[j].set(post.x+x*cs+z*sn,top-.116*(1-j/turns),post.z+z*cs-x*sn)
+       }
+       // Two lobes of a cleat hitch. The return strand passes under
+       // the horn and over the first crossing, wholly in vessel space.
+       for(let j=0;j<=bends;j++){
+          const a=-PI*.5-TAU*j/bends;
+          nodes[turns+span+j].set(s*(cleatX+.062*sin(2*a)),.776+.05*R8.smooth(.34,.66,j/bends),cleatZ+.145*sin(a))
+             .applyQuaternion(ship.quaternion).add(ship.position)
+       }
+       const p=nodes[turns],q=nodes[turns+span];
+       // Derive sag from the spare length of a shallow parabolic line.
+       // Limit the first part of the catenary at the lip of the jetty.
+       const horizontal=hypot(q.x-p.x,q.z-p.z),dy=q.y-p.y;
+       const reserve=.019-.5*dy*dy/horizontal;
+       let sag=sqrt(max(.003,3*horizontal*reserve/8));
+       const lip=post.edge/((q.x-p.x)*sn+(q.z-p.z)*cs);
+       sag=min(sag,(p.y+dy*lip-.668)/(4*lip*(1-lip)));
+       for(let j=1;j<span;j++){
+          const f=j/span;
+          nodes[turns+j].lerpVectors(p,q,f).y-=4*f*(1-f)*sag
+       }
+       // Parallel transport the frame through the turns. Rotate the
+       // three lighter yarns with arc length, not frame time.
+       let len=0;
+       for(let j=0;j<count;j++){
+          const a=nodes[j];
+          t.subVectors(nodes[min(count-1,j+1)],nodes[max(0,j-1)]).normalize();
+          if(j===0)u.set(0,1,0);else len+=a.distanceTo(nodes[j-1]);
+          v.crossVectors(t,u).normalize();u.crossVectors(v,t);
+          for(let k=0;k<sides;k++){
+             const id=(b*count+j)*sides+k,phi=TAU*k/sides+len*5.7;
+             const r=k%3?.021:.023;
+             n.copy(u).multiplyScalar(cos(phi)).addScaledVector(v,sin(phi));
+             xyz.setXYZ(id,a.x+r*n.x,a.y+r*n.y,a.z+r*n.z);
+             normal.setXYZ(id,n.x,n.y,n.z)
+          }
+       }
+    }
+    return item=>{
+       rope.visible=!!item&&item.ship.visible&&item.posts.length===2;
+       if(!rope.visible)return;
+       connect(item.ship,item.posts[0],0);connect(item.ship,item.posts[1],1);
+       xyz.needsUpdate=normal.needsUpdate=true
+    }
+ }
+
+ // Sparse curved crests only. Reconstruct the two triangles of the
+ // half-metre sea grid below each ribbon. No second ocean or flat discs.
+ // A small, frame-stamped vertex cache is shared by all 13 landings.
+ function swash(){
+    const segments=24,bands=3,cols=3;
+    const limit=cols*bands*((segments+1)*max(...docks.map(d=>d?.piles.length||0))+150);
+    const live=n=>new T.BufferAttribute(new Float32Array(limit*n),n).setUsage(T.DynamicDrawUsage);
+    const g=new T.BufferGeometry(),xyz=live(3),rgb=live(4),norm=live(3);
+    const ix=new T.BufferAttribute(new Uint16Array(limit*4),1).setUsage(T.DynamicDrawUsage);
+    g.setIndex(ix);g.setAttribute('position',xyz);g.setAttribute('color',rgb);g.setAttribute('normal',norm);
+    const m=R8.phong('泊位 · 碎波',0xffffff,92,0xb2dcda,{vertexColors:true,transparent:true,depthWrite:false});
+    m.forceSinglePass=true;
+    const mesh=R8.draw(root,g,m,'系船桩与舷侧 · 浪脊',false);
+    mesh.frustumCulled=mesh.visible=false;mesh.renderOrder=2;
+    mirrorExcluded.push(m);
+    const tag=new Uint32Array(16384),heights=new Float32Array(tag.length);
+    let stamp=0,t=0,vertices=0,indices=0;
+    function grid(i,j){
+       const key=(i&127)+128*(j&127);
+       if(tag[key]===stamp)return heights[key];
+       const x=i*.5,z=j*.5,walk=coast(x,z);
+       let h=.028*sin(2.21*z+x+1.6*t)+.012*sin(3.41*x-.9*z-3.1*t)+.034*sin(1.27*x+1.32*z+1.4*t);
+       if(walk<6)h=mix(.055*sin(walk*1.46+t*1.29+.32*sin(z*.56+x*.24)),h,R8.smooth(1,6,walk));
+       tag[key]=stamp;
+       return heights[key]=h*(1-R8.smooth(25,68,hypot(x-cam.position.x,z-cam.position.z,cam.position.y)))
+    }
+    function water(x,z){
+       const i=Math.floor(x*2),j=Math.floor(z*2),a=2*x-i,b=2*z-j;
+       const c=grid(i+1,j),d=grid(i,j+1);
+       return a+b<=1?grid(i,j)*(1-a-b)+a*c+b*d:grid(i+1,j+1)*(a+b-1)+(1-b)*c+(1-a)*d
+    }
+    function crest(first,x,z,dx,dz,w,alpha){
+       const i=vertices;
+       for(let k=-1;k<=1;k++){
+          const u=x+dx*w*k,v=z+dz*w*k;
+          xyz.setXYZ(vertices,u,water(u,v)+(k===0?.022:.006),v);
+          norm.setXYZ(vertices,.36*k*dx,k===0?1:.933,.36*k*dz);
+          if(k===0)rgb.setXYZW(vertices,.65,.89,.85,alpha);
+          else rgb.setXYZW(vertices,.058,.249,.293,0);
+          vertices++
+       }
+       if(!first)for(let j=i;j<i+2;j++){
+          ix.array[indices++]=j-3;ix.array[indices++]=j;ix.array[indices++]=j-2;
+          ix.array[indices++]=j;ix.array[indices++]=j+1;ix.array[indices++]=j-2
+       }
+    }
+    function pile(a){
+       const dist=hypot(a.x-cam.position.x,a.z-cam.position.z,cam.position.y);
+       if(dist>=29)return;
+       const phase=.55*t+a.phase,fade=1-R8.smooth(14,29,dist);
+       for(let k=0;k<bands;k++){
+          if(k>0&&a.room<.443)break;
+          const f=(phase+k*.5)%1;
+          const d=k===0?.045:.164+f*(a.room-.164);
+          const strength=fade*(k===0?.67:.59*R8.smooth(0,.18,f)*(1-f));
+          for(let j=0;j<=segments;j++){
+             const v=TAU*j/segments,c=cos(v),s=sin(v);
+             const chop=sin(5*v-2.19*t+a.phase)+.74*sin(9*v+3.4*t)+.56*cos(v*3+.86*t);
+             const r=a.r+d+(.007+.021*d)*chop;
+             crest(!j,a.x+r*c,a.z+r*s,c,s,k===0?.039:.032+.018*f,strength*clamp(.62+.37*chop,.04,1))
+          }
+       }
+    }
+    function hull(ship,fade){
+       ship.updateMatrix();
+       const a=ship.matrix.elements;
+       for(let k=0;k<bands;k++){
+          const f=(.49*t+.5*k)%1;
+          const offset=k===0?.039:.183+.62*f;
+          const strength=fade*(k===0?.73:.55*R8.smooth(0,.18,f)*(1-f));
+          for(let side=-1;side<=1;side+=2)for(let j=0;j<=48;j++){
+             const u=j/48,z=u*6.577-3.083,y=.386*pow(u,4.663);
+             const scale=side*(1-.946*pow(u,3.78))*(.949+.055*sin(PI*u));
+             // Intersect with the actual deadrise, chine and flare, including
+             // the roll of each side. Sample the surface again at the chine.
+             let x=scale,h=0,u0=0,v0=0;
+             for(let iter=0;iter<3;iter++){
+                u0=a[12]+a[0]*x+a[4]*h+a[8]*z;
+                v0=a[14]+a[2]*x+a[6]*h+a[10]*z;
+                h=(water(u0,v0)-a[13]-a[1]*x-a[9]*z)/a[5];
+                const q=h-y;
+                x=scale*(q<-.181?mix(.012,.86,clamp((q+.49)/.309,0,1)):
+                    q<.028?mix(.86,1.084,(q+.181)/.209):mix(1.084,1.126,(q-.028)/.168))
+             }
+             const angle=1.525*pow(u,4.4)-.67*pow(1-u,21);
+             const dx=a[0]*side*cos(angle)+a[8]*sin(angle),dz=a[2]*side*cos(angle)+a[10]*sin(angle);
+             const chop=.59*sin(8*z-2*t)+.52*sin(15*z+3*t)+.42*sin(3*z-1.7*t+side);
+             const r=offset+chop*(.009+.032*offset);
+             crest(!j,u0+dx*r,v0+dz*r,dx,dz,k===0?.044:.051,
+                strength*clamp(.68+.47*chop,.045,1)*R8.smooth(0,3,48-j))
+          }
+          // One short wake, scalloped around the two jet housings.
+          for(let j=0;j<=30;j++){
+             const x=(j/15-1)*.948,w=abs(x);
+             const z=-3.11-.59*(1-R8.smooth(.206,.38,abs(w-.496)))-offset;
+             crest(!j,a[12]+a[0]*x+a[8]*z,a[14]+a[2]*x+a[10]*z,-a[8],-a[10],.043,
+                 strength*(.65+.26*cos(24*x+2*t))*R8.smooth(0,4,min(j,30-j)))
+          }
+       }
+    }
+    return (site,ship,time)=>{
+       vertices=indices=0;t=time;stamp++;
+       if(site)for(const p of site.piles)pile(p);
+       if(ship){
+          const fade=1-R8.smooth(17,31,ship.position.distanceTo(cam.position));
+          if(fade>0)hull(ship,fade)
+       }
+       mesh.visible=indices>0;g.setDrawRange(0,indices);
+       if(!indices)return;
+       for(const b of [xyz,norm,rgb,ix]){
+          b.clearUpdateRanges?.();b.addUpdateRange?.(0,b===ix?indices:vertices*b.itemSize);
+          b.needsUpdate=true
+       }
+    }
+ }
+ const tie=tieLines();
  const initial=frame.clone();setFrame();
  for(let d of docks){
     if(!d)continue;
     if(d.sign)landingDock(d);
     const p=berthPoint(d),ship=vessel.clone(true);
     ship.name='候船 · '+d.name;ship.position.set(p.x,0,p.z);ship.rotation.y=PI-p.yaw;
-    root.add(ship);parked.push({p,n:d.n,ship});
+    const posts=d.piles.filter(a=>a.head).sort((a,b)=>(a.x-b.x)*cos(d.yaw)+(a.z-b.z)*sin(d.yaw));
+    for(const a of posts){
+       a.tie=d.sign?.873:d.n<=8?.79:.907;
+       const rim=d.sign?2.52-1.94:d.n<=8?2.5-1.982:1.274-.514;
+       a.edge=rim+.027
+    }
+    for(const a of d.piles){
+       a.phase=R8.hash(Math.floor(61*a.x),Math.floor(39*a.z));
+       a.room=.977;
+       for(const b of d.piles)if(a!==b)a.room=min(a.room,(hypot(a.x-b.x,a.z-b.z)-a.r-b.r)*.5-.066)
+    }
+    root.add(ship);parked.push({p,n:d.n,ship,posts,piles:d.piles});
     R8.action(d.landing.x,d.landing.y,d.landing.z,3.427,'选岛乘快艇 · '+d.name,()=>choose(d.n),
         ()=>abs(P.y-d.landing.y)<.631,.873)
  }
  frame.copy(initial);
+ const washAtRest=swash();
  Trips.receivers.isletFerry10=p=>remoteOK(p)&&sail(p.from,p.to,p);
  Trips.handlers.push(t=>{
     if(!active){
@@ -354,12 +640,18 @@ const Ferry10=(()=>{
          }else if(shown)display(null,t)
       }else if(shown||dormant.size){dormant.clear();display(null,t)}
     }
-    for(const {p,ship,n}of parked){
+    let close=null,site=null,closest=86*86,zone=108*108;
+    for(const item of parked){
+       const {p,ship,n}=item;
        ship.visible=!dormant.has(n)&&hypot(cam.position.x-p.x,cam.position.z-p.z)<181;
+       const r=cam.position.distanceToSquared(ship.position);
+       if(r<zone){site=item;zone=r}
        if(!ship.visible)continue;
+       if(r<closest){close=item;closest=r}
        ship.position.y=.058*sin(1.142*t+n*2.3);
        ship.rotation.set(.013*sin(t*.962+n),PI-p.yaw,.019*cos(t*1.337+n*3.21),'YXZ')
     }
+    tie(close);washAtRest(site,close?.ship,t)
  });
  return {root,docks,north,south,route,choose,sail,plan,contact,ceiling,get active(){return active}}
 })();

@@ -12,8 +12,8 @@
  const old=CoastLink100.routes.find(r=>r.key==='reef').rows;
  function index(mesh){
     const g=mesh.geometry,p=g.attributes.position,i=g.index?.array,
-       marks=g.attributes.roadGuide10;
-    check(marks?.count===p.count,'路基和磨耗带顶点',mesh.name);
+       marks=g.attributes.roadGuide10,main=g.attributes.zone100;
+    check(marks?.count===p.count||main?.count===p.count&&g.attributes.uv?.count===p.count,'路基和磨耗带顶点',mesh.name);
     for(let k=0;k<p.count;k++){
        if(!Number.isFinite(p.getZ(k)+p.getX(k)+p.getY(k)))check(false,'路面坐标',mesh.name,k);
        if(marks&&(!Number.isFinite(marks.getX(k)+marks.getY(k))||marks.getY(k)<2||marks.getY(k)>6.47))check(false,'轨迹坐标',mesh.name,k)
@@ -45,7 +45,7 @@
     const w=a.w+(b.w-a.w)*f;
     const s=(a.d+(b.d-a.d)*f-old.at(-1).d+43)/36;
     const e=clamp(s,0,1);
-    return (.667+.083*e*e*(3-2*e))*w-abs(x-a.x-(b.x-a.x)*f)
+    return 20.5-abs(x-a.x-(b.x-a.x)*f)
  }
  function chase(path,v){
     const first=path[0];
@@ -73,7 +73,7 @@
    for(const actor of people)actor.act=null;
    state.peer=null;state.boat=false;
    q.base.traverse(o=>{if(o.isMesh&&o.material===q.tar)index(o)});
-   S.root.traverse(o=>{if(o.isMesh&&o.material?.name==='海峡 · 客运车道')index(o)});
+   S.root.traverse(o=>{if(o.isMesh&&o.material===Boulevard10.finishAsphalt())index(o)});
    for(let j=0;j<=160;j++){
       const z=Z-.4+.0317*j;
       for(let k=-11;k<=11;k++){
@@ -148,7 +148,7 @@
       const r=roads.find(p=>p.a==='work'&&p.b==='reef');
       const sign=Arteries10.boards.find(p=>p.route===r.id&&p.to===r.b);
       summary.sign=abs(sign.z+390);
-      check(summary.sign>=51&&abs(sign.x-5482.719)<.013,'进近路牌',sign);
+      check(summary.sign>=51&&abs(sign.x-5469.046)<.013,'进近路牌',sign);
       for(let k of [-8.317,-4.487,-1.57,1.57,4.487,8.317]){
          const path=[];
          for(let d of [1.21,8,25,42,46]){const u=r.at(d,k);path.push([u.x,u.z])}

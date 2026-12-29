@@ -7,7 +7,7 @@ const SlowStreets10=(()=>{
  function lanes(town,ports){
  // BEGIN static survey (syncPlanner10.cjs)
  const hash=(a,b)=>{let k=Math.imul(a,0x31bc62f9)^Math.imul(b,0x4b11c67d);k=Math.imul(k^(k>>>16),0x45d9f3b);return ((k^(k>>>14))>>>0)/4294967296};
- const nearStreet=r=>r.j?min(2.055,(r.width*.5-2.9)*.503):1.805;
+ const nearStreet=r=>r.j?min(2.055,(r.width*.5-2.9)*.503):2.625;
  const key=(i,j)=>i*64+j;
 
  function network(q){
@@ -124,13 +124,14 @@ const SlowStreets10=(()=>{
      leg.end=loop.length;leg.last=N.length-1;loop.legs.push(leg);
      for(const t of q.streets){
        if(h===t.orientation||road.cross<t.a||road.cross>t.b)continue;
-       const stop=t.cross-s*(shifted?Dogleg10.inset(t)+4.12:t.width*.5+3.978);
+       const halfCross=SlowStreets10.half(q,t,road.cross);
+       const stop=t.cross-s*(shifted?Dogleg10.inset(t)+4.12:halfCross+3.978);
        if(s*(stop-a)<0||s*(b-stop)<0)continue;
        const u=(stop-a)/(b-a)*count,j=min(count-1,floor(u)),p=N[leg.first+j],r=N[leg.first+j+1];
        const d=p.d+(r.d-p.d)*(u-j);
        const x=h?t.cross:road.cross,z=h?road.cross:t.cross;
        const signal={d,x,z,h,s,turn:t===sides[(i+1)%4],
-          shift:24*hash(x|0,z|0)+(h?0:12),side:road.width/2-(road.j?2.28:3.32),back:t.width/2+.28};
+          shift:24*hash(x|0,z|0)+(h?0:12),side:SlowStreets10.half(q,road,t.cross)-(road.j?2.28:3.32),back:halfCross+.28};
        loop.gates.push(signal)
      }
      if(folded){
@@ -217,6 +218,23 @@ const SlowStreets10=(()=>{
    }
    return ports
  }
+ // Shared by placement, terrain grading, signal controls and the guide.
+ function half(q,r,d){
+   return r.j||q.marine?r.width/2:Boulevard10.section.half
+ }
+ function reserved(q,x,z,rx=0,rz=rx,pad=0){
+   if(q.marine)return false;
+   for(const r of q.streets){
+     if(r.j)continue;
+     const h=r.orientation,d=h?x:z,l=(h?rx:rz)+pad;
+     if(d+l<r.a-.41||d-l>r.b+.41)continue;
+     if(abs((h?z:x)-r.cross)<(h?rz:rx)+pad+Boulevard10.section.half)return true
+   }
+   return false
+ }
+ function pavement(q,r,d){
+   return r.j?r.width/2-2.08:q.marine?7.31:Boulevard10.section.walk
+ }
  function at(road,d,offset=0){
    const c=road.cross+(road.bend?.(d)||0)+offset;
    return {x:road.orientation?d:c,z:road.orientation?c:d,y:road.grade(d)}
@@ -239,8 +257,8 @@ const SlowStreets10=(()=>{
      if(v.cross<=h.a||v.cross>=h.b||h.cross<=v.a||h.cross>=v.b)continue;
      const n={h,v,x:v.cross,z:h.cross,edges:[],cost:Infinity};
      nodes.push(n);
-     junctions.get(h).push({d:v.cross,half:v.width/2,node:n});
-     junctions.get(v).push({d:h.cross,half:h.width/2,node:n})
+     junctions.get(h).push({d:v.cross,half:half(q,v,h.cross),node:n});
+     junctions.get(v).push({d:h.cross,half:half(q,h,v.cross),node:n})
    }
    const terminals=[];
    for(const r of q.streets){
@@ -307,6 +325,10 @@ const SlowStreets10=(()=>{
        if(s.roomB-s.roomA>=18&&s.prev&&s.next)courtyards.push(s)
      }
      s.driveWidth=s.kind==='main'?(s.shift10?Dogleg10.width(s):12):s.kind==='street'?min(7.96,r.width-5.76):s.kind==='access'?5.35:0;
+     if(!r.j){
+        s.broad=true;s.radius=()=>Boulevard10.section.curb;
+        s.driveWidth=s.width=2*Boulevard10.section.curb;continue
+     }
      s.width=s.sail10?6.44:s.motor?s.driveWidth:s.kind==='grove'?2.66:s.kind==='court'?5.34:4.42
    }
    for(const n of nodes){
@@ -340,7 +362,7 @@ const SlowStreets10=(()=>{
    const t=clip((d-s.a)/(s.b-s.a),0,1),edge=sin(PI*t);
    const side=s.seed%2?1:-1,kind=s.kind;
    if(s.motor){
-     const half=s.driveWidth*.5;
+     const half=s.radius?s.radius(d):s.driveWidth*.5;
      const taper=kind==='access'&&s.end?clip(1-(s.prev?s.b-d:d-s.a)/11,0,1):0;
      return [0,half+taper*(s.road.width*.5-2.9-half)]
    }
@@ -446,12 +468,12 @@ const SlowStreets10=(()=>{
    return true
  }
  function streetMouths(q,n,kit,past){
-   const {x,z,h,v}=n,y=max(h.grade(x),v.grade(z)),X=v.width/2,Z=h.width/2;
+   const {x,z,h,v}=n,y=max(h.grade(x),v.grade(z)),X=half(q,v,z),Z=half(q,h,x);
    const legs=n.edges.filter(s=>s.motor);
    // East, south, west and north. Local coordinates in plan have +Z south.
    const id=s=>(s.road.orientation?0:1)+(s.prev===n?0:2);
    const widths=[0,0,0,0];
-   for(const s of legs)widths[id(s)]=s.driveWidth*.5;
+   for(const s of legs)widths[id(s)]=s.radius?s.radius(s.road.orientation?x:z):s.driveWidth*.5;
    const [E,S,W,N]=widths,motor=legs.length;
    if(motor===0)return false;
    if(motor===2&&((E&&W&&E===W)||(S&&N&&S===N)))return false;
@@ -550,7 +572,7 @@ const SlowStreets10=(()=>{
    if(s.openings?.some(g=>g.a<edge+12.76&&g.b>edge-12.76))return null;
    const centre=h?n.x:n.z;
    return {n,dir,edge,side,hub,into,right,left,turn,through,back,bus:hub&&s.bus,
-      walk:hub?centre-dir*6.938:edge-dir*1.98,stop:edge-dir*3.978}
+      walk:hub?centre-dir*Boulevard10.section.walk:edge-dir*1.98,stop:edge-dir*3.978}
  }
  // Driver coordinates: u increases ahead of the driver, v to their
  // right. Split at the street's own changes of grade, just like the lane.
@@ -601,7 +623,7 @@ const SlowStreets10=(()=>{
    }else draw(width,m.back?'back':outer)
  }
  function approachMarks(q,s,m,kit){
-    const r=s.road,R=s.driveWidth*.5,k=m.side,d=m.walk;
+    const r=s.road,k=m.side,d=m.walk,R=s.radius?s.radius(d):s.driveWidth*.5;
     const N=max(2,floor((R-.286)/.866)),w=m.hub?.932:1.096;
     const base=m.hub?.032:.026;
     for(let i=-N;i<=N;i++)strip(kit,r,d-w,d+w,.866*i,.418,base,0xf1ebd9,-1,1);
@@ -627,7 +649,7 @@ const SlowStreets10=(()=>{
           }
        }
     }
-    laneArrows(s,m,kit)
+    if(!s.broad||R<7)laneArrows(s,m,kit)
  }
  // A few curved guide dashes stay inside the walking square. No stripe
  // enters a fourth arm, an unpaved shoulder or an upstream bus stop.
@@ -806,10 +828,10 @@ const SlowStreets10=(()=>{
       return
    }
    const {x,z,h,v}=n,y=max(h.grade(x),v.grade(z));
-   const X=v.width/2,Z=h.width/2;
+   const X=half(q,v,z),Z=half(q,h,x);
    const arm=(r,dir)=>n.edges.find(s=>s.road===r&&(dir>0?s.prev:s.next)===n);
    const west=arm(h,-1),east=arm(h,1),north=arm(v,-1),south=arm(v,1);
-   const lane=s=>s?.motor?s.driveWidth*.5:0;
+   const lane=s=>s?.motor?s.radius?s.radius(s.road.orientation?x:z):s.driveWidth*.5:0;
    const W=max(lane(north),lane(south)),D=max(lane(west),lane(east));
    const asphalt=n.main?colors.main:n.traffic?colors.street:colors.access;
    const moss=greens[n.seed%greens.length],stone=n.shop?0xb09d7e:0x9f9e83;
@@ -859,7 +881,18 @@ const SlowStreets10=(()=>{
    }
    // The shoulder is unbroken where a minor walk joins the avenue.
    if(n.main&&(!W||!D)){
-     const H=D>0;
+     const H=D>0,edge=H?D:W;
+     if(edge>19.9){
+       paint(0,0,H?2*X:1.956,H?1.956:2*Z,0x739353);
+       for(const k of [-1,1]){
+          paint(H?0:k*1.09,H?k*1.09:0,H?2*X:.104,H?.104:2*Z,0xf0bb6b,-1);
+          for(let j=1;j<=5;j++){
+            const off=k*(1+j*3.25);
+            paint(H?0:off,H?off:0,H?2.74:.128,H?.128:2.74,0xe7e1c8,-1)
+          }
+       }
+       return
+     }
      for(const k of [-1,1]){
        paint(H?0:k*.114,H?k*.114:0,H?X*2:.078,H?.078:Z*2,0xf0bb6b,-1);
        paint(H?0:k*3,H?k*3:0,H?2.74:.113,H?.113:2.74,0xe7e1c8,-1)
@@ -869,19 +902,31 @@ const SlowStreets10=(()=>{
  function draw(q,kit,past){
    const plan=prepare(q);
    if(!plan)return;
+   Boulevard10.start(q);
+   // Keep pillars, trunks and old corner lamps out of the new tactile
+   // landings. The crosswalk itself is inside the approaching side street.
+   const shoulders=plan.nodes;
+   const keep=([x,z])=>!(q.key==='riverbend'&&abs(x-q.x)<40&&abs(z-q.z+q.sz)<9)&&
+      !shoulders.some(n=>abs(x-n.x)<half(q,n.v,n.z)+4.58&&
+      abs(z-n.z)<half(q,n.h,n.x)+4.58);
+   q.trees=q.trees.filter(keep);q.lights=q.lights.filter(keep);
    for(const s of plan.segments){
      s.beds=[];s.zebras=[];
-     if(s.sail10){SailPromenade10.paving(q,s,kit,past);continue}
-     if(s.mall10){Dogleg10.square(q,s,kit,past);continue}
+     if(s.broad){Boulevard10.pave(q,s,kit,past);continue}
      paving(q,s,kit,past);
      if(s.shift10)Dogleg10.lines(q,s,kit);else markings(q,s,kit);
      garden(q,s,kit)
    }
    for(const n of plan.nodes){
-      if(n.v===plan.doubleWay?.walk)SailPromenade10.crossing(q,n,kit,past);
+      const X=half(q,n.v,n.z),Z=half(q,n.h,n.x);
+      // A bending local road may leave the edge of a new, wider apron.
+      // Seat the whole crossing on one slab, including its outer corners.
+      if(X>10.001||Z>10.001)block(n.x,n.z,2*X,2*Z,0,q.G-.324,q.G,'slab');
+      if(n.main)Boulevard10.junction(q,n,kit,past);
       else if(n.junction10)Circles10.draw(q,n,kit,past);
       else crossing(q,n,kit,past)
    }
+   Boulevard10.end(q);
    if(plan.doubleWay)DoubleWay10.signage(plan.doubleWay,kit,past);
    if(plan.doubleWay?.walk)SailPromenade10.finish(q,plan.doubleWay,kit,past)
  }
@@ -919,5 +964,5 @@ const SlowStreets10=(()=>{
    for(const a of plan.lines)path(a.points,a.width,a.color);
    // Each map line now corresponds to exactly one surveyed section.
  }
- return {lanes,at,prepare,classify,section,draw,map,shape,colors}
+ return {lanes,at,prepare,classify,section,draw,map,shape,colors,half,reserved,pavement}
 })();

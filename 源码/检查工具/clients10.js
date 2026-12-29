@@ -10,6 +10,8 @@
  const rows=new Map(),sites=new Set(),streets=new Set(),inns=[],stops=[],sample=[];
  let steps=0,duo=0,controls=0,active=0,near=0,floorError=0,frames=0,high=0,closest=1e6,shift=0,enter=0,day=0,overnight=0,chat='';
  const shared=(x,z,y)=>solidAtFoot(x,z,y,.39,1.879,false);
+ let parks=0,waterWalkers=0,kiosks=0,shoreSteps=0;
+ const offDeck=(s,x,z)=>abs((x-s.x)*sin(s.a)+(z-s.z)*cos(s.a))>s.info.bridge.edgeZ+.428;
  const update=(p,dt=.054)=>{
    cam.position.set(P.x,P.y+1.671,P.z);
    state.time+=dt;B.update(state.time,dt);frames++;
@@ -24,6 +26,10 @@
      check(C.free(l,a.x,a.z,a.y),'站在互动点',l.to,a.kind,pos(a));
      check(hypot(P.x-a.x,P.y-a.y,P.z-a.z)>.591,'玩家让行',a.lane,pos(a),pos(P));
      if(state.peer)check(hypot(state.peer.x-a.x,state.peer.y-a.y,state.peer.z-a.z)>.591,'同伴让行',a.lane);
+     if(l.client.g.mode==='ravine'){
+        check(offDeck(l.client.g.s,a.x,a.z),'河谷居民误入桥面',l.to,a.kind,pos(a));
+        shoreSteps++
+     }
      if(l.client.g===p||!p)list.push(a);
      active++
    }
@@ -42,7 +48,17 @@
      if(g.mode==='street')streets.add(s);
      else sites.add(s);
      if(g.mode==='inn')inns.push(g);
-     if(g.mode==='inn'||g.mode==='podium'||g.mode==='street'&&streets.size%8===0||
+     if(g.mode==='ravine'){
+        parks++;
+        const walkers=plans.filter(l=>l.kind==='看水景'),staff=plans.filter(l=>l.kind==='店员');
+        waterWalkers+=walkers.length;kiosks+=staff.length;
+        check(walkers.length===2&&staff.length===1,'水岸排班',s.id,walkers.length,staff.length);
+        for(const l of walkers){
+           const v=l.client.plan.points;
+           check(v.length>=7&&hypot(v[0].x-v.at(-1).x,v[0].z-v.at(-1).z)>=13.9,'河岸步行长度',s.id)
+        }
+     }
+     if(g.mode==='inn'||g.mode==='podium'||g.mode==='ravine'||g.mode==='street'&&streets.size%8===0||
        !stops.some(t=>t.mode===g.mode))stops.push(g);
      check(plans.length>=2,'缺人',s.id,g.mode);
      if(g.mode==='street'){
@@ -66,6 +82,7 @@
            const h=supportAt(x,z,y,.39),hit=shared(x,z,h),delta=abs(h-y);
            floorError=max(delta,floorError);steps++;
            check(!hit&&delta<.198&&(!prior||abs(h-prior)<.173),'门、柱、台阶',s.id,l.kind,f(x),f(z),f(y),f(h),hit?.kind||hit);
+           if(g.mode==='ravine')check(offDeck(s,x,z),'河谷路线越过护栏',s.id,l.kind,f(x),f(z));
            check(C.free(l,x,z,h),'经过服务位置',s.id,l.kind,f(x),f(z));
            for(const m of g.guards)if(abs(m.y-h)<.8)closest=min(closest,hypot(m.x-x,m.z-z));
            prior=h
@@ -77,7 +94,7 @@
    check(inns.length===2&&overnight===2&&enter===streets.size&&day>rows.size*.82,'时段',inns.length,overnight,enter,day);
    for(const g of stops){
      const s=g.s;
-     const p=g.mode==='street'?s.mid:g.mode==='ravine'?s.at(20.04,0,16):
+     const p=g.mode==='street'?s.mid:g.mode==='ravine'?s.at(...s.info.paths[4].find(p=>p[2]===s.info.bridge.edgeZ+4)):
        s.at(g.mode==='retail'?11:g.mode==='annex'?84:0,g.y-s.y,g.mode==='club'?5.962:12.777);
      let list=visit(p,g);
      const visible=new Set();
@@ -87,6 +104,14 @@
      }
      sample.push([s.id,g.mode,visible.size]);
      check(visible.size>=1,'空场',s.id,g.mode,pos(p));
+     if(g.mode==='ravine'){
+        const present=g.rows.filter(l=>visible.has(l.i));
+        check(present.some(l=>l.kind==='看水景')&&present.some(l=>l.kind==='店员'),'水岸居民缺席',s.id,present.map(l=>l.kind));
+        const stand=s.actions.find(a=>a.label.includes('园路小站'));
+        visit(stand,g);discover();
+        check(state.nearest===stand,'店员挡住园路小站',s.id,state.nearest?.label);
+        controls++
+     }
      if(g.mode==='podium')check(list.filter(o=>o.kind==='店员').length===2&&visible.size>=5,'首层双柜',s.id);
      if(g.mode==='inn')check(list.filter(o=>o.kind==='礼宾').length===2&&list.some(o=>o.kind==='店员'),'入住前台',s.id);
      if(g.mode==='inn'||g.mode==='podium'){
@@ -107,7 +132,10 @@
      for(let k of [-1,1]){
        const p={x:l.x+k*1.653*dx,y:l.y,z:l.z+k*1.653*dz};
        p.y=supportAt(p.x,p.z,p.y,.32);if(shared(p.x,p.z,p.y))continue;
-       place(p.x,p.z,0,0,p.y);update(g);discover();
+       place(p.x,p.z,Math.atan2(l.x-p.x,p.z-l.z),-.082,p.y);
+       const peer=update(g).find(o=>o.lane===l.lane);
+       if(peer){P.yaw=Math.atan2(peer.x-P.x,P.z-peer.z);B.update(state.time,0)}
+       discover();
        const a=state.nearest;
        if(typeof a?.label==='function'&&a.label().includes('聊聊')){
          a.fn();chat=$('heading').textContent;closeSheet();break
@@ -115,6 +143,8 @@
      }
    }
    check(chat.length>0,'交谈');
+   check(parks===Boroughs10.towns.length&&waterWalkers===2*parks&&kiosks===parks&&shoreSteps>0,
+      '河岸覆盖',parks,waterWalkers,kiosks,shoreSteps);
    // Crossing the route in the opposite direction should prompt an
    // early sidestep even with a companion approaching from behind.
    const selected=stops.filter(g=>g.mode==='podium'||g.mode==='inn'||g.mode==='street').slice(0,9);
@@ -159,6 +189,6 @@
    time(minutes);clock.send({rate},false,true);Object.assign(state,original);sound.enabled=enabled;
    place(old.x,old.z,old.yaw,old.pitch,old.y);cam.position.copy(eye);B.update(state.time,0)
  }
- return {failed,sites:sites.size,streets:streets.size,routes:rows.size,day,overnight,steps,floorError:f(floorError),
+ return {failed,parks,waterWalkers,kiosks,shoreSteps,sites:sites.size,streets:streets.size,routes:rows.size,day,overnight,steps,floorError:f(floorError),
    closest:f(closest),shift:f(shift),duo,controls,frames,active,near,chat,high,sample}
 })()

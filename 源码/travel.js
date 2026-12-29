@@ -506,7 +506,11 @@ function positionRider(index,x,y,z,yaw,preset,velocity,time,wave,visible,bank=0,
    root.rotation.z=mode==='scooter'?bank*.33:mode==='wing'?bank*.32:ride.frame.rotation.z;
    if(mode==='foil')root.rotation.y+=.626
  }
- avatar.pose(time,velocity,wave,preset,0,false,vy);
+ if(!preset)Pedestrian10.walk(avatar,time,x,y,z,PI-yaw,velocity,wave);
+ else{
+   if(avatar.pedestrian10)avatar.pedestrian10.last=-1e6;
+   avatar.pose(time,velocity,wave,preset,0,false,vy)
+ }
  if(mode==='wing')ride.fit(avatar,time,velocity,bank,vy);
  if(ride&&mode!=='wing')avatar.standOn(ride.frame,mode==='foil');
  if(ride&&ride.half&&mode!=='wing')avatar.rowWith(ride.grip,ride.half)

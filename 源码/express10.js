@@ -84,7 +84,7 @@ const Express10=(()=>{
      for(let j=0;j<count;j++)span(L(a,b,j/count),L(a,b,(j+1)/count))
    }
    const m=model(root,false);
-   const anchors=[1289,1326,1364,1411,1459,1507,1553,1639,1687,1733].map(x=>x-A);
+   const anchors=[1289,1326,1364,1411,1459,1507,1553,1635,1693,1733].map(x=>x-A);
    for(let d=first+26;d<length-9;d+=42)anchors.push(d);
    anchors.push(length+2);
    for(let d of anchors){
@@ -100,7 +100,7 @@ const Express10=(()=>{
    // Two canted basket arches leave the navigation lane completely open
    // below the box girders, including the reach used by the island launch.
    for(let k of both){
-     const P=u=>[1553+86*u,H-.18+18.944*sin(PI*u),-163.062+k*(8.621-1.212*sin(PI*u))];
+     const P=u=>[1553+82*u,H-.18+18.944*sin(PI*u),-163.062+k*(8.621-1.212*sin(PI*u))];
      for(let j=0;j<32;j++){
        const p=P(j/32),q=P((j+1)/32);
        m.pole(p,q,.363,white,steel,10);

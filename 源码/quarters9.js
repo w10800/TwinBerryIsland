@@ -251,41 +251,209 @@ const Quarters9=(()=>{
  function walk(x,z,w,d,y=paving,c=0xe4ceb2,mat=travertine){
   quad(surface,x,y,z,w,d,c,mat);R8.floor(x,z,w,d,y,.095)
  }
- // Crossings are split at junctions. Paint, gutter and paving use separate
- // heights to avoid coincident surfaces on the long sight lines.
- function avenue(ns,f,a,b,main=false){
-   const W=main?10:5.7,pad=main?3:1.58,width=W+pad*2;
-   const p=(u,t)=>ns?[f+u,t]:[t,f+u];
-   function strip(u,t,w,d,h,c,mat=plain){
-    let [x,z]=p(u,t);quad(surface,x,h,z,ns?w:d,ns?d:w,c,mat)
+ // One top skin per patch of street. Branches end at the kerb returns,
+ // and the junction supplies the missing pieces including the crosswalks.
+ function districtWays(){
+   const main={half:8,road:5,y:lane,ink:0x676e71};
+   const side={half:4.43,road:2.85,y:1.657,ink:0xaa9681};
+   const lake={half:4.43,road:4.43*.667,y:1.657,ink:0x556377};
+   const chalk=0xf6ebcc,brassLine=0xe0b159,cycle=0x3e827d,stone=0xe2cead;
+   const top=R8.asphalt;
+   const xs=[499,660,838],zs=[-766,-690,-614,-554,-500,-431,-363,-298,-253];
+   const across=z=>z===-500?main:z===-614?lake:side;
+   const down=x=>x===660?main:side;
+   // The full-width arrival has a single owner. Preserve the earlier
+   // street geometry when loaded with a narrow coastal connector.
+   const gate=typeof coastalLinks100==='function'?coastalLinks100().lakeGate:null;
+   const bell=(x,z)=>gate&&Math.abs(x+side.half-gate.x)<.001&&z===gate.z?gate:null;
+   // Keep the exact original support slabs and registration order. The
+   // two grades differ by 23 mm, eased over the last few metres of an arm.
+   const slab=(ns,f,a,b,q)=>{
+     const t=(a+b)/2,w=2*q.half;
+     R8.floor(ns?f:t,ns?t:f,ns?w:b-a,ns?b-a:w,q.y,.096)
+   };
+   slab(true,660,-790,-232,main);
+   for(const [a,b]of [[480,652],[668,857]])slab(false,-500,a,b,main);
+   for(const x of [499,838])for(const [a,b]of [[-770,-508],[-492,-249]])slab(true,x,a,b,side);
+   for(const z of zs)if(z!==-500){
+     slab(false,z,503.43,652,side);
+     if(z!==-431)slab(false,z,668,833.57,side)
    }
-   let mid=(a+b)/2,[cx,cz]=p(0,mid);
-   const y=main?lane:1.657;
-   R8.floor(cx,cz,ns?width:b-a,ns?b-a:width,y,.096);
-   for(let s of [-1,1])strip(s*(W+pad)/2,mid,pad,b-a,y-.009,0xe2cead,travertine);
-   strip(0,mid,W,b-a,y,main?0x676e71:0xaa9681,R8.asphalt);
-   for(let s of [-1,1]){
-    strip(s*(W*.5+.07),mid,.18,b-a,y+.003,ivory);
-    strip(s*(W*.5-.25),mid,.065,b-a,y+.007,main?0xf1d699:0xe4ceb0);
-    if(main)for(let t=a+2;t<b-1;t+=1.65)strip(s*(W*.5+pad/2),t,pad-.2,.018,y-.003,0x907c64)
+   // A strip's local +d runs south or east. Every edge is generated
+   // from the same interval endpoints. Paint replaces pavement in the
+   // mesh, including at the stop bars. There are no coplanar decals.
+   function run(ns,f,a,b,q,A,B){
+     if(b-a<.001)return;
+     const {road:R,half:W,ink,y}=q,L=b-a;
+     const cutA=A?Math.min(3.62,L*.5):0,cutB=B?Math.min(3.62,L*.5):0;
+     const left=a+cutA,right=b-cutB;
+     const grade=d=>d<left?A+(y-A)*(d-a)/cutA:d>right?B+(y-B)*(b-d)/cutB:y;
+     const at=(d,u)=>ns?[f+u,grade(d),d]:[d,grade(d),f+u];
+     const band=(u,v,x,z,c,m=plain)=>{
+       if(v-u<.00001||z-x<.00001)return;
+       if(ns)surface.face(at(v,x),at(v,z),at(u,z),at(u,x),c,m);
+       else surface.face(at(u,z),at(v,z),at(v,x),at(u,x),c,m)
+     };
+     function edges(u,v){
+       for(const s of [-1,1]){
+        const fill=(x,z,c,m)=>band(u,v,s>0?x:-z,s>0?z:-x,c,m);
+        if(q===lake){
+          fill(R,.691*W,chalk);
+          fill(.691*W,.814*W,cycle);
+          fill(.814*W,W,0xd9cdb7,travertine)
+        }else{
+          fill(R,R+.12,ivory);
+          fill(R+.12,W,stone,travertine)
+        }
+       }
+     }
+     function regular(u,v){
+       if(v-u<.001)return;
+       const lip=q===lake?.619*W:R-.288,end=q===lake?.633*W:lip+.073;
+       for(const s of [-1,1]){
+         band(u,v,s<0?-R:end,s<0?-end:R,ink,top);
+         band(u,v,s<0?-end:lip,s<0?-lip:end,q===side?0xe8d3b5:chalk)
+       }
+       if(q===lake){
+         band(u,v,-lip,-.021*W,ink,top);
+         band(u,v,-.021*W,-.011*W,brassLine);
+         band(u,v,-.011*W,.011*W,ink,top);
+         band(u,v,.011*W,.021*W,brassLine);
+         band(u,v,.021*W,lip,ink,top)
+       }else if(q===main){
+         band(u,v,-lip,-.066,ink,top);band(u,v,.066,lip,ink,top);
+         const n=Math.max(1,Math.round((v-u)/6)),pace=(v-u)/n;
+         for(let i=0;i<n;i++){
+           const p=u+i*pace;
+           band(p,p+.301*pace,-.066,.066,ink,top);
+           band(p+.301*pace,p+.699*pace,-.066,.066,ivory);
+           band(p+.699*pace,p+pace,-.066,.066,ink,top)
+         }
+       }else band(u,v,-lip,lip,ink,top)
+       edges(u,v)
+     }
+     function crossing(origin,sign){
+       const d=t=>origin+sign*t;
+       const fill=(a,b,x,z,c,m)=>band(Math.min(d(a),d(b)),Math.max(d(a),d(b)),x,z,c,m);
+       const zebra=q===main||q===lake||A===lane&&sign===1||B===lane&&sign===-1||
+         ns&&Math.abs(Math.abs(origin+614)-(bell(f,-614)?.half??lake.half))<.002;
+       const n=q===main?11:7,margin=.221,pitch=(2*R-2*margin)/n;
+       if(zebra){
+         fill(0,.387,-R,R,ink,top);
+         fill(.387,2.288,-R,-R+margin,ink,top);
+         fill(.387,2.288,R-margin,R,ink,top);
+         for(let i=0;i<n;i++){
+           const x=-R+margin+i*pitch;
+           fill(.387,2.288,x,x+.236*pitch,ink,top);
+           fill(.387,2.288,x+.236*pitch,x+.764*pitch,chalk);
+           fill(.387,2.288,x+.764*pitch,x+pitch,ink,top)
+         }
+         fill(2.288,2.912,-R,R,ink,top);
+         const stop=(ns?-1:1)*sign;
+         const lo=stop>0?.129:-R+.223,hi=stop>0?R-.223:-.129;
+         fill(2.912,3.104,-R,lo,ink,top);fill(2.912,3.104,lo,hi,chalk);
+         fill(2.912,3.104,hi,R,ink,top);fill(3.104,3.62,-R,R,ink,top)
+       }else fill(0,3.62,-R,R,ink,top);
+       edges(Math.min(origin,d(3.62)),Math.max(origin,d(3.62)))
+     }
+     if(A)crossing(a,1);
+     if(B)crossing(b,-1);
+     regular(left,right)
    }
-   if(!main)return;
-   for(let t=a+3;t<b-2;t+=6)if(abs(t-(ns?-500:660))>14)strip(0,t,.13,2.41,y+.008,ivory);
-   for(let s of [-1,1]){
-    let t=(ns?-500:660)+s*9;
-    if(t<a||t>b)continue;
-    for(let j=-5;j<=5;j++)strip(.81*j,t,.45,2.81,y+.011,ivory)
+   // Nodes are non-overlapping rectangles with one owner even when one arm
+   // is closed. Use an elliptical corner cut to join unlike pavement widths.
+   function junction(x,z){
+     const h=across(z),v=down(x),X=v.half,Z=h.half,W=v.road,D=h.road;
+     const y=Math.max(h.y,v.y),ink=h===lake?lake.ink:y===lane?main.ink:side.ink;
+     const east=(x!==838||h!==side)&&!(x===660&&z===-431),west=x!==499||h===main;
+     const north=x===660||z!==zs[0],south=x===660||z!==zs.at(-1);
+     const z0=north?-Z:-4,z1=south?Z:4;
+     const rect=(a,b,c,d,tint,m=plain)=>quad(surface,x+(a+b)*.5,y,z+(c+d)*.5,b-a,d-c,tint,m);
+     const point=(u,d)=>[x+u,y,z+d];
+     const fill=(a,b,c,d,tint,m=plain)=>surface.face(a,b,c,d,tint,m);
+     // Central clear area. No stripe or sidewalk may bisect this surface.
+     rect(-W,W,-D,D,ink,top);
+     for(const k of [-1,1]){
+       const outer=k<0?z0:z1,lo=k<0?-X:W,hi=k<0?-W:X;
+       const v0=k<0?outer:D,v1=k<0?-D:outer;
+       const ew=k<0?west:east,ns=k<0?north:south;
+       if(ew)rect(lo,hi,-D,D,ink,top);
+       else{
+        const seam=k*(W+.12),wall=k*W;
+        rect(Math.min(k*X,seam),Math.max(k*X,seam),-D,D,stone,travertine);
+        rect(Math.min(seam,wall),Math.max(seam,wall),-D,D,ivory)
+       }
+       if(!ns){
+         rect(-W,W,Math.min(outer,k*(D+.12)),Math.max(outer,k*(D+.12)),stone,travertine);
+         rect(-W,W,Math.min(k*D,k*(D+.12)),Math.max(k*D,k*(D+.12)),ivory)
+       }else if(h!==lake||!west)rect(-W,W,v0,v1,ink,top);
+       else{
+         // A broken green guide across the two turning paths. The cycle
+         // strip runs parallel to the through carriageway, never into a kerb.
+         const pass=(a,b,u,d,t,m)=>rect(a,b,k>0?u:-d,k>0?d:-u,t,m);
+         const near=.691*Z,far=.814*Z,n=v===main?9:5,pace=2*W/n;
+         pass(-W,W,D,near,ink,top);pass(-W,W,far+.093,Z,ink,top);
+         for(let i=0;i<n;i++){
+           const a=-W+i*pace,b=a+.757*pace;
+           pass(a,b,near,far,cycle);pass(a,b,far,far+.093,chalk);
+           pass(b,a+pace,near,far+.093,ink,top)
+         }
+       }
+       for(const s of [-1,1]){
+        const open=s<0?west:east,edge=Math.abs(outer),span=X-W;
+        const p=(u,d)=>point(s*u,k*d);
+        const bar=(l,r,a,b,col,mat)=>fill(p(l,a),p(r,a),p(r,b),p(l,b),col,mat);
+        let lip=D;
+        if(h===lake&&open){
+          bar(W,X,D,.691*Z,chalk);
+          if(west)bar(W,X,.691*Z,.814*Z,cycle);
+          else{
+            // The west end is a T. Flare the final strip onto the paved
+            // side approach instead of pointing into a closed arm.
+            const a=p(W,.691*Z),b=p(X,.691*Z),c=p(X,.814*Z),d=p(W,.814*Z);
+            const u=p(W+.446,.691*Z),v=p(W+.152,.814*Z);
+            fill(u,b,c,v,cycle);fill(a,u,v,d,stone,travertine)
+          }
+          lip=.814*Z
+        }
+        if(!ns||!open){
+          bar(W,X,lip,edge,stone,travertine);
+          continue
+        }
+        const cut=(i,border)=>{
+          const t=i*PI/12;
+          return p(X-(span-border)*cos(t),edge-(edge-lip-border)*sin(t))
+        };
+        const inner=p(W,lip),corner=p(X,edge);
+        for(let j=0;j<6;j++){
+          const a=cut(j,0),b=cut(j+1,0),c=cut(j+1,.12),d=cut(j,.12);
+          fill(inner,a,b,b,ink,top);fill(a,b,c,d,ivory);fill(corner,c,d,d,stone,travertine)
+        }
+       }
+     }
+   }
+   for(const x of xs){
+     const v=down(x),levels=x===838?zs.filter(z=>z!==-431):zs;
+     let lo=x===660?-790:null,prior=null;
+     for(const z of levels){
+       const h=across(z),y=Math.max(h.y,v.y);
+       const arrival=bell(x,z),cut=arrival?.half??h.half;
+       if(lo!==null)run(true,x,lo,z-cut,v,prior,y);
+       if(arrival)arrival.draw(surface,x,z,y,v.half,v.road,arrival);
+       else junction(x,z);
+       lo=z+cut;prior=y
+     }
+     if(x===660)run(true,x,lo,-232,v,prior,null)
+   }
+   for(const z of zs){
+     const h=across(z);
+     if(h===main)run(false,z,480,499-side.half,h,null,lane);
+     run(false,z,499+side.half,652,h,h.y,lane);
+     if(z!==-431)run(false,z,668,838-side.half,h,lane,h.y);
+     if(h===main)run(false,z,838+side.half,857,h,lane,null)
    }
  }
- avenue(true,660,-790,-232,true);
- for(const [a,b] of [[480,652],[668,857]])avenue(false,-500,a,b,true);
- quad(surface,660,lane+.004,-500,16,10,0x676e71,R8.asphalt);
- // Side streets are a connected ring with short cross lanes, the centre is pedestrian only.
- for(let x of [499,838])for(let [a,b] of [[-770,-508],[-492,-249]])avenue(true,x,a,b);
- for(let z of [-766,-690,-614,-554,-431,-363,-298,-253]){
-  if(z===-431)avenue(false,z,503.43,652);
-  else for(let [a,b] of [[503.43,652],[668,833.57]])avenue(false,z,a,b)
- }
+ districtWays();
  function alley(x,z0,z1,w=4.7){
   walk(x,(z0+z1)/2,w,z1-z0,1.674,0xd4cec0)
  }
@@ -524,7 +692,9 @@ const Quarters9=(()=>{
    if([556,577,599,660,750,782].some(u=>abs(u-x)<5)||abs(x-660)<14||x>651&&z===-431)continue;
    const v=z+(j%2?6.62:-6.63);
    tree(x,v,6.04+key(x,z)*3.17,z>-365||j%4===3);
-   if(j%3===0)standard(x+2,z+(j%2?3.97:-3.97))
+   // The lake feeder uses its whole 8.86 m reservation. Stand the
+   // lanterns on the grass outside the walk with their original posts.
+   if(j%3===0)standard(x+2,z+(j%2?1:-1)*(z===-614?4.923:3.97))
  }
  for(let x of [493.4,843.6])for(let j=0;j<31;j++){
    const z=-763+j*16.73;if(abs(z+500)>14)tree(x,z,6.5+1.4*key(x,j),false)

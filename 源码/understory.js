@@ -466,6 +466,7 @@
  function inStreet(q,x,z,r){
   const near=(p,w,d)=>p&&abs(p.x-x)<(p.rx||w)+r&&abs(p.z-z)<(p.rz||d)+r;
   if(near(q.ravine,31,29)||near(q.eastCourt,29,24)||near(q.sideSquare,34,27))return true;
+  if(q.mall&&GalleriaPlan10.reserved(q,x,z,r))return true;
   for(const p of q.centres||noList)if(near(p,29,24))return true;
   for(const p of q.circles10||noList)if(abs(x-p.x)<p.wx+r+1.5&&abs(z-p.z)<p.wz+r+1.5)return true;
   for(const p of q.parks||noList)if(near(p,9,9))return true;

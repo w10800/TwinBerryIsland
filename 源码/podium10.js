@@ -26,7 +26,8 @@ function Podium10(ctx){
    const t=towers[i];
    return t?new T.Vector4(t.x,t.z,8.32,levels[t.n-1]+2):new T.Vector4(0,0,0,-1)
  });
- const skin=skyGlazing10('podium/'+v,v+8,[0x1c538a,0x255c93,0x153f72,0x2f5781][v],volumes);
+ const skin=skyGlazing10('podium/'+v,v+8,[0x695144,0x337c70,0x153f72,0x8f5542][v],volumes,
+    [0xe4ab78,0xefdec7,0xb6d8ed,0xf2c9a4][v]);
  const world0=at(0,0,0),world1=at(0,0,1),front=atan2(world1.x-world0.x,world0.z-world1.z);
  const batches=(kind,y)=>kind==='decor'&&y<51?f:m;
 

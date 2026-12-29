@@ -873,9 +873,8 @@ const FlowerAxis10=(()=>{
    west:way(fromShop('pbA1','west'),links.west.pts,links.petalS.pts,main)
  };
  function navigation(district,pair,stop){
-    const flower=stop(id,'花汀云廊'),x=city[0].x+6.248;
-    pair(district,flower,[xyz(x-.98,district.z,district.y),xyz(x,district.z+5.43,district.y),xyz(x,city[0].z-2,city[0].y),
-       xyz(city[0].x+4.76,city[1].z,city[1].y),...city.slice(2,4),...access.boulevard],
+    const flower=stop(id,'花汀云廊');
+    pair(district,flower,[...PearlBanks10.cityWalk(district),...city.slice(2,4),...access.boulevard],
        '沿云帆大道向南，从西侧花廊到水台','从花廊东口转入云帆大道，北行至科创港');
     pair(stop('pbP1'),flower,access.museum,'沿科学馆西侧木桥上行，向西穿过月弧庭','沿花廊向东，走下科学馆西侧缓坡');
     pair(stop('pbA1'),flower,access.west,'从面包房往西，沿花园弯道到合瓣水台','沿花园缓坡回到面包房')

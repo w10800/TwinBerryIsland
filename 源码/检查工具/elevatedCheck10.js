@@ -102,7 +102,7 @@
     const {G,X,Z,D}=m;
     for(let i=1;i<path.length;i++){
        const a=path[i-1],b=path[i],u=.5*(abs(a.u)+abs(b.u));
-       const join=ramp?u<10:u>D-14.48;
+       const join=ramp?u<24:u>D-14.48;
        const lift=.009;
        hi('steep',abs((b.y-a.y)/(b.z-a.z)));
        for(let j=0;j<=4;j++){
@@ -225,7 +225,7 @@
       for(let x=X-32.8;x<=X+32.81;x+=.369){
          for(let i=0;i<=20;i++){
             const offset=(i/10-1)*(h-.119),p=Town.at(road,x,offset);
-            const motor=abs(offset)<=(road.j?h-2.9:6);
+            const motor=abs(offset)<=(road.j?h-2.9:20.5);
             const gap=headroom(p.x,p.z,p.y,.351)+bodyHeight-p.y;
             cover=min(cover,gap);lo('underAll',gap);
             if(!road.j&&motor)lo('underMain',gap);
@@ -294,7 +294,7 @@
        // inner curb ends before the collector becomes the through way.
        for(let j=1;j<path.length;j++){
           const p=path[j-1],q=path[j],u=(p.u+q.u)*.5;
-          if(u<12.12)continue;
+          if(u<25.91)continue;
           const z=(p.z+q.z)*.5,y=(p.y+q.y)*.5;
           const outer=(p.sec.b+q.sec.b)*.5,inner=(p.sec.x+q.sec.x)*.5;
           const guard=(x,why)=>{

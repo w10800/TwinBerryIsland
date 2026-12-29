@@ -41,6 +41,13 @@ function hit(r,x,z,pad=0){
  if(r.tread)return abs(x-r.x)<=r.w+pad&&abs(z-r.z)<=r.d+min(.004,pad);
  const dx=x-r.x,dz=z-r.z,U=dx*r.c-dz*r.s,Z=dx*r.s+dz*r.c;
  const u=max(0,abs(U)-r.w),v=max(0,abs(Z)-r.d);
+ // Convex cutouts are the very same polygons used to triangulate the
+ // floor. A capsule wholly within a void has no contact with the slab.
+ if(r.profile&&!r.profile(U,Z,pad))return false;
+ if(r.apertures&&u*u+v*v<=pad*pad){
+   for(const a of r.apertures)if(abs(U-a.x)<a.rx&&abs(Z-a.z)<a.rz&&
+     a.edges.every(e=>(U-e.x)*e.nx+(Z-e.z)*e.nz>pad-1e-7))return false
+ }
  const e=r.rim10;if(!e)return u*u+v*v<=pad*pad;
  if(u*u+v*v>pad*pad+1e-12)return false;
  // Exact disc vs trapezoid. Clamp to the end cross-section first,
@@ -52,6 +59,185 @@ function hit(r,x,z,pad=0){
  const k=clamp((a*b+Y*e.d)/(b*b+e.d*e.d),0,1);
  return (a-b*k)**2+(Y-e.d*k)**2<=pad*pad+1e-12
 }
+// Short interaction rays use the collision grid, not the scene graph.
+// Evaluate them in the player's frame so a follow camera behind the
+// player never enables a conversation over the player's shoulder.
+const Interaction10=(()=>{
+ const {min,max,abs,floor,sin,cos,tan}=Math;
+ const structuralKinds=new Set(['wall','outer','glass','window','partition','shopFront','roomWall','shaft',
+     'slab','door','gate','doorPocket10','doorDrive10','pier']);
+ // Clip the entire 3-D segment in collider coordinates. A handful of
+ // evenly spaced samples misses thin panes, especially at a corner.
+ function cuts(x,y,z,dx,dy,dz,w,bottom,top,d,rim,holes){
+    let lo=.0001,hi=.9999,a,b;
+    if(abs(dx)<1e-9){if(abs(x)>w)return false}
+    else{
+       a=(-w-x)/dx;b=(w-x)/dx;
+       lo=max(lo,min(a,b));hi=min(hi,max(a,b));if(lo>hi)return false
+    }
+    if(abs(dz)<1e-9){if(abs(z)>d)return false}
+    else{
+       a=(-d-z)/dz;b=(d-z)/dz;
+       lo=max(lo,min(a,b));hi=min(hi,max(a,b));if(lo>hi)return false
+    }
+    if(abs(dy)<1e-9){if(y<bottom||y>top)return false}
+    else{
+       a=(bottom-y)/dy;b=(top-y)/dy;
+       lo=max(lo,min(a,b));hi=min(hi,max(a,b));if(lo>hi)return false
+    }
+    if(holes){
+       // Only reject a convex cut-out when BOTH clipped endpoints
+       // stay inside it, including the end nearest the observer.
+       holes: for(const a of holes){
+          for(const e of a.edges){
+             const p=(x-e.x)*e.nx+(z-e.z)*e.nz,q=dx*e.nx+dz*e.nz;
+             if(p+min(lo*q,hi*q)<=-1e-7)continue holes
+          }
+          return false
+       }
+    }
+    if(!rim)return true;
+    // Asymmetric façades are registered as oriented trapezoids.
+    const t=.5+z/rim.d,u=dz/rim.d;
+    for(let side=0;side<2;side++){
+       const h=side?rim.r+rim.dr*t-x*rim.hand:x*rim.hand-rim.l-rim.dl*t;
+       const k=side?rim.dr*u-dx*rim.hand:dx*rim.hand-rim.dl*u;
+       if(abs(k)<1e-9){if(h<0)return false}
+       else if(k>0)lo=max(lo,-h/k);
+       else hi=min(hi,-h/k)
+    }
+    return lo<=hi
+ }
+ const grid=new Map(),cell=(i,j)=>i*8192+j;
+ let entries=null,used=0,reach=0;
+ function publicDoors(x,y,z,dx,dy,dz){
+    const api=partial9.doors10;
+    if(!api)return false;
+    if(entries!==api.all||used!==api.all.length){
+       entries=api.all;used=entries.length;reach=0;grid.clear();
+       for(const door of entries){
+          const k=cell(floor(door.x/16),floor(door.z/16));
+          let list=grid.get(k);if(!list)grid.set(k,list=[]);
+          list.push(door);
+          reach=max(reach,door.half+door.pitch+abs(door.track)+1.1)
+       }
+    }
+    const left=floor((x+min(0,dx)-reach)/16),right=floor((x+max(0,dx)+reach)/16);
+    const near=floor((z+min(0,dz)-reach)/16),far=floor((z+max(0,dz)+reach)/16);
+    for(let i=left;i<=right;i++)for(let j=near;j<=far;j++){
+       const rows=grid.get(cell(i,j));if(!rows)continue;
+       for(const r of rows){
+          if(y+max(0,dy)<r.y||y+min(0,dy)>r.y+r.h)continue;
+          const a=x-r.x,b=z-r.z,u=a*r.c-b*r.s,v=a*r.s+b*r.c;
+          const U=dx*r.c-dz*r.s,V=dx*r.s+dz*r.c;
+          if(abs(u)>r.half+r.pitch+abs(U)+.3||abs(v-r.track)>abs(V)+.98)continue;
+          for(let n=0;n<r.n;n++){
+             const a=api.motion(r,1,n),z=v-api.depth(r,n);
+             for(let s=-1;s<=1;s+=2){
+                if(cuts(u-s*a,y,z,U,dy,V,r.pitch*.5,r.y+.04,r.y+r.h,.027))return true;
+                if(!n&&cuts(u-s*(a-.5*r.pitch+.139),y,z,U,dy,V,.029,r.y+.746,r.y+1.632,.098))return true
+             }
+          }
+       }
+    }
+    return false
+ }
+ function lotDoors(x,y,z,dx,dy,dz){
+    if(!partial9.plots)return false;
+    for(const b of Land9.buildings.values()){
+       const {x:X,z:Z,f}=b.slot,leaves=b.unit.gates?.specs;
+       if(!leaves||abs(x-X)>15+abs(dx)||abs(z-Z)>15+abs(dz))continue;
+       const h=y-Land9.y0;
+       for(const g of leaves){
+          if(h+max(0,dy)<g.y||h+min(0,dy)>g.y+g.h)continue;
+          const a=(x-X)*f-g.x,l=(z-Z)*f-g.z;
+          const u=a*g.nz-l*g.nx,v=a*g.nx+l*g.nz;
+          const U=(dx*g.nz-dz*g.nx)*f,V=(dx*g.nx+dz*g.nz)*f;
+          if(abs(u)>g.w*2+abs(U)+.16||abs(v)>abs(V)+.31)continue;
+          const t=g.open*g.open*(3-2*g.open);
+          for(const p of g.parts){
+             if(cuts(u-p.start-p.travel*t,h,v-p.v,U,dy,V,.5*p.W,p.Y-.5*p.H,p.Y+.5*p.H,.5*p.D))return true
+          }
+       }
+    }
+    return false
+ }
+ function clear(x,y,z,u,v,w,structural=false){
+    const dx=u-x,dy=v-y,dz=w-z;
+    if(!Number.isFinite(dx+dy+dz)||abs(dx)>32||abs(dz)>32)return false;
+    const left=floor(min(x,u)/5),right=floor(max(x,u)/5);
+    const near=floor(min(z,w)/5),far=floor(max(z,w)/5);
+    for(let i=left;i<=right;i++)for(let j=near;j<=far;j++){
+       const list=walls.get(locKey(5*i,5*j));if(!list)continue;
+       for(const r of list){
+          if(r.bottom>max(y,v)||r.top<min(y,v))continue;
+          if(structural&&!r.rim10&&!structuralKinds.has(r.kind))continue;
+          const a=x-r.x,b=z-r.z,c=r.c,s=r.s;
+          if(cuts(a*c-b*s,y,a*s+b*c,dx*c-dz*s,dy,dx*s+dz*c,r.w,r.bottom,r.top,r.d,r.rim10,r.apertures))return false
+       }
+    }
+    return !publicDoors(x,y,z,dx,dy,dz)&&!lotDoors(x,y,z,dx,dy,dz)
+ }
+ // An NPC may be looking away or seated. Aim at a visible part of
+ // their head or upper chest, respecting vertical, portrait and zoom FOV.
+ function aim(x,z,low,high,fixed){
+    const dx=x-P.x,dz=z-P.z,sy=sin(P.yaw),cy=cos(P.yaw);
+    const forward=dx*sy-dz*cy,side=abs(dx*cy+dz*sy);
+    if(forward<=.01||side>forward*.776+.089)return false;
+    const c=cos(P.pitch),s=sin(P.pitch),eye=P.y+1.59;
+    const y=clamp(eye+forward*s/max(.105,c),low,high);
+    const along=forward*c+(y-eye)*s;
+    const screen=tan(clamp(cam.fov,12,92)*PI/360);
+    if(along<=.01||side>screen*cam.aspect*along+.078||abs((y-eye)*c-forward*s)>screen*along+.073)return false;
+    if(!clear(P.x,eye,P.z,x,y,z,fixed))return false;
+    if(!fixed){
+       // Moving vehicles and the mountain have their own collision
+       // solvers. Static solids and sliding panels are already exact.
+       const n=Math.ceil(forward/.657);
+       for(let j=1;j<n;j++){
+          const k=j/n;
+          const r=solidAtFoot(P.x+k*dx,P.z+k*dz,eye+(y-eye)*k,.018,.033,false);
+          if(typeof r==='string')return false
+       }
+    }
+    return true
+ }
+ function person(p,head){
+    return abs(P.y-p.y)<=1.075&&aim(p.x,p.z,p.y+head-.361,p.y+head+.078,false)
+ }
+ function entrance(p,f){
+    const x=p.x+clamp(P.x-p.x,-1.35,1.35);
+    return abs(P.y-p.y)<1.05&&aim(x,p.z-f*3.71,p.y+.37,p.y+2.41,true)
+ }
+ function post(p){
+    return abs(P.y-p.y)<1.05&&aim(p.x,p.z,p.y+.211,p.y+1.293,true)
+ }
+ function plot(p){
+    return abs(P.y-p.y)<1.05&&((P.x-p.x)**2+(P.z-p.z)**2<.25||aim(p.x,p.z,p.y+.033,p.y+1.532,true))
+ }
+ function access(a){
+    return clear(P.x,P.y+1.56,P.z,a.x,a.y+1.36,a.z,true)
+ }
+ function street(a){
+    if(!access(a))return false;
+    const b=partial9.boroughs?.lotAt(a.x,a.z,3.24);
+    const r=b&&partial9.doors10?.byId.get('street'+b.index);
+    // The public street directory is on the entry. Test its entire
+    // span without making the lift, escalator or till target a pixel.
+    if(!r||abs(a.y-r.y)>.31||hypot(r.x-a.x,r.z-a.z)>1)return true;
+    const u=clamp((P.x-r.x)*r.c-(P.z-r.z)*r.s,-1.61,1.61);
+    const x=r.x+r.c*u,z=r.z-r.s*u;
+    return hypot(P.x-x,P.z-z)<.098||aim(x,z,r.y+.39,r.y+2.56,true)
+ }
+ function valid(a){
+    if(a.range!==undefined&&hypot(a.x-P.x,a.y-P.y,a.z-P.z)>a.range)return false;
+    if(a.when&&!a.when())return false;
+    return !a.reach10||a.reach10(a)
+ }
+ return {person,entrance,post,plot,access,street,valid,clear}
+})();
+
+
 function block(x,z,w,d,angle=0,bottom=-2,top=5.2,kind='wall'){return addRect(walls,x,z,w,d,angle,bottom,top,kind)}
 function floorArea(x,z,w,d,angle,y){addRect(floors,x,z,w,d,angle,y,y,'floor')}
 // Two-sided, sloping or irregular sheets. Each layer is a single height
@@ -250,7 +436,8 @@ function stopMotion(){
 function place(x,z,yaw=PI,pitch=-.04,foot=null){
  stopMotion();P.x=x;P.z=z;P.y=foot??surfaceAt(x,z,1.65);P.yaw=yaw;P.pitch=pitch;viewY=P.y;
  state.travel='';forcedView=null;state.autoLand=state.climbing=false;state.bank=0;state.boat=false;
- state.swim=P.y<-.12&&!game.subsea();state.warp++;state.nearest=null
+ state.swim=P.y<-.12&&!game.subsea();state.warp++;state.nearest=null;
+ if(typeof document!=='undefined'){const hint=document.getElementById?.('action');if(hint)hint.hidden=true}
 }
 function toast(msg,secs=3){
  $('toast').textContent=msg;$('toast').classList.add('up');state.noticeUntil=performance.now()+1000*secs

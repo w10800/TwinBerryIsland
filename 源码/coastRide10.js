@@ -564,7 +564,7 @@ function scenicCoach10(options){
      let f=clamp((mod(ahead.age-p.age,cycle)-10.403)/2.757,0,1);
      if(!(o===ride?.bus&&ride.phase>0))f=min(f,braking(p,P,state.travel==='scooter'?.912:.366));
      if(peer?.kind!==kind)f=min(f,braking(p,state.peer,.378));
-     if(crossing&&abs(p[across]-centre)<6.08&&abs(p[along]-line)<18){
+     if(crossing&&abs(p[across]-centre)<cross.side&&abs(p[along]-line)<18){
        const gap=(p[along]-line)*(along==='z'?p.c:-p.s);
        if(gap>4.967)f=min(f,clamp((gap-5.472)/5.37,0,1))
      }
@@ -675,7 +675,7 @@ function scenicCoach10(options){
      r.crossing=r.d>walk.nearCross-6&&r.d<walk.clearCross;
      let block=false;
      if(r.crossing&&r.d>=walk.nearCross-.657&&r.d<walk.nearCross){
-       block=buses.some(o=>abs(o.p[across]-centre)<5.9&&abs(o.p[along]-line)<4.98)
+       block=buses.some(o=>abs(o.p[across]-centre)<cross.side&&abs(o.p[along]-line)<4.98)
      }
      if(!block)r.d=min(walk.length,r.d+dt*3.46);
      Object.assign(P,walk.at(r.d));
@@ -818,17 +818,17 @@ function airportSurvey10({root,sea,paint,gold,light,chalk,white,doorZ}){
  const G=AH+.04;
  const locations=[
    [0,2719.04,G,66.913,PI/2,3.212,AH+.085],
-   [1,2435.68,CH,750.30-doorZ,PI,2.735,CH],
+   [1,2421.125,CH,777-doorZ,PI,3.275,CH],
    [2,2440+turnR,reefY,reefZ+doorZ,0,3.774,BH+.073],
-   [1,2444.32,CH,750.30+doorZ,0,2.735,CH]
+   [1,2458.875,CH,777+doorZ,0,3.275,CH]
  ];
  function runRoute(leg,f,t,put,run,curve,points){
    function highway(path,direction){
      for(let j=0;j<=path.n;j++){
        const i=direction===1?j:path.n-j,r=path.rows[i];
-       let width=.432*r.w;
-       if(path===north)width=L(4,width,S(1,47,r.d));
-       if(path===south)width=L(width,4.12,S(path.length-42,path.length-6,r.d));
+       let width=18.875;
+       if(path===north)width=L(4,width,S(16,149,r.d));
+       if(path===south)width=L(width,4.12,S(path.length-157,path.length-12,r.d));
        const x=r.x-r.u*width*direction,z=r.z-r.v*width*direction;
        let h=CoastLink100.surface(x,z,500)??r.h;
        if(path===north)h+=.04*(1-S(0,8,r.d));
@@ -838,7 +838,9 @@ function airportSurvey10({root,sea,paint,gold,light,chalk,white,doorZ}){
    function avenue(z){
      const p=points.at(-1),n=Math.ceil(abs(p.z-z)/5.69);
      for(let i=1;i<=n;i++){
-       const v=L(p.z,z,i/n);put(p.x,v,CH,abs(v-campus.z)<25?7.32:abs(v-campus.z)<65?9.34:12.93)
+       const v=L(p.z,z,i/n);
+       const lane=18.875;
+       put(campus.x+Math.sign(p.x-campus.x)*lane,v,CH,abs(v-campus.z)<25?7.32:abs(v-campus.z)<65?9.34:12.93)
      }
    }
    if(leg===0){
@@ -888,7 +890,7 @@ function airportSurvey10({root,sea,paint,gold,light,chalk,white,doorZ}){
  ];
  return {info,locations,runRoute,roadHeight,transfers,harbor,
    roadSpeed:p=>p.z<70&&abs(p.x-2700)<12?4.836:Infinity,
-   crossing:{along:'z',across:'x',centre:campus.x,line:738.91,low:747.8,high:752.2,side:6.91},
+   crossing:{along:'z',across:'x',centre:campus.x,line:749.15,low:774.3,high:779.7,side:21.54},
    axle:p=>p.z>172.6&&(p.z<405||p.z>1048),
    visible:p=>p.x>1622&&p.x<3554&&p.z> -645&&p.z<2631,
    facing:leg=>leg===0?-1.75:leg===2?PI:0}

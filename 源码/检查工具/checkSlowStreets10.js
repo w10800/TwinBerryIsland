@@ -51,13 +51,20 @@
      if(e.kind==='overpass')bridges++;
      check(s?.motor&&access.has(s.prev||s.next),'terminal disconnected',q.key,e.kind,e.port)
    }
+   const incoming=q.ways10.ends.filter(e=>!e.r.j&&Arteries10.portMap[q.key]?.[e.port]!=null);
+   for(const e of incoming){
+      const r=e.r,d=r[e.prop],h=api.half(q,r,d);
+      check(abs(2*h-48)<.003&&abs(api.pavement(q,r,d)-22.15)<.002,'twelve lanes',q.key,e.port,h);
+      const onAxis=api.section(q,r,d-e.side*.51);
+      check(onAxis?.broad&&p.byRoad.get(r).every(s=>s.motor&&s.broad&&s.strips===12&&s.driveWidth===41),'constant section',q.key,e.port)
+   }
    let pedestrian=0;
    for(const s of p.segments){
      kinds[s.kind]=(kinds[s.kind]||0)+1;
      arms+=Number(!!s.prev)+Number(!!s.next);
      zebras+=s.zebras.length;
      check(s.b>s.a&&api.section(q,s.road,(s.a+s.b)/2)===s,'missing segment',q.key,s.a,s.b);
-     check(s.mall10?!s.motor&&!s.bus&&!s.traffic&&s.kind==='promenade':s.shift10?s.motor&&s.kind==='main'&&s.driveWidth===Dogleg10.width(s):s.road.j||s.kind==='main'&&s.driveWidth===12,'arterial width',q.key);
+     check(s.mall10?!s.motor&&!s.bus&&!s.traffic&&s.kind==='promenade':s.shift10?s.motor&&s.kind==='main'&&s.driveWidth===Dogleg10.width(s):s.road.j||s.kind==='main'&&s.broad&&s.driveWidth===41,'arterial width',q.key);
      if(s.kind==='street')check(s.driveWidth>=6&&s.driveWidth<=8,'local width',s.driveWidth);
      if(s.motor)check(!s.beds.length,'planter in drive lane',q.key);
      else{
@@ -76,7 +83,7 @@
    crossings+=p.nodes.length;
    let lines=0;
    api.map(q,(pts,w,color)=>{
-     check(pts.length>1&&pts.every(([x,z])=>Number.isFinite(x+z))&&w>0&&w<=12&&/^#[0-9a-f]{6}$/i.test(color),'map',q.key);
+     check(pts.length>1&&pts.every(([x,z])=>Number.isFinite(x+z))&&w>0&&w<=41&&/^#[0-9a-f]{6}$/i.test(color),'map',q.key);
      lines++;labels++
    });
    check(lines===p.segments.length&&pedestrian>0,'street coverage',q.key);

@@ -2,7 +2,7 @@
 // The paths, collisions, lanterns and performance all live in world metres.
 // Local X points to the ocean, local Z runs along the beach.
 const Lantern9=(()=>{
- const {group,draw,model,phong,ipe,oak,wool,plain,brushed,travertine,softGlass,shadedGlass,
+ const {group,draw,model,phong,ipe,oak,wool,plain,brushed,travertine,
         luminous,floor,plaque,action,lerp:L,smooth:S,hash}=R8;
  const root=group('汐光集 · 东海岸'),save=frame.clone();setFrame();
  const sand=0xe9d8b4,chalk=0xf8f1df,ash=0xcfa379,teak=0x955739,cedar=0x6b4737,copper=0xb88759,
@@ -116,7 +116,7 @@ const Lantern9=(()=>{
    // Pivot on the fixed lower end of the suspension pin.
    const v=world(x,y,z);
    lamps.push([v.x,v.y,v.z,r,ink,personal,random()*TAU]);
-   if(r>.25)glints.push([v.x,v.y-1.045*r,v.z,4.46*r,.407,ink])
+   if(r>.25)glints.push([v.x,v.y-1.045*r,v.z,6.43*r,.497,ink])
  }
  function string(A,B,num,sag,colors,scale=1){
    const step=(t)=>[L(A[0],B[0],t),L(A[1],B[1],t)-sag*4*t*(1-t),L(A[2],B[2],t)];
@@ -159,10 +159,10 @@ const Lantern9=(()=>{
    g.setAttribute('cloth',new T.Float32BufferAttribute(ink,3));g.setIndex(ix);g.computeVertexNormals();
    const mat=new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{solar:fx.dir,clock:waveTime,lit:dayBright,dark:midnight,fibre:{value:islandTextures.fabric},chosen:{value:new T.Color(0xf77552)},tiePattern:{value:0},sampleLit:{value:-1}},
+    uniforms:{solar:fx.dir,clock:waveTime,lit:dayBright,dark:midnight,fibre:{value:islandTextures.fabric},chosen:{value:new T.Color(0xf77552)},tiePattern:{value:0},sampleLit:{value:-1},wake:{value:new T.Vector2(0,-100)}},
     vertexShader:`attribute vec3 cloth;attribute vec2 hueFlag;
      uniform float clock,tiePattern;
-     uniform vec3 chosen;
+     uniform vec3 chosen;uniform vec2 wake;
      varying vec3 lightInk,normalA,seedA;
      varying vec2 customA;
      void main(){
@@ -172,7 +172,10 @@ const Lantern9=(()=>{
        p.x+=p.y*sway;
        p.z+=p.y*.027*sin(phase*1.27);
        if(cloth.z>1.5)p.x+=.065*sin(clock*3.+p.y*2.12+hueFlag.x);
-       lightInk=mix(instanceColor,chosen,hueFlag.y);
+       vec3 bolt=instanceMatrix[3].xyz;
+       float run=abs(abs(bolt.x-wake.x)+.375*abs(bolt.z+500.)-wake.y);
+       float wash=(1.-smoothstep(1.,11.,run))*(1.-hueFlag.y);
+       lightInk=mix(instanceColor,chosen,hueFlag.y+.81*wash)+vec3(.48,.235,.065)*wash;
        normalA=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
        seedA=cloth;customA=vec2(hueFlag.y,tiePattern);
        gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(p,1.);
@@ -197,16 +200,16 @@ const Lantern9=(()=>{
        float border=clamp(band+stamp*.82,.0,1.);
        vec3 china=mix(tone,vec3(.972,.778,.354),border);
        vec3 day=china*sqrt(max(.22,sun))*weave;
-       float windowSilk=1.-smoothstep(.165,.526,abs(v-.506));
-       vec3 warm=china*(.786+.288*windowSilk)*weave+vec3(.096,.054,.024)*windowSilk;
-       warm=mix(warm,vec3(1.,.783,.438),.094*windowSilk);
+       float windowSilk=1.-smoothstep(.018,.545,abs(v-.526));
+       vec3 warm=china*(.626+.523*windowSilk)*weave+vec3(.134,.073,.031)*windowSilk;
+       warm=mix(warm,vec3(1.,.815,.446),.183*windowSilk);
        warm/=1.+.48*max(0.,max(warm.r,max(warm.g,warm.b))-.943);
        float glow=sampleLit<.0?lit:mix(lit,sampleLit,customA.x);
        vec3 color=mix(day,warm,glow);
        color*=1.-.256*rib;
        if(k>.53&&k<1.7)color=vec3(.43,.277,.146)*(.66+sun+.422*lit);
        if(k>1.7)color=china*(.32+.38*sun+.39*lit)*(.775+.216*cos(187.*u));
-       gl_FragColor=vec4(color*(1.-.126*dark),1.);
+       gl_FragColor=vec4(color*(1.-.047*dark),1.);
      }`
    });
    // One separate sway phase and one player-dye flag for every paper shade.
@@ -233,7 +236,7 @@ const Lantern9=(()=>{
    const geo=new T.BufferGeometry(),p=[],sizes=[],c=[];
    for(let [x,y,z,r,alpha,tint] of glints){
     p.push(x,y,z);sizes.push(r,alpha);
-    const a=new T.Color(tint).lerp(new T.Color(0xffffb5),.383).convertLinearToSRGB();
+    const a=new T.Color(tint).lerp(new T.Color(0xff982a),.446).convertLinearToSRGB();
     c.push(a.r,a.g,a.b)
    }
    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
@@ -246,15 +249,15 @@ const Lantern9=(()=>{
      varying vec3 tint;
      void main(){
        vec4 pt=modelViewMatrix*vec4(position,1.);
-       tint=lightInk*power.y*lit*smoothstep(1.014,3.,-pt.z);
-       pt.z+=min(.335,power.x*.217);
+       tint=lightInk*power.y*lit*smoothstep(.62,1.92,-pt.z)*(1.-smoothstep(36.,81.,-pt.z));
+       pt.z+=min(.55,power.x*.159);
        gl_Position=projectionMatrix*pt;
-       gl_PointSize=clamp(pixels*power.x/max(1.,-pt.z),1.,101.);
+       gl_PointSize=clamp(pixels*power.x/max(1.,-pt.z),1.,218.);
      }`,
     fragmentShader:`varying vec3 tint;
      void main(){
       float d=length(gl_PointCoord-.5);
-      float k=(.761*exp(-12.88*d)+.141*exp(-21.317*d*d))*(1.-smoothstep(.36,.49,d));
+      float k=(.37*exp(-92.*d*d)+.244*exp(-20.*d*d))*(1.-smoothstep(.34,.49,d));
       gl_FragColor=vec4(tint,k);
      }`
    }));
@@ -290,7 +293,7 @@ const Lantern9=(()=>{
       pendants.geometry=dx*dx+dz*dz+(eye.y-6)**2<limit*limit?silkNear:silkFar
     }
     glow.visible=dayBright.value>.007&&pendants.visible;wash.visible=dayBright.value>.018&&r2<271**2;
-    glow.material.uniforms.pixels.value=canv.height*.912
+    glow.material.uniforms.pixels.value=canv.height*.517*camera.projectionMatrix.elements[5]
    })
  }
  // The headland stays connected to the avenue when viewed from across
@@ -381,11 +384,11 @@ const Lantern9=(()=>{
        fixture(u,h+.178,v,4.96,1.36);Skyline9.lamp(u,h+.178,v,.232,.071,.77);
        m.disc(u,7.574,v,.125,.091,brass,brushed,8);
        if(j>0){
-         string([u-13.998,7.574,v],[u,7.574,v],8,1.321,[poppy,honey,0x5ecbc2,honey],.978)
+         string([u-13.998,7.574,v],[u,7.574,v],8,1.321,[poppy,honey,j<3?0x7bc8b4:j<6?0xffd8a3:0xe9967f,0xffdb9e],.978)
        }
      }
      const a=[u,7.574,z-6.717],b=[u,7.574,z+6.717];
-     string(a,b,11,1.294,[coral,honey,0xf1a2c1,honey,0xe65c49],1.03);
+     string(a,b,11,1.294,[coral,0xffdd9c,j<3?0xf1b77e:j<6?0xe77b4d:0xe99895,honey,0xdd5940],1.03);
      bodyAt(u,z,.173,13.44,5.317,7.576,'wire');
 
    }
@@ -487,13 +490,21 @@ const Lantern9=(()=>{
    shelf(m,0,-5.811,14.868,.334,4.96,.343,teak,ipe,'wall');
    for(let k of [-1,1]){
      shelf(m,k*7.153,-1.581,.188,8.527,y,1.073,slate,plain,'wall');
-     shelf(m,k*7.153,-1.581,.086,8.503,y+1.074,2.912,0xb6d5cb,shadedGlass,'glass');
+     // Open serving windows. All lower walls stay solid. Only the screened
+     // preparation bay and the timber head remain above the sill.
+     shelf(m,k*7.153,-4.652,.109,2.12,2.869,2.079,cedar,ipe,'wall');
+     shelf(m,k*7.153,-1.581,.136,8.503,4.948,.806,teak,ipe,'wall');
+     shelf(m,k*7.153,-1.581,.571,8.528,2.869,.082,ash,oak,'structure');
+     // A rolled shade leaves a clear view over the sill while keeping
+     // the worktop out of the jumping path. No invisible glass collider.
+     shelf(m,k*7.153,-1.581,.103,8.503,4.586,.328,0xd2a26e,wool,'awning');
+     for(const v of [-3.572,-.15,2.631]){
+       if(v!==-.15)shelf(m,k*7.153,v,.156,.134,2.951,2.044,teak,ipe,'post');
+       if(v<2)fixture(k*7.153,4.528,v+1.45,3.87,2.59,0xffd095,.89)
+     }
+     fixture(k*3.96,4.584,-4.887,2.816,1.13,0xffcc87,.73);
      for(let j=0;j<3;j++)post(k*7.122,-5.434+5.284*j,y,4.216);
 
-     for(let j=0;j<=4;j++){
-       let v=-5.763+j*2.092;
-       n.panel(k*7.115,4.121,v,.076,2.768,.078,brass,brushed)
-     }
      shelf(m,k*6.173,3.844,1.157,.701,y,1.247,teak,oak);
      n.panel(k*6.173,3.046,3.844,1.276,.147,.834,tint,brushed);
      tie(k*6.173,4.786,3.862,.371,k<0?honey:poppy);
@@ -589,8 +600,6 @@ const Lantern9=(()=>{
     n.panel(k*5.913,4.593,-1.781,1.472,1.147,.062,tint,wool);
     n.panel(k*5.913,4.161,-1.738,1.297,.027,.026,brass,brushed);
     n.panel(k*5.913,5.067,-1.738,1.307,.025,.026,brass,brushed);
-    n.hoop(k*5.913,4.621,-1.729,.289,.023,brass,brushed,'z',24);
-    n.disc(k*5.913,4.621,-1.746,.092,.235,brass,brushed,8);
     bodyAt(k*5.913,-1.771,1.481,.103,4.018,5.149,'pendant')
    }
    stain(0,y,4.726,10.4,2.33);
@@ -609,6 +618,7 @@ const Lantern9=(()=>{
    for(let k of [-1,1]){
      shelf(n,4.057*k,-5.284,3.067,.735,3.785,.096,ash,oak);
      shelf(n,4.057*k,-5.284,3.067,.735,4.631,.096,ash,oak);
+     shelf(n,5.626*k,-4.782,.084,1.268,2.907,1.893,teak,ipe,'partition');
      for(let j=-1;j<=1;j++)inst(box,pearl,4.057*k+j*1.44,4.144,-5.644,.041,1.876,.116,brass);
      // Glazed bottles stay on the high shelf as part of the room dressing.
      for(let j=0;j<4;j++){
@@ -619,8 +629,10 @@ const Lantern9=(()=>{
      tie(4.203*k,5.511,-3.523,.381,honey);
      drop(4.203*k,5.511,-3.523,7.218)
    }
-   n.panel(0,4.249,-5.652,3.987,1.237,.128,tint,plain);
-   plaque(close,0,4.25,-5.576,title,'T I D A L    /    '+sub,3.774,0,{bg:'#18464a',rim:'#f0d199'});
+   if(service!=='restaurant'){
+     n.panel(0,4.249,-5.652,3.987,1.237,.128,tint,plain);
+     plaque(close,0,4.25,-5.576,title,'T I D A L    /    '+sub,3.774,0,{bg:'#18464a',rim:'#f0d199'})
+   }
    const stock=display(a,s,lift);
    s.end();
    const dz=angle===0?1:-1;
@@ -659,7 +671,7 @@ const Lantern9=(()=>{
        const inlay=service==='farmers'?0xb1ccca:service==='restaurant'?slate:j%2?ash:teak;
        n.panel(u,h+.024,4.647,spacing-.068,.048,1.144,inlay,service==='farmers'?travertine:ipe,.018);
        n.panel(u,h+.027,5.221,spacing-.094,.019,.009,brass,brushed);
-       front.push({key,x:u,y:h+.048-deck,z:.021,scale,tagZ:.36})
+       front.push({key,x:u,y:h+.048-deck,z:.021,scale,tagZ:.36,shelf:0})
      }
      bodyAt(0,4.647,7.453,1.144,2.925-lift,2.973-lift+.57*front[0].scale,'goods');
      if(service==='farmers'||service==='mall'){
@@ -670,7 +682,7 @@ const Lantern9=(()=>{
        for(let j=0;j<keys.length;j++){
          const u=slots[j],key=keys[j],wear=key==='breeze'||key==='orchid'||key==='grove';
          const scale=wear?.938:service==='farmers'?1.17:.989;
-         back.push({key,x:u,y:2.907-deck,z:.08,scale,tagZ:.36});
+         back.push({key,x:u,y:2.907-deck,z:.08,scale,tagZ:.36,shelf:0});
          if(wear)bodyAt(u,-4.518,1.02,.502,2.91,2.907+1.17*scale,'goods')
        }
      }
@@ -687,9 +699,15 @@ const Lantern9=(()=>{
          hash(i,j)>.51?0x5d3022:0xe67d38,[.011,hash(j,i)*4,.132])
      }
      vapor.push(world(0,3.201,-4.589));halo(0,3.232,-4.577,3.587,.713,0xff893a);
-     n.panel(0,3.917,-4.958,4.65,1.019,.553,slate,brushed);
-     n.panel(0,3.904,-4.673,4.432,.846,.06,grill,plain);
-     for(let i=-6;i<=6;i++)n.panel(.301*i,3.846,-4.631,.076,.677,.028,0x6c7971,brushed)
+     n.panel(0,4.438,-4.793,4.65,.869,1.318,slate,brushed);
+     n.panel(0,4.43,-4.123,4.432,.69,.06,grill,plain);
+     for(let i=-13;i<=13;i++)n.panel(.155*i,4.431,-4.072,.077,.612,.039,0x6c7971,brushed);
+     n.panel(0,4.016,-4.694,4.519,.064,1.236,copper,brushed);
+     n.panel(0,3.974,-4.238,4.052,.035,.099,chalk,bulb);
+     for(const k of [-1,1]){
+       n.disc(k*1.293,5.733,-4.875,.338,1.824,slate,brushed,16);
+       for(let y of [4.967,5.739,6.48])n.disc(k*1.293,y,-4.875,.351,.06,copper,brushed,16)
+     }
    }else if(service==='craft'){
      // Salt bowls are workshop tools, not stock on the selling surface.
      for(let u of [-1.827,0,1.827]){
@@ -705,7 +723,7 @@ const Lantern9=(()=>{
      for(let i=-2;i<=2;i++){
        const u=i*.386;
        inst(cylinder,pearl,u,3.468,-4.104,.074,.167,.074,brass,[PI*.5,0,0]);
-       inst(cylinder,matt,u,3.244,-4.054,.039,.152,.039,grill);
+       inst(cylinder,matt,u,3.328,-4.054,.033,.196,.033,grill);
        bottle(u,3.731,-4.708,.812,i%2?0x914934:0x2d624d)
      }
      bodyAt(0,-4.574,2.288,.861,2.907,4.202,'goods')
@@ -1104,7 +1122,7 @@ const Lantern9=(()=>{
     return {id,x:x+k*(i===3?-.407:1.108),z:z+2.987*k,a,order:i}
  });
  const staff=[];
- const marketFeet10=Pedestrian10.shadows(root,4,'汐光集 · 双足接触');
+ const marketFeet10=Pedestrian10.shadows(root,6,'汐光集 · 双足接触');
  function vendors(t){
    marketFeet10.reset();
    const shortlist=[];
@@ -1115,9 +1133,9 @@ const Lantern9=(()=>{
       const serving=m>=388+c.order*8||m<25+c.order*2;
       if(!serving&&!(state.modal&&staff.some(s=>s.c===c)))continue;
       if(state.peer&&abs(state.peer.y-deck)<1.75&&hypot(state.peer.x-c.x,state.peer.z-c.z)<.727)continue;
-      if(d<(marketTraffic>.67?27.14:21.21))shortlist.push({c,d})
+      if(d<(marketTraffic>.67?38:32))shortlist.push({c,d})
     }
-    shortlist.sort((a,b)=>a.d-b.d);shortlist.length=min(2,shortlist.length)
+    shortlist.sort((a,b)=>a.d-b.d);shortlist.length=min(4,shortlist.length)
    }
    for(const slot of staff)if(slot.c&&!shortlist.some(q=>q.c===slot.c)){
     slot.remove?.();slot.remove=null;slot.c=null;slot.actor.root.visible=false;slot.shade.visible=false
@@ -1128,11 +1146,12 @@ const Lantern9=(()=>{
       if(d<1.293)continue;
       slot=staff.find(s=>!s.c);
       if(!slot){
-        const actor=makeActor(staff.length?'ranger':'host',null,'attendant');
+        const kind=['host','ranger','guide','coach'][staff.length],actor=typeof Crowd10==='undefined'?makeActor(kind,null,'attendant'):Crowd10.reserve103(kind);
         const shade=diskShadow();root.add(actor.root);root.add(shade);
-        slot={actor,shade,c:null,remove:null};staff.push(slot)
+        slot={actor,shade,style:Pedestrian10.style(kind),c:null,remove:null};staff.push(slot)
       }
       slot.c=c;slot.actor.root.visible=true;
+      if(typeof Crowd10!=='undefined')Crowd10.assign103(slot.actor,c.id);
       slot.shade.visible=true;slot.shade.position.set(c.x,deck+.022,c.z);
       slot.remove=liveBlock(c.x,c.z,.461,.423,0,deck-.015,deck+1.721,'shopkeeper')
     }
@@ -1140,10 +1159,11 @@ const Lantern9=(()=>{
     const actor=slot.actor;
     const hello=d<14&&d>7&&(t+c.order*1.684)%19<2.17,serving=d<7&&!!state.modal;
     const face=c.a+clamp(delta,-.634,.634);
-    const gait=Pedestrian10.pose(slot,c,t,c.x,deck,c.z,face,actor.scale,slot===staff[0]?2:1,(c.order*.617)%1,0);
+    const gait=Pedestrian10.pose(slot,c,t,c.x,deck,c.z,face,actor.scale,slot.style,(c.order*.617)%1,0);
     Pedestrian10.sync(actor,gait);
     actor.pose(t+c.order*.937,0,hello,'',0,serving);
     Pedestrian10.finish(actor,gait,d>4,!hello&&!serving);
+    if(typeof Crowd10!=='undefined')Crowd10.attend103(actor,t);
     marketFeet10.draw(gait,false)
    }
  }
@@ -1159,10 +1179,31 @@ const Lantern9=(()=>{
  action(902,base,centre,4.713,'查看汐光集导览',gate);Trips.shortcuts.nightGate=gate;
  // Low planted stands alternate with the entrances, leaving the entire
  // centre lane and both sides of every sales counter accessible.
+ const bedXs=[914.664,926.068,954.124,986.871,1017.023,1034.126];
  function borders(){
     const flora=landscapeGroup('汐光集 · 芳草台');
+    // Landscape instances are outside the stalls' light volume material.
+    // Reuse their wind and leaf normals, evaluating just the nearer globe.
+    const plant=archipelagoPlants.shrub,leaf=plant.clone();
+    leaf.userData.islandLight=true;
+    leaf.customProgramCacheKey=()=>plant.customProgramCacheKey()+'-market-globe';
+    leaf.onBeforeCompile=function(sh,...args){
+      plant.onBeforeCompile.call(this,sh,...args);
+      sh.uniforms.globeHour10=dayBright;
+      sh.fragmentShader='uniform float globeHour10;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+        float bedX10=folP.x<940.?(folP.x<920.3?${bedXs[0]}:${bedXs[1]}):
+                     folP.x<1002.?(folP.x<970.?${bedXs[2]}:${bedXs[3]}):
+                     (folP.x<1025.?${bedXs[4]}:${bedXs[5]});
+        vec3 globe10=vec3(bedX10+sign(folP.x-bedX10)*1.66,3.056,-500.+sign(folP.z+500.)*4.769)-folP;
+        float r10=dot(globe10,globe10);
+        float fall10=globeHour10*(1.-smoothstep(.015,1.59,r10))/(.091+r10);
+        vec3 dir10=globe10*inversesqrt(r10+.0001);
+        float facet10=.36+.64*abs(dot(dir10,normalize(folN)));
+        outgoingLight+=(diffuseColor.rgb+vec3(.032,.009,.001))*vec3(1.37,.63,.143)*facet10*fall10;
+        #include <opaque_fragment>`);
+    };
     for(let i=0;i<6;i++)for(let k of [-1,1]){
-      const x=[914.664,926.068,954.124,986.871,1017.023,1034.126][i],z=centre+k*4.769;
+      const x=bedXs[i],z=centre+k*4.769;
       inst(box,coaster,x,2.021,z,3.627,.614,1.116,jade,null,true,154);
       inst(box,coaster,x,2.322,z,3.736,.101,1.185,ash,null,true,145);
       inst(box,coaster,x,2.38,z,3.579,.051,1.005,cedar,null,true,138);
@@ -1171,12 +1212,12 @@ const Lantern9=(()=>{
        const h=.37+.218*hash(i*173,j*27+k),angle=i*.54+j*2.34;
        const tr=new T.Matrix4().makeRotationY(angle).scale(new V(h,h*1.384,h));
        tr.setPosition(x+(j-4.5)*.337,2.301,z+.175*sin(j*1.56));
-       flora.add(archipelagoPlants.shrubs[[0,3,1,0,2][j%5]],archipelagoPlants.shrub,tr,0xf1ffc4,0,92,true)
+       flora.add(archipelagoPlants.shrubs[[0,3,1,0,2][j%5]],leaf,tr,0xf1ffc4,0,92,true)
       }
       for(let j of [-1,1]){
        inst(cylinder,pearl,x+1.66*j,2.708,z,.039,.702,.039,brass);
        inst(round,bulb,x+1.66*j,3.056,z,.117,.123,.117,0xffe5bf);
-       halo(x+1.66*j,3.089,z,1.693,.941)
+       halo(x+1.66*j,3.056,z,1.483,1.176,0xffb552)
       }
       for(let j=-8;j<=8;j++)inst(box,coaster,x+.203*j,2.036,z-k*.573,.096,.471,.057,j%2?0xa77549:0xb3865d);
       inst(box,bulb,x,1.866,z-k*.607,3.613,.043,.038,chalk);
@@ -1203,12 +1244,12 @@ const Lantern9=(()=>{
    }
    for(const [x,y,z,r,c,custom] of lamps){
      const wide=y>5.72;
-     source(x,y-1.045*r,z,c,wide?8.62:6.29,(wide?5.18:3.73)*r*r/.1024,custom)
+     source(x,y-1.045*r,z,c,wide?6.88:5.83,(wide?4.86:3.73)*r*r/.1024,custom)
    }
    for(const [x,y,z,r,p,c,d] of fixtures)source(x,y,z,c,r,p,false,d);
    // Each cell belongs to the open arcade or the back of one of the six
-   // stalls. A light cannot shine through the boarded rear wall. Glazed
-   // sides pass some light. Counter openings and the aisle remain open.
+   // stalls. A light cannot shine through the boarded rear wall. Open
+   // side windows admit light above the counter and below the lintel.
    const room=new Int8Array(N),roof=new Float32Array(N);
    for(let [j,[,,x,z,a]] of anchors.entries()){
      for(let u=-7;u<=7;u++)for(let v=-5;v<=6;v++){
@@ -1241,11 +1282,11 @@ const Lantern9=(()=>{
            let trans=1;
            if(booth&&l.room!==booth){
              if(abs(l.z-centre)>19.5)continue;
-             trans=abs(l.z-centre)>11?.36:.76
+             trans=abs(l.z-centre)>11?(Y>2.95&&Y<4.95&&abs(l.z-centre)<17.55?.8:.22):.76
            }
            if(l.room&&booth!==l.room){
              if(abs(Z-centre)>19.5)continue;
-             trans*=abs(Z-centre)>11?.36:.88
+             trans*=abs(Z-centre)>11?(l.y>2.95&&l.y<4.95&&abs(Z-centre)<17.55?.86:.23):.88
            }
            if(booth&&Y>=roof[idx])trans*=.035;
            const inv=1/sqrt(sq+.31),up=dy*inv,edge=1-sq/r2;
@@ -1263,7 +1304,7 @@ const Lantern9=(()=>{
        let returnLight=0;
        if(Y<6&&i%W>33&&i%W<177&&abs(Math.floor(i/W)-43)<8){
          const edge=S(8,4,abs(Math.floor(i/W)-43))*S(34,43,i%W)*S(177,161,i%W);
-         returnLight=edge*(6-Y)*.105*(min(1.,work[n-48+7])+min(1.,work[n+48+7])+
+         returnLight=edge*(6-Y)*.021*(min(1.,work[n-48+7])+min(1.,work[n+48+7])+
            min(1.,work[n-32+7])+min(1.,work[n+32+7]))
        }
        if(flux<.0001&&returnLight<.001)continue;
@@ -1332,6 +1373,16 @@ const Lantern9=(()=>{
          float shadeMarket10=covered10*marketDark10;
          reflectedLight.directDiffuse*=1.-.94*shadeMarket10;
          reflectedLight.directSpecular*=1.-.97*shadeMarket10;
+         ${person?'':`
+         // Compress skylight on low, upward-facing stone and timber only.
+         // Keep the lamp volume's true colour and angular falloff on stock,
+         // shopkeepers and walls. The moon still catches the tile grain.
+         float paving10=(1.-smoothstep(1.84,2.08,marketPoint10.y))*smoothstep(.42,.91,marketNN10.y);
+         float lane10=(1.-smoothstep(7.6,17.,abs(marketPoint10.z+500.)))*paving10;
+         reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.22,.28,.40),shadeMarket10*lane10);
+         float local10=smoothstep(.042,.684,spill10.r);
+         spill10*=mix(vec3(1.),vec3(.13,.092,.061)+vec3(.287,.224,.179)*local10,lane10*marketDark10);
+         `}
          reflectedLight.indirectDiffuse+=diffuseColor.rgb*spill10*${person?'1.24':'1.'};`)
      }
    }
@@ -1348,7 +1399,8 @@ const Lantern9=(()=>{
      m.userData.islandLight=true;
      bind(m);replacements.set(source,m);o.material=m
    });
-   return {actor,bind,has:m=>bound.has(m),map,dayBright,midnight,lanterns:lamps.length,fixtures:fixtures.length}
+   return {actor,bind,has:m=>bound.has(m),map,dayBright,midnight,lanterns:lamps.length,fixtures:fixtures.length,
+     wake:pendants.material.uniforms.wake,dye:uniforms.marketDye10,pattern:pendants.material.uniforms.tiePattern,bedXs}
  }
  // A resident normally pauses when approached. Their patrol expands in the
  // evening; the width of the lane always leaves room for a passing scooter.
@@ -1464,7 +1516,7 @@ const Lantern9=(()=>{
    const phase=max(IslandClock.visual,1440-IslandClock.visual),lit=dayBright.value=S(1034,1101,phase);
    marketTraffic=S(984,1101,phase); // Keep vendor and guest schedules.
    midnight.value=S(1076,1135,phase);
-   bulb.emissiveIntensity=.106+lit*1.234;
+   bulb.emissiveIntensity=.106+lit*1.718;
    vendors(t);patrons(t)
  }
  Trips.handlers.push(twilight);

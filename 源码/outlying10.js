@@ -1,5 +1,42 @@
 // The outer islands keep their own coastlines. Local +Z looks back to
 // the incoming boat. The pier datum and heading match Islets10.
+// Wet the existing lit timber / enamel itself. Stains are fixed to its
+// grain, while the fresh wet edge moves up the heaving hull in world space.
+function pierFinish10(base=R8.ipe){
+ if(!pierFinish10.cache)pierFinish10.cache=new WeakMap();
+ const cache=pierFinish10.cache;
+ if(cache.has(base))return cache.get(base);
+ const mat=base.clone(),original=base.onBeforeCompile,key=base.customProgramCacheKey();
+ mat.name=base.name+' · 潮痕';
+ mat.customProgramCacheKey=()=>key+'/salt10';
+ mat.onBeforeCompile=function(sh,...args){
+    original.call(this,sh,...args);
+    Object.assign(sh.uniforms,{saltGrain:{value:lut},saltTime:waveTime});
+    const vary='varying vec3 saltWorld,saltLocal;\n';
+    sh.vertexShader=vary+sh.vertexShader.replace('#include <project_vertex>',`
+     #include <project_vertex>
+     saltWorld=(modelMatrix*vec4(transformed,1.)).xyz;
+     saltLocal=position;`);
+    sh.fragmentShader=vary+'uniform sampler2D saltGrain;uniform float saltTime;\n'+sh.fragmentShader
+      .replace('#include <specularmap_fragment>',`
+       #include <specularmap_fragment>
+       if(saltWorld.y<.42){
+         vec2 q=saltWorld.xz;
+         vec2 uv=saltLocal.xz*vec2(1.05,.92)+saltLocal.y*vec2(.057,-.034);
+         vec3 fleck=texture2D(saltGrain,uv*.37).rgb;
+         float sw=.028*sin(2.21*q.y+q.x+1.6*saltTime)+.012*sin(3.41*q.x-.9*q.y-3.1*saltTime)
+                 +.034*sin(1.27*q.x+1.32*q.y+1.4*saltTime);
+         float h=saltWorld.y-.59*sw-.068*(fleck.g-.5);
+         float wick=saltLocal.y-.12*fleck.r-.058*fleck.b;
+         float wet=max(1.-smoothstep(.074,.145,h),.74*(1.-smoothstep(.071,.126,wick)));
+         float trace=(1.-smoothstep(.003,.021,abs(wick-.114)))*smoothstep(.31,.68,fleck.b);
+         diffuseColor.rgb*=mix(vec3(1.),vec3(.31,.48,.48),wet);
+         diffuseColor.rgb+=vec3(.11,.129,.102)*trace;
+         specularStrength*=1.+wet*(1.08+1.7*fleck.g);
+       }`)
+ };
+ cache.set(base,mat);return mat
+}
 const Outlying10=(()=>{
  'use strict';
  const {group,model,visibility,phong,hash,lerp:L,plain,oak,ipe,wool,brushed,shadedGlass,travertine:stone}=R8;
@@ -69,6 +106,7 @@ const Outlying10=(()=>{
  }
  function teaSet(s,x,z,h){
     const {b,H}=s;
+    if(s.n===10)return teaware(b,x,H+h,z);
     b.panel(x,H+h+.027,z,.745,.053,.413,hardwood,oak,0,[0,.124,0]);
     for(let a of S){
        const u=x+a*.159,v=z-a*.047;
@@ -203,6 +241,520 @@ const Outlying10=(()=>{
     lo.end();
     return p
  }
+ // Only the bay the viewer enters expands its joinery and textiles.
+ // Colliders, product anchors and actions are registered exactly once.
+ const details=[],pool=typeof Forms10==='undefined'?null:Forms10.pool();
+ function atelier(s,name,x,z,range){
+    const o=group(name,s.zone),p=s.pt(x,z);
+    details.push({o,p,range});
+    return pool?Forms10.model(o):model(o)
+ }
+ detailCallbacks.push((camera,q)=>{
+    pool?.begin();
+    for(const {o,p,range} of details){
+       const r=range*(q===0?.79:1),v=camera.position,d=(v.x-p.x)**2+(v.z-p.z)**2+(v.y-p.y)**2;
+       o.visible=d<r*r;
+       pool?.mark(o,o.visible,d,r)
+    }
+    pool?.end()
+ });
+ // Cross-sections are in metres from the support. A return lip and
+ // inner wall allow the ceramic to be read from above at eye height.
+ function turned(g,x,y,z,profile,col,mat=plain,rx=1,rz=1){
+    const geo=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),24);
+    g.primitive(geo,x,y,z,rx,1,rz,col,mat)
+ }
+ function flacon(g,x,y,z,r,h,c){
+    turned(g,x,y,z,[[0,0],[.77,0],[.96,.06*h],[1,.57*h],[.92,.68*h],[.46,.79*h],[.34,.87*h],[.34,h],[.24,h],[.24,.87*h],[0,.86*h]],c,plain,r,r);
+    g.disc(x,y+.906*h,z,.362*r,.046*h,copper,brushed,16)
+ }
+ function teaware(g,x,y,z){
+    const porcelain=0xeee9d6,celadon=0x529499;
+    g.panel(x,y+.022,z,.854,.044,.439,hardwood,oak,.019);
+    for(const a of S){
+       g.panel(x+.416*a,y+.052,z,.015,.055,.432,teak,oak);
+       const u=x+.24*a,v=z+.056;
+       turned(g,u,y+.044,v,[[0,0],[.065,0],[.104,.016],[.105,.023],[.094,.023],[.048,.012],[0,.012]],porcelain);
+       turned(g,u,y+.056,v,[[.038,0],[.05,.006],[.068,.073],[.067,.085],[.061,.085],[.059,.074],[.048,.024],[0,.016]],a>0?porcelain:celadon);
+       g.disc(u,y+.125,v,.059,.005,0x8d4820,plain,22);
+       g.hoop(u+.069*a,y+.102,v,.026,.006,copper,brushed,'z',14)
+    }
+    // A lidded tea pot, removable cane bail, pouring lip and foot.
+    const h=y+.044,v=z-.045;
+    turned(g,x,h,v,[[.048,0],[.071,.005],[.104,.059],[.101,.113],[.078,.139],[.065,.142],[.061,.157],[.022,.169],[0,.169]],celadon);
+    g.disc(x,h+.148,v,.066,.009,copper,brushed,20);
+    g.bulb(x,h+.178,v,.023,.017,.023,hardwood,oak);
+    g.pipe([[x+.07,h+.056,v],[x+.124,h+.091,v],[x+.152,h+.145,v],[x+.189,h+.16,v]],.019,celadon,plain,9,11);
+    g.pipe([[x,h+.079,v-.093],[x,h+.219,v-.102],[x,h+.27,v],[x,h+.219,v+.102],[x,h+.079,v+.093]],.009,teak,oak,7,18)
+ }
+ // Curved privacy louvres. Chord boxes follow the solid plinth without
+ // spanning the opening at either end of the screen.
+ function reeds(s,g,points,height){
+    const {H,m}=s;
+    for(let j=1;j<points.length;j++){
+       const [x,z]=points[j-1],[u,v]=points[j],w=hypot(x-u,z-v),r=-Math.atan2(v-z,u-x);
+       railBody([x,z],[u,v],.153,H,H+height,'wall');
+       for(const h of [.082,height-.043]){
+          m.panel((x+u)/2,H+h,(z+v)/2,w+.012,h<.1?.164:.084,.169,teak,oak,0,[0,r,0]);
+          g.panel((x+u)/2,H+h+(h<.1?.082:-.047),(z+v)/2,w,.013,.173,copper,brushed,0,[0,r,0])
+       }
+       const count=Math.ceil(w/.153);
+       for(let i=0;i<count;i++){
+          const a=(i+.5)/count;
+          m.panel(L(x,u,a),H+height*.5+.037,L(z,v,a),.047,height-.222,.159,0xba9268,oak,0,[0,r+.456,0])
+       }
+    }
+ }
+ // Original screen-printed wildlife plates. One cache-backed sheet is
+ // painted only when its lit front face is close. No downloaded assets.
+ function printReef(ctx,W,H,id,book){
+    const c=ctx,deep='#103a4b',chalk='#faf0d2',lagoon='#237e84',gold='#ebb070';
+    const path=(ink,fill,...p)=>{
+       c.beginPath();c.moveTo(...p.shift());
+       for(const a of p)a.length===2?c.lineTo(...a):c.bezierCurveTo(...a);
+       if(fill){c.fillStyle=ink;c.fill()}else{c.strokeStyle=ink;c.stroke()}
+    };
+    const spot=(x,y,r,col)=>{c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill()};
+    c.save();c.scale(W/1000,H/(book?670:451));
+    c.fillStyle=chalk;c.fillRect(0,0,1000,book?670:451);
+    c.save();c.beginPath();c.rect(0,0,1000,451);c.clip();
+    let ink=c.createLinearGradient(0,0,720,513);
+    ink.addColorStop(0,'#8ed9ce');ink.addColorStop(.62,lagoon);ink.addColorStop(1,'#145268');
+    c.fillStyle=ink;c.fillRect(0,0,1000,451);
+    spot(796,107,144,gold);spot(796,107,131,'#ffdc93');
+    c.lineWidth=1.2;
+    for(let j=-5;j<18;j++){
+       path('rgba(255,239,208,.57)',false,[-20,247+16*j],[330,306+15*j,420,570+7*j,748,322+18*j],[811,272+14*j,884,288+9*j,1010,173+17*j])
+    }
+    path('#166370',true,[0,0],[254,-40],[214,104,65,48,86,153],[115,217,6,163,0,244]);
+    for(let i=0;i<28;i++){
+       const x=39+31*i,y=304-167*sin(i*.212+.08)+hash(i,82)*71;
+       c.save();c.translate(x,y);c.rotate(-.35+.39*cos(i*.35));c.scale(.4+.54*hash(11,i),.69);
+       path(i%4?chalk:gold,true,[-16,-6],[-8,-2],[5,-12,17,-4,21,0],[9,9,-2,6,-8,2],[-16,6],[-13,0]);
+       c.restore()
+    }
+    c.save();c.translate(472,223);c.rotate(-.209);
+    if(id===0){
+       // Whale shark seen through the surface. Pale bars bracket
+       // irregular rows of spots, with swept pectorals and a forked tail.
+       path(deep,true,[-314,-4],[-350,-36,-386,-85,-456,-98],[-352,6],[-399,104],[-333,71,-333,23,-307,11]);
+       path('#154458',true,[24,-47],[-108,-201,-62,-202,137,-58],[138,58],[-59,202,-118,195,24,44]);
+       path('#123145',true,[-147,-21],[-236,-84],[-217,-10],[-216,11],[-236,72],[-143,19]);
+       path(deep,true,[-346,-4],[-172,-26,-10,-97,161,-86],[265,-83,340,-58,351,-10],[352,26,314,67,221,81],[59,119,-184,18,-346,8]);
+       for(let i=0;i<24;i++){
+          const x=310-i*26,h=max(4,76*(1-pow(abs(x-146)/494,1.55))-(x>222?(x-222)*.32:0));
+          for(let j=-3;j<=3;j++)spot(x+6*hash(i,j)+j*j*.83,h*j*.286+hash(j,i)*5,1.4+3.7*hash(j+4,i+7),i%3?'#b4dacd':chalk);
+          if(i%2){c.lineWidth=2;path('#74aaa8',false,[x-10,-h],[x-14,0],[x-6,h])}
+       }
+       for(const a of S){
+          spot(301,44*a,7,gold);spot(302,44*a,4,deep);
+          for(let j=0;j<5;j++){c.lineWidth=3;path('#8eb8b1',false,[163+j*8,59*a],[159+j*8,70*a])}
+       }
+       c.lineWidth=5;path('#2a6170',false,[16,-4],[-123,-7],[-226,-3]);
+       path('#348091',true,[-74,1],[-139,-14],[-119,0],[-139,13])
+    }else if(id===1){
+       c.lineWidth=5;path(deep,false,[-96,0],[-187,10,-220,93,-361,77]);
+       for(const a of S){
+          c.save();c.scale(1,a);
+          path(deep,true,[-121,-1],[-137,67,-229,145,-284,177],[-80,180,50,79,119,48],[196,43,205,72,243,30],[172,33,177,0,127,-1]);
+          path('#69adac',true,[-209,151],[-44,116,46,51,126,28],[61,56,-73,147,-209,151]);
+          path('#9ed8c1',true,[102,46],[60,13],[-29,18],[52,25]);
+          spot(108,30,5,gold);c.restore()
+       }
+    }else{
+       for(const a of S){
+          path(deep,true,[99,32*a],[214,79*a,96,242*a,-46,169*a],[83,98*a],[16,49*a]);
+          path(deep,true,[-122,32*a],[-209,105*a],[-124,80*a],[-73,38*a])
+       }
+       spot(163,0,43,deep);spot(178,-24,6,gold);spot(178,24,6,gold);
+       c.save();c.scale(1.38,1);spot(0,0,111,deep);spot(0,0,101,'#678975');c.restore();
+       for(let j=0;j<8;j++){
+          const a=j*PI/4,b=(j+1)*PI/4;c.lineWidth=5;
+          path(chalk,false,[135*cos(a),99*sin(a)],[71*cos(a),48*sin(a)],[71*cos(b),48*sin(b)])
+       }
+    }
+    c.restore();
+    for(let j=0;j<6800;j++){
+       c.fillStyle=j%2?'rgba(255,242,211,.22)':'rgba(12,31,53,.15)';
+       c.fillRect(1000*hash(j,89),451*hash(88,j),.4+hash(7,j)*1.7,1.25)
+    }
+    c.restore();
+    if(book){
+       c.fillStyle=deep;c.font='600 54px "PingFang SC",sans-serif';
+       c.fillText(['鲸鲨','蝠鲼','绿海龟'][id],51,535);
+       c.font='italic 27px Georgia,serif';c.fillText(['Rhincodon typus','Mobula alfredi','Chelonia mydas'][id],305,533);
+       c.font='32px "PingFang SC",sans-serif';
+       c.fillText(['水面下，白点和浅纹像一张洒满星子的海图。','先看见两片翼尖，转弯时才看清长长的尾巴。','前鳍划过海草，背甲上的光斑也跟着游走。'][id],54,608);
+       c.fillStyle=lagoon;c.fillText('0'+(id+1)+' / 03',810,531)
+    }
+    c.restore()
+ }
+ // Three suspended rays follow the shell ribs. The curved leading edge,
+ // dorsal ridge and asymmetric wing tips catch light from the skylights.
+ function shoal(s,g){
+    const {H}=s;
+    for(const [x,z,w,h,yaw,bank] of [[-.766,2.49,1.77,3.866,-.38,.15],[1.533,1.1,1.03,3.362,-.64,-.251],[-2.774,.738,.896,3.21,.096,.29]]){
+       const pt=(u,v,f=0)=>{
+          const k=abs(u),a=u*w,b=(.529-.719*k-.225*k*k-.834*v*(1-k*.98))*w;
+          return [x+a*cos(yaw)+b*sin(yaw),H+h+w*(.123*sin(u*4.11)+bank*u+.101*sin(PI*v)*(1-k)+f),z-a*sin(yaw)+b*cos(yaw)]
+       };
+       for(let j=-12;j<12;j++)for(let i=0;i<5;i++){
+          const u=j/12,r=(j+1)/12,v=i/5,l=(i+1)/5;
+          g.face(pt(u,v),pt(r,v),pt(r,l),pt(u,l),i===0?copper:i===4?0x668e90:j%3?linen:0xe1dac3,i===0?brushed:plain)
+       }
+       g.pipe([pt(0,1),pt(0,1.31,.092),pt(.092,1.79,.056),pt(.068,2.1,-.131)],.016,copper,brushed,6,16);
+       for(const dir of S){
+          const p=pt(.414*dir,.382),u=p[0]/12.263,v=p[2]/8.367;
+          const roof=H+4.153+1.559*cos(u*PI*.486)+.414*sin(u*PI)-.122*v+.198*v*v-.246;
+          g.pole(p,[p[0],roof,p[2]],.007,gun,brushed,5);
+          g.bulb(...p,.037,.029,.037,copper,brushed)
+       }
+    }
+ }
+ function boards(s,g){
+    const {m,H}=s;
+    for(let j=0;j<4;j++){
+       const w=[.381,.407,.37,.409][j],h=[2.853,3.085,2.66,2.92][j],x=2.46+j*1.12;
+       const dye=[0x297883,0xf0dcb4,0xbf6f4d,0x305469][j];
+       const P=(t,a)=>{
+          const r=pow(max(0,sin(PI*t)),.47)*(1+.104*sin(PI*t*2));
+          return [x+w*cos(a)*r,H+.262+h*t,-6.058-.104*t+.067*sin(a)*r+.106*pow(t,8)]
+       };
+       for(let i=0;i<26;i++){
+          const p=i/26,q=(i+1)/26;
+          for(let k=0;k<16;k++){
+             const a=TAU*k/16,r=TAU*(k+1)/16;
+             const stripe=i===6+j||i===9+j||i===8+j;
+             m.face(P(p,a),P(p,r),P(q,r),P(q,a),k===0||k===7||k===8||k===15?teak:stripe?(i===6+j?copper:linen):dye,plain)
+          }
+       }
+       // A curved centre fin and two small side bites let into the glassed hull.
+       for(let k of [-1,0,1]){
+          const a=PI/2+.465*k,b=P(k?.23:.139,a),r=k?.141:.217;
+          const part=(i,d)=>[b[0]+d,b[1]+r*(.85*i-.245*(1-i)**2),b[2]+r*(1-i)];
+          for(let i=0;i<7;i++){
+             const p=i/7,q=(i+1)/7;
+             const y=t=>part(t,0)[1]-.092*sin(t*PI);
+             for(const dir of S){
+                const A=part(p,.012*dir),B=part(q,.012*dir);
+                g.face(A,B,[B[0],y(q)-.139*q,B[2]],[A[0],y(p)-.139*p,A[2]],gun,brushed)
+             }
+             g.face(part(p,.012),part(q,.012),part(q,-.012),part(p,-.012),copper,brushed)
+          }
+       }
+       g.pipe([P(.045,PI/2),P(.33,PI/2),P(.68,PI/2),P(.94,PI/2)],.009,hardwood,oak,6,26);
+       bodyAt(x,-6.142,.856,.612,H,H+h+.267,'cabinet');
+       for(const k of S){
+          const u=x+.411*k;
+          m.pole([u,H+1.47,-6.452],[u,H+1.47,-5.924],.033,gun,brushed,9);
+          g.pole([u,H+1.47,-6.266],[u,H+1.47,-5.902],.051,hardwood,oak,12)
+       }
+       g.disc(x,H+.251,-6.055,.105,.081,gun,plain,14)
+    }
+    m.panel(4.13,H+.116,-6.132,4.614,.232,.59,teak,oak)
+ }
+ function natureDesk(s,g){
+    const x=5.756,z=2.494,{H,m}=s,h=H+1.132,a=-1.168;
+    s.solid(x,z,2.466,.976,H,.873,teak,oak,'desk');
+    m.panel(x,H+.924,z,2.554,.102,1.062,linen,stone,.048);
+    for(let j=-13;j<14;j++)g.panel(x+.089*j,H+.463,z+.497,.044,.792,.044,sap,oak);
+    for(const r of S){
+       const u=x+r*.424;
+       g.pole([u,H+.964,z-.294],[u,H+1.19,z-.294],.022,copper,brushed,9);
+       g.pole([u,H+.965,z+.248],[u,H+.976,z+.248],.022,copper,brushed,9)
+    }
+    m.panel(x,h-.029,z,1.37,.861,.064,hardwood,oak,.026,[a,0,0]);
+    g.panel(x,h+.002,z+.016,1.26,.81,.023,bone,wool,0,[a,0,0]);
+    for(const r of S){
+       g.panel(x+.66*r,h+.01,z+.014,.032,.852,.055,copper,brushed,0,[a,0,0]);
+       g.panel(x,h+.166*r+.031,z-.389*r+.028,1.284,.029,.024,copper,brushed,0,[a,0,0])
+    }
+    const pages=[];
+    for(let i=0;i<3;i++){
+       const t=R8.signTexture(1000,670,(ctx,W,H)=>printReef(ctx,W,H,i,true),'鲸沙屿 · 浅滩手记 '+i);
+       const page=R8.printOn(m.parent,t,x,h+.018,z+.024,1.175,.78725,0,false,a);
+       page.visible=i===0;pages.push(page)
+    }
+    // The small front caption sits proud of the tambour.
+    s.label(x,H+.515,z+.529,'浅滩手记','LAGOON FIELD NOTES',1.603);
+    let index=0;
+    s.use(x,z+1.219,'翻看浅滩手记',()=>{
+       const turn=d=>{
+          pages[index].visible=false;index=(index+d+3)%3;pages[index].visible=true
+       };
+       const session={kind:'isleFolio10',title:'浅滩手记',
+          buttons:[['KeyA','上一页',()=>turn(-1)],['KeyD','下一页',()=>turn(1)],['Space','拍照',()=>Trips.snapshot('浅滩手记'),'main'],['KeyE','合上',()=>Trips.leave(true)]],
+          tick(){Trips.status(['鲸鲨','蝠鲼','绿海龟'][index],(1+index)+' / 3　·　A 和 D 翻页')},
+          lens(){Trips.gaze(s.eye(x,h+.903,z+.431),s.eye(x,h,z+.022),57)}
+       };
+       return Trips.begin(session)
+    },1.561)
+ }
+ // Arrival-oriented map. Shore samples come from the same coast field
+ // used by swimmers. Hall, piers, steps and the bridge use site metres.
+ function chart(s,g){
+    const {m,H}=s;
+    const tex=R8.signTexture(1024,628,c=>{
+       const blue='#104259',aqua='#128087',foam='#76c3ba',paper='#f5e8ca',brass='#df9555';
+       const xy=(x,z)=>[512+12.2*x,238+12.2*z];
+       c.fillStyle=paper;c.fillRect(0,0,1024,628);
+       for(const [d,col] of [[.1,foam],[3.1,aqua],[11.7,'#18647a'],[20,blue]]){
+          c.beginPath();c.moveTo(0,627);
+          for(let u=0;u<=1024;u+=4){
+             let lo=-25,hi=45;
+             for(let j=0;j<10;j++){
+                const h=(lo+hi)*.5,p=s.pt((u-512)/12.2,h);
+                if(coast(p.x,p.z)<d)lo=h;else hi=h
+             }
+             c.lineTo(u,238+hi*12.2)
+          }
+          c.lineTo(1024,628);c.fillStyle=col;c.fill()
+       }
+       c.fillStyle=blue;c.font='600 46px "PingFang SC",sans-serif';c.fillText('鲸沙屿',38,67);
+       c.font='italic 22px Georgia';c.fillText('BLUE BAY    /    10',38,102);
+       c.textAlign='center';c.font='600 22px "PingFang SC",sans-serif';c.fillText('北',962,115);
+       c.beginPath();c.moveTo(949,32);c.lineTo(962,84);c.lineTo(975,32);c.lineTo(962,44);c.fill();
+       for(const [x,z,w,d] of [[0,0,22.94,15.67],[0,9.059,51.6,2.58],[-25.82,10.313,10.528,15.842],
+          [25.46,18.064,16.56,20.228],[25.46,29.5,3.4,2.3],[0,19,4.93,17],[0,24.01,8.37,6.53]]){
+          c.fillStyle=paper;c.fillRect(...xy(x-w/2,z-d/2),12.2*w,12.2*d);
+          c.lineWidth=2;c.strokeStyle='#ad9666';c.strokeRect(...xy(x-w/2,z-d/2),12.2*w,12.2*d)
+       }
+       c.lineWidth=6;c.lineCap='round';c.strokeStyle=brass;c.beginPath();
+       c.moveTo(...xy(0,26));c.lineTo(...xy(0,9));c.lineTo(...xy(-25.82,9));
+       c.moveTo(...xy(0,9));c.lineTo(...xy(25.46,9));c.lineTo(...xy(25.46,14));c.stroke();
+       c.font='600 28px "PingFang SC",sans-serif';c.fillStyle=blue;
+       c.fillText('海岸装备',442,234);c.fillText('候潮客厅',582,234);
+       c.fillText('救生亭',197,399);c.fillText('蓝湾水屋',823,470);
+       c.fillStyle=paper;c.fillText('快艇码头',512,606);c.fillText('下海阶梯',651,565);
+       c.beginPath();c.arc(...xy(0,26),9,0,TAU);c.fillStyle=brass;c.fill();
+       c.font='italic 21px Georgia';c.fillStyle=paper;c.fillText('N  /  10',71,599)
+    },'鲸沙屿 · 步行图');
+    m.panel(0,H+1.822,-6.379,3.639,2.303,.159,hardwood,oak);
+    R8.printOn(m.parent,tex,0,H+1.822,-6.29,3.514,2.155,0,false);
+    for(const k of S){
+       g.panel(k*1.771,H+1.822,-6.271,.021,2.194,.062,copper,brushed);
+       g.panel(0,H+1.822+k*1.09,-6.271,3.577,.024,.062,copper,brushed)
+    }
+    s.use(0,-4.916,'看鲸沙屿步行图',()=>Trips.begin({
+       kind:'isleMap10',title:'鲸沙屿 · 步行图',
+       buttons:[['Space','拍照',()=>Trips.snapshot('鲸沙屿步行图')],['KeyE','返回',()=>Trips.leave(true)]],
+       tick:()=>Trips.status('沿木桥向西去水屋，向东去救生亭。','空格拍照 · E 返回'),
+       lens:()=>Trips.gaze(s.eye(0,H+1.822,-3.967),s.eye(0,H+1.822,-6.29),56)
+    }),1.81)
+ }
+ function boardHall(s){
+    const {m,H}=s,g=atelier(s,'蓝湾馆 · 翼影与海图',0,0,40);
+    shoal(s,g);boards(s,g);natureDesk(s,g);chart(s,g);
+    // A screened lounge to one side, an open fitting bay to the other.
+    reeds(s,g,[[-2.48,-6.386],[-2.48,-3.561],[-2.206,-2.569],[-1.836,-1.894]],2.566);
+    reeds(s,g,[[2.259,-4.807],[2.259,-2.971],[2.597,-2.169],[2.597,-.754]],1.618);
+    for(const k of S){
+       const x=4.88*k;
+       m.panel(x,H+2.85,6.668,3.322,.762,.121,gun,brushed);
+       for(const a of S){
+          const u=(x+a*1.431)/12.263,v=6.674/8.367;
+          const roof=H+4.153+1.559*cos(u*PI*.486)+.414*sin(u*PI)-.122*v+.198*v*v-.661;
+          m.pole([x+a*1.431,H+3.156,6.668],[x+a*1.431,roof,6.668],.02,copper,brushed,7)
+       }
+       s.label(x,H+2.858,6.743,k>0?'候潮客厅':'海岸装备',k>0?'TIDE LOUNGE':'OCEAN KIT',2.813)
+    }
+    // A freestanding merchandising table. Every ticket and purchase uses
+    // the actual catalogue and shopfront raycast, including spare stock.
+    const x=-5.997,z=1.715;
+    s.solid(x,z,3.174,1.086,H,.822,teak,oak,'cabinet');
+    m.panel(x,H+.886,z,3.322,.128,1.182,linen,stone,.061);
+    for(const k of S){
+       for(let j=-16;j<=16;j++)g.panel(x+.093*j,H+.458,z+k*.547,.051,.693,.048,sap,oak);
+       g.panel(x,H+.803,z+.576*k,3.12,.023,.022,linen,light);
+       g.panel(x,H+.114,z+.558*k,3.147,.036,.048,copper,brushed)
+    }
+    const id='blueBaySwim10',keys=['towel','goggles','sunscreen','sun'];
+    const goods=keys.map((key,j)=>({key,x:(j-1.5)*.792,y:.95,z:-.044,scale:1.018,tagZ:.38}));
+    partial9.shopfront?.register({id,name:'鲸沙屿 · 浮潜用品',...s.pt(x,z),a:s.angle*rad,goods});
+    const pick=s.use(x,z+1.357,'浮潜用品 · 选购',()=>{
+       const k=clamp(Math.round((s.hub.x-P.x-x)/.792+1.5),0,3);
+       return partial9.shopfront?.browse(id,keys[k])
+    },2.057);
+    pick.when=()=>abs(P.y-H)<.588&&s.hub.z-P.z>z+.51;
+    s.pot(-8.825,1.781,H,.467);s.pot(8.68,3.027,H,.568);
+    g.end()
+ }
+ function terraceBath(s,cx,cz,g){
+    const {H,m}=s,x=cx+4.396,z=cz+7.996;
+    reeds(s,g,[[cx+6.101,cz+5.922],[cx+6.317,cz+7.531],[cx+6.317,cz+8.897],[cx+5.907,cz+9.568]],2.035);
+    m.disc(x,H+.054,z,.713,.108,gun,brushed,28);
+    turned(m,x,H+.085,z,[[.52,0],[.706,0],[.779,.037],[.857,.157],[.976,.5],[.997,.611],
+      [1,.656],[.988,.678],[.946,.681],[.927,.666],[.919,.627],[.908,.557],[.8,.205],[.729,.12],[.474,.086],[0,.086]],
+      0xf4efe1,stone,1.278,.766);
+    // Follow the ellipse with three chords, leaving room at the shoulders.
+    for(const k of [-1,0,1])bodyAt(x+.848*k,z,.851,k?.996:1.498,H,H+.765,'seat');
+    const metal=0xc6a475,v=z-.913;
+    m.disc(x,H+.042,v,.146,.084,gun,brushed,20);
+    m.pipe([[x,H+.048,v],[x,H+.881,v],[x,H+1.063,v],[x,H+1.104,v+.114],[x,H+1.104,v+.328],[x,H+1.026,v+.368]],.034,metal,brushed,12,34);
+    g.disc(x,H+1.031,v+.368,.039,.045,gun,brushed,12);
+    g.disc(x,H+.92,v,.046,.067,gun,brushed,14);
+    g.pole([x,H+.92,v],[x-.139,H+.984,v],.017,metal,brushed,9);
+    g.disc(x,H+.176,z,.064,.016,gun,brushed,18);
+    for(let j=0;j<5;j++)g.panel(x+.447+j*.079,H+.795,z,.068,.065,1.516,teak,ipe,.009);
+    for(const a of S)g.panel(x+.603,H+.835,z+.725*a,.416,.029,.046,copper,brushed);
+    flacon(g,x+.593,H+.827,z-.374,.076,.207,lagoon);
+    g.disc(x+.637,H+.836,z+.253,.137,.019,linen,stone,28);
+    g.bulb(x+.637,H+.879,z+.253,.086,.041,.065,0xc6d8b6);
+    // Water surface scales with the inner profile. The stream exists
+    // only between the spout and the current level while filling.
+    const ceramic=phong('露台浴缸 · 水面',0x65b6b7,119,0xbdd8de,{transparent:true,opacity:.633,depthWrite:false});
+    const water=R8.draw(m.parent,new T.CircleGeometry(1,48).rotateX(-PI/2),ceramic,'浴缸水位',false);
+    const stream=R8.draw(m.parent,new T.CylinderGeometry(.013,.019,1,9),ceramic,'浴缸 · 注水',false);
+    let full=true,level=1;
+    function set(){
+       const h=.24+.422*level,r=.759+.151*level;
+       water.position.set(x,H+h,z);water.scale.set(1.278*r,1,.766*r);
+       water.visible=level>.001;
+       const bottom=level>.001?h:.191;
+       stream.visible=full&&level<1;
+       stream.scale.y=1.016-bottom;stream.position.set(x,H+(1.016+bottom)/2,v+.368)
+    }
+    set();
+    s.use(x-1.789,z-.507,()=>full?'露台浴缸 · 排水':'露台浴缸 · 注水',()=>{full=!full;set()},1.313);
+    moving.push([s,(t,dt)=>{
+       if(level===Number(full))return;
+       level=clamp(level+(full?.146:-.212)*dt,0,1);set()
+    }]);
+    s.shade(x,z,3.715,2.414)
+ }
+ function villaCraft(s,cx,cz){
+    const {H,b,m}=s,g=atelier(s,'水屋 · 浅海织物与陶器',cx,cz,34);
+    const box=(x,y,z,w,h,d,c,mat=oak,r=0,rot=null)=>g.panel(cx+x,H+y,cz+z,w,h,d,c,mat,r,rot);
+    // A return at the bed screens the pillows from the seaward door.
+    // Leave both sides of the runner and the bathroom passage clear.
+    reeds(s,g,[[cx+1.674,cz+2.587],[cx+2.264,cz+2.972],[cx+4.347,cz+2.972]],1.852);
+    // A freestanding fabric return blocks just the bed from the salon.
+    // A 1.40 m opening at the foot leaves the sea stair in clear view.
+    const start=cz-1.361,end=cz+1.131,axis=cx+1.503,ll=end-start,mid=(start+end)*.5;
+    bodyAt(axis,mid,.164,ll,H,H+1.972,'wall');
+    m.panel(axis,H+.271,mid,.158,.542,ll,hardwood,oak,.014);
+    m.panel(axis,H+.541,mid,.166,.033,ll,copper,brushed);
+    for(let j=0;j<4;j++){
+       const Z=start+ll*j/3;
+       m.panel(axis,H+1.23,Z,.121,1.469,.073,teak,oak,.01);
+       if(j===3)continue;
+       const u=i=>Z+.05+(ll/3-.102)*i/16;
+       for(let i=0;i<16;i++){
+          const p=(k,v)=>[axis+.021*sin(PI*k*.62+.32*v+j),H+.584+v*1.281,u(k)];
+          const shade=j===1?(i%2?0x749c98:0x8fb2a8):(i%2?0xe6d6b6:0xf1e1c6);
+          m.face(p(i,0),p(i+1,0),p(i+1,1),p(i,1),shade,wool)
+       }
+       for(const k of [-1,1]){
+          const side=axis+k*.042;
+          for(let v of [.737,.774,1.724])g.panel(side,H+v,Z+ll/6,.012,.013,ll/3-.093,copper,brushed);
+          const points=[];
+          for(let i=0;i<=12;i++){
+             const u=i/12;
+             points.push([side,H+1.08+.134*sin(PI*(1.3*u+j*.743))+.36*j*.38,Z+.044+u*(ll/3-.091)])
+          }
+          g.pipe(points,.011,j===1?linen:teak,oak,5,14)
+       }
+    }
+    m.panel(axis,H+1.927,mid,.152,.093,ll+.073,teak,oak,.012);
+    s.pot(cx+4.939,cz+3.401,H,.392);
+    for(const a of S){
+       for(let k=0;k<3;k++){
+          const x=4.155+a*(.075+.125*k);
+          const h=[.174,.221,.158][k],v=cz-4.853;
+          flacon(g,cx+x,H+.914,v,.054,h,[0xb77b42,0x78a9a1,linen][k]);
+          g.disc(cx+x,H+.934+h,v,.021,.059,copper,brushed,10);
+          g.pole([cx+x,H+.962+h,v],[cx+x+.041,H+.962+h,v+.047],.011,gun,brushed,7)
+       }
+       const x=3.397+1.381*a;
+       box(x,.511,-1.791,.387,.048,.292,hardwood,oak,.019);
+       flacon(g,cx+x,H+.535,cz-1.793,.082,.16,a>0?lagoon:linen);
+       // Small hand-sewn hem bands turn down over the sides of the throw.
+       box(3.231+a*1.24,.735,-.17,.012,.124,.636,indigo,wool);
+       for(let k=0;k<4;k++){
+          box(3.231,.835,-.17+a*(.285-.022*k),2.36,.004,.012,k===1?copper:bone,wool);
+       }
+       for(let j=0;j<14;j++){
+          const t=-.477+.044*j;
+          g.pipe([[cx+3.231+a*1.24,H+.71,cz+t],[cx+3.231+a*1.256,H+.632,cz+t+.002],[cx+3.231+a*1.249,H+.592+hash(41,j)*.045,cz+t-.007]],.005,linen,wool,4,5)
+       }
+    }
+    // Opaque matte print, recessed under the timber top rail.
+    b.panel(cx-4.082,H+1.797,cz-5.332,2.797,1.309,.096,hardwood,oak);
+    const textile=R8.signTexture(1000,451,(ctx,w,h)=>printReef(ctx,w,h,0,false),'鲸沙屿 · 星斑');
+    R8.printOn(g.parent,textile,cx-4.082,H+1.797,cz-5.277,2.674,1.206,0,false);
+    for(const k of S)box(-4.082+1.366*k,1.797,-5.271,.019,1.24,.026,copper,brushed);
+    box(-4.082,2.485,-5.237,2.793,.065,.217,teak);
+    box(-4.082,2.45,-5.171,2.615,.017,.043,linen,light);
+    // A tall, narrow-necked vase with hand-cut palm fronds.
+    const X=cx-3.029,Z=cz-4.938;
+    flacon(g,X,H+.906,Z,.136,.315,lagoon);
+    for(let j=0;j<5;j++){
+       const a=TAU*j/5,L=.318+.206*hash(j,91);
+       const p=(f,k=0)=>{
+          const d=f*f*L,w=k*.102*sin(PI*f);
+          return [X+d*cos(a)-w*sin(a),H+1.194+L*f*(1.72-.91*f)-abs(w)*.281,Z+d*sin(a)+w*cos(a)]
+       };
+       g.pipe([p(0),p(.25),p(.5),p(.75),p(1)],.006,hemp,oak,5,9);
+       for(let i=2;i<9;i++)for(const k of S)g.face(p(i/9),p(i/9,k),p((i+1)/9,k),p((i+1)/9),k>0?0x4b7968:0x86a26f,plain)
+    }
+    // Sea-facing padded chaise and a turned pedestal tea table.
+    const x=cx-6.111,z=cz+7.739;
+    turned(g,x,H,z,[[.323,0],[.324,.029],[.236,.049],[.096,.359],[.133,.494],[.23,.531]],teak,oak);
+    m.disc(x,H+.564,z,.476,.078,linen,stone,28);
+    bodyAt(x,z,.872,.872,H,H+.606,'seat');
+    flacon(g,x-.147,H+.603,z-.146,.087,.277,0x669b98);
+    g.disc(x+.143,H+.641,z+.091,.089,.075,linen,plain,14);
+    g.disc(x+.143,H+.683,z+.091,.074,.01,0x925232,plain,14);
+    s.use(cx-3.517,cz+7.981,'躺椅上看海',s.rest(cx-4.757,cz+7.646,'水屋日光榻'),1.343);
+    terraceBath(s,cx,cz,g);g.end()
+ }
+ // Open rescue school: shade for the bench, accessible throw line,
+ // two spare rescue tubes and a perforated wet-storage shelf.
+ function shoreSchool(s,x){
+    const {m,H}=s,g=atelier(s,'救生亭 · 救援装备',x,7,32);
+    reeds(s,g,[[x-3.74,4.75],[x-2.826,4.123],[x+2.39,4.123]],2.38);
+    m.panel(x,H+1.913,4.228,2.813,.748,.141,gun,brushed);
+    s.label(x,H+1.914,4.307,'救生亭','RESCUE SCHOOL',2.571,0,'#9c4e39');
+    const u=x-2.542;
+    s.solid(u,5.089,1.273,.753,H,.414,teak,ipe,'cabinet');
+    for(let k=-5;k<=5;k++)g.panel(u+.109*k,H+.441,5.089,.082,.057,.783,sap,oak);
+    g.pole([u,H+1.916,4.094],[u,H+1.916,4.652],.035,gun,brushed,12);
+    g.pole([u,H+1.916,4.638],[u,H+2.025,4.638],.036,copper,brushed,12);
+    g.hoop(u,H+1.539,4.494,.461,.102,0xe57336,plain,'z',36);
+    const around=(a,r,v)=>[u+r*cos(a),H+1.539+r*sin(a),4.494+v];
+    for(let j=0;j<4;j++){
+       const a=PI*(.25+j*.5);
+       for(let l=0;l<10;l++){
+          const p=TAU*l/10,q=TAU*(l+1)/10;
+          const point=(v,t)=>around(v,.461+.108*cos(t),.108*sin(t));
+          g.face(point(a-.124,p),point(a+.124,p),point(a+.124,q),point(a-.124,q),linen,wool)
+       }
+       g.pipe([around(a,.553,.01),around(a+.196,.579,.01),around(a+.762,.647,.014),around(a+1.351,.587,0),around(a+PI*.5,.553,0)],.014,flax,wool,6,14)
+    }
+    for(let j=0;j<5;j++)g.hoop(u,H+.497+.035*j,5.101,.251+.024*sin(j),.019,flax,wool,'y',17);
+    const X=x+3.369,Z=6.574;
+    s.solid(X,Z,.78,3.683,H,.394,teak,ipe,'cabinet');
+    for(const k of S){
+       const z=Z+1.436*k;
+       m.disc(X,H+1.109,z,.049,1.627,gun,brushed,11);
+       bodyAt(X,z,.178,.178,H,H+1.944,'post')
+    }
+    for(let j=0;j<2;j++){
+       const h=H+.796+j*.552;
+       for(const a of S){
+          const v=Z+a*1.277;
+          m.pipe([[X,h-.136,Z+a*1.436],[X,h-.136,v],[X-.203,h-.136,v],[X-.315,h-.127,v],[X-.332,h-.047,v]],.025,copper,brushed,8,18)
+       }
+       const d=X-.196;
+       g.pole([d,h,Z-1.344],[d,h,Z+1.344],.114,0xe69432,plain,16);
+       for(const a of S){
+          g.bulb(d,h,Z+1.344*a,.114,.113,.115,clay,plain);
+          g.pole([d,h,Z+.994*a],[d,h,Z+1.128*a],.117,linen,wool,16);
+          g.pipe([[d,h+.107,Z+.174*a],[d,h+.17,Z+.25*a],[d,h+.17,Z+.565*a],[d,h+.107,Z+.645*a]],.022,gun,brushed,6,11)
+       }
+    }
+    g.end()
+ }
  function waterRoom(s,cx,cz){
     const {m,b,far,H,solid,leg,slab,shade}=s;
     const outer=glassAt(s,cx,cz,6.25,5.72,5.54),p=coastRoof(s,cx,cz,outer);
@@ -302,16 +854,15 @@ const Outlying10=(()=>{
     panel(4.198,2.399,-5.134,2.605,.033,.041,linen,light);
     for(let k of S){
        let x=cx+4.148+k*.677;
-       b.disc(x,H+.983,cz-4.943,.248,.159,linen,stone,30);
-       b.disc(x,H+1.065,cz-4.943,.212,.011,bone,plain,28);
-       b.hoop(x,H+1.069,cz-4.943,.23,.022,linen,plain,'y',25);
+       turned(b,x,H+.914,cz-4.943,[[.09,0],[.147,.011],[.215,.063],[.248,.136],[.248,.162],[.223,.162],[.189,.089],[.137,.046],[.026,.023],[0,.023]],linen,plain);
+       b.disc(x,H+.944,cz-4.943,.035,.013,gun,brushed,14);
        b.pipe([[x,H+.901,cz-5.222],[x,H+1.327,cz-5.222],[x,H+1.342,cz-4.97],[x,H+1.284,cz-4.97]],.023,ash,brushed,7,13);
        for(let j=0;j<3;j++)panel(4.156+k*1.287,.964+.083*j,-4.91,.521,.082,.415,j===2?lagoon:linen,wool,.031)
     }
     block(2.029,-5.034,.102,.798,0,2.266,0x95baba,R8.softGlass,'glass');
     for(let j=0;j<5;j++)panel(2.029,1.141,-5.329+.142*j,.138,2.25,.035,teak);
     // Cyan washed linen, dimmed cove, tapered tables, and a reading light.
-    s.bed(cx+3.231,cz-.943);s.bench(cx-3.494,cz-.431,'水屋露台');
+    s.bed(cx+3.231,cz-.943);s.bench(cx-3.494,cz-.431,'水屋茶席');
     s.pot(cx-3.108,cz+4.447);
     trimRug(s,cx+3.304,cz-.373,4.376,4.223,0xb9c8c4);
     trimRug(s,cx-3.453,cz+.673,4.04,3.535,0x8ba4aa);
@@ -337,13 +888,7 @@ const Outlying10=(()=>{
     block(-4.118,-4.981,3.316,.758,.141,.688,teak,oak,'desk');
     panel(-4.118,.859,-4.981,3.482,.093,.821,linen,stone,.036);
     for(let j=0;j<3;j++)panel(-4.841+j*.051,.962+.106*j,-4.873,.711,.103,.462,j===1?lagoon:bone,wool,.041);
-    panel(-4.082,1.797,-5.357,2.79,1.316,.074,hardwood);
-    panel(-4.082,1.797,-5.306,2.674,1.187,.035,0xe2d9c1,wool);
-    for(let j=0;j<36;j++){
-       const q=j=>[cx-5.361+j*.071,H+1.764+.169*sin(j*.307)-.094*sin(j*.476),cz-5.273];
-       const a=q(j),r=q(j+1);
-       b.face(a,r,[r[0],H+1.329,r[2]],[a[0],H+1.329,a[2]],j%6?lagoon:0x53707a,wool)
-    }
+    villaCraft(s,cx,cz);
     // A low reading chaise kept off the route to the stairs.
     block(-4.757,7.742,1.412,2.614,.028,.246,teak,ipe,'seat');
     panel(-4.757,.357,7.741,1.414,.173,2.621,linen,wool,.081);
@@ -351,7 +896,7 @@ const Outlying10=(()=>{
     panel(-4.757,.714,6.831,.877,.21,.398,lagoon,wool,.087,[.342,0,0]);
     panel(-4.757,.452,8.416,1.424,.043,.566,0xa9beb9,wool,.012);
     shade(cx-4.757,cz+7.742,2.21,3.162);
-    s.pot(cx+5.751,cz+7.364,H,.449);
+
     panel(4.152,.151,-4.973,3.038,.239,.554,gun,brushed);
     panel(-4.118,.082,-4.981,2.971,.149,.528,gun,brushed);
     panel(-4.118,.594,-4.598,3.311,.016,.017,gun,brushed);
@@ -365,6 +910,9 @@ const Outlying10=(()=>{
        timber(m,[x,H-.205,cz+9.711],[x,H-1.997,cz+12.644],.184,.213,hardwood,ipe);
        const start=[x,H+.993,27.875],end=[x,H-.711,30.489];
        m.pole(start,end,.052,ash,brushed,14);
+       m.pipe([start,[x,H+.991,27.792],[x,H+.907,27.744],[x,H,27.744]],.052,ash,brushed,10,20);
+       m.disc(x,H+.033,27.744,.094,.064,gun,brushed,14);
+       m.pipe([end,[x,H-.768,30.547],[x,H-.843,30.512],[x,H-.902,30.345]],.052,ash,brushed,10,14);
        railBody([x,27.833],[x,30.627],.105,H-1.932,H+.989,'rail');
        for(let j of [0,3,6]){
           const v=28.329+j*.336,t=(v-27.875)/2.614;
@@ -385,7 +933,7 @@ const Outlying10=(()=>{
    const far=model(zone),m=model(mid),b=model(near,false);
    const pt=(x,z,h=y)=>({x:X+c*x,y:h,z:Z+c*z});
    const eye=(x,h,z)=>new V(X+c*x,h,Z+c*z);
-   const s={n,id:'islet'+n,name,story,angle,yaw:-A,L:L0,zone,actions:[],walk:[],trees:0,hue:tint,
+   const s={n,id:'islet'+n,name,story,angle,yaw:-A,L:L0,zone,actions:[],walk:[],piles:[],trees:0,hue:tint,
     hub:pt(0,0),entry:pt(0,10.496),landing:pt(0,L0,.62),berth:pt(0,L0+7,0),approach:pt(0,L0+29,0)};
    sites.push(s);byIndex[n]=s;
    const ground=(x,z)=>groundY(X+c*x,Z+c*z);
@@ -420,9 +968,17 @@ const Outlying10=(()=>{
       b.panel(x,a-.318,z,.363,.062,.363,copper,brushed);
       glow(x,a-.132,z,.425)
    }
-   function leg(x,z,top=y,d=.239){
+   function leg(x,z,top=y,d=.239,head=false){
       const foot=min(ground(x,z)-.157,top-.26);
-      solid(x,z,d,d,foot,top-foot,walnut,ipe,'post',0,far)
+      if(foot>=0||top<.12)return solid(x,z,d,d,foot,top-foot,walnut,ipe,'post',0,far);
+      const r=.5*d;
+      bodyAt(x,z,d,d,foot,top,'post');
+      far.disc(x,(foot+top)*.5,z,r,top-foot,teak,pierFinish10(),14);
+      s.piles.push({...pt(x,z),r,head});
+      if(top>1.1){
+         m.disc(x,top-.159,z,r+.014,.093,gun,brushed,14);
+         b.disc(x,top-.115,z,r+.016,.014,copper,brushed,14)
+      }
    }
    function fence(x,z,u,v,h=y){
       railBody([x,z],[u,v],.079,h,h+1.067);
@@ -560,10 +1116,23 @@ const Outlying10=(()=>{
       for(let k of S){
          for(let j=0;j<3;j++)slab(k*(4.381+j*.531),f-1.467,.55,2.729,.478-j*.17,ipe,tan,.151);
          for(let q of [.514,-4.537]){
-            leg(k*3.662,f+q,1.041,.211);
+            leg(k*3.662,f+q,1.041,.276,q>0);
+            m.disc(k*3.662,.991,f+q,.15,.092,gun,brushed,18);
+            b.disc(k*3.662,1.032,f+q,.154,.023,copper,brushed,18);
             b.disc(k*3.662,1.086,f+q,.145,.117,cream,light,9);
             glow(k*3.662,1.121,f+q)
          }
+      }
+      // Rebated apron, reveal and chamfered rubbing blocks at the
+      // landing. All fasteners stay on the water side of the fascia.
+      const lip=f+1.274;
+      m.panel(0,.461,lip+.036,8.332,.273,.084,teak,ipe);
+      b.panel(0,.582,lip+.084,8.271,.022,.022,flax,brushed);
+      b.panel(0,.364,lip+.082,8.288,.054,.033,gun,brushed);
+      for(let k of S)for(let j=0;j<2;j++){
+         const x=k*(1.233+2.498*j);
+         b.panel(x,.393,lip+.127,.174,.402,.117,gun,plain,.042);
+         for(let t of [.266,.499])b.pole([x,t,lip+.171],[x,t,lip+.197],.019,ash,brushed,9)
       }
       for(let j=0;j<7;j++){
         const h=L(.62,y,(j+1)/7);
@@ -585,7 +1154,9 @@ const Outlying10=(()=>{
       for(let k of S){
          if(d>5)fence(k*2.573,n===10?end+1.609:19.347,k*2.573,start-.102);
          for(let i=end+3.572;i<start;i+=8.99){
-            lamp(k*2.383,i,y,.927);leg(k*2.384,i,y)
+            lamp(k*2.383,i,y,.927);
+            // Use the existing bent under the lamp when both centres coincide.
+            if(!s.piles.some(p=>hypot(p.x-X-c*k*2.384,p.z-Z-c*i)<.53))leg(k*2.384,i,y)
          }
       }
       slab(0,(apron+pier)*.5,17.71,pier-apron);
@@ -606,7 +1177,7 @@ const Outlying10=(()=>{
    }
    dock();
    return Object.assign(s,{pt,eye,m,b,far,H:y,n,glow,shade,solid,leg,slab,use,lamp,label,track,
-     bench,bed,pot,tree,fence,ground,shop,end(){far.end();m.end();b.end()}})
+     bench,bed,pot,tree,fence,ground,shop,rest:tentRest,end(){far.end();m.end();b.end()}})
  }
  function menu(s){
     return ()=>Trips.pick(s.name+' · '+s.story,s.note,[
@@ -909,19 +1480,7 @@ const Outlying10=(()=>{
     b.panel(8.126,H+.399,-1.427,1.147,.222,3.163,linen,wool,.098);
     b.panel(8.411,H+.604,-2.622,.443,.462,.436,lagoon,wool,.088,[0,.294,.19]);
     b.panel(8.125,H+.536,-.423,1.163,.066,.531,0x98adae,wool,.028);
-    // Thin, convex board profiles and fins set into a recessed rack.
-    for(let j=0;j<4;j++){
-       const x=2.46+j*1.12,c=[lagoon,bone,0x9d8f7c,0x6a8c9f][j];
-       const P=(t,u)=>[x+.412*u*pow(sin(PI*t),.552),H+.129+t*3.172,-6.181-.077*cos(PI*.85*t)-.093*(1-u*u)];
-       for(let k=0;k<18;k++)for(let side of S){
-          const p=k/18,q=(k+1)/18;
-          m.face(P(p,0),P(p,side),P(q,side),P(q,0),k===5||k===6?linen:c,plain);
-          timber(b,P(p,0),P(q,0),.023,.02,sap)
-       }
-       b.face([x,H+.417,-6.139],[x,H+.543,-5.878],[x,H+.735,-6.113],[x,H+.581,-6.204],gun,brushed);
-       bodyAt(x,-6.219,.817,.417,H,H+3.338,'cabinet')
-    }
-    m.panel(4.171,H+.148,-6.211,4.699,.284,.481,teak,oak);
+    boardHall(s);
     const cx=25.46,cz=18.064;
     waterRoom(s,cx,cz);
     for(let k of S){
@@ -942,9 +1501,9 @@ const Outlying10=(()=>{
     // ferry channel. Only the ring moves; the player's own position stays.
     const office=-25.82;
     slab(office,10.313,10.528,15.842);
-    for(let k of S)for(let q of S)leg(office+4.721*k,10.456+7.036*q);
+    for(let k of S)leg(office+4.721*k,17.492); // rear pair shared with the sail supports
     sail(office,6.836,4.473,3.461,3.746,false);
-    s.bench(office,5.25,'救生亭休息');
+    s.bench(office,5.25,'救生亭休息');shoreSchool(s,office);
     const p=group('海上练习浮标',zone,-40.867,0,13.127),d=model(p,false);
     d.disc(0,.128,0,.729,.302,clay,plain,14);
     d.disc(0,.393,0,.336,.379,cream,plain,12);

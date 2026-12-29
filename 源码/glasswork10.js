@@ -1,7 +1,7 @@
 // Local-space glass for different tower footprints. The storeys are
 // packed into a colour attribute so their trim, wavy reflections, blinds
 // and lit rooms stay aligned between fine and distant batches.
-function skyGlazing10(key,v,glass,volumes){
+function skyGlazing10(key,v,glass,volumes,spandrel=null){
   const atlas=skyGlazing10.coatings||(skyGlazing10.coatings=new Map());
   if(atlas.has(key))return atlas.get(key);
   const sceneDay=typeof islandTextures!=='undefined'?islandTextures:{};
@@ -12,7 +12,7 @@ function skyGlazing10(key,v,glass,volumes){
    evening10:typeof nightMix!=='undefined'?nightMix:{value:0},
    late10:typeof midnight9!=='undefined'?midnight9:{value:0},
    day10:{value:sceneDay.skyDay||null},dusk10:{value:sceneDay.skyGlow||null},
-   variant10:{value:v}
+   variant10:{value:v},metal10:{value:new T.Color(spandrel??0x8ba3bb)}
   };
   const vs=`
    #include <common>
@@ -36,7 +36,7 @@ function skyGlazing10(key,v,glass,volumes){
    #include <fog_pars_fragment>
    varying vec3 local10,world10,facet10,packed10,axisX10,axisZ10;
    uniform vec4 skyline10[6];
-   uniform vec3 tint10,solar10;
+   uniform vec3 tint10,solar10,metal10;
    uniform float evening10,late10,variant10;
    uniform sampler2D day10,dusk10;
    float shard10(vec2 c){
@@ -138,9 +138,41 @@ function skyGlazing10(key,v,glass,volumes){
      finish*=1.-(.064+.091*room)*inside;
      float vertical=pow(max(.0,.5+.5*cos(panel.x*1.5707963)),9.);
      finish+=vec3(.038,.054,.067)*vertical*(1.-night*.79)*(1.-smoothstep(470.,1230.,dist10));
+     #ifdef DISTRICT_COATING
+      // Coloured interlayers are kept on the opaque office floors only.
+      // The public galleries still have clear, low-reflectance windows.
+      float towerSilver=dot(env,vec3(.227,.667,.106));
+      float backPaint=.286+.544*high+.227*roll;
+      vec3 plateTint=tint10*(backPaint+.434*towerSilver)+.133*env;
+      float reveal10=.23+.41*grazing;
+      finish=mix(plateTint,env,reveal10)*(.84+.21*inside-.072*room);
+      finish=mix(finish,env,night*.768);
+      lamps=mix(lamps,metal10*.692+vec3(.24,.163,.117),.241);
+     #endif
      finish=mix(finish,lamps,(.024+night*.795)*lit*blinds*(.36+.64*falloff));
      finish=mix(finish,vec3(.014,.059,.142),seam*.66);
      vec3 metal=mix(vec3(.51,.665,.801),vec3(.089,.139,.226),night);
+     #ifdef DISTRICT_COATING
+      metal=mix(metal10,env,.28)*(.84-.67*night);
+      // Ocean fins, a stainless diagrid, a champagne-coloured fluted
+      // wall, a ceramic checkerboard and the theatre's red reveals.
+      float z10=.25*panel.x,span10=.064*pos.y;
+      float aa10=max(.0008,.55*fwidth(z10)+.49*fwidth(span10));
+      float fin10=0.;
+      if(variant10<.5)fin10=bead10(z10-.034*pos.y*(idx<.5?-1.:1.),.038,aa10);
+      else if(variant10<1.5)fin10=.41*bead10(z10,.026,aa10);
+      else if(variant10<2.5)fin10=max(bead10(z10+span10,.042,aa10),bead10(z10-span10,.042,aa10));
+      else if(variant10<3.5)fin10=max(bead10(z10,.067,aa10),bead10(z10*.5-.25,.046,aa10));
+      else if(variant10<4.5)fin10=bead10(z10*.50+.248*sin(span10*2.18),.046,aa10);
+      else if(variant10<5.5)fin10=bead10(.083*pos.y+.10*cos(panel.x*.629),.071,aa10);
+      else if(variant10<6.5)fin10=bead10(z10+.25*floor(pos.y*.134),.067,aa10);
+      else if(variant10<7.5)fin10=max(bead10(z10+.067*pos.y,.062,aa10),.67*bead10(z10,.04,aa10));
+      else if(variant10<8.5)fin10=bead10(.092*pos.y,.073,aa10);
+      else if(variant10<9.5)fin10=bead10(z10-.191*sin(pos.y*.187),.037,aa10);
+      else if(variant10<10.5)fin10=bead10(z10*.5,.044,aa10);
+      else fin10=max(bead10(z10,.046,aa10),bead10(.061*pos.y,.057,aa10));
+      finish=mix(finish,metal+metal10*(.14+.126*night),fin10*.924);
+     #endif
      finish=mix(finish,metal,max(line*.91,bolt*.68));
      finish+=vec3(.041,.069,.103)*grazing;
      gl_FragColor=vec4(finish,1.);
@@ -153,8 +185,8 @@ function skyGlazing10(key,v,glass,volumes){
     #include <fog_fragment>
    }`;
   function coat(transparent){
-   const mat=new T.ShaderMaterial({name:transparent?'通透蓝银 · 视窗':'深蓝 · 隔热幕墙',
-    uniforms,defines:transparent?{}:{TOWER_BAY:1},vertexColors:true,fog:true,side:T.DoubleSide,
+   const mat=new T.ShaderMaterial({name:transparent?'通透视窗':'隔热幕墙',
+    uniforms,defines:transparent?{}:spandrel==null?{TOWER_BAY:1}:{TOWER_BAY:1,DISTRICT_COATING:1},vertexColors:true,fog:true,side:T.DoubleSide,
     transparent,depthWrite:!transparent,vertexShader:vs,fragmentShader:fs,extensions:{derivatives:true}});
    mat.forceSinglePass=true;mat.userData.islandLight=true;
    return mat

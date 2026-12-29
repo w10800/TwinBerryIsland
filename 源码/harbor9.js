@@ -78,25 +78,179 @@ const Harbor9=(()=>{
    }
    for(let k of [0,1])m.face(point(k,-1),point(k,-1,-.246),point(k,1,-.246),point(k,1),white,twoTone)
  }
- function chart(p){
-  return canvasTexture(768,520,(ctx,w,h)=>{
-   ctx.fillStyle='#143640';ctx.fillRect(0,0,w,h);
-   ctx.font='600 41px "PingFang SC",sans-serif';ctx.fillStyle='#fbf1de';ctx.fillText('北海峡  /  '+p.name,38,70);
-   ctx.font='500 20px Georgia';ctx.fillStyle='#d4b477';ctx.fillText('TWIN BERRY  •  NORTHERN STRAIT',38,106);
-   ctx.lineWidth=2;ctx.strokeStyle='#64818a';ctx.beginPath();ctx.moveTo(40,130);ctx.lineTo(727,130);ctx.stroke();
-   const q=[[150,379],[143,210],[392,181]];
-   ctx.lineWidth=5;ctx.strokeStyle='#a5e9db';ctx.beginPath();ctx.moveTo(...q[0]);ctx.bezierCurveTo(94,315,90,242,...q[1]);
-   ctx.bezierCurveTo(181,334,302,148,...q[2]);ctx.bezierCurveTo(240,158,222,336,...q[0]);ctx.stroke();
-   piers.forEach((a,i)=>{
-    let [x,y]=q[i];ctx.fillStyle=a===p?'#ffbe65':'#d3f5ed';ctx.beginPath();ctx.arc(x,y,a===p?12:8,0,TAU);ctx.fill();
-    ctx.font='600 26px "PingFang SC",sans-serif';ctx.fillText(a.name,x+(i===2?18:15),y+(i===1?-14:13))
-   });
-   ctx.fillStyle='#ffd795';ctx.font='600 68px Georgia';ctx.fillText('15',547,334);
-   ctx.fillStyle='#eef7e4';ctx.font='25px "PingFang SC",sans-serif';ctx.fillText('岛币 / 单程',521,381);
-   ctx.strokeStyle='#637c80';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(40,441);ctx.lineTo(727,441);ctx.stroke();
-   ctx.fillStyle='#91e6d6';ctx.font='500 27px "PingFang SC",sans-serif';ctx.fillText('●   客轮运行中     /     现场选站登船',38,488)
-  },'港口班次信息')
+ const boards103=[];
+ function stationMap103(p){
+    const map=canvasTexture(656,448,()=>{},'海燕号 · 航线图和里程');
+    boards103.push({p,map,stamp:'',wasLive:false});
+    return map
  }
+ function repaint103(board,trip=null,clock=0){
+    const {p,map}=board,i=piers.indexOf(p),local=!!trip;
+    const stamp=local?trip.from+'>'+trip.to+'/'+Math.floor(clock*2):'static';
+    if(board.stamp===stamp)return;
+    board.stamp=stamp;board.wasLive=local;
+    const c=map.image.getContext('2d'),{ink}=HarborStudio103;
+    const pos=(x,z)=>[144+.884*x,206+.961*(z+682)];
+    const fare=civicSpec.services.ferry.price;
+    c.fillStyle='#14353e';c.fillRect(0,0,656,448);
+    ink(c,p.name,25,54,39,'#f2efe0',280,600);
+    ink(c,'北海峡   /   海燕号',387,50,25,'#fbd69d',260);
+    c.fillStyle='#234d57';c.fillRect(21,83,344,294);
+    for(let j=1;j<9;j++){
+      c.fillStyle='#315960';c.fillRect(22+j*38,83,1,294);
+      c.fillRect(22,84+j*32,344,1)
+    }
+    for(let r of routes){
+       c.beginPath();
+       for(let j=0;j<=48;j++){
+          const t=r.curve.getPointAt(j/48),a=pos(t.x,t.z);
+          if(j)c.lineTo(...a);else c.moveTo(...a)
+       }
+       c.strokeStyle=(i===r.a||i===r.b)?'#f1c56b':'#58818a';
+       c.lineWidth=(i===r.a||i===r.b)?4:2;c.stroke()
+    }
+    for(let [j,v] of piers.entries()){
+      const [x,y]=pos(...v.berth);
+      c.fillStyle='#f9d9a2';c.beginPath();c.arc(x,y,7,0,TAU);c.fill();
+      ink(c,v.name,x-75,j===0?y+35:y-21,21,j===i?'#ffd986':'#f2efe0',140,600)
+    }
+    let row=0;
+    for(let j=0;j<3;j++)if(j!==i){
+       const r=find(i,j),Y=114+103*row++;
+       ink(c,'→ '+piers[j].name,383,Y,26,'#d0ede3',245,600);
+       ink(c,Math.round(r.length)+' 米 · 约 '+Math.ceil(r.duration)+' 秒',385,Y+41,22,'#fff8e4',248);
+       c.fillStyle='#4b7476';c.fillRect(386,Y+62,237,1)
+    }
+    ink(c,'单程   '+fare+' 岛币',385,356,30,'#ffd586',244,600);
+    if(local){
+       const r=find(trip.from,trip.to),u=clamp((clock-trip.start)/r.duration,0,1),boat=pose(r,u,trip.from,clock);
+       const [x,y]=pos(boat.x,boat.z);
+       c.beginPath();c.arc(x,y,10,0,TAU);c.fillStyle='#fff7e0';c.fill();
+       ink(c,'航行中    '+piers[trip.from].name+'  →  '+piers[trip.to].name+'    剩余约 '+Math.ceil((1-u)*r.duration)+' 秒',24,419,23,'#b9eee3',610)
+    }else ink(c,'在柜台或栈桥闸口选站登船',24,419,24,'#b9eee3',600);
+    map.needsUpdate=true
+ }
+ function quaySeats103(p,index,m,k,z){
+    const x=k*7.73,y=pierTop;
+    const skin=[0x76958d,0x6e8fa7,0xc3976f][index];
+    m.panel(x,y+.221,z,.23,.166,3.47,deep,brushed);
+    for(let v of [-1,1]){
+       const u=z+v*1.239;
+       m.panel(x,y+.078,u,.617,.151,.136,deep,brushed);
+       m.panel(x,y+.23,u,.167,.372,.101,alum,brushed)
+    }
+    for(let l=-1;l<=1;l++){
+       const u=z+l*1.093;
+       // Steam-bent bucket shells; section dimensions are in metres.
+       const section=[[-.337,.412],[-.309,.347],[.174,.348],[.289,.423],[.358,.814],[.351,.962]];
+       for(let j=1;j<section.length;j++){
+          const pt=(q,t)=>[x+k*section[q][0],y+section[q][1],u+.475*t];
+          m.face(pt(j-1,-1),pt(j,-1),pt(j,1),pt(j-1,1),wood,ipe);
+          for(let s of [-1,1])m.pole(pt(j-1,s),pt(j,s),.016,wood,ipe,5)
+       }
+       m.panel(x-.033*k,y+.426,u,.584,.131,.927,l===-1&&index===2?0x77928d:skin,wool,.046);
+       m.panel(x+.235*k,y+.706,u,.093,.479,.926,skin,wool,0,[0,0,-k*.144]);
+       for(let t of [-1,1]){
+          const v=u+.49*t;
+          m.pole([x+.189*k,y+.217,v],[x+.188*k,y+.656,v],.017,deep,brushed,6);
+          m.panel(x,y+.659,v,.486,.052,.049,brass,brushed)
+       }
+    }
+    bodyAt(x,z,.811,3.441,y-.022,y+1.003,'seat');
+    const [px,pz]=at(p,x-k*1.176,z);
+    action(px,y,pz,1.115,'候船座 · 休息与看航线',()=>{
+       const [u,v]=at(p,x-k*.054,z);
+       const ride={kind:'rest9',title:p.name+' · 临窗候船',buttons:[
+          ['KeyR','选站购票',()=>{Trips.leave(true);choose(index)}],
+          ['Space','拍照',()=>Trips.snapshot(p.name+' · 候船')],
+          ['KeyE','起身',()=>Trips.leave(true),'main']
+       ]};
+       ride.tick=()=>Trips.status(p.name,'拖动环顾 · 可在此选站购票');
+       ride.lens=()=>Trips.camera(u,y+1.313,v,p.yaw-k*1.319+ride.pan,-.152+ride.tilt,66);
+       Trips.begin(ride)
+    },()=>abs(P.y-y)<.89,.437)
+ }
+ function terminalHall103(p,index,m,g){
+    // A quiet edge behind the seats and a clearly lit boarding spine.
+    for(const k of [-1,1]){
+       for(let i=0;i<13;i++){
+          const v=-6.051+i*1.01;
+          m.panel(k*7.961,5.337+.058*v,v,1.827,.091,.124,0xc5a071,oak,
+            0,[0,0,-.213*k])
+       }
+       m.panel(k*7.933,5.326,0,.114,.181,12.366,deep,brushed,0,[-.066,0,0]);
+       m.panel(k*7.061,5.311,0,.066,.048,12.327,glow,night,0,[-.056,0,0]);
+       bodyAt(k*7.926,0,1.911,12.49,4.737,5.988,'shade');
+       m.panel(k*1.758,pierTop+.011,-1.437,.041,.013,11.319,brass,brushed);
+       for(let j=0;j<6;j++){
+          const v=3.425-1.853*j;
+          m.panel(k*1.634,pierTop+.011,v,.152,.014,.057,0x72948b,plain)
+       }
+       // Two upholstered ends protect the side glass.
+       m.panel(k*8.292,pierTop+.554,0,.094,1.103,8.952,0x739d99,plain);
+       m.panel(k*8.298,pierTop+1.139,0,.183,.069,8.994,wood,ipe);
+       bodyAt(k*8.291,0,.165,8.967,pierTop,pierTop+1.19,'wall')
+    }
+    const shade=HarborStudio103.grounding(g);
+    shade(-4.78,pierTop+.011,-1.71,5.044,2.561);
+    // A valance, projecting receipt lip, ticket blank drawer and a real
+    // passage behind the pod for a clerk, including at the turned pier.
+    m.panel(-4.782,1.755,-1.722,3.571,.147,1.397,0x526666,brushed);
+    m.panel(-4.782,2.704,-1.757,3.559,.068,1.395,0xc3b699,oak);
+    for(let j of [-1,1]){
+       m.panel(-4.782+j*1.746,2.239,-1.718,.106,.951,1.362,0x846447,ipe);
+       m.panel(-4.782+j*1.779,2.317,-1.732,.063,.501,.771,0x2e5761,brushed);
+       m.panel(-4.782+j*1.813,2.442,-1.732,.037,.029,.531,0xdcb37a,brushed);
+       for(let i=0;i<2;i++){
+         const x=-4.781+.801*j,u=2.01+.379*i;
+         m.panel(x,u,-2.404,1.493,.349,.058,0x66857e,brushed);
+         m.panel(x,u,-2.441,.343,.039,.049,alum,brushed)
+       }
+    }
+    HarborStudio103.folded(m,-6.215,2.809,-1.481,0x815f42);
+    m.panel(-3.61,2.845,-2.124,.534,.073,.437,0x25454b,brushed);
+    for(let j=0;j<4;j++)m.panel(-3.611,2.891+j*.019,-2.108,.472,.018,.339,[sand,white,white,0xecc78d][j],plain);
+    m.panel(-3.597,2.966,-2.079,.361,.008,.037,teal,brushed);
+    for(const s of [-1,1]){
+       for(const v of [-2.59,2.58])shade(s*7.73,pierTop+.014,v,1.641,4.849);
+       // Perforated end caps and a folded timber magazine ledge.
+       const x=s*7.621;
+       m.panel(x,2.113,0,.846,.867,1.105,0x9b866e,ipe);
+       bodyAt(x,0,.852,1.117,pierTop,2.632,'counter');
+       m.panel(x,2.585,0,.89,.079,1.159,0xd9c5a5,travertine);
+       for(let j=0;j<4;j++)m.panel(x-s*.128,2.637+.03*j,.23,.339,.029,.374,j%2?0xd9ba79:0x24756e,plain,0,[0,.057*j,0]);
+       HarborStudio103.sprig(m,x,2.627,-.237,1.063,0xb4d0c3);
+       bodyAt(x,0,.891,1.165,2.543,3.246,'counter');
+       shade(x,pierTop+.014,0,1.481,1.858)
+    }
+    // Individual boarding numbers set into an opaque bulkhead.
+    const gateZ=1.104;
+    m.panel(4.27,2.423,gateZ,1.439,1.491,.151,0x1a4c58,brushed);
+    m.panel(4.27,3.211,gateZ,1.508,.096,.197,wood,ipe);
+    bodyAt(4.27,gateZ,1.533,.201,pierTop,3.263,'sign');
+    plaque(g,4.27,2.871,gateZ+.083,p.code+' 号候船区','BOARDING   /   '+p.code,1.299,0,{bg:'#184b56',rim:'#edcca2'});
+    for(let j=0;j<3;j++){
+       const u=4.27+(j-1)*.383;
+       m.panel(u,2.279,gateZ+.118,.336,.429,.044,[0xb9aa7c,0xa5b9ab,0x996552][j],plain);
+       m.panel(u,2.368,gateZ+.144,.239,.036,.022,white,plain)
+    }
+    shade(4.27,pierTop+.014,gateZ,2.186,.952);
+    shade.end();
+    // Station-specific original prints below the rolled roof.
+    const z=3.412;
+    m.panel(8.328,3.791,z,.132,1.603,2.384,0x7f6247,ipe);
+    m.panel(8.251,3.791,z,.038,1.541,2.312,0xf6ead8,plain);
+    HarborStudio103.art(g,8.222,3.791,z,2.112,1.288,[0,3,2][index],-PI/2);
+    bodyAt(8.276,z,.154,2.411,2.939,4.624,'wall');
+    // Ticket tray beside the printer and queue markers. The central
+    // landing point and the existing accessible aisle stay on x = 0.
+    for(let j=0;j<4;j++){
+       m.panel(-5.09,2.811+.009*j,-1.548,.344,.009,.219,j%2?white:sand,plain,0,[0,-.041*j,0]);
+    }
+    m.panel(-5.19,2.851,-1.549,.018,.006,.21,teal,plain);
+    for(let j=0;j<5;j++)m.panel(-5.039,2.85,-1.609+j*.034,.154,.007,.009,deep,plain)
+ }
+
  // A raised, pile-supported gallery crosses the tidal zone. Leave enough
  // headroom beneath the centre of each span for a swimmer or a kayak.
  function buildPier(p,index){
@@ -130,7 +284,7 @@ const Harbor9=(()=>{
       n.panel(u-k*.03,2.98,v,.035,.044,2.185,white,plain);
       n.panel(u-k*.03,2.91,v,.035,.018,2.185,white,plain)
     }
-    seat(n,k*7.751,2.58,y,k);seat(n,k*7.751,-2.59,y,k);
+    quaySeats103(p,index,n,k,2.58);quaySeats103(p,index,n,k,-2.59);
     n.panel(k*8.021,y+.306,-7.491,1.48,.65,1.4,0xbfc5b5,travertine);
     bodyAt(k*8.021,-7.491,1.49,1.42,y,y+.902,'pot');
     for(let j=0;j<8;j++){
@@ -217,7 +371,8 @@ const Harbor9=(()=>{
   bodyAt(-4.78,-1.71,3.58,1.47,y-.019,2.81);
   m.panel(-4.78,3.655,-3.509,3.865,3.921,.182,deep,twoTone);
   bodyAt(-4.78,-3.509,3.865,.199,y-.072,5.622);
-  printOn(detailG,chart(p),-4.78,3.977,-3.403,3.531,2.39);
+  terminalHall103(p,index,n,detailG);
+  printOn(detailG,stationMap103(p),-4.78,3.977,-3.403,3.531,2.39);
   plaque(detailG,-4.78,2.22,-.988,'客轮船票','F E R R Y     T I C K E T S',2.317);
   // Slated counter, call bell, ticket printer and backlit ticket console.
   for(let j=0;j<17;j++)n.panel(-6.416+j*.205,2.211,-1.020,.111,.957,.026,0xb58b65,oak);
@@ -237,7 +392,8 @@ const Harbor9=(()=>{
    q.font='500 25px "PingFang SC",sans-serif';q.fillText('岛币',119,142);
    q.fillStyle='#438d90';q.fillRect(27,191,458,52);
    q.fillStyle='#effdeb';q.font='500 25px "PingFang SC",sans-serif';q.fillText('选择目的地　　→',59,225);
-   q.fillRect(315,88,146,47);q.fillStyle='#223634';for(let j=0;j<34;j++)q.fillRect(320+j*4,92,(j*3931%5)*.55+.77,39)
+   q.font='500 22px "PingFang SC",sans-serif';q.fillStyle='#f4dfad';q.fillText(p.name,291,107,187);
+   q.fillStyle='#baded9';q.fillText('单程客票',291,141)
   },'港口自助购票');
   printOn(detailG,checkin,-4.31,3.095,-1.478,.615,.334,0,true,-.162);
   n.panel(-5.722,2.991,-1.362,.481,.39,.378,teal,twoTone,.053);
@@ -547,6 +703,7 @@ const Harbor9=(()=>{
   const rock=.0084*cos(1.768*clock+d*8)+.0031*cos(3.618*clock);
   return {x:loc.x,y:bob+.008*speed,z:loc.z,yaw,bank:bank+rock,tilt:.0075*sin(2.687*clock)+.00054*speed,speed}
  }
+ for(const board of boards103)repaint103(board);
  function fleet(boat,p){
   boat.position.set(p.x,p.y,p.z);boat.rotation.set(p.tilt,-p.yaw,p.bank,'YXZ');boat.updateMatrix()
  }
@@ -564,6 +721,10 @@ const Harbor9=(()=>{
      }
    }
    traveler.userData.berthed=ready;
+   for(const v of boards103){
+      if(abs(P.x-v.p.x)>23||abs(P.z-v.p.z)>23||P.y>15)continue;
+      if(ready||v.wasLive)repaint103(v,ready?p:null,now)
+   }
    for(const [i,o] of ferries.entries()){
      // An occupied berth is vacated before the arriving vessel enters.
      // Inactive hulls cannot be touched by swimmers or flying players.

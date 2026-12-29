@@ -23,6 +23,7 @@ async function network(){
   trip:Trips.net(),wave:state.wave>tm,chat:state.chatUntil>tm?state.chat:'',seq:state.chatId,mode:travelMode(),warp:state.warp,open:flight.unfold,bank:state.bank,vy:state.travel==='wing'?flight.tilt:fall,stamps:Array.from(state.seen)};
  Object.assign(pkt,Citizen.packet());
  pkt.outfit=civicSpec.items[Citizen.profile.wear]?.cloth||0;
+ pkt.appearance=Citizen.profile.appearance;
  const clockRequest=IslandClock.packet();if(clockRequest)pkt.clock=clockRequest;
  const sentDusk=pendingDusk;if(sentDusk!==null)[pkt.dark,pkt.sky]=sentDusk;
  if(pendingScreen!==null)pkt.screen=pendingScreen;

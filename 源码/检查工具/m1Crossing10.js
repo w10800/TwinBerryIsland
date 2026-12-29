@@ -13,6 +13,10 @@
  const norm=(a,b)=>{const len=delta(a,b);return {x:(b.x-a.x)/len,z:(b.z-a.z)/len}};
  const cross=(a,b)=>a.x*b.z-b.x*a.z;
  const offset=(p,t,k)=>({x:p.x+t.x*k,z:p.z+t.z*k,y:p.y});
+ // The main road is 2 + 2 × 6 × 3.25 m between kerbs, with a 3.5 m
+ // walking margin on each side. Test the design independently of the mesh.
+ const half=24,kerbAt=20.5,walkAt=22.15,opening=6;
+ const laneCentres=Array.from({length:6},(_,i)=>1+3.25*(i+.5));
  const clearBus=()=>{cam.position.set(0,4,0);place(0,-24,0,0,1.822);Vbus.tick(state.time,0)};
  function align(label){
    const join=A[label],mid=R[join.i],sign=label==='west'?1:-1;
@@ -31,7 +35,7 @@
    const spur=(d,k=0)=>A.at(sign>0?d:A.length-d,k*sign);
    const out={name:label,origin:fp({...mid,y:mid.h}),offset:[f(x0),f(d0)],lanes:[],walks:[],scooter:[]};
    report.endpoints.push(out);
-   if(abs(x0)>.18||d0<9.5||d0>13)issue(label,'支路起点',x0,d0);
+   if(abs(x0)>.18||abs(d0-half)>.135)issue(label,'支路起点',x0,d0);
    return {label,mid,sign,at,spur,target:to,from,d0,out}
  }
  // The positive transverse position b points towards the mountain pass.
@@ -41,6 +45,14 @@
  function pavement(j){
    const bins=new Map(),triangleKinds=new Map(),v=new T.Vector3(),colour=new T.Color();
    const B=4,index=(a,b)=>Math.floor(a/B)*64+Math.floor(b/B);
+   // Include the end of the actual branch deck, now 24 m beyond
+   // the main axis at its start. Keep the old 43 m search on all sides
+   // and widen it for the surveyed rail, including the bent east exit.
+   const tie=Vbus.tieIns[j.sign===1?0:1];
+   const extent=max(43,half+tie.finish+4,...[-1,1].flatMap(k=>
+      tie.rails[k].map(p=>abs(j.from(p.x,p.z)[1])+2)));
+   const back=max(17,half+2),range=max(67,hypot(43,extent)+1);
+   const apron={triangles:0,steep:0,peak:0};
    let total=0,verts=0;
    for(let root of [Mroot,Vbus.road]){
      root.updateWorldMatrix(true,true);
@@ -50,7 +62,7 @@
        if(!g.boundingSphere)g.computeBoundingSphere();
        const sphere=g.boundingSphere;
        v.copy(sphere.center).applyMatrix4(o.matrixWorld);
-       if(hypot(v.x-j.mid.x,v.z-j.mid.z)>sphere.radius*o.matrixWorld.getMaxScaleOnAxis()+67)return;
+       if(hypot(v.x-j.mid.x,v.z-j.mid.z)>sphere.radius*o.matrixWorld.getMaxScaleOnAxis()+range)return;
        const src=o.material?.name||o.name,tag=o.parent?.name||'';
        const count=P.count,n=ix?ix.length:count;
        const rows=new Array(count);
@@ -63,9 +75,16 @@
           const ia=ix?ix[k]:k,ib=ix?ix[k+1]:k+1,ic=ix?ix[k+2]:k+2;
           const a=read(ia),b=read(ib),c=read(ic);
           const l=min(a.s,b.s,c.s),r=max(a.s,b.s,c.s),m=min(a.w,b.w,c.w),t=max(a.w,b.w,c.w);
-          if(r< -43||l>43||m>43||t< -17||min(a.y,b.y,c.y)>j.mid.h+9||max(a.y,b.y,c.y)<j.mid.h-9)continue;
+          if(r< -43||l>43||m>extent||t< -back||min(a.y,b.y,c.y)>j.mid.h+9||max(a.y,b.y,c.y)<j.mid.h-9)continue;
           const x=b.s-a.s,z=b.w-a.w,y=b.y-a.y,X=c.s-a.s,Z=c.w-a.w,Y=c.y-a.y;
           const denom=x*Z-X*z;
+          // Grade is a property of the actual pavement, even for
+          // slivers subsequently excluded by the vertical-face filter.
+          if(o.material===CoastLink100.asphalt&&tag.startsWith('西峡景观线 · ')&&abs(denom)>1e-7){
+             const slope=hypot(y*Z-Y*z,x*Y-X*y)/abs(denom);
+             apron.triangles++;apron.peak=max(apron.peak,slope);
+             if(slope>.42)apron.steep++
+          }
           if(abs(denom)<.0015||abs(y*Z-Y*z)>.42*abs(denom)||abs(x*Y-X*y)>.42*abs(denom))continue;
           const tint=C?colour.fromBufferAttribute(C,ia).getHexString():'';
           const key=tag+' / '+src+' / '+tint;
@@ -90,6 +109,8 @@
       }
       return all
    }
+   if(!apron.triangles||apron.steep)issue(j.label,'转角路面局部坡度',apron);
+   apron.peak=f(apron.peak);j.out.apron=apron;
    return {probe,triangleKinds,total,verts}
  }
  const Mroot=CoastLink100.root;
@@ -136,6 +157,37 @@
          }
       }
    }
+   // Probe the current, inlaid paint as well as the legacy detail mesh.
+   // The facing white edge must end at the opening. Check its continuation
+   // outside both ends so that a change of material cannot vacuously pass.
+   const island={flat:0,raised:0,edge:0,peak:0};
+   const station=u=>{
+      const a=A[j.label].i+u,i=Math.floor(a);
+      return L(R[i].d,R[i+1].d,a-i)-j.mid.d
+   };
+   for(const k of [-1,1]){
+      for(const u of [.17,1.52,2.7,3.8,4.9,5.8,6.3,7.2]){
+         const p=j.at(station(k*u),20.278),h=CoastLink100.surface(p.x,p.z,p.y+.25);
+         const hits=mesh.probe(p.x,p.z,h,.091).filter(q=>q.a.kind===M.name);
+         if(!hits.length||hits.some(q=>q.a.tint==='f6ebcc')!==(u>opening)){
+            summary.oldEdge++;bad('主路实线开口位置',p)
+         }
+         island.edge++
+      }
+      // Each zebra, the stop bar and the path to it must be flush.
+      // Beyond the ramp, test both kerb stones and the complete turf height.
+      for(const u of [.5,5.9,6.61,7.145,7.68,8.39,8.98,13.4]){
+         for(const w of [-.86,-.6,0,.6,.86]){
+            const p=j.at(station(k*u),w),base=CoastLink100.surface(p.x,p.z,p.y+.25);
+            const h=surfaceAt(p.x,p.z,p.y+.25),target=base+(u<9?0:abs(w)>.716?.122:.153);
+            const hits=mesh.probe(p.x,p.z,target,.211).filter(q=>q.a.kind===M.name);
+            const e=max(abs(h-target),...hits.map(q=>abs(q.level-target)));
+            if(!hits.length||!Number.isFinite(e)||e>.001)bad(u<9?'过街中分带未放平':'中分带未接地',p);
+            island.peak=max(island.peak,e);island[u<9?'flat':'raised']++
+         }
+      }
+   }
+   island.peak=Math.round(island.peak*1e6)/1e6;j.out.island=island;
    summary.depth=f(summary.depth);
    j.out.render=summary;
    return mesh
@@ -145,10 +197,10 @@
    let low=1e5,samples=0;
    Nature10.forTrees(mid.x,mid.z,56,(x,y,z,h,k,u)=>{
       const [s,w]=j.from(x,z),level=surfaceAt(x,z,mid.h+6);
-      if(abs(s)>33||w< -20||w>42)return;
+      if(abs(s)>33||w< -half||w>half+34)return;
       if(level<y+.153||level>y+1.027*h) return;
       samples++;
-      for(let i=-33;i<=33;i+=1.33)low=min(low,hypot((x-at(i).x),(z-at(i).z))-11.6);
+      for(let i=-33;i<=33;i+=1.33)low=min(low,hypot((x-at(i).x),(z-at(i).z))-half);
       for(let i=0;i<=34;i+=1.22)low=min(low,hypot((x-spur(i).x),(z-spur(i).z))-9.1);
       if(level>y+.3&&Nature10.guard(x,z,level+.029,.266,1.872))blocked.push([f(x),f(z),f(level-y)])
    });
@@ -158,10 +210,10 @@
  function access(j){
    const q=Vbus.tieIns[j.sign>0?0:1],k=A[j.label].i,line=[];
    if(j.sign>0){
-      for(let p=k-12;p<k-6;p++)line.push(j.at(R[p].d-R[k].d,.781*R[p].w));
+      for(let p=k-12;p<k-6;p++)line.push(j.at(R[p].d-R[k].d,walkAt));
       line.push(...q.walks[-1],j.spur(28,6.31))
    }else{
-      for(let p=k+12;p>k+6;p--)line.push(j.at(R[p].d-R[k].d,.781*R[p].w));
+      for(let p=k+12;p>k+6;p--)line.push(j.at(R[p].d-R[k].d,walkAt));
       const x=q.crossing[1],i=q.walks[1].findIndex(a=>delta(a,x)<.015);
       if(i<0)issue(j.label,'人行横道未接上步行线');
       line.push(...q.walks[1].slice(0,i),...q.crossing.slice().reverse(),...q.walks[-1].slice(i+1),j.spur(28,6.319))
@@ -363,7 +415,7 @@
       for(let i=-76;i<=76;i++){
          const s=i*.422;
          if(k>0&&abs(s)<19)continue;
-         check('干道 '+f(s),w=>j.at(s,k*w),6.88,15)
+         check('干道 '+f(s),w=>j.at(s,k*w),6.88,half+3.5)
       }
       for(let d=6.613;d<=33;d+=.392)check('引道 '+f(d),v=>j.spur(d,k*v),5.692,16.75);
       for(let i=0;i<=43;i++){
@@ -381,7 +433,7 @@
      g[k]++;
      if(!first.some(v=>v[0]===k))first.push([k,fp(p),f(h)])
    };
-   for(let i=-57;i<=57;i++)for(let k=-25;k<=75;k++){
+   for(let i=-57;i<=57;i++)for(let k=-56;k<=119;k++){
       const s=i*.436+.042,w=k*.436+.037;
       const p=j.target(s,w);
       const line=j.at(s),d=max(0,w-j.d0),branch=j.spur(d);
@@ -429,7 +481,8 @@
    const result=j.out.corners=[];
    j.lips=[];j.paths={};
    if(!q.kerbs||!q.rails||!q.walks){issue(j.label,'尚未交付两侧转角');return}
-   if(abs(j.mid.w-11.6)>.065||abs(j.d0-10)>.135)issue(j.label,'标准断面',f(j.mid.w),f(j.d0));
+   if(M.width!==2*half||M.lanes!==12||M.median!==2||M.laneWidth!==3.25||
+       abs(j.mid.w-half)>.065||abs(j.d0-half)>.135)issue(j.label,'标准断面',f(j.mid.w),f(j.d0));
    for(let side of [-1,1]){
      const path=q.walks[side],edge=q.rails[side],kerb=q.kerbs[side];
      if(![path,edge,kerb].every(a=>a?.length>=3&&a.every(p=>Number.isFinite(p.x+p.y+p.z)))){
@@ -467,17 +520,26 @@
         clear:f(width),foot:f(slip),step:f(maxRise),samples:people.length,guarded:posts,unguarded:breaks,drop:f(ledge)};
      result.push(angles);
      // Rejoin the existing sidewalks in their own frames on either end.
-     let a=0,d=0,da=1e5,dd=1e5;
-     for(let i=0;i<=240;i++){
-       const u=i*.2,one=delta(start,at(side*u)),two=delta(end,j.spur(u));
-       if(one<da){da=one;a=u}
-       if(two<dd){dd=two;d=u}
+     const line=[],index=A[j.label].i+side*opening;
+     const a=abs(R[index].d-j.mid.d),da=kerbAt+(half-kerbAt)*.578,d=q.finish;
+     const dd=5.299+(A.width-5.299)*.578;
+     for(const [p,w] of [[edge.at(-1),A.width],[kerb.at(-1),5.299],[end,dd]]){
+        const v=j.spur(d,-side*w);
+        if(delta(p,v)>.038||abs(p.y-v.y)>.057)issue(j.label,'转角末端未接合',side,fp(p),fp(v))
      }
-     const line=[];
+     // Also check the outer half of the rail base between posts.
+     let bearing=0;
+     for(let i=1;i<edge.length;i++){
+        const p=step(edge[i-1],edge[i],.5),a=step(kerb[i-1],kerb[i],.5);
+        const t=offset(p,norm(a,p),.041);
+        if(!mesh.probe(t.x,t.z,t.y+.034,.015).length)bearing++
+     }
+     angles.bearings=edge.length-1;
+     if(bearing)issue(j.label,'栏杆外缘悬空',side,bearing);
      const ll=max(43,a+9);
      for(let i=ll;i>a+.18;i-=1.411){
         const r=clamp((i-a)/11,0,1);
-        line.push(at(i*side,L(da,min(10.11,j.mid.w*.867),r)))
+        line.push(at(i*side,L(da,walkAt,r)))
      }
      line.push(...path);
      for(let i=d+.75;i<max(d+7,34);i+=1.14){
@@ -498,7 +560,7 @@
  function crossings(j,mesh){
     const h=Vbus.tieIns[j.sign===1?0:1],c=h.crossing;
     if(!c||c.length!==2){issue(j.label,'支路无横道');return}
-    const marks={branch:0,main:0,curb:0,missing:0,height:0};
+    const marks={branch:0,main:0,stop:0,curb:0,missing:0,height:0};
     const remark=(p,place)=>{
        const y=surfaceAt(p.x,p.z,p.y+.249);
        // Neutral high-albedo paint, also when the colour attribute has
@@ -514,15 +576,20 @@
        }else marks.missing++
     };
     for(let side of [-1,1]){
-       const r=R[A[j.label].i+side*6];
-       for(let [p,w] of [[h.rails[side][0],1],[h.kerbs[side][0],.667]]){
-          const q={x:r.x-r.w*r.u*w,z:r.z-r.w*r.v*w,y:r.h};
+       const r=R[A[j.label].i+side*opening];
+       for(let [p,w] of [[h.rails[side][0],half],[h.kerbs[side][0],kerbAt],
+            [h.walks[side][0],kerbAt+(half-kerbAt)*.578]]){
+          const q={x:r.x-r.u*w,z:r.z-r.v*w,y:r.h};
           if(delta(p,q)>.038||abs(p.y-q.y)>.057)issue(j.label,'转角起端未接合',side,fp(p),fp(q))
        }
        for(let u=0;u<7;u++)remark(j.spur(h.walkS+.213,(.5+u)*.914*side),'branch');
        const axis=side*7.145+ A[j.label].i,p=R[Math.floor(axis)],d=L(p.d,p.next.d,axis-Math.floor(axis))-j.mid.d;
-       for(let i=-8;i<=8;i++)remark(j.at(d,.876*i),'main');
-       const stripe=[j.at(d,-10.016),j.at(d,10.016)];
+       // The main-road bars have 867 mm pitch from the centreline.
+       for(let i=-23;i<=23;i++)remark(j.at(d,.867*i),'main');
+       const bar=side*8.385+A[j.label].i,t=R[Math.floor(bar)];
+       const atBar=L(t.d,t.next.d,bar-Math.floor(bar))-j.mid.d;
+       for(const w of laneCentres)remark(j.at(atBar,-w*side),'stop');
+       const stripe=[j.at(d,-walkAt),j.at(d,walkAt)];
        trace(j,'主路横道 '+side,stripe,'');
        trace(j,'主路横道返程 '+side,stripe.slice().reverse(),'scooter');
        const passage=side===1?c:c.slice().reverse();
@@ -530,7 +597,7 @@
        trace(j,'支路横道骑行 '+side,passage,'scooter');
        if(min(...h.walks[side].map(p=>delta(p,side>0?c[1]:c[0])))>.035)issue(j.label,'支路过街错位',side)
     }
-    if(marks.missing)issue(j.label,'横道线不连续',marks);
+    if(marks.missing||marks.main!==94||marks.branch!==14||marks.stop!==12)issue(j.label,'横道线不连续',marks);
     marks.height=f(marks.height);j.out.markings=marks
  }
  function movements(j,side,inbound,near,v,walk=false){
@@ -651,17 +718,20 @@
  }
  function test(j){
     const {at,spur}=j;
+    // Preserve the original offset sweeps and also turn directly
+    // between the actual outer / inner lane centres and the branch.
     for(let [side,inbound,b,id] of [[-1,false,5.64,'顺向右转'],[1,false,-1.88,'逆向左转'],[1,true,5.64,'支路右转'],[-1,true,-1.88,'支路左转']]){
-       for(let v of [2.85,3.4]){
-         const path=movements(j,side,inbound,b,v);
-         trace(j,id+v,path,'scooter',true);driven(j,id+v,path)
+       for(let w of [b,b>0?laneCentres[5]:-laneCentres[0]])for(let v of [2.85,3.4]){
+         const path=movements(j,side,inbound,w,v),name=(w===b?'':'车道中心')+id+v;
+         trace(j,name,path,'scooter',true);driven(j,name,path)
        }
     }
     for(let k of [-1,1]){
        const main=(s,b)=>at(s*k,b*k);
-       for(let b of [1.88,3.3,3.45,5.64])trace(j,'主路直行'+k*b,Array.from({length:97},(_,i)=>main(-38+i*76/96,b)),'scooter',true);
+       for(let b of [1.88,3.3,3.45,5.64,...laneCentres])trace(j,'主路直行'+k*b,Array.from({length:97},(_,i)=>main(-38+i*76/96,b)),'scooter',true);
        for(let b of [7.81,8.51])trace(j,'主路过街'+k*b,Array.from({length:97},(_,i)=>at((-38+i*76/96)*k,b)),'');
-       trace(j,'背侧步道'+k,Array.from({length:97},(_,i)=>at((-38+i*76/96)*k,-8.33)),'')
+       trace(j,'背侧通行带'+k,Array.from({length:97},(_,i)=>at((-38+i*76/96)*k,-8.33)),'');
+       trace(j,'背侧步道'+k,Array.from({length:97},(_,i)=>at((-38+i*76/96)*k,-walkAt)),'')
     }
  }
  try{

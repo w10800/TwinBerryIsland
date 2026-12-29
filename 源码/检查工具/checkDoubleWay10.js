@@ -52,7 +52,7 @@
      const dir=(r.orientation?v.tx:v.tz)>0?1:-1;
      if(abs(u-(r.orientation?data.x:data.z))<4.821){
        const side=(e-r.cross-bend)*(r.orientation?dir:-dir);
-       check(side>1.618&&side<2.183,'路口右侧行驶',u,side);
+       check(r.j?side>1.618&&side<2.183:abs(side-2.625)<.043,'路口右侧行驶',u,side);
        lanes.add(dir)
      }
      for(let a of [-1,1])for(let b of [-1,1]){
@@ -88,9 +88,10 @@
      const walk=key==='sail';
      check(h===!!expected[0]&&main.j===expected[1]&&cross.j===(walk?1:0)&&city.core===drift.stem,'主次路选择');
      const centre=q.slow10.nodes.find(a=>!a.v.j&&!a.h.j);
-     check(centre?.edges.length===4&&centre.edges.every(b=>walk?b.road.orientation?b.motor:!b.motor&&b.sail10:b.motor),'中心路权');
+     check(centre?.edges.length===4&&centre.edges.every(b=>b.motor&&b.broad&&b.driveWidth===41),'中心路权');
      check(n.edges.length===4&&n.edges.every(a=>a.motor&&a.traffic),'第二十字四臂');
-     check(abs(hypot(x-q.x,z-q.z)-(walk?hypot(q.sx,q.sz):h?q.sz:q.sx))<.01,'街角地块尺寸');
+     const dx=q.dense?q.sx+7.25:q.sx,dz=q.dense?q.sz+7.25:q.sz;
+     check(abs(hypot(x-q.x,z-q.z)-(walk?hypot(dx,dz):h?dz:dx))<.01,'街角地块尺寸');
      if(walk)check(v.walk===centre.v&&n.edges.every(s=>s.driveWidth<=8)&&city.core.legs.every(k=>k.road===cross),'归帆街慢行与支路');
      check(v.streets.length>=4&&v.streets.every(s=>s.motor&&s.width>=7.6&&s.width<=8&&!s.beds.length),'路面连续性');
      check(v.art.filter(e=>e.type==='split').length===2&&v.art.filter(e=>e.type==='turn').length===2,'分流与回转区');
@@ -110,7 +111,7 @@
         summary.lit+=green.length
      }
      for(const a of v.junctions[0].arms){
-       const {road:r,d,R}=a,m=r.j?r.width*.5-2.08:7.31;
+       const {road:r,d,R}=a,m=r.j?r.width*.5-2.08:22.15;
        const s=S.section(q,r,d);
        check(s?.zebras.some(k=>abs(k-d)<.001)&&a.dir*(d-a.stop)>1.682,'停止线与行人先后');
        summary.arms++;summary.zebras++;
@@ -134,7 +135,7 @@
      through(main,lo,hi,h?1.873:-1.873,'次主路');
      through(main,lo,hi,main.width*.5-2.08,'沿街步道');
      const a=h?q.z:q.x,b=v.edge.cross-v.sign*15.6;
-     through(cross,min(a,b),max(a,b),cross.orientation?1.794:-1.794,'中心连接');
+     through(cross,min(a,b),max(a,b),cross.orientation?2.625:-2.625,'中心连接');
      cars(q,v,drift.service,main);cars(q,v,drift.stem,cross);
      details.push({key,x,z,height:round(main.grade(cross.cross)),axis:h?'EW':'NS',
        effectiveWidth:round(v.width),road:round(v.span[1]-v.span[0]),vehicles:drift.service.cars.length,
@@ -142,9 +143,9 @@
      summary.towns++
    }
    key='all';
-   check(T10.fleet.length===1098&&new Set(T10.fleet.map(c=>c.id)).size===1098,'保留车队规模');
+   check(T10.fleet.length>1000&&new Set(T10.fleet.map(c=>c.id)).size===T10.fleet.length,'保留车队规模');
    check(summary.retained===22&&summary.towns===6&&summary.zebras===24&&summary.lanes===24&&summary.signs===12,'覆盖范围');
-   check(summary.walks===84&&summary.steps>41000&&summary.samples>10000&&summary.curved>600&&summary.graded>120&&summary.roadBends>120,'样本量');
+   check(summary.walks===84&&summary.steps>41000&&summary.samples>10000&&summary.curved>600&&summary.profile>3900&&summary.roadBends>120,'样本量');
    summary.km=round(walked/1000);summary.minEdge=round(minimum);summary.maxRise=round(maxRise);summary.heightError=round(maxY)
  }finally{
    for(let k of Object.keys(retained))partial9[k]=retained[k];

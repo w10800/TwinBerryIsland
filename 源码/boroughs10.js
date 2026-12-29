@@ -454,7 +454,7 @@ function streetKit10(parent,mat,name,shadow=false){
 
 const Boroughs10=(()=>{
  'use strict';
- const plan=cityBlocks10(neighbourhoodPlan10(groundY,coast,Province.towns),groundY,coast);
+ const plan=GalleriaPlan10.plan(cityBlocks10(neighbourhoodPlan10(groundY,coast,Province.towns),groundY,coast));
  if(typeof TownWays10==='function')TownWays10(plan,groundY,coast);
  const terrain=gradeTowns10(plan);
  if(typeof jadeWestForm10==='function')jadeWestForm10(plan,terrain,groundY,coast);
@@ -2632,19 +2632,21 @@ const Boroughs10=(()=>{
  function guide(q){
    const b=q.hero;
    Trips.pick(q.name+' · 街区导览',q.theme+'街区　·　'+q.buildings.length+' 栋建筑。沿主街找店，进门后右后方有电梯。',[
+     ...(q.mall?[[q.mall.title+' · 商场导览',q.mall.theme+'　·　'+q.mall.cells.length+' 格　·　'+q.mall.wings.length+' 馆',()=>partial9.galleria.guide(q.mall),true]]:[]),
      ...[...(q.civicSites||[]),...(q.ravine?[q.ravine]:[])].filter(p=>p.entry).map(p=>[p.title,'步行指引 · '+Math.round(hypot(P.x-p.entry.x,P.z-p.entry.z))+' m',()=>navigateTo(p.id)]),
      ...(q.marine?[['蓝礁高廊','乘观景梯到 25 楼，走过两座塔之间的空中花园。',()=>warpTo('azureBridge')],
        ['潮风航线','在海港上空试飞，穿过八道光环。',()=>warpTo('azureFlight')],
        ['海风露台','到西南角的扇形海景露台坐坐。',()=>warpTo('azureDeck')],
        ['帆船泊位','走下海边的台阶，沿栈桥登上停泊的白帆号。',()=>warpTo('azureYacht')]]:
        [['城际观光接驳','免费乘车前往相邻街区',()=>Liner100.menu(q)]]),
-     ['去'+b.name,b.no+' 号 · '+b.n+' 层，另有顶层露台',()=>go(b),true],
+     ...(b?[['去'+b.name,b.no+' 号 · '+b.n+' 层，另有顶层露台',()=>go(b),!q.mall]]:[]),
      ['按门牌找店','本区 '+q.buildings.length+' 处，查看楼上空间，直接到店门口',()=>directory(q)],
      ...q.byShop.filter(rows=>rows.length).map(rows=>{
         const [a]=rows;return [storeNames[a.kind],a.no+' 号 · '+a.name,()=>go(a)]
      }),
      ...(partial9.woodlandGardens?.guide(q)||[]),
      ...(partial9.courts?.guide(q)||[]),
+     ...(q.mall?.walks||[]).map(p=>[p.title,p.stores,()=>navigateTo(p.id)]),
      ...(partial9.footbridge?.guide(q)||[]),
      ['查看本区地图','道路、楼宇和附近设施',()=>showMap(q.id)]
    ])
@@ -2652,10 +2654,13 @@ const Boroughs10=(()=>{
  const prompt={x:0,y:0,z:0,range:2.395,label:'街区',fn:()=>{},weight:.487};
  function forPlayer(){
    const town=districtAt(P.x,P.z);if(!town)return null;
+   const shop=partial9.galleria?.forPlayer(town);
+   if(shop)return shop;
    const b=lotAt(P.x,P.z,3.24);
    if(!b){
-      if(abs(P.x-town.x-8.1)<3.74&&abs(P.z-town.z-8.1)<3.74&&abs(P.y-town.G)<1.18){
-         Object.assign(prompt,{x:town.x+8.1,y:town.G,z:town.z+8.1,label:town.name+' · 街区导览',fn:()=>guide(town)});
+      const arrival=town.marine?8.1:22.4;
+      if(abs(P.x-town.x-arrival)<3.74&&abs(P.z-town.z-arrival)<3.74&&abs(P.y-town.G)<1.18){
+         Object.assign(prompt,{x:town.x+arrival,y:town.G,z:town.z+arrival,label:town.name+' · 街区导览',fn:()=>guide(town)});
          return prompt
       }
       return null
@@ -2711,6 +2716,8 @@ const Boroughs10=(()=>{
  }
  function location(x,y,z){
    const q=districtAt(x,z);if(!q)return '';
+   const gallery=partial9.galleria?.location(q,x,y,z);
+   if(gallery)return gallery;
    const b=lotAt(x,z,.1);
    if(!b||y>b.level[b.n]+3)return (q.ravine&&abs(q.ravine.x-x)<q.ravine.rx&&abs(q.ravine.z-z)<q.ravine.rz?q.ravine.name:q.eastCourt&&abs(q.eastCourt.x-x)<29&&abs(q.eastCourt.z-z)<24?q.centres.find(p=>p.type==='twin')?.name:q.civicSites?.find(p=>abs(p.x-x)<29&&abs(p.z-z)<24)?.name)||q.name;
    const k=relative(b,y);
@@ -2923,7 +2930,8 @@ const Boroughs10=(()=>{
        if(!q.marine)rect(a.x,a.z,a.rx*2||41,a.rz*2||40,spot(i)==='#337558'?'#79aba0':'#9aaaa0');
        symbol(i,ex(a.x),ez(a.z),11)
     }
-    dot(ex(q.x+8.24),ez(q.z+10),9,paper);dot(ex(q.x+8.24),ez(q.z+10),6,'#ba4434');
+    if(q.mall)partial9.galleria?.map(q,rect,road);
+    dot(ex(q.board.x),ez(q.board.z),9,paper);dot(ex(q.board.x),ez(q.board.z),6,'#ba4434');
     dot(56,151,21,navy);type('北',56,151,19,28,paper,'center');p.restore();
     dot(464,150,9,'#f6916c');type('你在这里',489,151,23,196,gold);
     for(let i=0;i<keys.length;i++){
@@ -2931,7 +2939,7 @@ const Boroughs10=(()=>{
        symbol(i,464,y,16);type(head.split(' · ').at(-1),496,y+2,25,242)
     }
     fill(28,485,712,45,'#234c59');
-    type(q.marine?'帆塔连廊    ·    海风号巴士':'街口可查步行路线    ·    城际接驳免费',384,508,22,669,paper,'center',500)
+    type(q.marine?'帆塔连廊    ·    海风号巴士':q.mall.title+'  ·  '+q.mall.cells.length+' 格商业区   /   三层连桥',384,508,22,669,paper,'center',500)
  }
  function marker(q){
     const g=new T.Group(),m=model(g,false);
@@ -2947,13 +2955,11 @@ const Boroughs10=(()=>{
     m.end();
     const artwork={drawing:'directory/'+q.key,pixels:552,paint:(p,w,h)=>guideArt(q,p,w,h)};
     for(let sign of [-1,1])R8.plaque(g,0,1.363,.103*sign,q.name,'',2.346,sign<0?PI:0,artwork);
-    g.position.set(q.x+8.236,q.G,q.z+10.017);
-    // Turn the map parallel to the north/south walk. Its 2.49 m span
-    // used to reach into the coach access path at x + 6.938.
-    // At Mirror Lake the south crossing also runs behind this panel.
-    // Swing the long edge towards the outer corner of the concourse,
-    // keeping its feet clear of both the crossing and the coach approach.
-    g.rotation.y=q.marine?0:q.key==='hearth'?126*rad:PI*.5;
+    g.position.set(q.x+(q.marine?8.236:24.926),q.G,q.z+(q.marine?10.017:24.386));
+    q.board=g.position;
+    // The vertical panel stands outside both 22.15 m walk axes. The
+    // Marine promenade retains the horizontal pier directory.
+    g.rotation.y=q.marine?0:PI*.5;
     block(g.position.x,g.position.z,2.493,.211,g.rotation.y/rad,q.G,q.G+2.331,'sign');
     q.near.add(g)
  }
@@ -2961,12 +2967,12 @@ const Boroughs10=(()=>{
    q.id=q.marine?'azurePier':'ward'+q.key;
    // Give arrivals a sightline to the theatre, arcade or paired towers.
    // Keep the guide two metres behind or to one side for both players.
-   const x=q.x+8.11,z=q.z+7.911;
+   const x=q.x+(q.marine?8.11:22.4),z=q.z+(q.marine?7.911:22.4);
    const arriveAt={bay:'west',aero:'hall',falls:'hall',sail:'walk',south:'west',
        quiet:'west',hearth:'west',seaside:'west',forest:'walk',garden:'podium',
        fruit:'west',lake:'west',head:'podium',red:'west',north:'walk'};
    const focus=arriveAt[q.key];
-   const aim=q.marine?q.hero:focus==='west'?q.centres.find(p=>p.x<q.x&&p.z>q.z):
+   const aim=q.marine?q.hero:focus==='west'?(q.centres.find(p=>p.x<q.x&&p.z>q.z)||q.mall.gate):
       focus==='hall'?q.centres[0]:q.sideSquare||q.centres.find(p=>p.type==='twin')||q.centres[0];
    let yaw=q.marine?-1.943:Math.atan2(aim.x-x,z-aim.z);
    let tilt=q.marine?.185:aim.type==='twin'||aim.type==='podium'?.218:aim.type==='oasis'?.012:.069;

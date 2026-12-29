@@ -28,37 +28,37 @@ const archipelagoPlants=(()=>{
  const map=new T.CanvasTexture(texture);map.flipY=false;map.anisotropy=min(4,ren.capabilities.getMaxAnisotropy());
  leaf.map=map;leaf.alphaTest=.39;leaf.shadowSide=T.DoubleSide;leaf.flatShading=false;
  const barkSet=typeof islandTextures!=='undefined'&&islandTextures.bark?islandTextures:null;
- // Tissue density, lateral vein relief and the pale central rib are baked once.
+ // Local UVs follow the midrib, not the largely empty margins of the
+ // scanned potted-palm atlas. One shared mip chain carries pigment,
+ // two slopes of the embossed vein network, and tissue translucence.
  const nLeaf=384,lamina=new Uint8Array(nLeaf*nLeaf*4);
  for(let y=0;y<nLeaf;y++)for(let x=0;x<nLeaf;x++){
-  let i=(x+nLeaf*y)*4,u=x/nLeaf,v=abs(2*y/nLeaf-1),side=y<nLeaf*.5?-1:1;
-  let axis=u-.127*v-.082*v*v+.009*sin(19*u+side*3.4)*v;
-  let line=(1+cos(142*axis+2.5*side+.62*sin(37*axis)))*.5;
-  let micro=.5+.5*sin(831*axis+4*sin(90*axis));
-  let vein=pow(line,8),rib=Math.exp(-v*max(27,u*75));
-  let fleck=.056*sin(96*x+sin(17.44*y))+.017*sin(472.1*x+334.8*y);
-  let edge=pow(v,11),b=.67+.16*cos(v*2.88)+fleck+.17*micro+.17*line+.17*vein+.36*edge;
-  let base=clamp(.76+.33*u,0,1);
-  lamina[i]=clamp(226*b*base+94*rib+19*edge,0,255);
-  lamina[i+1]=clamp(231*b*base+46*rib,0,255);
-  lamina[i+2]=clamp(208*b*base+26*rib,0,255);lamina[i+3]=255;
+  const i=(x+nLeaf*y)*4,u=(x+.5)/nLeaf,v=abs(2*(y+.5)/nLeaf-1),side=y<nLeaf*.5?-1:1;
+  const axis=u-.117*v-.079*v*v+.011*sin(18*u+side*3.4)*v;
+  const a=87*axis+.63*side+.74*sin(31*axis),b=431*axis+2.38*sin(79*axis);
+  const wave=.5+.5*cos(a),vein=pow(wave,7),rib=Math.exp(-v*max(26,u*61));
+  const speckle=.029*sin(96*x+sin(17.44*y))+.013*sin(472.1*x+334.8*y);
+  const margin=v*v*v*v,flow=sin(a)*(.26+vein)+.094*sin(b);
+  const pigment=.697+.117*wave+.023*cos(b)+speckle-.05*margin+.062*u;
+  lamina[i]=Math.round(255*pigment);
+  lamina[i+1]=Math.round(128+68*flow);
+  lamina[i+2]=Math.round(128-side*(94*rib+(17+13*v)*flow));
+  lamina[i+3]=Math.round(255*min(1,rib+.247*vein+.066*margin));
  }
  const tissue=new T.DataTexture(lamina,nLeaf,nLeaf);tissue.minFilter=T.LinearMipMapLinearFilter;
  tissue.magFilter=T.LinearFilter;tissue.generateMipmaps=true;tissue.needsUpdate=true;
  const shrub=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
  function wind(m,type){
-  m.customProgramCacheKey=()=>type+'v6';
+  m.customProgramCacheKey=()=>type+(type==='broadleaf'?'/lamina103':'v6');
   m.onBeforeCompile=sh=>{
    const coconut=type.startsWith('coconut');
    Object.assign(sh.uniforms,{timeFronds:waveTime,treeDusk:nightMix,sunToward:fx.dir,isleGrain:{value:lut},tissue:{value:tissue}});
    if(barkSet){sh.uniforms.barkTile={value:barkSet.bark};sh.uniforms.barkNor={value:barkSet.barkN||lut}}
-   if(!coconut){
-    sh.uniforms.veinsTex={value:flowers.paint.palmleaves};
-    sh.uniforms.veinsNor={value:flowers.paint.palmleavesN}
-   }
    const vary='varying vec2 botanical;varying vec3 folP;varying vec3 folN;\n';
    sh.vertexShader='uniform float timeFronds;\n'+vary+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   vec3 base=instanceMatrix[3].xyz;botanical=uv;
+   botanical=uv;
+   #ifdef USE_INSTANCING
+   vec3 base=instanceMatrix[3].xyz;
    float phase=dot(base.xz,vec2(.263,.374));
    float bend=sin(timeFronds*1.16+phase)+.53*sin(2.15*timeFronds+phase*.65+position.z*9.);
    ${coconut?`float spread=smoothstep(.43,.97,position.y);
@@ -66,14 +66,19 @@ const archipelagoPlants=(()=>{
       transformed.z+=spread*.006*sin(phase*.6+.72*timeFronds);
       transformed.y+=step(.235,uv.y)*spread*.015*sin(position.x*15.+phase+timeFronds*2.6)*uv.x;`:`transformed.x+=.024*max(0.,position.y)*bend;
       transformed.z+=.013*max(0.,position.y)*sin(timeFronds*1.72+phase+position.y*2.7);`}
-   folP=(instanceMatrix*vec4(transformed,1.)).xyz;
-   folN=normalize(mat3(instanceMatrix)*normal);
+   folP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+   #else
+   // Sheltered hotel plants are batched in local coordinates. Keep the
+   // blade bases fixed to the pots, even high on a balcony.
+   folP=(modelMatrix*vec4(transformed,1.)).xyz;
+   #endif
+   folN=inverseTransformDirection(transformedNormal,viewMatrix);
    `);
-   sh.fragmentShader=vary+'uniform float treeDusk;uniform vec3 sunToward;uniform sampler2D isleGrain,tissue,veinsTex,veinsNor;'+(barkSet?'uniform sampler2D barkTile,barkNor;':'')+'\n'+sh.fragmentShader;
+   sh.fragmentShader=vary+'uniform float treeDusk;uniform vec3 sunToward;uniform sampler2D isleGrain,tissue;'+(barkSet?'uniform sampler2D barkTile,barkNor;':'')+'\n'+sh.fragmentShader;
    sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float leafMask=${coconut?'step(.22,botanical.y)':'step(.0001,botanical.x)'};
    vec2 baseUv=folP.xz*.055+folP.y*.034;
-   float sieve=texture2D(isleGrain,baseUv).r;vec2 microVein=vec2(.0);
+   float sieve=texture2D(isleGrain,baseUv).r;
    ${coconut?`
     if(leafMask<.5) {
       vec2 trunkUV=vec2(botanical.x,botanical.y*26.);
@@ -89,36 +94,38 @@ const archipelagoPlants=(()=>{
          diffuseColor.rgb*=mix(vec3(1.),clamp(outer*4.9+.28+dot(rill,vec2(1.,.5)),.34,1.68),.61);`:''}
     }else diffuseColor.rgb*=.86+sieve*.14;
    `:`
-    if(leafMask>.5) {
-     vec2 leafUV=botanical.xy;
-     vec3 t=texture2D(tissue,leafUV).rgb;
-     float s=leafUV.x;
-     vec2 atlasUV=vec2(.222+.017*s+.306*(leafUV.y-.5)*pow(max(.001,sin(3.141593*(.27+.709*s))),.67),.368-.341*s);
-     vec3 blade=texture2D(veinsTex,atlasUV).rgb;
-     microVein=texture2D(veinsNor,atlasUV).rg-.5;
-     float value=clamp(.561+2.86*blade.g+.43*(sieve-.4),.53,1.59);
-     diffuseColor.rgb*=t*value*vec3(1.143,1.095,.873);
-     diffuseColor.rgb+=blade*vec3(.109,.096,.041)*smoothstep(.08,.67,s);
-     diffuseColor.rgb*=.97+.127*texture2D(isleGrain,folP.xz*.735+folP.y*.16).b;
-     float rib=1.-smoothstep(.0,.018,abs(leafUV.y-.5));
-     diffuseColor.rgb+=vec3(.035,.041,.012)*rib;
-     float g=abs(leafUV.y-.5)*2.;
-     float tear=smoothstep(.956,.991,sin(leafUV.x*44.-g*4.32));
-     if(g>.925&&tear>.55&&leafUV.x>.32)discard;
-    }
+    // Gradients remain defined at leaf/flower boundaries. Filtered
+    // relief fades to neutral automatically on distant, thin blades.
+    vec4 cells103=texture2D(tissue,botanical);
+    vec2 slope103=(cells103.gb-vec2(128./255.))*.49*leafMask;
+    float rib103=cells103.a*leafMask;
+    vec3 tint103=vec3(1.282,1.244,1.087)*cells103.r*(1.+.26*(sieve-.4));
+    diffuseColor.rgb*=mix(vec3(1.),tint103,leafMask);
+    diffuseColor.rgb+=rib103*(diffuseColor.rgb*vec3(.35,.24,.09)+vec3(.043,.045,.009));
    `}
    `);
    if(!coconut)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-     normal=normalize(normal+vec3(microVein*1.31,0.));`);
+     // Resolve the micro-slopes along the local veins, so a camera
+     // turn cannot make a specular highlight move to another edge.
+     vec3 px103=dFdx(-vViewPosition),py103=dFdy(-vViewPosition);
+     vec3 dx103=cross(py103,normal),dy103=cross(normal,px103);
+     vec2 ux103=dFdx(botanical),uy103=dFdy(botanical);
+     vec3 U103=dx103*ux103.x+dy103*uy103.x,V103=dx103*ux103.y+dy103*uy103.y;
+     float norm103=inversesqrt(max(max(dot(U103,U103),dot(V103,V103)),1.e-14));
+     normal=normalize(normal+(U103*slope103.x+V103*slope103.y)*norm103);`);
    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 eyeF=normalize(cameraPosition-folP);
-    float edgeGlow=.27+.73*pow(1.-abs(dot(eyeF,normalize(folN))),2.);
+    float edgeGlow=.27+.73*pow(max(0.,1.-abs(dot(eyeF,normalize(folN)))),2.);
     float forward=pow(max(.0,dot(-eyeF,sunToward)),4.);
     vec3 Lsun=mat3(viewMatrix)*sunToward;
     float litBack=max(.0,dot(-normal,Lsun));
     float transparency=(.135*litBack+.49*forward)*(.51+edgeGlow);
+    ${coconut?'':`
+    transparency=(.236*litBack+.35*forward)*(.58+.52*edgeGlow)*(1.-.45*rib103);
+    outgoingLight+=diffuseColor.rgb*vec3(.075,.093,.052)*leafMask*(1.-.67*treeDusk);
+    `}
     outgoingLight+=diffuseColor.rgb*vec3(1.46,1.22,.51)*(.063+transparency)*leafMask*(1.-treeDusk*.68);
-    float wax=pow(abs(dot(normalize(folN),normalize(eyeF+sunToward))),22.);
+    float wax=pow(clamp(abs(dot(normal,normalize(mat3(viewMatrix)*(eyeF+sunToward)))),0.,1.),24.);
     outgoingLight+=leafMask*vec3(.079,.093,.051)*wax*(1.-treeDusk*.5);
     #include <opaque_fragment>`);
   }
@@ -145,7 +152,13 @@ const archipelagoPlants=(()=>{
      if(bucket.length<2)continue;
      let old=bucket.map(i=>new V().fromBufferAttribute(norm,i));
      old.forEach((n,i)=>{
-       const v=n.clone();for(let h of old)if(n.dot(h)>.51)v.add(h);
+       const v=n.clone(),j=bucket[i]*2;
+       const spine=uv[j]>.004&&abs(uv[j+1]-.5)<.001;
+       for(let h of old){
+         const same=n.dot(h);
+         if(same>.51)v.add(h);
+         else if(spine&&same<-.5)v.addScaledVector(h,-.55)
+       }
        if(v.lengthSq()>.001){v.normalize();norm.setXYZ(bucket[i],v.x,v.y,v.z)}
      });
    }
@@ -195,7 +208,10 @@ const archipelagoPlants=(()=>{
    const width=([.124,.023,.081,.14,.047,.165][style])*rng(.78,1.21);
    const hue=color(pick(palettes[style]),rng(.79,1.19));
    const p=(u,k)=>{
-    let span=pow(max(0.,sin(PI*u)),.67)*width*(.79+.514*u);
+    // The reduced mesh reads the end rows of the full strips, including
+    // their normals. Keep a sub-millimetre neck and tip instead of a
+    // collapsed end row whose zero normal survives into the reduced LOD.
+    let span=(.0048+pow(max(0.,sin(PI*u)),.67))*width*(.79+.514*u);
     if(style===3)span*=(.728+.39*sin(PI*u)+.045*sin(u*PI*8+a))*(1.+.047*k*sin(u*25.+q));
     let d=reach*u,roll=slant+twist*u+.21*cos(7*u+slant),across=span*k,drop=-.37*abs(across)+sin(roll)*across;
     drop+=.031*sin(36*u+a)*span*k+.063*sin(19*u+4*a)*across;

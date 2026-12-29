@@ -115,6 +115,8 @@ const Shelter10=(()=>{
     if(x< -100&&x> -220&&z< -10&&z> -76&&y>1.4&&y<48&&
        (Retreat.rooms.some(s=>abs(s.x-x)<11&&abs(s.z-z)<7&&abs(s.y-y)<3.5)||
           (x> -188&&x< -132&&z< -23&&z> -48&&roofAt(x,y,z))))return 'lodge';
+    const ward=Boroughs10.districtAt(x,z);
+    if(ward?.mall&&Galleria10.location(ward,x,y,z))return 'shop';
     const b=Boroughs10.lotAt(x,z);
     if(b&&y>=b.F-.21&&y<b.level[b.n]-.13){
        const u=((x-b.x)*b.c-(z-b.z)*b.s)*(b.hand||1),v=(z-b.z)*b.c+(x-b.x)*b.s;

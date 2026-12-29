@@ -137,12 +137,14 @@ const Lookout=(()=>{
    optics.reset();
    const query=new URLSearchParams(location.hash.slice(1));
    const target=query.get('visit'),place=query.get('place');
+   if(!NET&&query.has('bay')&&BayDirectory103.openLink(query.get('bay')))return;
    if(NET)return;
    // Offline atlas links refer only to the same public landmarks offered
    // by the map. Normal floor, occupancy and hotel access rules apply.
    if(place&&atlasOrder.includes(place)&&bySpot(place)){
       const n=query.get('door');
       if(n&&Boroughs10.visitNumber(place,n))return;
+      if(query.has('gallery')&&Galleria10.fromAlbum(place,query.get('gallery')))return;
       warpTo(place,{silent:true})
    }
    else if(target&&Trips.list.some(([id])=>target===id))Trips.show(target)

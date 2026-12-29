@@ -127,11 +127,14 @@ const Islets10=(()=>{
    for(let k of both)strip.panel(x+k*(w*.5-.061),h-.019,z,.052,.055,d,brass,metal)
   }
   deck(0,L,10,5,.62);
+  const pierWood=typeof pierFinish10==='function'?pierFinish10():ipe;
+  s.piles=[];
   for(let i of both){
    for(let j=1;j<=3;j++)deck(i*(5+.46*(j-.5)),L,.46,2.45,.62-.157*j);
    for(let k of [-1,1]){
     let x=i*4.487,z=L+1.982*k;
-    strip.disc(x,.029,z,.151,1.87,dark,metal,8);
+    s.piles.push({...pt(x,z),r:.151,head:k===1});
+    strip.disc(x,.029,z,.151,1.87,0x936a47,pierWood,14);
     strip.disc(x,.89,z,.164,.118,amber,lit,9);wall(x,z,.312,.312,-1.4,.976,'post')
    }
   }
@@ -143,6 +146,7 @@ const Islets10=(()=>{
    wall(x,(end+shore)/2,.09,end-shore,level-.1,level+1.038,'rail');
    for(let j=0;j<6;j++){
     let z=lerp(shore,end,j/5);
+    if(rim(x,z)>.25)s.piles.push({...pt(x,z),r:.082});
     strip.disc(x,.984,z,.082,3.466,brass,metal,8);wall(x,z,.156,.156,-1.2,2.717,'post');
     strip.disc(x,2.712,z,.106,.065,amber,lit,8);glow(x,2.716,z)
    }

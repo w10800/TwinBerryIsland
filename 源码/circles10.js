@@ -11,8 +11,8 @@ const Circles10=(()=>{
     resort:[0x954c3b,0xc19561,0xefe0c3,0x5c8f66,0xf1b497]
  };
  const styles={
-    hearth:{pair:'horizontal',nodes:[[0,0]],name:'月影双环'},
-    grove:{pair:'vertical',nodes:[[0,0]],name:'青藤双环'},
+    hearth:{nodes:[[-1,-2],[1,-2]],name:'月影双环'},
+    grove:{nodes:[[-1,-1],[-1,1]],name:'青藤双环'},
     east:{nodes:[[-1,-2],[-1,-1]],name:'碧湾环路'},
     resort:{nodes:[[-1,2],[1,2]],name:'鹭湾双汀'}
  };

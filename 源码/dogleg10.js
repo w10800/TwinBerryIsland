@@ -22,13 +22,13 @@ const Dogleg10=(()=>{
  }
  // Turn before the occupied intersection. Extra space on the centre side
  // keeps the turning bus clear of both 4.32 m coach tracks.
- const inset=r=>r.j?11.37:16.13;
+ const inset=r=>r.j?11.37:30.73;
  // The riverside service follows the northern terraces. The east shuttle
  // bends round the art promenade and returns to the surveyed shop apron.
  // Add it to the same road samples used by relocation, asphalt and tyres.
  function align(q,r,curves){
    const river=q.key==='riverbend';
-   if(!r.orientation||r.j!==(river?-1:0))return;
+   if(!river||!r.orientation||r.j!==-1)return;
    const a=river?q.x-q.sx+20:q.x+21,b=river?q.x-23:q.x+q.sx-31;
    curves.push({a,b,bow:river?4.74:2.83,inv:1/(b-a)});
    curves.sort((p,q)=>p.a-q.a)
@@ -62,8 +62,8 @@ const Dogleg10=(()=>{
     };
     for(let [dir,i] of Object.entries(map)){
        const h=bearing(dir),j=sign(dir),s=get(h,0,j);
-       if(!s||s.bus||s.service.length)throw Error('Dogleg at scheduled lane '+q.key+'/'+dir);
-       s.motor=false;s.kind='promenade';s.mall10=dir;
+       if(!s)continue;
+       // The parallel service remains, but its original trunk is open.
        plazas.push(s);
        promote(get(h,i,j),true);
        promote(get(!h,j,i),false)

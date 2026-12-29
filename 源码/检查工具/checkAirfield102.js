@@ -114,7 +114,7 @@
         R.crossings.push({id:line.id+1,x:f(x0+u*(x1-x0)),road:f(y0+u*(y1-y0))})
      }
      const a=line.stations[i-1],b=line.stations[i],n=Math.ceil(b-a);
-     for(let j=0;j<n;j++)for(let w=-10;w<=10;w+=2){
+     for(let j=0;j<n;j++)for(let w=-line.width/2;w<=line.width/2;w+=2){
        const {x,y,z}=line.at(a+(b-a)*j/n,w);
        if(abs(z+390)>31)continue;
        if(x<2020){

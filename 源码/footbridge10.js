@@ -1,9 +1,9 @@
-// Footbridges on the outer half of the existing 4 m pavements.
+// Footbridges on the outside of the six-lane carriageways.
 // Install after CitySquares10 and before Ecology10 and physics. Coordinates
 // are metres in the town frame, x east, z south, y above the street grade.
 const Footbridge10=(()=>{
  'use strict';
- const H=6.84,B=1.78,C=8.89,W=2.02,stairRun=39*.315+2*1.56,beltRun=36*.36;
+ const H=6.84,B=1.78,C=23.77,W=2.02,stairRun=39*.315+2*1.56,beltRun=36*.36;
  const banks=[-1,1],bridges=[],byTown=new Map(),held=[],areas=[];
  const programme=[
    ['step','云帆',0],['bay','会展廊',1],['river','星链',4],
@@ -40,19 +40,19 @@ const Footbridge10=(()=>{
  function obstacles(q,r){
    const seen=new Set(),items=[];
    if(typeof walls==='undefined')return items;
-   for(let x=r.a-3;x<r.b+5;x+=5)for(let z=q.z-14;z<q.z+17;z+=5){
+   for(let x=r.a-3;x<r.b+5;x+=5)for(let z=q.z-28;z<q.z+31;z+=5){
      for(let b of walls.get(locKey(x,z))||[]){
        if(seen.has(b))continue;
        seen.add(b);
        if(b.top<q.G+.069||b.bottom>q.G+14.9)continue;
        let rx=abs(b.c)*b.w+abs(b.s)*b.d,rz=abs(b.c)*b.d+abs(b.s)*b.w;
-       if(abs(b.z-q.z)<rz+11.32)items.push([b.x,b.z,rx+.22,rz+.22])
+       if(abs(b.z-q.z)<rz+25.32)items.push([b.x,b.z,rx+.22,rz+.22])
      }
    }
    return items
  }
  function site(q,kind){
-   const r=q.streets.find(r=>r.orientation&&r.j===0&&abs(r.width-20)<.01);
+   const r=q.streets.find(r=>r.orientation&&r.j===0&&abs(r.width-48)<.01);
    if(!r||abs(r.cross-q.z)>.01)return null;
    const auto=kind===1||kind===4,len=auto?beltRun:stairRun;
    const z=r.cross,cross=q.streets.filter(e=>!e.orientation&&e.a<z+12&&e.b>z-12);
@@ -76,12 +76,19 @@ const Footbridge10=(()=>{
    for(const [x,v,h] of Boroughs10.parkTrunks||[])if(abs(v-z)<18)excluded.push([x,v,2+h*.29,2+h*.29]);
    for(let e of q.ways10?.ends||[])if(Number.isFinite(e.x)&&Number.isFinite(e.z))excluded.push([e.x,e.z,15.8,15.8]);
    for(const p of [...(typeof spots==='undefined'?[]:spots),...(typeof acts==='undefined'?[]:acts)]){
-     if(abs(p.z-z)<15&&p.x>r.a&&p.x<r.b)excluded.push([p.x,p.z,3.41,3.41])
+     if(abs(p.z-z)<29&&p.x>r.a&&p.x<r.b)excluded.push([p.x,p.z,3.41,3.41])
    }
    const frontage=q.buildings.filter(b=>abs(b.z-z)<68);
-   const trees=q.trees.filter(p=>abs(p[1]-z)<17);
+   const trees=q.trees.filter(p=>abs(p[1]-z)<31);
    let best=null;
    function clear(rect){
+      const mx=.5*(rect.l+rect.u),mz=.5*(rect.a+rect.b);
+      if(q.mall&&GalleriaPlan10.reserved(q,mx,mz,rect.u-mx,rect.b-mz,2.47))return false;
+      // Approach treads need headroom under the extended civic canopies,
+      // including the folded skins that are absent from the box index.
+      for(let u=rect.l;u<=rect.u+.1;u+=1.26)for(let v=rect.a;v<=rect.b+.1;v+=1.26)
+         if(Skins10.overlaps(u,v,q.G+.371,q.G+11.65,.81))return false;
+      for(let u=rect.l;u<=rect.u+1;u+=1)if(SlowStreets10.half(q,r,u)<23.99)return false;
       if(easement(q,rect.l,rect.u)||rect.l<r.a+26||rect.u>r.b-26||offset(q.x,rect.l,rect.u)<102)return false;
       for(const e of cross)if(offset(e.cross,rect.l,rect.u)<e.width*.5+7.83)return false;
       for(const t of excluded)if(overlaps(t[0],t[1],t[2],t[3],rect))return false;
@@ -90,7 +97,7 @@ const Footbridge10=(()=>{
    for(let n=Math.ceil(r.a+26);n<r.b-26;n+=1){
      const x=n+.25;
      if(abs(x-q.x)<105||cross.some(e=>abs(e.cross-x)<e.width/2+9.5))continue;
-     const span={l:x-B-.48,u:x+B+.48,a:z-10.06,b:z+10.06};
+     const span={l:x-B-.48,u:x+B+.48,a:z-24.94,b:z+24.94};
      if(!clear(span))continue;
      const A=banks.map(bank=>banks.map(hand=>{
        const rect=footprint(x,z,hand,bank,len);
@@ -141,10 +148,10 @@ const Footbridge10=(()=>{
    for(const tree of conflict){
      const [x,v,h]=tree;
      let next=null;
-     if(abs(abs(v-z)-8.959)<.09)for(let i=2;i<=174&&!next;i+=1){
+     if(abs(abs(v-z)-22.959)<.09)for(let i=2;i<=174&&!next;i+=1){
        for(let hand of banks){
          let a=x+i*hand;
-         if(easement(q,a-5,a+5)||(a-q.x)*(x-q.x)<0||a<r.a+23||a>r.b-23||abs(a-q.x)<103||abs(r.grade(a)-q.G)>.018||
+         if(SlowStreets10.half(q,r,a)<23.99||easement(q,a-5,a+5)||(a-q.x)*(x-q.x)<0||a<r.a+23||a>r.b-23||abs(a-q.x)<103||abs(r.grade(a)-q.G)>.018||
           reserved(a,v,1.48+h*.291)||coast(a,v)>-15)continue;
          if(q.streets.some(s=>!s.orientation&&s.a<z+11&&s.b>z-11&&abs(a-s.cross)<s.width*.5+6.5)||
           keep.some(t=>hypot(t[0]-a,t[1]-v)<6.62)||
@@ -202,26 +209,32 @@ const Footbridge10=(()=>{
  }
  function deck(b,m,f,l){
    const c=b.col;
-   box(b,0,0,2*B,19.8,H-.718,H,'slab');
-   m.panel(0,H-.252,0,B*2,.496,19.8,soffit);
-   m.panel(0,H-.062,0,2*B-.07,.124,19.8,linen,R8.travertine);
-   l.panel(0,H-.283,0,B*2,.557,19.8,white);
+   box(b,0,0,2*B,49.56,H-.718,H,'slab');
+   m.panel(0,H-.252,0,B*2,.496,49.56,soffit);
+   m.panel(0,H-.062,0,2*B-.07,.124,49.56,linen,R8.travertine);
+   l.panel(0,H-.283,0,B*2,.557,49.56,white);
    for(let side of banks){
-     m.panel(side*1.499,H-.413,0,.372,.608,19.81,c);
-     m.panel(side*1.499,H-.664,0,.438,.108,19.817,ink);
-     m.panel(side*1.742,H-.274,0,.114,.194,19.826,c);
-     m.panel(side*1.805,H-.393,0,.028,.038,19.826,ice,lit);
-     m.panel(side*1.191,H+.004,0,.085,.008,19.742,c);
-     m.panel(side*1.105,H+.004,0,.034,.008,19.742,bronze);
-     rail(b,m,f,[side*1.717,-7.928],[side*1.717,7.928],c);
-     l.panel(side*1.721,H+.614,0,.103,1.226,15.961,c);
-     for(let k=-5;k<=5;k++)f.panel(side*.935,H-.496,k*1.47,.068,.018,.749,warm,lit)
+     m.panel(side*1.499,H-.413,0,.372,.608,49.561,c);
+     m.panel(side*1.499,H-.664,0,.438,.108,49.5617,ink);
+     m.panel(side*1.742,H-.274,0,.114,.194,49.5626,c);
+     m.panel(side*1.805,H-.393,0,.028,.038,49.5626,ice,lit);
+     m.panel(side*1.191,H+.004,0,.085,.008,49.502,c);
+     m.panel(side*1.105,H+.004,0,.034,.008,49.502,bronze);
+     rail(b,m,f,[side*1.717,-22.808],[side*1.717,22.808],c);
+     l.panel(side*1.721,H+.614,0,.103,1.226,45.721,c);
+     for(let k=-14;k<=14;k++)f.panel(side*.935,H-.496,k*1.47,.068,.018,.749,warm,lit)
    }
-   for(let j=-5;j<=5;j++)m.panel(0,H-.588,j*1.642,2.693,.167,.173,steel);
-   for(let i=-15;i<=15;i++)f.panel(0,H+.005,i*.629,3.374,.011,.018,steel);
-   for(let j=-10;j<=10;j++)f.panel(0,H+.012,j*.811,.031,.011,.522,amber);
+   for(let j=-14;j<=14;j++)m.panel(0,H-.588,j*1.642,2.693,.167,.173,steel);
+   for(let i=-39;i<=39;i++)f.panel(0,H+.005,i*.629,3.374,.011,.018,steel);
+   for(let j=-28;j<=28;j++)f.panel(0,H+.012,j*.811,.031,.011,.522,amber);
    for(let [i,bank] of banks.entries()){
      const hand=b.arms[i],z=C*bank;
+     // Widen the outer walk locally. Both full stair runs sit outside
+     // the continuous 22.15 m through line, including the plinths.
+     const w=b.len+B*2+4,x=hand*(b.len*.5+.91);
+     m.panel(x,-.139,z,w,.278,2.94,soffit,R8.travertine);
+     l.panel(x,-.142,z,w,.284,2.94,soffit);
+     box(b,x,z,w,2.94,-.278,0,'slab');
      // A transverse frame at the head of the stair is wholly behind the
      // clear pedestrian route, even at the base plate and on the flare.
      m.panel(0,.152,z,1.653,.304,1.356,steel);
@@ -237,8 +250,8 @@ const Footbridge10=(()=>{
      box(b,0,z,.879,.791,0,4.558,'column');
      box(b,0,z,1.653,1.356,0,.32,'column');
      box(b,0,z,3.352,1.274,4.424,H-.52,'column');
-     rail(b,m,f,[-1.717,9.836*bank],[1.717,9.836*bank],c,false);
-     rail(b,m,f,[-1.717*hand,bank*7.926],[-1.717*hand,bank*9.836],c);
+     rail(b,m,f,[-1.717,24.716*bank],[1.717,24.716*bank],c,false);
+     rail(b,m,f,[-1.717*hand,bank*22.806],[-1.717*hand,bank*24.716],c);
      // The deck turns into a flight only through the unguarded opening.
      for(let j=0;j<4;j++){
        f.panel(hand*(1.219+j*.113),H+.013,z,.069,.017,1.583,amber);
@@ -349,6 +362,19 @@ const Footbridge10=(()=>{
    function post(x,z,top,paint){
      beam([x,H,z],[x,top,z],.126,.136,paint);
      box(b,x,z,.139,.137,H,top,'stanchion')
+   }
+   // A pair of side trusses extends each central lantern to the new
+   // landings. The chords stay clear of the entrance openings.
+   for(let bank of banks)for(let side of banks){
+      const p=(u,h)=>[side*1.861,H+h,bank*(7.62+u*14.97)];
+      chord(p(0,1.61),p(1,1.61),.216,.197,c);
+      chord(p(0,-.242),p(1,-.242),.295,.197,c);
+      for(let j=0;j<8;j++){
+         const a=p(j/8,j%2?1.61:-.242),d=p((j+1)/8,j%2?-.242:1.61);
+         beam(a,d,.131,.131,j%2?white:c);
+         box(b,a[0],(a[2]+d[2])*.5,.185,1.764,H-.252,H+1.708,'rail')
+      }
+      edge(p(0,1.452),p(1,1.452))
    }
    // Two skins share a folded sheet collision, including the translucent
    // portion. No false, horizontal ceiling in the middle of an arch.
@@ -585,6 +611,7 @@ const Footbridge10=(()=>{
    }]]
  }
  detailCallbacks.push(update);game.tick(move);
- return {bridges,byTown,root,areas,held,reserved,map,guide,update,move,height:H}
+ return {bridges,byTown,root,areas,held,reserved,map,guide,update,move,height:H,landingOffset:C}
 })();
 partial9.footbridge=Footbridge10;
+Boulevard10.finish(Footbridge10);

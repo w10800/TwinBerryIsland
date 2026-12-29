@@ -1,5 +1,8 @@
 (()=>{
  const a=Arteries10,districts=Boroughs10;
+ const centres=Array.from({length:6},(_,i)=>1+3.25*(i+.5));
+ const offsets=[0,...[-1,1].flatMap(k=>[...centres,22.15].map(x=>k*x))];
+ const probes=offsets.concat([-23.99,-20.499,20.499,23.99]);
  const lines=a.routes,failed=[],round=v=>+v.toFixed(3),map=data.districts.towns,visited=new Set([map[0][0]]);
  let checks=0,distance=0,travel=0,steep=0,roadGap=1e6,spare=1e6,coverage=0;
  const check=(ok,tag,desc)=>{checks++;if(!ok&&failed.length<18)failed.push([tag,desc])};
@@ -24,10 +27,10 @@
  let joins=0;
  // These traces measure the permanent road geometry down the centre
  // of the intersection. Active driver yielding is covered by checkTraffic10.
- const moving=partial9.traffic;
+ const moving=partial9.traffic,coaches=partial9.liner;
+ partial9.traffic=null;partial9.liner=null;
+ try{
  function enter(id,pt,reverse){
-   partial9.traffic=null;
-   try{
    const t=districts.towns.find(q=>q.key===id),z=[t.x,t.z,t.G],s=reverse?pt:z,d=reverse?z:pt;
    const paired=t.circles10?.find(c=>c.wells.length===2);
    const horizontal=abs(d[0]-s[0])>abs(d[1]-s[1]);
@@ -54,10 +57,11 @@
       checks++
    }
    state.travel='';joins++
-   }finally{partial9.traffic=moving}
  }
  for(let r of lines){
     const {length,points:p}=r;
+    check(r.width===48&&r.lanes===12&&r.median===2&&r.laneWidth===3.25,'断面',r.id);
+    check(r.row.some(v=>v.swale)&&a.lamps.some(p=>p.line===r.id),'绿化与照明',r.id);
     for(let [id,port,pt] of [[r.a,r.portA,p[0]],[r.b,r.portB,p.at(-1)]]){
        let [,name,x,z,w,d,t,y]=towns[id];
        enter(id,pt,false);enter(id,pt,true);
@@ -68,7 +72,7 @@
        steep=max(steep,abs(q[2]-b[2])/d);
        for(let n of [0,.3,.62,.91]){
          let at=r.stations[j-1]+n*d;
-         for(let k of [-9.99,-6,-3,0,3,6,9.99]){
+         for(let k of probes){
            let v=r.at(at,k),y=a.surface(v.x,v.z,v.y);
            let delta=y-groundY(v.x,v.z);
            if(y!==null)roadGap=min(roadGap,delta);
@@ -79,11 +83,11 @@
        }
        for(let [id,name,x,z,w,d] of map){
           if(id===r.a||id===r.b)continue;
-          const radius=hypot((q[0]-x)/w,(q[1]-z)/d)-10.6/min(w,d);
+          const radius=hypot((q[0]-x)/w,(q[1]-z)/d)-(a.half+.6)/min(w,d);
           spare=min(spare,radius);
        }
     }
-    for(let dir of [1,-1])for(let k of [-8,-4.5,-1.53,0,1.53,4.5,8])walk(r,k,dir,k?'scooter':'')
+    for(let dir of [1,-1])for(let k of offsets)walk(r,k,dir,k&&abs(k)<a.curb?'scooter':'')
  }
  const ferry=Ferry10.route(11);let at,dist=1e3,water=1e3,gap=1e3,contact=0;
  for(let d=0;d<=ferry.length;d+=.381){
@@ -94,7 +98,7 @@
      if(a.distance(x,z)>0)continue;
      const h=a.surface(x,z,200); if(h==null)continue;
      contact++;
-     if(k===0&&abs(a.distance(x,z)+10)<dist){at=[x,z,h].map(round);dist=abs(a.distance(x,z)+10)}
+     if(k===0&&abs(a.distance(x,z)+a.half)<dist){at=[x,z,h].map(round);dist=abs(a.distance(x,z)+a.half)}
      water=min(water,h-1.031);
      const o=solidAtFoot(x,z,0,.45,7.031,false);
      check(!o,'艇线净空',[x,z,o?.kind]);
@@ -111,4 +115,5 @@
  const res={failed,checks,travel,joins,distance:round(distance),length:round(lines.reduce((m,r)=>m+r.length,0)),roads:lines.length,connected:visited.size,maxGrade:round(steep*100),cutCells:a.cutCells,minGap:round(roadGap),otherTown:round(spare),ferry:{at,clearance:round(water),nearestPier:round(gap),checks:contact},bytes,triangles,draws,ports:a.portMap};
  clearKeys();place(1.523,-23.619,PI,0,1.622);
  return JSON.stringify(res)
+ }finally{partial9.traffic=moving;partial9.liner=coaches}
 })()

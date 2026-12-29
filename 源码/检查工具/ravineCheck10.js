@@ -84,7 +84,7 @@
  }
 
  const parks=CitySquares10.gardens,variants=new Set(),sides=new Set(),rows=[];
- const stats={parks:parks.length,paths:0,steps:0,actions:0,trees:0,endpoints:0,frames:0,ribbons:0,markers:0,lipContacts:0,photos:0,rail:0,docks:0,stock:0};
+ const stats={parks:parks.length,paths:0,steps:0,actions:0,trees:0,endpoints:0,frames:0,ribbons:0,markers:0,lipContacts:0,photos:0,rail:0,docks:0,stock:0,arrivals:0,lanes:0,walkways:0,deckProbes:0,channelProbes:0};
  let maxRise=0,maxWalkGap=0,maxRenderGap=0,maxStemGap=0;
  const snapshot=Trips.snapshot;
  try{
@@ -97,11 +97,18 @@
        const {info:s,at}=p;key=p.id;variants.add(p.variant);sides.add(p.a);
        const hitMesh=scan(p.main);
        const gap=(v,target)=>hypot(v.x-target.x,v.z-target.z,v.y-target.y);
-       const first=at(0,0,8.5);
+       const first=at(0,0,22.15),bridge=s.bridge;
+       test(bridge?.edgeZ===24&&bridge?.entryZ===22.15&&bridge?.railZ>24.17,'bridge dimensions',bridge);
+       for(const seat of [0,1]){
+          const point=warpSite(p.id,seat);
+          if(test(point&&abs(point.y-p.y)<.16&&gap(first,point)<2.4&&
+             !solidAtFoot(point.x,point.z,point.y,.392,1.844,false),'arrival',seat,point?.x,point?.z))stats.arrivals++
+       }
        test(gap(first,p.entry)<.007,'entry',r(first.x),r(first.z));
        test(s.trees.length>0&&s.paths.length>=7&&s.sites.length>=4,'missing data');
        let roots=0,bad=0;
        for(let [u,h,v,t] of s.trees){
+          test(abs(v)>27&&abs(u)<bridge.extent-.8,'tree in road envelope',r(u),r(v));
           const a=at(u,h,v),list=walls.get(locKey(a.x,a.z))||blank;
           const trunk=list.find(o=>o.kind==='trunk'&&hit(o,a.x,a.z,.031)&&o.bottom<a.y+.162&&o.top>a.y+.99);
           if(!trunk){bad++;test(false,'missing trunk',r(u),r(v),r(a.x),r(a.z));continue}
@@ -112,15 +119,48 @@
           test(trunk.bottom<=a.y&&trunk.top>a.y+t*.55,'trunk extent',r(u),r(v));
           maxStemGap=max(maxStemGap,e);roots++;stats.trees++
        }
+       // Check the continuous channel, including both bridge portals.
+       const water=scan(p.main,o=>o.material===StreamGarden10.water);
+       for(let j=-25;j<=25;j++)for(let f of [-.61,0,.61]){
+          const a=at(f*bridge.halfChannel,s.waterY,j),h=water(a.x,a.z,a.y);
+          const obstruction=solidAtFoot(a.x,a.z,a.y+.037,.181,.308,false);
+          test(abs(h-a.y)<.013&&!obstruction&&groundY(a.x,a.z)<a.y-.011,
+             'channel obstructed',f,j,r(h),r(a.y),obstruction?.kind||obstruction);
+          stats.channelProbes++
+       }
+       const horizontal=abs(cos(p.a))>.5;
+       const trunk=p.q.streets.find(t=>!t.j&&t.orientation===horizontal);
+       const deck=scan(p.q.near,o=>!!o.geometry.attributes.zone100);
        for(let side of [-1,1]){
+          // Actual six 3.25 m lanes per direction, plus a clear, drivable
+          // pedestrian corridor. Check both the physical and drawn surfaces.
+          for(let lane=0;lane<7;lane++){
+             const pedestrian=lane===6;
+             const v=side*(pedestrian?22.15:1+(lane+.5)*3.25);
+             const start=at(-24*side,0,v),yaw=side*PI/2-p.a;
+             place(start.x,start.z,yaw,0,start.y);
+             for(let j=0;j<=192;j++){
+                const u=side*(j*.25-24),a=at(u,0,v),h=supportAt(a.x,a.z,a.y);
+                const road=SlowStreets10.half(p.q,trunk,horizontal?a.x:a.z);
+                const contact=solidAtFoot(a.x,a.z,h,pedestrian?.618:1.237,pedestrian?2.1:3.78,false);
+                const drawn=j%8===0?deck(a.x,a.z,h):h;
+                test(abs(road-24)<.006&&abs(h-a.y)<.08&&abs(drawn-h)<.073&&
+                   !contact&&traverseGround(a.x,a.z)&&grounded&&abs(P.y-a.y)<.096,
+                   'bridge crossing',side,lane,u,r(road),r(h-a.y),r(drawn-h),contact?.kind||contact);
+                stats.deckProbes++
+             }
+             if(pedestrian)stats.walkways++;else stats.lanes++
+          }
           for(let u=-17;u<=17;u+=2){
-             const w=at(u,0,side*10.076);
-             const f=solidAtFoot(w.x,w.z,w.y,.258,1.84,false);
+             const w=at(u,0,side*bridge.railZ);
+             // Probe from the top of the 34 mm stone sill, where a visitor
+             // would actually stand. Test the rail face at shoulder level.
+             const foot=supportAt(w.x,w.z,w.y),f=solidAtFoot(w.x,w.z,foot+.67,.258,.46,false);
              test(f?.kind==='rail','missing parapet',u,side,f?.kind||f);stats.rail++
           }
           for(let u of [-20.04,20.04]){
              let g;
-             for(let v=6.74;v<=13.11;v+=.121){
+             for(let v=21.229;v<=27.16;v+=.121){
                 const a=at(u,0,v*side),h=supportAt(a.x,a.z,a.y);
                 test(abs(h-p.y)<.088&&!solidAtFoot(a.x,a.z,h,.352,1.889,false),'street handoff',r(u),r(v*side),r(a.y),r(h));
                 if(g!=null)test(abs(h-g)<.123,'street lip',u,r(v),r(h-g));
@@ -145,7 +185,7 @@
                    }
                    lost=false;maxRise=max(maxRise,abs(P.y-old));maxWalkGap=max(maxWalkGap,delta);
                    const localZ=(1-t)*way[i-1][2]+t*way[i][2];
-                   if(abs(localZ)>10.11&&k%3===0){
+                   if(abs(localZ)>bridge.edgeZ+.11&&k%3===0){
                       const centre=hitMesh(x,z,P.y);
                       if(abs(centre-P.y)>.013)stats.lipContacts++;
                       const y=abs(centre-P.y)>.013?hitMesh(x,z,P.y,null,bodyRadius):centre,d=abs(y-P.y);
@@ -200,6 +240,7 @@
        }
        rows.push([p.q.key,p.variant,roots,bad,r(p.y)])
     }
+    test(stats.lanes===12*parks.length&&stats.walkways===2*parks.length&&stats.arrivals===2*parks.length,'coverage');
     test(parks.length===Boroughs10.towns.length&&variants.size===8&&sides.size===4,'distribution',parks.length,variants.size,sides.size)
  }finally{
     Trips.snapshot=snapshot;restore();CitySquares10.update(cam,2)

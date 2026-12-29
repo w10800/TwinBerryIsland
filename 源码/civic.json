@@ -1,5 +1,22 @@
 {
   "start": {"cash": 3200, "bank": 800, "energy": 94, "hunger": 88, "inventory": {"water": 2, "bread": 1, "berry": 4, "glass": 2}},
+  "appearance": {
+    "model": {"red":"草莓","blue":"蓝莓"},
+    "face": {"oval":"鹅蛋脸","round":"圆脸","heart":"心形脸","square":"方脸"},
+    "body": {"regular":"匀称","slim":"轻盈","athletic":"宽肩","soft":"丰润"},
+    "tone": {"neutral":"自然","ivory":"浅暖","honey":"蜜色","bronze":"古铜","umber":"深棕"},
+    "hair": {"ribbon":"蝴蝶结高马尾","wind":"海风碎发","crop":"利落短发","bob":"齐耳","tail":"低马尾","braid":"发辫"},
+    "tint": {"natural":"原发色","ink":"墨黑","chestnut":"栗棕","tea":"浅茶","ash":"雾灰"},
+    "detail": {"plain":"素颜","sun":"雀斑","rose":"腮红"},
+    "eyes": {"coffee":"深棕","hazel":"琥珀","moss":"青榄","slate":"灰蓝"},
+    "hat": {"bare":"不戴帽","straw":"编织帽","cap":"棒球帽"},
+    "glasses": {"none":"不戴眼镜","gold":"金丝圆框","dark":"深色方框"},
+    "top": {"resort":"假日亚麻衫","shirt":"翻领衫","tee":"撞色短袖","sailor":"水手衫"},
+    "fabric": {"berry":"双莓原色","cream":"奶油白","pine":"松石绿","sky":"晴空蓝","clay":"珊瑚橘","violet":"香芋紫","ink":"深海蓝"},
+    "bottom": {"skirt":"百褶裙","shorts":"短裤","trousers":"九分裤"},
+    "denim": {"berry":"原色","sand":"沙色","ink":"深海蓝","moss":"青苔绿","berryred":"莓果红","jeans":"水洗蓝"},
+    "shoes": {"canvas":"双莓帆布鞋","white":"帆布白","brown":"栗棕","blue":"海军蓝","red":"莓红"}
+  },
   "items": {
     "water": {"name": "山泉水", "group": "market", "price": 4, "sell": 2, "energy": 4, "hunger": 3},
     "bread": {"name": "椰香面包", "group": "market", "price": 12, "sell": 6, "energy": 4, "hunger": 22},

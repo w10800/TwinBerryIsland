@@ -155,6 +155,10 @@
        }
      }
    }
+   // The town boulevards now carry their own scheduled cars. Isolate
+   // only the fixed roadway here; live cars are swept in checkTraffic10.
+   const parked=partial9.traffic;partial9.traffic=null;
+   try{
    const p={},w={};
    for(let t=0;t<A.cycle;t+=.067){
      A.sample(t,p);sweep(p);A.sample(t+A.interval,w);checks.poses++;
@@ -180,10 +184,11 @@
      }
    }
    check(minBodyGap>.274&&wheelError<.117,'车距或悬架',minSeparation,wheelError);
+   }finally{partial9.traffic=parked}
    route('接驳至航站楼',[[2720.27,70.125],[2700,70.125],[2700,-15.776]],1.789,1.713);
    route('接驳至机场快线',[[2720.27,70.125],[2700,70.125],[2700,135.32],[2690,135.32]],1.789,9.704);
    route('大学城向导',[[2447.055,750.3],[2446.39,746.1],[2446.39,734.911],[2448.11,734.911]],16.734,16.734);
-   route('大学城换向',[[2432.945,750.3],[2433.09,738.91],[2446.91,738.91],[2447.055,750.3]],16.734,16.734);
+   route('大学城换向',[[2417.85,777],[2418.46,749.15],[2461.54,749.15],[2461.54,755.61],[2462.15,777]],16.734,16.734);
    route('蓝礁湾广场',[[2448.984,1934.1],[2448.984,1956.2],[2440,1956.2],[2440,1991]],4.055,4.024);
    if(typeof document!=='undefined'&&document.querySelector){
      for(let p of A.stations){

@@ -542,13 +542,8 @@ const Guests9=(()=>{
  };
  function canTalk(s){
    if(!s.lane||Trips.active||abs(P.y-s.y)>1.019||metric(P.x,P.z,s.x,s.z)>square(2.17))return false;
-   // Avoid talking through glazing and partitions. Test the line at head
-   // height so a coffee table between seated guests does not prevent speech.
-   for(let j=1;j<6;j++){
-     const x=L(P.x,s.x,j/6),z=L(P.z,s.z,j/6);
-     if(solidAtFoot(x,z,max(P.y,s.y)+1.222,.041,.343,false))return false
-   }
-   return true
+   const a=s.actor,head=a.eyeHeight-(s.lane.sit?.36*a.scale:0);
+   return root.visible&&a.root.visible&&Interaction10.person(a.root.position,head)
  }
  function chat(s){
    if(!canTalk(s))return;
@@ -600,6 +595,7 @@ const Guests9=(()=>{
    }
    if(!choice)return false;
    const s=pool.find(o=>!o.lane)||newGuest();
+   s.actor.identify(p.i+p.seed);
    Object.assign(s,choice);
    const a=positions[s.next],level=floorHeight(p.v,s.x,s.z);
    s.lane=p;s.y=level;s.turns=0;s.focus=p.sit?1:0;s.sip=0;
@@ -749,12 +745,11 @@ const Guests9=(()=>{
    const motion=Pedestrian10.pose(s,p,t,s.x+sin(s.yaw)*lip,s.y,s.z+cos(s.yaw)*lip,s.yaw,
        actor.scale,Pedestrian10.style(cast[s.slot]),p.seed,s.velocity,p.sit);
    Pedestrian10.sync(actor,motion);
-   actor.pose(now,s.velocity,false,p.sit?'休息':'',look,talking&&s.talk>0);
+   const toPlayer=shortAngle(Math.atan2(P.x-s.x,P.z-s.z)-s.yaw);
+   actor.pose(now,s.velocity,false,p.sit?'休息':'',look,talking&&s.talk>0,0,talking?toPlayer:0);
    Pedestrian10.finish(actor,motion,!talking&&!(p.sit||idle),false);
    if(talking&&p.sit){
-     const d=shortAngle(Math.atan2(P.x-s.x,P.z-s.z)-s.yaw);
-     actor.bones[1].rotation.y+=clamp(d*.326,-.269,.269);
-     actor.bones[3].rotation.y+=clamp(d*.632,-.523,.523)
+     actor.bones[1].rotation.y+=clamp(toPlayer*.154,-.235,.235)
    }else if(idle)actor.bones[3].rotation.y+=.143*sin(now*.891);
    carry(s,t);
    const sx=p.sit?.219:.036;

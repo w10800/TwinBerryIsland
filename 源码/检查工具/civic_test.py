@@ -178,6 +178,33 @@ class Island(unittest.TestCase):
         self.assertEqual(self.act(1, "wear", item="")["profile"]["wear"], "")
         self.assertEqual(self.act(1, "sell", item="grove")["profile"]["wear"], "")
 
+    def test_character_wardrobe(self):
+        first = self.request(1, "init")["profile"]
+        look = {slot: list(options)[-1] for slot, options in cfg["appearance"].items()}
+        self.assertEqual(first["appearance"], {})
+        self.denied("OUTFIT", self.act, 1, "dress", item="orchid", appearance=look)
+        self.assertEqual(self.state(1)["profile"]["appearance"], {})
+        self.act(1, "buy", item="orchid")
+        ticket = secrets.token_hex(12)
+        saved = self.act(1, "dress", ticket, item="orchid", appearance=look)
+        self.assertTrue(self.act(1, "dress", ticket, item="orchid", appearance=look)["replayed"])
+        self.assertEqual(saved["delta"], 0)
+        for arg in (None, 9, [], {"body": False}, {"wear": "breeze"}, {"tone": {}},
+                    {"hair": "missing"}, {"face": "<img>"}, {"__proto__": "red"}):
+            self.denied("APPEARANCE", self.act, 1, "dress", item="", appearance=arg)
+        self.assertEqual(self.state(1)["profile"]["wear"], "orchid")
+        pwd = secrets.token_urlsafe(16)
+        self.request(1, "register", name="林笛", password=pwd)
+        self.svc = self.restart()
+        restored = self.request(1, "login", name="林笛", password=pwd)["profile"]
+        self.assertEqual(restored["appearance"], look)
+        self.assertEqual(restored["wear"], "orchid")
+        self.assertEqual(self.request(2, "init")["profile"]["appearance"], {})
+        stored = self.act(1, "stash", item="orchid")["profile"]
+        self.assertEqual(stored["appearance"], look)
+        self.assertEqual(stored["wear"], "")
+        self.assertEqual(self.act(1, "dress", item="", appearance={})["profile"]["appearance"], {})
+
     def test_cash_and_idempotency(self):
         s = self.resident(1)[0]["profile"]
         for n in (False, 0, -7, 1.5, "7"):

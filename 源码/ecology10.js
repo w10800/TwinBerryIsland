@@ -36,7 +36,8 @@ const Nature10=(()=>{
    apron(3350,-390,2660,48,'#cf7d64');
    apron(3350,-263,2600,23,'#8f6e6d');
    for(let r of [...Arteries10.routes,...CoastLink100.routes]){
-      stroke(r.points,46,'#1e8b33');stroke(r.points,24,'#a58257')
+      const span=r.lanes===12?r.width:24;
+      stroke(r.points,span+22,'#1e8b33');stroke(r.points,span,'#a58257')
    }
    for(let q of town.areas){
      for(let b of q.buildings){
@@ -91,6 +92,24 @@ const Nature10=(()=>{
  }
  // A coarse distance grid supplies height, but route protection uses the
  // true road edge and the swept radius of the canopy at turns.
+ // A wing can project beyond a town's old elliptical flat pad. Index
+ // these extensions by the same cells as the wild forest, not by districtAt.
+ const shops=new Map();
+ for(const q of town.towns)if(q.mall){
+    const w=q.w+185,h=q.d+185;
+    for(let i=Math.floor((q.x-w)/tile);i<=Math.floor((q.x+w)/tile);i++)
+    for(let j=Math.floor((q.z-h)/tile);j<=Math.floor((q.z+h)/tile);j++){
+       const k=tileKey(i,j);
+       if(!shops.has(k))shops.set(k,[]);
+       shops.get(k).push(q)
+    }
+ }
+ function shopAt(x,z){
+    const a=shops.get(tileKey(Math.floor(x/tile),Math.floor(z/tile)));
+    if(!a)return false;
+    for(const q of a)if(GalleriaPlan10.reserved(q,x,z,0,0,5.6))return true;
+    return false
+ }
  function protectedAt(x,z){
     // The airport exclusion ends at z=119. The coastal spline starts
     // at z=176. Reserve the intervening 16 m deck and its canopy setback.
@@ -105,7 +124,7 @@ const Nature10=(()=>{
     if(partial9.passRoad?.reserved(x,z,6.5))return true;
     if(TownWays10.reserved(x,z,5.8))return true;
     if(typeof Elevated10!=="undefined"&&Elevated10.reserved(x,z,6))return true;
-    if(atlas(x,z)||coast(x,z)>-5.8)return true;
+    if(atlas(x,z)||coast(x,z)>-5.8||shopAt(x,z))return true;
     if(Arteries10.distance(x,z)<6.79||CoastLink100.reserved(x,z,6.54))return true;
     const q=town.districtAt(x,z);
     if(q&&((x-q.x)/q.w)**2+((z-q.z)/q.d)**2<.79)return true;
@@ -308,12 +327,15 @@ const Nature10=(()=>{
     block(x,z,h*.046,h*.046,0,y-.27,y+h*.795,'trunk')
  }
  for(const q of town.areas)for(let [x,z,h,a] of q.trees){
+    if(shopAt(x,z))continue;
     const k=hash(Math.floor(x*4),Math.floor(z*5));
     streetTree(x,(q.streetY?.(x,z)??q.G)+.047,z,h,a===2||a&&k<.445?4:(0|k*3.999),!q.marine,q)
  }
  for(let [x,z,h,t,base] of town.parkTrunks){
     const q=town.districtAt(x,z);
-    if(q)streetTree(x,base??q.G,z,h,t)
+    // The graded river gardens own their surveyed trunks. The edge of
+    // the overhanging shop canopy does not remove an adjacent park tree.
+    if(q&&(base!=null||!shopAt(x,z)))streetTree(x,base??q.G,z,h,t)
  }
  // Instance buffers are reused across the entire archipelago. Only the
  // leading, written range is sent to the GPU, including after teleport.

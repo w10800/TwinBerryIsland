@@ -211,7 +211,7 @@
           stats.entrances++
        }
     }
-    const spawn={x:q.x+8.11,y:q.G,z:q.z+7.911};
+    const spawn={x:q.x+22.4,y:q.G,z:q.z+22.4};
     place(spawn.x,spawn.z,0,-.04,spawn.y);
     test(!solidAtFoot(P.x,P.z,P.y,.431,1.923,false)&&Boroughs10.forPlayer(),'guide')
  }
@@ -254,7 +254,7 @@
        // opposite arm and the first boarding from the guide plaque.
        for(let who of [0,1])for(const origin of [null,...services]){
           if(origin===entry)continue;
-          const here=origin?Liner100.curb(origin,who):{x:q.x+8.11,y:q.G,z:q.z+7.911,yaw:Math.PI,pitch:0};
+          const here=origin?Liner100.curb(origin,who):{x:q.x+22.4,y:q.G,z:q.z+22.4,yaw:Math.PI,pitch:0};
           const line=Liner100.access(entry,here,who);stats.transfers++;
           place(here.x,here.z,here.yaw,0,here.y);
           const num=Math.ceil(line.duration*30);

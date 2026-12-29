@@ -122,7 +122,10 @@
           const k=min(1,1.52/dist(a,points[last]));
           const q=mix(a,points[last],k);
           move(q);update(g,.045,true);
-          const talk=acts.find(v=>typeof v.label==='function'&&v.when?.()&&v.label().includes('聊聊')&&dist(P,v)<2.21);
+          const at=B.list.find(o=>o.lane===l.i)||a;
+          P.yaw=Math.atan2(at.x-P.x,P.z-at.z);P.pitch=-.094;
+          B.update(state.time,0);
+          const talk=acts.find(v=>typeof v.label==='function'&&v.when?.()&&(!v.reach10||v.reach10(v))&&v.label().includes('聊聊')&&dist(P,v)<2.21);
           if(talk){
              let text='',title='';Trips.pick=(name,s)=>{title=name;text=s};talk.fn();Trips.pick=pick;
              if(stories.has(text)&&title.length>2)R.talking++

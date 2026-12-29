@@ -11,7 +11,13 @@ function interact(){
  if(state.travel)dismount(false);
  if(state.boat){standDown();return}
  if(state.airborne)return;
- if(state.nearest)state.nearest.fn();else toast('靠近岛民或设施时，会出现互动提示。',1.6)
+ const shown=state.nearest;
+ // Keys and taps can arrive after a turn, a warp or a door movement
+ // but before the next animation frame. Never substitute another action.
+ if(shown){
+    if(Interaction10.valid(shown))shown.fn();
+    else{state.nearest=null;$('action').hidden=true}
+ }else toast('靠近岛民或设施时，会出现互动提示。',1.6)
 }
 function keyDown(e){
  let k=e.code;
@@ -22,6 +28,7 @@ function keyDown(e){
  if(state.modal)return;
  if(!e.repeat&&k==='KeyK'){e.preventDefault();skyMenu();return}
  if(!e.repeat&&k==='KeyL'){e.preventDefault();Life9.open();return}
+ if(!e.repeat&&k==='KeyU'&&!Trips.active&&!state.full){e.preventDefault();Closet103.open();return}
  if(k==='KeyY'&&!e.repeat){e.preventDefault();Trips.show();return}
  if(Trips.active&&Trips.key(e))return;
  if((state.travel==='wing'||state.travel==='foil')&&['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(k)){
@@ -278,13 +285,16 @@ function discover(){
   const streetAction=Boroughs10.forPlayer();
   if(streetAction){
      const d=hypot(streetAction.x-P.x,streetAction.z-P.z,streetAction.y-P.y);
-     if(d<=streetAction.range){score=d-streetAction.weight;state.nearest=streetAction}
+     if(d<=streetAction.range&&Interaction10.street(streetAction)){
+        streetAction.reach10=Interaction10.street;
+        score=d-streetAction.weight;state.nearest=streetAction
+     }
   }
   for(let a of acts){
    if(abs(a.x-P.x)>a.range||abs(a.z-P.z)>a.range||abs(a.y-P.y)>a.range)continue;
    if(a.when&&!a.when())continue;
    let d=hypot(a.x-P.x,a.z-P.z,a.y-P.y);
-   if(d<=a.range&&d-(a.weight||0)<score){score=d-(a.weight||0);state.nearest=a}
+   if(d<=a.range&&d-(a.weight||0)<score&&(!a.reach10||a.reach10(a))){score=d-(a.weight||0);state.nearest=a}
   }
  }
  if(!state.ride&&!state.boat&&!underground&&state.travel!=='wing'&&!state.airborne){

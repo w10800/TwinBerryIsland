@@ -1,3 +1,95 @@
+// A single small pigment sheet for the museum. The lobby, displays and
+// shell trims use different aggregate sizes and colours. No square block
+// joins or mortar are repeated across the hall or along the sea passage.
+function ReefFinish10(){
+ if(ReefFinish10.value)return ReefFinish10.value;
+ const side=256,data=new Uint8Array(4*side*side);
+ let seed=74891;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const palette=[[65,92,98],[180,166,149],[151,162,147],[217,216,193],[81,112,116],[86,99,88],
+   [184,144,96],[58,105,123],[209,196,166],[144,114,91],[182,191,172]];
+ for(let i=0;i<data.length;i+=4){
+    const lum=118+22*rand();
+    data[i]=lum+.3;data[i+1]=lum;data[i+2]=lum-2.9;data[i+3]=0
+ }
+ for(let j=0;j<1492;j++){
+    const x=rand()*side,y=rand()*side,a=TAU*rand(),c=cos(a),s=sin(a);
+    const rx=.489+3.38*rand()**2,ry=rx*(.327+.534*rand());
+    const angle=rand()*TAU,shade=palette[Math.floor(rand()*palette.length)];
+    const range=Math.ceil(rx*1.28);
+    for(let h=-range;h<=range;h++)for(let k=-range;k<=range;k++){
+       const dx=Math.floor(x)+k+.5-x,dy=Math.floor(y)+h+.5-y;
+       const u=(dx*c+dy*s)/rx,v=(dx*s-dy*c)/ry,phi=Math.atan2(v,u);
+       const edge=1.-u*u-v*v+.187*cos(phi*3+a)+.132*cos(phi*5+angle);
+       if(edge<=0)continue;
+       const f=min(1,edge*3.318);
+       const index=4*((Math.floor(x)+k&255)+(Math.floor(y)+h&255)*side);
+       for(let n=0;n<3;n++)data[index+n]=Math.round(data[index+n]+(shade[n]+9*u-data[index+n])*f);
+       data[index+3]=Math.round(255*f)
+    }
+ }
+ const sheet=new T.DataTexture(data,side,side,T.RGBAFormat);
+ sheet.name='澜心 · 贝砂和釉陶碎片';
+ sheet.generateMipmaps=true;sheet.minFilter=T.LinearMipmapLinearFilter;sheet.magFilter=T.LinearFilter;
+ sheet.wrapS=sheet.wrapT=T.RepeatWrapping;sheet.needsUpdate=true;
+ function mix(name,slot,gloss,highlight,repeat){
+    const mat=R8.phong(name,0xffffff,gloss,highlight,{vertexColors:true});
+    const control={value:new T.Vector2(slot,repeat)};
+    mat.customProgramCacheKey=()=> 'reef-satin-10';
+    mat.onBeforeCompile=sh=>{
+       sh.uniforms.chipFieldRT={value:sheet};
+       sh.uniforms.detailRT=control;
+       const vars='varying vec3 inlayRT,axisRT;\n';
+       sh.vertexShader=vars+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        inlayRT=position;axisRT=normal;`);
+       sh.fragmentShader=vars+'uniform sampler2D chipFieldRT; uniform vec2 detailRT;\n'+sh.fragmentShader
+       .replace('#include <color_fragment>',`#include <color_fragment>
+          vec3 nRT=abs(axisRT);
+          vec2 qRT=nRT.y>.554?inlayRT.xz:nRT.x>nRT.z?inlayRT.zy:inlayRT.xy;
+          vec2 tileRT=qRT*detailRT.y;
+          vec4 chipRT=texture2D(chipFieldRT,tileRT);
+          vec4 fineRT=texture2D(chipFieldRT,mat2(.827,.562,-.562,.827)*tileRT*2.175);
+          vec3 stoneRT=chipRT.rgb*1.437+fineRT.rgb*.565;
+          float bandRT=abs(detailRT.x-1.);
+          vec3 bodyRT=diffuseColor.rgb*mix(vec3(1.),stoneRT,.635+.192*bandRT);
+          if(detailRT.x<.5){
+             vec2 bRT=abs(inlayRT.xz);
+             float wRT=.5+.5*cos(.461*inlayRT.x-.291*inlayRT.z);
+             bodyRT*=mix(vec3(.941,.98,.978),vec3(.831,.943,.942),wRT);
+             float sRT=max(bRT.x,bRT.y),tRT=min(bRT.x,bRT.y);
+             float outsideRT=abs(tRT-3.04-.236*sin(.353*sRT));
+             float aaRT=clamp(fwidth(tRT),.005,.092);
+             float waveRT=(1.-smoothstep(.071,.071+aaRT,outsideRT))*smoothstep(3.22,5.96,sRT);
+             float wireRT=(1.-smoothstep(.011,.011+aaRT,abs(outsideRT-.124)))*smoothstep(3.22,6.14,sRT);
+             float thetaRT=atan(inlayRT.z,inlayRT.x+.00001),dRT=length(inlayRT.xz);
+             float rRT=abs(dRT-3.132-.136*sin(thetaRT*4.));
+             waveRT=max(waveRT,1.-smoothstep(.039,.043+aaRT,rRT));
+             wireRT=max(wireRT,1.-smoothstep(.014,.015+aaRT,abs(rRT-.104)));
+             float shellRT=abs(cos(8.*thetaRT+1.215*dRT));
+             float pearlRT=smoothstep(.321,.872,dRT)*(1.-smoothstep(1.872,2.54,dRT));
+             waveRT=max(waveRT,pearlRT*smoothstep(.846,.964,shellRT));
+             bodyRT=mix(bodyRT,vec3(.047,.178,.208)*stoneRT,waveRT);
+             bodyRT=mix(bodyRT,vec3(.722,.479,.244),wireRT);
+          }else if(detailRT.x>1.5){
+             bodyRT=mix(bodyRT,diffuseColor.rgb*vec3(.807,.927,.972),.651);
+             bodyRT+=vec3(.036,.072,.091)*smoothstep(.77,.934,chipRT.a);
+          }else{
+             bodyRT*=vec3(1.037,.981,.9);
+             bodyRT=mix(bodyRT,vec3(.173,.314,.323),.227*chipRT.a);
+          }
+          diffuseColor.rgb=bodyRT;`)
+       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+          normal=normalize(normal+vec3(chipRT.g-.493,fineRT.b-.483,.0)*.043);
+       `)
+    };
+    return mat
+ }
+ const floor=mix('澜心 · 贝砂水磨石',0,47,0x454e51,.87),
+       counter=mix('澜心 · 珍珠白台面',1,78,0x615850,1.187),
+       fascia=mix('澜心 · 海雾釉瓷',2,73,0x596d72,.537);
+ return ReefFinish10.value={sheet,floor,counter,fascia}
+}
+
 // 澜心海洋馆 | The glass, landforms and collision stay in building-local metres.
 // The host owns the scene, the three R8 batches and the four-way entrance floor.
 function ReefTanks10(ctx){
@@ -11,7 +103,28 @@ function ReefTanks10(ctx){
  const tides={value:typeof seaTiles!=='undefined'?seaTiles:grain};
  const clock=typeof waveTime!=='undefined'?waveTime:{value:0};
  const dusk=typeof nightMix!=='undefined'?nightMix:{value:0};
- const uniforms={rtTime:clock,rtDusk:dusk,rtTile:tides,rtGrain:{value:grain},rtBase:{value:origin}};
+ // Fine contact field directly below the planted footprints. The four
+ // regions share one small red-channel chart. Retain the coarse sand grid
+ // for its actual bed relief rather than subdividing it for shadows.
+ const sandShade=new Uint8Array(512*256);
+ const silt=new T.DataTexture(sandShade,512,256,T.RedFormat);
+ silt.name='澜心 · 礁脚积砂与遮蔽';
+ silt.minFilter=silt.magFilter=T.LinearFilter;silt.needsUpdate=true;
+ function footprint(s,side,x,z,w,d){
+    const u=256*(s>0?1:0),v=128*(side>0?1:0),sx=256/26,sz=128/7.36;
+    const cx=(abs(x)-6.)*sx-.5,cz=(abs(z)-4.6)*sz-.5;
+    const a=w*sx,b=d*sz;
+    for(let i=max(0,Math.floor(cx-a));i<=min(255,Math.ceil(cx+a));i++){
+       for(let j=max(0,Math.floor(cz-b));j<=min(127,Math.ceil(cz+b));j++){
+          const r=((i-cx)/a)**2+((j-cz)/b)**2;
+          if(r>=1)continue;
+          const k=(j+v)*512+i+u;
+          sandShade[k]=max(sandShade[k],Math.round(255*(1-r)*(1-r)*(1+1.3*r)))
+       }
+    }
+ }
+ const uniforms={rtSilt:{value:silt},rtTime:clock,rtDusk:dusk,rtTile:tides,rtGrain:{value:grain},rtBase:{value:origin},rtChip:{value:ReefFinish10().sheet},
+   rtLime:{value:typeof boulders==='undefined'?grain:boulders.paint.crag||grain}};
  const header=`
    uniform float rtTime,rtDusk;
    uniform sampler2D rtTile,rtGrain;
@@ -100,6 +213,34 @@ function ReefTanks10(ctx){
      vec3 veil=lagoon(east,.217+.049*p.y);
      return lit*through+veil*(1.-through);
    }
+ // The back glass sees several distances through the same refracted
+ // ray. Shade submerged outcrops at three depths beyond the live animal
+ // lane. They shift relative to one another whenever the visitor moves.
+ vec3 reefDistance(vec3 colorIn,vec3 start,vec3 ray,float east,float path){
+    vec3 c=colorIn;
+    float range=smoothstep(.97,4.73,path);
+    for(int i=0;i<3;i++){
+       float layer=float(i);
+       float d=25.27-7.63*layer;
+       vec3 q=start+ray*d;
+       vec2 loc=q.xz+q.y*vec2(.127,-.201);
+       vec3 bed=texture2D(rtGrain,loc*.0073+layer*.344).rgb;
+       vec3 face=texture2D(rtGrain,loc*.022+bed.gb*.036).rgb;
+       vec3 coarse=texture2D(rtGrain,loc*.08+vec2(.341,.075)).rgb;
+       float flank=6.01-layer*1.876+6.47*(bed.g-.46)+2.241*(face.b-.48)+1.143*(coarse.r-.49);
+       flank+=1.26*sin(.275*loc.x+.243*loc.y+1.76*layer+.447*coarse.r);
+       flank+=.327*cos(1.614*loc.x-.548*loc.y+2.17*face.r);
+       flank+=.662*cos(.331*loc.x+.157*loc.y+2.721*bed.b);
+       float shadow=1.-smoothstep(flank-.51,flank+.447,q.y);
+       float relief=clamp(.35+.59*face.g+.166*coarse.b+.13*bed.r,.27,1.12);
+       vec3 amber=mix(vec3(.067,.207,.206),vec3(.027,.104,.169),east);
+       vec3 dark=mix(vec3(.003,.044,.067),vec3(.0027,.013,.036),east);
+       vec3 mass=mix(dark,amber,relief*(.331+.272*layer));
+       mass=mix(mass*.341,c*vec3(.414,.512,.631),.523);
+       c=mix(c,mass,shadow*range*(.478+.213*layer));
+    }
+    return c;
+ }
    // A direction-space field removes the hard corner where the outer
    // wall meets the waterline. Depth weighting is along the refracted
    // view ray. Light shafts move laterally at different depths.
@@ -116,7 +257,7 @@ function ReefTanks10(ctx){
      vec2 shift=movingWater(q*.83);
      float up=smoothstep(-.18,.91,travel.y+.081*shift.y);
      float h=clamp(.132+.487*virtualEnd.y/11.91+.226*up+.036*shift.x,.0,1.);
-     vec3 col=lagoon(east,h);
+     vec3 col=reefDistance(lagoon(east,h),at,travel,east,path);
      float beam=0.;
      for(int k=0;k<3;k++){
        float t=(float(k)+.45)/3.;
@@ -197,68 +338,138 @@ function ReefTanks10(ctx){
      #include <colorspace_fragment>
    }`);
  const floorMat=effect('海纹石 · 水光投影',`
+   uniform sampler2D rtChip;
    void main(){
      vec3 p=aquariumP;float x=abs(p.x),z=abs(p.z),east=step(0.,p.x);
      vec2 st=p.xz;
      vec3 grain=texture2D(rtGrain,st*.393).rgb;
-     vec2 q=fract(st*vec2(.637,.857)+vec2(.241,.5));
-     vec2 edge=min(q,1.-q);
-     float tile=1.-smoothstep(.003,.014,min(edge.x,edge.y));
-     vec3 stone=mix(vec3(.081,.148,.159),vec3(.041,.091,.137),east);
+     vec3 pearl=texture2D(rtChip,st*.719).rgb;
+     vec3 stone=mix(vec3(.048,.134,.149),vec3(.034,.082,.128),east);
      float sheen=luminanceBand(p);
      float taper=smoothstep(.0,3.,min(x-6.,32.-x));
-     float shade=1.-.476*smoothstep(3.33,4.59,z);
+     float shade=1.-.502*smoothstep(3.26,4.59,z);
      float track=.5+.5*cos((x-6.)*.96663);
-     vec3 col=stone*(.869+.24*grain.y-.296*tile)*shade;
-     col+=vec3(.058,.201,.221)*sheen*(.13+.56*taper)*(.577+.423*track);
+     vec3 col=stone*(.896+.198*grain.y)*shade*mix(vec3(1.),1.899*pearl,.718);
+     col+=vec3(.058,.201,.221)*sheen*(.132+.561*taper)*(.577+.423*track);
      col+=vec3(.009,.117,.129)*pow(max(.0,1.-abs(z-3.684)*1.806),2.);
-     float fine=1.-smoothstep(.006,.025,abs(z-3.382-.047*sin(x*1.08)));
-     col=mix(col,vec3(.726,.539,.249),fine*.873);
-     // The reflected canopy streaks travel through the footwell with the tide.
-     col+=vec3(.018,.044,.052)*smoothstep(.56,1.,track)*taper*(.22+.66*sheen);
+     float aa=clamp(fwidth(z),.001,.084);
+     float inlay=abs(z-3.34-.101*sin(x*.729));
+     float beacon=1.-smoothstep(.027,.032+aa,inlay);
+     float trim=1.-smoothstep(.012,.016+aa,abs(inlay-.136));
+     col=mix(col,vec3(.689,.474,.206),beacon*.916);
+     col=mix(col,vec3(.369,.649,.686),trim*.759);
+     col+=vec3(.018,.052,.062)*smoothstep(.56,1.,track)*taper*(.22+.66*sheen);
      gl_FragColor=vec4(col*(1.-.16*rtDusk),1.);
      #include <colorspace_fragment>
    }`);
  const bedMat=effect('白沙与玄武岩砂 · 沙脊',`
+   uniform sampler2D rtSilt,rtChip;
    void main(){
      vec3 p=aquariumP;float east=step(0.,p.x);
      vec3 coarse=texture2D(rtGrain,p.xz*.115).rgb;
      vec3 grains=texture2D(rtGrain,p.xz*.951).rgb;
      float slope=sin(12.1*p.z+1.19*p.x+1.113*sin(2.06*p.x)+2.17*coarse.g);
-     float dust=.75+.227*coarse.r+.326*grains.b+.092*slope;
+     vec4 shellRT=texture2D(rtChip,p.xz*.747+coarse.rg*.137);
+     float dust=.674+.227*coarse.r+.326*grains.b+.092*slope;
+     dust*=.724+.512*shellRT.g+.236*shellRT.a;
      vec3 sand=mix(vec3(.526,.622,.398),vec3(.118,.277,.321),east);
      vec3 col=sand*dust*(.682+.373*luminanceBand(p))*aquariumC;
      col+=vec3(.057,.163,.203)*luminanceBand(p)*aquariumC;
+     vec2 axisRT=vec2((abs(p.x)-6.)/26.,(abs(p.z)-4.6)/7.36);
+     vec2 chart=.5*(clamp(axisRT,.004,.996)+step(vec2(.0),p.xz));
+     float occlusion=texture2D(rtSilt,chart).r;
+     float pocket=smoothstep(.461,.747,coarse.b+.36*grains.r);
+     col*=1.-.742*occlusion;
+     col=mix(col,col*vec3(.593,.796,.721),pocket*sqrt(occlusion));
      col=scatter(col,p,east);
      gl_FragColor=vec4(col*(1.-.144*rtDusk),1.);
      #include <colorspace_fragment>
    }`);
- const reefMat=effect('活礁 · 层理与微孔',`
+ // One light response for living tissue, laminated carbonate and basalt.
+ // A vertex tag distinguishes mineral, branches, whorls, sponge and grass.
+ const reefVertex=header+lensCode+`
+   attribute float kindRT;
+   varying float growthRT;
    void main(){
-     vec3 p=aquariumP,n=normalize(aquariumN)*(gl_FrontFacing?1.:-1.);
+     aquariumP=position;aquariumN=normal;aquariumC=color;growthRT=kindRT;
+     vec3 p=aquariumImage(position,cameraPosition-rtBase);
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+   }`;
+ const livingCode=`
+   uniform sampler2D rtLime;
+   varying float growthRT;
+   // Surface coordinates are in metres. The same smooth weighting avoids a
+   // smeared vertical texture on the eroded walls and the crests.
+   vec3 chalkRT(vec3 uv,vec3 weights){
+     return weights.x*texture2D(rtLime,uv.zy).rgb+
+            weights.y*texture2D(rtLime,uv.xz).rgb+
+            weights.z*texture2D(rtLime,uv.xy).rgb;
+   }
+   void main(){
+     vec3 p=aquariumP;
      vec3 ray=normalize(cameraPosition-rtBase-p);
-     vec3 tint=aquariumC;
-     vec2 uv=p.xz+vec2(.357,-.862)*p.y;
-     vec3 d=texture2D(rtGrain,uv*.467).rgb;
-     vec3 grain=texture2D(rtGrain,uv*1.55).rgb;
-     float mottling=.841+.342*d.y+.153*(grain.g-.55);
-     n=normalize(n+(grain-.5)*.367);
-     vec3 light=normalize(vec3(-.377,.891,.419));
+     vec3 n=normalize(aquariumN);
+     if(dot(n,ray)<.0)n=-n;
+     vec2 f=p.xz+vec2(.313,.676)*p.y;
+     vec3 basin=texture2D(rtGrain,f*.132).rgb;
+     vec3 grain=texture2D(rtGrain,f*.943+basin.xy*.039).rgb;
+     float east=step(0.,p.x);
+     float height=smoothstep(.201,.91,p.y);
+     float lamp=luminanceBand(p);
+     float tissue=step(.6,growthRT),grass=step(3.6,growthRT);
+     vec3 dye=aquariumC;
+     vec3 light=normalize(vec3(-.293,.866,.513));
+     if(tissue<.5){
+        vec3 wt=n*n;wt*=wt;wt/=max(.0001,wt.x+wt.y+wt.z);
+        vec3 lime=chalkRT(p*vec3(.93,1.42,.93)+.052*basin.gbr,wt);
+        float salt=dot(lime,vec3(.935,1.976,.679));
+        float bedding=sin(p.y*15.24+p.x*3.133+p.z*1.398+5.24*basin.r+2.016*grain.b);
+        float seam=smoothstep(.611,.981,bedding)*smoothstep(.171,.767,basin.g);
+        float pore=smoothstep(.677,.827,grain.g+.321*(lime.g-.193));
+        float relief=clamp(.566+1.16*salt+.229*(grain.r-.5),.433,1.775);
+        n=normalize(n+.226*(grain.gbr-.5)+.327*(lime.brg-lime.ggg)+vec3(.0,.16*seam,.0));
+        vec3 moss=mix(vec3(.093,.213,.116),vec3(.04,.156,.157),east);
+        float growth=smoothstep(.36,.83,basin.g+.303*grain.r+.157*n.y);
+        dye=mix(dye,moss*(.614+.513*grain.b),growth*.478);
+        dye*=relief*(1.-.351*seam)*(1.-.376*pore);
+     }else{
+        // Fine calices on the lit surface, pale lips on growth margins.
+        // Taper them out before they become subpixel moire.
+        vec2 uv=(p.xy+vec2(.457,-.73)*p.z)*97.+.937*(grain.gb-.5);
+        float lod=1.-smoothstep(.45,1.45,max(length(dFdx(uv)),length(dFdy(uv))));
+        uv.x+=.5*mod(floor(uv.y),2.);
+        vec2 uv1=fract(uv)-.5;
+        uv1+=vec2(.317,.286)*(grain.bg-.5);
+        float r=length(uv1);
+        float polyps=1.-smoothstep(.021,.103,abs(r-.297));
+        float cups=1.-smoothstep(.023,.217,r);
+        float lip=smoothstep(.57,.86,grain.b+.059*basin.g);
+        float ripple=.104*sin(177.*p.y+15.641*basin.b+5.22*basin.g);
+        float variation=(1.-grass)*((polyps-cups)*lod*.218+ripple*(.244+.281*growthRT));
+        dye*=.938+variation+.37*(grain.g-.428);
+        dye+=vec3(.052,.042,.019)*lip;
+        n=normalize(n+(grain-.5)*.112);
+     }
      float sun=max(0.,dot(light,n));
-     float caustic=luminanceBand(p);
-     float face=.319+.334*sun+.212*max(0.,n.y)+.097*ray.y;
-     float edge=pow(max(.0,1.-abs(dot(n,ray))),3.);
-     float ambient=smoothstep(.128,.581,p.y);
-     vec3 col=tint*mottling*(face+.235*ambient+caustic*(.321+.512*sun));
-     col+=vec3(.014,.078,.098)*edge+vec3(.011,.035,.045)*ambient;
-     col*=mix(.62,1.,ambient);
-     float pores=smoothstep(.27,.79,grain.g*.61+d.b*.52);
-     col*=.899+.173*pores;
-     col=scatter(col,p,step(.0,p.x));
-     gl_FragColor=vec4(col*(1.-.126*rtDusk),1.);
+     float wrap=max(0.,dot(n,ray));
+     float rim=pow(1.-wrap,3.);
+     float crevice=(.123+.649*sun+.251*wrap+.163*n.y);
+     float diffuse=max(.151,crevice+.038*lamp);
+     float skylight=(.329+.624*sun)*lamp*(.847+.532*tissue);
+     vec3 col=dye*(diffuse+skylight)*(.511+.594*height);
+     float shadowRT=smoothstep(.219,.452,p.y+.132*(grain.g-.52));
+     col*=.676+.324*shadowRT;
+     col+=vec3(.014,.067,.083)*rim*(.55+.291*tissue);
+     col+=dye*vec3(.211,.114,.058)*tissue*(.481+.519*height);
+     col*=mix(vec3(.971,.995,.967),vec3(.924,.952,1.08),east);
+     vec3 fog=scatter(col,p,east);
+     vec3 shaded=mix(fog,col,tissue*.283+.049);
+     shaded*=1.-.126*rtDusk;
+     gl_FragColor=vec4(shaded,1.);
      #include <colorspace_fragment>
-   }`);
- bedMat.vertexShader=reefMat.vertexShader=wetVertex;
+   }`;
+ const reefMat=effect('活礁 · 层理与微孔',livingCode,{},reefVertex);
+ bedMat.vertexShader=wetVertex;
  // Keep the top meniscus continuous under the lid, even in oblique views
  // close to an end wall. The same displacement is used on shared grid edges.
  surface.vertexShader=header+`
@@ -359,6 +570,10 @@ function ReefTanks10(ctx){
  }
 
  const sleeve=liner();
+ // Gallery backlights face dry visitors only. The tunnel side of the
+ // plinth is matt, and the sand bank meets it below the living reef.
+ const edgeLight=new T.MeshBasicMaterial({vertexColors:true,side:T.FrontSide});
+ edgeLight.name='澜心 · 外廊嵌灯';
  function tank(s){
    const x=s*19,lo=x-12.908,hi=x+12.908,bottom=.135,outer=11.946;
    const color=s<0?0x85fbdc:0x60cdff,dark=s<0?0x0d5255:0x12334b;
@@ -416,10 +631,11 @@ function ReefTanks10(ctx){
    // layer, no change to ground support and no interference with touchdowns.
    m.face([lo,.014,-4.596],[lo,.014,4.596],[hi,.014,4.596],[hi,.014,-4.596],tint,floorMat);
    for(let k of wings){
-     const z=k*11.827;
-     m.panel(x,.186,z,25.978,.372,.337,shell,plain);
-     m.panel(x,.374,z,25.968,.046,.333,bronze,brushed);
-     m.panel(x,.443,z,25.857,.071,.327,color,light);
+     const z=k*11.827,baseZ=k*11.998;
+     m.panel(x,.229,z,25.978,.458,.337,shell,plain);
+     m.panel(x,.389,k*11.986,25.968,.037,.019,bronze,brushed);
+     m.face([x-k*12.928,.407,baseZ],[x+k*12.928,.407,baseZ],
+            [x+k*12.928,.478,baseZ],[x-k*12.928,.478,baseZ],color,edgeLight);
      m.panel(x,12.104,z,25.978,.18,.331,shell,plain);
      m.panel(x,11.85,k*11.974,25.932,.041,.044,color,light);
      m.panel(x,11.784,k*11.978,25.915,.025,.028,nickel,brushed);
@@ -434,8 +650,9 @@ function ReefTanks10(ctx){
      }
      for(let h of wings){
        const u=x+12.802*h;
-       m.panel(u,.196,k*8.305,.389,.392,7.356,shell,plain);
-       m.panel(u,.437,k*8.309,.374,.085,7.318,color,light)
+       const endX=x+12.998*h,a=k*8.309-h*3.659,b=k*8.309+h*3.659;
+       m.panel(u,.227,k*8.305,.389,.454,7.356,shell,plain);
+       m.face([endX,.394,a],[endX,.479,a],[endX,.479,b],[endX,.394,b],color,edgeLight)
      }
      const u=x+12.811*k;
      m.panel(u,12.104,0,.372,.18,23.687,shell,plain);
@@ -458,8 +675,10 @@ function ReefTanks10(ctx){
      // Recessed wayfinding pulses at the true slab level.
      for(let j=0;j<26;j++){
        const a=L(lo+.34,hi-.34,j/25);
-       m.panel(a,.022,k*3.891,.679,.013,.032,j%3===0?opal:color,light);
-       fine.panel(a,.021,k*3.993,.851,.011,.013,bronze,brushed)
+       const inlay=(mesh,z,y,w,d,tone,mat)=>mesh.face(
+          [a-w,y,z-d],[a-w,y,z+d],[a+w,y,z+d],[a+w,y,z-d],tone,mat);
+       inlay(m,k*3.891,.023,.3395,.016,j%3===0?opal:color,light);
+       inlay(fine,k*3.993,.022,.4255,.0065,bronze,brushed)
      }
    }
    // Bolted invert collar on a stainless sole plate. A
@@ -536,408 +755,524 @@ function ReefTanks10(ctx){
    }
  }
  for(let s of wings)tank(s);
- // A low, continuous biotope under each swimming lane. Indexed surfaces
- // share vertices along ridges and around open cups. No sphere piles.
+ // Emit one indexed wet mesh per seabed and one for the tall colonies.
+ // Every branch and each scroll is welded to its host's actual crown
+ // vertex. This remains true under the refraction vertex transform.
+ const banks=[],caves=[],jets=[],pigments=new Map();
+ const digits=[],poseRT=new T.Matrix4(),normalRT=new T.Quaternion(),scaleRT=new V(),upRT=new V(0,1,0);
+ const toneChip=c=>pigments.get(c);
+ function roomFor(q,r){
+    const u=abs(q.x),v=abs(q.z);
+    if(u-r<6.46||u+r>31.488||q.y+r>3.354||v+r>11.87||q.y-r<.212)return false;
+    return (q.y+r<1.638&&v-r>4.908&&v+r<11.533)||
+       (v-r>4.79&&v+r<5.168)||v-r>11.072||u+r<7.59||u-r>30.416
+ }
  let randomState=715071;
  const R=(a=0,b=1)=>a+(b-a)*(randomState=Math.imul(1664525,randomState)+1013904223>>>0)/4294967296;
  const select=arr=>arr[Math.floor(R(0,arr.length))];
- const pigments=new Map(),banks=[],caves=[],jets=[],faunaClear=1.64;
- function tone(col){
-   if(!pigments.has(col))pigments.set(col,new T.Color(col));
-   return pigments.get(col)
- }
- function paintBed(s,side,arches){
-   const p=[],c=[],ix=[];let sandPass=false;
-   function add(q,color,light=1,archWall=false){
-     const k=tone(color),i=p.length/3;
-     // Compress only the hidden root below the sand; never cross the host slab.
-     // Broad low crests carry the coral gardens. Root heights scale
-     // together with their rock; taper growth into the 1.64 m tidal limit.
-     const t=q[1]>.151?q[1]:.018+.133*Math.exp((q[1]-.151)/.133);
-     const height=t+max(0,t-.294)*(.33+.203*cos(q[0]*.84+q[2])+.106*sin(q[2]*2.36));
-     let y=sandPass?t:height<1.28?height:1.28+.345*Math.tanh((height-1.28)/.345);
-     // A tidal scour lowers the apron of the two archways. Preserve the
-     // actual arch barrel and the sand slope, not a hole through the wall.
-     if(!sandPass&&!archWall&&side*q[2]>9.05){
-       const x=s*q[0]-(side<0?-.96:.45);
-       const d=min(abs(x-arches[0]),abs(x-arches[1]));
-       const cut=(1-S(.41,1.03,d))*S(9.05,9.34,side*q[2]);
-       y-=cut*.91*max(0,y-.296)
-     }
-     p.push(q[0],y,q[2]);c.push(min(255,Math.round(k.r*light*255)),min(255,Math.round(k.g*light*255)),min(255,Math.round(k.b*light*255)));
-     return i
-   }
-   function cells(j,b,stride,loop=true){
-     if(!j)return;
-     for(let i=0;i<stride-(loop?0:1);i++){
-       const a=b+i,d=b+(i+1)%stride;
-       ix.push(a-stride,a,d,d,d-stride,a-stride)
-     }
-   }
-   function grid(n,length,f,loop=true){
-     for(let j=0;j<=length;j++){
-       const start=p.length/3;
-       for(let i=0;i<n;i++)f(j/length,TAU*i/n,j,i);
-       cells(j,start,n,loop)
-     }
-   }
-   // Taper around a stable local frame. The same primitive makes staghorn
-   // axes, gorgonian tributaries and the thinnest white growing tips.
-   function twig(a,b,r0,r1,color,tip=color,n=5){
-     const D=new V().subVectors(b,a).normalize(),U=new V(D.y,-D.x,0);
-     if(U.lengthSq()<.002)U.set(0,1,0);
-     U.normalize();const W=new V().crossVectors(U,D).normalize();
-     grid(n,1,(t,u)=>{
-       const v=t?b:a,r=t?r1:r0,s=sin(u)*r,k=cos(u)*r;
-       add([v.x+U.x*k+W.x*s,v.y+U.y*k+W.y*s,v.z+U.z*k+W.z*s],t?tip:color,t?1:.769)
-     })
-   }
-   function publish(name,mat){
-     if(!ix.length)return;
-     const g=new T.BufferGeometry();
-     g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-     g.setAttribute('color',new T.Uint8BufferAttribute(c,3,true));
-     g.setIndex(ix);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
-     const o=R8.draw(group,g,mat,name,false);
-     p.length=0;c.length=0;ix.length=0;sandPass=true;return o
-   }
-   return {add,grid,twig,publish}
- }
  const sandY=(x,z)=>.241+.057*sin(1.173*x+z*.421)+.038*cos(z*2.462-x*.97)+.019*sin(x*4.43+.84*z)
       +.092*pow(.5+.5*sin(x*.94+sin(z*.97)+.357*z),3);
- function habitat(s,side){
-   const east=s>0,sign=side,arches=east?[12.181,24.94]:[14.151,26.627];
-   const {add,grid,twig,publish}=paintBed(s,side,arches);
-   const zones=[],rocks=east?[0x486678,0x354e67,0x30516a,0x416777,0x3c5169]:[0x526e68,0x648372,0x826f61,0x896c55,0x51746c];
-   const stalks=east?[0xd04664,0x97bcd4,0x8b8fd2,0xdda56d]:[0xff8464,0xffac5e,0xdb647d,0xa68bd2,0xe4bf87];
-   const frills=east?[0x607bd6,0xb687d0,0xcc6943,0x48b0a5]:[0xe2744f,0xb96599,0xffb84b,0x67b99c];
-   function shade(x,z,w,d){
-     zones.push([x,z,1/(w*w),1/(d*d)])
-   }
-   // Recessed, eroded limestone. Long bedding planes, flutes and an off-
-   // centre crown interrupt the silhouette at every viewing angle.
-   function rock(x,z,w,h,d,large=false){
-     const key=R(0,TAU),a=R(.09,.61),c=select(rocks),n=large?11:w<.25?5:8;
-     const y=sandY(x,z)-.122;
-     const rows=[[.57,-.061],[.96,.23],[1.014,.46],[.877,.703],[.583,.894],[.194,.991],[.007,1]];
-     grid(n,large?6:w<.25?3:5,(t,u,j,i)=>{
-       const row=rows[large?j:w<.25?2*j:j===5?6:j];
-       const g=1+.161*sin(u*3+key)+.097*sin(u*5+1.87*key)+.052*sin(u*7+t*5)+.036*cos(u*13-j*4.1);
-       const r=row[0]*g,xx=w*r*cos(u),zz=d*r*sin(u);
-       const b=Math.sin(key*2.61+u*3.1)*.083+.048*cos(t*2.3+u*7);
-       add([x+xx*cos(a)-zz*sin(a)+.079*w*t,y+h*(row[1]+b*row[0]),z+zz*cos(a)+xx*sin(a)-.041*t],
-         c,(.61+.553*t)*(.792+.238*sin(u*4+key)+.077*cos(3.11*j)))
-     });
-     shade(x,z,1.41*w,1.62*d);return y+h
-   }
-   // Extruded reef arches: there is real water through the opening. Broad
-   // buttresses sink into the sand. The tunnel-facing lip is undercut.
-   function arch(x,z,w,h,d,tilt){
-     const phase=R(0,TAU),col=select(rocks),angle=.122*sin(x);
-     grid(10,19,(t,u)=>{
-       const a=t*PI,dx=-w*cos(a),v=h*sin(a);
-       const shape=1+.16*cos(5*u+t*4.04)+.107*sin(a*13+u)+.039*sin(7*u+phase);
-       const thick=(.403+.122*cos(2*a))*shape;
-       const k=dx-thick*cos(a)*cos(u)+tilt*sin(a),b=d*shape*sin(u)+.163*cos(3*a);
-       const y=.216+v+sin(a)*thick*cos(u)+.041*sin(a*7+u*2.4);
-       add([x+k*cos(angle)-b*sin(angle),y,z+k*sin(angle)+b*cos(angle)],col,
-         (.62+.352*cos(u)+.138*sin(4*a+u))*(1+.143*cos(u*7)),true)
-     });
-     for(let k of wings)shade(x+k*w,z,1.116,1.34);
-     caves.push({x,z,w,h,d,opening:[x,.631,z]})
-   }
-   function staghorn(x,y,z,size){
-     const color=select(stalks),tip=east?0xcee4fc:0xffe3ba;
-     function grow(p,a,v,sr,level){
-       const r=level>1?.104*sr:.071*sr;
-       const h=sr*(.175+.052*level),len=sr*(.243+.047*level);
-       let b=p.clone().add(new V(len*sin(v)*cos(a),h*(.879+.23*cos(v)),len*sin(v)*sin(a)));
-       twig(p,b,r,.72*r,color,level===0?tip:color,3);
-       if(level>0){
-         const j=R(-.163,.163);
-         grow(b,a+1.17+j,.53+.27*sin(a),sr*.86,level-1);
-         grow(b,a-1.07+j,.671+.272*cos(v*3.73),sr*.746,level-1)
-       }else{
-         const q=b.clone();q.y+=.051*sr;
-         twig(b,q,.72*r,.016*sr,tip,tip,3)
+ const stoneTone=[
+    [0x546552,0x876952,0x608672,0x8c8763,0x50675d],
+    [0x435760,0x416372,0x485e73,0x556576,0x3b555f]
+ ];
+ const livingTone=[
+    [0xdd6746,0xf88b4c,0xf79880,0xca6488,0xd87644,0xe99d63],
+    [0xb46ea8,0xda785c,0x779bbd,0xb6528d,0xa095ce,0xda9763]
+ ];
+ const frillTone=[
+   [0xde8e6a,0xeb778c,0x60b396,0xd06054,0xe58d4c],
+   [0xb091cd,0xc96e67,0x477ea3,0x4aaaa2,0xbb6a92]
+ ];
+ function meshKit(){
+    const coords=[],indices=[],colors=[],kinds=[],roots=[];
+    const node=(p,c,l=1,k=0)=>{
+       if(!pigments.has(c))pigments.set(c,new T.Color(c));
+       const tone=pigments.get(c),n=kinds.length;
+       coords.push(p.x,p.y,p.z);kinds.push(k);
+       for(const v of [tone.r,tone.g,tone.b])colors.push(Math.round(clamp(255*v*l,0,255)));
+       return n
+    };
+    function ring(n,fn){
+       const r=[];
+       for(let i=0;i<n;i++)r.push(fn(i*TAU/n,i));
+       return r
+    }
+    function bridge(a,b){
+       for(let i=0;i<a.length;i++){
+          const j=(i+1)%a.length;
+          indices.push(a[i],b[i],b[j],a[i],b[j],a[j])
        }
-     }
-     for(let i=0;i<4;i++)grow(new V(x,y,z),i*2.399+x,.756+.334*sin(i*2.35),size*R(.78,1.13),2)
-   }
-   function rosette(x,y,z,r){
-     const tone=select(frills),seed=R(0,TAU);
-     for(let i=0;i<5;i++){
-       const b=i*2.399+seed,a=r*R(.441,.671)*(1-.053*i),u=x+.41*a*cos(b),v=z+.41*a*sin(b);
-       const h=y+.094*i*r;
-       grid(11,3,(t,k,j)=>{
-         const q=[.038,.648,1,.984][j];
-         const w=q*a*(1+.108*cos(7*k+seed)+.114*sin(4*k+i));
-         const lift=a*(.217*q+.111*q*q+.061*q*cos(6*k+seed)+.121*sin(k+b)*q-(j===3?.067:0));
-         add([u+w*cos(k),h+lift,v+w*sin(k)],j===3?0xffdbaa:tone,j===0?.573:j===2?1.29:.874)
-       })
-     }
-     twig(new V(x,y-.073,z),new V(x,y+.398*r,z),.126*r,.068*r,tone)
-   }
-   function vase(x,y,z,r){
-     const ink=select(east?[0xb080cf,0x8d86e1,0xe1a342]:[0xff9c34,0xee5a65,0xc677bc]);
-     for(let j=0;j<5;j++){
-       let a=j*2.4+x,h=R(.32,.67)*r,v=R(.067,.149)*r,t=.211*r*sqrt(j);
-       const profile=[[.46,-.07],[.813,.46],[1,.917],[.965,1],[.698,.985],[.623,.727],[.065,.514]];
-       grid(6,6,(q,b,i)=>{
-         const [w,u]=profile[i],lift=h*u+.021*sin(b*3+a);
-         add([x+cos(a)*t*(.76+.24*u)+v*w*cos(b),y+lift,z+sin(a)*t*(.76+.24*u)+v*w*sin(b)],
-           i===3||i===4?0xffdb97:i>=5?0x4d2e45:ink,i===0?.369:i===6?.19:1)
-       })
-     }
-   }
-   function gorgonian(x,y,z,r){
-     const ink=select(east?[0xb5667c,0xdf754a,0x997ccc]:[0xe27367,0xcf5976,0xff9861]);
-     const rotation=.582*sin(x*2.17),c=cos(rotation),s=sin(rotation);
-     function fan(p,ang,len,level){
-       const d=sin(ang)*len;
-       const q=p.clone().add(new V(c*d,cos(ang)*len,s*d+.073*len*sin(ang*6.31)));
-       twig(p,q,(.006+.0046*level)*r,(.006+.0039*level)*r,ink,level?ink:0xffb493,3);
-       if(!level)return;
-       const bias=.73+.13*abs(sin(ang)),a=ang*.87;
-       fan(q,a+R(.288,.697),len*bias,level-1);
-       fan(q,a-R(.324,.653),len*.723,level-1)
-     }
-     for(let k of [-1,0,1])fan(new V(x,y,z),k*.839,r*.268,k?3:4)
-   }
-   function grass(x,z,r){
-     const tint=select(east?[0x2f8584,0x397a79,0x248692]:[0x569850,0x85b04f,0x449653]);
-     const h=sandY(x,z)-.058;
-     for(let i=0;i<7;i++){
-       const a=i*2.396+z,b=R(.46,1)*r;
-       grid(2,4,(q,u,j,k)=>{
-         const w=(k?1:-1)*(.047+.017*cos(a))*pow(1.02-q,.464);
-         const d=(.42-.246*cos(i+z))*q+.166*sin(q*4.991+z*5.17)*q;
-         add([x+b*(cos(a)*d+q*q*.232)-sin(a)*w,h+b*(q-.101*q*q),z+b*sin(a)*d+cos(a)*w],
-             tint,.469+q*.771)
-       },false)
-     }
-   }
-   // Build a low fractured foundation before the branching corals. Each
-   // ledge tapers back into the sand between stacks. Channels around the
-   // real arches remain open for the full length of each lower fish lane.
-   const drift=(side+.71*s)*1.127;
-   function spur(cx,cz,len,width,h,phase){
-     const crest=t=>pow(max(.0,sin(PI*t)),.61)*(.89+.12*cos(16*t+phase)+.111*sin(9*t-phase));
-     const walk=t=>s*(cx+(t-.5)*len);
-     grid(8,11,(t,a,j,k)=>{
-       const x=walk(t),cut=.747+.237*cos(3*a+phase)+.106*sin(31*t+a);
-       const q=crest(t),z=side*(cz+width*cos(a)*cut*(.09+.91*q)+.221*sin(4.7*t+phase));
-       const slope=.41+.57*sin(a)+.09*sin(3*a+phase+t*9);
-       const y=sandY(x,z)-.097+q*h*slope;
-       add([x+.04*sin(j*k+phase),y,z],rocks[(k+Math.floor(phase*12+32))%rocks.length],
-          .64+.3*sin(a)+.11*cos(t*52+phase))
-     });
-     for(let t of [.24,.54,.76])shade(walk(t),side*cz,len*.337,width*1.339)
-   }
-   for(let j=0;j<4;j++){
-     const cx=10.04+5.93*j+.22*cos(j+drift);
-     const inner=5.977+.361*cos(2*j+drift);
-     const h=.679+.315*cos(2.224*j+drift);
-     spur(cx,inner,5.21,.441,h,drift+1.338*j);
-     spur(cx+.264,10.471+.153*sin(j+drift),5.32,.597,1.051-.269*sin(j+drift),drift+2.812*j);
-     // Edge-lit, thin lamellae fan out at different azimuths and scales.
-     for(let k=0;k<4;k++){
-       const a=k*2.399+drift+j,r=.221+.122*cos(k*4+j+drift);
-       const x=s*cx+cos(a)*.321,z=side*inner+sin(a)*.22;
-       grid(10,2,(t,b,l)=>{
-         const d=r*(l===0?.055:l===1?.938:1)*(.96+.071*cos(4*b+drift));
-         add([x+d*cos(b),.146+h*.616+.083*k+.139*t+.061*sin(2*b+a)*t,z+d*sin(b)],
-           l===2?0xffdeab:frills[(k+j)%4],.589+.501*t)
-       })
-     }
-   }
-   // Reefs facing the tunnel and separate islands facing the public wall.
-   // The central channel is deliberately open to the low schools of fish.
-
-   for(let [j,cx] of arches.entries()){
-     const x=s*(cx+(side<0?-.96:.45)),z=side*(8.491+.129*cos(cx)),w=1.34+.127*j;
-     arch(x,z,w,.912+.046*j,.648+.085*j,(j?-.117:.162)*s);
-     for(let k of wings){
-       let u=x+k*w,v=z+k*.408;
-       const y=rock(u,v,.787,.772,.588,true);
-       if(k===side)rosette(u,y-.193,v,.626);
-       else staghorn(u,y-.24,v,.656)
-     }
-   }
-   for(let j=0;j<11;j++){
-     for(let n of [0,1]){
-       const x=s*(7.666+j*2.26+R(-.318,.318)+.185*sin(2.04*j+side+n*4)),z=side*(n?10.489+R(-.302,.152):6.188+R(-.303,.43));
-       const w=R(.46,.846),h=R(.425,.948),d=R(.326,.561);
-       const y=rock(x,z,w,h,d,j%2===0);
-       const r=min(.981,(1.723-y)/.84)*R(.861,1.047);
-       const plant=(j+n*2+(s===side?2:0))%6;
-       if(plant===0||plant===4&&!east)staghorn(x,y-.117,z,r);
-       else if(plant===1||plant===5)rosette(x,y-.124,z,r);
-       else if(plant===2)vase(x,y-.119,z,r);
-       else if(plant===3)gorgonian(x,y-.093,z,r);
-       else if(east)rock(x,z,.378,.921,.373);
-       for(let k of wings){
-         const u=x+.831*k,v=z+side*(n?-.201:.213);
-         if(abs(u)<6.782||abs(u)>31.279)continue;
-         rock(u,v,.218,.196,.214)
+    }
+    function seal(a,n,reverse=false){
+       for(let i=0;i<a.length;i++){
+          const j=(i+1)%a.length;
+          indices.push(reverse?a[j]:a[i],n,reverse?a[i]:a[j])
        }
-     }
-   }
-   for(let i=0;i<24;i++){
-     const x=s*R(7.191,30.728),z=side*(i%2?R(6.73,7.365):R(9.57,10.072));
-     grass(x,z,R(.421,east?.846:1.071))
-   }
-   for(let i=0;i<8;i++){
-     const x=s*(8.15+i*3.105+.227*sin(side*i)),z=side*R(7.681,9.14);
-     const gap=arches.some(u=>abs(abs(x)-u)<2.22);
-     if(gap)continue;
-     const top=rock(x,z,.621,.398,.661);
-     if(i%2)gorgonian(x,top-.082,z,.992);
-     else vase(x,top-.076,z,1.114)
-   }
-   const base=publish((east?'深蓝 · 玄武岩':'浅湾 · 珊瑚礁')+(side>0?'南':'北'),reefMat);
-   // A shared grid carries soft occlusion under every foot of every reef.
-   const n=42;
-   grid(n+1,14,(q,a,j,i)=>{
-     let x=s*L(6.094,31.906,i/n),z=side*L(4.605,11.944,q),v=1;
-     for(let [u,w,iw,id] of zones){
-       const k=(x-u)**2*iw+(z-w)**2*id;
-       if(k<1)v*=1-.719*(1-k)**2
-     }
-     const dark=1-.431*(1-S(0,.178,min(q,1-q)));
-     add([x,sandY(x,z),z],tint,v*dark)
-   },false);
-   const bed=publish('水底 · 落砂',bedMat);
-   banks.push({side,s,base,bed});
-   for(let u of [9.6,15.61,22.77,28.912]){
-     const x=s*(u+.287*side),z=side*R(6.669,10.127);
-     jets.push([x,1.493,z])
-   }
- }
- for(let s of wings)for(let z of wings)habitat(s,z);
- // A separate vertical biotope occupies the wet margin, outside the
- // swept lanes. The clear inspection windows remain open on both sides.
- // It uses one indexed batch and the same underwater lighting program.
- function buildShelf(){
-   const pos=[],idx=[],colors=[];
-   function emit(pt,col,gain){
-     const rgb=tone(col);
-     pos.push(...pt);
-     for(const c of [rgb.r,rgb.g,rgb.b])colors.push(Math.round(clamp(255*c*gain,0,255)))
-   }
-   function strip(n,steps,fn,wrap=false){
-     let first=pos.length/3;
-     for(let j=0;j<=steps;j++){
-       for(let k=0;k<n;k++)fn(k/(wrap?n:n-1),j/steps,k,j);
-       if(j)for(let k=0;k<n-(wrap?0:1);k++){
-         const a=first+j*n+k,d=first+j*n+(k+1)%n;
-         idx.push(a-n,a,d,d,d-n,a-n)
-       }
-     }
-   }
-   for(const sign of wings)for(const side of wings)for(const end of wings)for(const cap of [false,true]){
-     // Local u runs along the escarpment. Positive v approaches the wall.
-     // Keep 11.06 m minimum on the sides, 7.63 / 30.37 m at the ends.
-     const east=sign>0,phase=(sign+side*2.736+end*1.918+(cap?1.48:0));
-     const len=cap?4.96:8.791,mid=cap?8.36:19+end*6.580;
-     const cliff=east?[0x204563,0x294563,0x355777,0x45597f]:[0x335860,0x365a60,0x516e68,0x71886e];
-     const fans=east?[0xe6926d,0xc887c7,0xd98c5b]:[0xff9167,0xfaab61,0xdf7063];
-     function xyz(u,h,v){
-       const a=mid+u,b=clamp(v,0,1);
-       return cap?[sign*(19+end*(11.431+.723*b)),h,side*a]:[sign*a,h,side*(11.061+.732*b)]
-     }
-     function height(k){
-       const t=k/14;
-       const mound=pow(max(.0,sin(t*PI)),.62)*(.641+.187*cos(t*10+phase)+.129*sin(t*22+phase*.91)+.092*cos(t*33-phase));
-       return .732+(cap?5.85:5.16)*mound
-     }
-     function row(k,j){
-       const t=k/14,q=j/7,H=height(k),v=.61+.157*cos(2.7*k+phase)+.118*sin(2.16*j+k)+.053*cos(phase+j*7.29);
-       return [(t-.5)*len+.114*sin(k*8+phase+j*.914),.097+q*H+.077*cos(j*3+k),j===7?.959:v]
-     }
-     // Real crests and vertical grooves; the sand plane hides the root.
-     strip(15,7,(t,q,k,j)=>{
-       const p=row(k,j);
-       emit(xyz(...p),cliff[(k+2*j)%4],.51+.517*q+.19*sin(k+phase+2*j))
-     });
-     // Cupped shelves, each with a pale growing edge and fluted lip.
-     for(let l=0;l<4;l++){
-       const [u,h,v]=row(3+l*3,3+l%3);
-       for(let j=0;j<2;j++){
-         const r=(cap?.39:.582)*(.974+.224*sin(l*4+phase+j));
-         strip(9,2,(t,q,k,n)=>{
-           const a=TAU*t,w=[.043,.891,1][n]*(1+.093*sin(a*4+phase+l));
-           const U=u+r*w*cos(a),Y=h+.172*j+.077*w+.067*sin(a*3+phase)*w;
-           emit(xyz(U,Y,v-.112-.433*w*sin(a)),n===2?0xf2cda8:east?0xa45589:0xcb7254,.53+.567*q)
-         },true)
-       }
-     }
-     // Ramified octocoral fans. Branch width shrinks with each division.
-     for(let l=0;l<4;l++){
-       const k=l*3+3,[u,h,v]=row(k,l%2===0?5:6);
-       const tint=fans[(l+Number(cap))%3],a0=.334*sin(phase+k);
-       function branch(u,h,v,a,len,r,level){
-         const du=len*sin(a),dh=len*cos(a),next=v-.07+.051*sin(a*5+phase);
-         strip(2,1,(side,t)=>{
-           const offset=(2*side-1)*r*(1-.31*t);
-           emit(xyz(u+du*t+offset*cos(a),h+dh*t-offset*sin(a),L(v,next,t)),
-             !level&&t?0xffd9b6:tint,.65+t*.42)
-         });
-         if(level>0)for(const w of wings)branch(u+du,h+dh,next,a*.8+w*(.427+.169*sin(a*6+phase)),len*.768,r*.697,level-1);
-       }
-       const scale=cap?.363:.511;
-       branch(u,h-.137,v,a0,scale,.061,4);
-       branch(u,h-.094,v,-.872+a0,scale*.812,.046,3)
-     }
-   }
-   // Narrow reef outcrops on the glass-facing lip, with an open gap
-   // around both tracking ports. Keep the fronds below the lower lane's
-   // nearest z extent and the closest position of an underwater camera.
-   for(let s of wings)for(let side of wings)for(let j=0;j<4;j++){
-      const phase=1.771*j+s*3.6+.861*side;
-      const x=s*([8.66,14.07,23.831,28.935][j]+.503*sin(phase));
-      const h=1.173+.309*cos(phase*3),z=side*4.976;
-      const rock=s>0?0x355064:0x476966;
-      strip(9,5,(t,q,k,l)=>{
-        const a=t*TAU,r=[.91,1,.87,.733,.563,.066][l];
-        const u=(.822+.146*sin(4*a+phase+2*q))*r*cos(a)+.156*sin(q*2.1);
-        emit([x+u,.127+h*q+.093*sin(3*a+phase)*r,z+.174*r*sin(a)],rock,.482+.358*q+.147*cos(phase+a*5))
-      },true);
-      for(let n=-1;n<=1;n++){
-        const tint=s>0?[0xdd8656,0xcc79b5,0xf0b589][n+1]:[0xe46251,0xff9657,0xe2a482][n+1];
-        function sprig(u,y,d,a,length,r,k){
-          const dx=sin(a)*length,dy=cos(a)*length,dz=.011*sin(2.67*a+phase);
-          strip(2,1,(t,v)=>{
-            const w=(t*2-1)*r*(1-.414*v);
-            emit([u+dx*v+w*cos(a),y+dy*v-w*sin(a),d+v*dz],k===0&&v?0xffdeb3:tint,.83+.321*v)
+    }
+    function rock(x,z,w,h,d,color,angle=0,big=false){
+       const phase=R(.0,TAU),tilt=R(-.167,.167);
+       const foot=.063,amount=big?.116:.083,n=big?13:w<.347?6:h<.546?9:10;
+       const c=cos(angle),s=sin(angle);
+       const at=(u,y,v)=>new V(x+c*u-s*v,y,z+s*u+c*v);
+       const skew=R(-.196,.193),groove=R(.271,.61);
+       const footIndex=node(at(0,foot-.016,0),color,.4);
+       const length=big?5:w<.347?2:h<.546?3:4;
+       let prior;
+       for(let j=0;j<=length;j++){
+          const v=j/length;
+          const ledge=.056*cos(13.39*v+phase)+.076*sin(18.27*v+phase);
+          const radial=(.952+.109*sin(v*PI+phase)-.112*cos(8.43*v-phase)+ledge)
+              *(.21+.79*sqrt(max(0.,1.-pow(v,3.196))));
+          const row=ring(n,a=>{
+             const broken=.069*cos(5.*a+phase+1.137*v)+amount*sin(3*a+phase)+.042*cos(7*a-.371*phase);
+             const r=radial*(1+broken);
+             const lift=.98*v+.047*sin(a*3.186+phase+v)*sin(PI*v);
+             const abrasion=.191*sin(a*3.417+5.13*v)+.091*cos(4.883*a+phase);
+             const p=at(w*(cos(a)*r+v*tilt),foot+lift*h,d*(sin(a)*r+skew*v));
+             return node(p,color,(.391+.789*v+abrasion)*(1.-.283*Math.exp(-((v-groove)**2)*247.)))
           });
-          if(k)for(let b of wings)sprig(u+dx,y+dy,d+dz,.713*a+b*(.451+.196*cos(a*3+phase)),length*.713,r*.697,k-1)
-        }
-        sprig(x+.131+n*.169,h*(n?.709:.851),z+n*.04,n*.763+.157*sin(phase),n?.382:.543,.051,n?3:4)
-      }
-   }
-   const g=new T.BufferGeometry();
-   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-   g.setAttribute('color',new T.Uint8BufferAttribute(colors,3,true));
-   g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
-   const mat=effect('岩壁 · 扇珊瑚林',`
-      void main(){
-        vec3 p=aquariumP,n=normalize(aquariumN),v=normalize(cameraPosition-rtBase-p);
-        vec3 dye=aquariumC;
-        float live=smoothstep(.085,.62,dye.r-dye.b*.224);
-        vec3 detail=texture2D(rtGrain,p.xy*.431+p.zy*.173).rgb;
-        float sun=abs(dot(n,normalize(vec3(-.34,.81,.44))));
-        float c=luminanceBand(p);
-        float gain=(.44+.344*sun+.26*live+.486*c)*(.746+detail.r*.452);
-        vec3 col=dye*gain+vec3(.021,.058,.073)*sun;
-        vec3 fog=scatter(col,p,step(.0,p.x));
-        float trans=.164+.304*live;
-        gl_FragColor=vec4(mix(fog,col,trans)*(1.-rtDusk*.171),1.);
-        #include <colorspace_fragment>
-      }`,{},wetVertex);
-   return R8.draw(group,g,mat,'立礁 · 潮汐林',false)
+          if(prior)bridge(prior,row);else seal(row,footIndex,true);
+          prior=row
+       }
+       const p=at(w*tilt,h+foot,d*skew),tip=node(p,color,1.178);
+       seal(prior,tip);
+       return {p,tip,host:footIndex}
+    }
+    // Tapered three-dimensional skeleton. Axial cap centres are shared
+    // across forks while the rings keep their own shading normals.
+    function limb(a,b,r,r2,c,tip,sides,terminal=false){
+       const start=a.p.clone();
+       // Overlap the incoming branch beyond the junction, then fair the
+       // leading edge into the taper. A zero-radius hinge leaves a gap.
+       if(a.axis)start.addScaledVector(a.axis,-r*1.31);
+       else start.y-=r*1.118;
+       const v=b.clone().sub(start),axis=v.clone().normalize(),length=max(.001,v.length());
+       const u=new V(axis.y,-axis.x,0);
+       if(u.lengthSq()<.003)u.set(0,1,0);
+       u.normalize();
+       const w=new V().crossVectors(u,axis).normalize();
+       const e=Math.round((a.p.x+a.p.z*4.731+b.y)*4812),near=abs(a.p.z)<5.186;
+       const arch=near&&!terminal&&r>.037&&length>.304;
+       const flex=arch?(.602*hash(e,9947)-.301)*r:0;
+       const make=(t,width,color,high,offset=0)=>ring(sides,ang=>{
+          const rad=width*(1+.044*sin(3*ang+2.56*t+b.x));
+          const p=start.clone().addScaledVector(v,t).addScaledVector(u,rad*cos(ang)+offset).addScaledVector(w,rad*sin(ang));
+          return node(p,color,high+.09*sin(ang*2.392+b.z),1)
+       });
+       const stem=make(.0,r,c,.627),end=make(terminal?1.-.876*r2/length:1.+.224*r2/length,r2,tip,1.006),head=node(b,tip,1.096,1);
+       seal(stem,a.tip,true);
+       if(arch){
+          const arc=make(.543,L(r,r2,.617),c,.921,flex);
+          bridge(stem,arc);bridge(arc,end)
+       }else bridge(stem,end);
+       seal(end,head);
+       // The six-sided brackets support plating coral, whose growing
+       // rim is continuous. Buds belong to the branching colonies only.
+       if(sides!==6&&(!terminal||near)){
+          const hue=toneChip(c),count=terminal?2:near?7:4;
+          for(let j=0;j<count;j++){
+             // The buried first stem has a conical joint inside the
+             // mineral. Start its radial branches above this joint.
+             const baseT=a.axis?.121:.289;
+             const t=baseT+(.879-baseT)*(j+.849*hash(e,j*27+349))/count;
+             const spin=TAU*hash(e,231)+2.39996*j+.571*hash(e,j+193);
+             const radial=u.clone().multiplyScalar(cos(spin)).addScaledVector(w,sin(spin));
+             const side=hash(e,11*j+581);
+             const width=(.177+.252*side)*L(r,r2,t),len=(.918+2.36*side)*L(r,r2,t);
+             const base=start.clone().addScaledVector(v,t).addScaledVector(radial,L(r,r2,t)*.527);
+             if(arch)base.addScaledVector(u,flex*min(t/.543,(1-t)/.457));
+             const axis=radial.clone().multiplyScalar(.903).addScaledVector(v,.899/length);
+             axis.y+=.187;axis.normalize();
+             const distal=base.clone().addScaledVector(axis,len);
+             if(!roomFor(base,width)||!roomFor(distal,width))continue;
+             normalRT.setFromUnitVectors(upRT,axis);
+             poseRT.compose(base,normalRT,scaleRT.set(width,len,width));
+             const weight=.616+.43*hash(e,j+734);
+             digits.push(...poseRT.elements,hue.r*weight,hue.g*weight,hue.b*weight)
+          }
+       }
+       return {p:b,tip:head,axis}
+    }
+    function colony(anchor,slot,size,angle,spread=1){
+       const p=anchor.p,slot0=kinds.length,east=p.x>0?1:0;
+       const col=select((slot===2?frillTone:livingTone)[east]);
+       const tip=east?0xf2d3bd:0xffdbb0;
+       const start=cos(angle),turn=sin(angle);
+       function plus(o,x,h,z){
+          return o.clone().add(new V(start*x-turn*z*spread,h,turn*x+start*z*spread))
+       }
+       if(slot<2){
+          const staghorn=slot===0,off=R(-.143,.133),sway=R(-.153,.168);
+          const near=abs(p.z)<5.19;
+          function fan(a,spin,len,r,n,seed){
+             const swing=spin+R(-.141,.161),v=swing*.613+R(-.497,.497);
+             const x=sin(swing)*len,z=staghorn?len*sin(seed*2.31+v)*.856:len*sin(seed*1.74+v)*.297;
+             const h=max(.13,cos(swing))*len;
+             const b=plus(a.p,x,h,z);
+             const head=limb(a,b,r,r*(n?.852:.576),col,n?col:tip,n?5:4,n===0);
+             if(!n)return;
+             for(const side of wings){
+               const dir=spin*.777+side*R(.338,.728)+sway;
+               fan(head,dir,len*R(.613,.861),r*R(.692,.884),n-1,seed+side*1.114)
+             }
+          }
+          const stalk=plus(p,.272*size*off,.184*size,.027*size);
+          const large=near?.053:.061;
+          const centre=limb(anchor,stalk,size*large,size*.044,col,col,7);
+          const rate=near?.783:.949;
+          fan(centre,off-.793,size*.326*rate,size*.028,near?2:1,R(0,TAU));
+          fan(centre,off,size*.381*rate,size*.038,near?3:2,R(0,TAU));
+          fan(centre,off+.882,size*.329*rate,size*.031,near?2:1,R(0,TAU))
+       }else if(slot===2){
+          // A plate has a convex upper face, a pale fleshy rim, a darker
+          // underside and a shared calcified stem all the way to the rock.
+          let stem=anchor;
+          for(let j=0;j<2;j++){
+             const a=R(.0,TAU),phase=R(-.324,.297);
+             const radius=size*(j?.484:.586),h=size*(.143+.171*j);
+             const centre=plus(p,.351*radius*cos(a),h,.326*radius*sin(a));
+             stem=limb(stem,centre,.091*size,.067*size,col,col,6);
+             let prev;
+             const rim=plus(centre,0,.093*radius,0);
+             const cap=node(rim,col,1.079,2);
+             for(const [r,y,sun,c] of [[.502,.006,.49,col],[.985,.141,.79,col],[1,.218,1.16,tip],[.837,.214,1.04,col],[.418,.097,.957,col]]){
+                const row=ring(15,t=>{
+                   const k=radius*r*(1+.086*cos(t*5+a)+.062*sin(t*3-a));
+                   const tilt=phase*cos(t)+.092*cos(t*4+a)+.048*sin(t*3);
+                   return node(plus(centre,k*cos(t),radius*y+k*tilt,k*sin(t)),c,sun+.066*cos(t*5.314),2)
+                });
+                if(prev)bridge(prev,row);else seal(row,stem.tip,true);
+                prev=row
+             }
+             seal(prev,cap)
+          }
+       }else{
+          // Vase sponges, growing outward from a common buried holdfast.
+          for(let j=0;j<3;j++){
+             const a=j*TAU/3+angle+.387*sin(p.x*2.49+p.z*.519+j*5.11);
+             const h=size*R(.478,.899),w=R(.102,.139)*size;
+             const q=R(.171,.358)*size,c=cos(a),s=sin(a);
+             const ink=select(east?[0xb480a9,0xdd975f,0xb68e92]:[0xffa338,0xc55d44,0xe87e6b]);
+             let prev;
+             for(const [r,t,g,color] of [[.964,-.071,.61,ink],[.958,.32,.864,ink],[1.213,.734,.994,ink],[1.,1.,1.126,tip],[.765,.972,.551,ink],[.673,.68,.193,ink]]){
+                const line=ring(9,b=>{
+                   const v=r*w*(1.+.044*cos(3*b+a)+.047*cos(5*b-a)+.058*cos(2*b+t+a));
+                   const brim=.272*cos(b+a)+.092*sin(4.*b+p.x*1.14)+.073*cos(3.*b+a);
+                   const bow=q*(t+.28*t*(1-t));
+                   const crease=.047*cos(b*3.14+t*1.76);
+                   return node(plus(p,bow*c+v*cos(b),h*t+w*brim*t,bow*s+v*sin(b)*(.931+.184*cos(a))),color,g+crease,3)
+                });
+                if(prev)bridge(prev,line);else seal(line,anchor.tip,true);
+                prev=line
+             }
+             seal(prev,node(plus(p,q*c*.61,h*.561,q*s*.61),ink,.155,3))
+          }
+       }
+       roots.push([anchor.tip,anchor.host,slot0,kinds.length,slot])
+    }
+    function publish(name,mat){
+       const g=new T.BufferGeometry();
+       g.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+       g.setAttribute('color',new T.Uint8BufferAttribute(colors,3,true));
+       g.setAttribute('kindRT',new T.Uint8BufferAttribute(kinds,1));
+       g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
+       const mesh=R8.draw(group,g,mat,name,false);mesh.userData.colonies=roots;return mesh
+    }
+    return {rock,colony,node,bridge,seal,ring,publish,indices}
+ }
+ function garden(s,side){
+    const k=meshKit(),east=s>0?1:0,shadow=[];
+    const stone=()=>select(stoneTone[east]);
+    const shade=(x,z,w,d)=>{
+       shadow.push([x,z,1/(w*w),1/(d*d)]);
+       footprint(s,side,x,z,w,d)
+    };
+    // Retain the through-water cavities and their 3 m approach on each
+    // side. Rock feet below the spring are independent of the swim lane.
+    const arches=(east?[12.181,24.94]:[14.151,26.627]).map(q=>s*(q+(side<0?-.96:.45)));
+    const safe=x=>arches.every(u=>abs(x-u)>1.27);
+    for(let j=0;j<arches.length;j++){
+       const x=arches[j],z=side*(8.491+.129*cos(abs(x))),w=1.337+.119*j,h=.911+.047*j;
+       const phase=R(0,TAU),tone=stone(),zRadius=.565+.054*j;
+       let last;
+       for(let m=0;m<=18;m++){
+          const t=m*PI/18,dx=-w*cos(t),dy=h*sin(t);
+          const row=k.ring(10,a=>{
+             const breakage=1+.118*cos(5*a+t)+.077*sin(9*t+a)+.049*cos(7*a+phase);
+             const thick=(.378+.128*cos(2*t))*breakage;
+             const u=dx-thick*cos(t)*cos(a)+s*.113*sin(t);
+             const v=zRadius*breakage*sin(a)+.122*cos(3*t);
+             const y=.138+dy+sin(t)*thick*cos(a)+.033*sin(7*t+2.4*a);
+             return k.node(new V(x+u,y,z+v),tone,(.73+.302*cos(a)+.105*sin(4*t+a))*(1+.143*cos(a*7)))
+          });
+          if(last)k.bridge(last,row);
+          last=row
+       }
+       for(const sign of wings){
+          const u=x+sign*w,v=z+sign*.339;
+          const foot=k.rock(u,v,.652,.631,.546,stone(),.237*sign,true);
+          k.colony(foot,sign<0?2:3,.721,.11,.889);shade(u,v,1.207,1.092)
+       }
+       caves.push({x,z,w,h,d:zRadius,opening:[x,.631,z]})
+    }
+    // Broad, partially buried steps link the two planting depths. The
+    // young colonies face the public gallery as well as the main bore.
+    const phase=1.381*s+.874*side;
+    for(let j=0;j<10;j++)for(let edge=0;edge<2;edge++){
+       const x=s*(7.834+2.44*j+.351*cos(3.23*j+phase+edge*.974));
+       const close=!safe(x);
+       const z=side*(edge?(close?10.865:10.319):close?5.989:6.278)+.087*cos(phase-j*3.117+.77*edge);
+       const width=R(.693,.929),depth=close?.273:R(.421,.596),H=R(.423,.904);
+       if(!close){
+          const rear=side*(edge?10.158:6.118);
+          k.rock(x+s*.378,rear,1.079,.288+.238*R(),.525,stone(),.18*sin(j*phase));shade(x,rear,1.65,.918)
+       }
+       const a=k.rock(x,z,width,H,depth,stone(),R(-.222,.237),j%3===0);
+       shade(x,z,1.56*width,1.64*depth);
+       let type=(j+2*edge+(s===side?1:0))%4;
+       const size=min(R(.726,1.036),(1.604-a.p.y)/1.291);
+       k.colony(a,type,size,R(-.192,.194),edge&&close?.463:.918);
+       if(!close){
+          const u=x+.984*s,v=z-(edge?side:-side)*.281;
+          k.rock(u,v,.287,.317,.227,stone(),.479);shade(u,v,.63,.533)
+       }
+    }
+    for(let j=0;j<7;j++){
+       const x=s*(8.17+3.437*j+.311*cos(j*phase));
+       if(!safe(x))continue;
+       const z=side*R(7.67,9.29);
+       const p=k.rock(x,z,.629,.392,.526,stone(),.347);
+       k.colony(p,j%2?0:3,.849,.75,.871);shade(x,z,.86,.831)
+    }
+    // Fold each ribbon of eelgrass down its midrib. Vary the spread
+    // along the root instead of repeating the same tuft on every terrace.
+    for(let j=0;j<20;j++){
+       const x=s*R(7.324,30.77),z=side*(j%2?R(6.981,7.27):R(9.55,9.77));
+       if(!safe(x))continue;
+       shade(x,z,.317,.256);
+       for(let b=0;b<6;b++){
+          const dir=R(.0,.61)+b*2.399+x,amp=R(.389,1.129),swing=R(.173,.53),twist=R(-1.41,1.561);
+          const ink=select(east?[0x437667,0x5c9b8c,0x569778]:[0x487845,0x62945f,0x668243]);
+          let prior;
+          for(let i=0;i<=3;i++){
+             const t=i/3,az=dir+t*twist,r=.031+swing*t*t+.183*t*sin(t*PI);
+             const w=.041*sqrt(1.-t)+.022*sin(PI*t),height=.068+amp*t;
+             if(i===3){
+                const point=k.node(new V(x+r*cos(dir),height,z+r*sin(dir)),ink,1.219,4);
+                k.indices.push(prior[0],point,prior[1],prior[1],point,prior[2]);
+                break
+             }
+             const row=[-1,0,1].map(v=>{
+                const dx=w*v,d=r+(v?.023:0);
+                return k.node(new V(x+d*cos(dir)-dx*sin(az),height,z+d*sin(dir)+dx*cos(az)),ink,
+                   (.366+t*.763)*(v?.951:1.164),4)
+             });
+             if(prior)for(let h=0;h<2;h++)k.indices.push(prior[h],row[h],row[h+1],prior[h],row[h+1],prior[h+1]);
+             prior=row
+          }
+       }
+    }
+    const base=k.publish((east?'深蓝 · 玄武岩':'浅湾 · 珊瑚礁')+(side>0?'南':'北'),reefMat);
+    const bedKit=meshKit();
+    let previous;
+    for(let j=0;j<=14;j++){
+       const row=[];
+       for(let i=0;i<=42;i++){
+          const x=s*L(6.094,31.906,i/42),z=side*L(4.605,11.944,j/14);
+          let shade=.566+.434*S(0,.17,min(j,14-j)/14);
+          for(let [u,v,w,d] of shadow){
+             const r=(x-u)**2*w+(z-v)**2*d;
+             if(r<1.)shade*=1.-.761*(1.-r)**2
+          }
+          const outer=max(S(10.956,11.706,abs(z)),S(11.915,12.703,abs(abs(x)-19)));
+          const bank=.536+.085*sin(2.15*x+z)+.086*cos(.883*x-.806*z);
+          row.push(bedKit.node(new V(x,sandY(x,z)+outer*bank,z),tint,shade*(1-.51*outer)))
+       }
+       if(previous)for(let i=0;i<42;i++)bedKit.indices.push(previous[i],row[i],row[i+1],previous[i],row[i+1],previous[i+1]);
+       previous=row
+    }
+    const bed=bedKit.publish('水底 · 落砂',bedMat);
+    banks.push({side,s,base,bed});
+    for(const u of [9.6,15.61,22.77,28.912]){
+       const x=s*(u+.287*side),z=side*R(6.669,10.127);
+       jets.push([x,1.493,z])
+    }
+ }
+ for(const s of wings)for(const z of wings)garden(s,z);
+ function buildShelf(){
+    const k=meshKit();
+    // Alternating ridges run behind the swimming lanes. Each occupies
+    // a real volume, with a closed crown and a foot embedded in the bed.
+    // The centre window remains open to viewers in the outer gallery.
+    for(const s of wings)for(const side of wings){
+       const east=s>0?1:0;
+       const stone=()=>select(stoneTone[east]);
+       for(const end of wings)for(const cap of [false,true]){
+          const a=cap?PI*.5:0,phase=1.511*s+end*1.683+side*2.681+(cap?1.311:0);
+          const span=cap?5.23:8.459,base=cap?8.29:19+6.638*end;
+          // Each bench has two faces, a cap and a buried foundation. The
+          // survey runs around each bed and returns along the wet back.
+          // Alternate concave seams and projecting shelves up the slope.
+          const N=cap?13:17,front=[],back=[];
+          const host=stone(),rim=stone();
+          for(let row=0;row<=8;row++){
+             const t=row/8,q=.5-.5*cos(t*PI),F=[],B=[];
+             for(let j=0;j<=N;j++){
+                const u=j/N;
+                const along=base+span*(u-.5);
+                const fleck=.167*sin(6.37*u+phase*3.23)+.092*sin(18.16*u-1.57*phase);
+                const cut=.5+.5*sin(4.727*u+.57*phase);
+                const height=max(.394+2.617*sin(PI*u),sqrt(max(.0,sin(PI*u)))*(.96+4.16*cut+2.55*fleck)+.617+.404*cos(21.17*u-phase));
+                const notch=.147*cos(8.71*u+phase+t*4.17)+.126*sin(9.71*t+phase*1.127)+.096*sin(23.861*u-t);
+                const x=along+notch;
+                const y=.052+q*height+.074*sin(8.7*u+phase+row)*sin(PI*t);
+                const reach=[.766,.611,.923,.375,.891,.448,.687,.571,.27][row];
+                const inward=.06+.251*reach+.043*cos(j*.938+t*6.33+phase);
+                const outward=.156+.079*cos(t*5.151-u+phase)+.021*sin(4.13*u+phase+.282*row);
+                const value=.425+.59*q+.223*reach+.144*sin(7.481*u+1.134*row+phase);
+                const point=(v,z)=>cap?new V(s*(19+end*(11.932+v)),z,side*x):new V(s*x,z,side*(11.501+v));
+                const p=point(-inward,y);
+                const kF=k.node(p,(j+row)%4?host:rim,value);
+                F.push({p,tip:kF,host:row?front[0][j].tip:kF});
+                B.push(k.node(point(outward,y*(1.+.061*cos(phase+4.31*u))),rim,.571*value))
+             }
+             const ring=F.map(v=>v.tip).concat(B.slice().reverse());
+             if(row)k.bridge(front[row-1].map(v=>v.tip).concat(back[row-1].slice().reverse()),ring);
+             front.push(F);back.push(B)
+          }
+          for(const row of [0,8])for(let j=0;j<N;j++){
+             const A=front[row][j].tip,B=front[row][j+1].tip,C=back[row][j],D=back[row][j+1];
+             if(row)k.indices.push(A,C,D,A,D,B);
+             else k.indices.push(A,B,D,A,D,C)
+          }
+          // Seat the attached growth at surveyed ledges, leaving the
+          // roofline eroded rather than capping each peak with a tree.
+          for(const n of [0,1]){
+             const i=Math.round(N*(.264+.493*n+.056*sin(phase*3.04+n)));
+             const stone=front[n?4:2][i];
+             if(n){
+                // Calcified buttress below the projecting colony. Its
+                // root is locked to this surveyed face and grows down
+                // into the slope, with a darker concave underside.
+                const p=stone.p,d=cap?s*end:side;
+                const pad=(u,v,h)=>cap?new V(p.x-d*v,p.y+h,p.z+u):new V(p.x+u,p.y+h,p.z-d*v);
+                const width=.437+.067*cos(phase);
+                const depth=cap?.176:Math.min(.131,abs(p.z)-11.075);
+                let prior;
+                for(const [scale,y,offset,glow] of [[.58,-.324,-.026,.39],[1,-.111,0,.748],[.91,-.034,0,1.021]]){
+                   const line=k.ring(10,t=>{
+                      const f=scale*(1+.116*cos(3*t+phase)+.073*sin(5*t-phase));
+                      const pt=pad(width*f*cos(t),offset+depth*.831*f*sin(t),y+.023*cos(t*3+phase));
+                      return k.node(pt,rim,glow+.073*sin(t+phase))
+                   });
+                   if(prior)k.bridge(prior,line);
+                   else k.seal(line,k.node(pad(0,-.056,-.411),host,.384),true);
+                   prior=line
+                }
+                k.seal(prior,stone.tip)
+             }
+             k.colony(stone,n?2:1,n?.674:.839,a,cap?.218:.129)
+          }
+       }
+       // Front ledges are intentionally shallow in depth to keep the
+       // lower schools and the tracking cameras outside every tip.
+       for(let j=0;j<4;j++){
+          const u=[8.643,14.084,23.834,28.964][j],phase=1.771*j+s*3.6+.861*side;
+          const x=s*(u+.457*sin(phase)),z=side*4.977;
+          const h=.741+.256*cos(2.879*phase);
+          k.rock(x-.472,z,.459,h*.741,.1,stone(),0);
+          const toe=k.rock(x,z,.52,h,.108,stone(),0,true);
+          k.colony(toe,1,1.331+.274*cos(phase),0,.158)
+       }
+    }
+    const mat=effect('岩壁 · 扇珊瑚林',livingCode,{},reefVertex);
+    return k.publish('立礁 · 潮汐林',mat)
  }
  const shelves=buildShelf();
+ // Fine growing tips follow their host limbs. Keep the normal wet
+ // refraction and the same occlusion path on the visible part of each bud.
+ // Compact all active outgrowths into one small draw near the visitor.
+ function microColonies(points){
+    const r=6,p=[],normals=[],color=[],indices=[];
+    const ring=[[.797,0.,-.244],[1.,.312,-.095],[.828,.741,.231],[.456,.935,.664]];
+    for(let j=0;j<ring.length;j++){
+       const [w,h,normal]=ring[j];
+       for(let k=0;k<r;k++){
+          const a=k*TAU/r+.217*j,x=cos(a),z=sin(a),s=sqrt(1.-normal*normal);
+          p.push(x*w+.304*h*h,h,z*w);normals.push(x*s,normal,z*s);color.push(1,1,1);
+          const u=j*r+k,v=j*r+(k+1)%r;
+          if(j)indices.push(u-r,u,v,u-r,v,v-r);
+          if(!j)indices.push(v,4*r,u);
+          if(j===3)indices.push(u,4*r+1,v)
+       }
+    }
+    p.push(0,-.063,0,.326,1,0);normals.push(0,-1,0,0,1,0);color.push(1,1,1,1,1,1);
+    const g=new T.BufferGeometry();
+    for(const [key,data] of [['position',p],['normal',normals],['color',color]])g.setAttribute(key,new T.Float32BufferAttribute(data,3));
+    g.setIndex(indices);g.computeBoundingSphere();
+    const material=effect('绒枝 · 生长端',`
+       void main(){
+         vec3 p=aquariumP,n=normalize(aquariumN);
+         vec3 eye=normalize(cameraPosition-rtBase-p);
+         if(dot(eye,n)<0.)n=-n;
+         float edge=pow(max(0.,1.-dot(eye,n)),2.57);
+         float sun=max(.0,dot(n,normalize(vec3(-.293,.866,.513))));
+         vec3 tissue=aquariumC*(.584+.483*sun+(.247+sun*.346)*luminanceBand(p));
+         tissue+=vec3(.087,.059,.048)*edge;
+         gl_FragColor=vec4(scatter(tissue,p,step(.0,p.x))*(1.-.126*rtDusk),1.);
+         #include <colorspace_fragment>
+       }`,{},header+lensCode+`
+       void main(){
+         vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+         mat3 basis=mat3(instanceMatrix);
+         vec3 n=normal;
+         n/=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+         aquariumP=p;
+         aquariumN=normalize(basis*n);
+         aquariumC=mix(instanceColor*(.691+.384*smoothstep(.0,.526,position.y)),
+            vec3(1.,.791,.573),.642*smoothstep(.511,1.,position.y));
+         p=aquariumImage(p,cameraPosition-rtBase);
+         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+       }`);
+    const front=new T.InstancedMesh(g,material,642);
+    front.name='澜心 · 鹿角侧芽';front.setColorAt(0,new T.Color());
+    front.frustumCulled=false;front.visible=false;front.count=0;
+    front.instanceColor.setUsage(T.DynamicDrawUsage);
+    front.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    group.add(front);
+    const survey=new Float32Array(points),prior=new V(1e4,0,1e4);
+    let previous=-1;
+    function refresh(camera,quality=2,always=false){
+       const eye=camera.position;
+       if(!always&&previous===quality&&prior.distanceToSquared(eye)<.0173)return;
+       previous=quality;prior.copy(eye);
+       const x=eye.x-origin.x,y=eye.y-origin.y,z=eye.z-origin.z;
+       if(abs(x)>42||abs(z)>21||y>13||y< -8){front.count=0;front.visible=false;return}
+       const cutoff=quality===0?3.91:quality===1?4.73:5.48;
+       const max2=cutoff*cutoff,dst=front.instanceMatrix.array,col=front.instanceColor.array;
+       let n=0;
+       for(let i=0;i<survey.length;i+=19){
+          const d=(survey[i+12]-x)**2+(survey[i+13]-y)**2+(survey[i+14]-z)**2;
+          if(d>=max2)continue;
+          const fade=1-S(.417*max2,max2,d);
+          if(fade<.051)continue;
+          const index=n*16;
+          for(let j=0;j<12;j++)dst[index+j]=survey[i+j]*fade;
+          dst[index+12]=survey[i+12];dst[index+13]=survey[i+13];dst[index+14]=survey[i+14];dst[index+15]=1;
+          col[n*3]=survey[i+16];col[n*3+1]=survey[i+17];col[n*3+2]=survey[i+18];
+          if(++n===front.instanceMatrix.count)break
+       }
+       front.count=n;front.visible=n>0;
+       if(n)for(const a of [front.instanceMatrix,front.instanceColor]){
+          a.clearUpdateRanges?.();a.addUpdateRange?.(0,n*a.itemSize);a.needsUpdate=true
+       }
+    }
+    detailCallbacks.push(refresh);
+    return {front,refresh,survey}
+ }
+ const fingers=microColonies(digits);
+ digits.length=0;
  // The plume origins and rise rates are immutable. A single point primitive
  // computes drift, pearl glints and a thin meniscus without sorting sprites.
  function air(){
@@ -1000,6 +1335,6 @@ function ReefTanks10(ctx){
  view('reefEastDome',[18.411,1.75,.641],[19.21,7.817,-.541],72);
  view('reefOutside',[-19,1.634,13.91],[-18.3,3.772,6.721],72);
  view('reefCrossing',[.17,1.662,9.22],[1.03,4.806,-4.23],80);
- return {actions,views,dimensions,faces,banks,caves,jets,bubbles,sleeve,shelves,bore,ribRadius,bands,lensCode,materials:{acrylic,water,surface,floor:floorMat,bed:bedMat,reef:reefMat},
+ return {actions,views,dimensions,faces,banks,caves,jets,bubbles,sleeve,shelves,fingers,bore,ribRadius,bands,lensCode,materials:{acrylic,water,surface,floor:floorMat,bed:bedMat,reef:reefMat},
    clearHeight:(z,x=0)=>{const r=bands.slice(1,-1).some(u=>abs(u-abs(x))<=.0865)?ribRadius:bore;return abs(z)>=r?0:spring+sqrt(r*r-z*z)}}
 }

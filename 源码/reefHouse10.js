@@ -3,7 +3,7 @@
 function ReefHouse10(ctx){
  'use strict';
  const {m,fine:f,far,group}=ctx;
- const {plain,oak,ipe,brushed:metal,wool,travertine:stone,luminous:lit,hash}=R8;
+ const {plain,oak,ipe,brushed:metal,wool,luminous:lit,hash}=R8,stone=ReefFinish10().fascia;
  const {sin,cos,sqrt,hypot,atan2,PI,abs,min,max,exp,ceil}=Math,TAU=PI*2,S=[-1,1];
  const clip=(x,a,b)=>min(b,max(a,x)),L=(a,b,u)=>a+(b-a)*u;
  const P=(a,b,u)=>[L(a[0],b[0],u),L(a[1],b[1],u),L(a[2],b[2],u)];

@@ -2,7 +2,7 @@
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,require('node:path').resolve(__dirname,'../光照工具')]})),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'twinberry-pacing-'));
 const out=path.resolve(process.env.OUT||tmp);fs.mkdirSync(out,{recursive:true});
-const src=fs.readFileSync(path.resolve(__dirname,'../../双莓岛_一起度假.html'),'utf8');
+const src=fs.readFileSync(process.env.HTML||path.resolve(__dirname,'../../双莓岛_一起度假.html'),'utf8');
 const w=+(process.env.W||1440),h=+(process.env.H||850),tag=process.env.MODE||'auto',T=+(process.env.SECONDS10||12);
 const target=path.resolve(tmp,'timing.html');
 if(!(T>1&&T<=180))throw Error('SECONDS10 must be between 1 and 180');
@@ -50,7 +50,8 @@ function describe(records){
    let summary={};
    const scenes=['home','turn','jet','market','bridge','mall','airport','coast','marina','quay','skybridge','business','podium','inn','courtyard','riverside','terraces','pearlHouse','pearlPier','pearlCruise','vale','wild','forest','sail','incline','reef','grove','bird','scope'];
    const chosen=process.argv.length>2?process.argv.slice(2):scenes.slice();
-   scenes.push('flyover');
+   scenes.push('flyover','foyer','galleryN','ridge5E','atWest','arcade-mastHall','arcade-siltTen','east-E2Hall','east-E3Gallery','tideMall-foyer','tideMall-camera','laguna-entry','lagoon-twinDesk','dining-Pgate','waterclub-juicePrep','study-leafHall','market-nightStreet','riverstores-skyorder','bridges-moon');
+   scenes.push('galleria','galleryBridge','galleryCourt');
    for(let s of chosen){
       if(!scenes.includes(s))throw Error('Unknown scene '+s);
       let records=await p.evaluate(async ([k,mode,t])=>window.profile10(k,mode,t),[s,tag,T]);

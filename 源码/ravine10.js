@@ -10,8 +10,18 @@ function Ravine10(ctx){
  const clamp=(x,l,h)=>max(l,min(h,x));
  const both=[-1,1],paths=[],sites=[],trees=[];
  const titles=['双汀镜湖','柳岸运河','云梯瀑谷','松屿曲溪','花田水湾','揽月水庭','帆影海角','云台叠园'];
- // Transects at 10,18,24,30,36,42,48,52 m. Centre and half-width
- // have independent profiles on either side of the road.
+ // The outer 8 m at each end stay level for the belvederes. Resurvey
+ // the two exposed banks on 4 m transects beyond a 48 m bridge. Neither
+ // the old trees nor the old 20 m bridge approaches survive inside it.
+ const {half:edgeZ,walk:entryZ}=Boulevard10.section,railZ=edgeZ+.235,walkX=20.04;
+ const origin=ctx.at(0,0,0),unit=ctx.at(1,0,0);
+ const horizontal=abs(unit.x-origin.x)>.5;
+ // At Sail, the two transverse side streets leave less than 54 m.
+ // Stop the earthwork at the actual near kerb of either side street.
+ const extent=min(horizontal?ctx.town.ravine.rx:ctx.town.ravine.rz,...ctx.town.streets.filter(r=>r.orientation!==horizontal&&r.j)
+   .map(r=>abs(r.cross-(horizontal?origin.x:origin.z))-.5*r.width-.203));
+ const fallZ=k===7?46:44;
+ // Centre and half-width have independent profiles on either side.
  const plans=[
   [[0,-1,-2,-1,1,2,1,0],[5,10,14,16.2,16,13,9,.47],[0,1,3,1,-2,-4,-3,-2],[5,6,10,12,10,11,7,.47],3.2,34,0x346767,0x369799,0x94aea0,0x668b62,0xf1cf94],
   [[0,0,0,0,0,0,0,0],[5.6,5.7,5.7,6,7,10,9,.37],[0,0,0,-1,-3,-4,-3,-2],[5.6,5.7,5.7,7,7,7,6,.33],2.47,28,0x35546c,0x478e99,0xccbeb0,0x5d897b,0xffde91],
@@ -25,7 +35,7 @@ function Ravine10(ctx){
  const [xc,rw,xn,rn,relief,cross,accent,water,ash,grass,fire]=plans[k];
  const high=k===2||k===3||k===7,urban=k===1||k===7;
  const stone=0xd9cbb1,slate=0x354853,brass=0xac8656,cedar=0x946449,ivory=0xeee6d5;
- const title=titles[k],lake=-.764,walkWidth=urban?1.607:1.427;
+ const title=titles[k],lake=-.962,walkWidth=urban?1.607:1.427;
  const earth=ctx.skin(.136),arches=ctx.skin(.189),canopies=ctx.skin(.147);
  const vertical=(p,h)=>[p[0],p[1]+h,p[2]];
  const mix=(a,b,t)=>[L(a[0],b[0],t),L(a[1],b[1],t),L(a[2],b[2],t)];
@@ -40,39 +50,44 @@ function Ravine10(ctx){
  const color=(c,t=1)=>new T.Color(c).multiplyScalar(t);
  const rand=(i,j)=>hash(131*k+i+934,j+177);
  function spline(line,t){
-    const z=[10,18,24,30,36,42,48,52];
-    if(t<=10)return line[0];if(t>=52)return line[7];
+    const z=[edgeZ,28,32,36,40,44,48,52];
+    if(t<=edgeZ)return line[0];if(t>=52)return line[7];
     let i=0;while(t>z[i+1])i++;
     const f=(t-z[i])/(z[i+1]-z[i]),a=line[i],b=line[i+1],c=line[max(0,i-1)],d=line[min(7,i+2)];
     return a+.5*f*((b-c)+f*(2*c-5*a+4*b-d+f*(3*(a-b)+d-c)))
  }
  const liquid={p:[],c:[],i:[]};
- const laneZ=s=>s>0?cross:([26,36,32,32,26,30,28,36][k]);
+ const laneZ=s=>s>0?34+2*Math.round((cross-26)/3):[34,40,36,36,34,36,36,40][k];
  function row(v){
-    const s=v>0?1:-1,t=abs(v),bay=t<=52,bridge=t<=10;
+    const s=v>0?1:-1,t=abs(v),bay=t<=52,bridge=t<=edgeZ;
     const shift=ctx.town.index*2.42;
-    const free=S(14,23,t)*(1-S(41,50,t));
+    const free=S(26,33,t)*(1-S(45,50,t));
     const cx=spline(s>0?xc:xn,t)+free*(.794*sin(shift+s*.128*v)+.381*cos(1.71*shift+.44*v));
     const r=max(.32,spline(s>0?rw:rn,t)+free*(.218*sin(shift*.74+v*.33)));
-    const creek=bay?lake:0,center=[cx,bay?-1.133:0,v],map={s,t,v,cx,r};
+    const creek=bay?lake:0,center=[cx,bay?-1.279:0,v],map={s,t,v,cx,r};
     for(let e of both){
        const rim=cx+e*r;
-       const ratio=clamp((t-10)/42,0,1),wave=sin(ratio*PI);
+       const ratio=clamp((t-edgeZ)/(52-edgeZ),0,1),wave=sin(ratio*PI);
        const offset=urban?.69:.47+.103*sin(.222*t+1.828*k+e);
        let lane=L(rim*e+2.245,23.713,offset);
-       lane=L(lane,20.04,1-S(18,28,t));
+       lane=L(lane,walkX,1-S(32,40,t));
+       // A full-width tangent at both ends of the low pedestrian arch.
+       // A steeper lateral bend here would direct a walker at the rail.
+       const landing=s>0&&e>0&&laneZ(s)<=36?walkX:
+          [20.627,17.58,17.213,16.627,18.612,19.26,19.102,17.82][k]+e*.29*cos(shift+.84*s);
+       lane=L(lane,landing,1-S(2.26,6.17,abs(t-laneZ(s))));
        lane=L(lane,11.883,S(42,52,t));
-       lane=clamp(lane,e*rim+2.152,23.104);
+       lane=clamp(lane,e*rim+2.152,min(23.104,extent-walkWidth-1.26));
        if(k===5&&t>42&&t<52)lane=max(lane,e*rim+2.427);
        const distance=abs(laneZ(s)-t);
-       const grade=relief*(high?.534:.33)*S(16,33,t)*(1-S(37,52,t));
+       const grade=relief*(high?.447:.286)*S(28,39,t)*(1-S(42,52,t));
        let level=grade*(.933+.222*e*s*sin(k+1.1));
-       const plateau=relief*(high?.104:.041);
-       level=L(level,plateau,1-S(2,10,distance));
+       const plateau=relief*(high?.087:.041);
+       level=L(level,plateau,(1-S(2,9,distance))*S(28,32,t));
        if(t>=52||bridge)level=0;
        // Raised folds are set back from the water. Open buffers berth
        // the pavilion, protect the street and soften the outside edges.
-       const lift=S(17,35,t)*(1-S(38,54,t));
+       const lift=S(26,39,t)*(1-S(42,54,t));
        const shoulder=relief*(high?.481:.616)*lift*(.553+.409*sin(k*.847+e*s*1.421+.152*t)**2);
        const spur=high&&e===s?1.04:1;
        const ridge=max(level*.914,shoulder*spur);
@@ -83,18 +98,17 @@ function Ravine10(ctx){
        const lands=[
           center,[rim,creek,v],[rim+e*min(.58,.318*shelf),ledge,v],
           [rim+e*.72*shelf,raised,v],[inner*e,level,v],
-          [edge*e,level,v],[e*L(edge,27,.455),ridge,v],[e*L(edge,27,.796),ridge*.22,v],[e*27,-.131,v]
+          [edge*e,level,v],[e*L(edge,extent,.455),ridge,v],[e*L(edge,extent,.796),ridge*.22,v],[e*extent,-.131,v]
        ];
        if(t>=54){
           for(let p of lands)p[1]=0
        }
-       if(s===1&&e===1&&t>=10&&t<=22){
+       if(s===1&&e===1&&t>=edgeZ&&t<=32){
           for(let j=4;j<lands.length;j++)lands[j][1]=0
        }
-       const drop=(k===2||k===3||k===7),focus=k===2?40:k===3?42:46;
-       if(drop&&e===-s&&abs(focus-t)<9){
+       if(high&&e===-s&&abs(fallZ-t)<9){
           const peak=(s>0?1:.824)*(k===2?2.742:k===3?2.119:1.72);
-          lands[3][1]+=peak*S(0,8.7,8.7-abs(focus-t))
+          lands[3][1]+=peak*S(0,8.7,8.7-abs(fallZ-t))
        }
        map[e]=lands
     }
@@ -107,10 +121,10 @@ function Ravine10(ctx){
  // The grade of each approach is bounded independently of the
  // surrounding peaks, in both travel directions.
  for(const s of both)for(const e of both)for(let d of both){
-    let u=d===1?10:54;
-    for(let j=1;j<=22;j++){
+    let u=d===1?edgeZ:54;
+    for(let j=1;j<=(54-edgeZ)/2;j++){
        const a=at(s*u)[e],b=at(s*(u+2*d))[e];
-       b[4][1]=b[5][1]=min(b[4][1],a[4][1]+.732);
+       b[4][1]=b[5][1]=min(b[4][1],a[4][1]+.681);
        if(!high)b[3][1]=min(b[3][1],b[4][1]+.081);u+=2*d
     }
  }
@@ -118,24 +132,24 @@ function Ravine10(ctx){
  // feet, at each tree's root and at the surface drawn from the air.
  const columnCount=[1,2,6,3,1,4,4,3];
  const endAt=[0];for(let n of columnCount)endAt.push(endAt.at(-1)+n);
- const terrain={},fallZ=k===2?40:k===3?42:46,decorSeed=(ctx.town?.index||0)*23;
+ const terrain={},decorSeed=(ctx.town?.index||0)*23;
  const emit=!!m.parent;
  function surveyPoint(p,e,i,t){
     const left=p[e][i],right=p[e][i+1],res=mix(left,right,t);
     const x=res[0],z=p.v,u=abs(z);
-    if(i===4||i===0||u<=10||u>=54)return res;
-    const clear=S(10,15,u)*(1-S(49,54,u));
+    if(i===4||i===0||u<=edgeZ||u>=54)return res;
+    const clear=S(edgeZ,28,u)*(1-S(49,54,u));
     const fineR=R8.noise(x*.33+decorSeed,z*.42)-.5,broad=R8.noise(x*.136,z*.179+decorSeed)-.5;
     if(i>=5){
        const start=p[e][5];
-       const d=(x-start[0])/(27*e-start[0]);
+       const d=(x-start[0])/(extent*e-start[0]);
        const ridge=S(0,.513,d)*(1-S(.468,1,d));
        const top=max(start[1],p[e][6][1]);
        const lobe=sin(PI*d);
        const height=L(start[1],-.149,S(.06,.98,d));
        res[1]=height+ridge*max(.0,top-height)*(.837+.254*broad);
        res[1]+=clear*lobe*(.33*fineR+.827*broad+.071*sin(x*.846+z*.713));
-       if(e>0&&p.s>0&&u<=22)res[1]=0;
+       if(e>0&&p.s>0&&u<=32)res[1]=0;
        else if(d>.211&&typeof groundY==='function'){
           const w=ctx.at(x,0,z),existing=groundY(w.x,w.z)-w.y;
           const soft=max(res[1],existing+.025);
@@ -183,7 +197,7 @@ function Ravine10(ctx){
     }
     for(let j=0;j<rows.length-1;j++){
        const p=rows[j],q=rows[j+1],a=dense[j],b=dense[j+1];
-       const under=abs(p.v+q.v)<20,wetBed=p.t<=52&&q.t<=52;
+       const under=abs(p.v+q.v)<2*edgeZ,wetBed=p.t<=52&&q.t<=52;
        for(let i=0;i<n-1;i++){
           const strip=endAt.findIndex(u=>u>i)-1;
           if(strip===4||strip===0||under&&strip>=3)continue;
@@ -198,7 +212,7 @@ function Ravine10(ctx){
        if(wetBed){
           const source=(p,t)=>[L(p.cx,p[e][1][0],t),lake+.013,p.v];
           const depth=(p,t)=>new T.Color().setRGB(min(1,(1-t)*p.r*.539),
-              wet(p.s,e,p.v)*S(.09,1,t),t*t*(.13+.69*S(12,13,p.t)));
+              wet(p.s,e,p.v)*S(.09,1,t),t*t*(.13+.69*S(24,27,p.t)));
           const a0=source(p,0),a1=source(q,0),a2=source(q,1),a3=source(p,1);
           far.face(a0,a1,a2,a3,0x345f5c);
           // Vertex values are packed below so each fragment gets its
@@ -277,16 +291,124 @@ function Ravine10(ctx){
     P(m,p[0],p[1]+h*.5,p[2],.103,h,.103,heavy?brass:slate,metal);
     if(j%4===1)P(fine,a[0],a[1]+.101,a[2],.131,.227,.131,fire,lit)
  }
+ // The street builder owns every wearing surface and the median. The
+ // superstructure stops BELOW the deck. Portal piers stand on the banks
+ // outside the stream, leaving a continuous open waterway under all lanes.
+ const halfChannel=rw[0],pierX=halfChannel+1.191,halfSpan=18.124;
+ const bridge={edgeZ,entryZ,railZ,halfChannel,pierX,halfSpan,extent,walkX};
+ const shade=urban?slate:high?0x614734:accent,baseStone=k===4?0xdfba9e:0xb9b9ae;
+ P(m,0,-.193,0,halfSpan*2,.259,edgeZ*2,shade,metal);
+ for(const e of both){
+    const pos=e*pierX;
+    P(m,pos,-.815,0,.83,1.053,edgeZ*2+.646,baseStone,limestone);
+    P(m,pos,-.383,0,1.193,.186,edgeZ*2+.864,ash,rock);
+    solid(pos,0,.832,edgeZ*2+.654,-1.349,-.292,'pier');
+    for(let j=-3;j<=3;j++){
+       const v=j*6.943;
+       P(m,pos,-.856,v,1.241,1.122,1.173,ash,limestone);
+       P(fine,pos-e*.633,-.534,v,.039,.047,.611,fire,lit);
+       // A comb of cross beams picks up the footways and full carriageway.
+       if(e===1)P(m,0,-.356,v,pierX*2,.074,.415,slate,metal)
+    }
+ }
+ function bridgeEdge(s){
+    const z=s*railZ,rim=shade,skin=urban?metal:timber;
+    const fascia=(u,y,d=0)=>[u,y,z+s*d];
+    // The sill is entirely outboard of the 24 m reservation. Keep the
+    // four 2.85 m approaches open around the ends of the balustrade.
+    P(m,0,-.117,s*(edgeZ+.435),halfSpan*2,.302,.858,baseStone,limestone);
+    solid(0,s*(edgeZ+.435),halfSpan*2,.858,-.272,.034,'slab');
+    P(m,0,.126,z,36.147,.191,.308,shade,skin);
+    P(m,0,.189,z-s*.096,36.182,.043,.137,brass,metal);
+    P(m,0,-.192,s*(edgeZ+.877),36.432,.129,.093,rim,metal);
+    P(m,0,-.096,s*(edgeZ+.886),36.427,.035,.073,fire,lit);
+    far.face(fascia(-18,-.206),fascia(18,-.206),fascia(18,.243),fascia(-18,.243),rim);
+    far.face(fascia(-18,1.044),fascia(18,1.044),fascia(18,1.195),fascia(-18,1.195),accent);
+    const bottom=t=>-.316-.725*Math.pow(abs(t),4);
+    for(let j=0;j<24;j++){
+       const a=j/12-1,b=(j+1)/12-1;
+       const l=a*pierX,r=b*pierX,H=bottom(a),K=bottom(b);
+       const A=fascia(l,H,.426),B=fascia(r,K,.426);
+       m.face(A,B,fascia(r,-.227,.426),fascia(l,-.227,.426),shade,skin);
+       m.face(A,B,fascia(r,K,-.321),fascia(l,H,-.321),ash,rock);
+       m.face(fascia(l,H,.431),fascia(r,K,.431),fascia(r,K+.042,.431),fascia(l,H+.042,.431),fire,lit)
+    }
+    for(let j=0;j<18;j++){
+       const a=-18+2*j,b=a+2;
+       guard(fascia(a,.021),fascia(b,.021),j,1.142,true);
+       if(k===0||k===5){
+          m.face(fascia(a+.064,.216,.037),fascia(b-.064,.216,.037),
+             fascia(b-.064,1.032,.037),fascia(a+.064,1.032,.037),0x83b4b5,glass);
+          for(let i of both)fine.pole(fascia(a+1,.223,.079),fascia(a+1+i*.868,.966,.079),.027,brass,metal,6)
+       }else if(high){
+          for(const e of both)fine.pole(fascia(a+1+e*.951,.189,.023),fascia(a+1-e*.951,1.046,.023),.048,cedar,timber,5)
+       }else{
+          for(const e of both)for(const v of both)fine.pole(fascia(a+1+e*.824,.618,.054),
+             fascia(a+1,.618+v*.413,.054),.026,brass,metal,6)
+       }
+    }
+    for(const e of both){
+       const a=e*pierX;
+       P(m,a,-.755,z+s*.268,1.437,1.084,.779,ash,limestone);
+       P(m,a,-.512,z+s*.291,1.625,.188,.869,slate,metal);
+       solid(a,z+s*.268,1.437,.779,-1.301,-.237,'pier');
+       const u=e*17.816;
+       P(m,u,.576,z+s*.152,.542,1.163,.532,baseStone,limestone);
+       for(let i of [.148,1.116])P(m,u,i,z+s*.152,.64,.119,.628,brass,metal);
+       solid(u,z+s*.152,.587,.587,0,1.194,'post');
+       const top=2.26+.293*(k%3),q=z+s*.176;
+       lamp(u,1.104,q,top-1.104,.139);
+       P(m,u,top+.188,q,.449,.06,.449,rim,metal);
+       P(fine,u,top+.244,q,.234,.096,.234,brass,metal);
+       for(const h of both)for(const d of both)
+          P(fine,u+.179*h,top+.067,q+.179*d,.026,.213,.026,slate,metal);
+       // Hanging baskets are fixed to the OUTSIDE of the beam. No stem,
+       // crown, collision edge or shadow proxy narrows the public footway.
+       for(let j=0;j<3;j++){
+          const x=e*(4+5.34*j),v=s*(edgeZ+.824),width=2.784+(j%2)*.311;
+          P(m,x,.221,v,width,.479,.574,rim,skin);
+          P(m,x,.464,v,width-.051,.035,.555,0x635139,plain);
+          P(m,x,.359,v+s*.301,width+.012,.047,.058,brass,metal);
+          solid(x,v,width,.579,-.014,.501,'planter');
+          // Two irregular rows of trailing foliage. Their edge turns
+          // down on the water side and stays below the handrail.
+          const bloom=[0xffdda7,0xe9bb80,0xf2fcdf,0xe5ebc2,0xffa9b4,0xe2d9ff,0xffbc8d,0x99e4e5][k];
+          const blade=i=>{
+             const a=i/8-.5,d=x+a*(width-.188),high=.652+.193*rand(i+7*k,31*j+3*s+e);
+             return [[d,.426,v-s*.213],[d+.031*sin(i),high-.041,v-s*.102],
+                [d-.043*cos(i),high,v+s*.136],[d,.245+.178*rand(i,j+e),v+s*.331]]
+          };
+          let A=blade(0);
+          for(let i=1;i<=8;i++){
+             const B=blade(i),p=mix(A[2],B[2],.5);
+             for(let n=0;n<3;n++)m.face(A[n],B[n],B[n+1],A[n+1],
+                [0x476e4a,grass,0x315b41,0x709759][(i+2*n+k)%4],plain);
+             for(let l=0;l<7;l++){
+                const a=l*2.4+i,t=.13+.133*rand(l+13*i+k,j+e),u=.075*cos(a),r=.075*sin(a);
+                const h=p[1]-.044+.138*rand(l,i+s),b=p[0]+t*cos(a),z=p[2]+t*sin(a);
+                const tip=[b,h,z],left=[b-r,h-.074,z+u],right=[b+r,h-.086,z-u];
+                fine.face([p[0],p[1]-.112,p[2]],left,tip,right,l%2?0x638d55:0x8dba68,plain);
+                if(l<3&&(i+j)%3!==0){
+                   const y=h+.031;
+                   fine.face(left,[b-r*.67,y,z+u*.67],[b,y+.037,z],[b+r*.41,y,z-u*.41],bloom,plain);
+                   fine.face(right,[b-u*.67,y,z-r*.67],[b,y+.037,z],[b+u*.41,y,z+r*.41],i%2?ivory:bloom,plain)
+                }
+             }
+             A=B
+          }
+       }
+    }
+ }
+
  const spans=[];
  for(let s of both){
-    for(let j=0;j<18;j++)guard([-18+2*j,0,s*10.084],[-16+2*j,0,s*10.084],j,1.131,true);
+    bridgeEdge(s);
     for(let e of both){
-       lamp(e*18.031,0,s*10.108,1.426,.113);
-       const segment=[[0,0,s*8.5],[e*20.04,0,s*8.5]];
-       for(let t=10;t<=54;t+=2)segment.push(lane(at(s*t),e));
+       const segment=[[0,0,s*entryZ],[e*walkX,0,s*entryZ]];
+       for(let t=edgeZ;t<=54;t+=2)segment.push(lane(at(s*t),e));
        segment.push([11.32*e,0,s*55],[0,0,s*55]);
        paths.push(segment);
-       for(let t=16;t<=50;t+=8){
+       for(let t=30;t<=50;t+=6){
           const a=at(t*s),p=a[e][4];
           if(abs(t-laneZ(s))<4)continue;
           const x=p[0]+e*.081;
@@ -359,7 +481,8 @@ function Ravine10(ctx){
  // path so one can walk across the court even during a photo session.
  function pavilion(s,id){
     const depth=s>0?4.872:4.381,width=s>0?6.616:5.68;
-    const z0=56.719*s;
+    // A 0.74 m return between the canopy posts and the through walk.
+    const z0=56.448*s;
     const skin=canopies;
     const curve=(t,a)=>{
        const x=L(-width,width,t),y=3.45+[1.892*sin(PI*t)+.416*a,.292*cos(4*PI*t)-.34*a,
@@ -396,7 +519,7 @@ function Ravine10(ctx){
  }
  pavilion(-1,(k+3)%8);
  // A sheltered produce kiosk directly beside the east promenade.
- const kioskX=23.256,kioskZ=16.317;
+ const kioskX=23.256,kioskZ=28.667;
  const goods=[['water','tea','cake'],['coffee','bun','milk'],['tea','berry','socks'],['water','towel','jam'],
     ['flowers','juice','postcard'],['tea','soap','shell'],['juice','sunscreen','water'],['coffee','loaf','postcard']][k];
  P(m,kioskX,.541,kioskZ,3.244,1.082,1.066,accent,timber);
@@ -418,10 +541,21 @@ function Ravine10(ctx){
  P(m,kioskX,2.579,kioskZ-1.814,3.014,.787,.103,slate,metal);
  solid(kioskX,kioskZ-1.814,3.018,.106,2.181,2.974,'sign');
  R8.plaque(group,kioskX,2.582,kioskZ-1.756,title,'WATER   /   GARDEN',2.57,0);
- const stock=goods.map((key,i)=>({key,x:(i-1)*.988,y:1.154,z:-.074,scale:.981}));
+ // Under-shelf lighting and the canopy share the dusk colour of the rail.
+ P(m,kioskX,.197,kioskZ+.548,3.047,.043,.027,fire,lit);
+ P(fine,kioskX,3.019,kioskZ+.74,3.26,.043,.219,0xffdfad,lit);
+ for(let i=-4;i<=4;i++)P(fine,kioskX+i*.4,3.021,kioskZ,.068,.083,4.106,cedar,oak);
+ for(const e of both){
+    const a=kioskX+e*1.121;
+    for(let i=0;i<3;i++){
+       P(fine,a,.534+i*.401,kioskZ-.905,.806,.027,.115,brass,metal);
+       P(fine,a,.502+i*.401,kioskZ-.864,.786,.024,.051,fire,lit)
+    }
+ }
+ const stock=goods.map((key,i)=>({key,x:(i-1)*.988,y:1.154,z:-.074,scale:.981,shelf:2}));
  const select=ctx.counter('园路小站',kioskX,0,kioskZ,0,stock);
- spot('shop',kioskX,0,18.326,0,'园路小站 · 选购',select);
- paths.push([[20.04,0,18],[kioskX,0,18.326]]);
+ spot('shop',kioskX,0,kioskZ+2.009,0,'园路小站 · 选购',select);
+ paths.push([[walkX,0,30],[kioskX,0,kioskZ+2.009]]);
 
  // A real UV-mapped rock scan is reused at a different attitude, size
  // and embed depth along the channel. The collision is set once per lot.
@@ -575,9 +709,9 @@ function Ravine10(ctx){
  // Reeds interrupt the wet toe, backed by low mounds and irregular
  // boulders. Keep circulation clear around sculpture seating and stairs.
  for(const s of both)for(const e of both)for(let j=0;j<33;j++){
-    const t=14.68+.985*j+rand(j+3,s),z=s*t;
-    const outer=shore(e,z,5),available=27-abs(outer);
-    const cast=s>0&&e>0&&t<23.413;
+    const t=26.72+.701*j+.58*rand(j+3,s),z=s*t;
+    const outer=shore(e,z,5),available=extent-abs(outer);
+    const cast=s>0&&e>0&&t<33.487;
     if(!cast&&available>2.4){
        const x=outer+e*(.811+(available-1.72)*rand(j+11,417));
        if(j%4===1)fronds(x,z,1.212+.784*rand(14,j),j+11,true);
@@ -620,22 +754,25 @@ function Ravine10(ctx){
  for(let s of both)for(let e of both){
     // Native trees use the common town tree batch, with one registered
     // trunk per tree. No local foliage geometry is repeated at a distance.
-    for(let j=0;j<9;j++){
-       const t=14+5*j,v=s*(t+.63*rand(j,41*e));
-       if(s===1&&e===1&&t<23)continue;
-       const p=at((t-t%2)*s)[e],x=L(p[5][0],27*e,.468+.176*rand(j+32,e*13));
+    for(let j=0;j<7;j++){
+       const t=30+4*j,v=s*(t+.63*rand(j,41*e));
+       if(s===1&&e===1&&t<34)continue;
+       const p=at(t*s)[e],x=L(p[5][0],extent*e,.468+.176*rand(j+32,e*13));
        const size=4.815+4.67*rand(j+25*k,e*10+s)+(high?.85:0);
-       if(abs(x)>25.594||abs(x-p[5][0])<1.09)continue;
+       if(abs(x)>extent-1.404||abs(x-p[5][0])<1.09)continue;
        for(const u of [x,L(x,p[5][0],.163),L(x,p[5][0],.281)]){
           const h=base(u,v),w=ctx.at(u,0,v);
           if(typeof groundY==='function'&&groundY(w.x,w.z)>w.y+h+.01)continue;
+          // Match the shared streetTree spacing test, including trees
+          // on the newly aligned side roads. Try an inset root before giving up a tree.
+          if(ctx.town.trees.some(([x,z])=>(w.x-x)**2+(w.z-z)**2<11.19))continue;
           if(abs(u-p[5][0])<.92)continue;
           trees.push([u,h,v,size,(j+k+(s>0?1:2))%4,rand(157,j+e)*tau]);break
        }
     }
     for(let j=0;j<18;j++){
-       const t=13+2.28*j,v=t*s,p=at(Math.round(t/2)*2*s)[e];
-       if(abs(t-laneZ(s))<3.3||s>0&&e>0&&t<23||high&&e===-s&&abs(t-fallZ)<4.538)continue;
+       const t=26.71+1.514*j,v=t*s,p=at(Math.round(t/2)*2*s)[e];
+       if(abs(t-laneZ(s))<3.3||s>0&&e>0&&t<33.48||high&&e===-s&&abs(t-fallZ)<4.538)continue;
        const u=L(p[5][0],p[6][0],.261+.549*rand(j,64+s));
        const hue=[0xe69f9d,0xeee8df,0xaec3dd,0xd9ba83,0xd383a0,0xf1c959,0xeae2b9,0x996e9c][k];
        spray(u,v,.636+.426*rand(j,e+18),hue,j,k===4||j%4===1);
@@ -648,7 +785,7 @@ function Ravine10(ctx){
     if(k===4||k===7||k===1){
        // Terraced planting rows on the outside bank follow each break
        // in grade instead of drawing straight through the mounded land.
-       for(let t=22;t<=46;t+=2){
+       for(let t=s>0&&e>0?34:28;t<=46;t+=2){
           const p=at(t*s)[e],q=at((t+2)*s)[e];
           const A=mix(p[5],p[6],.18),B=mix(p[5],p[6],.74),C=mix(q[5],q[6],.74),D=mix(q[5],q[6],.18);
           const p0=mix(A,C,.47);fronds(p0[0],p0[2],1.014,t+13);
@@ -660,7 +797,7 @@ function Ravine10(ctx){
           }
        }
     }
-    for(let t=22;t<=48;t+=2){
+    for(let t=26;t<=48;t+=2){
        if(abs(t-laneZ(s))<=4||high&&e===-s&&abs(t-fallZ)<4.61)continue;
        const a=at(t*s)[e][1];
        for(let j=0;j<8;j++){
@@ -749,8 +886,8 @@ function Ravine10(ctx){
  });
  function glide(t){
     const a=t*.442+k;
-    bird.position.set(3.089*sin(a),1.449+.329*cos(a*3),19.482+2.073*cos(a));
-    bird.rotation.y=Math.atan2(3.089*cos(a),-2.073*sin(a));
+    bird.position.set(3.089*sin(a),1.449+.329*cos(a*3),28.52+1.426*cos(a));
+    bird.rotation.y=Math.atan2(3.089*cos(a),-1.426*sin(a));
     bird.children[0].rotation.z=.184+.451*sin(t*3.62);
     bird.children[1].rotation.z=-bird.children[0].rotation.z
  }
@@ -764,9 +901,10 @@ function Ravine10(ctx){
     q.panel(0,.362,-.114,.323,.046,.368,ivory,plain);
     q.disc(0,.448,-.104,.026,.141,0xffdaa7,lit,6)
  });
- const gateV=laneZ(-1),startV=48.333,endV=gateV+3.78;
+ const gateV=laneZ(-1),startV=47.946,endV=gateV+3.78;
  const channel=(a,b)=>{
-    const v=L(startV,endV,a),x=spline(xn,v)+b*max(.881,spline(rn,v)-.82);
+    const v=L(startV,endV,a),west=shore(-1,-v,1),east=shore(1,-v,1);
+    const x=(west+east)*.5+b*max(.881,(east-west)*.5-.82);
     return [x,lake+.089,-v]
  };
  let driving=false;
@@ -842,5 +980,5 @@ function Ravine10(ctx){
     q.lens=()=>gaze([0,1.469,55],[sin(q.pan),1.456+Math.tan(q.tilt),55-cos(q.pan)],q.lensFar?29:66);
     return Trips.begin(q)
  });
- return {paths,sites,trees,title,lamps}
+ return {paths,sites,trees,title,lamps,entryZ,bridge,waterY:lake+.013}
 }

@@ -15,7 +15,7 @@ const AirportOverlook10=(()=>{
  const edge=(p,k,h=0)=>[p.x-p.tz*k,p.y+h+k*p.slope,p.z+p.tx*k];
  const route=Arteries10.routes[30],rows=route.row;
  const i0=rows.findIndex(p=>p.z>232.15&&p.z<232.18&&abs(p.x-1664)<.03),r0=rows[i0],r2=rows[i0+1],r1={x:r0.x,z:(r0.z+r2.z)*.5,y:(r0.y+r2.y)*.5};
- const landing=pos(r1.x+8.91,r1.y,r1.z),mouth=r1.x+9.978;
+ const landing=pos(r1.x+route.verge+.71,r1.y,r1.z),mouth=r1.x+route.width*.5-.022;
  const path=[],trees=[],seats=[],stops=[],clumps=[],lamp=[];
  const ribbon=Skins10.create(0,0,0,.349);
  const bkt=(x,z)=>floor(x/10)*1024+floor(z/10),grid=new Map();
@@ -204,7 +204,7 @@ const AirportOverlook10=(()=>{
  for(let i=-2;i<2;i++)rail(edge(end,(end.w-.077)*i*.5),edge(end,(end.w-.077)*(i+1)*.5),true);
  // Continue the original guard back to the two ends of the removed bay.
  for(let [sign,row]of [[-1,r0],[1,r2]]){
-    const p=edge(path[0],sign*(path[0].w-.079)),r=[row.x+9.813,row.y,row.z];
+    const p=edge(path[0],sign*(path[0].w-.079)),r=[row.x+Arteries10.railEdge,row.y,row.z];
     rail(r,p,true)
  }
 
@@ -749,15 +749,16 @@ const AirportOverlook10=(()=>{
           const p=t.at(d,w);
           return SlowStreets10.at(street,street.orientation?p.x:p.z,(t.dx||-t.dz)*w)
        };
-       if(sign>0)pts.push(station.dest);else pts.push(at(11.877,7.226),at(11.877,-7.226));
-       const begin=sign>0?24:12,N=ceil((t.edge-begin)/3.84);
+       if(sign>0)pts.push(station.dest);else pts.push(at(22.15,22.15),at(22.15,-22.15));
+       const begin=sign>0?50:22.15,N=ceil((t.edge-begin)/3.84);
        for(let j=0;j<=N;j++){
           const d=L(begin,t.edge,j/N);
-          pts.push(at(d,sign*(7.235+.914*clamp((d-t.edge+12)/12,0,1))))
+          const u=(street.orientation?q.x:q.z)+(t.dx||t.dz)*d;
+          pts.push(at(d,sign*SlowStreets10.pavement(q,street,u)))
        }
        const strip=t.side?rows.slice(i0+1).reverse():rows.slice(0,i0+1);
-       for(let p of strip)pts.push(pos(p.x+p.nx*8.15,p.y,p.z+p.nz*8.15));
-       pts.push(pos(r1.x+8.15,r1.y,r1.z),landing);
+       for(let p of strip)pts.push(pos(p.x+p.nx*route.verge,p.y,p.z+p.nz*route.verge));
+       pts.push(pos(r1.x+route.verge,r1.y,r1.z),landing);
        pair(guide,gate,pts,'沿 R31 东侧步道到风翼观机园入口','沿 R31 步道到'+q.name+t.dir+'口站')
     }
  }

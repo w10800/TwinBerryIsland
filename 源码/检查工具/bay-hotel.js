@@ -55,7 +55,19 @@ try{
   locations++;
   const title=label(),warp=state.warp;
   interact();check(Trips.active||state.modal||title?.includes('窗帘')||state.warp!==warp||title?.includes('房卡'),'互动无响应 '+title);
-  if(Trips.active){Trips.tick(.016);Trips.press('KeyE')}if(state.modal)closeSheet();exercised++
+  if(Trips.active){
+    Trips.tick(.016);
+    if(Trips.active?.kind==='retail10'){
+      // E confirms a purchase here. Inspect the real item and leave with
+      // Escape, keeping this test independent of the receipt checks.
+      const cash=Citizen.profile.cash;
+      check(!!Shopfront10.session?.item,'商品未显示 '+title);
+      keyDown({code:'Escape',target:document.body,preventDefault(){}});
+      check(!Shopfront10.session&&cash===Citizen.profile.cash,'退出不购买 '+title)
+    }else Trips.press('KeyE')
+  }
+  if(state.modal)closeSheet();
+  check(!Trips.active,'互动未结束 '+title);exercised++
  }
 }finally{Object.defineProperty(Citizen,'profile',old)}
 return JSON.stringify({tests,visited,exercised,locations,errors})

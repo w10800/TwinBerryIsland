@@ -33,7 +33,7 @@
  function ride(b,index){
    const arm=b.arms[index],s=index?1:-1;
    const d=index?.68:b.len-.68;
-   const X=b.x+arm*(1.78+d),Z=b.z+s*8.89;
+   const X=b.x+arm*(1.78+d),Z=b.z+s*M.landingOffset;
    place(X,Z,0,0,supportAt(X,Z,b.y+M.height*(1-d/b.len)));
    clearKeys();
    let good=true,n=0;
@@ -53,7 +53,7 @@
    for(let b of M.bridges){
      const {q,x,z,y,rects}=b;
      const r=q.streets.find(s=>s.j===0&&s.orientation);
-     mark(abs(z-r.cross)<.001&&abs(r.width-20)<.001&&y===q.G,q.key,'main street');
+     mark(abs(z-r.cross)<.001&&abs(SlowStreets10.half(q,r,x)-Arteries10.half)<.001&&y===q.G,q.key,'main street');
      for(let t of rects){
        const gap=X=>max(t.l-X,X-t.u,0);
        const axis=axesX[q.key];if(axis)stats.axis=min(stats.axis,gap(axis));
@@ -79,7 +79,7 @@
        const s=-bld.c,kerb=bld.at(0,bld.dist-.298,bld.kerb);
        const arm=b.path[s<0?0:3];
        const from=bld.at(0,bld.d+1.403,bld.G+.018);
-       const walkTo=[[from.x,from.z,from.y],[kerb.x,kerb.z,kerb.y],[kerb.x,z+s*7.31,y],[arm[0],z+s*7.31,y],arm];
+       const walkTo=[[from.x,from.z,from.y],[kerb.x,kerb.z,kerb.y],[kerb.x,z+s*Arteries10.walk,y],[arm[0],z+s*Arteries10.walk,y],arm];
        const crosses=q.streets.some(e=>!e.orientation&&e.a<z&&e.b>z&&e.cross>min(kerb.x,arm[0])&&e.cross<max(kerb.x,arm[0]));
        if(!crosses){
          const n=stats.routes;
@@ -90,14 +90,14 @@
      const zones=b.boxes;
      for(const t of zones){
        mark([t.x,t.z,t.w,t.d,t.bottom,t.top].every(Number.isFinite)&&t.w>0&&t.d>0&&t.top>t.bottom,b.id,'volume',t.kind);
-       if(abs(t.z-z)-t.d<6.002){
+       if(abs(t.z-z)-t.d<Arteries10.curb-.002){
          stats.headroom=min(stats.headroom,t.bottom-y);
          mark(t.bottom>=y+5.80,b.id,'vehicle clearance',t.kind)
        }
      }
      const L=min(...rects.map(t=>t.l)),U=max(...rects.map(t=>t.u));
      for(let X=L;X<U;X+=.281){
-       for(let d of [-5.95,-4.32,-1.805,0,1.805,4.32,5.95]){
+       for(let d of [0,...[-1,1].flatMap(k=>[1.06,2.625,5.875,9.125,12.375,15.625,18.875,20.48].map(d=>k*d))]){
          const obstacle=solidAtFoot(X,z+d,y,.024,5.8,false);
          // A live traffic vehicle occupies its own lane. Always test the
          // static road cells too, even when the vehicle was returned first.
@@ -105,13 +105,13 @@
          mark((!obstacle||obstacle==='bus')&&!fixture,b.id,'lane',X,d,fixture?.kind||obstacle?.kind||obstacle);
          stats.clearLine++
        }
-       for(let s of [-1,1])mark(clear(X,z+s*7.31,y,.39),b.id,'footpath',s,X)
+       for(let s of [-1,1])mark(clear(X,z+s*Arteries10.walk,y,.39),b.id,'footpath',s,X)
      }
      for(let run of [false,true])for(let dt of [1/60,1/30])for(let rev of [false,true]){
        walk(b,rev?b.path.slice().reverse():b.path,rev?'S-N':'N-S',dt,run)
      }
      for(let s of [-1,1]){
-       const a=[[L,z+s*7.31,y],[U,z+s*7.31,y]];
+       const a=[[L,z+s*Arteries10.walk,y],[U,z+s*Arteries10.walk,y]];
        walk(b,a,'sidewalk',1/60,false);walk(b,a.reverse(),'sidewalk',1/60,true)
      }
      for(let dz of [-.491,.491]){
@@ -121,7 +121,7 @@
      }
      for(let bank of [-1,1]){
        const a=b.path[bank<0?0:3];
-       const foot=[a[0],z+bank*7.31,y];
+       const foot=[a[0],z+bank*Arteries10.walk,y];
        const n=stats.routes;
        walk(b,[foot,a],'public access',1/60,false);
        stats.approaches+=stats.routes-n

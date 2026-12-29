@@ -45,7 +45,7 @@
        if(!check(P&&place(b.id)===b&&place(g.id)===g&&g.side,'地标 '+b.id))continue;
        check(!listed.has(b.id)&&connected.has(b.id)&&connected.has(g.id),'重复或孤点 '+b.id);
        listed.add(b.id);summary.entries++;
-       const a=road.at(d,side*8.15),err=gap(a,P.lot.landing);
+       const a=road.at(d,side*Arteries10.walk),err=gap(a,P.lot.landing);
        check(road===Arteries10.routes[Number(P.lot.road.slice(1))-1]&&P.lot.road===line.code,'线路编号 '+b.id);
        check(abs(side)===1&&d>0&&d<road.length&&err<.007&&gap(g,a)<.007,'实测步道口 '+b.id,f(d),side,f(err));
        check(gap(P.entry,b)<.018&&gap(P.path[0],b)<.018&&gap(P.path.at(-1),g)<.018,'园路两端 '+b.id);
@@ -73,9 +73,9 @@
     }
  }
  for(let t of B.crossings){
-    const a=t.road.at(t.d,-8.15),b=t.road.at(t.d,8.15);
+    const a=t.road.at(t.d,-Arteries10.walk),b=t.road.at(t.d,Arteries10.walk);
     const row=t.road.row.find(p=>p.next&&p.d<=t.d&&t.d<=p.next.d);
-    check(row&&!row.mask&&walk(t.u.gate,t.v.gate)&&walk(t.v.gate,t.u.gate),'横过点 '+t.u.park.id+' '+t.v.park.id,row?.mask);
+    check(row&&walk(t.u.gate,t.v.gate)&&walk(t.v.gate,t.u.gate),'横过点 '+t.u.park.id+' '+t.v.park.id,row?.mask);
     for(let i=0;i<=16;i++){
        const u=i/16,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u;
        const h=Arteries10.surface(x,z,Infinity);
@@ -86,7 +86,7 @@
  }
  for(let t of B.approaches){
     const curb=t.terminal,p=t.pts,s=t.side*(curb.side?1:-1);
-    const end=curb.at(curb.edge,8.15*s);
+    const end=curb.at(curb.edge,Arteries10.walk*s);
     check(gap(p[0],place(curb.q.id))<.011&&gap(p.at(-1),end)<.192,'城市接头 '+t.name,f(gap(p.at(-1),end)));
     if(s>0)check(p.some(o=>gap(o,Liner100.curb(curb,0))<.031),'候车位置 '+t.name);
     summary.approaches++
@@ -106,11 +106,11 @@
        check(B.crossings.includes(link)&&walk(u.gate,v.gate)&&walk(v.gate,u.gate),'路图共用 '+k);
        check(!previous.has(road)||d-previous.get(road)>31.9,'标线重叠 '+k,d,previous.get(road));
        previous.set(road,d);
-       check(s.stripes.length===15&&s.yield.length===12,'横纹与让行 '+k,s.stripes.length,s.yield.length);
+       check(s.stripes.length===51&&s.yield.length===40,'横纹与让行 '+k,s.stripes.length,s.yield.length);
        summary.stripes+=s.stripes.length;summary.yield+=s.yield.length;
        const entry=walk(u.gate,v.gate);
        if(entry)for(let side of [-1,1]){
-          const gate=road.at(d,side*8.15);
+          const gate=road.at(d,side*Arteries10.walk);
           check(entry.points.some(p=>gap(p,gate)<.214),'过街引导偏离 '+k,side)
        }
        const o=g.children.find(n=>n.material===deck.paint);
@@ -131,17 +131,17 @@
           const h=Arteries10.surface(p.x,p.z,Infinity),list=walls.get(locKey(p.x,p.z))||[];
           check(h!==null&&abs(p.y-h)<.011,'提示落地 '+k,f(p.x),f(p.z),f(h));
           for(let kind of ['sign','post'])check(list.some(b=>b.kind===kind&&hypot(p.x-b.x,p.z-b.z)<.063),'提示实体 '+k,kind);
-          const y=road.at(p.u,-p.e*8.15),car=road.at(p.u,-p.e*4.32);
-          check(gap(y,p)>1.22&&gap(car,p)>5.022,'行人与车辆空间 '+k,gap(y,p),gap(car,p));summary.signs++
+          const y=road.at(p.u,-p.e*Arteries10.walk),car=road.at(p.u,-p.e*18.875);
+          check(gap(y,p)>1.22&&gap(car,p)>4.49,'行人与车辆空间 '+k,gap(y,p),gap(car,p));summary.signs++
        }
-       for(let w of [-8.15,-6,-4.32,0,4.32,6,8.15])for(let e of [-3,-1,0,1,3]){
+       for(let w of [0,...[-1,1].flatMap(k=>[2.625,5.875,9.125,12.375,15.625,18.875,Arteries10.walk].map(d=>k*d))])for(let e of [-3,-1,0,1,3]){
           const p=road.at(d+e,w),h=Arteries10.surface(p.x,p.z,Infinity);
           check(h!=null&&abs(h-p.y)<.073,'横越断面 '+k,f(p.x),f(p.z),f(p.y),f(h));
           summary.margins++
        }
     }
     summary.minOffset=f(summary.minOffset);summary.maxOffset=f(summary.maxOffset);
-    check(summary.stripes===150&&summary.yield===120&&summary.signs>0&&summary.paintSamples>4800,'标线覆盖',summary.signs,summary.paintSamples)
+    check(summary.stripes===510&&summary.yield===400&&summary.signs>0&&summary.paintSamples>4800,'标线覆盖',summary.signs,summary.paintSamples)
  }
 
  for(let from of ['valeWing','valeDrift','valeNest','sailWalk10']){

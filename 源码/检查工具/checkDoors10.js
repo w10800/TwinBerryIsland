@@ -39,8 +39,8 @@
    }
  }
  summary.types=types;
- check(types.street===1012&&types.reef===20&&types.mall===2&&types.hotel===11,'基础入口数量',types);
- check(types.kite===28&&types.ripple===14&&types.petal===28,'弧面公共场馆',types);
+ check(types.street===Boroughs10.lots.length&&types.reef===20&&types.mall===2&&types.hotel===11,'基础入口数量',types);
+ check(types.galleria===28&&!types.kite&&types.ripple===14&&types.petal===28,'弧面公共场馆',types);
  let mirrored=0;
  for(const q of Boroughs10.areas)for(const b of q.buildings){
    const r=D.byId.get('street'+b.index);
@@ -50,7 +50,7 @@
    check(near(r.c,b.c)&&near(r.s,b.s)&&r.hand===(b.hand||1),'镜像朝向',q.name,b.no);
    if(r.hand<0)mirrored++
  }
- summary.mirrored=mirrored;check(mirrored===515,'镜像数量');
+ summary.mirrored=mirrored;check(mirrored===Boroughs10.lots.filter(b=>b.hand<0).length,'镜像数量');
  const old={x:P.x,y:P.y,z:P.z,t:state.time,peer:state.peer};
  const copy=D.all.map(r=>[r,r.open,r.slide,r.last,r.until]);
  const view=new T.PerspectiveCamera(62,1.7,.05,400);

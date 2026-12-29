@@ -162,9 +162,9 @@ const Lift10=(()=>{
    const key=[floor,to,arrow].join('-');if(key===old)return;
    old=key;
    const p=led.getContext('2d');p.fillStyle='#102426';p.fillRect(0,0,512,116);p.fillStyle='#efdfa6';
-   p.textAlign='center';p.font='600 77px Arial';p.fillText(floor+'F',192,83);
+   p.textAlign='center';p.font='600 77px Arial';p.fillText(floor,192,83);
    p.fillStyle='#88d8c2';p.font='600 74px Arial';p.fillText(arrow,59,81);
-   p.font='32px Arial';p.fillStyle='#eadcc6';p.fillText('TO  '+to+'F',398,69);tex.needsUpdate=true
+   p.font='32px Arial';p.fillStyle='#eadcc6';p.fillText('TO  '+to,398,69);tex.needsUpdate=true
   }
   return {carScene,pod,shade,lamp,wallLight,leaves,doorFrame,bands,cut,mask,rear,display,signs}
  }
@@ -194,10 +194,10 @@ const Lift10=(()=>{
    ren.setRenderTarget(rt);ren.shadowMap.needsUpdate=pending;fx.bounce.value=a;offshore.bounce.value=b
   }
  }
- function world(s,full){
+ function world(s,full,thresholdNear=null){
   // Retain the game's normal shadows, color grade and AA during approach.
   const original=s.draw;
-  try{s.draw=null;optics.frame(full)}finally{s.draw=original}
+  try{s.draw=null;optics.frame(full,thresholdNear)}finally{s.draw=original}
  }
  function render(s,full){
   if(s.phase==='approach'||s.phase==='clear'){world(s,full);return}
@@ -211,8 +211,7 @@ const Lift10=(()=>{
    // destination directly to the game framebuffer, even beside the sill.
    const oldNear=cam.near;
    try{
-    cam.near=max(oldNear,(.19-s.localZ)*1.139);
-    cam.updateProjectionMatrix();world(s,full)
+    world(s,full,max(.085,(.19-s.localZ)*1.139))
    }finally{cam.near=oldNear;cam.updateProjectionMatrix()}
   }else if(hall)world(s,full);
   else if(showScenery){
@@ -235,7 +234,7 @@ const Lift10=(()=>{
    k.doorFrame[i].position.x=dir*s.half;
    k.leaves[i].position.x=dir*s.door*(s.half+.041);k.leaves[i].scale.x=s.half
   }
-  k.display(s.floor,s.to,s.phase==='cruise'?(s.ascending?'↑':'↓'):'·');
+  k.display(s.label(s.floor),s.label(s.to),s.phase==='cruise'?(s.ascending?'↑':'↓'):'·');
   const x=s.half+.119;
   for(let i=0;i<4;i++){
    const o=k.mask[i];
@@ -342,6 +341,7 @@ const Lift10=(()=>{
   const s={kind:'lift10',title:'电梯 · '+(o.title||o.id||'观景厅'),from,to,stops,floor:from,door:0,phase:'approach',ascending:b.y>a.y,
    half:clamp(o.half??1.19,.822,1.384),clearance:max(4.08,o.clearance??6.2),rot,localY:a.y,axis,localZ:depth,localX:0,eyeY:eyeH,
    buttons:[],exit:start,finished:false,transferGoal:state.nav};
+  s.label=i=>o.labels?.[i-1]??(i+'F');
   const boardingAngle=-rot,face=a.yaw;
   const initialCamera=cam.position.clone(),initialFov=cam.fov;
   const nearEye=hypot(initialCamera.x-P.x,initialCamera.y-P.y,initialCamera.z-P.z)<8;
@@ -375,8 +375,8 @@ const Lift10=(()=>{
    $('exitTrip').addEventListener('click',requestExit,true)
   };
   function status(label){
-   const text=s.floor+'F  '+(s.ascending?'↑':'↓')+'  '+s.to+'F';
-   s.title='电梯 · '+s.floor+'F '+(s.ascending?'↑':'↓')+s.to+'F';
+   const text=s.label(s.floor)+'  '+(s.ascending?'↑':'↓')+'  '+s.label(s.to);
+   s.title='电梯 · '+s.label(s.floor)+' '+(s.ascending?'↑':'↓')+s.label(s.to);
    Trips.status(text+'　'+label,'拖动环顾　·　门开后自动出梯',sat(s.t/s.seconds))
   }
   function finish(){
@@ -387,7 +387,7 @@ const Lift10=(()=>{
    }
    s.finished=true;Trips.leave(true,final);miniTime=-1e3;
    if(state.third){followDistance=.01;lastWarp=state.warp}
-   toast(s.returning?'已安全返回出发层。':(o.title||'观景电梯')+'　·　'+to+'F',1.81);if(!s.returning)o.onArrive?.(final)
+   toast(s.returning?'已安全返回出发层。':(o.title||'观景电梯')+'　·　'+s.label(to),1.81);if(!s.returning)o.onArrive?.(final)
   }
   s.spin=(dx,dy)=>{s.pan=clamp(s.pan+dx,-1.39,1.39);s.tilt=clamp(s.tilt+dy,-.575,.511)};
   s.net=()=>({from,to:s.to,x:s.axis.x,z:s.axis.z,y:s.localY,angle:rot,u:s.door,index:s.floor,d:s.clearance,r:s.half});

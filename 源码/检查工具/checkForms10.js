@@ -5,6 +5,19 @@
  const out={shots:0,checks:0,models:M.templates,params:M.parameters,source:M.sourceBytes,
     peak:0,stops:[],failed:[]};
  const ok=(c,...why)=>{out.checks++;if(!c&&out.failed.length<12)out.failed.push(why)};
+ // The old freestanding department-store prototypes have retired.
+ // Count every remaining physical site and every distinct reusable
+ // template. Inns own their own streaming system and never use Forms10.
+ // Coastal furniture and island ateliers each own a separate source.
+ // Exercise the same pin/release and byte-for-byte replay as the town models.
+ const water=Water10.fixtures.map(({g},i)=>({close:g,id:'东岸水屋-'+i}));
+ const wharf=Outlying10.details.map(({o},i)=>({close:o,id:'离岛工艺-'+i}));
+ const coastal=water.concat(wharf);
+ out.coastal=coastal.length;
+ ok(water.length>0&&wharf.length>0&&new Set(coastal.map(o=>o.close)).size===out.coastal,'临水陈设',water.length,wharf.length);
+ out.modelTargets=out.coastal+[...B.models.keys()].filter(name=>!name.startsWith('inn/')).length+H.places.length;
+ out.siteTargets=out.coastal+B.all.filter(s=>s.type!=='inn').length+H.places.length;
+ ok(out.models===out.modelTargets&&M.instances===out.siteTargets,'表面模板覆盖',out.models,out.modelTargets,M.instances,out.siteTargets);
  const count=s=>[s.actions.length,s.counters.length,s.updates.length].join('/');
  const visible=s=>s.close.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&o.geometry.index?.count>0);
  const find=(sites,type)=>sites.find(s=>s.type===type);
@@ -30,7 +43,7 @@
           return new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice()
        })
     }
-    for(const s of [...B.all,...H.places]){
+    for(const s of [...B.all,...H.places,...coastal]){
        if(!s.close)continue;
        const release=Forms10.pin(s.close);
        const size=M.residentBytes-base;
@@ -55,6 +68,7 @@
        }finally{unpin()}
        ok(M.residentBytes===base,'final release',s.id)
     }
+    ok(out.rebuilt===out.siteTargets,'场地未重建',out.rebuilt,out.siteTargets);
     for(let i=0;i<all.length;i++){
        const s=all[i],y=s.y+(s===twin?89:s===jade?Math.max(1,s.height-.3):1.64);
        move(s.x,y,s.z,i%3);
@@ -68,9 +82,34 @@
        move(s.x,y,s.z,i%3);
        for(let [o,n,k,m] of initial)ok(o.geometry.attributes.position.count===n&&o.geometry.index.count===k&&o.material===m,'rehydrate',s.id,o.name)
     }
+    // New galleries have their own camera-driven batches. Take both
+    // islands out of view, reload their shops, and verify that the finished
+    // bodies, displays and original interaction points all survive.
+    const view=new T.PerspectiveCamera(65,16/9,.085,5000);
+    const stream=point=>{
+       view.position.copy(point);view.updateMatrixWorld();
+       GalleriaBuild10.update(Galleria10.malls,view,2)
+    };
+    const size=part=>{let n=0;part?.g.traverse(a=>{if(a.geometry?.index)n+=a.geometry.index.count});return n};
+    const remote=new V(-18000,721,-18000);out.galleries=0;
+    for(const mall of Galleria10.malls){
+       const f=mall.shops.find(s=>s.k===1),events=mall.events.length;
+       if(!f){ok(false,'主层无铺面',mall.title);continue}
+       const p=f.ctx.at(0,1.72,2.7);
+       view.position.copy(p);view.lookAt(f.ctx.at(0,1.72,-3));
+       stream(p);
+       const first=size(f._shop),fit=size(f._display);
+       ok(first>0&&fit>0&&f._shop.g.visible&&f._display.g.visible,'商店未显示',mall.title);
+       stream(remote);
+       ok(!f._shop&&!f._display,'商店未释放',mall.title);
+       stream(p);
+       ok(size(f._shop)===first&&size(f._display)===fit&&mall.events.length===events,'商店未完整重建',mall.title);
+       out.galleries++
+    }
+    stream(remote)
  }finally{
     const q=fxPreference==='light'?0:fxPreference==='ultra'?2:1;
-    B.update(cam,q);H.update(cam,q)
+    B.update(cam,q);H.update(cam,q);GalleriaBuild10.update(Galleria10.malls,cam,q)
  }
  return out
 })()

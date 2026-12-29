@@ -63,13 +63,15 @@ if(catalog){
 }
 const script=src('build.py'),parts=JSON.parse(script.match(/parts=(\[.*?\])/)[1].replaceAll("'",'"'));
 const JS=parts.map(key=>{
- let text=src(key+'.js');
+ let text=['art103','人物素材/islanders103'].includes(key)?
+  require('node:child_process').execFileSync(process.env.PYTHON||'python3',['-B',path.resolve(srcDir,'build.py'),'--module',key],{encoding:'utf8',maxBuffer:32*1024*1024}):
+  src(key+'.js');
  if(key==='resort')text=text.replace('return {sites,visit,lift,','return {motion:keysAndShades,root:world9,sites,visit,lift,');
  if(key==='play')text=text.replace(/requestAnimationFrame\(run\);?/g,'').replace('network();','window.hotelReady=true;').replace('Lookout.show();','state.started=true;');
  if(key==='scene')text=text.replace('preserveDrawingBuffer:false','preserveDrawingBuffer:true');
  return text
 }).join('\n;\n')+'\n;\n'+get('../waitRide10.js')+'\nwindow.auditWalking=()=>'+get('walkvalidation.js')+'\n;\nwindow.verifySessions=()=>'+get('interactionAudit.js')+'\n;\n'+get('screen.js');
-const css=['game','journey','ninth','builder9'].map(f=>src(f+'.css')).join('\n');
+const css=['game','journey','galleria10','ninth','connections10','builder9','closet103'].map(f=>src(f+'.css')).join('\n');
 const html=src('layout.html').replace('/*styles*/',()=>css).replace('<!--LIB-->',()=>'<script>'+src('three.min.js')+'</script>')
  .replace('/*data*/',()=>src('site.json')).replace('/*catalog*/',()=>JSON.stringify(civic)).replace('/*modules*/',()=>JS);
 if(args.includes('--check')){
@@ -82,11 +84,11 @@ const target=path.join(dir,'local.html');
 fs.writeFileSync(target,html);fs.mkdirSync(path.resolve(cwd,outdir),{recursive:true});
 async function main(){
  const t=Date.now(),errors=[];
- const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),args:[
+ const browser=await require('../launchCheck10.cjs')(chromium,{headless:true,executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),args:[
   '--enable-unsafe-swiftshader','--disable-background-networking','--disable-dev-shm-usage','--no-first-run','--disable-extensions'
  ]});
  try{
-  const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
+  const p=await browser.newPage({offline:true,viewport:{width,height},deviceScaleFactor:1});
   await p.route('http**://**/*',r=>r.abort());
   p.on('pageerror',e=>{errors.push(e.stack?.slice(0,1440)||e.message);console.log('runtime error',errors.at(-1))});
   p.on('console',e=>{if(e.type()==='error'&&errors.length<8){errors.push(e.text().slice(0,1840));console.log('error',errors.at(-1))}});

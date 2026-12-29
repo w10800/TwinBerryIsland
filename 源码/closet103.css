@@ -1,0 +1,107 @@
+/* Turntable and wardrobe. The picture and save controls stay on screen,
+   only the option well scrolls, including on a compact phone. */
+#sheet.closet103{
+  --sea:#175c56;--leaf:#244c48;--line:#264e4620;--paper:#fffcf4;
+  width:min(970px,95vw);height:min(752px,94dvh);max-height:none;
+  overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr);
+  color:var(--leaf);background:var(--paper);border-radius:25px
+}
+#sheet.closet103 header{padding:17px 25px 16px;background:transparent}
+#sheet.closet103 header>div{display:flex;align-items:center;gap:16px;flex-direction:row-reverse}
+#sheet.closet103 header small{font-size:11px;color:#827052;font-weight:600;letter-spacing:1.7px}
+#sheet.closet103 #content{min-height:0;display:grid;grid-template-columns:42% minmax(0,1fr);gap:23px;padding:0 23px 23px}
+#mirror103{position:relative;isolation:isolate;border-radius:19px;overflow:hidden;background:
+   radial-gradient(circle at 69% 22%,#fff9dd 0 11%,transparent 11.3%),
+   linear-gradient(#accfcf,#e4e8d9 38%,#f6eacc 55%,#a7cbbe 55.2%,#bdd9cd 75%,#e3e1cf 91%,#f3e8d0);
+   box-shadow:inset 0 0 0 1px var(--line);min-height:0}
+#mirror103::before{content:"";position:absolute;inset:10px;border:1px solid #fffdf397;border-radius:13px;pointer-events:none;z-index:1}
+.water103{width:100%;height:42%;position:absolute;top:37%;overflow:hidden;
+   background:linear-gradient(180deg,transparent 0 46%,#9dbeb459 47%,#c1d8c5ad 64%,#e7decc 98%),
+   repeating-linear-gradient(177deg,#ffffe747 0 1px,transparent 2px 9px);
+   clip-path:polygon(0 23%,6% 28%,11% 25%,19% 35%,30% 38%,40% 44%,64% 44%,70% 41%,80% 30%,89% 26%,96% 18%,100% 19%,100% 100%,0 100%)}
+.water103::before{content:"";position:absolute;inset:0 0 54% 0;background:linear-gradient(105deg,#598e884f,#9bbaa165,#5d817e68)}
+#mirror103[data-zone="0"]::after{
+  content:"";position:absolute;bottom:11.9%;left:14%;width:72%;height:7%;
+  background:radial-gradient(ellipse,#3148427a 0%,#4d625339 36%,transparent 70%);pointer-events:none
+}
+#portraitView103{position:absolute;display:block;z-index:2;top:7.5%;left:0;width:100%;height:81%;
+   outline-offset:-4px;transform:scaleY(-1);touch-action:none;cursor:grab}
+#portraitView103:active{cursor:grabbing}
+#mirror103[data-zone="1"] #portraitView103,#mirror103[data-zone="2"] #portraitView103{top:0;height:100%}
+#lenses103,#spin103{position:absolute;z-index:3;display:flex;gap:2px;padding:4px;left:50%;transform:translateX(-50%);border-radius:25px;
+   background:#fffcf4e8;box-shadow:0 3px 15px #25464210;border:1px solid #ffffffb8}
+#lenses103{top:18px}#spin103{bottom:18px}
+#content #mirror103 button{color:#305953;background:transparent;padding:7px 13px;font-size:13px;border-radius:23px;white-space:nowrap}
+#content #mirror103 button[aria-pressed=true]{background:var(--sea);color:white}
+#content #mirror103 button:hover:not([aria-pressed=true]){background:#e2ebdc}
+#right103 svg{transform:scaleX(-1)}
+#editor103{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:0;min-width:0}
+#tabs103{display:flex;background:#f0eee4;padding:4px;border-radius:13px;gap:2px}
+#content #tabs103 button{background:transparent;flex:1;border-radius:10px;font-size:15px;white-space:nowrap;padding:9px 0;font-weight:600;color:#516c62}
+#content #tabs103 button[aria-pressed=true]{background:#fffef7;color:var(--sea);box-shadow:0 1px 6px #2a443f1c}
+#choices103{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#164f4933 transparent;padding-right:4px;touch-action:pan-y}
+.group103{padding:17px 1px 18px;border-bottom:1px solid var(--line)}
+.group103:last-child{border:0}
+.group103 h3{margin:0 0 11px;font-size:14px;font-weight:650;line-height:1.3;color:#264a47}
+.values103{display:flex;gap:8px;flex-wrap:wrap}
+#content .values103 button{min-height:41px;padding:9px 14px;gap:7px;color:#44635f;font-size:14px;font-weight:500;
+  box-shadow:inset 0 0 0 1px var(--line);background:#faf9f1;border-radius:11px}
+#content .values103 button:hover{background:#edf4e9}
+#content .values103 button[aria-pressed=true]{background:#e0f0e4;color:#10534b;font-weight:650;box-shadow:inset 0 0 0 1.65px var(--sea)}
+#content .values103 button i{width:18px;height:18px;border-radius:50%;display:inline-block;background:var(--pigment,#e8e2d1);box-shadow:inset 0 0 0 1px #0001,0 0 0 1px #fff}
+#content .values103 button.set103{width:calc(50% - 4px);padding:10px 8px;text-align:left;justify-content:flex-start;gap:11px}
+.silhouette103{width:32%;max-width:71px;flex-shrink:0}
+.set103 b{display:block;font-size:16px;font-family:"Songti SC","Songti",serif}
+.set103 small,.print103 small{font-size:12px;font-weight:450;color:#637b71}
+#content .values103 .print103{width:100%;padding:13px;justify-content:flex-start;text-align:left}
+#content .values103 .print103 small{margin-left:auto}
+#content .values103 .print103 i{flex-shrink:0;height:32px;width:32px;margin:0;border-radius:8px}
+#content .values103 .print103 i.print1{background:repeating-linear-gradient(#f5ebd1 0 5px,#2e6283 5px 10px)}
+#content .values103 .print103 i.print2{background:radial-gradient(circle,#fcdfb7 24%,transparent 28%) 0 0/10px 10px #bb5860}
+#content .values103 .print103 i.print3{background:repeating-linear-gradient(90deg,#ffebae9c 0 1px,transparent 1px 8px),repeating-linear-gradient(#ffebae9c 0 1px,#316052 1px 8px)}
+#status103,.footnote103{padding:15px 0 11px;color:#5f7569;font-size:13px;line-height:1.57}
+#status103{color:#775c39;border-top:1px solid var(--line);padding:12px 1px}
+#saveBar103{display:flex;gap:8px}
+#content #saveBar103 button{min-height:45px;padding:10px 17px;background:#f0f0e6;color:var(--sea);font-weight:600}
+#content #saveBar103 #restore103{background:transparent;margin-right:auto}
+#content #saveBar103 #save103{background:var(--sea);color:white;min-width:40%}
+#content #saveBar103 button:disabled{opacity:.52;cursor:default}
+#sheet.closet103 :is(canvas,button):focus-visible{outline:3px solid #c38038;outline-offset:-3px}
+@media(max-width:730px) and (orientation:portrait){
+ #sheet.closet103{width:min(100vw,565px);height:100dvh;border-radius:0;max-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+ #sheet.closet103 header{padding:7px 16px}#sheet.closet103 h2{font-size:21px}
+ #sheet.closet103 #content{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0, .94fr) minmax(0,1fr);gap:10px;padding:0 14px 11px}
+ #lenses103,#spin103{left:10px;top:10px;bottom:auto;transform:none;flex-direction:column;gap:1px;min-width:53px}
+ #spin103{left:auto;right:10px;top:auto;bottom:10px}
+ #content #mirror103 button{font-size:12px;min-height:35px;padding:8px}
+ #portraitView103{height:100%;top:0}
+ #mirror103[data-zone="0"]::after{bottom:1.8%;left:28%;width:44%}
+ #mirror103::before{inset:6px}
+}
+@media(max-width:840px),(max-height:600px){
+ #content #tabs103 button{font-size:13px;padding:7px 0}
+ #content .values103 button{font-size:13px;min-height:36px;padding:7px 11px;gap:5px}
+ .group103{padding:11px 0 12px}
+ .group103 h3{margin-bottom:8px;font-size:13px}
+ .values103{gap:6px}
+ #content .values103 button.set103{padding:8px 7px;gap:7px}
+ .set103 b{font-size:14px}.set103 small,.print103 small{font-size:11px}
+ #status103,.footnote103{font-size:12px;padding:8px 1px}
+ #content #saveBar103 button{padding:7px 10px;min-height:38px;font-size:13px}
+}
+@media(orientation:landscape) and (max-height:530px){
+ #sheet.closet103{height:97dvh;width:min(98vw,850px);border-radius:16px}
+ #sheet.closet103 header{padding:5px 14px}
+ #sheet.closet103 header small{display:none}
+ #sheet.closet103 h2{font-size:19px}
+ #sheet.closet103 #close{width:30px;height:30px}
+ #sheet.closet103 #content{gap:12px;padding:0 12px 10px;grid-template-columns:38% minmax(0,1fr)}
+ #lenses103,#spin103{left:7px;top:7px;bottom:auto;transform:none;flex-direction:column;gap:0}
+ #spin103{left:auto;right:7px;top:auto;bottom:7px}
+ #content #mirror103 button{padding:7px;font-size:12px}
+ #portraitView103{height:100%;top:0}
+ #mirror103[data-zone="0"]::after{bottom:2%}
+ #content #tabs103 button{padding:5px 0}
+ #status103{padding:4px 0}
+ #content .values103 button.set103{padding:8px 6px}
+}

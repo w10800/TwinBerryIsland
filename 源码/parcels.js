@@ -68,9 +68,13 @@ const Land9=(()=>{
    q.end();marker.end();
    Trips.point(site,id+' · '+a.name,base.x,y0,base.z,f>0?0:PI,.037,'28 × 28 米的'+name+'地块。门前互动可查看用地和设计。',5.74);
    const label=()=>{const r=current(id);return id+' · '+(r?(access(r)?'管理'+name:r.kind==='shop'?'进店选购':r.blueprint?.name||'查看'+name):'设计'+name)};
-   R8.action(base.x,y0,base.z,3.51,label,()=>Life9.parcel(id),undefined,.29);
-   R8.action(l.x,y0,l.z+f*.61,2.53,label,()=>Life9.parcel(id));
-   R8.action(x,y0,z,11.28,label,()=>Life9.parcel(id),()=>!buildings.has(id),-2)
+   // The entrance, its sign and the survey cross are separate stops.
+   // A small circle around the cross keeps the empty plot buildable from
+   // inside without attaching its prompt to the whole 28 m frontage.
+   const parcel=()=>Life9.parcel(id);
+   R8.action(base.x,y0,base.z,2.71,label,parcel,undefined,.29).reach10=a=>Interaction10.entrance(a,f);
+   R8.action(l.x,y0,l.z+f*.61,2.53,label,parcel).reach10=Interaction10.post;
+   R8.action(x,y0,z,2.21,label,parcel,()=>!buildings.has(id),-2).reach10=Interaction10.plot
  }
  setFrame();
  for(const [kind,a] of Object.entries(areas)){
@@ -86,7 +90,7 @@ const Land9=(()=>{
    for(const destroy of old.undo)destroy();
    for(const action of old.triggers){
      const i=acts.indexOf(action);if(i>=0)acts.splice(i,1);
-     if(state.nearest===action)state.nearest=null
+     if(state.nearest===action){state.nearest=null;const hint=$('action');if(hint)hint.hidden=true}
    }
    old.visitor?.dispose();if(old.guest)pool.push(old.guest);old.unit.dispose();buildings.delete(id);slot.empty.visible=true
  }
@@ -245,7 +249,9 @@ const Land9=(()=>{
    }
    for(const act of unit.actions){
     const at=slot.pos(act.x,act.z,act.y);
-    triggers.push(R8.action(at.x,at.y,at.z,act.range||2.18,act.label,()=>Life9.useLot(p.id,act,at),()=>abs(P.y-at.y)<1.23,1.02))
+    const trigger=R8.action(at.x,at.y,at.z,act.range||2.18,act.label,()=>Life9.useLot(p.id,act,at),()=>abs(P.y-at.y)<1.23,1.02);
+    trigger.reach10=Interaction10.access;
+    triggers.push(trigger)
    }
    const link={slot,unit,p,top,undo,triggers,marketing:null,route:null};
    slot.empty.visible=false;if(preview?.slot===slot)unit.root.visible=false;buildings.set(slot.id,link);return link

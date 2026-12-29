@@ -6,7 +6,7 @@ function meadowVerge10(){
  if(!places?.length)return null;
  const saved=meadowVerge10.saved;
  if(saved?.places===places)return saved;
- const groups=new Map(),crossings=[],lanes=8.15,{min,max,hypot,abs}=Math;
+ const groups=new Map(),crossings=[],lanes=Arteries10.walk,{min,max,hypot,abs}=Math;
 
  // Project onto each of the two actual mitered edges. This also covers
  // H01 and adjusted terminal curves without a catalogue of stale offsets.
@@ -46,10 +46,10 @@ function meadowVerge10(){
        let best=Infinity,d;
        for(let j=2;j<row.length-3;j++){
           const p=row[j],b=p.next,t=.5*(p.d+b.d);
-          if(t<u.d-.039||t>v.d+.039||t-previous<32||p.mask)continue;
+          if(t<u.d-.039||t>v.d+.039||t-previous<32)continue;
           const gradient=abs(b.y-p.y)/p.len;
           const a=row[j-2],r=row[j+2],turn=abs(a.tx*r.tz-r.tx*a.tz);
-          const score=abs(t-u.d)*.134+gradient*13+turn*31+(row[j-1].mask||b.mask?7.2:0);
+          const score=abs(t-u.d)*.134+gradient*13+turn*31+(p.mask?58:0)+(row[j-1].mask||b.mask?7.2:0);
           if(score<best){best=score;d=abs(t-u.d)<.04?u.d:abs(t-v.d)<.04?v.d:t}
        }
        if(!Number.isFinite(d))throw Error('过路点无连续路肩 '+u.place.id);
@@ -66,7 +66,7 @@ function meadowLines10({walk,stop,stops}){
  const {groups,crossings}=survey,{min,max,ceil}=Math,paths=[],approaches=[];
  const key=s=>s.line.code+' / '+s.q.key;
  const point=(p,y=p.y)=>({x:p.x,y,z:p.z});
- const lanes=8.15;
+ const lanes=Arteries10.walk;
  function pair(a,b,line,out,back){
     walk(a.id,b.id,line,out,true,back);
     paths.push({a:a.id,b:b.id,line})
@@ -97,12 +97,13 @@ function meadowLines10({walk,stop,stops}){
        return SlowStreets10.at(road,u,(t.dx||-t.dz)*w)
     };
     if(sgn>0)pts.push(point(enter.dest));
-    else pts.push(at(11.877,7.226),at(11.877,-7.226));
-    const begin=sgn>0?24:12;
+    else pts.push(at(22.15,22.15),at(22.15,-22.15));
+    const begin=sgn>0?50:22.15;
     const n=ceil((t.edge-begin)/3.84);
     for(let i=0;i<=n;i++){
        const d=begin+(t.edge-begin)*i/n;
-       const w=7.235+.914*max(0,min(1,(d-t.edge+12)/12));
+       const u=(road.orientation?q.x:q.z)+(t.dx||t.dz)*d;
+       const w=SlowStreets10.pavement(q,road,u);
        pts.push(at(d,sgn*w))
     }
     approaches.push({name:key(t),side,terminal:t,grade:q.G,pts});

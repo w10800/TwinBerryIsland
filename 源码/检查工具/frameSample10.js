@@ -1,5 +1,25 @@
 // Profiling only. The game build does not include these globals.
-let sample10={},active10=null;
+let sample10={},active10=null,profileOwner103=null;
+const nearCameras103={
+ 'foyer':[-46.3,-62.98,0.1871,0.1047,2],
+ 'galleryN':[-33,-82.28,-2.2363,0.053,8.8],
+ 'ridge5E':[-32.6,-69.73,0.2212,-0.0128,23.7],
+ 'atWest':[-58.854,-77.216,-0.9177,-0.0177,23.7],
+ 'arcade-mastHall':[-325.92,-102.03,-0.0497,0.0442,1.84],
+ 'arcade-siltTen':[-387.268,-118.409,-0.3417,-0.0255,43.64],
+ 'east-E2Hall':[230.2504,3.8929,1.5644,-0.0325,2.02],
+ 'east-E3Gallery':[229.2387,89.3552,-0.8294,0.0002,10.34],
+ 'tideMall-foyer':[75.47,-293.09,-0.0225,0.0733,1.9],
+ 'tideMall-camera':[100.138,-307.442,1.4775,-0.0078,1.9],
+ 'laguna-entry':[-68.42,109.53,2.9527,0.0373,2],
+ 'lagoon-twinDesk':[-99.18,-202.91,0,-0.1867,6.24],
+ 'dining-Pgate':[-0.718,-28.781,-0.1783,0.01,2],
+ 'waterclub-juicePrep':[91.607,-29.251,-2.9631,-0.2728,2],
+ 'study-leafHall':[-70.3897,-33.8258,-0.5736,0.188,2.2],
+ 'market-nightStreet':[920.82,-502,1.5708,-0.006,1.714],
+ 'riverstores-skyorder':[1263.47,-273.7,1.5708,-0.021,17.79],
+ 'bridges-moon':[1145,-451,-2.6162,-0.0222,7.95]
+};
 function frameStart10(ts){
   sample10={age:0,dt:0,shadow:0,mirror:0,tick:0,hud:0,motion:0};
   if(!active10)return;
@@ -12,7 +32,9 @@ function frameStart10(ts){
   if(a.k==='turn'||a.k==='business'||a.k==='podium'||a.k==='inn'||a.k==='courtyard')P.yaw=elapsed*.57;
   if(a.k==='riverside')P.yaw=PI*.74+.73*cos(elapsed*.41);
   if(['vale','wild','forest','reef','sail','grove'].includes(a.k)||a.k==='terraces'||a.k==='pearlHouse'||a.k==='pearlPier')P.yaw=a.yaw+.484*elapsed;
+  if(a.k==='galleria'||a.k==='galleryCourt')P.yaw=a.yaw+.48*elapsed;
   if(a.k==='bridge')P.yaw=1.475+.28*sin(elapsed*.447);
+  if(nearCameras103[a.k])P.yaw=a.yaw+.379*Math.sin(elapsed*.716);
   if(a.k==='jet'){
     P.yaw=2.064+.45*cos(elapsed*.365);P.pitch=-.598+.116*sin(elapsed*.62)
   }
@@ -46,7 +68,18 @@ window.profile10=(k,mode,t)=>new Promise(resolve=>{
  clearKeys();introDone();state.started=true;state.third=false;state.peer=null;sound.enabled=false;
  fxPreference=mode;resFactor=1;measured=frameBudget=0;resize();
  IslandClock.send({minutes:['market','pearlPier','riverside','pearlCruise'].includes(k)?1218:841,rate:1},false,true);
- if(k==='flyover'){
+ if(profileOwner103){
+    Object.defineProperty(Citizen,'profile',profileOwner103);profileOwner103=null
+ }
+ if(nearCameras103[k]){
+    if(k==='ridge5E'||k==='atWest'){
+       const current=Citizen.profile;
+       profileOwner103=Object.getOwnPropertyDescriptor(Citizen,'profile');
+       Object.defineProperty(Citizen,'profile',{configurable:true,get:()=>({...current,hotel:{id:'crescent',room:'3',until:Citizen.now()+180}})})
+    }
+    if(k==='market-nightStreet')IslandClock.send({minutes:1323,rate:0},false,true);
+    place(...nearCameras103[k]);
+ }else if(k==='flyover'){
     place(1420,-1010,PI/2,-.39,171);
     toggleWing();state.climbing=false;flight.alt=P.y;
     keys.add('KeyW');keys.add('ShiftLeft')
@@ -99,6 +132,14 @@ window.profile10=(k,mode,t)=>new Promise(resolve=>{
  else if(k==='skybridge'){place(2452,2054,-PI*.5,-.12,Azure10.SH);keys.add('KeyW')}
  else if(k==='airport')warpTo('airportHall',{silent:true});
  else if(k==='mall')warpTo('mall',{silent:true});
+ else if(k==='galleria'||k==='galleryCourt'){
+    const q=Galleria10.malls.find(a=>a.q.key===(k==='galleria'?'step':'fruit'));
+    Galleria10.court(q.wings[0],k==='galleria'?1:2)
+ }
+ else if(k==='galleryBridge'){
+    const q=Galleria10.malls.find(a=>a.q.key==='step');
+    Galleria10.bridge(q,q.wings[1],q.links[0]);keys.add('KeyW')
+ }
  else if(k==='bridge')place(976,-305,1.476,-.046,1.736);
  else if(k==='market'){place(905,-500,PI/2,-.05,1.783);keys.add('KeyW')}
  else place(1.523,-23.619,PI-.18,-.089);

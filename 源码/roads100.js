@@ -79,7 +79,35 @@ function arterySurvey100(){
        const f=d<span*.5?ease(d)/(span-ramp):1-ease(span-d)/(span-ramp);
        points[j][2]=start[2]+(end[2]-start[2])*f
     }
-    return {id,a,b,portA,portB,width:20,lanes:12,points,stations:new Float32Array(station),length}
+    return {id,a,b,portA,portB,width:48,lanes:12,laneWidth:3.25,median:2,verge:22.15,points,stations:new Float32Array(station),length}
+ }
+ // On R10 the old 25 m turn almost pinched the inner sidewalk shut.
+ // Replace just that fillet, keeping both tangent roads and the city stop.
+ // Ease the preceding crest to spread the descent over the new arc.
+ function mirrorBend(p,stations){
+   const {cos,sin,atan2,tan,hypot,PI}=Math;
+   const start=300,a=p[start],end=p.at(-1);
+   const alpha=atan2(a[1]-p[280][1],a[0]-p[280][0]),turn=alpha+PI/2,R=56;
+   const u=(end[0]-a[0])/cos(alpha),tangent=R*tan(turn*.5);
+   const straight=u-tangent,arc=R*turn,cz=a[1]+sin(alpha)*u-tangent;
+   const total=straight+arc+cz-end[1];
+   let length=stations[start];
+   for(let i=start+1;i<p.length;i++){
+     const d=total*(i-start)/(p.length-1-start),v=alpha-(d-straight)/R;
+     const b=p[i-1];
+     const [x,z]=d<=straight?[a[0]+d*cos(alpha),a[1]+d*sin(alpha)]:
+        d<straight+arc?[end[0]-R-R*sin(v),cz+R*cos(v)]:[end[0],cz-(d-straight-arc)];
+     p[i]=[x,z,end[2]];length+=hypot(x-b[0],z-b[1]);stations[i]=length
+   }
+   const crest=236,initial=.103,first=18,last=12;
+   const L=length-stations[crest]-46;
+   const grade=(p[crest][2]-end[2]+initial*first*.5)/(L-.5*(first+last));
+   for(let j=crest+1;j<p.length;j++){
+     const t=stations[j]-stations[crest];
+     p[j][2]=t<first?p[crest][2]+initial*t-(initial+grade)*t*t/(first*2):
+        t>L?end[2]:end[2]+grade*(t>L-last?(L-t)**2/(last*2):L-t-.5*last)
+   }
+   return length
  }
  const routes=lines.map(([a,b,portA,portB,X,Z,Y,key],id)=>{
    if(id===28&&a==='arts'&&b==='pier'||id===29&&a==='pier'&&b==='south')return shoulderRoute(id,a,b,portA,portB,X,Z,Y);
@@ -93,7 +121,8 @@ function arterySurvey100(){
      stations[points.length]=d;
      points.push([u*.01,v*.01,h*.01+.004])
    }
-   return {id,a,b,portA,portB,width:20,lanes:12,points,stations,length:d}
+   if(id===9)d=mirrorBend(points,stations);
+   return {id,a,b,portA,portB,width:48,lanes:12,laneWidth:3.25,median:2,verge:22.15,points,stations,length:d}
  });
  return arterySurvey100.cache=routes
 }
@@ -131,7 +160,7 @@ function arterialCuts100(height,grid,towns){
         for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
            const d=sqrt((left+i*s-x)**2+(back+j*s-z)**2);
            if(d>121)continue;
-           const k=i+j*w,t=max(0,d-11.73);
+           const k=i+j*w,t=max(0,d-26.11);
            radius[k]=min(radius[k],d);
            fill[k]=max(fill[k],(y-2.058-t*t/(1.484*t+19.37))*crest((121-d)/32))
         }
@@ -155,8 +184,8 @@ function arterialCuts100(height,grid,towns){
       const offset=(back-Z)/s*W+(left-X)/s;
       for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
          const n=i+j*w,d=radius[n];
-         if(cells[offset+i+j*W]===1||d<=21.87||d>97)continue;
-         blend[n]=.79*crest((d-21.87)/8)*crest((97-d)/31)*crest((back+j*s-185)/48)*
+         if(cells[offset+i+j*W]===1||d<=35.87||d>97)continue;
+         blend[n]=.79*crest((d-35.87)/8)*crest((97-d)/31)*crest((back+j*s-185)/48)*
            crest(min(i,w-1-i,j,h-1-j)/3.5)
       }
       for(let pass=0;pass<15;pass++){
@@ -178,17 +207,21 @@ function arterialCuts100(height,grid,towns){
      const len=sqrt(dx*dx+dz*dz),ix=dx/len,iz=dz/len;
      const slope=(b[2]-a[2])/len;
      const y0=a[2]-1.911;
-     const x0=max(0,ceil((min(a[0],b[0])-45-X)/s)),x1=min(W-1,floor((max(a[0],b[0])+45-X)/s));
-     const z0=max(0,ceil((min(a[1],b[1])-45-Z)/s)),z1=min(H-1,floor((max(a[1],b[1])+45-Z)/s));
+     const x0=max(0,ceil((min(a[0],b[0])-59-X)/s)),x1=min(W-1,floor((max(a[0],b[0])+59-X)/s));
+     const z0=max(0,ceil((min(a[1],b[1])-59-Z)/s)),z1=min(H-1,floor((max(a[1],b[1])+59-Z)/s));
      for(let v=z0;v<=z1;v++)for(let u=x0;u<=x1;u++){
-       const index=v*W+u,old=height[index];if(old<=0||cells[index]===1)continue;
+       const index=v*W+u,old=height[index];if(old<=0)continue;
        const x=X+u*s,z=Z+v*s;
        if((x>=-1600&&x<=1600&&z>=-1670&&z<=350)||(x>=1770&&x<=4930&&z>=-580&&z<=185))continue;
        const t=ix*(x-a[0])+iz*(z-a[1]),range=max(0,-t,t-len);
        if(range>13)continue;
        const lateral=abs(iz*(x-a[0])-ix*(z-a[1]));
-       if(lateral>43)continue;
-       const taper=max(0,lateral-19.6);
+       if(lateral>57)continue;
+       const taper=max(0,lateral-33.6);
+       // Include the outer corners of the town mask when a downhill
+       // tangent passes through the glancing edge of a civic plateau.
+       // The level apron itself remains on its surveyed datum.
+       if(cells[index]===1&&old<=a[2]-1.701)continue;
        const cut=max(0,y0+slope*max(0,min(len,t))+.037*taper*taper+.157*range);
        if(cut+.0001<old){
          height[index]=cut;
@@ -210,44 +243,70 @@ const Arteries10=(()=>{
  const routes=arterySurvey100(),saved=frame.clone(),root=R8.group('两岛干道 · 外环路网');
  setFrame();
  const town=new Map(data.districts.towns.map(a=>[a[0],a]));
- const cells=new Map(),tiles=[],columns=[],portMap={},boards=[],reach=42,cell=64;
+ const cells=new Map(),tiles=[],columns=[],portMap={},boards=[],lamps=[],reach=56,cell=64;
+ // Signed survey coordinate: positive offsets are to the left of A→B.
+ // Median, two six-lane carriageways and flush 3.5 m pedestrian verges.
+ const half=24,curb=20.5,walk=22.15,railEdge=23.813;
+ const section=[-half,-curb,-1,1,curb,half];
+ const parkOpenings=typeof meadowSites10==='function'?meadowSites10():[];
  const key=(x,z)=>Math.floor(x/cell)*512+Math.floor(z/cell);
  const asphalt=0x585f63,edge=0xb7bbba,zinc=0x86969b,cream=0xe3e1d5,slate=0x375366,
     white=0xf2efd9,amber=0xe8af56,copper=0xa88759;
  const material=R8.phong('外环 · 玄青沥青',0xffffff,26,0x302f2c,{vertexColors:true});
- material.customProgramCacheKey=()=>'outer-roads-100/fine';
+ material.customProgramCacheKey=()=>'outer-roads-100/avenue';
  material.userData.islandLight=true;
  material.onBeforeCompile=sh=>{
    Asphalt10.attach(sh);
    sh.uniforms.raNight=nightMix;
-   const header='varying vec2 mark100;\n';
+   const header='varying vec2 mark100; varying float gate100;\n';
    sh.vertexShader=header+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      mark100=uv;`);
+      mark100=uv;gate100=color.b*48.;`);
    sh.fragmentShader=header+'uniform float raNight;\n'+sh.fragmentShader
    .replace('#include <color_fragment>',`#include <color_fragment>
     float u100=abs(mark100.x),d100=mark100.y;
     float dx100=max(.004,fwidth(mark100.x)),dy100=max(.01,fwidth(d100));
     float light100=0.;
-    if(u100<11.){
+    if(u100<24.2){
+      // Six 3.25 m lanes on either side of the stone-edged grass swale.
+      // Keep the outer curb continuous all the way through the mitres.
       vec3 n100=blacktop10(mark100);
       float f100=1.-smoothstep(.06,.49,dx100);
-      float asphalt100=smoothstep(6.10,6.10+max(.04,dx100),u100);
-      float tracks100=max(tire10(u100-1.553,.827),tire10(u100-4.483,.911));
-      vec3 paint100=mix(vec3(.096,.119,.134)*(n100.r-tracks100),
-                        vec3(.506,.518,.493)*(1.+n100.g*.091),asphalt100);
-      float flags100=1.-smoothstep(1.71,1.82+dy100,abs(mod(d100,8.)-4.));
-      float middle100=1.-smoothstep(.069,.107+dx100,abs(u100-.163));
-      float shoulder100=1.-smoothstep(.073,.101+dx100,abs(u100-5.794));
-      float dashed100=(1.-smoothstep(.063,.089+dx100,abs(u100-3.064)))*flags100;
-      float bike100=1.-smoothstep(.037,.063+dx100,abs(u100-8.109));
-      float bricks100=(1.-smoothstep(.008,.021+dy100,abs(mod(d100,1.473)-.736)))*asphalt100;
-      paint100=mix(paint100,vec3(.066,.257,.29),.704*asphalt100*(1.-smoothstep(7.918,8.11,u100)));
+      float coord100=u100-1.;
+      float lane100=mod(coord100,3.25);
+      float tracks100=tire10(lane100-1.625,.86);
+      float walk100=smoothstep(20.48,20.5+dx100,u100);
+      float gateOpen100=smoothstep(20.5,22.1,gate100);
+      float median100=(1.-smoothstep(.96,1.+dx100,u100))*gateOpen100;
+      float joint100=1.-smoothstep(.015,.028+dy100,abs(mod(d100,1.46)-.73));
+      vec3 paving100=vec3(.437,.453,.442)*(1.+n100.g*.092-.43*joint100*f100);
+      vec3 paint100=mix(vec3(.091,.115,.134)*(n100.r-tracks100),paving100,walk100);
+      paint100=mix(paint100,vec3(.084,.207,.086)*(.87+.23*n100.g),median100);
+      float dash100=1.-smoothstep(1.62,1.66+dy100,abs(mod(d100,8.)-4.));
+      float edge100=1.-smoothstep(.073,.098+dx100,abs(u100-20.31));
+      float middle100=1.-smoothstep(.079,.115+dx100,abs(u100-1.09));
+      float divider100=(1.-smoothstep(.063,.089+dx100,min(lane100,3.25-lane100)))*
+         step(2.,u100)*step(u100,19.5)*dash100*(1.-smoothstep(1.4,5.74,dy100));
+      middle100*=gateOpen100;
+      divider100*=mix(1.,gateOpen100,1.-step(17.,u100));
+      float turning100=length(vec2(u100,gate100-18.25));
+      float ring100=abs(mod(turning100-1.,3.25)-1.625);
+      float arc100=smoothstep(1.5,1.605+dx100,ring100)*step(gate100,18.25)*
+          step(4.,turning100)*step(turning100,16.)*
+          smoothstep(.32,.47,fract(atan(u100,18.25-gate100+.001)*turning100*.33));
+      divider100=max(divider100,.57*arc100);
+      float bike100=(1.-smoothstep(.041,.073+dx100,abs(u100-22.06)));
+      float cycle100=walk100*(1.-smoothstep(21.98,22.06,u100));
+      paint100=mix(paint100,vec3(.043,.21,.235),.817*cycle100);
       float line100=(1.-smoothstep(.23,1.01,dx100))*(.38+.62*f100);
-      dashed100*=1.-smoothstep(1.4,5.74,dy100);
-      paint100=mix(paint100,vec3(.91,.852,.721),max(shoulder100,max(dashed100,bike100))*line100);
-      paint100=mix(paint100,vec3(.899,.594,.178),middle100*line100);
-      diffuseColor.rgb=paint100*(1.-.447*bricks100*f100);
-      light100=.078+.14*line100*max(middle100,shoulder100);
+      paint100=mix(paint100,vec3(.91,.867,.76),max(edge100,max(divider100,bike100))*line100);
+      paint100=mix(paint100,vec3(.989,.598,.137),middle100*line100);
+      diffuseColor.rgb=paint100;
+      // Recessed reflectors and alternating pools from parapet lighting.
+      float stud100=1.-smoothstep(.066,.141+dy100,abs(mod(d100,7.5)-3.75));
+      float strip100=max(middle100,edge100);
+      float beam100=1.-smoothstep(0.,16.,length(vec2(19.-u100,mod(d100+22.,44.)-22.)));
+      light100=.047+.15*line100*max(divider100,strip100)+
+                1.12*line100*stud100*strip100+.397*beam100*beam100;
     }else if(mark100.x>24.&&mark100.x<30.){
       light100=.23+.86*(1.-smoothstep(.18,.35+dy100,abs(mod(d100,14.)-7.)));
     }
@@ -267,7 +326,7 @@ const Arteries10=(()=>{
    return {x:p[0]+u*(q[0]-p[0]),z:p[2]+u*(q[2]-p[2]),y:a.y+u*(b.y-a.y),yaw:Math.atan2(a.tx,-a.tz)}
  }
  // One lookup at a 64 m cell gives a narrow segment list, even on turns.
- // Positive values are outside the full 20 m deck. Values saturate at +32.
+ // Positive values are outside the full 48 m deck. Values saturate at +32.
  function distance(x,z){
    const list=cells.get(key(x,z));if(!list)return 32;
    let best=reach*reach;
@@ -276,7 +335,7 @@ const Arteries10=(()=>{
      const t=clamp(a.tx*u+a.tz*v,0,a.len),rx=u-t*a.tx,rz=v-t*a.tz;
      best=min(best,rx*rx+rz*rz)
    }
-   return sqrt(best)-10
+   return sqrt(best)-half
  }
  // A plane under a bend is clipped by the two perpendicular bisectors at
  // its ends. Interpolate on the rendered triangle, not a succession of flat
@@ -289,15 +348,17 @@ const Arteries10=(()=>{
      const u=dx*a.tx+dz*a.tz;
      if(u< -3.8||u>a.len+3.8)continue;
      const v=dx*a.tz-dz*a.tx;
-     if(v< -10.043||v>10.043)continue;
+     if(abs(v)>half+.043)continue;
      const lo=a.before*v,hi=a.len+a.after*v;
      if(u<lo-.044||u>hi+.044)continue;
-     // Diagonal connects the first left edge to the second right edge.
-     const f=clamp((v+10)/20,0,1),diag=-10*a.before+f*(a.len+10*a.after+10*a.before);
-     const t=u>diag?(u-lo-20*f*(a.after-a.before))/(a.len-10*(a.after-a.before)):
-        (u-lo)/(a.len+10*(a.after-a.before));
+     // Intersect the same strip and diagonal used by deck and crossing paint.
+     // Splitting at both kerbs keeps the two footways flat on steep bends.
+     const j=v< -curb?0:v< -1?1:v<1?2:v<curb?3:4;
+     const l=section[j],r=section[j+1],da=a.after-a.before;
+     const f=clamp((v-l)/(r-l),0,1),diag=l*a.before+f*(a.len+r*a.after-l*a.before);
+     const t=u>diag?(u-lo-(v-l)*da)/(a.len+l*da):(u-lo)/(a.len+r*da);
      const y=a.y+clamp(t,0,1)*(b.y-a.y);
-     if(ref==null||ref>=y-.463)return y
+     if(ref==null||ref>=y-.463)return y+(a.swale&&abs(v)<.929?.09:0)
    }
    return null
  }
@@ -309,7 +370,7 @@ const Arteries10=(()=>{
       const tx=(b[0]-(end?a[0]:x))/len,tz=(b[1]-(end?a[1]:z))/len;
       const t=rows[i-1],px=i?t.tx:tx,pz=i?t.tz:tz;
       const k=1/(1+px*tx+pz*tz),nx=(pz+tz)*k,nz=-(px+tx)*k;
-      const low=groundY(x,z),left=groundY(x-10*nx,z-10*nz),right=groundY(x+10*nx,z+10*nz);
+      const low=groundY(x,z),left=groundY(x-half*nx,z-half*nz),right=groundY(x+half*nx,z+half*nz);
       const q={x,y,z,nx,nz,tx,tz,len,d:line.stations[i],low,left,right};
       rows.push(q);
       if(!t)continue;
@@ -329,10 +390,10 @@ const Arteries10=(()=>{
  const paints=new Map();
  function geometry(){
    const xyz=[],uv=[],colors=[],indices=[];
-   function vertex(p,c,u=60,t=0){
+   function vertex(p,c,u=60,t=0,gate=null){
      xyz.push(p[0],p[1],p[2]);uv.push(u,t);
      let k=paints.get(c);if(!k){k=color(c);paints.set(c,k)}
-     colors.push(Math.round(255*k.r),Math.round(255*k.g),Math.round(255*k.b));return xyz.length/3-1
+     colors.push(Math.round(255*k.r),Math.round(255*k.g),Math.round(255*(gate==null?k.b:clamp(gate/48,0,1))));return xyz.length/3-1
    }
    function face(a,b,c,d,ink,U=60,s=0,t=0){
      let j=vertex(a,ink,U,s);
@@ -361,6 +422,7 @@ const Arteries10=(()=>{
      }
    }
    function end(){
+     if(!xyz.length)return;
      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
      g.setAttribute('color',new T.Uint8BufferAttribute(colors,3,true));
      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -378,7 +440,9 @@ const Arteries10=(()=>{
    const a=Math.atan2(p.tx,p.tz),w=h>33?1.871:1.308;
    const height=h-.733,low=p.low-.686;
    // The deck bears on a transverse cap and a tapered pair of piers.
-   const two=h>17.4||special,spread=two?3.716:0;
+   // The widened soffit bears on twin shafts and wing struts. At a river
+   // keep the paired foundations on the original dry bridge seats.
+   const two=true,spread=special?3.716:12.16;
    for(let side of two?[-1,1]:[0]){
       const pos=at(p,spread*side,0),X=pos[0],Z=pos[2];
       let base=groundY(X,Z)-.512;
@@ -395,11 +459,11 @@ const Arteries10=(()=>{
       g.box(X,base+.663,Z,w+.773,1.391,2.421,a,zinc);
       bodyAt(X,Z,w+.066,1.788,base,y-1.135,'pier',a/rad);
       bodyAt(X,Z,w+.747,2.433,base,base+1.323,'pier',a/rad);
-      if(two)g.link([X,y-min(6.194,H*.61),Z],at(p,side*7.432,-1.473),.327,zinc);
+      if(two)g.link([X,y-min(6.194,H*.61),Z],at(p,side*20.31,-1.473),.327,zinc);
       columns.push([X,Z,base,y-1.23,line.id])
    }
-   g.box(x,y-1.448,z,17.824,.933,2.607,a,edge);
-   bodyAt(x,z,17.837,2.621,y-1.939,y-.926,'beam',a/rad);
+   g.box(x,y-1.448,z,43.824,.933,2.607,a,edge);
+   bodyAt(x,z,43.837,2.621,y-1.939,y-.926,'beam',a/rad);
    if(two&&height>29){
      const n=Math.floor(height/21.7);
      for(let j=0;j<n;j++){
@@ -414,8 +478,8 @@ const Arteries10=(()=>{
    const id=reverse?line.a:line.b,d=min(line.id===26&&!reverse?24.91:82,line.length*.27);
    const p=point(line,reverse?line.length-d:d),k=reverse?1:-1;
    const a=Math.atan2(-k*sin(p.yaw),k*cos(p.yaw))+PI;
-   const b=point(line,reverse?line.length-d:d,7.281*k);
-   const c=point(line,reverse?line.length-d:d,9.397*k),y=p.y+1.681;
+   const b=point(line,reverse?line.length-d:d,20.954*k);
+   const c=point(line,reverse?line.length-d:d,23.397*k),y=p.y+1.681;
    const g=R8.visibility(R8.group('外环 · 路标',root),b.x,y+2,b.z,182);
    const m=R8.model(g,false);
    m.pole([c.x,p.y-.127,c.z],[c.x,y+4.141,c.z],.087,slate,R8.brushed,8);
@@ -431,7 +495,7 @@ const Arteries10=(()=>{
  // Combine contiguous guards only when every original post still falls
  // within ten centimetres of the straight collider. Keep access gaps open.
  function guards(p,side){
-   const n=p.length-1,edge=9.813*side,mask=side<0?1:2;
+   const n=p.length-1,edge=railEdge*side,mask=side<0?1:2;
    for(let i=0;i<n;){
      if(!(p[i].mask&mask)){i++;continue}
      const A=at(p[i],edge);let j=i+1,B=at(p[j],edge),err=0;
@@ -453,7 +517,7 @@ const Arteries10=(()=>{
    }
  }
  // River crossings. Anchor stations are dry and outside the channel.
- // Ribs and stays are mounted beyond the 20m road and its handrails.
+ // Ribs and stays are mounted beyond the 48m road and its handrails.
  function riverBridge(line,span){
    const [i,j,mode]=span,A=line.row[i],B=line.row[j],L=B.d-A.d,g=geometry();
    const body=mode===1?0x3f8891:0xe9eee2,accent=mode===1?0xb2d9ca:0x58777d;
@@ -465,8 +529,8 @@ const Arteries10=(()=>{
    for(const p of [A,B]){
      pier(g,line,p,true);
      for(const k of [-1,1]){
-       const t=xyz(p.d,k*11.93,-.26);
-       strut(t,xyz(p.d,k*8.91,-.78),.65,accent);
+       const t=xyz(p.d,k*25.93,-.26);
+       strut(t,xyz(p.d,k*22.91,-.78),.65,accent);
        g.box(t[0],t[1],t[2],2.38,1.5,2.38,0,body);
        bodyAt(t[0],t[2],2.38,2.38,t[1]-.75,t[1]+.75,'pier')
      }
@@ -475,7 +539,7 @@ const Arteries10=(()=>{
      // Paired inclined portals with warm beacons. Each fan has a backstay.
      const H=clamp(L*.219,54,92);
      for(const [p,sg] of [[A,1],[B,-1]]){
-       const post=(k,h)=>xyz(p.d,k*(11.93-.035*h),h);
+       const post=(k,h)=>xyz(p.d,k*(25.93-.035*h),h);
        for(const k of [-1,1]){
          const top=post(k,H);
          strut(post(k,-.26),top,1.63,body);
@@ -485,33 +549,33 @@ const Arteries10=(()=>{
          for(const sign of [-1,1])for(let n=1;n<=11;n++){
            const reach=sign>0?L*.494:min(L*.286,sg===1?p.d-48:line.length-p.d-48);
            const dest=p.d+sg*sign*reach*n/11;
-           strut(post(k,H*(.639+.341*n/11)),xyz(dest,11.78*k,-.348),.109,zinc)
+           strut(post(k,H*(.639+.341*n/11)),xyz(dest,25.78*k,-.348),.109,zinc)
          }
        }
        for(const h of [.396*H,.926*H])strut(post(-1,h),post(1,h),1.191,accent,true);
-       canopyAt(p.x,p.z,13.1,p.y+H*.37,p.y+H+1)
+       canopyAt(p.x,p.z,27.1,p.y+H*.37,p.y+H+1)
      }
    }else if(mode===0){
      // Existing approaches keep their geometry. Dry abutments replace
      // the former in-channel columns; the thin edge stays inside the beam.
      for(let k=i;k<j;k++)for(let side of [-1,1])
-       g.link(at(line.row[k],side*10.03,-.54),at(line.row[k+1],side*10.03,-.54),.256,accent)
+       g.link(at(line.row[k],side*24.03,-.54),at(line.row[k+1],side*24.03,-.54),.256,accent)
    }else{
      // Tied arch follows the road tangent at each station, including a
      // curved bank connection. Alternating diagonal hangers clear both walks.
      const n=2*Math.ceil(L/14),rise=clamp(.154*L,26,66);
-     const rib=(k,u,h=0)=>xyz(A.d+L*u,k*11.93,4*rise*u*(1-u)+h);
+     const rib=(k,u,h=0)=>xyz(A.d+L*u,k*25.93,4*rise*u*(1-u)+h);
      for(let a=0;a<n;a++){
        const t=a/n,v=(a+1)/n,d=A.d+L*t;
        for(const k of [-1,1]){
          strut(rib(k,t),rib(k,v),1.426,body,true);
          strut(rib(k,t,.93),rib(k,v,.93),.31,accent);
-         strut(xyz(d,k*11.93,-.226),xyz(A.d+L*v,k*11.93,-.226),.81,body);
+         strut(xyz(d,k*25.93,-.226),xyz(A.d+L*v,k*25.93,-.226),.81,body);
          if(a>0){
-           const foot=xyz(d,k*11.93,0);
+           const foot=xyz(d,k*25.93,0);
            strut(foot,rib(k,t),.115,cream,true);
            strut(foot,rib(k,t+(a%2?.61:-.61)/n),.082,accent);
-           strut(foot,xyz(d,k*9.72,-.584),.287,zinc)
+           strut(foot,xyz(d,k*23.72,-.584),.287,zinc)
          }
        }
        if(a%4===0&&4*rise*t*(1-t)>15){
@@ -527,24 +591,32 @@ const Arteries10=(()=>{
  function deck(line){
    const span=riverSpans[line.id];
    const p=line.row,N=p.length-1,sea=line.id===0;
+   const exits=parkOpenings.filter(a=>Number(a[10].slice(1))===line.id+1);
+   if(line.a==='hearth'&&line.b==='quiet')exits.push([,,,,,,,,,,,(p[150].d+p[151].d)*.5,-1]);
    let g=null,last=0,lastPier=-1e4;
    for(let i=0;i<N;i++){
      if(!g)g=geometry();
      const a=p[i],b=p[i+1],length=b.d-a.d;a.mask=0;
      const elevated=max(a.y-a.low,b.y-b.low)>2.3||!!(span&&i>=span[0]&&i<span[1]);
-     const u=at(a,-10),v=at(a,10),w=at(b,-10),r=at(b,10);
-     const j=g.vertex(u,asphalt,-10,a.d);
-     g.vertex(w,asphalt,-10,b.d);g.vertex(r,asphalt,10,b.d);g.vertex(v,asphalt,10,a.d);
-     g.indices.push(j,j+1,j+2,j,j+2,j+3);
+     const gateA=min(a.d,line.length-a.d),gateB=min(b.d,line.length-b.d);
+     const start=g.vertex(at(a,-half),asphalt,-half,a.d,gateA);
+     g.vertex(at(b,-half),asphalt,-half,b.d,gateB);
+     for(let k=1;k<section.length;k++){
+        const off=section[k],j=start+2*k-2;
+        g.vertex(at(a,off),asphalt,off,a.d,gateA);
+        g.vertex(at(b,off),asphalt,off,b.d,gateB);
+        g.indices.push(j,j+1,j+3,j,j+3,j+2)
+     }
      const h=elevated?1.023:.42;
      for(let side of [-1,1]){
        const ah=a.y-(side<0?a.left:a.right),bh=b.y-(side<0?b.left:b.right);
-       const r1=side*10;
+       const r1=side*half;
        const floor=(q,k)=>at(q,r1,-(elevated?h:max(.271,k+.081)));
        g.face(at(a,r1),floor(a,ah),floor(b,bh),at(b,r1),elevated?edge:0x9c937d);
        // Windwing Park replaces this single R31 east rail bay with a guarded ramp.
-       if(max(ah,bh)<1.145&&!elevated||line.id===30&&side===1&&a.z>232.15&&b.z<239.56)continue;
-       const rail=9.813*side,A=at(a,rail),B=at(b,rail);
+       if(max(ah,bh)<1.145&&!elevated||line.id===30&&side===1&&a.z>232.15&&b.z<239.56||
+          exits.some(v=>v[12]===side&&a.d<v[11]+2.8&&b.d>v[11]-2.8))continue;
+       const rail=railEdge*side,A=at(a,rail),B=at(b,rail);
        g.face(at(a,rail,.71),at(b,rail,.71),at(b,rail,1.026),at(a,rail,1.026),zinc,27,a.d,b.d);
        g.face(at(a,rail,1.027),at(b,rail,1.027),at(b,rail+.106*side,1.027),at(a,rail+.106*side,1.027),cream);
        const rx=.078*a.tx,rz=.078*a.tz;
@@ -553,11 +625,11 @@ const Arteries10=(()=>{
        a.mask|=side<0?1:2
      }
      if(elevated){
-       g.face(at(a,-10,-h),at(a,10,-h),at(b,10,-h),at(b,-10,-h),0x829095);
+       g.face(at(a,-half,-h),at(a,half,-h),at(b,half,-h),at(b,-half,-h),0x829095);
        // Below-deck volume never projects above the grade at the low end.
-       bodyAt(.5*(a.x+b.x),.5*(a.z+b.z),19.958,length+.154,
-         min(a.y,b.y)-1.023,min(a.y,b.y)-.231,'bridge',Math.atan2(a.tx,a.tz)/rad);
-       canopyAt(.5*(a.x+b.x),.5*(a.z+b.z),11.126,min(a.y,b.y)-1.093,max(a.y,b.y)+1.083)
+       bodyAt(.5*(a.x+b.x),.5*(a.z+b.z),47.958,length+.154,
+         min(a.y,b.y)-1.023,min(a.y,b.y)-.621,'bridge',Math.atan2(a.tx,a.tz)/rad);
+       canopyAt(.5*(a.x+b.x),.5*(a.z+b.z),25.126,min(a.y,b.y)-1.093,max(a.y,b.y)+1.083)
      }
      const high=a.y-a.low;
      if(high>3.83&&(!span||i<span[0]-4||i>span[1]+4)&&a.d-lastPier>(high>33?53:35.45)&&!(sea&&a.x>-178&&a.x<87)){
@@ -574,7 +646,7 @@ const Arteries10=(()=>{
  function strait(line){
    const g=geometry();
    const ends=[-153,69].map(x=>line.row.reduce((n,q)=>abs(q.x-x)<abs(n.x-x)?q:n));
-   const mode=(p,h,k)=>at(p,k*(10.862-h*.061),h);
+   const mode=(p,h,k)=>at(p,k*(24.862-h*.061),h);
    for(let t=0;t<2;t++){
      const p=ends[t],h=45.782;
      pier(g,line,p,true);
@@ -583,10 +655,10 @@ const Arteries10=(()=>{
        g.link(mode(p,-1.419,k),top,.929,cream);
        const base=mode(p,0,k);
        bodyAt(base[0],base[2],1.937,1.976,p.y-1.383,p.y+5.882,'pier');
-       canopyAt(p.x,p.z,12.244,p.y-.822,top[1]+1.197);
+       canopyAt(p.x,p.z,26.244,p.y-.822,top[1]+1.197);
        Skyline9.lamp(...top,.943,.194,1.678);
        for(let j=1;j<=8;j++)for(let sign of [-1,1]){
-         const a=point(line,p.d+j*12.739*sign,k*10.181);
+         const a=point(line,p.d+j*12.739*sign,k*24.181);
          g.link(mode(p,h-11.117+j*1.23,k),[a.x,a.y-.21,a.z],.068,zinc)
        }
      }
@@ -596,6 +668,60 @@ const Arteries10=(()=>{
    g.end();
    function lightTop(g,p,h){
       for(let k of [-1,1])g.box(...mode(p,h,k),2.041,.564,2.162,0,amber)
+   }
+ }
+ // Plant after the ten park crossings have selected their sites. Low
+ // planting beds share the actual slope and are interrupted at every
+ // crossing, city return pocket and kerb ramp. No per-lamp point lights.
+ let furnished=false;
+ function furnish(crossings){
+   if(furnished)return;
+   furnished=true;
+   for(const line of routes){
+     const p=line.row,stops=crossings.filter(c=>c.road===line),span=riverSpans[line.id];
+     const exits=parkOpenings.filter(a=>Number(a[10].slice(1))===line.id+1);
+     let g=geometry(),last=0,next=44;
+     for(let j=0;j<p.length-1;j++){
+       const a=p[j],b=a.next;
+       if(a.d>22&&b.d<line.length-22&&!stops.some(c=>c.d>=a.d-14.3&&c.d<=b.d+14.3)){
+          const h=.09;
+          a.swale=true;
+          for(const sign of [-1,1]){
+             const i=sign*.688,o=sign*.929;
+             g.face(at(a,o),at(b,o),at(b,o,h),at(a,o,h),zinc);
+             g.face(at(a,o,h),at(b,o,h),at(b,i,h),at(a,i,h),j%4?cream:edge);
+             const c=[0x396549,0x557340,0x578247,0x467344][(line.id+j+(sign>0?1:0))%4];
+             g.face(at(a,i,h),at(b,i,h),at(b,0,j%2?.147:.219),at(a,0,j%2?.219:.147),c)
+          }
+       }
+       if(next>=a.d&&next<b.d&&next<line.length-14){
+          const d=next;next+=44;
+          const runway=abs(a.z+390)<114&&a.x>1390&&a.x<6094;
+          const viaduct=abs(a.x-1664)<48&&abs(a.z+163)<23;
+          const rib=span&&(abs(j-span[0])<3||abs(j-span[1])<3);
+          if(!runway&&!viaduct&&!rib&&abs(d-82)>8&&abs(line.length-d-82)>8&&
+             !exits.some(v=>abs(v[11]-d)<7)&&!stops.some(v=>abs(v.d-d)<22)){
+             for(let side of [-1,1]){
+                const p=point(line,d,side*23.46),e=point(line,d,side*19.96);
+                const y=surface(p.x,p.z,Infinity),top=y+7.86;
+                if(!Number.isFinite(y))continue;
+                const lamp=[e.x,top+.525,e.z],heel=[p.x,top-.119,p.z];
+                g.link([p.x,y-.053,p.z],heel,.127,slate);
+                g.link(heel,lamp,.142,slate);
+                g.box(...lamp,1.015,.206,.477,Math.atan2(-a.tx,a.tz),slate);
+                const X=.456*a.tz,Z=.456*a.tx,A=.186*a.tx,B=.186*a.tz;
+                const corner=(i,k)=>[e.x+X*i+A*k,top+.416,e.z-Z*i+B*k];
+                g.face(corner(-1,-1),corner(1,-1),corner(1,1),corner(-1,1),0xffebb4,27,7,7);
+                block(p.x,p.z,.164,.164,0,y-.047,top+.02,'post');
+                block(.5*(p.x+e.x),.5*(p.z+e.z),4.38,.421,-Math.atan2(a.tx,-a.tz)/rad,top-.236,top+.668,'beam');
+                Skyline9.lamp(e.x,top+.359,e.z,.746,.671,.96);
+                lamps.push({x:p.x,y,z:p.z,d,side,line:line.id})
+             }
+          }
+       }
+       if(b.d-last>578&&j<p.length-9){g.end();g=geometry();last=b.d}
+     }
+     g.end()
    }
  }
  for(let line of routes){profile(line);deck(line)}
@@ -609,5 +735,5 @@ const Arteries10=(()=>{
      o.visible=p.y>1011||s.center.distanceToSquared(p)<(range+s.radius)**2
    }
  });
- return {routes,distance,surface,portMap,columns,boards,root,tiles,cutCells:arterialCuts100.cells||0}
+ return {routes,distance,surface,portMap,columns,boards,lamps,root,tiles,half,curb,walk,railEdge,section,furnish,cutCells:arterialCuts100.cells||0}
 })();

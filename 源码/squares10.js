@@ -52,7 +52,7 @@ const CitySquares10=(()=>{
        counters.push(rack);
        return ()=>{const shop=partial9.shopfront;if(shop){shop.register(rack);return shop.browse(code)}}
     };
-    const apron=q.sz*.5-24-9.728;
+    const apron=Math.max(.33,abs(s.z-q.z)-24-23.72);
     if(!park){
        plazaEdges10({type,variant,m,fine,far,skin,box,reuse});
        if(type==='twin'&&q.eastCourt)plazaEdges10({type,variant,m,fine,far,skin,box,reuse,offset:84});
@@ -78,6 +78,13 @@ const CitySquares10=(()=>{
        walk.panel(4.37*k,.694,24.01,.257,.086,.257,0xffe096,R8.luminous);
        box(4.37*k,24.01,.29,.29,0,.742,'post')
     }
+    if(type==='petal'){
+       const depth=Math.max(2.92,(q.dense?81.25:q.sz)-Math.abs(z-q.z)-27.08);
+       const edge=-20.63-depth*.5;
+       walk.panel(0,-.114,edge,7.82,.219,depth,0xdbd2bf,R8.travertine);
+       for(const v of [-3.671,3.671])walk.panel(v,.007,edge,.074,.021,depth,0xe9bc83,R8.brushed);
+       box(0,edge,7.82,depth,-.232,-.004,'slab')
+    }
     walk.end();
     }
     if(type==='twin'&&q.eastCourt){
@@ -87,7 +94,7 @@ const CitySquares10=(()=>{
        east.end();
        box(84,24+apron*.5,8.15,apron+.11,-.29,0,'slab')
     }
-    const entry=at(0,0,park?8.5:23);
+    const entry=at(0,0,park?info.entryZ:23);
     Trips.point(id,name,entry.x,y,entry.z,park?PI-a:-a,park?-.21:-.069,desc,park?.711:3.33);
     Object.assign(s,{name,title,id,at,entry,root,main,close,distant,group,actions,counters,updates,info,q,y});
     if(park)gardens.push(s);

@@ -9,7 +9,7 @@ const ShoreVenues10=(()=>{
               at:(u,h,v)=>new V(4435+u,4.34+h,-1045+v)};
  function court(m,fine,far,box){
     box(0,0,96,78,-.616,0,'slab');
-    for(const batch of [m,far])batch.panel(0,-.311,0,96,.622,78,0xddd7c9,R8.travertine);
+    for(const batch of [m,far])batch.panel(0,-.311,0,96,.622,78,0xe8e3d9,ReefFinish10().floor);
     // Inlaid compass lines meet the four island approaches at grade.
     for(const side of [-1,1]){
        for(const i of [-1,1]){

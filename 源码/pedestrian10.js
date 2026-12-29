@@ -7,7 +7,7 @@ const Pedestrian10=(()=>{
  const clip=(x,a,b)=>max(a,min(b,x)),mix=(a,b,k)=>a+(b-a)*k;
  const S=t=>t*t*(3-2*t),ease=(a,b,x)=>S(clip((x-a)/(b-a),0,1));
  const phase=t=>t-floor(t);
- const keys=['guide','ranger','host','coach'];
+ const keys=['guide','ranger','host','coach','red','blue'];
  const figure=keys.map(key=>{
     const j=casts[key].joints,A=j[7],B=j[8],C=j[9];
     const u=B[2]-A[2],v=C[2]-B[2],w=A[1]-B[1],h=B[1]-C[1];
@@ -29,47 +29,75 @@ const Pedestrian10=(()=>{
  // Phase 0..0.58 is support. In this part the foot moves precisely one
  // stride backwards relative to the body per cycle. A cubic return has
  // zero world speed at transfer and a small toe-off and heel strike.
- function pose(holder,key,t,x,y,z,yaw,scale,kind,seed,speed,seat=0,sitting=seat?1:0,close=true){
+ function pose(holder,key,t,x,y,z,yaw,scale,kind,seed,speed,seat=0,sitting=seat?1:0,close=true,player=false){
     const r=prepare(holder,key),m=figure[kind];
     if(t===r.last&&x===r.x&&y===r.y&&z===r.z&&yaw===r.a&&scale===r.scale&&seat===r.lastSeat)return r;
     r.lastSeat=seat;
     const dt=t-r.last,continuous=dt>0&&dt<=.271;
     const d=continuous?hypot(x-r.x,z-r.z):0;
-    const enter=!continuous||d>.661;
+    const enter=!continuous||d>(player?max(1.29,dt*17):.661);
     const h=enter?1:1-exp(-12.44*dt);
-    const v=clip(enter?speed:d/dt,0,2.12);
+    const v=player?clip(speed,0,15):clip(enter?speed:d/dt,0,2.12);
+    const run=player?ease(1.94,4.642,v):0;
+    // A sprint shortens support and adds a flight phase. Preserve the
+    // island's travel speeds without asking the animated legs to cycle
+    // ten times per second. Backpedal and strafe turn the visible body.
+    const hz=1.591+.069*v,contact=clip(.586*scale*hz/max(1,v),.104,.434);
+    if(player&&r.last>0&&!enter&&v>.084&&d>.002){
+       const goal=atan2(x-r.x,z-r.z);
+       yaw=r.a+atan2(sin(goal-r.a),cos(goal-r.a))*(1.-exp(-16.4*dt))
+    }else if(player&&!enter)yaw=r.a+atan2(sin(yaw-r.a),cos(yaw-r.a))*(1.-exp(-8.5*dt));
     const stride=.912+.154*seed+.106*min(1,v);
     if(enter){
        r.g=phase(seed*.763+t*(.678+seed*.151));
        r.walk=ease(.019,.621,v)
     }else{
-       r.g=phase(r.g+min(d,dt*2.212)/(scale*stride));
+       const advance=player?dt*mix(v/(scale*stride),hz,run):min(d,dt*2.212)/(scale*stride);
+       r.g=phase(r.g+advance);
        r.walk+=h*(ease(.019,.621,v)-r.walk)
     }
     const chair=clip(sitting,0,1),w=r.walk*(1-chair);
-    const cyc=tau*(r.g-.272);
+    const cyc=tau*(r.g-mix(.272,contact*.422,run));
     r.x=x;r.z=z;r.y=y;r.last=t;r.a=yaw;r.scale=scale;r.type=kind;
     r.cycle=cyc;r.weight=w;r.seat=chair;r.ankle=m.ankle;
     const idle=(1-w)*(1-chair);
-    const wave=sin(t*(.862+.211*seed)+seed*41.77);
-    const glance=sin(2.311*t+seed*9.44);
+    const wave=sin(t*(.665+.211*seed)+seed*41.77);
+    const glance=sin(1.799*t+seed*9.44);
     const pause=phase(t/(5.872+4.769*seed)+seed);
     const scan=(ease(.114,.196,pause)-ease(.362,.473,pause))*(seed>.5?-1:1);
-    r.turn=(.114*wave+.272*scan+.022*glance)*(1-.67*w);
-    r.nod=(.028*glance+.068*scan)*(1-.486*w);
-    r.hipX=.014*idle*wave+.012*w*cos(cyc);
+    r.turn=(.054*wave+.251*scan+.009*glance)*(1-.67*w);
+    r.nod=(.013*glance+.051*scan)*(1-.486*w);
+    r.hipX=.016*idle*wave+.013*w*cos(cyc);
     r.bob=.0031*sin(2.216*t+seed*21.896);
-    const sy=sin(yaw),cy=cos(yaw),L=m.a+m.b-.0024;
+    const sy=sin(yaw),cy=cos(yaw);
+    // Leave less than a millimetre of extension in reserve on the
+    // planted leg. Passing and sitting need a softer, longer reserve.
+    const L=m.a+m.b-mix(.00082,.0024,max(w,chair));
     let pelvis=m.pelvis-.0145+r.bob*(1-w)-.0098*w*sin(cyc)**2;
+    const flight=sin(tau*(r.g-.5*contact))**2;
+    pelvis=mix(pelvis,m.pelvis-.042+.057*flight,run);
     const rest=seat/scale+.088;
+    let support=1e6;
     for(let i=0;i<2;i++){
        const f=r.feet[i],side=i?-1:1,u=phase(r.g+.5*i),p=clip((u-.581)/.419,0,1);
        const dz=.2905-u+S(p);
        const toe=ease(.361,.582,u)*(1-ease(.578,.852,u));
-       const lift=(.052+.029*seed)*sin(p*PI)**2*w;
+       let lift=(.052+.029*seed)*sin(p*PI)**2*w;
        const heel=1-ease(.01,.123,u)+ease(.894,.999,u);
-       const angle=(.281*toe-.122*heel)*w;
-       const fore=m.z+dz*stride*w+(1-w)*(.025*side-.003);
+       let angle=(.281*toe-.122*heel)*w;
+       let fore=m.z+dz*stride*w+(1-w)*((.032+.032*seed)*side-.003);
+       if(run){
+          const q=clip((u-contact)/(1.-contact),0,1);
+          const loaded=u<contact;
+          const travel=loaded?.237-.586*u/contact:
+             -.349-.088*ease(0,.171,q)+.767*ease(.132,.804,q)-.093*ease(.798,1,q);
+          const pitch=loaded?-.117+.629*ease(.024,.96,u/contact):
+             .512+.139*sin(PI*q)-.629*ease(.227,.712,q);
+          const high=sin(q*PI)*(.097+.144*exp(-(((q-.284)/.221)**2)));
+          fore=mix(fore,m.z+travel,run*w);
+          angle=mix(angle,pitch,run*w);
+          lift=mix(lift,high*w,run)
+       }
        const stand=side>0?.375+.024*seed:.397-.056*seed;
        const az=mix(fore,stand,chair);
        const ax=side*m.x+r.hipX;
@@ -82,10 +110,14 @@ const Pedestrian10=(()=>{
        f.x=gx;f.z=gz;f.h=terrain;f.angle=angle;f.front=az;
        f.y=floor+ankle+lift;f.roll=side*.039;
        const reach=max(0,L*L-(az-m.z)**2);
-       if(chair<.01)pelvis=min(pelvis,f.y+sqrt(reach)-m.raise)
+       support=min(support,f.y+sqrt(reach)-m.raise)
     }
     // Start standing by moving the centre of mass over the feet. Keep
     // both feet down while lowering onto the cushion, never through it.
+    // Standing posture follows the lower foot. A walker who stops on
+    // the sand must not keep the flex of the previous transfer step.
+    const tall=support-.00036+.073*r.bob;
+    pelvis=mix(tall,min(support,pelvis),w+(1-w)*ease(.012,.19,chair));
     r.hip=mix(pelvis,rest,chair);
     for(let f of r.feet){
        const dx=f.front-m.z,dy=r.hip+m.raise-f.y;
@@ -100,6 +132,7 @@ const Pedestrian10=(()=>{
        f.clear=max(0,(f.y-(m.ankle-.006)*cos(f.angle)+.052*sin(-f.angle))*scale+y-f.h)
     }
     r.swing=sin(cyc)*w;
+    r.run=run;
     r.rest=(.5+.5*wave)*idle;
     return r
  }
@@ -118,7 +151,8 @@ const Pedestrian10=(()=>{
        b[3].rotation.x+=r.nod
     }
     b[1].rotation.x+=.186*(4*r.seat*(1-r.seat));
-    b[1].rotation.z+=.018*r.rest;
+    b[1].rotation.z+=.013*r.rest-.011*(1-r.weight);
+    b[1].rotation.y+=.067*r.swing;
     for(let i=0;i<2;i++){
        const f=r.feet[i],idx=7+i*6;
        b[idx].rotation.set(f.hipAngle-m.restA,0,0);
@@ -127,11 +161,25 @@ const Pedestrian10=(()=>{
        // A quiet counter gesture or shifting a hand across the waist.
        if(hands&&r.rest>.08){
           const s=i?-1:1,factor=i?.28:.74;
-          b[idx-3].rotation.x+=factor*.142*r.rest;
-          b[idx-2].rotation.x-=factor*.616*r.rest;
-          b[idx-2].rotation.z-=factor*s*.187*r.rest
+          const easeIn=ease(.08,.81,r.rest);
+          b[idx-3].rotation.x+=factor*.122*easeIn;
+          b[idx-2].rotation.x-=factor*.472*easeIn;
+          b[idx-2].rotation.z-=factor*s*.109*easeIn
        }
     }
+ }
+ // Apply ground IK last to the visual avatar. Use a transient phase,
+ // since the same rig can take a seat or hold a paddle on the next tick.
+ function walk(a,t,x,y,z,yaw,speed,wave,preview=false){
+    const key=style(a.type),seed=key===4?.237:.689;
+    const r=pose(a,a.type,t,x,y,z,yaw,a.scale,key,seed,speed,0,0,!preview,true);
+    a.root.rotation.y=r.a;
+    const data=a.root.userData;
+    data.pedestrianCycle10=r.cycle;
+    try{a.pose(t,speed,wave,'',0,false,0)}
+    finally{delete data.pedestrianCycle10}
+    finish(a,r,false,!wave);
+    return r
  }
  // A single draw for soft support under each foot and diffuse occlusion
  // under the body. No offscreen render target or global material patch.
@@ -170,5 +218,5 @@ const Pedestrian10=(()=>{
     function flush(){mesh.visible=!!mesh.count;if(mesh.count)mesh.instanceMatrix.needsUpdate=coeff.needsUpdate=true}
     return {mesh,reset,draw,flush}
  }
- return {pose,sync,finish,style,shadows}
+ return {pose,sync,finish,style,shadows,walk}
 })();

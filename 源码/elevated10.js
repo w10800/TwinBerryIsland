@@ -34,7 +34,10 @@ const Elevated10=(()=>{
        list.push({a,b,dir,k})
     };
     if(r.j)mouth(-12.74,12.74,-Math.sign(r.j));
-    else for(const k of [-1,1])mouth(k<0?-29.32:10.35,k<0?-10.35:29.32,0,k);
+    else for(const k of [-1,1]){
+       const corner=min(29.32,k<0?X-s.a-1.3:s.b-X-1.3);
+       mouth(k<0?-corner:10.35,k<0?-10.35:corner,0,k)
+    }
     return list.length?list:null
  }
  // Raise a planted batter behind the low parts of the girders. Taper
@@ -54,13 +57,13 @@ const Elevated10=(()=>{
        const reach=min(L-17.6,73.1);
        change(X,z0+dir*reach*.5,slip?31:21,reach*.5,(x,z,old)=>{
           const u=(z-z0)*dir;
-          if(u<12||u>=reach)return old;
+          if(u<(slip?25.93:12)||u>=reach)return old;
           const d=abs(x-X),side=slip?m.section(u):null;
           const edge=slip?max(side.x-d,d-side.b):d-half;
           const radius=slip?6.82:9.55;
           const h=min(slip?2.21:3.18,anchor(u-2.71,slip)-.54);
           if(h<=.025||edge>radius)return old;
-          const fade=(1-smooth(reach*.662,reach,u))*(1-smooth(-.956,radius,edge));
+          const fade=(1-smooth(reach*(slip?.779:.662),reach,u))*(1-smooth(-.956,radius,edge));
           const taper=slip?1-smooth(23.1,30.3,d):1;
           return max(old,h*fade*taper)
        })
@@ -82,19 +85,21 @@ const Elevated10=(()=>{
    const rise=lift+.078;
    const deckHeight=d=>G+rise*ease((D-toe-abs(d))/(D-toe-crest),.123);
    const joins=L+26,endMerge=crest-1;
+   const landingLimit=min(29.32,...q.streets.filter(t=>!t.orientation&&t.a<Z&&t.b>Z)
+      .map(t=>abs(t.cross-X)-t.width/2-1.69));
    // In plan the slip opens into a swept corner at the main road,
    // straightens across the next street and runs parallel to the deck
    // before its acceleration lane narrows into the outside through lane.
    function section(d){
       const u=abs(d);
-      const flare=1-smooth(6,32,u),bow=sin(PI*smooth(18,L+5,u));
+      const flare=1-smooth(20.5,46,u),bow=sin(PI*smooth(32,L+5,u));
       const f=smooth(L-12,joins,u),join=smooth(joins+3,endMerge,u);
       const inner=mix(12.54+.734*bow-1.673*flare,half,f);
-      const outer=inner+9.36*(1-join)+.012+7.488*flare;
-      const h=rise*ease((u-12.23)/(L-8.57),.133);
+      const outer=inner+9.36*(1-join)+.012+(landingLimit-20.239)*flare;
+      const h=rise*ease((u-25.77)/(L+2.5-25.77),.092);
       return {u,x:inner,b:outer,y:G+h,h,join}
    }
-   const stations=new Set([0,6,8,10,12.23,D-toe,L-12,L+2,joins,joins+3,endMerge,crest,D-8,D]);
+   const stations=new Set([0,20.5,22,24,25.77,L+2.5,D-toe,L-12,L+2,joins,joins+3,endMerge,crest,D-8,D]);
    for(let i=0;i<D-8;i+=3.125)stations.add(i);
    for(let i=6;i<=32;i+=1.25)stations.add(i);
    const us=[...stations].sort((a,b)=>a-b).filter((n,i,a)=>!i||n-a[i-1]>.001);
@@ -114,7 +119,7 @@ const Elevated10=(()=>{
    }
    data.links.push({width:half*2,points:deck.map(p=>[p.x,p.z,p.y])});
    for(let k of [-1,1])for(let s of [-1,1]){
-      const path=us.filter(d=>d>=6&&d<=endMerge).map(d=>{
+      const path=us.filter(d=>d>=20.5&&d<=endMerge).map(d=>{
         const a=section(d),t=smooth(joins,endMerge,d);
         return {s,k,u:d,z:Z+s*d,x:X+k*mix(.5*(a.x+a.b-1.728),5.17,t),y:a.y,sec:a}
       });
@@ -305,31 +310,32 @@ const Elevated10=(()=>{
       const r=q.streets.find(t=>t.orientation&&t.j===3*sign);
       mouth(r,town.section(q,r,X),sign)
    }
-   // The trunk street is 12 m wide between the kerbs. Its two
-   // through lanes meet each slip mouth at the same station, +/- 6.
-   const central=town.section(q,through,X),toeSec=section(10);
+   // Keep the six outer lanes clear. Slip roads meet the 20.5 m kerb
+   // across a flush 3.5 m pedestrian landing before they begin to rise.
+   const central=town.section(q,through,X),toeSec=section(24);
    for(const g of central.openings)for(const sign of [-1,1]){
       const k=g.k,inner=toeSec.x+.49,outer=toeSec.b-(half-carriage);
       const at=(u,v,h)=>point(X+k*u,Z+sign*v,h);
-      const bend=d=>1-Math.sqrt(max(0,1-((10-d)/4)**2));
-      const left=d=>inner-.717*bend(d),right=d=>outer+2.389*bend(d);
+      const bend=d=>1-Math.sqrt(max(0,1-((24-d)/3.5)**2));
+      const outerLip=abs((k>0?g.b:g.a)-X);
+      const left=d=>inner-.717*bend(d),right=d=>min(outerLip-.11,outer+2.389*bend(d));
       for(let j=1;j<=9;j++){
-         const a=6+4*(1-cos((j-1)*PI/18)),b=6+4*(1-cos(j*PI/18));
+         const a=20.5+3.5*(1-cos((j-1)*PI/18)),b=20.5+3.5*(1-cos(j*PI/18));
          for(const out of [kit,past]){
             const band=(l,r,h,c,type)=>flat(out,at(l(a),a,h),at(l(b),b,h),
                at(r(b),b,h),at(r(a),a,h),c,type);
             band(left,right,.009,tar,-2);
             band(()=>10.35,left,.038,pave,-3);
-            band(right,()=>29.32,.038,pave,-3)
+            band(right,()=>outerLip,.038,pave,-3)
          }
          for(const side of [left,right])paint(at(side(a),a),at(side(b),b),.104,ivory,0,.046)
       }
       for(let j=0;j<15;j++){
-         const x=mix(left(8)+.53,right(8)-.522,j/14);
-         paint(at(x,6.835),at(x,9.058),.447)
+         const x=mix(left(22.15)+.53,right(22.15)-.522,j/14);
+         paint(at(x,20.976),at(x,23.368),.447)
       }
-      if(sign*k===1)paint(at(left(10)+.323,9.61),at(right(10)-.312,9.61),.161);
-      ports.push({sign,k,road:through,entry:central,lane:6,z0:Z+sign*10,inner,outer})
+      if(sign*k===1)paint(at(left(24)+.323,23.79),at(right(24)-.312,23.79),.161);
+      ports.push({sign,k,road:through,entry:central,lane:20.5,z0:Z+sign*24,inner,outer})
    }
    for(let j=1;j<deck.length;j++){
       const A=deck[j-1],B=deck[j],u=abs((A.u+B.u)/2);
@@ -357,7 +363,7 @@ const Elevated10=(()=>{
       const road=Skins10.create(0,0,0,.834);
       for(let j=1;j<path.length;j++){
          const A=path[j-1],B=path[j],a=A.sec,b=B.sec;
-         if(B.u<10.001)continue;
+         if(B.u<24.001)continue;
          const i=X+k*a.x,o=X+k*a.b,l=X+k*b.x,r=X+k*b.b;
          const u=(A.u+B.u)*.5;
          strip(kit,A,B,i,o,l,r,.009,tar,-2);
@@ -371,8 +377,8 @@ const Elevated10=(()=>{
             strip(kit,A,B,X+k*(t-.14),X+k*t,X+k*(v-.14),X+k*v,.045,ivory);
             if(j%2===1)strip(kit,A,B,i+k*.67,i+k*.818,l+k*.67,l+k*.818,.019,ivory)
          }
-         wall(A,B,o,r,k,u>12.12);
-         if(u<joins)wall(A,B,i,l,-k,u>12.12);
+         wall(A,B,o,r,k,u>25.91);
+         if(u<joins)wall(A,B,i,l,-k,u>25.91);
       }
    }
    // Deck loads pass through paired bearings into battered concrete
@@ -427,12 +433,20 @@ const Elevated10=(()=>{
       for(let i=1;i<p.length;i++){
          const a=p[i-1],b=p[i];
          if(max(a.y,b.y)>G+3.7||min(a.y,b.y)<G+.17)continue;
-         let low=main?X-half:min(X+a.k*a.sec.x,X+b.k*b.sec.x,X+a.k*a.sec.b,X+b.k*b.sec.b);
-         let high=main?X+half:max(X+a.k*a.sec.x,X+b.k*b.sec.x,X+a.k*a.sec.b,X+b.k*b.sec.b);
          const y=G-.31,h=min(a.y,b.y)-y-.66;
          if(h<=0)continue;
-         kit.box((low+high)*.5,y,(a.z+b.z)*.5,high-low-.083,h,abs(b.z-a.z)+.023,0x9aa49e);
-         box((low+high)*.5,(a.z+b.z)*.5,high-low-.083,abs(b.z-a.z)+.023,y,h,'abutment')
+         // The curved slips have moved to the verge of the full-width
+         // avenue. Fit each abutment to the sloping chord. The outer
+         // corner of a single box used to block the neighbouring bank.
+         const count=main?1:max(1,ceil(max(abs(a.sec.x-b.sec.x),abs(a.sec.b-b.sec.b))/.163));
+         for(let j=0;j<count;j++){
+            const t=(j+.5)/count,z=mix(a.z,b.z,t),depth=abs(b.z-a.z)/count+.018;
+            const i=main?X-half:X+a.k*mix(a.sec.x,b.sec.x,t);
+            const o=main?X+half:X+a.k*mix(a.sec.b,b.sec.b,t);
+            const w=abs(o-i)-.162;
+            kit.box((i+o)*.5,y,z,w,h,depth,0x9aa49e);
+            box((i+o)*.5,z,w,depth,y,h,'abutment')
+         }
       }
    }
    // Twin tied arches above the trunk road. The two outer faces lean

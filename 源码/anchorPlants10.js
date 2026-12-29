@@ -51,7 +51,7 @@ const AnchorPlants10=(()=>{
  // Reject later geology, changed surfaces and newly reserved sites.
  function excluded(x,y,z,r){
     if(partial9.pocketVale?.reserved(x,z,r)||partial9.meadowParks?.reserved(x,z,r))return true;
-    if(Arteries10.distance(x,z)<r+3.84||coast(x,z)>-48||Airport10.paved(x,z)!=null||
+    if(Arteries10.distance(x,z)<Math.max(6.83,r+3.84)||coast(x,z)>-48||Airport10.paved(x,z)!=null||
        (partial9.lavaLedges?.height(x,z)??-180)>y-.16)return true;
     for(const b of walls.get(locKey(x,z))||blank)
        if(b.top>y-.18&&b.bottom<y+2.7*r+2&&hit(b,x,z,r))return true;

@@ -144,10 +144,21 @@ const Mall10=(()=>{
          float bayM=(1.-smoothstep(1.87,2.12,abs(rack-4.71)))
                    *(1.-smoothstep(.31,.51,abs(uM-33.59)))
                    *smoothstep(.43,.57,hM)*(1.-smoothstep(3.54,3.61,hM));
-         float dropM=mod(3.572-hM,.619);
-         float fanM=exp(-3.73*dropM);
-         float bounceRackM=.34+.91*fanM+.43*max(0.,nM.y)+.19*smoothstep(2.8,3.5,hM);
-         fixtureM+=vec3(1.,.783,.544)*bayM*bounceRackM*(.864+.224*tideDusk);
+         float descentM=max(0.,4.54-hM);
+         float beamWidthM=.071+.14*descentM+.103*descentM*descentM;
+         float offsetM=min(abs(abs(rack-4.71)-.98),abs(rack-1.54));
+         float conesM=exp(-offsetM*offsetM/beamWidthM);
+         float poolM=exp(-.91*min(abs(uM-29.32),abs(uM-24.89)));
+         float wallGlowM=exp(-1.08*abs(uM-33.64));
+         float underM=.54+.46*cos(10.15*(hM-.443));
+         float spillM=(.21+.95*conesM)*(.49+.5*smoothstep(.56,3.69,hM));
+         float cutM=(1.-smoothstep(4.7,5.35,hM))*smoothstep(.01,.41,hM);
+         fixtureM+=vec3(1.,.787,.586)*(.76+.431*tideDusk)*
+           (bayM*(.387+.384*underM+.217*max(0.,nM.y))+
+           cutM*spillM*(.848*wallGlowM+.367*poolM));
+         float ceilingPoolM=exp(-.387*abs(uM-28.54))*(1.-smoothstep(1.71,3.96,rack));
+         fixtureM+=vec3(1.,.85,.636)*ceilingPoolM*(ceilingM*.516+.294*exp(-1.5*abs(hM-1.02)));
+
          float edge=exp(-2.7*abs(uM-22.94))*exp(-1.22*abs(hM-3.86));
          fixtureM+=vec3(1.,.811,.616)*(.162+.49*tideDusk)*(vitrine+shelf+edge);
        }
@@ -155,6 +166,9 @@ const Mall10=(()=>{
          float footLight=exp(-2.7*abs(pM.z+18.916))*exp(-2.17*abs(hM-.122))*(1.-smoothstep(4.2,5.4,abs(pM.x+15.91)));
          float diningGlow=exp(-.996*abs(pM.z+10.915))*pow(max(0.,cos(1.1657*(pM.x+23.04))),5.);
          fixtureM+=vec3(1.,.704,.33)*(.19+.85*tideDusk)*(diningGlow+footLight);
+         float benchM=exp(-1.09*abs(pM.z+22.195))*exp(-.22*abs(hM-2.741));
+         float studioM=exp(-.46*abs(pM.z+10.842))*smoothstep(5.,9.,pM.x);
+         fixtureM+=vec3(1.,.826,.642)*(.35+.417*tideDusk)*(benchM*(.92+.42*cos(2.96*(pM.x+15.91)))+studioM);
        }
        reflectedLight.indirectDiffuse=(bM*(.69+.16*daylightM+.12*outdoorM)+diffuseColor.rgb*fixtureM*medM)*(1.-.18*edgeM*(1.-abs(nM.y)));
        reflectedLight.directDiffuse*=mix(.49+.36*daylightM,1.,outdoorM);
@@ -224,7 +238,12 @@ const Mall10=(()=>{
  }
  function pad(m,x,y,z,w,h,d,r,c,mat=stone,k=6){
    const p=round(x,z,w,d,r,k);
-   band(m,p,y,h,c,mat);plate(m,p,y+h,c,mat);plate(m,p,y,c,mat,null,true)
+   band(m,p,y,h,c,mat);
+   for(let j=0,N=p.length;j<N/2-1;j++){
+     const a=p[j],b=p[j+1],d=p[N-2-j],e=p[N-1-j];
+     m.face(v(a,y+h),v(e,y+h),v(d,y+h),v(b,y+h),c,mat);
+     m.face(v(a,y),v(b,y),v(d,y),v(e,y),c,mat)
+   }
  }
  function strut(m,a,b,y,w,h,c,mat){
    let dx=b[0]-a[0],dz=b[1]-a[1];
@@ -770,7 +789,14 @@ const Mall10=(()=>{
      for(let a of escalators)a.t.visible=y<37&&abs(y-a.y)<22;
      for(let a of lod){
        let h=y-a.y;
-       a.g.visible=h>(a.rise>8?-11.25:-.61)&&h<a.rise&&hypot(x-a.x,z-a.z)<a.radius*(q===0?.87:1)
+       const tenant=a.g.userData.shop;
+       // Looking through the atrium, the levels above remain visible.
+       // Within the deep side rooms the ceiling cuts the next storey off.
+       const limits=tenant&&insidePodium&&abs(x)>24&&abs(z-2)<15;
+       a.g.visible=(!limits||h>-.51&&h<6.22)&&h>(a.rise>8?-11.25:-.61)&&h<a.rise&&hypot(x-a.x,z-a.z)<a.radius*(q===0?.87:1);
+       if(a.g.visible&&a.g.userData.fitOut){
+          a.g.userData.fitOut();delete a.g.userData.fitOut
+       }
      }
    });
    game.tick(t=>{
@@ -974,6 +1000,8 @@ const Mall10=(()=>{
        let [u,h,w]=positions[i];
        if(inside&&h>=37||y>43&&h<28||inside&&w>27.7&&z<17||inside&&h>32&&abs(u)>21)continue;
        if(kind==='border'&&distantBed(u,h,w))continue;
+       if(kind!=='palm'&&inside&&abs(h-y)>11&&abs(w-5)>13)continue;
+       if(kind!=='palm'&&y>38&&z< -7.5&&abs(h-y)>9.8)continue;
        if(kind!=='palm'&&h<32&&y<32&&w<27&&abs(u)>20&&abs(y-h)>8.1)continue;
        let d=(x-u)**2+(y-h)**2+(z-w)**2;
        let batch=batches[d<limit*limit?0:d<mid*mid?1:2];batch.setMatrixAt(batch.count++,matrices[i])
@@ -1231,32 +1259,172 @@ const Mall10=(()=>{
    return front?[{x:-.85,w:1.677,h:.839},{x:.425,w:.826,h:.951},{x:1.275,w:.826,h:.81}]:
        [{x:-1.275,w:.826,h:.889},{x:-.425,w:.826,h:.811},{x:.85,w:1.677,h:.915}]
  }
- function boutique(q,key,x,z,c){
-   const fabric=key==='wear',food=['restaurant','cafe','bakery'].includes(key);
-   for(let s of sides){
-     let u=x+s*1.734;
-     q.panel(u,1.768,z-.393,.039,2.056,.044,gold,metal);
-     q.panel(u,1.841,z-.365,.017,1.808,.018,bronze,metal)
-   }
-   q.panel(x,2.781,z-.398,3.528,.063,.091,bronze,metal);
-   q.panel(x,2.722,z-.344,3.535,.087,.047,blackened,metal);
-   q.panel(x,2.74,z-.422,3.425,.023,.051,champ,light);
-   q.panel(x,.773,z+.497,3.786,.026,.023,bronze,metal);
-   if(!fabric){
-     // Glass returns are let into the brass shoe at the display pedestal.
-     let y1=food?1.432:1.56;
+ // Joinery is detailed in section. All merchandise retains the catalogue's
+ // measured shelf heights; only the supporting furniture and light change.
+ const trades=['drape','porcelain','optics','light','roast','bread','porcelain','mineral',
+   'surf','drape','trek','optics','light','porcelain','tea','drape',
+   'light','mineral','timber','edition','bread','grill','roast','grill'];
+ const programme=[
+   '版型室 · 海风衬衣','拾贝与纸艺','对焦实验台','夜灯与黄昏',
+   '手冲与意式','面团醒发室','果酱与明信片','闻香与洗护',
+   '浪板与潜水','海岸亚麻','山径轻装','海上取景',
+   '玻璃灯与星图','白瓷与花器','山茶品鉴','珊瑚纹印花',
+   '热弯玻璃','冷制海盐皂','榫接样品室','小版画与套色',
+   '麦香出炉','今日海味','莓果甜品','现榨与轻食'
+ ];
+ const foodTrade=t=>['roast','grill','bread','tea'].includes(t);
+ const precisionTrade=t=>['optics','light','edition'].includes(t);
+ function island(q,id,x,z){
+   const t=trades[id],[c,p]=identities[id],front=z>0;
+   const end=front?1:-1;
+   if(t==='drape'||t==='timber'||t==='edition'){
+     // Trestles on inset skids. The open centre lets the daylight through.
      for(let s of sides){
-       let u=x+s*1.782;
-       q.panel(u,(y1+.771)*.5,z,.017,y1-.771,.892,0x96a897,glass);
-       q.panel(u,(y1+.771)*.5,z+.439,.021,y1-.771,.021,gold,metal)
+       let u=x+s*1.309;
+       q.panel(u,.031,z,.231,.062,.924,bronze,metal);
+       for(let f of sides)q.panel(u,.369,z+f*.263,.173,.696,.115,t==='edition'?c:oak,wood,0,[f*-.313,0,0])
      }
-     q.face([x-1.782,.776,z+.436],[x+1.782,.776,z+.436],[x+1.782,y1,z+.436],[x-1.782,y1,z+.436],sea,glass);
-     q.panel(x,y1,z,3.582,.019,.884,0xabc9c4,glass);
-     q.panel(x,y1,z+.435,3.591,.017,.018,gold,metal);
-     q.panel(x,y1-.014,z-.421,3.576,.036,.028,champ,light)
+     q.panel(x,.23,z,2.791,.098,.089,c,metal);
+     q.panel(x,.666,z,3.704,.094,.894,p,wood);
+     pad(q,x,.71,z,3.946,.057,1.014,.159,t==='drape'?oak:c,wood,2)
+   }else if(t==='surf'||t==='trek'||precisionTrade(t)){
+     const b=t==='surf'||t==='trek';
+     for(let s of sides){
+        const u=x+s*(b?1.196:1.004);
+        if(b){
+           q.panel(u,.36,z,.309,.72,.822,front?linenBlue:c,flat,0,[0,0,-s*.271]);
+           q.panel(u+s*.074,.039,z,.434,.078,.844,blackened,metal)
+        }else{
+           q.panel(u,.065,z,.97,.13,.779,pewter,metal);
+           q.panel(u,.405,z,.771,.554,.632,c,metal);
+           plane(q,u,.173,z+.318,.712,.463,ink,flat);
+           for(let j=0;j<4;j++)plane(q,u,.195+j*.032,z+.321,.583,.011,pewter,metal)
+        }
+     }
+     q.panel(x,.684,z,3.902,.131,.915,b?oak:silver,b?wood:metal);
+     q.panel(x,.756,z,3.937,.022,.991,c,metal)
+   }else if(foodTrade(t)){
+     // Chilled cases with a recessed plinth and inset grille.
+     const pastry=t==='bread'||id===22;
+     q.panel(x,.064,z,3.634,.128,.879,blackened,metal);
+     pad(q,x,.118,z,3.896,.584,.965,pastry?.112:.34,pastry?oak:c,pastry?wood:flat,3);
+     const width=pastry?1.16:1.36;
+     for(let k of sides){
+        plane(q,x+k*.768,.194,z+.485,width,.391,bronze,metal);
+        plane(q,x+k*.768,.211,z+.49,width-.034,.356,pastry?p:ink,pastry?wood:metal);
+        if(!pastry)for(let j=0;j<6;j++)plane(q,x+k*.768,.231+j*.058,z+.493,width-.066,.016,gold,metal)
+     }
+     pad(q,x,.695,z,3.967,.072,1.002,pastry?.129:.327,pearl,stone,3)
+   }else{
+     // Two wheel-thrown ceramic drums carrying a thin terrazzo slab.
+     for(let s of sides){
+       const u=x+s*1.044;
+       spun(q,u,0,z,[[.416,0],[.417,.087],[.296,.17],[.333,.556],[.431,.682]],s===end?p:c,t==='mineral'?stone:flat,12)
+     }
+     pad(q,x,.682,z,3.948,.085,1.013,.428,pearl,stone,3)
    }
  }
- function boutiqueEnd(m,s,x,c){
+ function boutique(q,t,x,z,c){
+   // Tall shop goods are open on all sides. Only the food counters carry
+   // sneeze guards, and the free edge is folded back towards the server.
+   if(foodTrade(t)){
+     for(let k of sides){
+       const u=x+k*1.764;
+       q.face([u,.767,z-.379],[u,.767,z+.429],[u,1.437,z+.429],[u,1.437,z-.192],sea,glass);
+       q.panel(u,1.105,z+.428,.021,.672,.023,bronze,metal)
+     }
+     plane(q,x,.767,z+.431,3.529,.672,sea,glass);
+     q.panel(x,1.439,z+.117,3.543,.012,.633,0xacc9c4,glass);
+     q.panel(x,1.444,z-.19,3.54,.029,.043,gold,metal)
+   }else if(t==='optics'||t==='edition'){
+     // Folded steel end stops on the bench. Leave the front entirely open.
+     for(let k of sides)q.panel(x+k*1.768,.806,z,.069,.079,.839,silver,metal)
+   }else if(t==='drape'||t==='timber'){
+     for(let k of sides){
+       q.panel(x+k*.846,.622,z+.389,1.589,.146,.131,c,wood);
+       q.panel(x+k*.846,.635,z+.478,.277,.022,.043,gold,metal)
+     }
+   }
+ }
+ // Thin shells with separate stepped diffusers. Stems always meet the
+ // ceiling, or the canopy in shops with a lowered soffit.
+ function pendant(q,x,z,h,r,t,c,ceiling=4.87){
+    q.panel(x,(h+ceiling)/2,z,.018,ceiling-h,.018,bronze,metal);
+    const ring=t==='optics'||t==='edition',cone=t==='roast'||t==='tea'||t==='grill';
+    if(ring){
+      const loop=disk(x,z,r,r,20),inner=disk(x,z,r*.81,r*.81,20);
+      band(q,loop,h,.142,c,metal);band(q,inner,h,.142,bronze,metal);
+      flange(q,loop,inner,h,champ,light);
+      for(let k of sides)q.pole([x,h+.434,z],[x+k*r*.896,h+.116,z],.008,bronze,metal,4)
+    }else{
+      const rows=cone?[[r,0],[r,.035],[.86*r,.091],[.31*r,r*.785],[.078,r*.803]]:
+        [[r*.618,.015],[r,.149],[r,.218],[r*.799,r*.88],[r*.344,r*1.19],[.057,r*1.22]];
+      spun(q,x,h,z,rows,c,cone?metal:cloth,14);
+      q.disc(x,h+.012,z,r*(cone?.955:.633),.023,champ,light,14);
+      q.disc(x,h+r*(cone?.83:1.26),z,.074,.094,bronze,metal,8)
+    }
+ }
+ function showcaseLights(q,t,c){
+    if(t==='drape'||t==='mineral'||t==='porcelain'){
+      for(let s of sides)for(let k=0;k<2;k++)pendant(q,s*(1.428+.346*k),-.24+k*.46,3.068+.359*k,.324-.079*k,t,k?warmGrey:pearl);
+    }else if(precisionTrade(t)){
+      for(let k of sides)pendant(q,k*1.091,.116,3.176+k*.162,.812,t,c)
+    }else if(foodTrade(t)){
+      for(let k=-1;k<=1;k++)pendant(q,k*1.523,-.077,2.741+.26*(k===0),.38,t,t==='roast'?0xd3986d:t==='bread'?cream:gold)
+    }else{
+      for(let k of sides){
+        q.panel(1.26*k,4.268,-.561,.032,1.164,.032,steel,metal);
+        q.panel(1.26*k,3.675,-.561,1.484,.081,.094,bronze,metal);
+        for(let j of sides){
+           let x=1.26*k+j*.532;
+           q.disc(x,3.532,-.561,.126,.224,c,metal,9);
+           q.disc(x,3.419,-.561,.097,.009,cream,light,9)
+        }
+      }
+    }
+    // Suspended lighting marks just the two window sides, with the heads
+    // above the merchandise and no cables in the customer sightline.
+    if(foodTrade(t)||t==='drape'||t==='light'||t==='optics')for(let s of sides){
+      pendant(q,4.71*s,4.11,2.724,t==='optics'?.638:.386,t,t==='optics'?ink:cream,4.671)
+    }
+ }
+ function saleDesk(q,id){
+   const [c,p]=identities[id],t=trades[id];
+   if(t==='drape'||t==='edition'||t==='timber'){
+     const fabric=t==='drape';
+     for(let s of sides){
+       q.panel(s*1.636,.073,0,.808,.146,.919,bronze,metal);
+       q.panel(s*1.636,.526,0,.75,.776,.875,fabric?reed:c,wood);
+       for(let i=0;i<3;i++){
+          const u=s*1.636,h=.291+i*.245;
+          plane(q,u,h-.113,.442,.705,.217,p,wood);
+          q.panel(u,h,.46,.197,.03,.045,gold,metal)
+       }
+     }
+     q.panel(0,.597,.372,2.596,.594,.13,c,fabric?cloth:flat);
+     q.panel(0,.91,0,4.167,.16,1.087,oak,wood);
+     pad(q,0,.979,0,4.317,.067,1.221,.12,fabric?travertine:oak,fabric?stone:wood,3)
+   }else if(precisionTrade(t)||t==='surf'||t==='trek'){
+     const lens=t==='optics'||t==='light';
+     pad(q,0,0,0,3.381,.142,.857,.151,ink,metal,3);
+     pad(q,0,.142,0,3.64,.715,.983,.169,c,lens?metal:wood,3);
+     for(let s of sides)for(let i=0;i<4;i++)plane(q,s*(1.183+i*.099),.226,.494,.034,.588,lens?silver:apricot,metal);
+     pad(q,0,.857,0,4.136,.101,1.149,.129,lens?steel:reed,lens?metal:wood,3);
+     pad(q,0,.958,0,4.342,.088,1.227,.191,lens?ink:oyster,lens?flat:stone,3)
+   }else{
+     const food=foodTrade(t);
+     pad(q,0,0,0,3.827,.117,.987,.465,bronze,metal,4);
+     pad(q,0,.117,0,4.176,.819,1.131,.52,food?c:p,food?flat:stone,5);
+     if(food){
+        for(let s of sides)for(let j=0;j<5;j++)q.panel(s*(1.013+.121*j),.528,.567,.063,.733,.061,t==='roast'?oak:gold,t==='roast'?wood:metal)
+     }else pad(q,0,.164,.297,2.122,.717,.566,.174,c,metal,3);
+     pad(q,0,.936,0,4.241,.053,1.184,.54,gold,metal,4);
+     pad(q,0,.989,0,4.362,.057,1.216,.54,food?cream:pearl,stone,4)
+   }
+ }
+
+
+ function boutiqueEnd(m,s,x,c,id){
    // A continuous side return meets the shelf gable. Shadow gaps are
    // stopped short of the window so they never read across a shop opening.
    m.panel(s*7.664,2.332,.367,.049,4.424,7.688,0xcab395,wood);
@@ -1266,8 +1434,25 @@ const Mall10=(()=>{
    }
    m.panel(s*7.578,4.457,.389,.115,.187,7.38,c,flat);
    m.panel(s*7.598,4.537,.389,.062,.046,7.214,champ,light);
-   m.panel(x,3.752,-4.628,4.492,.351,.618,oak,wood);
-   m.panel(x,3.593,-4.299,4.496,.081,.086,bronze,metal)
+   const t=trades[id],p=identities[id][1],tech=precisionTrade(t),food=foodTrade(t);
+   // Different head profiles above the shelving. The beam sits in front
+   // of the existing service cavity, not inside it.
+   m.panel(x,3.675,-4.624,4.312,.142,.688,tech?silver:oak,tech?metal:wood);
+   if(t==='drape'||t==='mineral'||t==='porcelain'){
+      arcFace(m,(k,h)=>[x+(k-.5)*4.397,h?4.76:3.721+.65*sin(k*PI),-4.236],20,p,stone);
+      arcFace(m,(k,h)=>[x+(k-.5)*4.395,3.72+.65*sin(k*PI),-4.237-h*.184],20,gold,metal)
+   }else if(food){
+     for(let j=-7;j<=7;j++)m.panel(x+j*.269,4.182,-4.304,.142,.816,.209,j%2?p:oak,wood,0,[0,.197,0])
+   }else{
+     if(s===(id%2?1:-1)){
+       m.panel(x,4.126,-4.329,4.268,.911,.194,c,flat);
+       for(let j of sides)plane(m,x+j*1.989,3.772,-4.227,.044,.729,gold,metal)
+     }else{
+       // Diffuse back reflector over the other run. There is no blank
+       // second sign: fins turn down towards the sample below.
+       for(let j=0;j<4;j++)m.panel(x,3.841+j*.18,-4.281,4.151,.059,.266,p,metal,0,[.338,0,0])
+     }
+   }
  }
  function cashDetail(q,x,y,z){
    q.panel(x,y+.265,z+.029,.402,.237,.003,0x294844,metal,0,[-.198,0,0]);
@@ -1278,6 +1463,550 @@ const Mall10=(()=>{
    }
    q.panel(x-.143,y+.354,z+.012,.052,.013,.006,gold,metal)
  }
+ // Retail fit-out. Local +Z faces the concourse. All divider footprints
+ // are registered in the same rotated frame as the shopfront catalogue.
+ const claret=0x904f49,storm=0x364b56,oyster=0xe6e1d6,linenBlue=0x809baa,pewter=0x817f77,
+    travertine=0xcdbdaa,quartz=0xe2d9cb,apricot=0xcf9773,umber=0x695041;
+ const identities=[
+   [0x6c6961,0xcab399],[0x365766,0xb5c7c2],[0x213b56,0xacc0c7],[0x705441,0xc4a183],
+   [0x355a53,0xc5b298],[0x8e6048,0xe2c8a2],[0x934e54,0xd6a79a],[0x586862,0xd8d1bf],
+   [0x365872,0x8bb5be],[0x786859,0xd2c6ae],[0x425950,0xaaa988],[0x2f464b,0x859ca9],
+   [0x394363,0xa9acbd],[0x928069,0xeee6d6],[0x526551,0xc1b691],[0x714651,0xd1a7a1],
+   [0x326567,0xb1cfc7],[0x8b7568,0xd6c7ae],[0x806345,0xc8aa82],[0x365568,0xbcc7c7],
+   [0x956646,0xc7b298],[0x71443c,0xc9a99a],[0x945c53,0xdeb5a5],[0x4b6656,0xb4be96]
+ ];
+ function plane(q,x,y,z,w,h,c,mat=flat){
+    q.face([x-w/2,y,z],[x+w/2,y,z],[x+w/2,y+h,z],[x-w/2,y+h,z],c,mat)
+ }
+ function ledge(q,x,y,z,w,d,c,mat=stone){
+    q.face([x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2],c,mat)
+ }
+ function arcFace(q,get,n,c,mat=wood){
+   for(let j=0;j<n;j++){
+     let a=j/n,b=(j+1)/n;
+     q.face(get(a,0),get(b,0),get(b,1),get(a,1),c,mat)
+   }
+ }
+ function panelCurve(q,x,y,z,r,angle,sweep,h,depth,c,mat=wood,steps=10){
+   const p=(t,d,u)=>[x+(r+d)*cos(angle+t*sweep),y+h*u,z+(r+d)*sin(angle+t*sweep)];
+   for(let d of [0,depth])arcFace(q,(t,u)=>p(t,d,u),steps,c,mat);
+   arcFace(q,(t,d)=>p(t,d*depth,1),steps,c,mat);
+   for(let t of [0,1])q.face(p(t,0,0),p(t,depth,0),p(t,depth,1),p(t,0,1),c,mat)
+ }
+ // A family of portals cut out of deep storefront heads. Different
+ // entrance sections suit fabric, darkrooms, galleries and dining.
+ function storefront(m,g,index,n,x,s,k){
+   const [body,trim]=identities[index];
+   const roundHead=[0,1,4,5,7,9,13,14,16,20,22].includes(index);
+   const thin=[2,8,10,11,15,18,21].includes(index);
+   const w=1.731,z=6.104;
+   const path=t=>{
+     const u=2*t-1,h=roundHead?2.494+.992*sqrt(max(0,1-u*u)):thin?3.327:3.429-.46*abs(u)**3;
+     return [w*u,h,z]
+   };
+   const count=roundHead?22:thin?1:10;
+   arcFace(m,(u,d)=>{const p=path(u);return [p[0],d?3.763:p[1],z]},count,body,flat);
+   arcFace(m,(u,d)=>{const p=path(u);return [p[0],p[1],z-d*.694]},count,trim,wood);
+   arcFace(m,(u,d)=>{const p=path(u);return [p[0],p[1]+d*.054,z+.012]},count,gold,metal);
+   for(let s of sides){
+     const low=path(s===1?1:0)[1],u=s*1.798;
+     m.panel(u,low/2,z-.35,.135,low,.706,trim,wood);
+     plane(m,u,.064,z+.01,.039,low-.059,bronze,metal);
+     m.panel(u+s*.45,1.796,z-.313,.774,3.592,.539,body,flat);
+     m.panel(u+s*.816,1.79,z-.221,.051,3.58,.598,gold,metal);
+     const X=s*7.252;
+     m.panel(X,1.837,z-.383,.782,3.681,.65,trim,stone);
+     for(let k=0;k<3;k++)plane(m,X+s*(k-1)*.132,.062,z-.053,.028,3.56,k===1?brassColor(index):body,metal);
+     if(thin){
+       const a=s*4.713;
+       m.panel(a,3.362,z-.219,4.182,.457,.431,ink,metal);
+       plane(m,a,3.084,z,4.149,.039,champ,light)
+     }
+     // Contact here follows the actual 70 cm returns, not the centre
+     // of the viewing pane. Leave the centre unobstructed for both users.
+     const rear=5.753;
+     g(s*2.026,rear,.584,.681,3.54);
+     g(X,rear,.77,.637,3.673)
+   }
+   // The arch drops below the sign. Each short return also protects
+   // a jetpack approach, leaving the full standing-height opening.
+   for(let j=0;j<8;j++){
+     const a=path(j/8),b=path((j+1)/8);
+     inside(x-5.748*s,(k?-6:10)+s*(a[0]+b[0])*.5,.693,b[0]-a[0],H*n+min(a[1],b[1]),H*n+4.874,'lintel')
+   }
+   ledge(m,0,.024,5.824,3.413,.551,bronze,metal);
+   ledge(m,0,.025,5.8,3.4,.471,trim,stone)
+ }
+ function brassColor(index){return index%2?gold:silver}
+ function shopRooms(m,seat,index,key){
+   const [col,paper]=identities[index],fabric=key==='wear',coffee=index===4;
+   // Split the display islands into two browsable bays. Merchandise can
+   // still be reached from both shopping sides of the outer vitrine.
+   for(let s of sides){
+     const high=(index+(s===1?1:0))%3;
+     const len=high===2?3.18:3.763,x=s*(7.618-len/2),z=1.838;
+     const h=high===0?2.141:high===1?3.481:1.119;
+     m.panel(x,h*.5,z,len,h,.206,paper,high===2?stone:wood);
+     m.panel(x,.074,z,len+.021,.148,.259,col,metal);
+     m.panel(x,h+.042,z,len+.022,.084,.273,gold,metal);
+     // Upper band admits side light through reeds or acid-etched glass.
+     if(high===2){
+       m.panel(x,2.137,z,len-.11,1.963,.056,linenBlue,shade);
+       for(let k of sides)m.panel(x+k*(len/2-.056),2.185,z,.071,2.018,.139,bronze,metal);
+       m.panel(x,3.151,z,len,.082,.14,col,metal)
+     }else{
+       for(let k=0;k<7;k++){
+          const u=x+s*(len/2-.182-.174*k);
+          m.panel(u,h+.137+(4.71-h)/2,z,.057,4.815-h,.124,reed,wood,0,[0,s*.422,0])
+       }
+     }
+     seat(x,z,len,.264,high===2?3.201:4.787);
+     const X=s*6.881;
+     // Lines of light terminate at slot diffusers under the ceiling.
+     m.panel(X,4.421,.142,.119,.927,8.573,col,wood);
+     m.panel(X-s*.096,4.344,.121,.088,.036,8.464,white,light);
+     m.panel(X-s*.15,4.198,.142,.055,.276,8.491,bronze,metal);
+     ledge(m,s*4.71,.007,1.884,5.591,6.816,high===0?0xc3b29e:high===1?0xb6b3ab:0xc5b8a6,stone)
+   }
+   // Back counter and POS are behind the occupied cashier line. Nothing
+   // on the customer side rises above a price card except live inventory.
+   const c=coffee||index===11?0x455c60:col;
+   pad(m,0,0,-3.812,4.461,.921,1.183,.21,c,wood,3);
+   m.panel(0,.969,-3.812,4.53,.096,1.236,pearl,stone);
+   seat(0,-3.812,4.534,1.242,1.028);
+   for(let s of sides)m.panel(s*1.783,.489,-3.201,.012,.716,.017,bronze,metal);
+   for(let j=-2;j<=2;j++)m.panel(j*.718,.764,-3.197,.328,.028,.04,gold,metal);
+   ledge(m,0,.011,-1.84,4.572,2.699,0x968576,cloth);
+   // Distinct ceiling coves and an illuminated work plane follow each
+   // shop's plan. No fixture crosses the portal or display eye lines.
+   const h=4.384;
+   const trade=trades[index];
+   if(fabric||trade==='porcelain'||trade==='mineral'){
+     const a=disk(0,.49,2.318,3.167,32);
+     band(m,a,h,.46,paper,flat);band(m,a,h-.032,.032,gold,metal);
+     flange(m,a,disk(0,.49,2.111,2.972,32),h,cream,flat);
+     band(m,disk(0,.49,2.107,2.958,32),h+.014,.074,champ,light)
+   }else if(foodTrade(trade)){
+     for(let k=-7;k<=7;k++)m.panel(k*.353,4.692,.32,.086,.292,6.578,k%3?oak:paper,wood);
+   }else{
+     for(let k of sides)m.panel(k*2.393,4.624,.267,.171,.411,7.66,paper,flat)
+   }
+   for(let k of sides){
+     m.panel(k*2.46,2.249,-4.167,.284,4.498,1.012,paper,stone);
+     seat(k*2.46,-4.167,.284,1.012,4.49)
+   }
+ }
+
+ // Original shop-window editions. One texture per subject, not one per
+ // display. The product names come from the tenant's actual assortment.
+ const plates=new Map();
+ function poster(g,series,x,y,z,w,h,a){
+   const page=[
+     ['版型手札','THE CUT','落肩袖   •   圆弧下摆','COTTON   /   LINEN','#eddfca','#284855','#b9634e'],
+     ['镜头剖面','OPTICS','光圈   •   光学镜组','FIELD   /   FOCUS','#213748','#eedfc3','#ce7951'],
+     ['咖啡时刻','CAFÉ PERLE','手冲咖啡   •   莓果蛋糕','SLOW   /   DRIP','#efdfba','#234641','#ae543e'],
+     ['今日烤焙','LE PAIN','原麦面包   •   莓果卷','CRUST   /   CRUMB','#893d2c','#ffe6bb','#e7a766'],
+     ['沿岸观测','SWELL','海风与潮汐','WIND   /   WATER','#d2d9cc','#244858','#a14d38'],
+     ['吹制与拉坯','OBJECTS','杯盏   •   曲线与光','GLAZE   /   FORM','#d9c2ac','#324340','#8f4b3c'],
+     ['海岛植志','BOTANICA','叶片与花序','LEAF   /   BLOOM','#25483f','#eedebb','#e69977'],
+     ['潮间拾贝','LOW TIDE','扇贝   •   放射肋纹','SHELL   /   NACRE','#e6dbca','#384b57','#b45543']
+   ][series];
+   const [title,en,sub,caption,bg,ink,accent]=page;
+   if(!plates.has(series)){
+     const tex=R8.canvasTexture(512,288,p=>{
+       const rect=(x,y,w,h,c)=>{p.fillStyle=c;p.fillRect(x,y,w,h)};
+       const path=(points,c=ink,d=1,fill=false)=>{
+         p.beginPath();p.moveTo(...points[0]);
+         for(let a of points.slice(1))if(a.length===2)p.lineTo(...a);else p.bezierCurveTo(...a);
+         if(fill){p.fillStyle=c;p.fill()}else{p.lineWidth=d;p.strokeStyle=c;p.stroke()}
+       };
+       const oval=(x,y,w,h,c=ink,f=false,r=0)=>{
+         p.beginPath();p.ellipse(x,y,w,h,r,0,TAU);
+         if(f){p.fillStyle=c;p.fill()}else{p.strokeStyle=c;p.lineWidth=1.6;p.stroke()}
+       };
+       const type=(s,x,y,font,c=ink)=>{p.fillStyle=c;p.font=font;p.fillText(s,x,y,219)};
+       rect(0,0,512,288,bg);rect(21,25,470,1,ink);rect(21,255,470,1,ink);
+       type(en,24,63,'bold 19px Georgia');type(title,23,133,'500 37px "Songti SC",serif');
+       type(sub,25,174,'17px "PingFang SC",sans-serif');type(caption,25,236,'13px Georgia');
+       type('N°  0'+(series+1),24,278,'12px Georgia');
+       p.save();p.translate(375,143);
+       if(series===0){
+          for(let s of [-1,1]){
+             p.save();p.scale(s,1);
+             path([[0,-74],[25,-89],[77,-68],[108,-12],[68,8],[60,-3],[60,82],[48,90,18,91,0,91],[0,-74]],ink,0,true);
+             for(let j=0;j<12;j++)rect(2,-59+j*12,56,3,bg);
+             path([[0,-74],[23,-90],[35,-52],[12,-42],[0,-74]],bg,0,true);
+             path([[57,-76],[43,-55,48,-17,61,-5]],bg,2);path([[63,-8],[101,-25]],bg,2);
+             path([[0,-74],[0,90]],accent,6);p.restore()
+          }
+          for(let i=0;i<6;i++)oval(0,-46+i*22,2,2,bg,true)
+       }else if(series===1){
+          for(let r of [95,87,66,43,26])oval(0,0,r,r);
+          for(let i=0;i<48;i++){
+             rect(-.83,-83,1.66,i%4?5:11,accent);
+             if(i%6===0)path([[-26,1],[-31,-26,-26,-63,-2,-66]],ink,3);
+             p.rotate(TAU/48)
+          }
+          oval(-8,-9,9,6,accent,true,-.43)
+       }else if(series===2){
+         oval(5,76,94,12,accent,true);oval(69,22,27,26);oval(69,22,18,19);
+         path([[-75,-14],[64,-14],[57,87,25,77,-15,77],[-63,75,-68,26,-75,-14]],ink,1,true);
+         oval(-5,-14,70,17,ink,true);oval(-5,-13,61,12,bg,true);oval(-5,-12,55,9,accent,true);
+         for(let i=-1;i<=1;i++)path([[i*23,-37],[i*23+20,-56,i*23-16,-60,i*23+3,-89]],accent,3);
+         path([[-55,17],[-51,45,-41,61,-28,63]],bg,3)
+       }else if(series===3){
+         p.rotate(-.548);
+         oval(0,5,118,48,accent,true);oval(0,5,118,48,ink);
+         for(let k=-2;k<=2;k++){
+           let x=k*35;path([[x+16,-29],[x-27,-3,x-13,27,x-8,29],[x-9,10,x+12,-12,x+16,-29]],ink,1,true)
+         }
+         for(let j=0;j<29;j++)oval(-93+j*6.7,9+22*sin(j*2),1.43,1.3,bg,true)
+       }else if(series===4){
+          oval(32,-43,45,45,accent,true);
+          for(let k=0;k<10;k++){
+            const y=-8+k*8;
+            path([[-112,y],[2,y+59,21+k*3,y-53,111,y],[111,y+11],[-112,y+11]],bg,1,true);
+            path([[-112,y],[2,y+59,21+k*3,y-53,111,y]],ink,k===0?5:2)
+          }
+       }else if(series===5){
+         for(let k of [-1,0,1]){
+           p.save();p.translate(k*67,k===0?0:18);p.scale(k===0?1:.594,k===0?1:.728);
+           for(let i=0;i<19;i++){
+              let r=.12+i*.051;
+              for(let s of [-1,1])path([[s*r*24,-88],[s*r*15,-8,s*r*104,-13,s*r*39,87]],k?ink:accent,1.1)
+           }oval(0,-88,24,3);oval(0,87,39,4);p.restore()
+         }
+       }else if(series===6){
+         path([[-40,103],[-2,17,-13,-12,68,-94]],ink,3);
+         for(let k=0;k<7;k++){
+           let s=k%2?-1:1,x=-33+k*9.6,y=73-k*20;
+           const tip=[x+71*s,y-41];
+           path([[x,y],[x+3*s,y-31,x+41*s,y-56,...tip],[x+40*s,y-4,x+14*s,y-17,x,y]],ink,1,true);
+           path([[x,y],[x+12*s,y-18,x+41*s,y-35,...tip]],bg,1.8)
+         }
+         for(let k=0;k<6;k++)oval(49+14*cos(TAU*k/6),-70+14*sin(TAU*k/6),9,10,accent,true)
+       }else{
+         for(let i=-18;i<=18;i++){
+           let a=i*.068,tip=[112*sin(a),52-138*cos(a)];
+           path([[0,82],[24*sin(a),25,...tip,...tip]],i%3?accent:ink,i%3?2:4);
+           oval(...tip,4,4,accent,true)
+         }
+         path([[-36,87],[0,51],[36,87],[-36,87]],ink,1,true)
+       }
+       p.restore()
+     },'专刊 · '+title);
+     plates.set(series,tex)
+   }
+   const print=R8.printOn(g,plates.get(series),x,y,z,w,h,a,false);
+   print.name='橱窗专刊 · '+title
+ }
+ function windowDisplay(g,q,id){
+   const topic=[0,7,1,5,2,3,7,6,4,0,4,1,5,5,6,0,5,6,5,7,3,7,6,6][id];
+   // One solid panel faces the street. The other side stays open through
+   // the screen so that the workshop remains legible through the window.
+   const sign=id%3===2?1:-1;
+   const x=sign*5.734,low=(id+(sign===1?1:0))%3===0,h=low?2.187:2.323;
+   if(low)for(let k of sides)q.panel(x+k*1.201,2.474,1.876,.044,1.792,.054,bronze,metal);
+   q.panel(x,h,1.972,2.998,1.714,.078,bronze,metal);
+   poster(g,topic,x,h,2.016,2.911,1.631,0);
+   // The reverse has a fine sample rail in place of a blank expanse.
+   for(let j of sides)q.panel(x+j*1.393,h,1.712,.039,1.627,.061,bronze,metal);
+   q.panel(x,h+.636,1.689,2.832,.042,.054,gold,metal);
+   if(topic===0){
+     for(let i=0;i<7;i++){
+       const u=x-1.104+i*.361;
+       const p=(v,e)=>[u+(v-.5)*.342,h+.62-e*(1.018+.18*sin(i*4)),1.641+.037*sin(TAU*(v*2+.319*e))];
+       arcFace(q,p,10,[apricot,pearl,jade,linenBlue,clay,sand,claret][i],cloth)
+     }
+   }else{
+     const z=1.678;
+     q.panel(x,h,z,2.221,.843,.064,identities[id][0],flat);
+     label(g,x,h,z-.039,1.94,PI,programme[id],catalog[id>>2][id%4][2],'#fff5d8',.494)
+   }
+ }
+
+ // Small samples run only while the visitor is at the bench. No extra
+ // game.tick or global controls; purchases stay with the adjacent counter.
+ function irisDemo(g,axis,h){
+   const mount=group('九叶光圈',g,axis,h,-4.398),q=model(mount,false);
+   for(let j=0;j<9;j++){
+     const at=(k,r)=>[r*cos((k+j)*TAU/9),r*sin((k+j)*TAU/9),0];
+     q.face(at(0,.281),at(1.003,.281),at(1.549,.838),at(.548,.838),j%2?0x73919a:0x3d5969,metal)
+   }
+   q.end();
+   const geo=mount.children[0].geometry,attr=geo.attributes.position;
+   attr.setUsage(T.DynamicDrawUsage);geo.boundingSphere=new T.Sphere(new V(),.9);
+   function set(r){
+     for(let j=0;j<9;j++)for(let i=0;i<2;i++){
+        const a=(j+i*1.003)*TAU/9+(r-.281)*.51;
+        attr.setXYZ(j*4+i,r*cos(a),r*sin(a),0)
+     }
+     attr.needsUpdate=true
+   }
+   g.userData.testPiece=()=>{
+      const stops=[1.4,2,2.8,4,5.6,8,11],r=k=>.787/stops[k];
+      let k=2,current=r(k);
+      const look=(x,y,z)=>g.localToWorld(new V(x,y,z));
+      const eye=look(axis+.153,h-.448,-1.972),target=look(axis,h,-4.417);
+      const s={title:'九叶光圈 · 50 mm',kind:'rest9',buttons:[
+         ['KeyA','开大',()=>k=max(0,k-1)],['KeyD','收小',()=>k=min(stops.length-1,k+1),'main'],
+         ['Space','全开',()=>k=0],['KeyE','离开',()=>Trips.leave(true)]]};
+      s.tick=dt=>{
+        let next=r(k);
+        if(abs(current-next)>.0001){current=L(current,next,1-Math.exp(-14*dt));set(current)}
+        Trips.status('f / '+stops[k]+'   ·   入瞳直径 '+(50/stops[k]).toFixed(1)+' mm','A 开大   D 收小   空格全开')
+      };
+      s.lens=()=>Trips.gaze(eye,target,54);s.free=()=>set(.281);
+      Trips.begin(s)
+   }
+ }
+ function pourDemo(g,x,base,z){
+    const pot=group('手冲 · 细口壶',g,x,base,z),m=model(pot,false);
+    // The pivot is the tip of the swan neck. As the base swings up the
+    // outlet stays vertically above the filter.
+    spun(m,.392,-.168,0,[[.004,0],[.146,.005],[.161,.042],[.121,.283],[.104,.3],[.003,.311]],steel,metal,20);
+    m.disc(.392,.167,0,.037,.047,reed,wood,9);
+    m.pipe([[.253,-.109,0],[.137,-.115,0],[.056,.022,0],[.011,.026,0],[0,0,0]],.016,steel,metal,7,15);
+    m.pipe([[.497,.058,0],[.661,.025,0],[.65,-.058,0],[.533,-.113,0]],.023,umber,wood,7,12);
+    m.end();pot.visible=false;
+    const stream=group('手冲 · 水柱',g,x,base+.686,z),p=model(stream,false);
+    p.disc(0,.174,0,.009,.348,linenBlue,glass,7);p.end();stream.visible=false;
+    const carafe=group('手冲 · 萃取',g,x,base+.086,z),c=model(carafe,false);
+    c.disc(0,.104,0,.114,.208,0x62371e,flat,16);c.end();carafe.scale.y=.031;
+    const drip=group('手冲 · 滤液',g,x,base+.086,z),d=model(drip,false);
+    d.disc(0,.201,0,.006,.402,umber,flat,6);d.end();drip.visible=false;
+    const reset=()=>{pot.visible=stream.visible=drip.visible=false;carafe.scale.y=.031};
+    g.userData.testPiece=()=>{
+       const look=(u,h,v)=>g.localToWorld(new V(u,h,v));
+       const eye=look(x-.321,base+.971,z+1.404),target=look(x+.151,base+.534,z);
+       let start=-12,amount=0;
+       const s={title:'中庭咖啡 · 手冲台',kind:'rest9',buttons:[
+          ['Space',()=>amount>.99?'再冲一杯':'绕圈注水',()=>{if(s.t-start>=4.46)start=s.t},'main'],
+          ['KeyQ','重新准备',()=>{start=-12;reset()}],['KeyE','离开',()=>Trips.leave(true)]]};
+       s.tick=()=>{
+          const elapsed=s.t-start,u=clamp((elapsed-.57)/3.79,0,1),a=elapsed*5.271;
+          const tilt=min(1,max(0,elapsed*3),max(0,(3.887-elapsed)*3));
+          pot.visible=elapsed<4.289;
+          pot.rotation.z=.639*tilt;
+          pot.position.set(x+.058*cos(a),base+1.034,z+.058*sin(a));
+          stream.visible=tilt>.881;stream.position.set(pot.position.x,base+.686,pot.position.z);
+          drip.visible=start>=0&&u>.002&&u<1;
+          amount=start<0?0:u*u*(3-2*u);carafe.scale.y=max(.031,amount);
+          Trips.status('手冲示范   ·   '+Math.round(185*amount)+' ml',amount>.99?'萃取完成   空格再冲一杯':'空格绕圈注水   Q 重置   E 离开')
+       };
+       s.lens=()=>Trips.gaze(eye,target,52);s.free=reset;
+       Trips.begin(s)
+    }
+ }
+
+ // Each work wall is laid out for one trade. Shared tools use the same
+ // physical dimensions as the bar and kitchen on the upper floors.
+ function tradeWall(g,q,id){
+    const [c,paper]=identities[id],base=1.017,z=-3.821;
+    const plank=(x,h,w,d=.43)=>{q.panel(x,h,-4.703+d/2,w,.058,d,reed,wood);plane(q,x,h-.031,-4.695+d,w,.017,champ,light)};
+    const tube=(a,b,r=.019,C=steel)=>q.pole(a,b,r,C,metal,r>.107?20:8);
+    const bowl=(x,y,z,r,col)=>spun(q,x,y,z,[[r*.43,0],[r*.5,.03],[r,.34*r],[r*.996,.44*r],[.88*r,.431*r],[r*.656,.219*r],[.001,.038]],col,flat,14);
+    const tape=(x,y,z,r,h,c)=>{q.disc(x,y+h/2,z,r,h,c,cloth,12);q.disc(x,y+h+.002,z,r*.26,.011,sand,wood,8)};
+    const lounge=()=>{
+      plank(0,2.568,3.862);
+      for(let k=-4;k<=4;k++){
+        const X=k*.413;
+        spun(q,X,2.6,-4.452,[[.085,0],[.124,.07],[.139,.198],[.135,.216],[.109,.216],[.074,.161],[.002,.158]],k%2?oyster:paper,flat,12);
+        band(q,disk(X,-4.452,.138,.138,12),2.792,.014,gold,metal)
+      }
+    };
+    plane(q,0,1.01,-4.819,4.42,3.297,c,flat);
+    plane(q,0,4.036,-4.764,4.41,.032,champ,light);
+    q.panel(0,4.178,-4.708,4.493,.246,.213,bronze,metal);
+    if([0,9,15].includes(id)){
+       // Draped bolt ends, a rail, chalk and a tailor's brass rule.
+       tube([-1.932,3.77,-4.431],[1.932,3.77,-4.431],.033,gold);
+       for(let k=0;k<5;k++){
+         const u=-1.586+.796*k,tints=[paper,cream,linenBlue,0xbb805b,0x44675f];
+         const p=(t,edge)=>[u+(t-.5)*(.608+edge*.078),3.738-edge*(1.633+hash(id,k)*.836)+.054*edge*cos(PI*t),-4.39+.079*sin((t*3+edge*.17)*TAU)];
+         arcFace(q,p,24,tints[(id+k)%5],cloth);
+         if(id!==0)arcFace(q,(t,v)=>p(t,.894+.041*v),24,id===15?0x85475b:gold,cloth);
+         q.panel(u,3.784,-4.421,.676,.076,.11,bronze,metal);
+         tape(u*.544,base,z,.127,.232,tints[k])
+       }
+       q.panel(-.911,base+.021,z+.323,1.534,.028,.071,bronze,metal);
+       for(let i=-11;i<=11;i++)plane(q,-.911+i*.063,base+.022,z+.361,.009,.019,ink,metal)
+    }else if(id===2||id===11){
+       // Optical bench with lens boards, detented rail and glass elements.
+       const axis=id===2?-.752:.752;
+       for(let h of [1.816,2.571,3.269]){
+          plank(-axis*1.846,h,1.537);
+          for(let k of sides){
+             const u=-axis*1.846+k*.356,r=.174+hash(k,id+h)*.078;
+             tube([u,h+.289,-4.593],[u,h+.289,-4.245],r,ink);
+             tube([u,h+.289,-4.331],[u,h+.289,-4.244],r*1.08,steel);
+             tube([u,h+.289,-4.236],[u,h+.289,-4.222],r*.83,id===2?0x365475:jade);
+             q.pole([u,h+.289,-4.225],[u,h+.289,-4.206],r*.576,ink,metal,16);
+             q.pole([u-r*.201,h+.289+r*.268,-4.206],[u-r*.201,h+.289+r*.268,-4.201],r*.128,sea,flat,8)
+          }
+       }
+       // An enlarged mechanical iris: nine individually cut blades, outer
+       // focus ring, index and stops around a recessed blue element.
+       const h=2.654;
+       q.pole([axis,h,-4.812],[axis,h,-4.499],1.049,blackened,metal,36);
+       for(let [r,v,C] of [[1.044,-4.502,silver],[.961,-4.394,ink],[.859,-4.366,steel],[.618,-4.345,0x1d3444]]){
+          q.hoop(axis,h,v,r,.046,C,metal,'z',32)
+       }
+       q.pole([axis,h,-4.61],[axis,h,-4.483],.824,0x25374e,flat,32);
+       irisDemo(g,axis,h);
+       for(let i=0;i<48;i++){
+          const a=i*TAU/48;
+          q.panel(axis+.943*cos(a),h+.943*sin(a),-4.333,i%4?.038:.081,.014,.023,i%12?pearl:0xd37653,flat,0,[0,0,a])
+       }
+       label(g,axis,1.361,-4.759,1.644,0,id===2?'光圈叶片':'取景与镜组','F / 2.8      50 mm','#faf2dc',.316);
+
+       cameraUnit(q,-.586,base,z,blackened);
+       for(let k of sides)q.panel(-.466,base+.019,z+k*.177,2.3,.037,.027,silver,metal)
+    }else if(id===8||id===10){
+       if(id===8){
+         // Two laminated surfboards, including nose, tail, rail and central stringer.
+         for(let k of sides){
+            const p=(u,s)=>[k*(.674+.424*(u-.5))+s*.372*(.24+.76*sin(PI*u)**.56)*(1-u**8),1.183+2.642*u,-4.469-.089*sin(u*PI)+abs(s)*.044];
+            for(let v of sides)arcFace(q,(t,d)=>p(t,d*v),20,k===1?oyster:linenBlue,flat);
+            arcFace(q,(t,d)=>p(t,.02*(2*d-1)),20,gold,metal)
+         }
+       }else{
+         // Bent trail poles, cork grips, tip baskets and rope coils.
+         for(let j=0;j<5;j++){
+           const u=-1.927+j*.397;
+           tube([u,1.425,-4.38],[u+.43,3.492,-4.38],.017,silver);
+           tube([u+.39,3.274,-4.38],[u+.44,3.561,-4.38],.047,reed);
+           q.disc(u+.036,1.581,-4.38,.069,.023,blackened,metal,9)
+         }
+         for(let j=0;j<6;j++)q.hoop(1.114+.018*j,2.611,-4.481+j*.038,.613,.027,j%2?apricot:pearl,cloth,'z',21)
+       }
+       q.panel(0,base+.089,z,1.736,.156,.376,pearl,cloth)
+    }else if(id===4||id===14||id===22){
+       lounge();
+       if(id===4){
+          espresso(q,-.868,base,z);
+          q.panel(1.083,base+.038,z,1.494,.076,.662,oak,wood);
+          for(let j of sides){
+            let x=1.083+j*.321;
+            tube([x+.218,base+.074,z-.144],[x+.218,base+.761,z-.144],.023,gold);
+            tube([x+.218,base+.56,z-.144],[x,base+.56,z],.016,gold);
+            q.hoop(x,base+.566,z,.148,.013,gold,metal,'y',16);
+            spun(q,x,base+.48,z,[[.04,0],[.164,.202],[.171,.231],[.144,.226],[.018,.013]],pearl,flat,16);
+            spun(q,x,base+.079,z,[[.143,0],[.167,.029],[.109,.236],[.118,.279]],sea,glass,14);
+            if(j<0)q.disc(x,base+.145,z,.143,.119,umber,flat,14);
+            else pourDemo(g,x,base,z);
+            q.disc(x,base+.683,z,.129,.029,0x523d2c,wood,14);
+            q.hoop(x+.136,base+.241,z,.089,.014,bronze,metal,'z',12)
+          }
+       }
+       else if(id===14){
+          for(let i=-3;i<=2;i++){
+            const x=.413*i;
+            q.disc(x,base+.223,z,.163,.441,i%2?0xb88960:jade,metal,16);
+            q.disc(x,base+.456,z,.167,.039,gold,metal,16);
+            plane(q,x,base+.153,z+.165,.127,.161,cream,flat)
+          }
+       }else{
+          for(let i=0;i<3;i++)cloche(q,-1.34+i*.871,base,z,i+1)
+       }
+    }else if(id===5||id===20||id===21||id===23){
+       // Bread oven or hot pass: trim surround, handles, steel lip, thermometers.
+       const bake=id===5||id===20;
+       for(let j=0;j<(bake?2:1);j++){
+         const h=1.667+j*.844;
+         q.panel(-.326,h,-4.398,2.68,.799,.717,0x635d54,metal);
+         for(let s of sides){
+           const u=-.341+.614*s;
+           q.panel(u,h,-4.026,1.136,.518,.045,dark,metal);
+           plane(q,u,h-.174,-3.998,.989,.346,bake?0x8c5131:ink,flat);
+           plane(q,u,h-.147,-3.992,.933,.025,bake?0xffb266:champ,light);
+           tube([u-.442,h+.15,-3.979],[u+.442,h+.15,-3.979],.026,steel);
+           for(let k of sides)tube([u+k*.39,h+.15,-3.979],[u+k*.39,h+.15,-4.045])
+         }
+       }
+       if(!bake){
+         for(let i=0;i<3;i++)bowl(-1.06+i*.729,base,z+.168,.278,i%2?paper:pearl);
+         q.panel(-.174,3.174,-4.266,3.081,.27,1.163,steel,metal);
+         plane(q,-.174,3.079,-3.679,2.979,.03,champ,light);
+         q.panel(-.174,3.683,-4.432,1.447,.916,.737,silver,metal)
+       }else{
+         tube([-1.462,base+.108,z+.226],[-.471,base+.108,z+.226],.094,oak);
+         tube([-1.683,base+.108,z+.226],[-.25,base+.108,z+.226],.029,reed);
+         bowl(.456,base,z+.136,.273,paper)
+       }
+    }else if(id===7||id===17){
+       // Hollow stone basins, drawn brass mixer spouts and folded cloth.
+       for(let s of sides){
+         const u=.84*s-.393;
+         spun(q,u,base,z,[[.296,0],[.419,.059],[.473,.197],[.464,.232],[.426,.224],[.37,.143],[.212,.076],[.003,.074]],id===17?sand:cream,stone,22);
+         q.pipe([[u+.358,base,-4.189],[u+.358,1.602,-4.189],[u+.358,1.647,-3.974],[u+.219,1.584,z]],.029,gold,metal,7,12);
+         for(let i=0;i<4;i++)q.panel(u,2.708+i*.156,-4.467,.862,.139,.428,i%2?pearl:paper,cloth,0,[0,.038*sin(i),0])
+       }
+       plank(-.396,2.611,3.56)
+    }else if(id===12||id===3||id===16){
+       // A light shop pairs cut-glass shades with a true spun inner diffuser.
+       for(let k=-2;k<=2;k++){
+         const X=k*.752,H=1.861+.437*(1+cos(k*1.426+id));
+         tube([X,4.124,-4.067],[X,H+.587,-4.067],.012);
+         spun(q,X,H,-4.067,[[.331,.048],[.334,.14],[.286,.381],[.137,.541],[.081,.592]],id===16?sea:paper,id===16?glass:cloth,17);
+         q.disc(X,H+.121,-4.067,.198,.169,white,light,11);
+         q.disc(X,H+.604,-4.067,.084,.132,bronze,metal,8)
+       }
+       lantern(q,-1.311,base,z,1.249)
+    }else if(id===18){
+       for(let k=-4;k<=4;k++){
+         const u=.428*k;
+         plane(q,u,1.712,-4.684,.061,1.157,silver,metal);
+         tube([u,2.113,-4.609],[u,2.446,-4.609],.079,k%2?oak:umber)
+       }
+       for(let k=0;k<4;k++)q.panel(-.771,base+.048+.078*k,z,1.791,.077,.444,k%2?oak:umber,wood,0,[0,.097*k,0])
+    }else if(id===1||id===13){
+       for(let j=0;j<3;j++){
+         const h=1.319+j*.829;plank(0,h,4.031);
+         for(let k=0;k<6;k++){
+           const x=(k-2.5)*.647;
+           if((j+k)%3===0)vase(q,x,h+.029,-4.439,.181,.547,k%2?paper:sea);
+           else bowl(x,h+.029,-4.433,.254,k%3?oyster:paper)
+         }
+       }
+    }else{
+       // Letterpress shop and preserves atelier have different working walls.
+       for(let k of sides)art(g,.975*k,2.607,-4.661,1.707,2.254,0,id===19?(k===1?2:0):1);
+       plank(0,1.417,4.18);
+       for(let i=-3;i<=2;i++){
+         const u=i*.44;
+         if(id===19)q.panel(u,base+.074,z,.39,.149,.56,i%2?paper:cream,flat,0,[0,.141*i,0]);
+         else vase(q,u,base,z,.184,.356,i%2?claret:apricot)
+       }
+    }
+    const t=trades[id],pos=foodTrade(t)?-1.782:1.778;
+    // The narrow terminal sits beyond all reserved price-card footprints.
+    // A recessed till is used at the cutting tables, and a receipt roll
+    // and card reader belong to the service end of the coffee bar.
+    if(t==='drape'||t==='timber'||t==='edition'){
+      q.panel(pos,1.081,.014,.386,.069,.397,silver,metal);
+      q.panel(pos,1.197,.018,.374,.222,.037,c,metal,0,[-.392,0,0]);
+      q.panel(pos,1.199,.042,.34,.191,.009,ink,flat,0,[-.392,0,0]);
+      for(let k=-1;k<=1;k++)q.panel(pos,1.2+k*.048,.051-k*.02,.23-.041*k,.012,.009,k?cream:gold,flat)
+    }else{
+      cash(q,pos,1.046,-.093);
+      if(foodTrade(t)){
+        q.panel(pos,1.113,.19,.216,.134,.197,blackened,metal);
+        q.panel(pos,1.187,.226,.157,.024,.071,steel,metal);
+        q.panel(pos,1.225,.213,.133,.077,.004,pearl,flat,0,[-.28,0,0]);
+        for(let j=0;j<4;j++)plane(q,pos,1.131+j*.011,.292,.146,.004,silver,metal)
+      }
+    }
+    if(t==='optics'||t==='surf'||t==='trek'||t==='timber'||t==='edition'||t==='light'){
+       label(g,id%2?4.71:-4.71,4.154,-4.215,2.982,0,programme[id],catalog[id>>2][id%4][2],'#fff0cd',.622)
+    }
+    if(id===4||id===14||id===22||id===5||id===20){
+       const title=id===4?'现磨咖啡   /   手作蛋糕':id===14?'花茶   /   岛屿果酱':id===22?'莓果蛋糕   /   果汁':'鲜烤面包   /   莓果卷';
+       q.panel(0,3.536,-4.622,3.627,.848,.182,id===4?jade:umber,wood);
+       label(g,0,3.538,-4.518,3.235,0,title,catalog[id>>2][id%4][2],'#ffebcc',.627)
+    }
+ }
+
  // Shop axes: +z is the entrance, x runs along the showcase.
  const catalog=[
    [['wear','南风衣舍','A L I Z É'],['gift','贝岸','N A C R E'],['tech','海岬相机','C A P E   O P T I C S'],['mall','微光','L U M A']],
@@ -1287,7 +2016,7 @@ const Mall10=(()=>{
    [['supply','玻璃工坊','V E R R E'],['mall','海盐皂坊','É C U M E'],['supply','岛木工房','A T E L I E R'],['gift','纪念画片','P R I N T S']],
    [['bakery','麦芽烘焙','B R I O C H E'],['restaurant','晚潮食堂','L A   T A B L E'],['cafe','浅湾甜品','C R È M E'],['restaurant','青柠厨房','C I T R O N']]
  ];
- const swatches={wear:0x805849,tech:0x29444e,sport:0x2b665b,mall:0x65796c,gift:0xa35c52,supply:0x98724f,cafe:0x265447,restaurant:0x713d3d,bakery:0xb57b51};
+
  const staff=[],counters=[],kits=new Map(),artPrints=new Map();
  function clerk(x,y,z,yaw){
    counters.push({x,y,z,yaw});
@@ -1310,33 +2039,113 @@ const Mall10=(()=>{
      actor.pose(t,0,hypot(dx,dz)<5.7&&(t+4*staff.indexOf(actor))%19<2.3,'',0,!!state.modal&&hypot(dx,dz)<4)
    }
  }
+ // Original hand-constructed print blocks. The same three coastal scenes
+ // have a small folio edition at the shop downstairs. No external images.
  function art(g,x,y,z,w,h,a,id){
-   if(!artPrints.has(id)){
-     const tex=R8.canvasTexture(384,512,(p,W,H)=>{
-       const r=hash(id*3,1),blue=id%3===0;
-       p.fillStyle=blue?'#213e4a':id%2?'#ebdec5':'#b97b5e';p.fillRect(0,0,W,H);
-       p.beginPath();p.arc(101+r*174,135+44*sin(id),90,0,TAU);p.fillStyle=blue?'#eeb386':'#eed2a3';p.fill();
-       for(let i=0;i<7;i++){
-         p.beginPath();p.moveTo(0,H);
-         for(let j=0;j<=96;j++){
-           let u=j/96,v=249+42*sin((u*1.1+r)*PI*2+i*.5)+31*i+19*sin(i*2.63+u*3);
-           p.lineTo(u*W,v)
+   const key=id===9||id===0?0:id===11||id===1?1:2;
+   if(!artPrints.has(key)){
+     const t=R8.canvasTexture(512,576,(p,W,H)=>{
+       const brush=(x,y,X,Y,c,d=1)=>{
+         p.beginPath();p.moveTo(x,y);p.lineTo(X,Y);p.strokeStyle=c;p.lineWidth=d;p.stroke()
+       };
+       const path=(v,c)=>{
+         p.beginPath();p.moveTo(...v[0]);
+         for(let j=1;j<v.length;j++)p.lineTo(...v[j]);
+         p.closePath();p.fillStyle=c;p.fill()
+       };
+       const cream='#ffe7c1',carbon='#21393f',pine='#364e45';
+       p.fillStyle='#f6efdc';p.fillRect(0,0,W,H);
+       p.save();p.beginPath();p.rect(21,21,470,494);p.clip();
+       const grad=p.createLinearGradient(0,0,0,316);
+       grad.addColorStop(0,['#cb7360','#71a1aa','#657388'][key]);grad.addColorStop(1,['#f6cf9b','#e0e5cc','#e9b799'][key]);
+       p.fillStyle=grad;p.fillRect(0,0,W,316);
+       const lightX=[325,129,389][key];
+       for(let i=0;i<54;i++){
+         const a=hash(i,key)*500,b=hash(i,81)*221;
+         brush(a,b,a+27+hash(i,846)*136,b-2,'#fff9d943',.8+hash(i,716)*4)
+       }
+       if(!key){p.beginPath();p.arc(lightX,186,53,0,TAU);p.fillStyle=cream;p.fill()}
+       function ridge(seed,start,amplitude,color){
+          const crest=u=>start-amplitude*(.53+.22*cos(u/58+seed)+.25*sin(u/37-seed)+.073*sin(u/9+seed)+.033*cos(u/4.1));
+          path([[0,371],...Array.from({length:129},(_,i)=>[4*i,crest(4*i)]),[512,371]],color);
+          for(let i=0;i<90;i++){
+            const u=hash(seed,i)*512,l=crest(u)+4;
+            brush(u,l,u-14,l+hash(i,181)*37,'#e5ddbe46',1.41)
+          }
+       }
+       ridge(12+key,313,91,'#859087');ridge(22+key,342,84,'#526d6c');
+       p.fillStyle=['#497b82','#428a8c','#344e64'][key];p.fillRect(0,316,512,237);
+       for(let j=0;j<661;j++){
+          let u=hash(113,j)*522,v=316+hash(44,j)*213;
+          brush(u,v,u+8+hash(3,j)*46,v+.39*sin(j),abs(u-lightX)<17+(v-316)*.18?'#ffe2b5ce':j%2?'#edf1ce44':'#163e4b66',.64+hash(j,48)*1.73)
+       }
+       for(let k=0;k<7;k++){
+          const u=42+hash(66+key,k)*395,v=57+hash(k+17,45)*113;
+          const w=6+hash(k,82)*12;
+          p.beginPath();p.moveTo(u-w,v-4);p.quadraticCurveTo(u-4,v-6,u,v);p.quadraticCurveTo(u+4,v-7,u+w,v-7);
+          p.strokeStyle=carbon;p.lineWidth=1.8;p.stroke()
+       }
+       if(key===0){
+         // Lateen rig, deckhouse and two foreshortened boats at anchor.
+         function boat(x,y,s){
+           p.save();p.translate(x,y);p.scale(s,s);
+           path([[-103,-18],[26,-12],[98,-21],[77,4],[-74,4]],carbon);
+           path([[-72,-21],[-22,-24],[-16,-14],[-71,-14]],cream);
+           brush(0,0,-7,-196,carbon,4);
+           path([[-10,-186],[-14,-34],[-97,-55]],'#eee1bd');
+           p.fillStyle='#ac5846';p.beginPath();p.moveTo(0,-166);p.quadraticCurveTo(78,-121,83,-33);p.lineTo(4,-27);p.fill();
+           for(let i=0;i<9;i++)brush(-12,-44-14*i,-89+8*i,-60-12*i,'#9760427f');
+           brush(-98,-15,-7,-195,carbon,1.3);brush(-6,-188,95,-17,carbon,1.2);
+           for(let i=0;i<11;i++)brush(-62+i*3,10+i*4,48-i*1.3,10+i*4,'#192d3688',1.74);
+           p.restore()
          }
-         p.lineTo(W,H);p.fillStyle=['#c1c2a6','#d3ac79','#839c8b','#538481','#43615e','#324f54','#203840'][i];p.fill();
-         p.strokeStyle='#f9d79a';p.lineWidth=2;p.stroke()
+         boat(395,346,.32);boat(106,379,.52);boat(247,429,1.14)
+       }else{
+         // A cut cliff and eucalyptus under pressure from the onshore wind.
+         const rocks=key===1?[[0,191],[69,205],[161,293],[169,372],[276,413],[393,479],[535,497],[532,525],[0,528]]:[[0,526],[34,414],[104,346],[181,336],[225,274],[309,338],[374,412],[514,451],[514,533]];
+         path(rocks,carbon);
+         for(let j=1;j<rocks.length-2;j++){
+           const [u,v]=rocks[j-1],[X,Y]=rocks[j];
+           for(let k=0;k<16;k++){
+             const w=k/16;let a=L(u,X,w),b=L(v,Y,w);
+             brush(a,b,a-11+sin(j)*14,b+hash(j,k)*56,'#eac79c60',2.541)
+           }
+         }
+         if(key===2){
+           path([[181,314],[197,145],[235,145],[249,306]],cream);
+           path([[229,143],[235,145],[249,306],[227,308]],'#a66746');
+           path([[182,142],[250,142],[241,154],[191,154]],carbon);
+           path([[184,113],[216,93],[249,113]],carbon);
+           p.fillStyle='#ffc177';p.fillRect(195,113,43,29);
+           for(let j=0;j<4;j++)brush(195+j*14,113,195+j*14,143,carbon,3);
+           for(let j=0;j<3;j++)brush(213,181+j*40,213,196+j*40,carbon,6)
+         }
+         for(let k=0;k<3;k++){
+           const u=36+34*k,a=u+75+k*31,v=key===1?343+k*57:493+k*33,b=v-209+k*12;
+           p.beginPath();p.moveTo(u,v);p.bezierCurveTo(u+44,v-78,a-78,b+32,a,b);p.strokeStyle=carbon;p.lineWidth=9-k*2;p.stroke();
+           for(let j=0;j<13;j++){
+             const dx=72*cos(j*.434),dy=27*sin(j*.49)-42;
+             brush(a,b,a+dx,b+dy,carbon,1.37);
+             for(let n=0;n<23;n++){
+               const A=a+dx+58*hash(n+j,214)-21,B=b+dy+30*hash(j,n)-15;
+               path([[A,B],[A+12,B-6],[A+33,B-2],[A+9,B+4]],n%4?pine:'#829367')
+             }
+           }
+         }
        }
-       p.globalAlpha=.1;
-       for(let i=0;i<6500;i++){
-         p.fillStyle=i%2?'#f7e3c5':'#202936';p.fillRect(384*hash(i,id),512*hash(id,i),.88,1.29)
-       }
-     },'潮汐木版画 '+id);artPrints.set(id,tex)
+       for(let k=0;k<5200;k++){p.fillStyle=k%2?'#fff9d22c':'#20243220';p.fillRect(hash(k,65)*W,hash(k,217)*H,1.22,1.68)}
+       p.restore();p.fillStyle=carbon;p.font='17px Georgia,serif';p.textAlign='left';p.fillText(['I     /     After the ferry','II    /     Windward cliff','III   /     Last light'][key],27,549);
+       p.textAlign='right';p.fillText('ATELIER     08',482,549)
+     },'潮纹 · 木刻水印');
+     artPrints.set(key,t)
    }
-   R8.printOn(g,artPrints.get(id),x,y,z,w,h,a,false)
+   R8.printOn(g,artPrints.get(key),x,y,z,w,h,a,false)
  }
+
  function cash(q,x,y,z){
-   q.panel(x,y+.021,z,.291,.042,.184,ink,metal,.012);
+   pad(q,x,y,z,.291,.042,.184,.018,ink,metal,2);
    q.panel(x,y+.146,z,.061,.262,.042,steel,metal);
-   q.panel(x,y+.262,z,.44,.273,.044,ink,metal,.017,[-.198,0,0]);
+   q.panel(x,y+.262,z,.44,.273,.044,ink,metal,0,[-.198,0,0]);
    q.panel(x,y+.267,z+.024,.411,.241,.009,0x477270,flat,0,[-.198,0,0]);
    cashDetail(q,x,y,z)
  }
@@ -1489,6 +2298,11 @@ const Mall10=(()=>{
  const places=[],adverts=[];
  function sale(id,name,n,x,z,a,goods){
    const spec={id:'tideShop'+id,name,x:X+x,z:Z+z,y:Yf(n),a,goods,gallery:id.startsWith('_')};
+   for(let item of goods){
+      const cloth=['breeze','grove','orchid'].includes(item.key);
+      if(cloth)item.detailRange=id.includes('rack')?11.97:id.includes('window')?9.81:8.86;
+      else if(id.includes('counter')||id.includes('isle')||id.includes('window'))item.detailRange=id.includes('counter')?7.83:7.77
+   }
    places.push(spec);partial9.shopfront?.register(spec);
    return key=>partial9.shopfront?.browse(spec.id,typeof key==='string'?key:undefined)
  }
@@ -1533,20 +2347,14 @@ const Mall10=(()=>{
        action(n,x+s*3.044,z+s*u,name+' · 货架选购',()=>shelf(),2.45,.654)
     }
  }
- function fitted(key){
+ function fitted(index){
+    const t=trades[index],key='room-'+t;
     if(kits.has(key))return kits.get(key).clone();
-    const g=new T.Group(),q=model(g,false),c=swatches[key];
-    cash(q,1.633,1.047,-.043);
-    if(key==='cafe'||key==='bakery')espresso(q,-1.613,1.047,-.053);
-    else bouquet(q,-1.644,1.047,-.114,.126);
-    for(let s of sides){
-      let x=s*4.71;
-      for(let z of [4.11,-.57])boutique(q,key,x,z,c);
-      for(let j=0;j<8;j++)q.panel(x-1.638+j*.47,.476,4.609,.033,.421,.018,gold,metal)
-    }
-    q.end();g.name='专柜 · '+key;kits.set(key,g);return g
+    const g=new T.Group(),q=model(g,false),c=identities[index][0];
+    for(let s of sides)for(let z of [4.11,-.57])boutique(q,t,s*4.71,z,c);
+    showcaseLights(q,t,c);
+    q.end();g.name='灯具与展柜 · '+t;kits.set(key,g);return g
  }
-
  // A recessed window return and a stepped, vented head. The local
  // coordinate at +/-1.79 remains the clear jamb of the shop opening.
  function displayFront(m,x,sign){
@@ -1582,11 +2390,11 @@ const Mall10=(()=>{
    // Skirting and a shallow valance bridge the cabinet and soffit.
    m.panel(x,.057,-4.758,5.916,.114,.117,bronze,metal);
    m.panel(x,4.385,-4.606,5.888,.994,.517,0xd8d3c9,flat);
-   m.panel(x,3.934,-4.358,5.821,.181,.109,oak,wood);
-   m.panel(x,3.948,-4.47,4.09,.033,.044,champ,light)
+
+
  }
  function shop(n,s,k){
-   const [key,name,eng]=catalog[n][(s>0?2:0)+k],c=swatches[key],y=n*H,x=29*s,z=k?-6:10,a=-s*PI/2;
+   const index=n*4+(s>0?2:0)+k,[key,name,eng]=catalog[n][index%4],c=identities[index][0],y=n*H,x=29*s,z=k?-6:10,a=-s*PI/2;
    let g=part(name,x,y,z,13.9,72),m=model(g,false),d=part(name+' · 细节',x,y,z,6.58,24);
    g.rotation.y=a;d.rotation.y=a;
    const seat=(u,w,f,b,t)=>{inside(x-w*s,z+u*s,b,f,y,y+t,'shop');shadow(x-w*s,y,z+u*s,b*.91,f*.69)};
@@ -1597,26 +2405,36 @@ const Mall10=(()=>{
      m.panel(side*2.278,2.439,-4.824,.024,4.734,.052,bronze,metal);
      m.panel(side*1.804,2.595,-4.829,.149,3.82,.038,0x705440,wood)
    }
-   m.panel(0,2.66,-4.703,3.31,3.71,.23,gold,metal);
-   art(g,0,2.66,-4.571,3.184,3.584,0,n*4+k+(s>0?2:0));
+   shopRooms(m,seat,index,key);
+   storefront(m,seat,index,n,x,s,k);
    for(let u of sides){
      let v=4.71*u;
-     const b=u*7.773;
-     boutiqueEnd(m,u,v,c);
+     const b=u*7.773,t=trades[index],p=identities[index][1];
+     const hard=precisionTrade(t),open=t==='drape'||t==='trek'||t==='surf';
+     const frame=hard?silver:open?gold:foodTrade(t)?bronze:oak;
+     const backing=hard?c:foodTrade(t)?p:open?quartz:warmGrey;
+     plane(m,v,.177,-4.929,4.134,3.451,backing,hard?metal:open?cloth:flat);
+     m.panel(v,.27,-4.56,4.207,.464,.671,c,open?wood:flat);
+     boutiqueEnd(m,u,v,c,index);
      m.panel(b,2.42,.297,.19,4.84,11.063,sand,stone);
      seat(b,.3,.201,11.059,4.84);
      displayFront(m,v,u);
      seat(v,5.702,5.844,.067,4.282);
      m.panel(u*7.671,.048,.317,.109,.096,10.52,silver,metal);
      for(let j of [-1,1]){
-       m.panel(v+j*2.129,1.828,-4.581,.128,3.57,.696,reed,wood);
+       m.panel(v+j*2.129,1.828,-4.581,open?.054:.128,3.57,.696,frame,hard||open?metal:wood);
        m.panel(v+j*2.129,1.828,-4.224,.036,3.17,.021,bronze,metal)
      }
      seat(v,-4.588,4.39,.696,3.492);
      for(let j=0;j<=4;j++){
        if(key==='wear'&&j%2)continue;
        let py=.507+j*.619;
-       m.panel(v,py,-4.583,4.291,.082,.706,reed,wood);
+       if(j>=3&&key!=='wear'){
+         // Low goods on the top shelves must still be visible from eye
+         // height. Carry the clear front plate on a recessed rear cleat.
+         m.panel(v,py,-4.849,4.291,.082,.176,frame,hard?metal:wood);
+         m.panel(v,py+.025,-4.494,4.275,.032,.539,0xc6d6d5,glass)
+       }else m.panel(v,py,-4.583,4.291,.082,.706,hard?frame:foodTrade(t)?c:oak,hard?metal:wood);
 
        const lift=key==='wear'?0:shelfLift(j);
        if(lift){
@@ -1632,21 +2450,20 @@ const Mall10=(()=>{
      for(let l=1;l<=5;l++){
        if(key==='wear'&&l<5&&l%2)continue;
        const h=l===5?3.551:.466+l*.619;
-       m.panel(v,h-.015,-4.337,4.094,.03,.115,0xa99478,metal);
-       m.panel(v,h-.021,-4.278,4.098,.044,.01,bronze,metal);
-       m.panel(v,h-.028,-4.371,4.036,.009,.046,0xffdfb3,light,0,[.233,0,0])
+       const setback=l>=3&&l<5&&key!=='wear'?.449:0;
+       m.panel(v,h-.015,-4.337-setback,4.094,.03,.115,0xa99478,metal);
+       m.panel(v,h-.021,-4.278-setback,4.098,.044,.01,bronze,metal);
+       m.panel(v,h-.028,-4.371-setback,4.036,.009,.046,0xffdfb3,light,0,[.233,0,0])
      }
      for(let t of [4.11,-.57]){
-       pad(m,v,0,t,3.986,.139,1.008,.283,gold,metal,3);
-       pad(m,v,.139,t,3.844,.612,1.002,.284,pearl,stone,3);
-       m.panel(v,.749,t,3.752,.036,.999,gold,metal);
+       island(m,index,v,t);
        const fabric=key==='wear',food=['restaurant','cafe','bakery'].includes(key);
        const tint=fabric?0xb59c79:food?0x91644c:key==='tech'?0x324b4f:0x696b5b;
        for(let {x:dx,w,h} of inserts(fabric,t>0)){
          const u=v+dx;
          m.panel(u,(.767+h-.015)/2,t,w-.022,h-.782,.778,tint,wood);
          m.panel(u,h-.012,t,w,.006,.795,0xb39b77,metal);
-         pad(m,u,h-.009,t,w-.009,.009,.786,.047,fabric?sand:food?0xe5d4bc:0x98a59d,stone,2)
+         m.panel(u,h-.0045,t,w-.009,.009,.786,fabric?sand:food?0xe5d4bc:hard?storm:0x98a59d,stone)
        }
        seat(v,t,3.984,1.012,key==='wear'?1.96:1.561);
        for(let j of [-1,1]){
@@ -1657,9 +2474,7 @@ const Mall10=(()=>{
      }
      m.panel(u*2.011,1.873,5.918,.091,3.746,.109,oak,wood)
    }
-   pad(m,0,0,0,4.139,.121,1.052,.381,bronze,metal);
-   pad(m,0,.121,0,4.241,.861,1.117,.414,c,wood);
-   pad(m,0,.982,0,4.37,.064,1.221,.49,cream,stone);
+   saleDesk(m,index);
    seat(0,0,4.226,1.184,1.067);
    clerk(x+s*1.253,y,z,a);
    m.panel(0,4.271,5.697,15.62,1.197,.572,c,flat);
@@ -1669,9 +2484,21 @@ const Mall10=(()=>{
    m.panel(0,4.848,6.019,14.98,.021,.021,0xffe2b9,light);
    m.panel(0,3.653,5.443,3.855,.156,.791,0x8f8071,metal);
    label(g,0,4.269,6.003,3.775,0,name,eng);
-   label(d,0,.566,.576,1.764,0,name,eng);
-   d.add(fitted(key));m.end();
+   const t=trades[index],recess=t==='drape'||t==='edition'||t==='timber';
+   label(d,0,recess?.599:.526,recess?.446:precisionTrade(t)||t==='surf'||t==='trek'?.502:foodTrade(t)?.576:.589,recess?1.521:1.677,0,name,eng);
+   d.add(fitted(index));m.end();
+   d.userData.fitOut=()=>{
+      const craft=model(d,false);tradeWall(d,craft,index);windowDisplay(d,craft,index);craft.end()
+   };
+   g.userData.shop=true;d.userData.trade=trades[index];d.userData.edition=programme[index];
    stockSpace(n,s,k,key,name);
+   if(index===2||index===11||index===4){
+     const sample=index===4?1.404:index===2?-.752:.752;
+     action(n,x+s*2.185,z+sample*s,index===4?'中庭咖啡 · 试试手冲':'光学工作台 · 试调光圈',()=>{
+        if(d.userData.fitOut){d.userData.fitOut();delete d.userData.fitOut}
+        d.userData.testPiece()
+     },1.117,.881)
+   }
    if(key==='cafe'&&n===1)point('cafe','中庭咖啡',1,-27.011,10,-PI/2,-.052,'二层西廊。可选购咖啡、便当与甜点。')
  }
  function welcome(m){
@@ -1904,15 +2731,17 @@ const Mall10=(()=>{
    diningRows.clear()
  }
  function diningKit(n,c){
-   const k='table-'+c+'-'+(n===5||n===11||n===12?'berry':'tea');
+   const k='table-'+c+'-'+n;
    if(kits.has(k))return kits.get(k);
    const g=new T.Group(),q=model(g,false);
    q.disc(0,.038,0,.39,.074,bronze,metal,18);
-   q.disc(0,.393,0,.068,.695,bronze,metal,9);
+   if(n===10||n===5)spun(q,0,.066,0,[[.34,0],[.249,.073],[.152,.426],[.248,.655]],n===10?oak:clay,wood,18);
+   else q.disc(0,.393,0,.068,.695,bronze,metal,9);
    q.disc(0,.74,0,.751,.063,bronze,metal,32);
    q.disc(0,.78,0,.741,.036,cream,stone,32);
    for(let s of sides){
-     easyChair(q,s*1.056,0,0,s,c);
+     if(n===1||n===10||n===12)spindleChair(q,s*1.056,s,c,n);
+     else easyChair(q,s*1.056,0,0,s,n===5?0x7e5049:c);
      q.disc(s*.411,.805,0,.253,.012,n===11?0xa18066:0x819280,cloth,20);
      q.disc(s*.411,.816,0,.196,.014,cream,flat,18);
      // Each place setting is populated from the live catalogue below.
@@ -1925,7 +2754,14 @@ const Mall10=(()=>{
      }
      iced(q,s*.271,.804,-.412,n+(s+1))
    }
-   lantern(q,0,.799,.113);
+   if(n===10)teaPot(q,0,.801,.166);
+   else if(n===1||n===6){
+     vase(q,.006,.801,.151,.077,.179,jade);
+     for(let j=-1;j<=1;j++){
+       q.pole([0,.94,.151],[j*.055,1.176-.044*abs(j),.173],.006,0x687041,wood,5);
+       spun(q,j*.055,1.123-.044*abs(j),.173,[[.012,0],[.037,.028],[.036,.067],[.019,.082]],j?apricot:blush,cloth,9)
+     }
+   }else lantern(q,0,.799,.113);
    g.name='手工餐瓷与桌灯';q.end();kits.set(k,g);return g
  }
  function cushion(m,x,y,z,w,h,d,c,rot=0){
@@ -2141,46 +2977,498 @@ const Mall10=(()=>{
      ])
    },1.59)
  }
+ // Each gallery keeps the same accessible counter datum and catalogue.
+ // The room enclosing it, tools and light sources belong to its use.
+ function salonCounter(g,q,n,x,y,c,title,sub){
+   const offset=n-6;
+   const palette=[jade,storm,0x92594a,0x263943,0x425f4e,0x673f38];
+   const body=palette[offset];
+   const r=[.69,.22,.43,.16,.594,.703][offset];
+   const veneer=[stone,flat,cloth,metal,wood,stone][offset];
+   const add=(u,z,w,d,h,shade,mat=stone)=>{
+     q.panel(u,h/2,z,w,h,d,shade,mat);
+     inside(u,z,w,d,y,y+h,'partition')
+   };
+   add(x,-23,18.31,.721,4.87,body,veneer);
+   // Retracted doorways receive different end walls. The public band
+   // between z -17.65 and -13.6 connects every room to the lifts.
+   for(let side of sides){
+     const X=x+side*8.93,Z=-21.448;
+     add(X,Z,.392,3.223,4.854,n%2?quartz:reed,n%2?stone:wood);
+     q.panel(X-side*.211,2.447,-19.993,.044,4.649,.124,champ,light);
+     q.panel(X,4.756,-17.83,.364,.221,9.66,body,metal);
+     ledge(q,X+.208*side,.009,-17.888,.133,9.19,bronze,metal);
+     const u=x+side*6.458;
+     if(n===6){
+       for(let j=0;j<4;j++){
+          let U=u+(j-1.5)*.714;
+          q.panel(U,2.462,-22.429,.147,4.718,.292,oak,wood,0,[0,.281*side,0]);
+          q.panel(U,.463,-22.11,.644,.847,.637,0xb8b198,stone);
+          plant('sedge',U,y+.871,-22.108,1.293,j)
+       }
+       inside(u,-22.111,2.823,.643,y,y+.977,'planter')
+     }else if(n===8){
+       // Reels turn on individual brass mandrels in a graduated wall rack.
+       const thread=[0xe1b887,0xb97361,0x82493d,0x643854,0x658791,0xe0dacf];
+       for(let j=0;j<6;j++){
+         const z=-22.303,h=1.119+j*.524;
+         q.panel(u,h,z,3.49,.074,.528,oak,wood);
+         for(let k=-3;k<=3;k++){
+           const U=u+k*.476;
+           q.disc(U,h+.232,z,.155,.361,thread[(j+k+3)%6],cloth,12);
+           q.disc(U,h+.439,z,.057,.076,gold,metal,7)
+         }
+       }
+       inside(u,-22.258,3.498,.56,y+.93,y+4.201,'case')
+     }else if(n===9){
+       for(let k=0;k<3;k++){
+         let h=1.113+.932*k;
+         q.panel(u,h,-22.371,3.417,.083,.541,reed,wood);
+         for(let j=-2;j<=2;j++){
+           let U=u+j*.615;
+           q.pole([U,h+.347,-22.593],[U,h+.347,-22.147],.231,ink,metal,15);
+           q.pole([U,h+.347,-22.189],[U,h+.347,-22.098],.176,sea,metal,16);
+           q.pole([U,h+.347,-22.104],[U,h+.347,-22.076],.079,ink,glass,12)
+         }
+       }
+       inside(u,-22.338,3.434,.565,y+1.002,y+3.843,'case')
+     }else if(n===7){
+       q.panel(u,2.354,-22.536,2.975,3.673,.165,oak,wood);
+       q.panel(u,2.354,-22.442,2.823,3.534,.053,pearl,stone);
+       art(g,u,2.354,-22.41,2.616,3.267,0,side<0?0:2);
+       q.panel(u,4.242,-22.274,2.981,.166,.517,ink,metal);
+       ledge(q,u,4.144,-22.244,2.758,.111,champ,light)
+     }else{
+       for(let j=0;j<4;j++){
+         const h=.567+j*.869;
+         q.panel(u,h,-22.303,3.246,.086,.616,oak,wood);
+         q.panel(u,h-.043,-22.05,3.151,.026,.051,champ,light);
+         for(let k=-2;k<=2;k++){
+            const U=u+.616*k;
+            if(n===10){
+              q.disc(U,h+.259,-22.308,.176,.423,k%2?jade:bronze,metal,12);
+              q.disc(U,h+.478,-22.308,.18,.056,gold,metal,12);
+              plane(q,U,h+.173,-22.124,.143,.179,pearl)
+            }else vase(q,U,h+.047,-22.247,.179,.458+.218*hash(k,j),k%2?pearl:0x965451)
+         }
+       }
+       inside(u,-22.318,3.296,.633,y+.49,y+4.139,'rack')
+     }
+   }
+   // The back counter houses all equipment; the marble pass is entirely
+   // for the actual objects and their individual price cards.
+   pad(q,x,0,-22.076,8.884,.914,1.064,.236,oak,wood,3);
+   q.panel(x,.959,-22.076,8.961,.092,1.151,quartz,stone);
+   inside(x,-22.076,8.983,1.153,y,y+1.006,'cabinet');
+   for(let s of sides){
+     for(let j=0;j<3;j++)q.panel(x+s*(.692+1.396*j),.791,-21.519,.414,.024,.051,bronze,metal);
+   }
+   if(n===6)espresso(q,x-2.535,1.009,-22.046);
+   if(n===7)for(let j=0;j<6;j++)q.panel(x-2.611,1.037+j*.063,-22.046,.876,.056,.74,j%2?oyster:reed,cloth,0,[0,.041*j,0]);
+   if(n===8)for(let j=-3;j<=3;j++)q.disc(x+2.048+j*.467,1.176,-22.045,.181,.334,j%2?claret:bronze,cloth,16);
+   if(n===9)cameraUnit(q,x-2.512,1.006,-22.025,gold);
+   if(n===10){
+      for(let k of [-1,0,1])porcelain(q,x-2.866+.463*k,1.005,-22.003);
+      teaPot(q,x-1.611,1.008,-22.213)
+   }
+   if(n===11)for(let k=0;k<3;k++)cloche(q,x-2.996+.511*k,1.005,-22.021,k);
+   if(n===11||n===10){
+      for(let k of sides){
+         let u=x+3.473*k;
+         q.panel(u,2.854,-22.128,1.722,.062,.606,bronze,metal);
+         q.panel(u,2.789,-22.136,1.471,.063,.473,champ,light);
+         for(let f of sides)q.panel(u+f*.674,3.784,-22.176,.019,1.862,.019,bronze,metal);
+         for(let i=0;i<3;i++){
+           const U=u-.47+i*.479;
+           spun(q,U,2.88,-22.14,[[.141,0],[.153,.098],[.129,.307],[.049,.402],[.037,.529],[.009,.534]],n===11?claret:jade,flat,12)
+         }
+      }
+      if(n===11){
+         for(let i=0;i<4;i++)porcelain(q,x+1.995+i*.544,1.005,-22.027);
+         q.panel(x,1.987,-22.418,5.147,.349,.066,umber,wood);
+         label(g,x,1.988,-22.374,1.814,0,'海味   ·   鲜鱼   ·   莓果','','#ffeac8',.278)
+      }
+   }
+   q.panel(x,3.09,-22.517,8.641,1.742,.235,body,flat);
+   label(g,x,3.11,-22.379,n>=10?4.754:6.432,0,title,sub);
+   pad(q,x,0,-19.647,9.62,.194,1.491,r,bronze,metal,3);
+   pad(q,x,.18,-19.647,9.496,.812,1.448,r,body,veneer,4);
+   pad(q,x,.974,-19.647,9.699,.116,1.531,r,cream,stone,5);
+   for(let j=-5;j<=5;j++)plane(q,x+j*.823,.273,-18.911,.028,.617,gold,metal);
+   shadow(x,y,-19.647,7.071,1.421);inside(x,-19.647,9.616,1.477,y,y+1.13,'bar');
+   clerk(x,y,-21.003,0);
+   cash(q,x+3.267,1.094,-19.749);
+   for(let j=-1;j<=1;j++){
+     const U=x+j*2.033;
+     if(n===8||n===7||n===9){
+       q.panel(U,3.791,-19.261,1.956,.126,.164,bronze,metal);
+       ledge(q,U,3.723,-19.273,1.881,.085,champ,light);
+       for(let k of sides)q.panel(U+k*.64,4.371,-19.261,.025,1.056,.025,gold,metal)
+     }else{
+       const h=2.731+.112*cos(j*3.2+n);
+       q.disc(U,(h+4.862)/2,-19.651,.017,4.863-h,gold,metal,6);
+       spun(q,U,h,-19.651,[[.39,0],[.393,.111],[.318,.319],[.076,.387]],n===10?sand:pearl,cloth,16);
+       q.disc(U,h+.017,-19.651,.377,.027,white,light,14)
+     }
+   }
+   for(let i=0;i<21;i++){
+      const u=x+(i-10)*.776;
+      q.panel(u,4.748,-16,.08,.236,12.776,offset%2?warmGrey:reed,wood);
+      if(i%4===0)q.panel(u,4.667,-16,.192,.059,12.703,body,metal)
+   }
+   roomSequence(g,q,n,y)
+ }
+ function teaPot(q,x,y,z){
+   spun(q,x,y,z,[[.109,0],[.174,.037],[.197,.124],[.139,.199],[.107,.213],[.081,.244],[.014,.259]],0x663a2c,flat,22);
+   q.disc(x,y+.269,z,.036,.039,umber,wood,12);
+   q.pipe([[x-.127,y+.11,z],[x-.222,y+.148,z],[x-.273,y+.212,z]],.042,0x663a2c,flat,8,9);
+   q.pipe([[x+.121,y+.176,z],[x+.253,y+.214,z],[x+.289,y+.127,z],[x+.161,y+.067,z]],.018,0x663a2c,flat,6,11)
+ }
+ // Demonstration bays face the transverse walk. Wall-mounted samples fit
+ // the existing side reveals, leaving both sides of the activity clear.
+ function studioJoinery(g,q,x,n){
+   const inkN=n===7?storm:n===8?claret:ink;
+   const z=-10.82;
+   const caption=n===7?'潮纹套印':n===8?'珊瑚纹样':'大画幅取景';
+   const en=n===7?'P R O O F   /   0 8':n===8?'W E A V E   /   0 9':'F O C U S   /   1 0';
+   const rug=round(x,-11.391,4.819,4.324,.313,5);
+   flange(q,rug,round(x,-11.391,4.754,4.259,.297,5),.014,gold,metal);
+   ledge(q,x,.011,-11.391,4.783,4.289,n===8?0x9e8576:0x84918d,cloth);
+   for(let s of sides){
+      const u=x+s*2.672;
+      // Flush insets: a sample, a title and a brass picture light.
+      q.panel(u,1.514,-11.358,.063,2.164,3.914,inkN,flat);
+      const U=u-.038*s;
+      if(s===-1){
+         poster(g,n===7?7:n===8?0:1,U,1.591,-11.381,3.234,1.826,-s*PI/2)
+      }else{
+         label(g,U,2.106,-11.351,2.471,-s*PI/2,caption,en,'#f9e9c5',.593);
+         for(let j=-5;j<=5;j++){
+            const V=-11.359+j*.292;
+            if(n===7){
+               q.panel(U,1.147,V,.029,.804,.267,j%3?oak:reed,wood);
+               for(let a=0;a<6;a++)q.panel(U-.018,1.061+a*.063,V,.014,.021,.187-.041*sin(j+a),ink,flat)
+            }else if(n===8){
+               const length=.658+.231*hash(j,7);
+               q.panel(U,1.562-length*.5,V,.045,length,.284,[pearl,apricot,claret,linenBlue,jade][(j+5)%5],cloth);
+               q.panel(U-.025,1.694-length,V,.012,.053,.284,oyster,cloth)
+            }else{
+               const r=.079+.043*hash(j,2);
+               q.pole([U,1.224,V],[U-.032,1.224,V],r,silver,metal,12);
+               q.pole([U-.032,1.224,V],[U-.043,1.224,V],r*.771,sea,metal,12)
+            }
+         }
+      }
+      q.panel(U,2.631,-11.403,.14,.076,3.891,bronze,metal);
+      q.panel(U-.04*s,2.588,-11.403,.064,.012,3.529,champ,light);
+      const A=x+1.584*s;
+      // Two-joint arms support a reflector at the upper corners of the bench.
+      const pt=[A,3.392,z-.414],knuckle=[A+.444*s,3.892,z-.164];
+      q.pole([A+.444*s,4.881,z-.164],knuckle,.041,bronze,metal,8);
+      q.pole(knuckle,pt,.032,bronze,metal,7);
+      q.pole([knuckle[0],3.892,z-.223],[knuckle[0],3.892,z-.107],.092,steel,metal,12);
+      spun(q,A,3.066,z-.414,[[.286,0],[.283,.031],[.128,.216],[.066,.251],[.061,.354]],inkN,metal,15);
+      q.disc(A,3.085,z-.414,.261,.027,champ,light,14)
+   }
+   if(n===7){
+      for(let j=-2;j<=2;j++){
+         const u=x+.826*j;
+         for(let k=0;k<3;k++){
+           const h=.206+.224*k;
+           planeReverse(q,u,h-.097,z-.686,.799,.198,umber,wood);
+           q.panel(u,h,z-.722,.241,.046,.081,gold,metal)
+         }
+      }
+      // Ink roller, blotters and the copper locks that hold the printing bed.
+      for(let s of sides){
+        q.panel(x+.945*s,1.269,z-.038,.166,.175,.313,bronze,metal);
+        q.pole([x+.949*s,1.272,z-.24],[x+.949*s,1.272,z-.104],.052,gold,metal,8)
+      }
+      const v=z-.359;
+      q.pole([x+1.348,1.101,v],[x+1.826,1.101,v],.111,claret,flat,16);
+      q.pole([x+1.269,1.101,v],[x+1.921,1.101,v],.012,silver,metal,7);
+      for(let u of [1.269,1.921])q.pole([x+u,1.101,v],[x+1.59,1.081,v-.197],.014,steel,metal,6)
+   }else if(n===8){
+     // Bobbin bank attached to the existing warp beam. Six sample colours
+     // can be seen through the unwoven part of the warp.
+     for(let k=-3;k<=3;k++){
+       const u=x+.377*k;
+       q.pole([u,2.519,z+.036],[u,2.519,z+.531],.037,bronze,metal,6);
+       q.pole([u,2.519,z+.204],[u,2.519,z+.453],.123,[clay,pearl,jade,claret,gold,linenBlue,apricot][k+3],cloth,14)
+     }
+     for(let k of sides)q.panel(x+k*1.634,1.829,z-.121,.218,.421,.057,gold,metal)
+   }else{
+     // Ground-glass focusing screen in its sliding brass holder.
+     const h=2.166,v=-11.014;
+     for(let k of sides){
+        q.panel(x+k*.464,1.799,v+.561,.041,.044,1.307,gold,metal);
+        q.panel(x+k*.487,h,v+.074,.052,.443,.12,bronze,metal);
+        q.panel(x+k*.487,h+.029,v-.008,.044,.316,.071,reed,wood);
+        q.pole([x+k*.339,2.576,v+.068],[x+k*.339,2.687,v+.101],.029,bronze,metal,8)
+     }
+     q.pole([x-.339,2.687,v+.101],[x+.339,2.687,v+.101],.036,umber,wood,9);
+     q.panel(x,h,v,.839,.558,.064,blackened,metal);
+     if(typeof Art103!=='undefined'&&Art103.size>4)Art103.print(g,4,x,h,v-.039,.768,.479,PI);
+     else art(g,x,h,v-.039,.758,.469,PI,0);
+     for(let k of sides){
+        q.panel(x+k*.129,h,v-.044,.002,.491,.005,warmGrey,flat);
+        q.panel(x,h+k*.08,v-.044,.769,.002,.005,warmGrey,flat);
+        q.panel(x+k*.42,h,v-.045,.031,.607,.044,gold,metal);
+        q.pole([x+k*.413,1.839,v+.158],[x+k*.534,1.839,v+.158],.064,gold,metal,12);
+        for(let j of sides)q.pole([x+k*.447,h+j*.353,v+.02],[x+k*.447,h+j*.353,v+.104],.029,bronze,metal,9)
+     }
+   }
+ }
+ function planeReverse(q,x,y,z,w,h,c,mat){
+   q.face([x+w/2,y,z],[x-w/2,y,z],[x-w/2,y+h,z],[x+w/2,y+h,z],c,mat)
+ }
+ // Split bentwood backs with upholstered inserts. A wider gap below the
+ // top rail identifies the airy café chair from the closer-spaced tea chair.
+ function spindleChair(q,x,s,c,n){
+    const tea=n===10,foot=tea?oak:bronze;
+    const tim=tea?wood:metal;
+    const point=(i,h,d=.387)=>[x+s*d*cos(i),h,d*sin(i)];
+    for(let k of sides)for(let f of sides){
+       q.pole([x+k*.294,.004,f*.281],[x+k*.233,.397,f*.224],.032,foot,tim,8);
+       if(k===s)q.pole([x+s*.233,.382,f*.224],point(.884*f,.976),.024,foot,tim,8)
+    }
+    q.disc(x,.379,0,.392,.071,foot,tim,22);
+    spun(q,x,.393,0,[[.368,0],[.391,.05],[.376,.095],[.283,.112],[.002,.12]],tea?oyster:c,cloth,22);
+    for(let i=-5;i<=5;i++)if(tea||i%2===0){
+       const a=i*.143;
+       q.pole(point(a,.394,.362),point(a,.811),.014,foot,tim,6)
+    }
+    const y=tea?.734:.786;
+    const start=s===1?-.998:PI-.998;
+    panelCurve(q,x,y,0,.359,start,1.996,1.028-y,.057,tea?reed:c,tea?wood:cloth,14);
+    panelCurve(q,x,1.027,0,.356,start,1.996,.027,.062,foot,tim,14)
+ }
+
+ function roomSequence(g,q,n,y){
+   const food=n===6||n>=10;
+   const count=n>=10?4:3,step=count===4?5.39:7.86;
+   for(let j=0;j<=count;j++){
+     const x=-23.04+(j-.5)*step;
+     const h=n===6?1.316:n===7?3.672:n===8?2.865:n===9?2.02:n===10?2.416:1.652;
+     const depth=n===7?4.04:3.757;
+     const z=-10.807;
+     const c=[jade,warmGrey,claret,storm,0x577466,0x875549][n-6];
+     if(food){
+       pad(q,x,0,z,.527,.739,depth,.253,n===6?travertine:reed,wood,3);
+       if(n===6){
+          for(let k=0;k<5;k++)plant(k%2?'sedge':'bloom',x,y+.687,z-1.432+k*.714,.707,k)
+       }else if(n===10){
+         // Timber tea screens with mulberry-paper infill and a low opening.
+         q.panel(x,1.572,z,.069,1.629,depth-.139,0xe8d4bb,cloth);
+         for(let k=-5;k<=5;k++)q.panel(x,1.591,z+.341*k,.159,1.636,.038,c,wood);
+         q.panel(x,h,z,.163,.094,depth-.041,bronze,metal)
+       }else{
+         q.panel(x,1.202,z,.077,.91,depth-.039,sea,shade);
+         q.panel(x,h,z,.127,.047,depth,gold,metal)
+       }
+     }else{
+       q.panel(x,h*.5,z,.247,h,depth,c,n===7?stone:n===8?cloth:metal);
+       q.panel(x,.111,z,.299,.211,depth+.03,gold,metal);
+       q.panel(x,h+.061,z,.306,.115,depth+.03,bronze,metal);
+       if(n===8)for(let k=0;k<14;k++)q.panel(x,h*.5,z+(k-6.5)*.245,.294,h-.11,.058,k%2?oyster:claret,cloth);
+       if(n===9)for(let k=0;k<9;k++)q.panel(x,2.457,z+(k-4)*.411,.104,.841,.027,ink,metal)
+     }
+     inside(x,z,food?.547:.316,depth+.046,y,y+h+.1,'partition');
+     shadow(x,y,z,.633,depth)
+   }
+   if(n===7||n===9||n===8){
+     const X=n===7?14.861:n===8?12.036:9.738;
+     // The east studio opens off the transverse gallery; the access
+     // route to the projecting balcony at z=-16 remains fully open.
+     for(let s of sides){
+       const u=X+s*2.793;
+       q.panel(u,1.35,-11.473,.194,2.697,4.781,0xb5a490,stone);
+       q.panel(u,2.702,-11.473,.248,.104,4.801,bronze,metal);
+       inside(u,-11.473,.254,4.796,y,y+2.79,'screen')
+     }
+     studioJoinery(g,q,X,n);
+     if(n===7)pressStudio(g,q,X,y);
+     if(n===8)loomStudio(g,q,X,y);
+     if(n===9)cameraLab(q,X,y)
+   }
+ }
+ // Working proof press. Turning the spindle carries the platen
+ // down to the bed and back. Only the active activity owns animation time.
+ function pressStudio(g,q,x,y){
+   const z=-10.732,n=7;
+   const bed=group('校样 · 压板',g,x,1.706,z),v=model(bed,false);
+   const crank=group('校样 · 丝杠',g,x,2.352,z),c=model(crank,false);
+   pad(q,x,0,z,4.352,.86,1.532,.204,storm,wood,3);
+   q.panel(x,.919,z,4.396,.129,1.551,oak,wood);
+   for(let s of sides){
+     q.panel(x+.961*s,1.72,z,.128,1.473,.208,ink,metal);
+     q.panel(x+.961*s,1.08,z,.214,.218,.714,bronze,metal)
+   }
+   q.panel(x,2.402,z,2.265,.242,.296,ink,metal);
+   q.panel(x,1.048,z,1.966,.109,1.101,steel,metal);
+   q.panel(x,1.114,z,1.357,.024,.963,cream,stone);
+   for(let j=0;j<12;j++)ledge(q,x,1.131,z+(j-5.5)*.067,1.1-.036*j,.033,ink,wood);
+   v.panel(0,0,0,1.816,.151,1.146,bronze,metal);v.panel(0,-.08,0,1.691,.024,1.034,ink,flat);
+   v.disc(0,.638,0,.087,1.18,silver,metal,12);
+   for(let j=0;j<13;j++)v.disc(0,.29+j*.046,0,.101,.023,bronze,metal,10);
+   c.disc(0,.264,0,.178,.187,bronze,metal,12);
+   c.pole([-.773,.3,0],[.773,.3,0],.038,bronze,metal,9);
+   for(let s of sides)c.pole([s*.701,.3,0],[s*.849,.3,0],.079,reed,wood,12);
+   c.end();v.end();
+   const proofs=[];
+   for(let j=0;j<3;j++){
+      const shelf=group('水印校样 '+(j+1),g);
+      art(shelf,x-1.616,1.651,z-.026,.898,1.163,PI,j);
+      shelf.visible=j===0;proofs.push(shelf);
+      q.panel(x+1.598,1.176,z+(j-1)*.354,.647,.397,.04,[storm,jade,clay][j],wood)
+   }
+   q.panel(x-1.616,1.641,z+.012,.991,1.286,.063,reed,wood);
+   inside(x,z,4.431,1.571,y,y+2.91,'press');
+   action(n,x,-12.591,'版画台 · 转动压印机',()=>{
+      let plate=0,started=-6,done=false;
+      const names=['归渡','岬角','灯塔'];
+      const s={title:'雕版套印',kind:'rest9',buttons:[
+        ['KeyQ','换印版',()=>{if(s.t-started>1.89){plate=(plate+1)%3;started=-6;done=false}}],
+        ['Space','压印',()=>{if(s.t-started>1.89){started=s.t;done=false;proofs.forEach(o=>o.visible=false)}},'main'],
+        ['KeyF','留影',()=>Trips.snapshot('潮纹 · '+names[plate])],
+        ['KeyE','离开',()=>Trips.leave(true)]]};
+      s.tick=()=>{
+        const elapsed=s.t-started,t=clamp(elapsed/1.87,0,1),p=sin(PI*t)**2;
+        crank.rotation.y=p*PI*1.25;bed.position.y=1.706-.484*p;
+        if(started>=0&&elapsed>1.412&&!done){proofs[plate].visible=true;done=true}
+        Trips.status('第 '+(plate+1)+' 版 · '+names[plate],t<1?'压板运动中':done?'印样已晾起 · F 拍照':'Q 选版 · 空格压印')
+      };
+      s.free=()=>{bed.position.y=1.706;crank.rotation.y=0};
+      s.lens=()=>Trips.gaze(atMall(x,y+2.114,-14.512),atMall(x-.16,y+1.673,z),48);
+      Trips.begin(s)
+   },1.819,.82)
+ }
+ function atMall(x,y,z){return new V(X+x,F+y,Z+z)}
+ function loomStudio(g,q,x,y){
+   const z=-10.847;
+   for(let s of sides){
+      const u=x+1.632*s;
+      q.panel(u,1.372,z,.153,2.751,.158,reed,wood);
+      q.panel(u,.097,z,.236,.19,1.713,oak,wood);
+      q.pole([u,.133,z+.66],[u,1.174,z],.073,bronze,metal,6)
+   }
+   for(let h of [.631,2.533])q.pole([x-1.843,h,z],[x+1.843,h,z],.113,oak,wood,14);
+   for(let k of sides){
+      q.pole([x+1.63*k,.174,z-.791],[x+1.63*k,.606,z],.045,gold,metal,6);
+      for(let j=0;j<3;j++){
+         const u=x+k*(.52+.234*j);
+         q.panel(u,.136,z-.281,.141,.063,.956,oak,wood,0,[.21,0,0]);
+         q.pole([u,.264,z-.702],[u,.587,z],.009,bronze,metal,6)
+      }
+   }
+   for(let j=0;j<=74;j++){
+     const u=x+2.875*(j/74-.5);
+     plane(q,u,.719,z+(j%2?.035:-.035),.017,1.757,j%3?sand:oyster,cloth)
+   }
+   const heddle=group('织机 · 筘架',g,x,.813,z-.113),frame=model(heddle,false);
+   frame.panel(0,0,0,3.17,.068,.076,bronze,metal);
+   for(let j=-18;j<=18;j++)frame.panel(j*.078,.041,0,.014,.211,.024,steel,metal);
+   frame.end();
+   const shuttle=group('织机 · 梭子',g,x-1.24,.888,z-.218),t=model(shuttle,false);
+   pad(t,0,-.051,0,.417,.102,.147,.067,reed,wood,3);t.pole([-.131,.046,0],[.131,.046,0],.046,pearl,cloth,8);t.end();
+   const web=group('珊瑚纹 · 织物',g,x,.714,z-.092),weave=model(web,false);
+   for(let i=0;i<10;i++){
+     for(let j=-14;j<=14;j++){
+       const step=abs((j+14)%8-4),needle=(i+step)%6;
+       plane(weave,j*.097,i*.146,.004,.0974,.148,needle<2?oyster:needle===4?jade:claret,cloth)
+     }
+   }
+   weave.end();web.scale.y=.08;
+   inside(x,z,3.722,1.712,y,y+2.751,'loom');
+   action(8,x,-12.869,'手织台 · 穿梭织纹',()=>{
+     let rows=0,start=-1;
+     const reset=()=>{rows=0;start=-1;web.scale.y=.08};
+     const s={title:'珊瑚织机',kind:'rest9',buttons:[
+       ['Space',()=>rows<10?'穿梭':'重新织',()=>{if(s.t-start<.342)return;if(rows===10)reset();else{rows++;start=s.t}},'main'],
+       ['KeyQ','重排经线',reset],['KeyF','留影',()=>Trips.snapshot('珊瑚织机')],['KeyE','离开',()=>Trips.leave(true)]]};
+     s.tick=()=>{
+       let t=clamp((s.t-start)/.34,0,1),p=sin(t*PI);
+       const amount=rows?max(.08,(rows-1+t)*.1):.08;
+       web.scale.y=amount;heddle.position.y=.738+amount*1.46+.086*p;
+       shuttle.position.x=x+(rows%2?1:-1)*L(-1.226,1.226,t);
+       shuttle.position.y=heddle.position.y+.047;
+       Trips.status('织纹 '+rows+' / 10',rows===10?'完成 · F 留影或空格重织':'空格过梭 · Q 重新排线 · E 离开')
+     };
+     s.lens=()=>Trips.gaze(atMall(x,y+1.733,-14.574),atMall(x,y+1.594,z),51);
+     Trips.begin(s)
+   },1.782,.82)
+ }
+ // Optical museum: a camera obscura, an exploded objective, and paired
+ // terrestrial telescopes. They share the original viewing trigger points.
+ function glassStudy(q,u,z,i){
+   const h=.862;
+   if(i===0){
+     q.panel(u,h+.376,z,1.234,.736,.677,umber,wood);
+     q.panel(u,h+.385,z-.356,1.132,.631,.051,blackened,metal);
+     q.pole([u,h+.379,z-.358],[u,h+.379,z-.49],.174,gold,metal,20);
+     q.pole([u,h+.379,z-.479],[u,h+.379,z-.516],.141,0x2d4659,metal,18);
+     q.pole([u,h+.379,z-.517],[u,h+.379,z-.52],.037,ink,metal,16);
+     for(let s of sides){
+       q.panel(u+.585*s,h+.753,z,.079,.033,.663,gold,metal);
+       q.panel(u+.948*s,h+.19,z,.524,.369,.516,blackened,cloth);
+       q.disc(u+.948*s,h+.424,z,.208,.094,bronze,metal,22);
+       q.disc(u+.948*s,h+.481,z,.164,.029,sea,glass,22)
+     }
+   }else if(i===1){
+     const y=h+.614;
+     q.panel(u,h+.086,z,3.216,.142,.421,storm,metal);
+     for(let n=-4;n<=4;n++){
+       const x=u+n*.34,r=.311+.118*cos(.67*n);
+       q.panel(x,h+.298,z,.036,.521,.059,bronze,metal);
+       q.hoop(x,y,z,r,.021,n%3?gold:steel,metal,'x',24);
+       for(let s of sides)for(let j=0;j<4;j++){
+         const ring=(t,a)=>[x+s*.068*(1-t*t),y+r*cos(a)*t,z+r*sin(a)*t];
+         arcFace(q,(a,k)=>ring((j+k+.001)/4.001,a*TAU),16,0x91b7ce,glass)
+       }
+     }
+   }else{
+     for(let side of sides){
+       const x=u+side*.789;
+       q.disc(x,h+.051,z,.388,.097,ink,metal,18);
+       q.disc(x,h+.34,z,.066,.571,gold,metal,10);
+       q.pole([x-.331,h+.62,z-.254],[x+.412,h+.782,z+.289],.163,side===1?gold:steel,metal,16);
+       q.pole([x+.183,h+.732,z+.121],[x+.421,h+.783,z+.302],.185,ink,metal,16);
+       q.pole([x+.424,h+.784,z+.305],[x+.429,h+.785,z+.31],.138,sea,glass,16);
+       q.pole([x-.397,h+.607,z-.312],[x-.317,h+.624,z-.246],.088,ink,metal,13)
+     }
+   }
+ }
+
+
+ function cameraLab(q,x,y){
+    const z=-10.401;
+    for(let i=0;i<3;i++){
+       const a=i*TAU/3;
+       q.pole([x+.921*cos(a),0,z+.921*sin(a)],[x,1.471,z],.049,silver,metal,9);
+       q.pole([x+.506*cos(a),.567,z+.506*sin(a)],[x,.494,z],.018,bronze,metal,6)
+    }
+    q.disc(x,1.149,z,.068,1.236,ink,metal,12);
+    q.panel(x,1.786,z,1.043,.084,1.301,bronze,metal);
+    for(let j=0;j<15;j++){
+       const k=z-.498+j*.069,l=j%2?.823:.748;
+       q.panel(x,2.16,k,l,l*.836,.072,j%2?ink:blackened,cloth)
+    }
+    for(let s of sides)q.panel(x,2.166,z+s*.523,.986,.824,.102,oak,wood);
+    q.pole([x,2.166,z+.546],[x,2.166,z+.89],.23,ink,metal,18);
+    q.pole([x,2.166,z+.891],[x,2.166,z+.902],.171,sea,glass,18);
+    plane(q,x,1.97,z-.582,.714,.424,linenBlue,glass);
+    inside(x,z,2.042,2.063,y,y+2.731,'camera');
+    action(9,x,-12.562,'大画幅相机 · 临窗对焦',()=>linger('风帆与镜头',x,y+2.166,z+.938,PI,-.093,47,true),1.669,.82)
+ }
+
+
  function salon(n,m){
    const y=n*H,x=-15.91,ink2=n===11?0x7a4646:n===10?0x335b50:n===8?0x725445:ink;
    const g=part(stack[n],0,y,0,7.1,71),q=model(g,false);
    const titles=['天窗花园','潮纹版画馆','珊瑚织物展','镜头实验室','听潮茶室','望海餐厅'];
    const subs=['C A N O P Y  G A R D E N','T I D A L   P R I N T S','C O R A L   L O O M','L E N S   S T U D I O','T E A   S A L O N','T H E   H O R I Z O N'];
-   // Wall panelling and the reception island occupy the back bay. +z remains open
-   // to the ocean for dining, viewing the prints and using the telescopes.
-   pad(m,x,y,-23,18.31,4.88,.711,.34,ink2,wood);
-   inside(x,-23,18.28,.766,y,y+H,'wall');
-   for(let i=0;i<33;i++){
-     let u=x+(i-16)*.534;
-     m.panel(u,y+2.424,-22.544,.057,4.809,.196,reed,wood);
-     m.panel(u,y+4.782,-16,.053,.205,13.36,reed,wood)
-   }
-   m.panel(x,y+2.954,-22.393,8.603,2.131,.266,ink2,flat);
-   label(g,x,2.953,-22.241,6.773,0,titles[n-6],subs[n-6]);
-   pad(m,x,y,-19.647,9.62,.194,1.491,.701,bronze,metal);
-   pad(m,x,y+.18,-19.647,9.496,.812,1.448,.701,ink2,wood);
-   pad(m,x,y+.974,-19.647,9.699,.116,1.531,.708,cream,stone);
-   for(let i=0;i<43;i++)m.panel(x+(i-21)*.183,y+.573,-18.909,.049,.78,.041,gold,metal);
-   shadow(x,y,-19.647,7.071,1.421);inside(x,-19.647,9.616,1.477,y,y+1.13,'bar');
-   clerk(x,y,-21.003,0);
-   for(let s of sides){
-     pot(m,x+s*6.492,y,-20.564,1.014,.637);
-     bouquet(q,x+s*3.618,1.094,-19.671,.189);
-     m.panel(x+s*6.461,y+2.375,-22.25,2.742,3.781,.12,gold,metal);
-     art(g,x+s*6.461,2.375,-22.168,2.627,3.64,0,n+s+2);
-     for(let i=0;i<3;i++){
-       let a=x+s*(i+1)*1.286;
-       q.disc(a,3.992,-19.644,.013,1.669,gold,metal,5);
-       q.disc(a,3.154,-19.644,.238,.289,bronze,metal,16);
-       q.disc(a,2.914,-19.644,.197,.219,champ,light,16)
-     }
-   }
-   cash(q,x+2.873,1.094,-19.651);
    const food=n===6||n>=10;
-   if(food){
-     espresso(q,x-2.673,1.092,-19.6);
-     for(let s of sides)lantern(q,x+s*4.283,1.091,-19.586,1.37)
-   }
+   salonCounter(g,q,n,x,y,ink2,titles[n-6],subs[n-6]);
    const key=['cafe','gift','wear','tech','mall','restaurant'][n-6];
    const offer=[['coffee','juice','cake','bun'],['postcard','shell','flowers'],['breeze','orchid','grove'],
       ['lens','postcard','lamp'],['tea','jam','cake','coffee'],['meal','fish','cake','juice']][n-6];
@@ -2195,24 +3483,41 @@ const Mall10=(()=>{
        pad(m,u,y,z,3.57,.122,1.123,.417,bronze,metal);
        pad(m,u,y+.121,z,3.409,.708,1.048,.416,sand,stone);
        pad(m,u,y+.803,z,3.532,.059,1.171,.428,gold,metal);
-       inside(u,z,3.529,1.167,y,y+2.207,'exhibit');shadow(u,y,z,3.197,1.31);
+       inside(u,z,3.529,1.167,y,y+(n===8?.866:2.207),'exhibit');
+       // Open between the feet and rail of the real clothes stand.
+       // A full-height collider here hides the garment from the aim ray.
+       if(n===8){
+         for(let side of sides)inside(u+1.61*side,z+.191,.078,.078,y+.841,y+2.254,'rackPost');
+         inside(u,z+.191,3.273,.081,y+2.189,y+2.269,'rail')
+       }shadow(u,y,z,3.197,1.31);
        if(n===7){
          q.panel(u,2.112,z,2.61,2.799,.096,bronze,metal);
-         for(let s of sides)art(g,u,2.121,z+s*.059,2.497,2.693,s===1?0:PI,9+i*2)
+         for(let s of sides){
+           if(s===1){
+              const key=Art103.index(['shoalbird','shellpool','yellowpier'][i]);
+              q.panel(u,2.121,z+.052,2.494,2.69,.008,pearl,R8.plain);
+              q.panel(u,2.177,z+.058,2.368,2.368,.008,bronze,metal);
+              Art103.print(g,key,u,2.177,z+.066,2.331,2.331);
+              const tag=R8.signTexture(824,108,(p,W,H)=>{
+                 p.fillStyle='#ece6d8';p.fillRect(0,0,W,H);
+                 p.fillStyle='#2b4948';p.font='600 54px "Songti SC",serif';p.textAlign='center';
+                 p.fillText('《'+Art103.title(key)+'》　'+Art103.medium(key),W/2,72,W-18)
+              },'潮纹版画馆 · '+Art103.title(key));
+              R8.printOn(g,tag,u,.946,z+.065,.99,.118,0,false);
+              action(n,u,z+1.768,'看画 · '+Art103.title(key),
+                 ()=>linger('《'+Art103.title(key)+'》 · '+Art103.medium(key),u,y+2.11,z+3.397,0,.015,48,true),1.776)
+           }else art(g,u,2.121,z-.059,2.497,2.693,PI,9+i*2)
+         }
        }else if(n===8){
          for(let k of [-1,1])q.pole([u+1.61*k,.816,z+.191],[u+1.61*k,2.231,z+.191],.036,gold,metal,11);
          q.pole([u-1.61,2.231,z+.191],[u+1.61,2.231,z+.191],.034,gold,metal,11)
        }else{
-         for(let j=0;j<3;j++){
-           let xx=u+(j-1)*.938;
-           q.disc(xx,1.037,z,.323,.37,ink,metal,18);
-           cameraUnit(q,xx,1.229,z,j%2?bronze:steel)
-         }
+         glassStudy(q,u,z,i)
        }
        if(n===8){
           const clothing=sale('loom'+i,'珊瑚织物展',n,u,z,PI,offer.map((_,j)=>({key:offer[(i+j)%3],x:(j-1)*1.065,y:.862,z:0,scale:.948})));
           action(n,u,z-1.72,'试穿当季织物',()=>clothing(offer[i]),2.17)
-       }else action(n,u,z-1.72,n===9?'试用观景镜 · Q 变焦':'看画 · '+['落日','海岬','晚风'][i],
+       }else action(n,u,z-1.72,n===9?'试用观景镜 · Q 变焦':'看画 · '+['归渡','岬角','灯塔'][i],
           ()=>n===9?linger('镜头实验室',u,y+1.83,-8.215,PI,-.161,64,true):linger('潮纹版画馆',u,y+2.08,z-3.28,PI,0,51),2.17)
      }
    }
@@ -2228,7 +3533,7 @@ const Mall10=(()=>{
        let U=7.581+i*4.971;
        if(n===6||n>=10)table(q,U,y,-11.417,n,jade,true,key);
        else{
-         pot(m,U,y,-10.89,.942,.614);
+         if(abs(U-(n===7?14.861:n===8?12.036:9.738))>3.816)pot(m,U,y,-10.89,.942,.614);
          pad(m,U,y,-21.568,4.17,.381,1.262,.53,reed,wood);
          pad(m,U,y+.379,-21.568,4.08,.186,1.233,.51,ink2,cloth);
          inside(U,-21.568,4.112,1.221,y,y+.57,'seat');shadow(U,y,-21.568,3.612,1.11)
@@ -2403,6 +3708,302 @@ const Mall10=(()=>{
    water.rotation.x=-PI/2;water.position.set(0,.537,4.14);
  }
 
+ // Elevators open to a vestibule with two cross-passages. The axial
+ // opening stays aligned with the doors and upper walk on every floor.
+ function liftRooms(){
+   for(let n=0;n<13;n++){
+     const y=n*H,roof=n===12,low=n<6,tint=[0x546f70,0x866349,0x43647b,0x656558,0x965a47,0x475a50,0x628573,0x34536a,0x98584a,0x344751,0x426459,0x70433b,0x51636d][n];
+     const g=part('抵达厅 · '+stack[n],0,y,0,7.5,57),q=model(g,false);
+     const t=roof?2.524:4.823;
+     const fixed=(x,z,w,d,h,c,mat=stone)=>{
+       q.panel(x,h*.5,z,w,h,d,c,mat);
+       inside(x,z,w,d,y,y+h,'partition')
+     };
+     const floorTone=low?0xc6bcae:0xcfc7b5;
+     ledge(q,0,.012,-17.824,5.737,2.891,floorTone);
+     for(let s of sides){
+       ledge(q,s*2.838,.017,-17.824,.046,2.894,bronze,metal);
+       // Radius corners to the waiting bays; recess the original maps.
+       fixed(s*3.605,-21.693,.379,3.648,t,tint,wood);
+       fixed(s*4.813,-21.42,2.173,.409,t,sand);
+       if(!roof){
+         fixed(s*6.036,-20.47,.303,2.334,4.879,quartz);
+         plane(q,s*6.033,.113,-19.294,.101,3.931,champ,light);
+         for(let j=0;j<4;j++){
+           q.panel(s*(3.82+j*.479),4.058,-20.25,.067,1.648,2.001,reed,wood)
+         }
+         q.panel(s*4.816,3.237,-20.167,2.591,.136,1.843,tint,flat);
+         ledge(q,s*4.816,3.164,-20.182,1.981,.724,champ,light);
+         const x=s*3.172;
+         // A rail and vertical end panel terminate beside the maps.
+         const b=s*(low?6.15:1.48),length=abs(b),z=low?-13.963:-13.495;
+         fixed(x+s*.279,z,.554,.61,4.879,oyster);
+         fixed(x+b*.5,z,length,.192,2.09,tint,wood);
+         fixed(x+b,z,.147,.294,4.827,reed,wood);
+         q.panel(x+b*.5,3.228,z,length,2.236,.113,0x89a7a2,glass);
+         inside(x+b*.5,z,length,.119,y+2.081,y+4.43,'screen');
+         for(let j=0;j<(low?11:3);j++){
+           const U=x+s*(.64+.486*j);
+           q.panel(U,3.442,z,.066,2.752,.249,reed,wood,0,[0,.323*s,0])
+         }
+         if(low){
+           const u=x+b*.5;
+           q.panel(u,1.247,z+.124,4.028,1.343,.087,tint,flat);
+           label(g,u,1.32,z+.175,3.817,0,(n+1)+'F   '+stack[n].split(' · ')[0],s<0?'W E S T    G A L L E R Y':'E A S T    G A L L E R Y');
+           pad(q,u,0,z-.613,4.527,.328,.792,.253,bronze,metal,3);
+           pad(q,u,.32,z-.63,4.426,.157,.792,.265,0xb49780,cloth,3);
+           inside(u,z-.61,4.518,.81,y,y+.497,'seat')
+         }
+       }
+     }
+     if(!roof){
+       const z=low?-13.963:-13.495;
+       // Continuous curved soffit over a clear 6.3 m entrance.
+       const p=(t,k)=>[t*3.185,2.899+1.149*(1-t**4)**.536+k,z+.442];
+       for(let j=0;j<24;j++){
+         const u=j/12-1,v=(j+1)/12-1,A=p(u,0),B=p(v,0);
+         q.face(A,B,[B[0],4.868,B[2]],[A[0],4.868,A[2]],oyster,stone);
+         q.face(A,B,[B[0],B[1],z-.33],[A[0],A[1],z-.33],reed,wood);
+         q.face(A,B,p(v,.051),p(u,.051),gold,metal)
+       }
+       inside(0,z,6.418,.768,y+2.898,y+4.881,'lintel');
+       q.panel(0,4.596,-16.48,6.312,.421,5.744,oyster,flat);
+       const oval=round(0,-16.648,5.613,4.542,1.89,6);
+       band(q,oval,4.24,.154,bronze,metal);
+       band(q,round(0,-16.648,5.513,4.435,1.829,6),4.281,.104,champ,light);
+       for(let s of sides)for(let k=0;k<3;k++){
+         q.disc(2.644*s,4.328,-15.624-k*1.311,.103,.07,champ,light,10)
+       }
+     }
+     g.updateMatrix();q.end()
+   }
+ }
+ function foyer(){
+   const g=part('南厅 · 礼宾与候客',0,0,0,7.24,56),m=model(g,false);
+   // Wing walls give the arrival court a distinct room within the podium.
+   // Maintain the full threshold at z=26.94 and the guest turn at z=16.
+   for(let s of sides){
+     // Two night visitors cross at z=23.283 with a 39 cm clearance.
+     const a=[s*8.18,20.264],b=[s*9.849,22.352],c=[s*13.51,22.554];
+     for(const [A,B] of [[a,b],[b,c]]){
+       strut(m,A,B,0,.282,1.004,warmGrey,stone);strut(m,A,B,1.002,.309,.062,gold,metal);
+       strut(m,A,B,1.062,.083,2.887,0x7b9d99,shade);strut(m,A,B,3.936,.239,.158,oak,wood);
+       wall(A,B,.307,0,4.093,'partition');
+       for(let j=0;j<8;j++){
+         const [x,z]=interp(A,B,(j+.13)/8);
+         m.panel(x,2.447,z,.088,2.817,.222,reed,wood,0,[0,s*.729,0])
+       }
+     }
+     const x=s*12.38,z=21.913;
+     pad(m,x,0,z,4.054,.372,.924,.288,0x876549,wood);
+     pad(m,x,.369,z-.047,4.041,.151,1.023,.324,linenBlue,cloth);
+     inside(x,z,4.097,1.089,0,.541,'seat');shadow(x,0,z,4.03,1.361);
+     actRest('迎宾休息室',0,x,z,-1);
+     for(let k of sides){
+       m.disc(x+k*2.388,.273,z,.332,.512,umber,wood,12);
+       m.disc(x+k*2.388,.556,z,.384,.071,pearl,stone,20);
+       inside(x+k*2.388,z,.748,.731,0,.604,'table');
+       if(k===s)vase(m,x+k*2.388,.591,z,.134,.311,jade);
+       else lantern(m,x+k*2.388,.59,z,1.274)
+     }
+     ledge(m,s*3.382,.017,21.11,.218,10.527,storm,stone);
+     ledge(m,s*3.212,.018,21.11,.036,10.527,gold,metal);
+     for(let j=0;j<4;j++){
+       const U=s*(2.183+j*.271);
+       m.panel(U,1.413,12.228,.063,2.826,.147,bronze,metal);
+       m.panel(U,2.843+j*.094,12.228,.193,.089,.213,champ,light)
+     }
+     // Acoustic backing behind the audience steps. The centre gap is
+     // deliberately broad enough for a wheel chair and both NPC pilots.
+     const A=[s*1.223,-4.436],B=[s*5.944,-4.436],C=[s*6.497,-3.739];
+     for(let [a,b] of [[A,B],[B,C]]){
+       strut(m,a,b,0,.269,1.519,0xa3866f,wood);
+       strut(m,a,b,1.51,.317,.061,gold,metal);
+       wall(a,b,.313,0,1.582,'acoustic')
+     }
+     for(let j=0;j<22;j++){
+       const X=s*(1.329+j*.218),h=.41+.62*sin(j*.294)**2;
+       m.panel(X,1.463+h*.5,-4.46,.107,h,.154,j%3?reed:bronze,metal)
+     }
+     inside(s*3.581,-4.46,4.769,.165,1.448,2.509,'baffle');
+     // Fixed risers flank the host, leaving a clear view of both goods.
+     pad(m,s*2.682,0,12.238,1.102,.467,.761,.25,travertine,stone);
+     inside(s*2.682,12.238,1.12,.773,0,3.183,'display')
+   }
+   const P=round(0,20.647,5.736,7.611,2.32,8);
+   flange(m,P,round(0,20.647,5.501,7.376,2.226,8),.013,jade,stone);
+   flange(m,round(0,20.647,5.353,7.228,2.178),round(0,20.647,5.281,7.156,2.132),.013,gold,metal);
+   m.end()
+ }
+ function actRest(name,n,x,z,face=1){
+   action(n,x,z+face*1.491,name+' · 入座',()=>linger(name,x,n*H+1.299,z,face>0?PI:0,-.144),1.414,.57)
+ }
+ function decks(){
+   // Between tables: banquettes, shallow separators and ceiling lamps.
+   // Both approaches remain open on the door side of each seat.
+   for(let n of [1,5]){
+      const y=n*H,g=part(stack[n]+' · 雅间',0,y,0,6.124,45),q=model(g,false);
+      for(let sign of n===1?[-1]:sides){
+        for(let i=0;i<4;i++){
+          const x=sign*[7.871,13.847,20.045,26.327][i],z=-21.837;
+          q.panel(x,1.034,z,.177,2.068,4.474,n===1?reed:0xbdac96,n===1?wood:cloth);
+          q.panel(x,.513,z,.198,1.026,4.475,n===1?jade:umber,wood);
+          {
+             const v=z+.913;
+             q.panel(x,1.532,v,.211,.904,1.548,warmGrey,stone);
+             for(let f of sides){
+               const u=x+.111*f,artID=n===5?12+((i+3)%4):3+(i+2)%4;
+               if(typeof Art103!=='undefined'&&Art103.size>artID)Art103.print(g,artID,u,1.531,v,1.49,.831,f*PI/2);
+               else art(g,u,1.531,v,1.49,.831,f*PI/2,(i+1)%3)
+             }
+          }
+          q.panel(x,2.067,z,.205,.096,4.494,gold,metal);
+          q.panel(x,2.792,z,.04,1.355,4.476,sea,shade);
+          inside(x,z,.218,4.524,y,y+3.491,'partition');
+          for(let j=0;j<6;j++)q.panel(x,2.92,z+.48-j*.451,.124,1.801,.052,oak,wood)
+        }
+        for(let X of [10.92,16.85,23.17]){
+           const x=sign*X;
+           ledge(q,x,.01,-20.804,4.803,3.38,n===1?0x879d9e:0xb19284,cloth);
+           q.disc(x,3.626,-20.804,.017,2.34,bronze,metal,5);
+           spun(q,x,2.537,-20.804,[[.559,0],[.511,.12],[.222,.294],[.124,.318]],n===1?cream:gold,n===1?cloth:metal,24);
+           q.disc(x,2.556,-20.804,.479,.027,white,light,20)
+        }
+      }
+      // Recessed breakfast counters at the south windows.
+      for(let k of sides){
+        const x=k*(n===5?14.951:15.608);
+        if(n===1&&k<0){
+          for(let u of [-23.446,-18.01,-11.885]){
+            q.panel(u,.547,23.649,.192,1.094,3.923,jade,wood);
+            inside(u,23.649,.199,3.911,y,y+1.137,'partition')
+          }
+        }else{
+          pad(q,x,0,23.726,9.12,.853,1.033,.461,n===5?claret:jade,wood);
+          pad(q,x,.853,23.726,9.18,.065,1.054,.477,oyster,stone);
+          inside(x,23.726,9.173,1.056,y,y+.917,'bar');
+          for(let j=-2;j<=2;j++){
+            const X=x+j*1.527;
+            q.disc(X,.322,22.445,.081,.644,bronze,metal,8);
+            q.disc(X,.648,22.445,.348,.117,oak,wood,14);
+            q.disc(X,.723,22.445,.314,.093,n===5?linenBlue:jade,cloth,14);
+            // A low wraparound backrest follows the seat pan and faces the bay.
+            panelCurve(q,X,.722,22.445,.296,-2.653,2.165,.329,.051,n===5?linenBlue:jade,cloth,10);
+            panelCurve(q,X,1.044,22.445,.294,-2.653,2.165,.029,.055,gold,metal,10);
+            inside(X,22.445,.697,.697,y,y+1.075,'seat');
+            porcelain(q,X,.918,23.593)
+          }
+          action(n,x,21.393,'海湾吧台 · 入座',()=>linger(stack[n],x,y+1.496,22.445,PI,-.19),1.27)
+        }
+      }
+      q.end()
+   }
+ }
+
+ // Coastal retreat: low windbreaks under the stretched fabric stop short
+ // of the visitor path and the clear overhead approach to the telescope.
+ function sailSalon(){
+   const y=H*12,g=part('露台 · 风帆座庭',0,y,0,7.1,52),q=model(g,false);
+   for(let j=0;j<3;j++){
+     const x=-20.8035+j*5.841;
+     const z=-18.884;
+     pad(q,x,0,z,.409,.927,4.36,.202,sand,stone,4);
+     q.panel(x,1.222,z,.046,.632,4.146,0x9bb5ca,glass);
+     q.panel(x,1.561,z,.141,.051,4.184,bronze,metal);
+     for(let k of sides)q.panel(x,1.248,z+k*2.057,.111,.641,.087,gold,metal);
+     inside(x,z,.438,4.366,y,y+1.599,'screen')
+   }
+   for(let i=0;i<4;i++){
+      const x=-23.724+i*5.841,z=-18.437;
+      ledge(q,x,.011,z,3.241,.24,0xb2a284,cloth);
+      q.disc(x,.066,z,.731,.083,bronze,metal,21);
+   }
+   for(let s of sides){
+     const x=-17.58+s*3.623;
+     q.panel(x,.289,-12.953,3.611,.559,.627,reed,wood);
+     q.panel(x,.564,-12.953,3.743,.039,.711,pearl,stone);
+     inside(x,-12.953,3.744,.699,y,y+.605,'bar');
+     for(let j=-1;j<=1;j++){
+       const u=x+j*1.048;
+       vase(q,u,.592,-12.953,.173,.254,j?cream:jade);
+       plant('bloom',u,y+.846,-12.953,.344,s*2.428+j)
+     }
+   }
+   q.end()
+ }
+ // Tasting islands and two millwork alcoves along the outward corridors.
+ function southRooms(){
+   for(let n of [1,2,3,4,5]){
+     const y=n*H,g=part('南廊 · '+stack[n],0,y,0,6.113,50),q=model(g,false);
+     for(let s of sides){
+       const x=29.648*s,z=20.503;
+       const C=identities[n*4+(s===1?2:0)][0];
+       const A=[s*26.438,z-.391],B=[s*32.812,z+.144];
+       strut(q,A,B,0,.369,3.569,C,wood);wall(A,B,.369,y,3.57,'screen');
+       strut(q,A,B,3.569,.447,.133,pearl,stone);
+       strut(q,A,B,.079,.414,.064,gold,metal);
+       const z0=z+.791;
+       pad(q,x,0,z0,4.872,.311,1.08,.418,reed,wood,3);
+       pad(q,x,.302,z0,4.872,.169,1.09,.433,C,cloth,4);
+       pad(q,x,.466,z0-.327,4.878,.484,.221,.106,C,cloth,3);
+       inside(x,z0,4.893,1.104,y,y+1.035,'seat');
+       const caption=['','午间书席','冲浪者客厅','闻香间','材料图书室','候餐雅座'][n];
+       actRest(caption,n,x,z0,1);
+       // The reverse of each partition faces the concourse. A recessed
+       // sample shelf changes purpose with the programme on that storey.
+       for(let k of [-1,0,1]){
+         const U=x+1.704*k,back=z-.557+.141*k*s;
+         q.panel(U,1.113,back,1.733,.073,.463,oak,wood,0,[0,-s*.084,0]);
+         if(n===1){
+           for(let j=0;j<9;j++){
+             const u=U-.574+.144*j,h=.333+.143*hash(j,k+2);
+             q.panel(u,1.151+h/2,back,.126,h,.261,[pearl,travertine,C,linenBlue][j%4],cloth);
+             plane(q,u,1.251,back-.136,.101,.011,gold,metal)
+           }
+         }else if(n===2){
+           for(let j of sides){
+             const u=U+.341*j;
+             const p=(v,d)=>[u+.199*v+j*(.198-.176*v)*d,1.152+.549*v,back+.101*sin(v*PI)];
+             arcFace(q,p,9,j===1?C:cream,flat);
+             q.panel(u,1.18,back,.513,.062,.227,bronze,metal)
+           }
+         }else if(n===3){
+           for(let j of sides){
+             const u=U+j*.313;
+             vase(q,u,1.151,back,.153,.236,j===1?jade:sea);
+             for(let l=-1;l<=1;l++)q.pole([u,1.31,back],[u+.107*l,1.809+.109*cos(l),back+.068*j],.009,reed,wood,5)
+           }
+         }else if(n===4){
+           for(let j=0;j<5;j++)q.panel(U-.542+j*.267,1.464,back,.164,.616,.216,[sand,reed,silver,sea,oak][j],[stone,wood,metal,shade,wood][j],0,[0,.286,0])
+         }else{
+           for(let j=0;j<3;j++)spun(q,U,1.151+j*.064,back,[[.122,0],[.179,.026],[.221,.11],[.194,.101],[.001,.018]],oyster,stone,12)
+         }
+       }
+       inside(x,z-.557,5.163,.874,y+.998,y+1.921,'case');
+       const a=-s*.084;
+       // The wall is canted; its centreline is 12 cm behind z.
+       // Offset the lettering along the same plane to avoid clipping.
+       q.panel(x,2.593,z+.084,3.291,.789,.064,C,flat,0,[0,a,0]);
+       label(g,x,2.591,z+.124,3.082,a,(n+1)+' F   '+caption,['','READING   ROOM','SURF   LOUNGE','SCENT   LIBRARY','MATERIAL   LAB','DINING   ROOM'][n],'#fff0cd',.666);
+       for(let f of sides){
+         const u=x+f*2.188,v=z+.084+.184*s*f;
+         q.panel(u,2.098,v,.871,1.298,.056,gold,metal,0,[0,a,0]);
+         art(g,u,2.098,v+.036,.804,1.223,a,(n+f)%3);
+         if(n===1){
+           const V=z0+.143;
+           for(let j=0;j<3;j++)q.panel(u,.508+j*.063,V,.398,.062,.281,j===0?umber:j===1?oyster:linenBlue,cloth,0,[0,f*.145*j,0])
+         }
+       }
+       for(let k of [-1,0,1]){
+         const u=x+k*1.198;
+         pad(q,u,.606,z0-.196,1.171,.356,.148,.07,k===0?0xd8c9af:0x9d8771,cloth,3)
+       }
+       ledge(q,x,.005,z0+.468,5.697,2.313,0xb6aa91,cloth)
+     }
+     q.end()
+   }
+ }
+
  function build(){
    const m=model(group('主体 · 潮纹石与玻璃',shell)),far=model(skyline,false);
    const exterior=model(curtain),sky=model(crest),base=model(lower),loft=model(upper);
@@ -2410,7 +4011,7 @@ const Mall10=(()=>{
    for(let n=6;n<=12;n++)tower(sky,far,n);
    for(let n=0;n<=12;n++)liftHall(m,n);
    for(let n=0;n<5;n++)for(let s of sides)escalator(base,n,s);
-   canopy(exterior);archGarden(exterior,far);lensRoof(m,far);pearlCourt(base);stores(base);galleries(loft,far);finishCourt(base,exterior,sky,far);decor(base,sky);grow();groupTables();
+   canopy(exterior);archGarden(exterior,far);lensRoof(m,far);pearlCourt(base);stores(base);galleries(loft,far);finishCourt(base,exterior,sky,far);decor(base,sky);liftRooms();foyer();decks();sailSalon();southRooms();grow();groupTables();
    exterior.end();sky.end();base.end();loft.end();
    m.end();far.end();finishShadows();monitor()
  }

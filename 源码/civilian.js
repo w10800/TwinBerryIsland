@@ -170,6 +170,7 @@ const Life9=(()=>{
    let p=me(),x=p.home,h=p.hotel;
    const p0=all().filter(q=>q.owner===p.id),tasks=Object.values(p.quests).reduce((n,a)=>n+a,0);
    let html=cardInfo();
+   html+=line('人物衣橱','调整面容、身形和穿搭',button('更换形象',()=>Closet103.open('home'),'main9','looksHome103'));
    if(p.guest)html+=line('把这次旅行留下来','注册时保留游客的背包、岛币和建筑。',button('登录 / 注册',()=>open('profile'),'main9','beginAccount'));
    if(h)html+=line(hotels[h.id].name+'　'+roomName(h)+' 室','房卡有效至 '+date(h.until),button('回房间',()=>Resort9.enterHotel(h.id,+h.room),'main9')+button('房卡',()=>open('hotel',h.id)));
    if(x)html+=line('回到自己的家',x+' · '+encode(Land9.current(x)?.blueprint?.name||'风铃庭院'),arrive('lot'+x,'回家'));
@@ -251,7 +252,7 @@ const Life9=(()=>{
  page('bag',()=>{
    let inv=me().inventory;
    const count=Object.values(inv).reduce((a,b)=>a+b,0);
-   return {title:'随身背包',tab:'bag',html:stats()+block('背包里的物品',count+' / 200 件')+
+   return {title:'随身背包',tab:'bag',html:stats()+line('人物衣橱','搭配服装与已购印花',button('更换形象',()=>Closet103.open('bag'),'main9','looksBag103'))+block('背包里的物品',count+' / 200 件')+
       counter('每次使用或出售的数量')+note('每笔最多 20 件。数量超过持有件数时只处理现有物品。')+
       (count?Object.keys(inv).filter(k=>inv[k]).map(k=>warehouseRow(k,inv[k])).join(''):note('背包还是空的，可以去超市买些补给。'))+
       row(goto('market','market','去超市')+button('行李寄存',()=>open('luggage'))+button('明信片',()=>open('post')))}

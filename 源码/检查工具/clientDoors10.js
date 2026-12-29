@@ -54,6 +54,15 @@
         follow(line.slice().reverse(),site,b,'out')
      }
    }
+   for(const m of Galleria10.malls)for(const {c,id} of m.walks){
+      sites.add(m.q);result.walks++;
+      for(const f of c.stores){
+         const t=f.ctx,p=t.at(0,0,1.22),s=t.at(0,0,f.shop.stop[1]),b={a:t.angle,name:f.shop.name};
+         follow([p,s],id,b,'in');
+         test(Boroughs10.forPlayer()?.label.includes(b.name),'商廊互动',b.name);
+         follow([s,p],id,b,'out');result.doors++
+      }
+   }
    result.towns=sites.size;
    test(result.towns===28&&result.walks>=48&&result.doors>=90&&result.ways===2*result.doors,'coverage')
  }finally{

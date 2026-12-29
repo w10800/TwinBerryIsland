@@ -25,16 +25,16 @@
       if(!Dogleg10.enabled(q)){test(!q.dogleg10,'wrong town',q.key);continue}
       const {x,z,G,slow10:a,dogleg10:p}=q;
       const node=a.nodes.find(n=>!n.h.j&&!n.v.j),motor=node.edges.filter(s=>s.motor).length;
-      test(motor===2||motor===3,'centre',q.key,motor);
-      test(node.edges.length===4&&p.plazas.length===4-motor,'physical arms',q.key);
-      const origin={x:x+8.11,y:G,z:z+7.911};
+      test(motor===4,'centre',q.key,motor);
+      test(node.edges.length===4&&p.plazas.length>=1&&p.plazas.length<=2,'physical arms',q.key);
+      const origin={x:x+22.4,y:G,z:z+22.4};
       const pt=(dx,dz)=>({x:x+dx,y:G,z:z+dz});
       const berths=[];
       for(let side of a.routes.ports){
          const [dx,dz]={E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]}[side];
-         const b=pt(24*dx-7.15*dz,24*dz+7.15*dx);
-         const c=pt(6.938*(dx-dz),6.938*(dx+dz));
-         const first=pt(6.938,6.938),turn=pt(c.x-x,6.938);
+         const b=pt(50*dx-22.15*dz,50*dz+22.15*dx);
+         const c=pt(22.15*(dx-dz),22.15*(dx+dz));
+         const first=pt(22.15,22.15),turn=pt(c.x-x,22.15);
          walk(origin,first,'guide '+q.key);walk(first,turn,'turn '+q.key);walk(turn,c,'corner '+q.key);walk(c,b,'bay '+q.key+' '+side);
          berths.push(side);bays++
       }
@@ -45,33 +45,28 @@
       for(let s of p.plazas){
          const r=s.road,H=r.orientation;
          const at=(d,v)=>SlowStreets10.at(r,d,v);
-         test(!s.motor&&!s.traffic&&!s.bus&&!s.service.length&&!s.driveWidth,'active lane',q.key,s.mall10);
-         for(let v of [-7.31,0,7.31]){
-            const A=at(s.a-.48,v),B=at(s.b+.48,v);
-            // The fixed wayfinding board stands along the east side of
-            // the south walk. Follow the existing Liner100 inside corner.
-            const path=s.mall10==='S'&&v>7?[at(s.a-1,6.358),at(s.a+1.68,6.358),at(s.a+2.91,v),B]:[A,B];
-            for(let j=1;j<path.length;j++){
-               walk(path[j-1],path[j],q.key+' plaza '+s.mall10+' '+v);
-               walk(path[j],path[j-1],q.key+' reverse '+s.mall10+' '+v,true)
-            }
+         test(s.motor&&s.broad&&s.strips===12&&s.driveWidth===41,'active lane',q.key,s.a);
+         for(const dir of [-1,1])for(const lane of [...Boulevard10.lanes,22.15]){
+            const A=at(s.a+.12,dir*lane),B=at(s.b-.12,dir*lane);
+            walk(A,B,q.key+' arterial '+dir+' '+lane,lane<21);
+            walk(B,A,q.key+' reverse '+dir+' '+lane,lane<21)
          }
-         const mid=H?x+Math.sign((s.a+s.b)/2-x)*q.sx/2:z+Math.sign((s.a+s.b)/2-z)*q.sz/2;
-         for(const k of [-2.94,0,2.94])walk(at(mid+k,-8.361),at(mid+k,8.361),q.key+' door crossing');
-         for(const d of [s.a+3.55,s.b-3.55]){
-            for(let v of [-3.03,3.03]){
-               const u=at(d,v),o=solidAtFoot(u.x,u.z,u.y,.1,1.8,false);
-               test(o?.kind==='post','missing bollard',q.key,s.mall10,v);thresholds++
-            }
+         const d=s.zebras.find(v=>abs(v-(H?x:z))<23.02);
+         test(Number.isFinite(d),'hub zebra',q.key,r.orientation);
+         if(Number.isFinite(d))for(const v of [-.68,0,.68]){
+            walk(at(d+v,-22.15),at(d+v,22.15),q.key+' crosswalk');
+            thresholds++
          }
          for(let b of s.frontage){
-            const d=H?b.x:b.z;walk(at(d,-8.45),at(d,8.45),'shop access '+q.key);shopEntries++
+            const u=H?b.x:b.z;
+            const e=(H?b.z-r.cross:b.x-r.cross)>0?1:-1;
+            walk(at(u,e*22.15),b.entry,'shop access '+q.key);shopEntries++
          }
          plazas++
       }
       const live=p.legs.filter(s=>s.traffic).length;
       test(p.legs.every(s=>s.motor&&s.driveWidth>8)&&live>0,'bypass',q.key,live);
-      districts.push({key:q.key,motor,walk:p.plazas.map(s=>s.mall10),ports:berths,legs:p.legs.length,live})
+      districts.push({key:q.key,motor,trunk:p.plazas.map(s=>[s.road.orientation,s.a,s.b]),ports:berths,legs:p.legs.length,live})
    }
    test(districts.length===9,'districts');
  }finally{

@@ -86,7 +86,8 @@
        }
        sample++
      }
-     record(seen.size===8,'八类店铺',q.key,seen.size)
+     record(q.byShop.every((list,k)=>list.length===q.buildings.filter(b=>b.kind===k).length),'保留的街铺索引',q.key);
+     record(['fashion','food','play','home','tech','luxury','culture','cafe'].every(k=>q.mall.counts[k]>0),'商场八类店铺',q.key)
    }
  }finally{
    if(Trips.active)Trips.leave(true);if(state.modal)closeSheet();state.seat=seat;state.peer=peer;

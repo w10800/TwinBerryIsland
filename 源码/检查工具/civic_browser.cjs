@@ -35,6 +35,7 @@ const ok=async(...args)=>{let s=await call(...args);assert.equal(s.ok,true,s.mes
 const act=(p,k,a,key)=>ok(p,'act',k,a,...(key?[key]:[]));
 const denied=async(code,...args)=>{let s=await call(...args);assert.equal(s.ok,false);assert.equal(s.code,code)};
 const login=()=>crypto.randomBytes(16).toString('hex');
+const outfit={model:'blue',hair:'bob',top:'sailor',bottom:'trousers',face:'square',body:'soft',glasses:'dark'};
 const participant=async(tab,u)=>{
  await tab.goto(u);
  await tab.waitForFunction(()=>window.civic?.ready);
@@ -264,19 +265,26 @@ async function runFile(){
  const a=login(),b0=login();
  await p.evaluate(()=>{
    const key='twinberry.civic9',v=JSON.parse(localStorage.getItem(key));
-   delete v.guest.postcards;delete v.guest.luggage;
+   delete v.guest.postcards;delete v.guest.luggage;delete v.guest.appearance;
    localStorage.setItem(key,JSON.stringify(v))
  });
  await act(p,'buy',{item:'milk'});
  await act(p,'withdraw',{amount:400});
  const trip=await useVisitorServices(p);
  await denied('OUTFIT',p,'act','wear',{item:'water'});
+ assert.deepEqual((await ok(p,'refresh')).profile.appearance,{});
+ await denied('OUTFIT',p,'act','dress',{item:'orchid',appearance:outfit});
  await act(p,'buy',{item:'orchid'});
- assert.equal((await act(p,'wear',{item:'orchid'})).profile.wear,'orchid');
+ const dress=await act(p,'dress',{item:'orchid',appearance:outfit});
+ assert.equal(dress.delta,0);assert.equal(dress.profile.wear,'orchid');
+ for(const appearance of [null,[],{top:1},{model:'guide'},{wear:'grove'},{face:'toString'}])
+   await denied('APPEARANCE',p,'act','dress',{item:'',appearance});
+ assert.equal((await ok(p,'refresh')).profile.wear,'orchid');
  assert.equal((await act(p,'stash',{item:'orchid'})).profile.wear,'');
  await act(p,'reclaim',{item:'orchid'});await act(p,'wear',{item:'orchid'});
  const owner=await ok(p,'register','贝贝',a);
  assert.equal(owner.profile.wear,'orchid');
+ assert.deepEqual(owner.profile.appearance,outfit);
  assert.deepEqual(owner.profile.postcards,trip.postcards);
  assert.equal(owner.profile.inventory.milk,1);
  await act(p,'build',{id:'B01',kind:'shop',style:2});
@@ -286,6 +294,7 @@ async function runFile(){
  await ok(p,'logout');await p.reload();await p.waitForFunction(()=>window.civic?.ready);
  const visitor=await ok(p,'register','游客2',b0);
  assert.notEqual(visitor.profile.id,owner.profile.id);
+ assert.deepEqual(visitor.profile.appearance,{});
  assert.deepEqual(visitor.profile.postcards,[]);assert.deepEqual(visitor.profile.luggage,{});
  await denied('MATERIAL',p,'act','reclaim',{item:'berry',qty:1});
 
@@ -295,6 +304,7 @@ async function runFile(){
  await ok(p,'logout');
  await denied('LOGIN',p,'login','贝贝',b0);
  const restored=await ok(p,'login','贝贝',a);
+ assert.deepEqual(restored.profile.appearance,outfit);
  assert.deepEqual(restored.profile.postcards,trip.postcards);assert.deepEqual(restored.profile.luggage,trip.luggage);
  assert.equal(restored.profile.position.y,35.66);assert.equal(restored.plots[0].earnings,8);
  const settled=await act(p,'settle',{id:'B01'});assert.equal(settled.delta,8);
@@ -378,11 +388,15 @@ async function runHost(){
  assert.equal(r2.peer.x,-1100);assert.equal(r2.peer.y,408);assert.equal(r2.peer.z,-1460);
  assert.equal(r2.peer.speed,124);assert.equal(r2.peer.trip.kind,'summitGlide');
  assert.equal(r1.clock.revision,r2.clock.revision);
- await sync(a,'forestclock10',{outfit:3,trip:{kind:'beachSurf',speed:9,angle:1.25,id:53}});
- const rider=await sync(d,'oceanclock1701',{outfit:9999});
+ const saved=await act(a,'dress',{item:'',appearance:outfit});
+ assert.deepEqual(saved.profile.appearance,outfit);
+ await sync(a,'forestclock10',{outfit:3,appearance:{...outfit,note:'private',fabric:'bogus',eyes:9},trip:{kind:'beachSurf',speed:9,angle:1.25,id:53}});
+ const rider=await sync(d,'oceanclock1701',{outfit:9999,appearance:['red']});
+ assert.deepEqual(rider.peer.appearance,outfit);
  assert.equal(rider.peer.outfit,3);
  assert.deepEqual(rider.peer.trip,{kind:'beachSurf',speed:9,angle:1.25,id:53});
- assert.equal((await sync(a,'forestclock10',{})).peer.outfit,0);
+ const noLook=(await sync(a,'forestclock10',{})).peer;
+ assert.equal(noLook.outfit,0);assert.deepEqual(noLook.appearance,{});
  assert(!JSON.stringify(r2).includes(name));assert(!JSON.stringify(r1).includes(pwd));
  await sync(a,'forestclock10',{clock:{rate:10}});
  const active=await sync(d,'oceanclock1701',{});

@@ -301,19 +301,20 @@ const Jet10=(()=>{
   });
   // Relative transform from the chest's rest pivot. Reusing the existing
   // two-link IK and grip ensures the local and remote hands agree.
-  const bind=casts[index?'blue':'red'].joints;
-  const offset=new T.Matrix4().makeTranslation(-bind[1][0],-bind[1][1],-bind[1][2]),localM=new T.Matrix4();
+  const offset=new T.Matrix4(),localM=new T.Matrix4();
   wing.controls=controls;
   wing.pose=(t,speed=0,bank=0,lift=3)=>{
    time.value=t;wing.open=clamp(lift,0,3)
   };
-  const restPose=new T.Matrix4(),handScale=index?1:.901,localGrips=[1,-1].map(sign=>{
+  const restPose=new T.Matrix4(),grips=[.901,1].map(handScale=>[1,-1].map(sign=>{
     const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(1.43,sign*PI*.5,0,'YXZ'));
     m.setPosition(-sign*.045*handScale,-.094*handScale,-.008*handScale);
     return m.scale(new V(handScale,.887*handScale,.887*handScale))
-  });
+  }));
   let open=1,previous=-1;
   wing.fit=(avatar,t,speed=0,bank=0,vy=0)=>{
+   const blue=avatar.type==='blue',bind=casts[avatar.type].joints,localGrips=grips[+blue];
+   offset.makeTranslation(-bind[1][0],-bind[1][1],-bind[1][2]);
    const bones=avatar.bones,hip=bones[0],chest=bones[1];
    const run=clamp(speed/25,0,1),fast=clamp((speed-21)/21,0,1),up=clamp(vy/11,-1,1);
    const roll=clamp(bank,-.4,.4),load=clamp(.401+.216*run+.225*fast+.244*up+.071*abs(roll),.19,1);
@@ -343,7 +344,7 @@ const Jet10=(()=>{
    const elapsed=t-previous;previous=t;
    if(nearWall)open=0;
    else open=elapsed<0||elapsed>.48?1:1.-(1.-open)*Math.exp(-elapsed*9.7);
-   let width=(index?.261:.244)+open*(.269-.028*fast+.005*cos(t*2.4));
+   let width=(blue?.261:.244)+open*(.269-.028*fast+.005*cos(t*2.4));
    wing.half=width;
    for(let i=0;i<2;i++){
       const s=i?-1:1,stick=controls[i];

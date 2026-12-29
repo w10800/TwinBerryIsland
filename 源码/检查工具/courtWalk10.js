@@ -72,6 +72,18 @@
    place(home.x,home.z,home.yaw,home.pitch,home.y);cam.position.copy(pose);cam.quaternion.copy(rot);cam.updateMatrixWorld()
  }
  report.towns=summary.size;report.types=types.size;report.metres=f(report.metres);
- check(report.towns===28&&report.types===6&&report.walks>=48&&report.benches>48,'覆盖');
+ // Re-parcelled arcades are on level one of the new destination.
+ for(const m of Galleria10.malls){
+    for(const a of m.walks){
+       const c=a.c,axis=c.h?1:0;
+       check(bySpot(a.id)&&warpSite(a.id)&&warpSite(a.id,1)&&c.stores.length>=2,'步行街入口',a.id);
+       const start={x:a.x,y:m.G,z:a.z},end={x:axis?c.r-2:c.x,y:m.G,z:axis?c.z:c.b-2};
+       const prev=partial9.traffic;partial9.traffic=null;
+       try{walk([start,end,start],'穿过商场首层')}finally{partial9.traffic=prev}
+       summary.add(m.q);report.walks++
+    }
+ }
+ report.towns=summary.size;
+ check(report.towns===28&&report.types===6&&report.walks===56&&report.benches===CourtWalk10.rows.reduce((a,b)=>a+b.places.length,0),'覆盖');
  return report
 })()

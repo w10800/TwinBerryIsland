@@ -49,14 +49,17 @@ function meadowMarkings10(){
           let part=clip(points,p=>p[0]-a.d);
           part=clip(part,p=>b.d-p[0]);
           if(part.length<3)continue;
-          for(let e of [-1,1]){
-             const seq=clip(part,p=>e*((p[1]+10)*len-20*(p[0]-a.d)));
+          const profile=Arteries10.section;
+          for(let i=1;i<profile.length;i++){
+           const l=profile[i-1],r=profile[i];
+           const lane=clip(clip(part,p=>p[1]-l),p=>r-p[1]);
+           if(lane.length<3)continue;
+           for(let e of [-1,1]){
+             const seq=clip(lane,p=>e*((p[1]-l)*len-(r-l)*(p[0]-a.d)));
              if(seq.length<3)continue;
              const toWorld=([t,w])=>{
-                const u=(t-a.d)/len,v=(w+10)/20;
-                // The (1,0) vertex is on the outside edge of the first
-                // triangle; (0,1) is the corresponding second edge.
-                const s=e<0?10*(u-1):10*(2*v-u-1),k=w-s;
+                const u=(t-a.d)/len;
+                const s=e<0?l*(1-u):w-r*u,k=w-s;
                 const x=a.x+(b.x-a.x)*u+s*a.nx+k*b.nx;
                 const z=a.z+(b.z-a.z)*u+s*a.nz+k*b.nz;
                 return [x,a.y+(b.y-a.y)*u+lift,z]
@@ -69,6 +72,7 @@ function meadowMarkings10(){
                 if(face>0)m.face(A,B,C,A,col,paint);else m.face(A,C,B,A,col,paint);
                 site.triangles++
              }
+           }
           }
        }
     }
@@ -78,41 +82,41 @@ function meadowMarkings10(){
     }
     // Black out only the inherited broken lines and yellow median beneath
     // the crossing. Both cycle strips retain their original clear widths.
-    field(0,0,5.087,12.136,0x535e64,.009);
-    for(let k=-7;k<=7;k++){
+    field(0,0,5.087,2*Arteries10.curb,0x535e64,.009);
+    for(let k=-25;k<=25;k++){
        const w=k*.785;
        field(0,w,4.356,.419,white);
        site.stripes.push(road.at(d,w))
     }
     for(let e of [-1,1]){
-       const w=-e*3.013;
-       field(-e*3.669,w,.293,5.554,white);
-       field(-e*6.718,w,.116,5.558,cream);
-       for(let j=0;j<6;j++){
-          const v=-e*(.734+.909*j);
+       const w=-e*10.75;
+       field(-e*3.669,w,.293,18.919,white);
+       field(-e*6.718,w,.116,18.919,cream);
+       for(let j=0;j<20;j++){
+          const v=-e*(1.49+.971*j);
           polygon([[d-e*4.442,v-.318],[d-e*4.442,v+.318],[d-e*5.586,v]],white);
           site.yield.push(road.at(d-e*4.951,v))
        }
-       for(let k of [1.547,4.535]){
+       for(let n=0;n<6;n++){
+          const k=1+(n+.5)*road.laneWidth;
           const u=d-e*11.746,w=-e*k;
           const a=[u+e*1.516,w],b=[u-e*1.516,w-.783],c=[u-e*1.516,w+.783];
           const tr=([x,z])=>[u+.769*(x-u),w+.695*(z-w)];
           polygon([a,b,tr(b),tr(a)],gold);
-          polygon([a,c,tr(c),tr(a)],gold)
+          polygon([a,c,tr(c),tr(a)],gold);
+          field(-e*13.254,w,.169,1.576,gold)
        }
-       field(-e*13.254,-e*1.547,.169,1.576,gold);
-       field(-e*13.254,-e*4.535,.169,1.576,gold);
        // Amber tactile fields and flush reflectors stop at the cycle line.
-       field(0,6.478*e,4.183,.424,0xe6ae53,.017);
-       for(let j=-8;j<=8;j++)field(j*.238,6.478*e,.049,.311,0x976737,.027);
-       for(let k of [-1,1])field(k*2.492,e*6.84,.133,1.322,white);
-       // Diagram signs stay beyond the 8.15 m walk line. Skip an occupied
+       field(0,20.978*e,4.183,.424,0xe6ae53,.017);
+       for(let j=-8;j<=8;j++)field(j*.238,20.978*e,.049,.311,0x976737,.027);
+       for(let k of [-1,1])field(k*2.492,e*21.34,.133,1.322,white);
+       // Diagram signs stay beyond the 22.15 m walk line. Skip an occupied
        // site rather than placing a post in a bridge rail or a park path.
        for(let back of [11.82,15.91,19.66,23.28]){
           const u=d-e*back,seg=road.row.find(a=>a.next&&a.d<=u&&u<=a.next.d);
           if(!seg||seg.mask||u<93||u>road.length-93)continue;
-          const p=road.at(u,-e*9.41),x=p.x,z=p.z,y=Arteries10.surface(x,z,Infinity);
-          if(!Number.isFinite(y)||survey.places.some(p=>hypot(x-p.lot.landing.x,z-p.lot.landing.z)<6.87))continue;
+          const p=road.at(u,-e*23.41),x=p.x,z=p.z,y=Arteries10.surface(x,z,Infinity);
+          if(!Number.isFinite(y)||Arteries10.lamps.some(l=>hypot(x-l.x,z-l.z)<2.51)||survey.places.some(p=>hypot(x-p.lot.landing.x,z-p.lot.landing.z)<6.87))continue;
           if(posts.some(p=>hypot(x-p.x,z-p.z)<6.21))continue;
           const a=atan2(-e*seg.tx,-e*seg.tz),c=cos(a),s=sin(a),turn=[0,a,0];
           const pos=(U,h,V)=>[x+c*U+s*V,y+h,z+c*V-s*U];
@@ -139,6 +143,7 @@ function meadowMarkings10(){
     }
     m.end()
  }
+ Arteries10.furnish(survey.crossings);
  for(let q of survey.crossings)build(q);
  return survey.markings={root,sites,posts,paint}
 }

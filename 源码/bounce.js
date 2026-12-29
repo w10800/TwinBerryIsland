@@ -22,6 +22,12 @@ const globalField=(()=>{
    return {grid,field,height:cache.height}
  }
  const core=volume(fieldCache,'港湾 · 漫反射与天光');
+ // Each baked probe volume uses building-local coordinates. Move its
+ // origin along with the civic lobby at the widened junction.
+ for(const a of courtCache.anchors){
+    const site=CitySquares10.all.find(s=>s.id===a[0]);
+    if(site){a[1]=site.x;a[2]=site.y;a[3]=site.z}
+ }
  const outer=volume(courtCache,'城区 · 室内灯光与天光');
  const local=new T.Vector4(),patch=new T.Vector4(0,0,0,core.height);
  const uniforms={thermalGrid:{value:core.grid},irradianceCache:{value:core.field},
@@ -62,21 +68,41 @@ const globalField=(()=>{
      point.xz+=fieldSlot10.xy;
   }
   if(max(abs(point.x),abs(point.z))>${side*4-.1})return vec4(0.);
+  if(point.y<.54)return vec4(0.);
+  // Each cell spans 20 intervals. End samples which were equal before
+  // WebP compression can pick up unrelated chroma from the packed row
+  // next to them. Reconstruct the last interval *in world space* from
+  // the two interior texels. Both sides choose the identical pair. Two
+  // crossing borders select all four cells, including partial-height ones.
   vec2 centre=point.xz*.125;
-  vec2 local=fract(centre);
-  vec4 tile=floor(texture2D(thermalGrid,(floor(centre)+${side/2+.5})/${side}.)*255.+.5);
-  float zone=tile.x+256.*tile.y-1.;
-  float highest=precinct?1.1+.5*(tile.w-1.):8.7+.6*(tile.w-24.);
-  if(zone<0.||point.y<.54||point.y>highest+.96)return vec4(0.);
-  float h=clamp(precinct?2.*(point.y-1.1):min(min(5.*(point.y-1.1),8.+(point.y-2.7)*2.5),23.+(point.y-8.7)/.6),0.,tile.w-1.0001);
-  float row=zone+floor(h);
-  vec3 color=mix(getProbe(row,local),getProbe(row+1.,local),fract(h));
-  vec4 adjacent=mod(floor(tile.z/vec4(1.,2.,4.,8.)),2.);
-  vec4 border=smoothstep(vec4(0.),vec4(.2),vec4(local.x,1.-local.x,local.y,1.-local.y));
-  vec4 feather=mix(border,vec4(1.),adjacent);
-  float blend=min(min(feather.x,feather.y),min(feather.z,feather.w));
-  float edge=smoothstep(.59,1.36,point.y)*(1.-smoothstep(highest-.48,highest+.92,point.y));
-  return vec4(color*color,edge*blend*(precinct?fieldOrigin10.w:1.));
+  vec2 cell=floor(centre-.05);
+  vec2 st=centre-cell;
+  vec2 mix10=clamp((st-.95)*10.,0.,1.);
+  vec4 energy=vec4(0.);
+  for(int j10=0;j10<2;j10++){
+    if(j10>0&&mix10.y<=0.)break;
+    for(int i10=0;i10<2;i10++){
+      if(i10>0&&mix10.x<=0.)break;
+      vec2 delta=vec2(float(i10),float(j10));
+      vec2 coord=(cell+delta+${side/2+.5})/${side}.;
+      vec4 tile=floor(texture2D(thermalGrid,coord)*255.+.5);
+      float zone=tile.x+256.*tile.y-1.;
+      float highest=precinct?1.1+.5*(tile.w-1.):8.7+.6*(tile.w-24.);
+      if(zone<0.||point.y>highest+.96)continue;
+      vec2 local=clamp(st-delta,.05,.95);
+      float h=clamp(precinct?2.*(point.y-1.1):min(min(5.*(point.y-1.1),8.+(point.y-2.7)*2.5),23.+(point.y-8.7)/.6),0.,tile.w-1.0001);
+      float row=zone+floor(h);
+      vec3 color=mix(getProbe(row,local),getProbe(row+1.,local),fract(h));
+      vec4 adjacent=mod(floor(tile.z/vec4(1.,2.,4.,8.)),2.);
+      vec4 border=smoothstep(vec4(0.),vec4(.2),vec4(local.x,1.-local.x,local.y,1.-local.y));
+      vec4 feather=mix(border,vec4(1.),adjacent);
+      float blend=min(min(feather.x,feather.y),min(feather.z,feather.w));
+      float edge=smoothstep(.59,1.36,point.y)*(1.-smoothstep(highest-.48,highest+.92,point.y));
+      vec2 weight=mix(1.-mix10,mix10,delta);
+      energy+=vec4(color*color,1.)*(edge*blend*weight.x*weight.y);
+    }
+  }
+  return vec4(energy.rgb/max(.00001,energy.a),energy.a*(precinct?fieldOrigin10.w:1.));
  }`;
  return {uniforms,code,select,images:[core.field,outer.field],get marker(){return local.w}}
 })();

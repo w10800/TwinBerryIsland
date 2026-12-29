@@ -138,22 +138,28 @@ const Haven=(()=>{
   for(let i of [0,1])m.panel(x,y+h*i,z,w+.016,.008,d+.012,c,wool,.003,[0,a,0])
  }
  function decor(parent,x,y,z,w,h,turn=0){
-   const art=canvasTexture(448,318,(q,a,b)=>{
-    q.fillStyle='#e9dec7';q.fillRect(0,0,a,b);
-    q.fillStyle='#bf6850';q.beginPath();q.arc(298,84,53,0,TAU);q.fill();
-    for(let i=0;i<4;i++){
-     q.fillStyle=['#bebb94','#91a48a','#657c63','#354e46'][i];
-     q.beginPath();q.moveTo(0,b);
-     for(let j=0;j<a+1;j++)q.lineTo(j,118+i*42+24*sin(j*.016+1.25*i)+9*cos(j*.033+i*.51)+3*sin(j*.17));
-     q.lineTo(a,b);q.fill()
-    }
-   });
-   const plate=printOn(parent,art,x,y,z,w,h,turn,false);
+   const entry=decor.sequence=(decor.sequence??-1)+1;
+   const plate=Art103.print(parent,(entry+7)%Art103.size,x,y,z,w,h,turn);
+   // Use a personal material on the photo wall, retaining the shared,
+   // immutable print for any room that has no postcard yet.
+   const original=plate.material;
+   plate.material=R8.phong('相片 · 岛上纪念册',0xffffff,14,0x121212,
+      {map:original.map,emissiveMap:null,side:T.FrontSide});
+   plate.material.userData.islandLight=true;
+   plate.material.customProgramCacheKey=original.customProgramCacheKey;
+   plate.material.onBeforeCompile=original.onBeforeCompile;
+   const art=plate.material.map;
+   let last=null;
    const display=()=>{
     const p=Trips.book.photos[Trips.book.postcard];
+    if(!p||last!==p.jpg){
+       last=p?.jpg;
+       if(plate.material.map!==art){plate.material.map.dispose();plate.material.map=art;plate.material.needsUpdate=true}
+    }else return;
     if(!p)return;
     const img=new Image();img.onload=()=>{
-     if(plate.material.map!==art)plate.material.map.dispose();const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;plate.material.map=tex;plate.material.needsUpdate=true
+     if(last!==p.jpg)return;
+     if(plate.material.map!==art)plate.material.map.dispose();const tex=new T.Texture(Trips.mountPhoto(img,w/h));tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;plate.material.map=tex;plate.material.needsUpdate=true
     };img.src=p.jpg
    };
    Trips.snapshots.add(display);return plate
@@ -246,4 +252,3 @@ const Haven=(()=>{
  })();
  return {lodge,light,shadeCode,stone,cove,warm,copper,smoke,lightOak,blue,drape,plate,cup,book,decor,blueprints}
 })();
-

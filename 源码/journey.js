@@ -60,7 +60,7 @@ const Trips=(()=>{
  function count(){return list.filter(([id])=>book.done[id]).length}
  function update(){
    $('journalCount').textContent=count()+'/8';
-   $('itinerary').title='云瀑山 · '+count()+' 处已体验 · Y';
+   $('itinerary').title='旅行手记 · 双莓约会和云瀑八景 · '+count()+' 处已体验 · Y';
  }
  function finish(id,msg='',quiet=false){
    const found=list.find(([k])=>id===k);
@@ -102,10 +102,12 @@ const Trips=(()=>{
    let label=payload?nameOf(payload.kind):'';
    const html=`<div class="journeyHead"><div><b>草莓岬 · 月牙湾 · 蓝莓岸</b><small>前往后按 E 互动，或选「开始玩」直接体验。</small></div><strong>${count()} / 8</strong></div>
    ${canJoin()?'<button class="principal" id="joinNow">加入'+peerNow()+' · '+label+'</button>':''}
+   <div class="bayLinks103"><button id="moonDatesLink">双莓约会 <span>四处惊喜</span></button>
+   <button id="visitBayLink">月牙湾导览 <span>按楼层找</span></button></div>
    <div id="journeyCards">${list.map(([key,title,sub],i)=>'<button data-trip="'+key+'"><i>'+(book.done[key]?'✓':'0'+(i+1))+'</i><span><b>'+title+'</b><small>'+sub+'</small></span></button>').join('')}</div>
    <div id="journeyDetail"><div id="journeyText"></div><div class="row"><button id="tripWalk">指路</button><button id="tripWarp">前往</button><button class="principal" id="tripDo">开始玩　↗</button></div></div>
    <div class="journeyLinks"><button id="tripAlbum">纪念册 · ${book.photos.length}</button><button id="tripViews">实机取景</button><button id="tripRoutes">三条游线</button><button id="mountMap">全岛地图</button></div>`;
-   sheet('itinerary','云瀑山 · 八处体验',html);$('sheet').className='itinerary';
+   sheet('itinerary','旅行手记',html);$('sheet').className='itinerary';
    function select(k){
     const item=list.find(x=>x[0]===k);if(!item)return;
     chosen=k;
@@ -121,6 +123,8 @@ const Trips=(()=>{
    $('mountMap').onclick=()=>showMap(chosen);
    $('tripAlbum').onclick=album;
    $('tripRoutes').onclick=routes;
+   $('moonDatesLink').onclick=()=>MoonDate103.browse();
+   $('visitBayLink').onclick=()=>BayDirectory103.browse();
    $('tripViews').onclick=()=>Lookout.start();
    if($('joinNow'))$('joinNow').onclick=join;
    select(chosen)
@@ -135,6 +139,7 @@ const Trips=(()=>{
    shortcuts[id](guest);return true
  }
  function nameOf(k){
+   if(k==='moonDate103')return MoonDate103.title(peer());
    if(k==='groveBird10')return partial9.woodlandGardens?.invite(peer())?.title||'林间观鸟';
    if(k==='meadowSport10'||k==='meadowPicnic10'){
       const field=partial9.meadowParks?.byId.get('meadowG'+String(peer()?.route||0).padStart(2,'0'));
@@ -142,13 +147,34 @@ const Trips=(()=>{
    }
    if(k==='jadeIncline10')return '东湾 · 听岚斜梯';if(k==='pearlCruise10')return '栖光号 · 环岛游船';if(k==='passRoad10')return 'M1 云脊号';if(k==='karst10')return '云瀑地下河';if(k==='riverRide10')return 'T4 银帆线';if(k==='coastRide10')return 'A3 海风号';if(k==='townLiner')return '城际观光接驳';if(k==='airportRail')return '晴川机场快线';if(k==='isletFerry10')return '离岛快艇';if(k==='airTour10')return '双莓航空观光航班';if(k==='lift10')return '观景电梯';if(k==='greenBus')return 'T3 榕岸电车';if(k==='blockPutt10')return '云石三洞推杆园';if(k==='skyCable')return '云瀑连山索道';if(k==='lantern')return '海上灯阵';if(k==='bus9')return '环岛班车';if(k==='harborFerry')return '双莓快船';if(k.startsWith('summit'))return ({summitRail:'山地列车',summitGlide:'高空滑翔',summitHike:'环山徒步',summitWatch:'临海悬廊'})[k]||'山间体验';if(k==='home')return '山居 · 同伴邀请';return list.find(a=>a[0]===k)?.[1]||'山间体验'}
  const snapshots=new Set();
- function snapshot(label,cb=()=>{}){shot={label,cb}}
+ function snapshot(label,cb=()=>{}){
+   shot={label,cb,full:active?.kind==='moonDate103'||active?.wholeFrame===true}
+ }
+ // Mount tall prints in a paper mat on the fixed landscape frames. The
+ // file saved in the journal retains the entire view on the taking device.
+ function mountPhoto(img,ratio){
+   const w=img.naturalWidth,h=img.naturalHeight;
+   if(!(w&&h)||Math.abs(w/h-ratio)<.018)return img;
+   const c=document.createElement('canvas');
+   c.width=720;c.height=Math.round(c.width/ratio);
+   const k=.953*min(c.width/w,c.height/h),x=(c.width-w*k)/2,y=(c.height-h*k)/2;
+   const g=c.getContext('2d');
+   g.fillStyle='#eee2c9';g.fillRect(0,0,c.width,c.height);
+   g.strokeStyle='#ac9272';g.strokeRect(x-2,y-2,w*k+4,h*k+4);
+   g.drawImage(img,x,y,w*k,h*k);return c
+ }
  function afterFrame(){
    if(!shot)return;let job=shot;shot=null;
    const buffer=document.createElement('canvas'),width=canv.width,height=canv.height;
-   buffer.width=720;buffer.height=405;
-   const k=min(width/720,height/405);
-   buffer.getContext('2d').drawImage(canv,(width-720*k)/2,(height-405*k)/2,720*k,405*k,0,0,720,405);
+   if(job.full){
+      const scale=min(1,900/max(width,height));
+      buffer.width=Math.max(1,Math.round(width*scale));buffer.height=Math.max(1,Math.round(height*scale));
+      buffer.getContext('2d').drawImage(canv,0,0,buffer.width,buffer.height)
+   }else{
+      buffer.width=720;buffer.height=405;
+      const k=min(width/720,height/405);
+      buffer.getContext('2d').drawImage(canv,(width-720*k)/2,(height-405*k)/2,720*k,405*k,0,0,720,405)
+   }
    const v=buffer.toDataURL('image/jpeg',.882);
    keep(job.label,v);job.cb(v)
  }
@@ -160,7 +186,9 @@ const Trips=(()=>{
     else book.photos.length=10
    }
    if(!book.fixedPicture)book.postcard=0;
-   store();for(let fn of snapshots)fn();toast(label+' · 已收进纪念册',2.4)
+   store();for(let fn of snapshots)fn();
+   const message=stored?'已收进纪念册':'设备空间不足，请在离开前下载';
+   if(active?.notice)active.notice(message);else toast(label+' · '+message,2.4)
  }
  function album(latest=false){
    let pics=book.photos;
@@ -286,6 +314,7 @@ const Trips=(()=>{
  }
  function canJoin(){
   const p=peer();if(!p||!receivers[p.kind]||!(p.id>0)||p.done)return false;
+  if(p.kind==='moonDate103')return MoonDate103.invite(p);
   if(p.kind==='groveBird10')return !!partial9.woodlandGardens?.invite(p);
   if(p.kind==='home')return !!p.invite&&!p.lock&&Retreat.inside()?.id!==p.room;
   return true
@@ -302,7 +331,7 @@ const Trips=(()=>{
  }
  function net(){return active?{kind:active.kind,id:active.token,...active.net?.()}:extras.net?.()||null}
  function together(s=active){const a=peer();return a&&s&&a.kind===s.kind&&a.id===s.token?a:null}
- function hiddenPeer(){return !!(active?.draw||['cave','karst10','coral','peak','bus9'].includes(peer()?.kind)||peer()?.kind==='race')}
+ function hiddenPeer(){return !!(active?.draw||active?.kind==='moonDate103'||['cave','karst10','coral','peak','bus9'].includes(peer()?.kind)||peer()?.kind==='race')}
  function init(){
    $('itinerary').onclick=()=>show();$('exitTrip').onclick=()=>leave();update();
    for(let fn of snapshots)fn()
@@ -311,11 +340,10 @@ const Trips=(()=>{
    const p=peer();
    if(!p||p.kind==='home'&&!p.invite){lastRemote='';return}
    let stamp=p.kind+p.id;
-   if(lastRemote!==stamp&&canJoin()&&!together()&&!state.modal&&!active)toast(peerNow()+'在'+nameOf(p.kind)+' · 按 Y 加入',3.6);
-   if(together()&&lastRemote!==stamp&&$('toast').textContent.includes('按 Y 加入'))$('toast').classList.remove('up');
+   if(lastRemote!==stamp&&canJoin()&&!together()&&!state.modal&&!active)toast(peerNow()+'在'+nameOf(p.kind)+(touchMode?' · 打开旅行手记加入':' · 按 Y 加入'),3.6);
+   if(together()&&lastRemote!==stamp&&/按 Y 加入|打开旅行手记加入/.test($('toast').textContent))$('toast').classList.remove('up');
    lastRemote=stamp;
    extras.sync?.(p)
  }
- return {get active(){return active},get stored(){return stored},list,shortcuts,receivers,placeList,extras,handlers,book,adjustBook,store,point,arrive,menu,pick,play,show,album,finish,snapshot,keep,snapshots,afterFrame,begin,leave,panel,status,key,press,axis,look,tick,camera,gaze,lens,cast,net,clock,sync,peer,seenRemote,together,canJoin,join,init,hiddenPeer}
+ return {get active(){return active},get stored(){return stored},list,shortcuts,receivers,placeList,extras,handlers,book,adjustBook,store,point,arrive,menu,pick,play,show,album,finish,snapshot,mountPhoto,keep,snapshots,afterFrame,begin,leave,panel,status,key,press,axis,look,tick,camera,gaze,lens,cast,net,clock,sync,peer,seenRemote,together,canJoin,join,init,hiddenPeer}
 })();
-

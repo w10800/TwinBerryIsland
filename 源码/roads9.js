@@ -107,7 +107,7 @@ const Roads9=(()=>{
  const west=addLine('west','岚谷路',16,[[-236,-525],[-187,-525,17],[-185,-437],[-185,-390],
    [-185,-346],[-188,-290],[-188,-233,17],[-255,-233,12],[-255,-256]]);
  // Replace just the rounded cap: the incoming road supplies the new T.
- const gate9=typeof coastalLinks100==='function'?[west.dist[1],west.dist[25]]:null;
+ const gate9=typeof coastalLinks100==='function'?[coastalLinks100().valleyCut??west.dist[1],west.dist[25]]:null;
  if(gate9)west.valleyGate=gate9;
  const east=addLine('east','蓝莓环路',16,[[462,-1026],[462,-903],[462,-748],[462,-500],[462,-390],[462,-320],[462,-170,24],[660,-170,24],[660,-232]]);
  const factory=addLine('factory','山泉工坊路',16,[[380,-1140],[380,-1026,18],[462,-1026],[688,-1026]]);
@@ -286,6 +286,7 @@ const Roads9=(()=>{
    const close=modelAt('路灯 · 黄铜节点和检修盖',mid.x,mid.z,112,false);
    const input=[l,r],insert=x=>{if(x>l+.001&&x<r-.001)input.push(x)};
    for(let x of line.dist)insert(x);
+   if(line.valleyGate)insert(line.valleyGate[0]);
    if(line.id==='west'&&l===0)for(let d=.32;d<6.7;d+=.32)insert(d);
    if(line.id==='board'&&l===0)insert(4.102);
    for(let [x,z] of line.clip){insert(x);insert(z)}

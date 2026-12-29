@@ -9,14 +9,14 @@ const LakeLinks100=(()=>{
  // Existing unguarded left verge, clear of the bus lane and of both piers.
  const stop=(road.row[150].d+road.row[151].d)*.5;
  const east={x:street.cross+4.388,z:street.a+3.26,y:town.G};
- const west=road.at(stop,-8.079);
+ const west=road.at(stop,-road.verge);
  const plans=[
   {label:'星环湖畔北街',entry:east,edge:[east.x,street.a+.117],via:[
     [3440.388,-2172],[3447,-2194],[3474,-2210],[3524,-2218],[3574,-2232],
     [3627,-2271],[3646,-2318],[3673,-2365],[3706,-2389],[3745,-2417],
     [3761,-2456],[3751,-2516],[3764,-2559],[3808,-2604]]},
-  {label:'镜湖公路南侧',entry:west,edge:[road.at(stop,-9.869).x,road.at(stop,-9.869).z],
-    via:[[-4621.82,-2989.61],[-4623.63,-2983.35],[-4614.1,-2961.49],
+  {label:'镜湖公路南侧',entry:west,edge:[road.at(stop,.131-road.width/2).x,road.at(stop,.131-road.width/2).z],
+    via:[[-4627.96,-2979.76],[-4626.39,-2973.23],[-4614.1,-2961.49],
        [-4605.522,-2944.701],[-4607.72,-2934.622]]}
  ];
  const cells=new Map(),key=(x,z)=>Math.floor(x/32)*1024+Math.floor(z/32);

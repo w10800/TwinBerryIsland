@@ -209,7 +209,7 @@ renderStamps();
       ['life','岛上生活','账号、钱包、酒店、建造与经营　L',()=>Life9.open()],
       ['partner','邀请同伴','两个人在同一座岛上生活　I',showRoom],
       ['journal','旅行手记','岛屿印章与探索进度　Tab',showPass],
-      ['outing','云瀑八景',Trips.canJoin()?'同伴正在活动，点此加入　Y':'上山、潜游和乘摩天轮　Y',()=>Trips.show()],
+      ['outing','旅行手记',Trips.canJoin()?'同伴正在活动，点此加入　Y':'双莓约会、云瀑八景与纪念册　Y',()=>Trips.show()],
       ['camera','画质与拍照','画质、镜头倍率、景深与照片　V',showCamera],
       ['time','岛上时间','设置天色和时间流速　K',skyMenu],
       ['help','操作指引','移动、载具和岛屿生活　/',help]
@@ -221,4 +221,3 @@ renderStamps();
  }
  $('help').onclick=pilotMenu;
  $('pilotBag').onclick=()=>{if(!state.modal&&!Trips.active&&!state.full)Life9.open('bag')};
-

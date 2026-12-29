@@ -74,7 +74,9 @@ function traverseGround(x,z,startFoot=P.y){
  if(climbStep>.351)return false;
  const y=grounded&&(diff>=-.445||climb)?base:max(base,P.y);
  if(!Number.isFinite(y))return false;
- const obstacle=solidAtFoot(x,z,y,radius,bodyHeight+(state.travel==='scooter'?.168:0));
+ const clearance=bodyHeight+(state.travel==='scooter'?.168:0);
+ if(partial9.doors10?.sweep(x,y,z,radius,clearance))return false;
+ const obstacle=solidAtFoot(x,z,y,radius,clearance);
  if(obstacle)return stepEdge10(x,z,startFoot,base,obstacle);
  if(state.travel==='scooter'){
   for(let i of [-.38,.515]){
@@ -161,33 +163,37 @@ function seek(dt){
   if(state.travel==='foil')return rideWave(x,z);
   return traverseGround(x,z,startFoot)
  }
- let rideZ=0;
+ let rideX=0,rideZ=0;
  for(let i=0;i<slices;i++){
   velX+=(dx-velX)*smooth;velZ+=(dz-velZ)*smooth;
   const time=state.time-(slices-i)*step;
-  const belt=!state.boat&&!state.travel&&grounded&&P.x>58&&P.x<92&&P.z> -320&&P.z< -306?
+  const walking=!state.boat&&!state.travel&&grounded;
+  const belt=walking&&P.x>58&&P.x<92&&P.z> -320&&P.z< -306?
     partial9.escalator?.(P.x,P.y,P.z,time):null;
+  const mall=walking&&!belt?partial9.galleria?.belt(P.x,P.y,P.z):null;
   if(!state.boat&&state.travel!=='foil')riseAndFall(step);
   if(belt)belt.advance(time+step);
-  const carry=belt&&grounded?belt.velocity*step:0;
-  const x=P.x+velX*step,z=P.z+velZ*step+carry,y0=P.y;
-  if(!carry&&abs(velX)+abs(velZ)<.0001)continue;
-  const z0=P.z;
+  const carry=belt&&grounded?belt.velocity*step:mall&&grounded?mall.vz*step:0;
+  const across=mall&&grounded?mall.vx*step:0;
+  const x=P.x+velX*step+across,z=P.z+velZ*step+carry,y0=P.y;
+  if(!carry&&!across&&abs(velX)+abs(velZ)<.0001)continue;
+  const x0=P.x,z0=P.z;
   const moved=tryMove(x,z);
   if(onBoard&&!state.travel)break;
   if(!moved){
-    if(abs(velX)>.0001&&!tryMove(x,P.z))velX*=.64;
+    if((across||abs(velX)>.0001)&&!tryMove(x,P.z))velX*=.64;
     if(onBoard&&!state.travel)break;
     if((carry||abs(velZ)>.0001)&&!tryMove(P.x,z,y0))velZ*=.64
   }
   if(carry&&abs(P.z-z0)>.000001)rideZ+=carry;
+  if(across&&abs(P.x-x0)>.000001)rideX+=across;
   if(onBoard&&!state.travel)break
  }
  if(state.boat){myBoat.yaw+=shortAngle(P.yaw-myBoat.yaw)*(1-Math.exp(-6*dt));if(hypot(P.x-20,P.z-31)>10)stamp('paddle')}
  state.swim=P.y<-.12&&!game.subsea()&&!state.boat&&state.travel!=='foil'&&grounded;
  if(state.swim&&state.travel==='scooter'){state.travel='';toast('滑板车已收好 · 按 R 换冲浪板',2)}
  // A standing passenger should neither bob nor play walking sounds.
- state.speed=hypot(P.x-oldX,P.z-oldZ-rideZ)/dt;
+ state.speed=hypot(P.x-oldX-rideX,P.z-oldZ-rideZ)/dt;
  walkTime+=state.speed*dt*1.36;
  if(!state.swim&&grounded&&!state.boat&&!state.travel&&(wasAir||state.speed>.183))
     partial9.foley?.foot(state.speed*dt,state.speed,wasAir);

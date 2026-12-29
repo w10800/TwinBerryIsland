@@ -104,7 +104,7 @@ def derive(password, salt, rounds=KDF_ROUNDS):
 def new_player(uid, cfg, now):
     start = cfg["start"]
     return {
-        "id": uid, "name": "游客", "guest": True, "wear": "",
+        "id": uid, "name": "游客", "guest": True, "wear": "", "appearance": {},
         "cash": start["cash"], "bank": start["bank"],
         "energy": start["energy"], "hunger": start["hunger"],
         "inventory": start["inventory"].copy(), "luggage": {}, "postcards": [],
@@ -257,9 +257,21 @@ def sell_interval(plot):
     return max(20, 60 // plot["level"])
 
 
+def appearance(raw, cfg, strict=False):
+    """Keep only known option IDs. Missing slots use that model's defaults."""
+    if not isinstance(raw, dict):
+        require(not strict, "请重新选择人物外观。", "APPEARANCE")
+        return {}
+    fields = cfg["appearance"]
+    chosen = {k: v for k, v in raw.items() if k in fields and isinstance(v, str) and v in fields[k]}
+    require(not strict or len(chosen) == len(raw), "有一项外观已不可用，请重新选择。", "APPEARANCE")
+    return chosen
+
+
 def advance(world, p, now, cfg):
     # Older saves predate the luggage desk and postcard album.
     p.setdefault("wear", "")
+    p["appearance"] = appearance(p.get("appearance"), cfg)
     p.setdefault("luggage", {})
     p.setdefault("postcards", [])
     # Wall time drives the economy. Moving the sky clock cannot accelerate a job.
@@ -357,13 +369,16 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
         bank = amount if action == "deposit" else -amount
         money(-bank, bank)
         label = "存款" if bank > 0 else "取款"
-    elif action == "wear":
+    elif action in ("dress", "wear"):
         label = "换回原装"
         if item != "":
             info = lookup(items, item)
             require(info.get("cloth") and p["inventory"].get(item, 0) > 0,
                     "请先把这件衣服放进背包。", "OUTFIT")
             label = "换上 · " + info["name"]
+        if action == "dress":
+            p["appearance"] = appearance(args.get("appearance"), cfg, strict=True)
+            label = "已保存人物与穿搭"
         p["wear"] = item
     elif action in ("buy", "sell", "use"):
         info = lookup(items, item)

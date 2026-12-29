@@ -42,7 +42,7 @@ function TownWays10(plan,groundY,coast){
    grove:[1739.6666661,-1964.7608794,1719.7207387,-1922.9060374,40.4600784,19.2359573],
    lake:[2852.6932614,-1863.4835101,2813.8328796,-1891.6608961,-28.3333318,38.9931059],
    jade:[6048.8768576,-2695.4076226,6019.6696361,-2661.4411899,28.4322126,25.2112929],
-   head:[6430.5991476,-4360.6440229,6440.6427785,-4315.4348228,40.4023138,-9.0339937],
+   head:[6435.3,-4360.6440229,6440.6427785,-4315.4348228,38.0519,-9.0339937],
    north:[3733.4286304,-5383.9679505,3758.4856682,-5421.8295345,-37.3807663,-24.6924747],
    fruit:[1788.2211298,-3926.0611788,1796.4112401,-3881.1084645,47.4192438,-8.6403311],
    woods:[-829.2002073,-2018.4648301,-856.7527262,-1980.9655846,30.6371587,22.4803137],
@@ -65,10 +65,15 @@ function TownWays10(plan,groundY,coast){
  const between=(r,t)=>r.orientation!==t.orientation&&r.cross>t.a&&r.cross<t.b&&t.cross>r.a&&t.cross<r.b;
  const far=(r,side)=>side>0?'b':'a';
  function district(q){
+   // The original lot survey has already placed its building candidates.
+   // Replace the provisional width before forming any public street ends.
+   for(const r of q.streets)if(!r.j){
+     Object.assign(r,{width:48,lanes:12,laneWidth:3.25,median:2});
+   }
    const ends=[],links=[],walks=[],bridges=[],junctions=[],beds=[],stops=[];
    const data=q.ways10={rows:[],length:0,ends,links,walks,bridges,junctions,beds,stops,piers:[],width:12.9,lane:3.65};
    const ground=(x,z)=>groundY(x,z)-q.y;
-   const plots=[...q.buildings,...q.parks,...(q.ravine?[q.ravine]:[])],plants=[...q.trees,...q.lights];
+   const plots=[...q.buildings,...(q.mall?.cells||[]),...q.parks,...(q.ravine?[q.ravine]:[])],plants=[...q.trees,...q.lights];
    const flat=(x,z)=>{const h=ground(x,z);return h<.068&&h>-.21&&coast(x,z)<-14};
    const gap=(x,z,b)=>hypot(max(0,abs(x-b.x)-(b.rx||(b.at?b.c?13.45:10.84:8.72))),max(0,abs(z-b.z)-(b.rz||(b.at?b.c?10.84:13.45:8.72))));
    const open=(x,z,pad)=>plots.every(b=>gap(x,z,b)>pad)&&plants.every(a=>(x-a[0])**2+(z-a[1])**2>(pad+.9)**2);
@@ -107,7 +112,21 @@ function TownWays10(plan,groundY,coast){
      const lake=q.key==='lake'&&!h&&abs(r.cross-3436)<.01&&side<0;
      const throughRoad=!r.j&&(through[q.key]||'').includes(port);
      const e={r,side,prop,origin,port,lake,locked:lake||throughRoad,serial:ends.length};
-     set(e,origin,lake?'lake':throughRoad?'through':'');lastCross(e);
+     // A second pedestrian street now leads to the estuary beyond this
+     // former dead end. Keep the drop-off and its 3.72 m raised apron
+     // even when every old shop is replaced by the new shopping wings.
+     const estuary=q.key==='work'&&!r.j&&port==='N';
+     // The uphill switchback at Mirror Spring follows a fixed cutting.
+     // Keep the west abutment even if no shop approaches it any more.
+     const west=q.key==='jade'&&!r.j&&port==='W';
+     if(west)e.locked=true;
+     set(e,west?5539.640159390913:origin,lake?'lake':throughRoad||west?'through':estuary?'drop':'');lastCross(e);
+     // Keep both southern drop-off arms of the paired resort circles.
+     // The new pedestrian frontage still needs access from the roundabout
+     // after the last of the old stand-alone shops has been removed.
+     if(q.key==='resort'&&!h&&abs(r.j)===1&&port==='S'){
+        set(e,min(origin,e.edge+22.6),'drop')
+     }
      ends.push(e)
    }
    const woodland=forests[q.key];
@@ -117,6 +136,13 @@ function TownWays10(plan,groundY,coast){
      const score=e=>hypot(e.x-(ax+bx)*.5,e.z-(az+bz)*.5);
      entry=ends.filter(e=>!e.locked&&e.side*(e.origin-e.edge)>14).sort((a,b)=>score(a)-score(b))[0];
      if(entry)entry.kind='trail'
+   }
+   // Keep the full urban avenue up to the district boundary. The north
+   // walking path in Sail still has its original platform in the meadow.
+   for(const e of ends)if(!e.r.j&&!e.kind){
+      if(q.key==='sail'&&e.port==='N')set(e,417.42,'garden');
+      else if(q.key==='aero'&&e.port==='S')set(e,e.edge,'return');
+      else set(e,e.origin,'drop')
    }
    // Find a real crossing by extending the nearer of two ends. An old
    // crossing is never removed, even when a straight approach is shortened.
@@ -161,7 +187,7 @@ function TownWays10(plan,groundY,coast){
            let ok=true;
            for(let i=0;i<=num&&ok;i++){
               const s=i*L/num,x=A.x+dx*i/num,z=A.z+dz*i/num;
-              const t=clamp((min(s,L-s)-9)/(L*.5-22)),ease=.13;
+              const t=clamp((min(s,L-s)-9)/(L*.5-34)),ease=.13;
               const y=grade?7.31*(t<ease?t*t/(2*ease):t>1-ease?1-ease-(1-t)**2/(2*ease):t-.5*ease)/(1-ease):0;
               if(!open(x,z,7.67)||!flat(x+nx*6.68,z+nz*6.68)||!flat(x-nx*6.68,z-nz*6.68)||!flat(x,z))ok=false;
               for(let road of q.streets){
@@ -314,6 +340,24 @@ function TownWays10(plan,groundY,coast){
             }
             if(penalty<score){score=penalty;path=[...samples,dest]}
          }
+         // These three promenades extend to the head of their old
+         // woodland approaches. Keep the bench and gate, but tangent
+         // the timber paths to the outside of the new shop walls.
+         const bypass=({
+           head:[[[6421,-4303],[6433.5,-4313],[6433.7,-4330],[6434,-4344],[6430.9,-4359.4]],null],
+           woods:[null,[[-833.3,-2056],[-847,-2035],[-847.22,-2005],[-842.62,-1981.51],[-859.93,-1984.83]]],
+           resort:[null,[[-1689.9,1460.4],[-1674.15,1469.1],[-1673.9,1489.5],[-1673.62,1503.9],[-1676.13,1512.14]]]
+         })[q.key]?.[index];
+         if(bypass){
+            const ctrl=[start,...bypass.map(([x,z])=>({x,z})),dest];
+            path=[];
+            for(let j=0;j<=m;j++){
+               const t=j/m*2,n=t>=1?3:0,f=t>=1?t-1:t,r=1-f;
+               const u=k=>ctrl[n][k]*r**3+3*ctrl[n+1][k]*f*r*r+
+                 3*ctrl[n+2][k]*r*f*f+ctrl[n+3][k]*f**3;
+               path.push({x:u('x'),z:u('z')})
+            }
+         }
          trace(path,true)
       }
    }
@@ -348,7 +392,7 @@ TownWays10.build=function(q,kit,past){
  // right. All furnishings remain outside the original travelling lanes.
  function terminal(e){
     const {r,x,z,side}=e,h=r.orientation;
-    const w=r.width*.5,lane=w-(r.j?2.9:4),code=q.index*11+e.serial;
+    const w=r.width*.5,lane=w-(r.j?2.9:3.5),code=q.index*11+e.serial;
     const X=(u,v)=>x+side*(h?u:-v),Z=(u,v)=>z+side*(h?v:u);
     const point=(u,v,y)=>[X(u,v),q.G+y,Z(u,v)];
     const rect=(u,v,a,b,y,tone,k=-2)=>{
@@ -366,13 +410,46 @@ TownWays10.build=function(q,kit,past){
        }
     };
     const unit=(u,v,a,b,y,d,tone,kind)=>box(X(u,v),q.G+y,Z(u,v),h?a:b,d,h?b:a,tone,kind);
-    const sideWalk=r.j?2.9:4;
+    const sideWalk=r.j?2.9:3.5;
     if(e.kind==='return'||e.kind==='join'){
-       // Rebuild the outside walk across the closed arm of a T. If the
-       // other road also ends here, the two strips form an L corner.
-       const v=e.cross.j?2.9:4;
-       rect(-v/2,0,v,2*w,.063,concrete,h?-4:-3);
-       rect(-v+.057,0,.148,w*2,.072,paint);
+       // Two closed arms share one diagonal. Formerly the two whole
+       // footways, including their kerb bands, occupied the same square.
+       const mate=ends.find(b=>b.r===e.cross&&b.cross===r&&(b.kind==='return'||b.kind==='join'));
+       const depth=e.cross.j?2.9:3.5,course=h?-4:-3;
+       // Cap only the exposed long edges. The two halves of a paired
+       // return meet on the diagonal, so there is no doubled end wall.
+       const skirt=(u,lo,hi,normal)=>{
+          const at=(v,h)=>{
+             const p=point(u,v,h);
+             if(r.graded&&r.grade)p[1]=r.grade(r[e.prop]+side*u)+h;
+             return p
+          };
+          const l=normal>0?lo:hi,d=normal>0?hi:lo;
+          face(at(l,-.023),at(l,.063),at(d,.063),at(d,-.023),0xb4aa96)
+       };
+       skirt(0,-w,w,1);
+       if(!mate){
+          skirt(-depth,-w,w,-1);
+          rect(-.5*(depth-.148),0,depth-.148,2*w,.063,concrete,course);
+          rect(-depth+.074,0,.148,2*w,.063,paint,-1);
+          return
+       }
+       // Work from the common outside corner inwards. The ramped
+       // control points on both streets share a flat intersection.
+       const inset=sideWalk,level=e.r.grade?.(e.r[e.prop])??q.G;
+       const sign=mate.side*side*(h?1:-1);
+       skirt(-depth,-w+(sign<0?inset:0),w-(sign>0?inset:0),-1);
+       const corner=(d,outer)=>{
+          const u=side*d,v=mate.side*(outer?2*w:d*inset/depth);
+          return h?[x-u,level+.063,mate.z-v]:[mate.x-v,level+.063,z-u]
+       };
+       const patch=(a,b,col,style)=>{
+          const p=corner(a,false),r=corner(b,false),s=corner(b,true),t=corner(a,true);
+          if((r[0]-p[0])*(s[2]-p[2])>(r[2]-p[2])*(s[0]-p[0]))face(p,t,s,r,col,style);
+          else face(p,r,s,t,col,style)
+       };
+       patch(0,depth-.148,concrete,course);
+       patch(depth-.148,depth,paint,-1);
        return
     }
     if(e.kind==='cut'||e.kind==='overpass'){
@@ -387,7 +464,22 @@ TownWays10.build=function(q,kit,past){
        for(let k=-4;k<=4;k++)rect(-8.16,k*.768,1.89,.342,.036,paint);
        return
     }
-    if(e.kind==='through')return;
+    if(e.kind==='through'){
+       // These are vertical end faces only. Match the sections actually
+       // emitted by Boulevard10.pave: 9 mm road, 32 mm walk, 49 mm kerb.
+       // Do not extend the street across the incoming highway.
+       const {half,curb}=Boulevard10.section;
+       const edge=(lo,hi,y,c)=>face(point(0,lo,0),point(0,lo,y),point(0,hi,y),point(0,hi,0),c);
+       edge(-curb,curb,.009,0x475862);
+       for(let s of [-1,1]){
+          const strip=(l,r,y,c)=>edge(s<0?-r:l,s<0?-l:r,y,c);
+          strip(curb,curb+.172,.049,0xc9cdca);
+          strip(curb+.172,curb+.278,.032,0xb9b4a6);
+          strip(curb+.278,curb+.604,.038,0x8e978e);
+          strip(curb+.604,half,.032,0xb9b4a6)
+       }
+       return
+    }
     const garden=e.kind==='garden',trail=e.kind==='trail'||e.kind==='lake',park=e.kind==='parking';
     const oldLength=side*(r[e.prop]-e.edge);
     const pad=e.lake?0:park?6.5:garden?3.31:3.72;
@@ -456,7 +548,7 @@ TownWays10.build=function(q,kit,past){
     }
     // A P, pedestrian chevron or trail blaze on both faces of the post.
     const u=trail?-1.32:park?5.91:garden?2.658:2.765;
-    const v=trail?lane-.52:-(lane-.154);
+    const v=trail?(!r.j?23.54:lane-.52):-(lane-.154);
     const ink=park?0x276191:trail||garden?0x316851:trim;
     unit(u,v,.114,.114,.008,2.347,dark,'post');
     unit(u,v,.168,.861,1.766,.828,ink,'sign');
@@ -525,7 +617,7 @@ TownWays10.build=function(q,kit,past){
  }
  const piers=data.piers=[];
  for(let b of bridges)for(let side of [-1,1]){
-    const target=b.length*.5+24.6*side;
+    const target=b.length*.5+31.4*side;
     const p=b.row.reduce((best,a)=>abs(a.s-target)<abs(best.s-target)?a:best);
     if(p.h<2.35)continue;
     piers.push(p);

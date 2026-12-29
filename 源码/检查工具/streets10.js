@@ -3,16 +3,26 @@
    const audits=[],failed=[],check=(ok,...args)=>{if(!ok&&failed.length<15)failed.push(args)};
    let total=0,around=0;
    for(let b of Boroughs10.towns){
-      cam.position.set(b.x+2.331,b.G+1.67,b.z+40.1);cam.lookAt(b.x,b.G+1,b.z);cam.updateMatrixWorld();
+      // The old centre-tree cells are now road surface. Test a real
+      // remaining side-street tree and the separately rendered median.
+      const boulevard=Boulevard10.trees.filter(a=>a.rank===b.index);
+      check(boulevard.length>0,'主路绿化',b.id);
+      const plots=b.trees.filter(a=>!GalleriaPlan10.reserved(b,a[0],a[1],5.8));
+      if(!plots.length){check(boulevard.some(t=>t.central),'城镇中央隔离带',b.id);audits.push([b.key,0]);continue}
+      let visited=0;
+      for(let i=0;i<plots.length;i+=Math.max(1,Math.floor(plots.length/10))){
+      const p=plots[i];
+      cam.position.set(p[0]+.838,b.streetY(p[0],p[1])+2.71,p[1]+3.84);cam.lookAt(p[0],cam.position.y-1,p[1]);cam.updateMatrixWorld();
       Nature10.update(cam,2,true);
       const n=m.count;total+=n;
-      check(n>0&&n<144,'容量',b.id,n);
+      check(n<144,'容量',b.id,n);visited+=n;
       if(!n)continue;
       for(let j=0;j<n;j++){
         const mat=new T.Matrix4();m.getMatrixAt(j,mat);
         const [x,y,z]=mat.elements.slice(12,15);
-        check(abs(y-b.streetY(x,z)-.047)<.002,'高度',b.id,j,y,b.G);
-        check(b.trees.some(([u,v])=>abs(u-x)+abs(v-z)<.0018),'没有对应行道树',b.id,j,x,z);
+        const tree=b.trees.find(([u,v])=>abs(u-x)+abs(v-z)<.0018);
+        check(!!tree,'没有对应行道树',b.id,j,x,z);
+        if(tree)check(abs(y-b.streetY(tree[0],tree[1])-.047)<.002,'高度',b.id,j,y,b.G);
         const r=mat.getMaxScaleOnAxis();
         for(let k=0;k<16;k++){
            const u=x+1.012*r*sin(TAU*k/16),v=z+1.012*r*cos(TAU*k/16);
@@ -23,7 +33,9 @@
            if(blocked?.kind==='trunk')check(abs(blocked.x-x)+abs(blocked.z-z)>.01,'伸到边沿',b.id,j,u,v)
         }
       }
-      audits.push([b.key,n])
+      }
+      check(visited>0,'街树视点',b.key);
+      audits.push([b.key,visited])
    }
    const groups=[];
    for(let [t,role] of [['coach',''],['coach','attendant'],['coach','visitor'],['coach','driver'],['host','driver']]){

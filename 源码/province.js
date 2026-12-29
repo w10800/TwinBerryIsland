@@ -490,7 +490,7 @@ function ring(coordinates,idx){
        }
        if(grade){
          const d=sqrt(best),formation=max(0,grade-2.054);
-         const offset=max(0,d-15);
+         const offset=max(0,d-route.width*.5);
          const roll=offset*offset/(offset+6);
          const floor=formation-.777*roll,ceiling=formation+.55*roll;
          h+=(max(floor,min(ceiling,h))-h)*(1-smooth(90,132,d))*ease((edge-12)/104,.26)
@@ -590,6 +590,12 @@ function ring(coordinates,idx){
    if(distant[k]< -12)regional[k]=ridgeHeight(outer.x+i*8,outer.z+j*8,-distant[k])
  }
  if(typeof arterialCuts100==='function')arterialCuts100(regional,outer,cfg.towns);
+ // Lower the last cross-row beneath the A3 approach. Both triangles
+ // of the sloping deck clear the campus grade break at z = 344.
+ for(let x=2400;x<=2480;x+=8){
+    const i=(344-outer.z)/8*W+(x-outer.x)/8;
+    regional[i]-=.251*(1-smooth(25,40,abs(x-2440)))
+ }
  // A graded path follows contour lines without re-routing the existing
  // north street or the old telescope walk. The gap at the very ends
  // straddles LakeLinks100's accessible, unguarded trailhead.
@@ -745,7 +751,21 @@ function ring(coordinates,idx){
  }
 
  for(let j=0;j<rows;j++)for(let i=0;i<side;i++){
-   const x=i*2+X0,z=j*2+Z0,rise=naturalBase(x,z);
+   const x=i*2+X0,z=j*2+Z0;
+   let rise=naturalBase(x,z);
+   // East shore: cut a continuous shoulder for the six uphill lanes,
+   // leaving the level connection to the older garden road at x = 842.
+   if(x>820&&x<1115&&z>-685&&z< -565){
+      const beyond=max(0,-z-644,z+573);
+      const cap=max(0,.101*(x-846)-1.07)+.017*beyond*beyond;
+      rise-=max(0,rise-cap)*smooth(820,840,x)*(1-smooth(1030,1115,x))
+   }
+   // R31 skirts the old 2 m relief patch west of the runway. Cut its
+   // shoulder to the same grade as the regional 8 m field. Otherwise the
+   // detailed terrain alone would cover the new outside walking lane.
+   if(x>1610&&x<1740&&z>-630&&z< -510){
+      rise-=max(0,rise-broadY(x,z))*smooth(0,13,min(x-1610,1740-x,z+630,-510-z))
+   }
    if(rise>.001){
     riseTable[i+j*side]=rise;
     for(let u of [x-1,x+1])for(let v of [z-1,z+1])highTiles.add(Math.floor(u/96)*64+Math.floor(v/96))

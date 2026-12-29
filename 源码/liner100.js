@@ -6,7 +6,7 @@ const Liner100=(()=>{
  const saved=frame.clone();setFrame();
  const root=group('城际观光 · 海岬线'),lines=[],stops=[],byTown=new Map();
  const towns=new Map(Boroughs10.towns.map(q=>[q.key,q]));
- const stop=24,turn=19.7,lane=4.32,walk=7.15,dwell=5.45,reach=571;
+ const {stop,turn,walk}=Boulevard10.section,lane=Boulevard10.lanes[5],dwell=5.45,reach=571;
  const cardinal={N:[0,-1,'北'],S:[0,1,'南'],E:[1,0,'东'],W:[-1,0,'西']};
  const mod=(x,y)=>x-y*Math.floor(x/y),angle=t=>Math.atan2(sin(t),cos(t));
  const sky=0xf4f1e2,ink=0x183543,sea=0x117d82,frost=0x91d7ce,coal=0x1b272d,gold=0xf2b55a,metal=0xbbc9c9;
@@ -21,7 +21,7 @@ const Liner100=(()=>{
    list.push(a);stops.push(a);return a
  }
  // Relative to the road survey the right-hand lane has negative offset
- // A->B and positive offset B->A. The turn fits inside 12 m of carriageway.
+ // A→B and positive offset B→A. The turning pocket is wholly outside the crossing.
  // Timetable speeds obey both a curve limit and forward/backward braking
  // envelopes. Sampling uses a cubic tangent at each joint, including grades.
  function alignment(a,b){
@@ -37,10 +37,10 @@ const Liner100=(()=>{
      nodes.push({x:p.x,y:p.y,z:p.z,d:length,v})
    }
    function inTown(q,from,to,sign){
-     const n=Math.ceil(abs(from-to)/15.7);
+     const n=Math.ceil(abs(from-to)/7.3);
      for(let i=0;i<=n;i++){
        const u=L(from,to,i/n);
-       add(q.at(u,lane*sign),u<71?9.73:13.16)
+       add(q.at(u,lane*sign),u<71?8.33:13.16)
      }
    }
    inTown(a,stop,a.edge,1);
@@ -51,8 +51,8 @@ const Liner100=(()=>{
    }
    inTown(b,b.edge,turn,-1);
    const arc=length;
-   for(let j=1;j<=16;j++){
-     const t=j*PI/16;add(b.at(turn-lane*sin(t),-lane*cos(t)),3.77)
+   for(let j=1;j<=56;j++){
+     const t=j*PI/56;add(b.at(turn-lane*sin(t),-lane*cos(t)),6.49)
    }
    add(b.at(stop,lane),0);
    const n=nodes.length;
@@ -129,7 +129,7 @@ const Liner100=(()=>{
    }
    lines.push(l)
  }
- // Shared enamel timetable at the kerb. The mast sits at 6.33 m; the
+ // Shared enamel timetable at the kerb. The mast sits at 21.275 m; the
  // remaining path to the town's planting row is kept clear at foot level.
  const stopTemplate=new T.Group();
  {
@@ -148,8 +148,8 @@ const Liner100=(()=>{
    m.end()
  }
  for(let a of stops){
-   const p=a.at(stop+2.803,7.287),g=group(a.line.code+' · '+a.q.name,root,p.x,p.y,p.z,-a.yaw);
-   const post=a.at(stop+2.803,6.333);
+   const p=a.at(stop-4.091,walk+.079),g=group(a.line.code+' · '+a.q.name,root,p.x,p.y,p.z,-a.yaw);
+   const post=a.at(stop-4.091,walk-.875);
    g.add(stopTemplate.clone());
    R8.visibility(g,p.x,p.y+1.3,p.z,197);
    const style={bg:'#0d444d',ink:'#fffced',rim:'#bae4c8'};
@@ -406,11 +406,11 @@ const Liner100=(()=>{
    P.yaw=a.yaw+angle(b.yaw-a.yaw)*w;P.pitch=L(a.pitch,b.pitch,w)
  }
  // The town placard and the four outbound platforms connect through a
- // walking square. Cars turn back outside its perimeter. The southeast
- // information panel at (+8.236,+10.017) must be approached from its side.
+ // four crossing centres around the junction. All coach turnbacks
+ // stay beyond the pedestrian crossing and its island.
  function access(a,origin,index=state.seat){
    const q=a.q,dest=curb(a,index),path=[];
-   const u=origin.x-q.x,v=origin.z-q.z,arm=6.938;
+   const u=origin.x-q.x,v=origin.z-q.z,arm=walk;
    let x=u,z=v,length=0;
    function clear(X,Z,U,V){
      const n=Math.ceil(hypot(U-X,V-Z)/.192);
@@ -439,19 +439,9 @@ const Liner100=(()=>{
      const b=from.at(stop,walk);push(b.x-q.x,b.z-q.z);push(...corner(from))
    }
    if(from!==a){
-     if(!from&&z>9.31&&x>6.62){
-       if(x>9.637&&z<10.622)push(max(x,10.228),9.143);
-       push(6.358,z>10.091?max(10.87,z):min(z,9.23))
-     }
      const sx=x<0?-arm:arm,sz=z<0?-arm:arm;
      const [X,Z]=corner(a);push(sx,sz);
-     // Cross via the opening between the paired planted islands.
-     const dual=q.circles10?.find(row=>row.wells.length===2);
-     if(dual){
-        if(dual.n.junction10.paired==='vertical'){
-           if(X!==sx){push(sx,0);push(X,0)}
-        }else if(Z!==sz){push(0,sz);push(0,Z)}
-     }else if(X!==sx&&Z!==sz)push(sx,Z);
+     if(X!==sx&&Z!==sz)push(sx,Z);
      push(X,Z)
    }
    push(dest.x-q.x,dest.z-q.z);
@@ -476,7 +466,7 @@ const Liner100=(()=>{
    const b=a.to,l=a.line,index=state.seat;
    if(peer&&(peer.to!==b.index||!Number.isInteger(peer.slot)||!l.cars[peer.slot]||!Number.isFinite(peer.age)||peer.done))return false;
    const local=byTown.get(a.q.key).some(k=>hypot(P.x-k.x,P.z-k.z)<4.17);
-   if(!peer&&(abs(P.y-a.y)>1.712||!local&&hypot(P.x-a.q.x-8.11,P.z-a.q.z-7.911)>5.83)){
+   if(!peer&&(abs(P.y-a.y)>1.712||!local&&hypot(P.x-a.q.x-22.4,P.z-a.q.z-22.4)>5.83)){
      navigateTo(a.q.id);return false
    }
    const route=access(a,peer?curb(a,index):P,index),home=route.dest;

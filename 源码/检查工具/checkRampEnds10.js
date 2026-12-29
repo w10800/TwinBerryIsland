@@ -63,9 +63,10 @@
     };
     let peak=-10,base=1e4;
     for(let reverse of [false,true]){
-       const a=at(reverse?50:16);place(a.x,a.z,0,0,a.y);
+       const first=slip?31:16,last=slip?57:50;
+       const a=at(reverse?last:first);place(a.x,a.z,0,0,a.y);
        for(let i=1;i<=240;i++){
-          const p=at(16+34*(reverse?1-i/240:i/240));
+          const p=at(first+(last-first)*(reverse?1-i/240:i/240));
           const prev=P.y;
           if(!check(traverseGround(p.x,p.z)&&grounded&&abs(P.y-p.y)<.068,'shoulder',p.x,p.z,p.y,P.y))break;
           check(abs(P.y-prev)<.16,'gradient',abs(P.y-prev));
@@ -74,7 +75,12 @@
        }
     }
     R.peak=max(R.peak,peak);
-    check(peak>(slip?.95:1.51)&&peak<3.7&&base<.444,'raised earth',peak,base);
+    // A shifted local street can share the shoulder of the slip.
+    // Within its cutting a flush bank replaces the planted slope.
+    const available=slip?min(...m.q.streets.filter(r=>!r.orientation&&k*(r.cross-m.X)>0)
+       .map(r=>abs(r.cross-m.X)-r.width/2))-m.section(46).b:Infinity;
+    const expected=available<7.22?-.209:slip?.95:1.51;
+    check(peak>expected&&peak<3.7&&base<.444,'raised earth',peak,base,available);
     R.formation.push([m.q.key,side,slip?'slip':'main',k,round(peak)]);R.shoulders++
  }
  try{
@@ -118,16 +124,16 @@
              for(let t of [-1,1])bank(m,s,false,t)
           }else{
              what='ramp '+s+'/'+k;R.slips++;
-             for(let u=10.411;u<29.25;u+=.239){
+             for(let u=10.411;u<Math.min(29.22,p.outer+.17);u+=.239){
                 for(let j=0;j<21;j++){
-                   const d=6.056+j*.194;
-                   sample(X+k*u,Z+s*d,u>11.81&&u<24.15?.009:null)
+                   const d=20.536+j*.17;
+                   sample(X+k*u,Z+s*d,u>12.63&&u<p.outer-.36?.009:null)
                 }
              }
-             const h=1-sqrt(.75);
+             const h=1-sqrt(1-((24-22.15)/3.5)**2);
              for(let i=0;i<15;i++){
                 const x=p.inner-.717*h+.53+(p.outer+2.389*h-.522-(p.inner-.717*h+.53))*i/14;
-                paint(X+k*x,Z+s*7.998)
+                paint(X+k*x,Z+s*22.15)
              }
              bank(m,s,true,k)
           }

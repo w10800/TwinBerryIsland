@@ -101,7 +101,7 @@ const Crowd10=(()=>{
  lane('park',8.571,-36.29,24.69,-36.29,{arrival:true});
  lane('park',-37.43,-36.853,-33.017,-36.853,{arrival:true});
  lane('paddle',-26.41,-28.217,-23.384,-28.317,{arrival:true});
- lane('falls',-17.81,-49.81,9.64,-49.842,{arrival:true});
+ lane('falls',-17.81,-50.41,9.64,-50.442,{arrival:true});
  lane('park',-.791,-15.318,6.043,-15.406,{arrival:true,night:true,style:1});
  stay('wheel',7.633,-14.018,-.862,.84,'等朋友',{style:2});
  stay('wheel',6.313,-13.891,.897,.84,'聊天',{style:3});
@@ -297,17 +297,28 @@ const Crowd10=(()=>{
  }
  wireDistrict();
  CivicQuarter10.populate(lane,stories);
+ // Service teams use the same contact and foot solver as street actors.
+ // Keep their appointments out of the casual pedestrian budget.
+ const posts=HouseTeams103(stay);
 
 
  // Medium-range figures are indexed, tapered clothes and articulated
  // limbs. Every vertex declares its anatomical part. X alone must never
  // decide whether a hem, shoulder strap or knee swings with the arm.
  const soft=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:14,specular:0x141817});
- soft.userData.islandLight=true;soft.name='街坊 · 日常着装';soft.customProgramCacheKey=()=>'promenade-steps-8';
+ soft.userData.islandLight=true;soft.name='街坊 · 日常着装';soft.customProgramCacheKey=()=>'promenade-steps-10';
  soft.onBeforeCompile=sh=>{
    sh.uniforms.dusk10=nightMix;
+   if(typeof CounterWear103!=='undefined'){
+      sh.uniforms.dutyInk103={value:CounterWear103.all.flatMap(o=>{
+        const t=o?.pigment;
+        return t?[t.shirt,t.pants,t.trim,t.scarf]:[new T.Color(),new T.Color(),new T.Color(),new T.Color()]
+      })}
+   }
    const motion=`
      attribute vec2 cut10;
+     attribute vec4 service103;
+     uniform vec3 dutyInk103[64];
      attribute vec4 action10,pelvis10,kneeL10,kneeR10;
      attribute vec4 shoe10;
      vec2 limbTurn10(vec2 p,float q){
@@ -338,12 +349,58 @@ const Crowd10=(()=>{
              float quiet=shoe10.w*(sign10>.0?.731:.27);
              float gamma=-.258-.168*walk-.654*sat-.52*quiet;
              float beta=.102-sign10*.301*sway-.724*sat+.072*quiet;
+             if(action10.w>9.5){
+                vec2 joint103=sign10>.0?service103.xy:service103.zw;
+                beta=joint103.x;gamma=joint103.y;
+             }
              if(id>2.5)p.yz=limbTurn10(p.yz-vec2(1.109,.008)*point,gamma)+vec2(1.109,.008)*point;
              p.yz=limbTurn10(p.yz-vec2(1.323,0.)*point,beta)+vec2(1.323,0.)*point;
           }else if(id>6.5){
-             float w=smoothstep(.0,.15,.923-position.y);
-             float lift=(-1.413*sat+.177*sway*clamp(position.x*5.8,-1.,1.))*w;
-             p.yz=limbTurn10(p.yz-vec2(.918,0.)*point,lift)+vec2(.918,0.)*point;
+             // Use the knee axes that drive the limbs. The walker can stop
+             // or change seats halfway through a stride.
+             vec2 left10=hips-kneeL10.xy,right10=hips-kneeR10.xy;
+             vec2 pole10=normalize(left10+right10);
+             float yaw10=atan(pole10.y,pole10.x);
+             float cloth10=smoothstep(.0,.12,.951-position.y);
+             float angle10=yaw10*cloth10;
+             if(point<.5)p.yz=limbTurn10(p.yz,angle10);
+             else{
+                vec2 depth10=vec2(-pole10.y,pole10.x);
+                float reach10=min(dot(pole10,left10),dot(pole10,right10));
+                float d10=.909-p.y;
+                float delta10=.5*dot(right10-left10,depth10)/max(.19,reach10);
+                vec2 span10=vec2(.101,d10*delta10);
+                vec2 along10=p.xz-vec2(.0,.012);
+                float r10=length(along10);
+                vec2 ray10=along10/r10;
+                float bump10=.130*(1.+.56*delta10*delta10);
+                float base10=dot(span10,span10),run10=abs(dot(span10,ray10));
+                float edge10=max(.0,base10-run10*run10);
+                float fit10=base10*edge10>bump10*bump10*run10*run10?
+                     bump10*sqrt(base10/max(.00001,edge10)):
+                     run10+sqrt(max(.0,bump10*bump10-edge10));
+                float ready10=smoothstep(.66,1.319,-yaw10);
+                float radius10=mix(r10,max(fit10,r10*(1.-.18*ready10*ray10.y*ray10.y)),cloth10);
+                float depthZ10=.010+radius10*ray10.y;
+                float bend10=min(dot(pole10,normalize(kneeL10.xy-kneeL10.zw)),
+                                 dot(pole10,normalize(kneeR10.xy-kneeR10.zw)));
+                float hem10=sign10>.0?.586:.509;
+                float rest10=.909-hem10;
+                float raise10=max(.0,rest10-reach10+.022+.112*smoothstep(.075,.93,1.-bend10));
+                float ride10=raise10*max(.0,d10/rest10)*(.86-.14*ray10.y);
+                vec2 shift10=limbTurn10(vec2(-d10+ride10,depthZ10),angle10);
+                if(ready10>.0){
+                  float start10=.134*ray10.y;
+                  vec2 upper10=vec2(.048,start10);
+                  float turn10=(.957-p.y)/(.957-hem10);
+                  float fore10=dot(pole10,upper10);
+                  float end10=-rest10+raise10*(.76-.24*ray10.y)-.036*max(.0,ray10.y);
+                  float h10=mix(dot(depth10,upper10),depthZ10,cloth10);
+                  shift10=mix(shift10,pole10*mix(fore10,end10,turn10)+depth10*h10,ready10);
+                }
+                p.x=ray10.x*radius10;
+                p.yz=shift10+vec2(.909,-.008);
+             }
           }
           p.y+=(pelvis10.x-.909)*point;
        }
@@ -357,12 +414,33 @@ const Crowd10=(()=>{
     `).replace('#include <begin_vertex>',`
        #include <begin_vertex>
        transformed=posePass10(transformed,1.);
-       if(cut10.y>.0){
-          vec3 shade=mix(vColor.xyz,instanceColor,.76);
-          vColor.xyz=shade*cut10.y;
-          if(action10.w==1.)vColor.xyz=mix(vColor.xyz,vec3(.89,.76,.641),
-            .476*smoothstep(.33,.39,abs(fract(position.y*19.)-.5)));
+       if(action10.w<9.5){
+          if(cut10.y< -4.5)transformed=vec3(0.,1.1,0.);
+          if(cut10.y>.0){
+             vec3 shade=mix(vColor.xyz,instanceColor,.76);
+             vColor.xyz=shade*cut10.y;
+             if(action10.w==1.)vColor.xyz=mix(vColor.xyz,vec3(.89,.76,.641),
+               .476*smoothstep(.33,.39,abs(fract(position.y*19.)-.5)));
+          }
+       }else{
+          int id=int(action10.w-9.5);
+          int c=int(.5-cut10.y);
+          bool host=id==1||id==2||id==13||id==14;
+          bool cook=id==3||id==15;
+          bool bib=id==4||id==5||id==9||id==11;
+          bool apron=cook||bib||id==6||id==10;
+          if(c==1||(c==6&&!apron)||(c==7&&!cook)||(c==8&&id!=4)||
+             ((c==9||c==10)&&!host)||(c==11&&!cook)||
+             (c==12&&(cook||id==4))||(c==13&&!bib))transformed=vec3(0.,1.1,0.);
+          else if(cut10.y>0.0)vColor.xyz=cut10.y*(abs(cut10.x)>1.5?dutyInk103[4*id]:instanceColor);
+          else if(c==2||c==5)vColor.xyz=dutyInk103[4*id+1];
+          else if(c==3)vColor.xyz=vec3(.031,.026,.022);
+          else if(c==4)vColor.xyz=instanceColor;
+          else if(c==6||c==13)vColor.xyz=dutyInk103[4*id+2];
+          else if(c==9)vColor.xyz=dutyInk103[4*id];
+          else if(c==10)vColor.xyz=dutyInk103[4*id+3];
        }
+
     `).replace('#include <color_vertex>',`
       vColor=vec3(1.);
       #ifdef USE_COLOR
@@ -379,6 +457,7 @@ const Crowd10=(()=>{
    const cloth=[0xc06960,0x78a7a4,0xede2cd,0x305e72][i],pants=[0x754448,0xd7c9a6,0x485571,0x9b795b][i];
    const hair=[0x392925,0x32261e,0x392329,0x292220][i],sole=female?0x947a59:0x423630;
    const positions=[],colours=[],parts=[],index=[],ink=new T.Color();
+   const navy103=0x213744;let detail=0;
    // Vertical ellipse sections [height, half-width, half-depth, Z, X].
    function loft(part,rows,c,n=9,tint=0){
       ink.set(c);
@@ -387,7 +466,7 @@ const Crowd10=(()=>{
          const [y,w,d,z=0,x=0]=rows[j],a=start+j*n;
          for(let k=0;k<n;k++){
             const theta=k*TAU/n,r=sin(theta),v=cos(theta),shade=.914+.068*v+.031*j/rows.length;
-            positions.push(x+w*r,y,z+d*v);parts.push(part,tint?shade*tint:0);
+            positions.push(x+w*r,y,z+d*v);parts.push(part,detail||(tint?shade*tint:0));
             colours.push(ink.r*shade,ink.g*shade,ink.b*shade);
             if(j){
                const p=a+k,q=a+(k+1)%n;
@@ -396,34 +475,56 @@ const Crowd10=(()=>{
          }
       }
       const top=start+(rows.length-1)*n;
-      for(let k=1;k<n-1;k++)index.push(start,start+k+1,start+k,top,top+k,top+k+1)
+      for(let k=1;k<n-1;k++){
+         if(abs(part)!==7)index.push(start,start+k+1,start+k);
+         index.push(top,top+k,top+k+1)
+      }
    }
    loft(0,[[.922,.178,.12],[1.024,.157,.111],[1.185,.175,.117,.009],
          [1.302,.202,.111],[1.365,.146,.079],[1.389,.068,.061]],cloth,12,1);
+   detail=-2;
    loft(0,[[.866,.184,.126],[.924,.192,.131],[.956,.171,.114]],pants,10);
    loft(0,[[.928,.199,.142],[.944,.202,.142],[.982,.181,.13]],0x594136,11);
+   detail=0;
+   detail=-1;
    loft(0,[[.934,.039,.012,.144],[.976,.039,.012,.146]],0xbba270,5);
+   detail=0;
+   detail=-4;
    loft(0,[[1.336,.138,.098,-.003],[1.392,.083,.082,.002],[1.406,.078,.071,.006]],
       i===2?0x793e31:i===3?0x234956:0xe1ca93,9);
+   detail=0;
+   detail=-1;
    for(let y of [1.061,1.143,1.228,1.303]){
      loft(0,[[y,.007,.007,.124],[y+.013,.007,.007,.123]],0xe9d7b4,5)
    }
-   if(female)loft(7,[[i?.516:.605,.234,.171,.009],[.722,.221,.151,.006],[.857,.187,.128],[.949,.184,.13]],pants,13);
+   detail=0;
+   detail=-2;
+   if(female){
+      const hem=i?.509:.586;
+      loft(i?-7:7,[[hem,.237,.167,.012],[.636,.229,.162,.012],
+         [.712,.221,.154,.012],[.781,.212,.153,.012],[.84,.208,.151,.012],
+         [.893,.202,.141,.012],[.932,.193,.138,.012],[.957,.184,.127,.012]],pants,20)
+   }
+   detail=0;
    for(let s of [-1,1]){
       const x=s*(female?.101:.106);
       // Separate hem, kneecap, calf, heel cup, sole and toe box. The
       // overlap at each joint covers flexion at sitting and toe-off.
       loft(4*s,[[.483,.051,.054,.002,x],[.54,.063,.061,0,x],
-          [.721,.082,.085,-.004,x],[.894,.092,.096,.001,x]],tone,8);
+          [.721,.082,.085,-.004,x],[female?.74:.894,.092,.096,.001,x]],tone,8);
+   detail=-1;
       if(!female){
          loft(4*s,[[.573,.086,.09,.005,x],[.719,.096,.101,0,x],[.91,.092,.112,0,x]],pants,9);
          loft(4*s,[[.559,.085,.091,.004,x],[.578,.089,.093,.005,x]],i===1?0xb7a38c:0x826145,8)
       }
+   detail=0;
       loft(5*s,[[.09,.035,.039,0,x],[.18,.039,.043,-.006,x],[.338,.056,.063,-.021,x],
           [.421,.058,.058,-.01,x],[.513,.051,.055,.003,x],[.545,.044,.05,.007,x]],tone,7);
+   detail=-3;
       loft(6*s,[[.002,.052,.124,.054,x],[.029,.06,.139,.056,x]],sole,9);
       loft(6*s,[[.028,.061,.138,.055,x],[.057,.06,.136,.054,x],[.104,.051,.078,.011,x],
           [.125,.044,.059,-.004,x]],i===3?0x253846:linen,9);
+   detail=0;
       loft(2*s,[[1.075,.047,.05,.008,s*.221],[1.147,.055,.059,.005,s*.215],[1.248,.061,.066,.004,s*.199],
           [1.324,.047,.051,0,s*.178]],tone,7);
       loft(2*s,[[1.159,.068,.074,.005,s*.209],[1.256,.073,.078,.005,s*.201],[1.328,.063,.067,0,s*.178],
@@ -433,36 +534,73 @@ const Crowd10=(()=>{
       loft(3*s,[[.742,.017,.023,.052,s*.232],[.801,.029,.039,.038,s*.233],[.861,.033,.046,.029,s*.235],
           [.923,.029,.03,.021,s*.234]],tone,6)
    }
-   loft(0,[[1.339,.057,.052],[1.422,.057,.053,.007],[1.481,.063,.057,.015]],tone,8);
-   loft(1,[[1.423,.041,.054,.049],[1.46,.079,.078,.044],[1.534,.103,.108,.029],
-          [1.612,.106,.116,.016],[1.668,.093,.099,.002],[1.688,.041,.039]],tone,12);
-   loft(1,[[1.479,.082,.084,-.069],[1.564,.111,.108,-.055],[1.638,.121,.129,-.011],
-          [1.711,.075,.078],[1.738,.018,.017]],hair,11);
-   loft(1,[[1.507,.011,.017,.132],[1.521,.021,.024,.136],[1.564,.011,.013,.129]],tone,6);
-   loft(1,[[1.479,.019,.006,.123],[1.487,.027,.008,.127]],i===3?0x583827:0x92534a,6);
-   if(i===0)loft(1,[[1.267,.014,.016,-.148],[1.357,.03,.039,-.173],
-      [1.476,.046,.035,-.138],[1.567,.049,.039,-.104]],hair,7);
-   if(i===2)loft(1,[[1.447,.093,.087,-.057],[1.541,.133,.119,-.055],[1.634,.116,.11,-.017]],hair,10);
+   loft(0,[[1.34,.058,.056],[1.412,.058,.058,.008],[1.47,.052,.055,.015]],tone,10);
+   Atelier103.distant(['guide','ranger','host','coach'][i],positions,colours,parts,index,tone,hair);
+   detail=-1;
    if(i===0||i===1){
-     loft(1,[[1.616,.147,.148],[1.629,.211,.219],[1.646,.136,.134],[1.735,.112,.108],[1.751,.017,.016]],i===0?0xc9a76e:linen,12);
-     loft(1,[[1.648,.135,.136],[1.677,.13,.127]],pants,11)
+     const brim=i?.149:.18,d=i?.035:.009;
+     loft(1,[[1.644,brim,brim+.015,d],[1.652,brim+.002,brim+.016,d],
+        [1.677,.104,.124,d],[1.733,.095,.121,d],[1.754,.087,.101,d],[1.758,.04,.05,d]],
+          i===0?0xd6b582:0x936f4b,16);
+     loft(1,[[1.674,.106,.128,d],[1.701,.105,.126,d]],i?0x683b23:0x976340,16)
    }
-   if(i===3)loft(1,[[1.605,.129,.158,.002],[1.63,.138,.198,.043],[1.651,.133,.149,.013],[1.719,.104,.095],[1.756,.017,.027]],0x243d56,10);
-   for(let s of [-1,1]){
-      loft(1,[[1.555,.012,.006,.122,s*.041],[1.565,.012,.008,.126,s*.041]],0x34251e,5);
-      loft(1,[[1.506,.012,.018,.008,s*.102],[1.554,.017,.023,.008,s*.102],[1.569,.008,.011,.006,s*.102]],tone,5)
+   if(i===3){
+     loft(1,[[1.644,.1,.123,.039],[1.69,.097,.117,.039],[1.737,.057,.066,.039],[1.749,.017,.027,.039]],0x243d56,14);
+     loft(1,[[1.641,.094,.087,.138],[1.654,.094,.087,.138]],0x1d3245,12)
    }
-   if(i!==2){
-     loft(0,[[.991,.012,.01,.139,-.151],[1.142,.014,.022,.121,-.041],
-              [1.31,.014,.022,.083,.086],[1.365,.014,.015,.026,.13]],0x634939,5);
-     loft(0,[[.894,.089,.038,.101,-.142],[1.045,.101,.053,.124,-.139],[1.065,.089,.038,.123,-.139]],0x946347,8)
+   detail=-1;
+   if(i===0||i===1){
+     loft(0,[[.966,.012,.009,.141,-.13],[1.096,.014,.007,.132,-.077],
+             [1.215,.014,.008,.146,-.002],[1.31,.016,.008,.117,.082],
+             [1.356,.014,.008,.082,.119],[1.379,.013,.065,.0,.127]],0x70432a,6);
+     loft(0,[[.963,.012,.01,.071,-.211],[.984,.012,.01,-.054,-.178],
+             [1.129,.014,.008,-.122,-.068],[1.243,.014,.008,-.123,.043],
+             [1.346,.015,.009,-.079,.119],[1.379,.013,.061,.0,.127]],0x70432a,6);
+     loft(0,[[.83,.089,.039,.139,-.148],[.954,.102,.052,.143,-.142],[.974,.093,.038,.14,-.139]],0x946347,9)
    }
+   detail=0;
+   // A single instanced draw for this body includes both wardrobe cuts.
+   // Negative labels are complete pieces, never mixed within a triangle.
+   if(!female){
+      detail=-5;
+      for(const s of [-1,1]){
+         const x=s*.106;
+         loft(4*s,[[.468,.074,.084,0,x],[.562,.078,.095,0,x],[.721,.093,.114,.007,x],[.916,.096,.119,0,x]],navy103,8);
+         loft(5*s,[[.087,.062,.077,-.009,x],[.321,.074,.081,-.023,x],[.421,.074,.086,-.016,x],[.552,.074,.079,0,x]],navy103,8)
+      }
+   }
+   detail=-6;
+   loft(0,[[.614,.213,.038,.161],[.781,.206,.047,.149],[.957,.19,.04,.129],[.986,.19,.036,.129]],navy103,10);
+   detail=-7;
+   loft(1,[[1.612,.116,.143,.019],[1.662,.118,.143,.019],[1.739,.14,.153,.019],
+     [1.776,.136,.151,.019],[1.798,.087,.103,.019],[1.801,.001,.001,.019]],0xfff8e9,15);
+   detail=-8;
+   loft(1,[[1.61,.116,.141,.014],[1.66,.119,.147,.014],[1.686,.14,.158,.011],
+     [1.739,.122,.136,.001],[1.768,.041,.057,.002]],0xf0d7b5,14);
+   detail=-9;
+   loft(0,[[1.116,.003,.012,.129],[1.202,.038,.025,.134],[1.297,.081,.034,.103],[1.346,.089,.032,.082]],linen,8);
+   detail=-10;
+   loft(0,[[1.159,.01,.009,.161],[1.228,.021,.012,.158],[1.302,.017,.018,.142],[1.324,.022,.017,.132]],0xc8773b,6);
+   detail=-11;
+   for(const k of [-1,1])for(let j=0;j<4;j++){
+      const y=1.049+j*.07;
+      loft(0,[[y,.007,.006,.123,.044*k],[y+.014,.008,.007,.123,.044*k]],navy103,4)
+   }
+   detail=-12;
+   loft(0,[[1.234,.044,.015,.109,.109],[1.26,.043,.015,.109,.109]],0xcaa567,5);
+   detail=-13;
+   loft(0,[[.967,.176,.03,.122],[1.087,.128,.041,.098],[1.168,.107,.035,.113],[1.23,.096,.033,.12]],navy103,9);
+   for(const k of [-1,1]){
+      loft(0,[[1.206,.014,.007,.124,k*.069],[1.32,.013,.009,.091,k*.089],
+        [1.364,.012,.011,.028,k*.104]],0x97734e,5)
+   }
+   detail=0;
    const geo=new T.BufferGeometry();
    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
    geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
    geo.setAttribute('cut10',new T.Float32BufferAttribute(parts,2));
    geo.setIndex(index);geo.computeVertexNormals();geo.computeBoundingSphere();
-   for(const name of ['action10','pelvis10','kneeL10','kneeR10','shoe10']){
+   for(const name of ['action10','pelvis10','kneeL10','kneeR10','shoe10','service103']){
       const n=4,attr=new T.InstancedBufferAttribute(new Float32Array(48*n),n);
       attr.setUsage(T.DynamicDrawUsage);geo.setAttribute(name,attr)
    }
@@ -497,8 +635,9 @@ const Crowd10=(()=>{
  function lanePose(l,u){
    let x=l.x+(l.u-l.x)*u,z=l.z+(l.v-l.z)*u,yaw=Math.atan2(l.dx,l.dz);
    if(l.road?.bend){
-     const r=l.road,d=r.orientation?x:z,k=r.bend(d);
-     const tilt=Math.atan2(r.bend(d+.1)-r.bend(d-.1),.2);
+     const r=l.road,d=r.orientation?x:z;
+     const bend=u=>r.bend(u)+(l.sidewalk?l.sidewalk.sign*(SlowStreets10.pavement(l.sidewalk.q,r,u)-7.31):0);
+     const k=bend(d),tilt=Math.atan2(bend(d+.1)-bend(d-.1),.2);
      if(r.orientation){z+=k;yaw-=tilt}else{x+=k;yaw+=tilt}
    }
    return {x,z,yaw}
@@ -527,6 +666,7 @@ const Crowd10=(()=>{
     return table[0][1]
  }
  function duty(l,m,street,market){
+    if(l.post)return m>=l.post.start&&m<l.post.end;
     if(l.store!=null){
        const [a,b]=shifts[l.store];
        const clerk=l.kind==='店员',lead=clerk?-7:7;
@@ -630,6 +770,7 @@ const Crowd10=(()=>{
    return !o||abs(o.y-y)>1.66||(o.x-x)**2+(o.z-z)**2>=r*r
  }
  function emit(l,t,dt,others){
+   if(l.wear103===undefined)l.wear103=CounterWear103.select(l);
    if(!l.client&&l.last!=null&&t>l.last&&t-l.last<.293&&l.wait>l.last)l.hold=(l.hold||0)+min(t,l.wait)-l.last;
    const p=l.client?l.client.p:l.stopHere&&t<l.wait?{...l.stopHere,speed:0}:schedule(l,t-(l.hold||0));
    const ground=l.client?p.y:l.road?.grade?.(l.road.orientation?p.x:p.z)??l.h;
@@ -646,7 +787,7 @@ const Crowd10=(()=>{
      const q=Clients10.steer(l,p,y,clear,at,dt);
      if(!q)return;
      a=q.x;b=q.z;y=q.y
-   }else if(!l.sit&&!clear(a,b,1.182)){
+   }else if(!l.sit&&!l.wear103&&!clear(a,b,1.182)){
      const offset=Math.atan2(P.x-a,P.z-b);
      for(let i=0;i<9;i++){
        let j=offset+PI+(i%2?1:-1)*Math.ceil(i/2)*.63,r=i<4?.984:1.394;
@@ -662,7 +803,9 @@ const Crowd10=(()=>{
      if(Number.isFinite(h)&&clear(x,z,.652)){a=x;b=z;y=h}
    }
    const d=hypot(P.x-a,P.z-b,P.y-y);
-   let angle=d<2.376&&p.speed<.01&&!l.sit?Math.atan2(P.x-a,P.z-b):p.yaw;
+   const wearing=l.wear103;
+   let angle=wearing?(l.client?.uniform?l.client.plan.segments[0].yaw:l.face):
+       t<l.wait&&p.speed<.01&&!l.sit?Math.atan2(P.x-a,P.z-b):p.yaw;
    if(l.draw&&abs(t-l.last)<.25&&!l.sit)angle=l.draw.yaw+shortAngle(angle-l.draw.yaw)*clamp(dt*9.6,0,1);
    const actor=l.draw||(l.draw={l});
    actor.x=a;actor.y=y;actor.z=b;actor.d=d;actor.yaw=angle;actor.speed=p.speed;actor.chair=p.chair??(l.sit?1:0);
@@ -674,8 +817,8 @@ const Crowd10=(()=>{
  function assignLook(s){
    const l=s.l;
    if(l.lookType!==undefined)return;
-   const staff=l.kind==='店员'||l.kind==='礼宾';
-   let type=l.style;
+   const staff=l.wear103;
+   let type=staff?.task==='grill'?1:l.style;
    let dye=1+Math.floor(8*hash(l.i+153,821));
    if(!staff){
       let cost=1e6;
@@ -702,36 +845,158 @@ const Crowd10=(()=>{
          dye=1+(dye+2)%8
       }
    }
-   l.lookType=type;l.dye=staff?4:dye
+   l.lookType=type;l.dye=staff?0:dye
+ }
+
+ // A desk with a terminal offers less reach than a service pass. Project
+ // the neighbouring solids onto this person's counter normal. Use an
+ // envelope spanning both hands and cache it while a fixed post is staffed.
+ function counterDepth103(s){
+   if(s.room103!==undefined&&abs(s.x-s.deskX103)+abs(s.z-s.deskZ103)<.033&&
+      abs(s.yaw-s.deskA103)<.063)return s.room103;
+   const sy=sin(s.yaw),cy=cos(s.yaw);
+   let front=.88;
+   for(const w of walls.get(locKey(s.x,s.z))||blank){
+      if(w.top<=s.y+.633||w.bottom>=s.y+1.55||w.kind==='clerk'||w.kind==='shopkeeper')continue;
+      const x=w.x-s.x,z=w.z-s.z,u=abs(cy*w.c+sy*w.s),v=abs(sy*w.c-cy*w.s);
+      if(abs(x*cy-z*sy)>w.w*u+w.d*v+.344)continue;
+      const d=x*sy+z*cy,extent=w.w*v+w.d*u;
+      if(d+extent<.094)continue;
+      front=min(front,d-extent)
+   }
+   s.deskX103=s.x;s.deskZ103=s.z;s.deskA103=s.yaw;s.room103=front;
+   return front
+ }
+
+ function dutyPose103(s,t,r,a){
+   // A till is not a social circle. Feet remain square to the equipment.
+   // Track the guest with the head and a small shift of the shoulders.
+   const l=s.l,kit=l.wear103,task=kit.task,grill=task==='grill',cooking=task==='cook'||grill;
+   const phase=t*(.91+l.phase*.17)+l.phase*28;
+   const pulse=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k)};
+   const reach=pulse(-.56,.59,sin(phase*1.368)),move=sin(phase*2.34);
+   const pause=pulse(.06,.87,sin(phase*.67+.4));
+   const dx=P.x-s.x,dz=P.z-s.z;
+   const turn=shortAngle(Math.atan2(dx,dz)-s.yaw);
+   const notice=(1-pulse(2.14,4.8,s.d))*(1-pulse(.64,1.57,abs(turn)));
+   const talking=l.wait>t,watch=talking?1:notice*(cooking?.28:1);
+   const work=(1-r.weight)*(1-r.seat),bow=task==='welcome'?.109*pause*notice:0;
+   const nod=.031*move+bow+(cooking?.332:task==='pour'||task==='pack'?.237:task==='check'?.161:.063)*(1-.81*watch);
+   const side=clamp(turn,-.573,.573)*watch+.117*sin(.785*phase)*(1-watch);
+   const gesture=pulse(.026,.921,sin(phase*.957))*(.48+.51*watch);
+   let l1=-.154,l2=-1.268,r1=-.212,r2=-1.161,cross=.39;
+   let bend=.016+.021*pause+bow*.61;
+   if(grill){
+      // In the bay grill the worktop starts 0.51 m ahead. The cook keeps
+      // one hand above the counter while the long tongs turn the fillets.
+      bend=.123+.072*reach;
+      l1=-.148-.09*pause;l2=-.572-.388*pause;
+      r1=-1.059-.254*reach;r2=-.836+.366*reach;cross=.058
+   }else if(cooking||task==='pack'){
+      l1=-.413-.226*reach;l2=-1.139+.144*reach;
+      r1=-.478-.176*(1-reach);r2=-1.174+.11*(1-reach);
+      cross=.31+.072*move;bend+=.052
+   }else if(task==='pour'){
+      l1=-.389-.144*pause;l2=-1.17-.171*reach;
+      r1=-.52+.143*reach;r2=-1.082-.536*reach;
+      cross=.358+.034*move;bend+=.046
+   }else if(task==='show'){
+      l1=-.068-.061*pause;l2=-.725-.231*pause;
+      r1=-.24-.379*gesture;r2=-1.055-.074*gesture;
+      cross=.285
+   }else if(task==='check'){
+      l1=-.244-.11*reach;l2=-1.112-.154*reach;
+      r1=-.452-.134*pause;r2=-1.172+.122*move;
+      cross=.318
+   }else{
+      l1=-.083-.072*pause;l2=-.757-.493*pause;r1-=.244*gesture;r2-=.129*gesture;
+      cross=.425-.124*gesture
+   }
+   const space=grill?1:pulse(.352,.668,(s.room103??.88)/r.scale);
+   if(space<1){
+      // Lean back from a high card reader and rest the free hand to
+      // one side, keeping the elbow and fingertips inside the aisle.
+      const t=1-space;
+      l1+=t*(.091+.017*move-l1);l2+=t*(-.449-.062*pause-l2);
+      r1+=t*(.073-.021*move-r1);r2+=t*(-.676-.046*reach-r2);
+      bend+=t*(.008+.004*pause-bend);cross+=t*(.069-cross)
+   }
+   r.dutyL1=l1*work;r.dutyL2=l2*work;r.dutyR1=r1*work;r.dutyR2=r2*work;
+   r.dutyNod=nod*work;r.dutyTurn=side*work;
+   if(!a)return;
+   const b=a.bones,lean=work*bend;
+   b[1].rotation.set(lean,grill?.036*move:side*.153,.012*sin(phase*1.486));
+   b[2].rotation.set(nod*.36,side*.4,.0);
+   b[3].rotation.set(nod*.64-.013,side*.56,.016*sin(phase));
+   const grip=a.root.userData.serviceHand103;
+   if(grip){grip[3]=0;grip[4]=grill?.962:cooking?.71:task==='pack'?.612:.368+.104*pause}
+   for(let k=0;k<2;k++){
+      const i=4+k*6,j=k?-1:1,angle=k?r1:l1,elbow=k?r2:l2;
+      const loose=k?0:1-pulse(.74,1.17,-elbow);
+      const out=grill&&k?.039:.108+.016*move+.08*loose+(.16-.053*loose)*(1-space);
+      const inward=cross+(.164-cross)*loose*space;
+      const palm=task==='show'&&k?-.73*gesture:0;
+      b[i].rotation.set(angle,-j*inward*.42,j*out);
+      b[i+1].rotation.set(elbow,-j*inward*.54,-j*inward*.71);
+      b[i+2].rotation.set(grill&&k?-.031+.24*reach:.018+.162*sin(phase*1.39+k),j*(.147+palm),-j*.086)
+   }
+   if(grill){
+      // Evaluate the final arm chain in body coordinates. Keep the paddles
+      // over the centre rack as the elbow extends, even if the character
+      // scale differs. The point where the jaws close is 1.14 m above deck.
+      const g=s.tongs||(s.tongs={base:new V(),dir:new V(),q:new T.Quaternion(),tip:new V(.036,-.371,.315)});
+      const {base,dir,q,tip}=g;
+      base.copy(b[0].position);q.copy(b[0].quaternion);
+      for(let j=1;j<=12;j=j===1?10:j+1){
+         base.add(dir.copy(b[j].position).applyQuaternion(q));
+         if(j<12)q.multiply(b[j].quaternion)
+      }
+      const x=clamp((-.033+.054*move)/r.scale-base.x,.045,.237);
+      const y=clamp((1.15+.124*(1-reach))/r.scale-base.y,-.242,.14);
+      const z=sqrt(max(.01,tip.lengthSq()-x*x-y*y));
+      b[12].quaternion.setFromUnitVectors(dir.copy(tip).normalize(),base.set(x,y,z).normalize()).premultiply(q.invert())
+   }
+
  }
 
  function drawOne(s,t,close){
    const {x,y,z,yaw,speed,l}=s;
-   const phase=t+l.phase*8;
+   const phase=t+l.phase*8,kit=l.wear103;
+   if(kit)counterDepth103(s);
    const scale=outfits[l.lookType][3]*l.scale,look=l.dye;
    const motion=Pedestrian10.pose(s,l,t,x,y,z,yaw,scale,l.lookType,l.phase,speed,l.sit,s.chair,!!close||s.d<19);
    if(close){
      const a=close.actor;
+     if(close.last!==l)a.identify(l.i+l.phase);
      Pedestrian10.sync(a,motion);a.root.visible=true;
-     const greet=!l.sit&&s.d<3.73&&s.d>1.96&&phase%19.41<1.311;
-     const talk=l.wait>t;
-     a.pose(phase,speed,greet,s.chair>.51?'休息':'',s.d<2.5?.011:motion.nod,talk);
-     Pedestrian10.finish(a,motion,!talk&&!greet,!greet&&!talk);
      if(close.last!==l){
        close.last=l;
+       a.root.userData.serviceSet103(kit);
        // Keep the original material white. The wardrobe tests base chroma
        // before applying the per-visitor textile pigment.
        for(const m of close.cloth)m.color.set(0xffffff);
        const dye=a.root.userData.visitorDye;
        if(dye)dye.value=look
      }
+     const bearing=shortAngle(Math.atan2(P.x-x,P.z-z)-yaw);
+     const greet=!kit&&!l.sit&&abs(bearing)<.93&&s.d<3.73&&s.d>1.96&&phase%19.41<1.311;
+     const talk=l.wait>t;
+     const meet=!kit&&(talk||greet||s.d<2.83&&abs(bearing)<1.138&&phase%6.17<2.36);
+     const pitch=meet?clamp(Math.atan2(y+scale*1.61-motion.seat*.37-P.y-1.61,max(.65,s.d)),-.29,.28):0;
+     a.pose(phase,speed,greet,s.chair>.51?'休息':'',pitch,talk,0,meet?bearing:0);
+     Pedestrian10.finish(a,motion,!kit&&!meet,!kit&&!greet&&!talk);
+     if(kit)dutyPose103(s,t,motion,a);
    }else{
      let o=background[l.lookType],j=o.count++;
      const a=o.geometry.attributes,r=motion.feet[0],q=motion.feet[1];
      obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.setScalar(scale);
-     obj.updateMatrix();o.setMatrixAt(j,obj.matrix);o.setColorAt(j,dyes[look]);
-     a.action10.setXYZW(j,motion.swing,motion.weight,motion.seat,look);
-     a.pelvis10.setXYZW(j,motion.hip-.011,motion.hipX,motion.turn,motion.nod);
+     obj.updateMatrix();o.setMatrixAt(j,obj.matrix);o.setColorAt(j,kit?kit.pigment.body:dyes[look]);
+     if(kit){
+        dutyPose103(s,t,motion,null);
+        a.service103.setXYZW(j,motion.dutyL1,motion.dutyL2,motion.dutyR1,motion.dutyR2)
+     }
+     a.action10.setXYZW(j,motion.swing,motion.weight,motion.seat,kit?10+kit.id:look);
+     a.pelvis10.setXYZW(j,motion.hip-.011,motion.hipX,kit?motion.dutyTurn:motion.turn,kit?motion.dutyNod:motion.nod);
      a.kneeL10.setXYZW(j,r.kneeY,r.kneeZ,r.y,r.front);
      a.kneeR10.setXYZW(j,q.kneeY,q.kneeZ,q.y,q.front);
      a.shoe10.setXYZW(j,r.angle,q.angle,motion.ankle,motion.rest)
@@ -748,18 +1013,54 @@ const Crowd10=(()=>{
      ['#ede2cd','#924f38','#485571',.974],
      ['#305e72','#e9b974','#9b795b',1.045]
    ];
- const standby=types.map((name,i)=>makeActor(name,outfits[i],'visitor'));
+ // The food market and civic counters already own small pools and clocks.
+ // Borrow the cuts and hand poses only. A chair or visiting diner never
+ // passes through this path, and neither pool registers a second character.
+ const kioskOrders103={nightSea:11,nightCraft:9,nightGrill:3,nightTea:5,nightGift:2,nightDye:9};
+ const deskOrders103={RECEPTION:7,PHARMACY:7,'MARKET  /  01':11,'FRESH  BAKED':4,
+    'ISLAND BANK':13,SHUTTLE:12,'POST OFFICE':13,DINING:14,'SKY  /  LOUNGE':5,
+    'SKY  ·  BAR':5,'SPA  /  ONSEN':10};
+ function reserve103(name){
+    const style=types.indexOf(name),cut=outfits[style].slice();
+    cut[3]=[.983,1.038,.968,1.064][style];
+    const a=makeActor(name,cut,'counterPool');
+    a.root.userData.staffRole='attendant';
+    a.work103={l:{phase:.294+style*.116,wait:0},motion:{scale:a.scale,weight:0,seat:0}};
+    return a
+ }
+ function assign103(a,key){
+    if(!a.work103)return;
+    const l=a.work103.l;
+    const kit=CounterWear103.all[kioskOrders103[key]||deskOrders103[key]||1];
+    if(l.wear103===kit)return;
+    l.wear103=kit;a.root.userData.serviceSet103(kit)
+ }
+ function attend103(a,t){
+    const s=a.work103;
+    if(!s?.l.wear103)return;
+    const p=a.root.position;
+    s.x=p.x;s.y=p.y;s.z=p.z;s.yaw=a.root.rotation.y;
+    s.d=hypot(s.x-P.x,s.z-P.z,s.y-P.y);
+    counterDepth103(s);dutyPose103(s,t,s.motion,a)
+ }
+
+ const standby=types.map((name,i)=>makeActor(name,outfits[i],'counterPool'));
  function slot(type){
-   const actor=standby[type]||makeActor(types[type],outfits[type],'visitor'),cloth=[];
+   const actor=standby[type]||makeActor(types[type],outfits[type],'counterPool'),cloth=[];
    standby[type]=null;
    if(nearSlots.length===5&&standby.every(a=>!a))standby.length=0;
    actor.root.name='同行旅客';root.add(actor.root);
    actor.root.traverse(o=>{if(o.material?.name==='Hand-sewn linen')cloth.push(o.material)});
    const o={actor,cloth,type,last:null};nearSlots.push(o);return o
  }
+ function canChat(s){
+   if(!s||s.l.client?.inRoad||s.l.client?.waiting||s.l.kind==='观众')return false;
+   const scale=outfits[s.l.lookType][3]*s.l.scale;
+   return Interaction10.person(s,(1.591-.36*s.chair)*scale)
+ }
  let focus=null;
  const talk=R8.action(0,0,0,2.22,()=>focus?'和'+focus.l.name+'聊聊':'和旅客聊聊',()=>{
-   if(!focus)return;
+   if(!canChat(focus))return;
    const {l,x,y,z,yaw}=focus,dest=bySpot(l.to);
    l.wait=state.time+3.64;l.stopHere={x,z,yaw,chair:focus.chair,nearSeat:focus.chair>.0||!!l.sit};
    Trips.pick(l.name+' · '+(l.kind==='步行'?'散步的旅客':l.kind),l.story||stories[l.to]||'今天的海面很漂亮。',[
@@ -767,10 +1068,11 @@ const Crowd10=(()=>{
      ['下次见','继续散步',()=>{}]
    ])
  },()=>!!focus&&!state.travel&&!state.ride&&!Trips.active,-2.817);
+ talk.reach10=()=>canChat(focus);
  const wards=new Map();
  function neighbours(q){
    if(wards.has(q))return wards.get(q);
-   stories[q.id]='沿大街走到路口能找到街区导览。想从高处看'+q.name+'，可以去 '+q.hero.no+' 号楼的天空花园。';
+   stories[q.id]=q.mall?'去'+q.mall.title+'逛逛吧。三楼的连桥能走到别的馆，走累了我喜欢在中庭边喝茶。':'沿大街走到路口能找到街区导览。想从高处看'+q.name+'，可以去 '+q.hero.no+' 号楼的天空花园。';
    const start=lanes.length;
    if(q.slow10?.doubleWay?.walk)SailPromenade10.people(q,lane,stay);
    // Use the inner half of the pavement. The road-facing edge is for
@@ -780,7 +1082,7 @@ const Crowd10=(()=>{
      const across=q.streets.filter(t=>h!==t.orientation&&t.cross>r.a&&t.cross<r.b&&r.cross>t.a&&r.cross<t.b);
      let a=r.a;
      for(let k=0;k<=across.length;k++){
-       const end=k===across.length?r.b:across[k].cross-across[k].width*.5;
+       const end=k===across.length?r.b:across[k].cross-SlowStreets10.half(q,across[k],r.cross);
        const length=end-a,n=max(1,Math.ceil(length/(r.j?37:23)));
        if(length>7.32)for(let i=0;i<n;i++){
           const s=a+(i+.056)*length/n,t=a+(i+.944)*length/n;
@@ -788,14 +1090,14 @@ const Crowd10=(()=>{
              const offset=r.cross+d*m;
              if(r.j&&hash((a+q.x)|0,k*41+i+13*d)<.38)continue;
              const l=lane(q.id,h?s:offset,h?offset:s,h?t:offset,h?offset:t,{h:q.G,night:!r.j&&i%2===1});
-             l.road=r;
+             l.road=r;if(!r.j&&!q.marine)l.sidewalk={q,sign:d};
              if(n>1){
                 const lo=a+(max(0,i-1)+.056)*length/n,hi=a+(min(n-1,i+1)+.944)*length/n;
                 extend(l,h?lo:offset,h?offset:lo,h?hi:offset,h?offset:hi)
              }
           }
        }
-       if(across[k])a=across[k].cross+across[k].width*.5
+       if(across[k])a=across[k].cross+SlowStreets10.half(q,across[k],r.cross)
      }
    }
    for(const b of q.buildings){
@@ -831,6 +1133,7 @@ const Crowd10=(()=>{
          stay('azureDeck',arc-3.037,2158.769,.056,q.G,'赏景',{night:true})
       }
    }
+   if(q.mall)GalleriaLife10.people(q,lane,stay);
    const rows=lanes.splice(start);
    for(let i=0;i<rows.length;i++){rows[i].i+=q.index*712}
    wards.set(q,rows);return rows
@@ -847,8 +1150,16 @@ const Crowd10=(()=>{
    const simple=liteDevice||fxPreference==='light',limit=simple?16:36,range=simple?57:P.x>850?126:88;
    const time=IslandClock.visual,street=profile(traffic,time),market=profile(evening,time);
    options.length=0;
+   // A venue can be inside a waterfront crowd district. Its own counter
+   // team remains visible without drawing the same person twice.
+   for(let l of posts){
+      if(abs(l.h-P.y)>2.48||abs(l.x-P.x)>37||abs(l.z-P.z)>37||!(l.wait>t||duty(l,time)))continue;
+      const d=hypot(l.x-P.x,l.z-P.z);
+      if(d>36||!survey(l))continue;
+      l.distance=d-3.24;options.push(l)
+   }
    if(ward||!shore)for(let l of ward?neighbours(ward):lanes){
-     if(abs(l.x-P.x)>range+48||abs(l.z-P.z)>range+48)continue;
+     if(l.post||abs(l.x-P.x)>range+48||abs(l.z-P.z)>range+48)continue;
      if(abs(l.h-P.y)>max(8,P.y*.9)&&P.y<35||!(t<l.wait||duty(l,time,street,market)))continue;
      const d=hypot(P.x-(l.x+l.u)*.5,P.z-(l.z+l.v)*.5,(P.y-l.h)*.64);
      if(d>range+(l.span||0)||!survey(l))continue;
@@ -874,10 +1185,10 @@ const Crowd10=(()=>{
    let walking=0;
    for(let l of options){
      if(active.length>=limit)break;
-     if(!l.client&&walking>=casual&&t>=l.wait)continue;
+     if(!l.post&&!l.client&&walking>=casual&&t>=l.wait)continue;
      const count=active.length;
      emit(l,t,dt,others);
-     if(!l.client&&active.length>count)walking++
+     if(!l.post&&!l.client&&active.length>count)walking++
    }
    root.visible=!!active.length;if(!root.visible)return;
    active.sort((a,b)=>a.d-b.d);
@@ -905,7 +1216,8 @@ const Crowd10=(()=>{
      const retain=s.nearAt!==undefined&&t>=s.nearAt&&t-s.nearAt<.254;
      if(s.lensDistance<edge+(retain?.87:0)&&used<(simple?2:4)){
        const type=s.l.lookType;
-       close=nearSlots.find(o=>o.type===type&&!o.actor.root.visible);
+       close=nearSlots.find(o=>o.last===s.l&&!o.actor.root.visible)||
+          nearSlots.find(o=>o.type===type&&!o.actor.root.visible);
        // Reserve one slot of every body type before making duplicates.
        if(!close&&nearSlots.length<6&&(standby[type]||nearSlots.length+standby.filter(Boolean).length<6))
           close=slot(type);
@@ -914,25 +1226,19 @@ const Crowd10=(()=>{
      drawOne(s,t,close)
    }
    for(let s of active){
-     if(focus||s.d>2.17||s.l.client?.inRoad||s.l.client?.waiting||s.l.kind==='观众'||abs(P.y-s.y)>1.12)continue;
-     let ok=true;
-     for(let j=1;j<6;j++){
-       let f=j/6;
-       if(solidAtFoot(P.x+(s.x-P.x)*f,P.z+(s.z-P.z)*f,s.y+1.183,.048,.465,false)){ok=false;break}
-     }
-     if(ok)focus=s
+     if(s.d<=2.17&&canChat(s)){focus=s;break}
    }
    if(focus){talk.x=focus.x;talk.y=focus.y;talk.z=focus.z}
    for(let o of background){
      o.visible=o.count>0;
      if(o.visible){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;const a=o.geometry.attributes;
-        a.action10.needsUpdate=a.pelvis10.needsUpdate=a.kneeL10.needsUpdate=a.kneeR10.needsUpdate=a.shoe10.needsUpdate=true}
+        a.service103.needsUpdate=a.action10.needsUpdate=a.pelvis10.needsUpdate=a.kneeL10.needsUpdate=a.kneeR10.needsUpdate=a.shoe10.needsUpdate=true}
    }
    shadows.flush()
  }
  game.tick(update);
  root.visible=false;
- return {update,get count(){return active.length},get close(){return nearSlots.filter(o=>o.actor.root.visible).length},
+ return {root,update,posts,reserve103,assign103,attend103,get count(){return active.length},get close(){return nearSlots.filter(o=>o.actor.root.visible).length},
    get list(){return active.map(({x,y,z,speed,l})=>({x,y,z,speed,lane:l.i,name:l.name,kind:l.kind}))},
    survey:()=>lanes.map(l=>[l.i,l.x,l.z,l.to,survey(l),l.fail])}
 })();

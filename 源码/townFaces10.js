@@ -67,7 +67,7 @@ function TownFaces10(parent,towns){
  const clear=new T.MeshPhongMaterial({vertexColors:true,color:0xf5faf9,shininess:84,specular:0x879799,
     transparent:true,opacity:.27,depthWrite:false,side:T.DoubleSide});
  clear.name='城区 · 热弯低反射双层窗';clear.userData.islandLight=true;
- clear.forceSinglePass=true;clear.customProgramCacheKey=()=> 'town-casement-2';
+ clear.forceSinglePass=true;clear.customProgramCacheKey=()=> 'town-casement-3';
  clear.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,{dayTF:nightMix,midTF:midnight9,sunTF:solar9,grainTF:{value:lut}});
     sh.fragmentShader='uniform vec3 sunTF;uniform float dayTF,midTF;uniform sampler2D grainTF;\n'+
@@ -88,9 +88,16 @@ function TownFaces10(parent,towns){
         treeTF*=vec3(.81,1.06,.77)*(.718+.632*fineTF.g);
         vec3 bounceTF=mix(treeTF,skyTF*(.673+.098*fibreTF.r),crownTF);
         float sunGlintTF=pow(max(.0,dot(dirTF,sunTF)),85.)*(1.-midTF);
-        outgoingLight=mix(bounceTF,outgoingLight,.106)+vec3(1.,.904,.761)*sunGlintTF*.53;
-        float nearTF=smoothstep(1.7,8.2,length(vViewPosition));
-        diffuseColor.a=gl_FrontFacing?min(.841,.149+(.179+.151*nearTF)*(1.-midTF)+.296*grazingTF):.059+.163*grazingTF;
+        // A mirrored shop may reverse triangle winding. Keep both
+        // faces clear from pavement and from inside the lounge.
+        vec3 innerTF=mix(vec3(.118,.136,.134),vec3(.105,.071,.041),midTF);
+        vec3 envTF=mix(innerTF,bounceTF,gl_FrontFacing?.796:.456);
+        outgoingLight=mix(envTF,outgoingLight,.054)+vec3(1.,.904,.761)*sunGlintTF*.289;
+        float nearTF=smoothstep(.8,18.,length(vViewPosition));
+        float backTF=gl_FrontFacing?.034:0.;
+        float baseTF=.144+.024*midTF+(.056*nearTF+backTF)*(1.-midTF);
+        float edgeTF=pow(grazingTF,2.12766);
+        diffuseColor.a=min(.812,baseTF+(1.-baseTF)*(.131*grazingTF+.731*edgeTF));
         #include <opaque_fragment>`)
  };
 

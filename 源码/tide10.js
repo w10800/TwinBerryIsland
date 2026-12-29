@@ -2,7 +2,7 @@
 // cut-outs for the open stairs, register their physics before the first LOD pass.
 const Tide10=(()=>{
  const {model,group:node,oak,brushed:metal,plain,wool,travertine:stone,luminous:lit,softGlass,shadedGlass:glass,lerp,hash}=R8;
- const root=node('潮间 · 两座海岸会所'),landmarks=[],interactions=[];
+ const root=node('潮间 · 两座海岸会所'),landmarks=[],interactions=[],services=[];
  // Restrict the local bounce correction to these two buildings. Preserve the
  // island's triplanar and irradiance hooks on the material variants.
  const finishes=new Map();
@@ -21,8 +21,10 @@ const Tide10=(()=>{
  });
  const shell=0xf0eada,ivory=0xfff6e5,ash=0xc09e7e,drift=0xab886b,bronze=0x8e7153,shadow=0x473f39,brass=0xd8b883,
    bay=0x296666,pine=0x23474b,mist=0xb2cbc4,slate=0x4d7778,flax=0xeadfc9,glow=0xffdfa0,navy=0x22485a,melon=0xd08c74;
+ const birch=R8.finish('潮间 · 矿白水洗橡木',islandTextures.wood,[.47,.31,.47],6.17,.041,32,0x49392d,.73);
  const level=levels.slide,roof=12.38,loft=7.36,each=[-1,1],keep=frame.clone();
- const linen=R8.phong('夹绢 · 水纹',0xffffff,74,0x738991,{vertexColors:true,transparent:true,depthWrite:false,opacity:.32});
+ const linen=R8.phong('夹绢 · 水纹',0xffffff,74,0x738991,{vertexColors:true,transparent:true,depthWrite:false,opacity:.214});
+ linen.forceSinglePass=true;
  linen.customProgramCacheKey=()=>'tide10_silk';
  linen.onBeforeCompile=sh=>{
    sh.uniforms.tideDusk=nightMix;
@@ -30,8 +32,11 @@ const Tide10=(()=>{
    sh.fragmentShader='varying vec3 veilP;uniform float tideDusk;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
      float thread=(veilP.x+.764*veilP.z)*176.;
      float s=sin(thread)*(1.-smoothstep(.77,3.,fwidth(thread)));
-     diffuseColor.a+=.11*s+.205*pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),2.);
-     totalEmissiveRadiance+=vec3(.54,.28,.086)*tideDusk*(.82+.16*s);`);
+     float edgeV=pow(clamp(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),0.,1.),2.);
+     float railV=1.-smoothstep(.95,1.8,mod(veilP.y-1.96,5.4));
+     diffuseColor.a+=.039*s+.256*edgeV+.075*railV;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.76,.81),.42*edgeV);
+     totalEmissiveRadiance+=vec3(.37,.202,.098)*tideDusk*(.45+.16*s+.41*railV);`);
  };
  let s,main,A,B,C;
  function setup(id){
@@ -92,7 +97,25 @@ const Tide10=(()=>{
    trim(m,x,y,z,w,d,r,[[0,-h/2],[0,h/2,col,mat]],[col,mat],[col,mat],n)
  }
  function slab(x,y,z,w,d,r,depth=.55,mainDeck=false,cut=null){
-   trim(A,x,y,z,w,d,r,[[.26,-depth],[.075,-depth+.075,ash,oak],[.042,-depth+.103,glow,lit],[.042,-depth+.164,shadow,metal],[0,-depth+.202,bronze,metal],[0,-.098,shell,stone],[.016,-.065,ivory,stone],[.084,-.049,shadow,metal],[.065,0,shell,stone]], [mainDeck?0xe1d4bb:0xe9dfcd,stone],[drift,oak],12);
+   const opening=mainDeck&&s.id==='F'?[-11,11,11.5,23.5]:cut;
+   const material=[mainDeck?0xe1d4bb:0xe9dfcd,stone];
+   trim(A,x,y,z,w,d,r,[[.26,-depth],[.075,-depth+.075,ash,oak],[.042,-depth+.103,glow,lit],[.042,-depth+.164,shadow,metal],[0,-depth+.202,bronze,metal],[0,-.098,shell,stone],[.016,-.065,ivory,stone],[.084,-.049,shadow,metal],[.065,0,shell,stone]],opening?null:material,opening&&mainDeck?null:[drift,oak],12);
+   if(opening){
+     // Tile the surround as a true annulus. The upper basin is entirely
+     // above occupied space, so keep the existing soffit under its bed.
+     const [a,b,c,d0]=opening;
+     const hole=[[a,c],[b,c],[b,d0],[a,d0]];
+     const uv=([x,z])=>new T.Vector2(x,z);
+     function surround(inset,h,c,mat){
+       const outer=outline(x,z,w-inset*2,d-inset*2,r-inset,12),v=outer.concat(hole).map(p=>at(p,h));
+       for(const [i,j,k] of T.ShapeUtils.triangulateShape(outer.map(uv),[hole.map(uv)])){
+         if(h===y)A.face(v[k],v[j],v[i],v[i],c,mat);
+         else A.face(v[i],v[j],v[k],v[k],c,mat)
+       }
+     }
+     surround(.065,y,...material);
+     if(mainDeck)surround(.26,y-depth,drift,oak)
+   }
    // Rounded perimeter colliders taper against the corner radius. Ground
    // pools override floorArea via the engine's original depth profile.
    function fill(a,b,u,v){
@@ -109,13 +132,19 @@ const Tide10=(()=>{
      const t=i/6,dx=r*(1-sqrt(1-(t+.08333)**2));
      fill(a+dx,b-dx,u+r*(1-t-1/6),u+r*(1-t));fill(a+dx,b-dx,v-r*(1-t),v-r*(1-t-1/6))
    }
-   if(mainDeck)pod(A,x,.99,z,w-.56,1.02,d-.56,r-.27,0xb8a68b,stone);
+   if(mainDeck)pod(A,x,opening?.821:.99,z,w-.56,opening?.682:1.02,d-.56,r-.27,0xb8a68b,stone);
    // Thin movement joints in the limestone paving.
    for(let i=0;i<2;i++){
      const span=i?w:d,L=i?d:w;
      for(let t=-Math.floor(span/3);t<=Math.floor(span/3);t++){
        const q=t*1.5,j=max(0,abs(q)-span*.5+r),len=L-2*(r-sqrt(max(0,r*r-j*j)))-.22;
-       if(len>0)C.panel(x+(i?q:0),y+.002,z+(i?0:q),i?.012:len,.003,i?len:.012,0xbdaf9b,stone)
+       const u=(i?x:z)+q,v=i?z:x;
+       const seam=(l,h)=>{
+         if(h-l>.012)C.panel(i?u:(l+h)/2,y+.002,i?(l+h)/2:u,i?.012:h-l,.003,i?h-l:.012,0xbdaf9b,stone)
+       };
+       if(opening&&u>=opening[i?0:2]-.41&&u<=opening[i?1:3]+.41){
+         seam(v-len/2,opening[i?2:0]-.41);seam(opening[i?3:1]+.41,v+len/2)
+       }else seam(v-len/2,v+len/2)
      }
    }
  }
@@ -176,10 +205,18 @@ const Tide10=(()=>{
    const l=hypot(q[0]-p[0],q[1]-p[1]),n=Math.ceil(l/1.49),steps=Math.ceil(l/.245);
    railBody(p,q,.126,y-.03,h,'wall');
    A.face(at(p,y),at(p,h),at(q,h),at(q,y),0x8cb7b4,linen);
-   for(let v of [y+.091,h-.174])A.pole(at(p,v),at(q,v),.092,bronze,metal,8);
+   const angle=-Math.atan2(q[1]-p[1],q[0]-p[0]);
+   for(let [v,H,D,tint] of [[y+.094,.188,.156,0x706f64],[h-.135,.27,.192,0x706f64],[h-.283,.031,.149,glow],[y+.202,.026,.105,brass]]){
+     A.panel((p[0]+q[0])*.5,v,(p[1]+q[1])*.5,l,H,D,tint,tint===glow?lit:metal,0,[0,angle,0])
+   }
    for(let j=0;j<=n;j++){
      const a=[lerp(p[0],q[0],j/n),lerp(p[1],q[1],j/n)];
-     A.pole(at(a,y),at(a,h),.051,bronze,metal,8);
+     A.panel(a[0],(y+h)*.5,a[1],.062,h-y,.114,0x706f64,metal,0,[0,angle,0]);
+     if(j<n)for(let side of each){
+       const t=(j+.5)/n;
+       const x=lerp(p[0],q[0],t)+.029*side*sin(angle),z=lerp(p[1],q[1],t)+.029*side*cos(angle);
+       C.panel(x,y+1.164,z,.24,.021,.007,ivory,plain,0,[0,angle,0])
+     }
    }
    if(fins)for(let i=0;i<steps;i++)B.panel(lerp(p[0],q[0],(i+.5)/steps),(y+h)/2,lerp(p[1],q[1],(i+.5)/steps),.079,h-y,.265,ash,oak,0,[0,.41-Math.atan2(q[1]-p[1],q[0]-p[0]),0])
  }
@@ -328,6 +365,7 @@ const Tide10=(()=>{
  function table(x,y,z,r=.48){
    bodyAt(x,z,r*1.91,r*1.91,y,y+.49,'seat');
    turn(B,x,y,z,r,[[0,.67],[.05,.69,bronze,metal],[.22,.43,bronze,metal],[.72,.32,ash,oak],[.85,.95,shadow,metal],[.976,1,shell,stone],[1,0,shell,stone]]);
+   if(x===-8.22&&y===2){regatta(x,y,z);return}
    C.disc(x,y+r+.019,z,.29,.034,drift,oak,20);
    for(let k of each){
      let u=x+k*.125;
@@ -355,6 +393,10 @@ const Tide10=(()=>{
      for(let j of [0,1]){
        const [u,h,v]=p(j,i);
        A.pole([u,y,v],[u,h+.111,v],.071,bronze,metal,10);
+       C.disc(u,y+.052,v,.139,.104,0x63817c,metal,12);
+       C.disc(u,h-.156,v,.087,.216,0x63817c,metal,10);
+       const [a,b,c]=p(.07+.86*j,.07+.86*i);
+       C.pole([u,h+.074,v],[a,b+.022,c],.017,brass,metal,6);
        B.disc(u,h+.127,v,.087,.047,glow,lit,10);bodyAt(u,v,.16,.16,y,h+.142,'post')
      }
    }
@@ -371,6 +413,24 @@ const Tide10=(()=>{
    sh.uniforms.strokeWake=strokeWake;
    sh.fragmentShader='uniform vec3 strokeWake;\n'+sh.fragmentShader
     .replace('reflectionAt(wPos,eyeRay,wn,skyHue,2.174)','reflectionAt(wPos,eyeRay,wn,skyHue,wPos.y)')
+    .replace(/float bottom=1\.36;[\s\S]*?float travel=min\(bottom/,`// Refract to the actual apron profile or the stepped roof tray.
+       bool upperBasin=wPos.y>10.;
+       float bottom=upperBasin?.984:.914;
+       for(int j=0;j<3;j++){
+         float reachY=upperBasin?.383+.209*float(j):.155+.304*float(j);
+         vec2 rimTile=side-abs(uv0+dir*(reachY/max(.01,-under.y)));
+         if(min(rimTile.x,rimTile.y)<(upperBasin?.38*(1.+float(j)):reachY/.91))
+           bottom=min(bottom,reachY);
+       }
+       float travel=min(bottom`)
+    .replace('tile+=.102*grout*aa;',`float blurT=max(.008,min(.13,fwidth(floorP.x)+fwidth(floorP.y)));
+     if(upperBasin&&!rim&&height>.9){
+       float stripeT=abs(abs(floorP.y)-1.365);
+       float endsT=side.x-abs(floorP.x);
+       float ruleT=min(max(stripeT-.078,1.64-endsT),max(stripeT-.50,abs(endsT-1.71)-.078));
+       tile=mix(tile,vec3(.049,.18,.24),.83*(1.-smoothstep(.0,blurT,ruleT)));
+     }
+     tile+=.102*grout*aa;`)
     .replace('#include <opaque_fragment>',`vec2 lip=bathEdge.zw-abs(bathEdge.xy);
       float rimGlow=exp(-1.12*min(lip.x,lip.y));
       float uplight=pow(.5+.5*cos(bathEdge.x*2.743+wn.x),5.)*exp(-1.65*lip.y);
@@ -392,6 +452,14 @@ const Tide10=(()=>{
    const matrix=frame.clone().multiply(new T.Matrix4().makeTranslation(x,y+.154,z)).multiply(new T.Matrix4().makeScale(w,.04,d));
    mesh.setMatrixAt(0,matrix);mesh.receiveShadow=true;mesh.name=high?'双道 · 云池':'滑道 · 循环池';root.add(mesh);R8.visibility(mesh,s.x,y,s.z,355);
    const [u,v]=local(s,x,z);
+   // A ceramic bed and four returned side walls also close the dry
+   // cut-out when seen from below the water surface or in a mirror pass.
+   const floor=y-(high?.81:.74);
+   A.panel(x,floor-.054,z,w,.108,d,0x4b989d,stone);
+   for(let k of each){
+     A.panel(x+k*(w/2+.024),(floor+y+.177)/2,z,.048,y+.177-floor,d,0x508f98,stone);
+     A.panel(x,(floor+y+.177)/2,z+k*(d/2+.024),w,y+.177-floor,.048,0x508f98,stone)
+   }
    if(!high){
      recorded.pools.push([u,v,w,d,s.rotation]);
      game.surface((px,pz)=>{
@@ -404,6 +472,9 @@ const Tide10=(()=>{
      bodyAt(x,z,w,d,y-1.10,y-.81,'slab');
      for(let i=0;i<3;i++)for(let k of each){
        const h=y-(i+1)*.209;
+       const lip=.19+.38*i;
+       B.panel(x+k*(w/2-lip),h-.11,z,.38,.22,d-.76*i,0x83b8af,stone);
+       B.panel(x,h-.11,z+k*(d/2-lip),w-.76*(i+1),.22,.38,0x83b8af,stone);
        bodyAt(x+k*(w/2-.19-.38*i),z,.39,d,y-1.10,h,'slab');
        bodyAt(x,z+k*(d/2-.19-.38*i),w,.39,y-1.10,h,'slab')
      }
@@ -440,9 +511,18 @@ const Tide10=(()=>{
      let u=x+i*.36;
      turn(C,u,y+1.107,z,.139,[[0,.86],[.24,1,bronze,metal],[.49,.96,shell,metal],[2.87,.94,[0xf0ac71,0xbcd69b,0xe88987][i],plain],[2.93,1,brass,metal],[3.16,.11,bronze,metal]],14);
      C.disc(u,y+1.566,z,.045,.039,brass,metal,12);
-     for(let a=0;a<3;a++)C.disc(u-.11,y+1.121+.023*a,z+.279,.061,.026,ivory,stone,10)
+     for(let a=0;a<3;a++)C.disc(u-.11,y+1.159+.023*a,z+.279,.051,.026,ivory,stone,10)
    }
-   for(let k of each)light(x+k*w*.29,z,y+4.49,.46,1.773)
+   // Spring taps and a removable slotted drip tray below the glass jars.
+   C.panel(x+.36,y+1.123,z+.255,1.127,.029,.307,shadow,metal);
+   for(let j=0;j<22;j++)C.panel(x-.154+.049*j,y+1.141,z+.255,.023,.01,.286,bronze,metal);
+   for(let i=0;i<3;i++){
+     let u=x+i*.36;
+     C.pipe([[u,y+1.275,z+.106],[u,y+1.275,z+.219],[u,y+1.248,z+.246],[u,y+1.219,z+.246]],.017,brass,metal,6,8);
+     C.disc(u,y+1.307,z+.206,.013,.065,bronze,metal,8);
+     C.pole([u-.045,y+1.342,z+.206],[u+.045,y+1.342,z+.206],.014,pine,metal,7)
+   }
+   for(let k of each)light(x+k*w*.29,z,y+4.855,.46,1.773)
  }
  // Two 12.5 m lengths with a shortened stroke interval after the turn.
  let best=Infinity;
@@ -493,6 +573,406 @@ const Tide10=(()=>{
    }
    Trips.begin(session)
  }
+ // The club desks face the visitor in local +Z. Keep the transaction
+ // footprint on that side only, away from swimmers and the cross aisle.
+ function deskAction(x,y,z,dx,name,open){
+   const site=s,p=worldP(s,x,y,z+1.26);
+   const a=R8.action(p.x,p.y,p.z,hypot(dx,1.07),name,open,()=>{
+     const [u,v]=project(site,P.x,P.z);
+     return abs(P.y-y)<.48&&abs(u-x)<dx&&v>z+.476&&v<z+2.207
+   },.16);
+   services.push(a)
+ }
+ function welcome(x,z,w,boat=false){
+   const base=2,face=boat?0x366473:0x758f88;
+   bodyAt(x,z,w,.944,base,base+1.032,'counter');
+   pod(B,x,2.113,z,w-.293,.226,.697,.347,bronze,metal,3);
+   pod(B,x,2.552,z,w-.122,.81,.829,.39,face,plain,4);
+   pod(B,x,2.928,z,w-.106,.041,.868,.421,glow,lit,4);
+   pod(B,x,2.992,z,w,.081,.944,.452,ivory,stone,5);
+   // Two folded returns, fine wood staves, service bell and map folios.
+   for(let i=-6;i<=6;i++)for(const j of each){
+     const u=x+j*(w/2-.693)+i*.046;
+     C.panel(u,2.549,z+.418,.026,.687,.029,ash,oak)
+   }
+   const u=x+w/2-.539;
+   turn(C,u,3.033,z+.119,.082,[[0,1],[.23,1,shadow,metal],[.32,.807,brass,metal],[.73,.674,brass,metal],[.92,.27,brass,metal],[.98,0,bronze,metal]],14);
+   C.disc(u,3.123,z+.119,.012,.03,bronze,metal,8);C.disc(u,3.143,z+.119,.026,.016,brass,metal,12);
+   for(let i=0;i<3;i++){
+     const v=x-.811+.017*i;
+     C.panel(v,3.042+i*.017,z+.055,.279,.016,.323,shell,plain,0,[0,.031*i,0]);
+     C.panel(v-.102,3.051+i*.017,z+.055,.041,.001,.322,face,plain)
+   }
+   const sign=boat?'湾口借艇':'泳池接待';
+   C.panel(x,2.58,z+.421,1.26,.347,.012,brass,metal);
+   R8.plaque(C.parent,x,2.58,z+.429,sign,boat?'KAYAK   /   PIER':'POOL   /   RECEPTION',1.23,0,
+     {bg:boat?'#29505e':'#43655f',rim:'#e1ceaa'});
+   const map=R8.signTexture(512,332,g=>{
+     g.fillStyle='#f8f4e9';g.fillRect(0,0,512,332);g.fillStyle='#1f4d52';g.font='bold 34px sans-serif';
+     g.fillText(boat?'湾口折桥  /  PIER':'水廊  /  POOL',24,49);
+     g.strokeStyle='#62968f';g.lineWidth=19;g.beginPath();
+     if(boat){g.moveTo(87,104);g.lineTo(87,179);g.lineTo(202,179);g.lineTo(202,246);g.lineTo(284,246)}
+     else{g.moveTo(60,241);g.lineTo(60,172);g.lineTo(153,172);g.lineTo(153,103);g.lineTo(222,103)}
+     g.stroke();
+     for(let [i,[x,y]] of (boat?[[87,104],[202,179],[284,246]]:[[60,241],[153,172],[222,103]]).entries()){
+       g.fillStyle='#d79261';g.beginPath();g.arc(x,y,13,0,6.29);g.fill();g.fillStyle='#324e50';g.font='25px sans-serif';
+       g.fillText((boat?['船屋','折桥','下水台']:['1  接待','2  滑道','3  云池'])[i],315,y+8)
+     }
+   },sign);
+   C.panel(x-.21,3.038,z+.036,.557,.012,.375,drift,oak);
+   const card=R8.printOn(C.parent,map,x-.21,3.046,z+.036,.516,.334,0,true,-PI/2);
+   card.onBeforeRender=R8.signCache.read;
+   for(let k of each){
+     const a=x+k*(w*.5-.387);
+     C.pole([a,4.916,z],[a,6.74,z],.01,bronze,metal,5)
+   }
+   B.panel(x,4.941,z,w-.477,.086,.101,bronze,metal);
+   B.panel(x,4.896,z,w-.524,.018,.082,glow,lit);
+   lamp(x,4.823,z,.366)
+ }
+ // The reading bay has a low, freestanding library and a lit oak
+ // return beside the display. All desk and shelf objects sit on solids.
+ function tableLeaves(x,y,z,size){
+   turn(C,x,y,z,size,[[0,.58],[.13,.74,mist,plain],[1.15,.92,0x669992,plain],[1.25,.84,brass,metal],[1.31,.63,ivory,plain],[1.28,0,shadow,oak]],13);
+   for(let i=0;i<13;i++){
+     const a=i*2.399,stem=(1.09+hash(66,i)*2.37)*size,reach=(.96+hash(62,i)*.89)*size;
+     const leaf=(t,k)=>{
+       const s=reach*t,b=.267*size*k*sin(t*PI);
+       return [x+cos(a)*s+sin(a)*b,y+1.263*size+stem*t*(1.83-1.17*t)-abs(b)*.59,z+sin(a)*s-cos(a)*b]
+     };
+     for(let j=0;j<5;j++)for(const k of each)C.face(leaf(j/5,0),leaf(j/5,k),leaf((j+1)/5,k),leaf((j+1)/5,0),k>0?0x598368:i%2?0x477757:0x789369,plain)
+   }
+ }
+ function readByWindow(){
+   const x=-8.132,z=-6.603;
+   B.panel(x,2.405,z,4.819,.81,.554,0x52716f,plain);
+   B.panel(x,2.848,z,4.889,.076,.634,0xf3dcb8,birch);
+   bodyAt(x,z,4.89,.636,2,2.902,'storage');
+   for(let j=-2;j<=2;j++){
+     const u=x+j*.938;
+     C.panel(u,2.422,z+.287,.909,.671,.047,0xe4cfac,birch);
+     C.panel(u,2.666,z+.324,.241,.021,.046,brass,metal)
+   }
+   // Two shallow linen shades with spun bronze bases do not obscure
+   // the broad clear light between the mullions.
+   for(let side of each){
+     const u=x+side*1.856;
+     turn(C,u,2.887,z,.223,[[0,.491],[.083,.54,bronze,metal],[.143,.282,brass,metal],[.223,.091,brass,metal],[1.308,.08,bronze,metal],[1.533,.51,brass,metal],[1.55,.95,glow,lit],[2.394,.658,flax,wool],[2.447,.647,brass,metal],[2.424,.561,glow,lit]],18);
+     lamp(u,3.347,z,.228)
+   }
+   const dyes=[0x477a7c,0xd58264,0xcdb48b,0xb9cfcb,0x35546b];
+   for(let i=0;i<8;i++){
+     const u=x-.104+.082*i,h=.252+hash(811,i)*.093;
+     C.panel(u,2.888+h/2,z,.075,h,.232,dyes[i%5],wool);
+     for(let j=0;j<2;j++)C.panel(u,2.943+.034*j,z+.117,.067,.011,.006,flax,wool)
+   }
+   for(let i=0;i<3;i++){
+     C.panel(x-.576,2.902+i*.058,z,.425,.029,.292,dyes[i],wool);
+     C.panel(x-.576,2.928+i*.058,z,.416,.032,.279,ivory,plain)
+   }
+   tableLeaves(x+1.128,2.888,z,.148);
+   // Upper and lower book pockets are on the lounge side of the return.
+   B.panel(-11.028,3.35,-4.03,.088,2.596,2.678,0x9baea2,wool);
+   B.panel(-11.149,3.376,-2.594,.207,2.75,.07,0xe4cba4,birch);
+   for(let j of [0,1]){
+     const Y=2.74+j*.879;
+     B.panel(-10.939,Y,-4.007,.352,.06,2.323,0xe6d8bd,birch);
+     C.panel(-10.813,Y-.039,-4.007,.031,.014,2.185,glow,lit);
+     B.panel(-10.789,Y+.162,-4.007,.023,.037,2.32,brass,metal);
+     for(let i=0;i<5;i++){
+       const a=-4.902+.444*i,h=.358+.126*hash(j,i);
+       C.panel(-10.92,Y+.031+h/2,a,.071,h,.357,dyes[(j*2+i)%5],wool,.0,[0,0,.145]);
+       C.panel(-10.86,Y+.117,a,.01,.023,.293,ivory,wool)
+     }
+     for(let k of each)C.pole([-10.789,Y,-4.007+k*1.153],[-10.789,Y+.187,-4.007+k*1.153],.016,bronze,metal,6)
+   }
+   // A folded striped throw lies over the outer seat. The left and
+   // right folds turn down over the front hem rather than cutting through.
+   const edge=(t,f)=>[-9.334+.608*t+.029*sin(4*f),2.579-.328*max(0,(f-.642)/.358)+.013*cos(t*33),-5.263+min(.665,f)+.034*sin(PI*t)];
+   for(let i=0;i<32;i++)for(let j=0;j<6;j++){
+      const u=i/32,v=u+1/32,a=j/6,b=(j+1)/6;
+      C.face(edge(u,a),edge(v,a),edge(v,b),edge(u,b),[2,4,26,28].includes(i)?0x43807a:0xf8ead0,wool)
+   }
+ }
+ function poolReception(){
+   welcome(-3.762,-4.74,3.176);
+   readByWindow();
+   tableLeaves(-4.927,3.033,-4.767,.106);
+   // Folded bath linen and stitched woven bands for the pool guests.
+   for(let i=0;i<3;i++){
+     const u=-3.184+.014*i,y=3.073+.077*i;
+     C.panel(u,y,-4.69,.447,.075,.328,i===0?bay:ivory,wool,.021);
+     for(let j of each)C.panel(u+j*.157,y,-4.519,.019,.072,.009,i===0?flax:bay,wool)
+   }
+   deskAction(-3.762,2,-4.74,1.648,'泳池接待 · 场地与服务',()=>Trips.pick('戏水会客厅','一楼亲子水廊与饮品台，二楼滑道，三楼云池。',[
+      ['滑道入口','沿池边露天梯上二层。',()=>navigateTo('flume'),true],
+      ['云池训练','登上三楼，交替按 A 和 D 完成折返。',()=>navigateTo('tidePool')],
+      ['更衣与冲洗','标记潮汐水庭，西侧冲洗，东侧更衣。',()=>navigateTo('splashGate10')]
+   ]));
+   // A hand-set wave relief in the opaque return, cut in depth rather
+   // than printed on the glass. Its curved blades align at the two ends.
+   const x=-3.795,z=-7.014;
+   B.panel(x,4.112,z,2.792,4.193,.137,0xe2e4d8,wool);bodyAt(x,z,2.793,.138,2,6.216,'wall');
+   for(let i=0;i<21;i++){
+     const a=i/20,u=x+2.416*(a-.5);
+     const y=4.295+.21*sin(a*TAU+.89)+.101*cos(a*TAU*2),r=.22+.57*sin(PI*a);
+     const w=(f,e)=>[u+.04*e+.079*sin(f*PI+.11*a),y+f*r,z+.105+.135*cos(.83*f*PI+a*PI)+.146];
+     for(let j=-4;j<4;j++){
+       const l=w(j/4,-1),r=w(j/4,1),p=w((j+1)/4,1),q=w((j+1)/4,-1),back=u=>[u[0],u[1],u[2]-.026];
+       C.face(l,r,p,q,i%6===2?brass:lerpColor(a),i%6===2?metal:plain);
+       C.face(l,q,back(q),back(l),pine,metal);C.face(r,p,back(p),back(r),pine,metal)
+     }
+     for(let k of each){
+       const [u,v,b]=w(.55*k,0);
+       C.pole([u,v,z+.055],[u,v,b-.011],.009,bronze,metal,5)
+     }
+   }
+   function lerpColor(t){return new T.Color(0x41747d).lerp(new T.Color(0xb9d8ce),t)}
+   B.panel(x,5.431,z+.185,2.495,.032,.254,bronze,metal);
+   B.panel(x,5.403,z+.266,2.392,.021,.04,glow,lit);
+   // Individual tagged pool goods face the approach. The shop owns all
+   // stock meshes, current prices, camera framing and the transaction.
+   const sx=-12.954,sz=-3.016,w=3.197;
+   pod(B,sx,2.467,sz,w,.934,.96,.193,ash,oak,4);
+   pod(B,sx,2.969,sz,w+.032,.07,1,.215,ivory,stone,4);
+   bodyAt(sx,sz,w+.032,1,2,3.004,'counter');
+   C.panel(sx,2.906,sz+.484,2.818,.019,.038,glow,lit);
+   for(let j=-1;j<=1;j++){
+     const a=sx+j*.739;
+     B.panel(a,2.493,sz+.48,.712,.63,.029,flax,wool);
+     C.panel(a,2.687,sz+.518,.213,.023,.047,bronze,metal);
+     for(let k=0;k<12;k++)C.panel(a-.306+k*.056,2.377,sz+.499,.022,.341,.01,0xd6c9a8,birch)
+   }
+   const [X,Z]=local(s,sx,sz),site=s;
+   const keys=['goggles','sun','sunscreen','towel'],id='tidePoolKit103';
+   const goods=keys.map((key,i)=>({key,x:(i-1.5)*.734,y:1.004,z:.012,tagZ:.36,scale:.97,pack:false}));
+   Shopfront10.register({id,name:'水廊 · 泳前准备',x:X,y:2,z:Z,a:s.rotation*rad,goods});
+   deskAction(sx,2,sz,1.78,'泳前准备 · 选购泳具',()=>{
+     const [a]=project(site,P.x,P.z);
+     Shopfront10.browse(id,clamp(Math.round((a-sx)/.734+1.5),0,3))
+   });
+   // Travertine cheek separates dry retail from the window reading area.
+   B.panel(-11.148,3.376,-4.061,.171,2.745,2.888,shell,stone);
+   bodyAt(-11.148,-4.061,.19,2.88,2,4.76,'wall');
+   for(let i=0;i<12;i++)B.panel(-11.148,5.796,-5.39+.239*i,.156,2.104,.049,ash,oak,0,[0,.37,0]);
+   light(sx,sz,6.842,.475,2.364);
+   for(let i=0;i<2;i++){
+     const u=-9.85+1.151*(2*i-1);
+     // Low toe lighting flanks the entry without crossing the landing.
+     B.disc(u,level+.496,8.555,.052,.995,bronze,metal,10);
+     C.disc(u,level+.997,8.555,.064,.073,glow,lit,12);
+     bodyAt(u,8.555,.105,.105,level,level+1.032,'post');
+     B.pipe([[u,level+.91,8.551],[u,level+.916,8.98],[u-.12,level+.847,9.337],[u-.311,level+.648,9.49]],.042,brass,metal,7,8)
+   }
+   // Linings follow the shaft of each load-bearing slide pier.
+   const curve=new T.CatmullRomCurve3(architecture.flume);
+   for(const fraction of [14/58,30/58,43/58]){
+     const p=curve.getPointAt(fraction);
+     const [u,v]=project(s,p.x,p.z),len=p.y-2.143;
+     if(len<.27)continue;
+     B.disc(u,2+len/2,v,.155,len,0x527373,metal,12);
+     B.disc(u,2.071,v,.244,.144,ivory,stone,12);
+     C.disc(u,p.y-.228,v,.172,.041,brass,metal,12)
+   }
+ }
+ // A rolling tabletop regatta. The player moves a miniature keelboat
+ // along the brass groove, rounding three buoys under the woven screen.
+ function regatta(x,y,z){
+   const tray=y+.523;
+   C.disc(x,tray-.023,z,.399,.047,0x76a9ab,plain,36);
+   C.hoop(x,tray,z,.409,.014,brass,metal,'y',32);
+   const at=t=>[x+.278*cos(t),tray+.003,z+.217*sin(t)];
+   C.pipe(Array.from({length:41},(_,j)=>at(TAU*j/40)),.01,brass,metal,5,40);
+   const boat=node('亲子桌 · 木帆船',C.parent),m=model(boat,false);
+   m.pole([-.052,.022,0],[.043,.022,0],.027,flax,oak,8);
+   m.pole([-.016,.042,0],[-.016,.159,0],.004,bronze,metal,6);
+   for(const k of each)m.face([-.014,.151,0],[k*.046,.058,.014*k],[k*.061,.051,0],[-.014,.051,0],k>0?ivory:melon,wool);
+   m.end();
+   const flags=[];
+   for(let j=0;j<3;j++){
+     const p=at((j+1)*TAU/3);
+     const post=node('航标灯',C.parent,x+.70*(p[0]-x),tray,z+.7*(p[2]-z)),g=model(post,false);
+     g.disc(0,.035,0,.013,.066,glow,lit,8);g.end();post.visible=false;flags.push(post);
+     C.disc(post.position.x,tray+.012,post.position.z,.028,.026,navy,metal,10)
+   }
+   function move(i){
+     const a=i*TAU/18;boat.position.set(...at(a));boat.rotation.y=-Math.atan2(.217*cos(a),-.278*sin(a));
+     flags.forEach((p,j)=>p.visible=i>=6*(j+1))
+   }
+   move(0);
+   action(x-1.158,2,z-.535,1.014,'亲子桌 · 迷你帆船绕标',site=>{
+     let i=0;move(0);
+     function step(d){i=clamp(i+d,0,18);move(i);if(i%6===0&&i>0)chime()}
+     Trips.begin({kind:'tideStudy',title:'迷你帆船绕标',
+       buttons:[['KeyA','后退',()=>step(-1)],['KeyD','前进',()=>step(1)],['Space','重来',()=>step(-18)],['KeyE','离开',()=>Trips.leave()]],
+       tick(){Trips.status(i===18?'绕标完成':Math.floor(i/6)+' / 3  座灯标','按 D 推船，在三个弯道点亮航标。',i/18)},
+       lens(){Trips.gaze(worldP(site,x-.391,tray+.836,z-.698),worldP(site,x,tray+.035,z),49)},
+       free(){move(0)}
+     })
+   })
+ }
+ // Suspended split-front flotation vests. Neck, armholes, bindings,
+ // waist webbing and paired buckles are sewn on a convex panel.
+ function vest(x,y,z,k){
+   const dye=k?0xcd805d:0x397883;
+   C.pipe([[x-.27,y+.517,z],[x,y+.631,z],[x+.27,y+.517,z]],.014,ash,oak,6,7);
+   C.pipe([[x,y+.616,z],[x,y+.683,z],[x+.04,y+.734,z],[x+.068,y+.733,z],[x+.081,y+.698,z]],.009,bronze,metal,5,8);
+   for(let side of each){
+     const pt=(u,v,h=0)=>{
+       const neck=max(0,v-.683)*.293,arm=.086*max(0,1-abs(v-.756)*5.67);
+       return [x+side*lerp(.012+neck,.246-arm-.03*v,u),y+v*.566+.036*u*v,z+.05+.074*sin(u*PI)+.041*sin(v*PI)+h]
+     };
+     for(let i=0;i<4;i++)for(let j=0;j<10;j++){
+       const l=i/4,r=l+.25,v=j/10,t=v+.1;
+       C.face(pt(l,v),pt(r,v),pt(r,t),pt(l,t),j===1||j===4?navy:j===8?ivory:dye,wool)
+     }
+     for(let f of [0,1])C.pipe(Array.from({length:11},(_,i)=>pt(f,i/10)),.01,navy,wool,5,10);
+     // Close the textile volume around the sides and the scooped
+     // neck before adding belts, tape and the locking buckles.
+     for(let f of [0,1])for(let i=0;i<10;i++){
+       const a=i/10,b=a+.1;
+       C.face(pt(f,a),pt(f,b),pt(f,b,-.094),pt(f,a,-.094),navy,wool)
+     }
+     for(let h of [0,1])for(let i=0;i<4;i++){
+       let a=i/4,b=a+.25;
+       C.face(pt(a,h),pt(b,h),pt(b,h,-.094),pt(a,h,-.094),dye,wool)
+     }
+     for(let h of [.155,.45]){
+       const pts=Array.from({length:7},(_,i)=>pt(i/6,h,.008));
+       C.pipe(pts,.016,0x23383f,wool,5,6);
+       C.panel(x+side*.032,y+h*.566,z+.115,.063,.046,.035,shadow,metal);
+       C.panel(x+side*.014,y+h*.566,z+.137,.024,.032,.015,0xb2af9e,metal)
+     }
+     C.pipe([pt(.58,.689,.008),pt(.52,.81,.009),pt(.51,.963,.009)],.013,0xe9dcb7,wool,5,5)
+   }
+ }
+ function throwable(x,y,z){
+   // Profiled foam ring with four light bands, continuous grab line and
+   // forked wall support. Its volume stays out of the operator's aisle.
+   const ring=(a,b)=>{
+     const r=.296+.071*cos(b);
+     return [x+r*cos(a),y+r*sin(a),z+.067*sin(b)]
+   };
+   for(let j=0;j<48;j++)for(let k=0;k<10;k++){
+     const a=j*TAU/48,b=(j+1)*TAU/48,v=k*TAU/10,w=(k+1)*TAU/10;
+     B.face(ring(a,v),ring(b,v),ring(b,w),ring(a,w),j%12<2?0xfff3d7:0xde754d,plain)
+   }
+   for(let j=0;j<4;j++){
+     const a=j*TAU/4+.13;
+     const line=Array.from({length:10},(_,i)=>{
+        const b=a+PI*i/18,r=.343+.099*sin(i*PI/9);
+        return [x+r*cos(b),y+r*sin(b),z+.061]
+     });
+     C.pipe(line,.011,0xd9c69e,wool,5,12);
+     C.pole(ring(a,1.43),line[0],.018,ivory,wool,6)
+   }
+   for(let k of each)C.pipe([[x+k*.132,y-.338,z-.178],[x+k*.132,y-.341,z+.046],[x+k*.126,y-.291,z+.089]],.018,bronze,metal,6,7)
+ }
+ function deckRadio(x,y,z){
+   pod(C,x,y+.034,z,.222,.068,.227,.032,navy,metal,3);
+   C.panel(x,y+.169,z,.134,.266,.084,shadow,plain,.013);
+   for(let k of each)C.panel(x+.071*k,y+.171,z,.016,.229,.082,0xb96a44,plain);
+   C.pole([x-.047,y+.301,z],[x-.056,y+.507,z],.009,shadow,metal,8);
+   C.disc(x+.041,y+.316,z,.019,.029,bronze,metal,8);
+   C.panel(x,y+.221,z+.046,.091,.046,.007,0x92b4b2,metal);
+   for(let i=0;i<6;i++)C.panel(x,y+.089+i*.013,z+.046,.102,.006,.007,0x778083,metal);
+   for(let i=-1;i<2;i++)C.disc(x+i*.022,y+.07,z+.073,.007,.014,i?mist:glow,i?metal:lit,7)
+ }
+ function rescueBay(x,z){
+   // Continuous fitted rail with space in the middle for an attendant.
+   B.panel(x,3.506,4.685,4.724,2.789,.031,0x84a49e,plain);
+   for(let i=-17;i<=17;i++){
+     B.panel(x+.133*i,3.47,4.712,.031,2.638,.027,0x95afaa,metal)
+   }
+   B.panel(x,3.071,4.813,4.522,.064,.268,0xe0c49c,birch);
+   B.panel(x,3.017,4.928,4.449,.021,.035,glow,lit);
+   B.panel(x,2.509,4.766,4.47,.981,.169,0xd4bc99,birch);
+   bodyAt(x,4.812,4.524,.27,2,3.106,'storage');
+   for(let i=-2;i<=2;i++){
+     C.panel(x+i*.877,2.51,4.859,.861,.861,.028,0xf0dfbd,birch);
+     C.panel(x+i*.877,2.761,4.897,.22,.018,.05,bronze,metal)
+   }
+   throwable(x,3.719,4.889);
+   for(let side of each){
+     const u=x+side*.684;
+     C.pole([u,4.259,4.705],[u,4.268,4.96],.021,bronze,metal,7);
+     for(let k=0;k<5;k++){
+       const line=Array.from({length:17},(_,j)=>[u+.103*cos(j*PI/8)+.009*sin(k*3.3),4.04+.209*sin(j*PI/8),4.818+k*.026+.011*cos(j*PI/4)]);
+       C.pipe(line,.014,flax,wool,5,18)
+     }
+     for(let k=0;k<5;k++)C.panel(u,4.015+k*.015,4.958,.249,.016,.017,navy,wool);
+     C.pipe([[u+.082,4.046,4.945],[u+.107,3.756,4.942],[u+.022,3.631,4.923],[u+.056,3.537,4.929]],.013,almondLine,wool,6,9);
+     const a=x+side*1.812;
+     // Roll-top dry pouch and throw bag, with taped seams and handles.
+     for(let i=0;i<2;i++){
+       const b=a-.358*side*i,y=3.106;
+       turn(C,b,y,4.819,.119,[[0,.92],[.23,.993,ironLine,plain],[2.017,1,i?0xdf9e42:navy,wool],[2.136,1,ivory,wool],[2.42,.938,i?0xdf9e42:navy,wool],[2.69,.608,ironLine,wool],[2.74,0,ironLine,wool]],12);
+       C.pipe([[b-.074,y+.308,4.819],[b-.045,y+.392,4.819],[b+.051,y+.391,4.819],[b+.076,y+.31,4.819]],.011,shadow,wool,6,8);
+       C.panel(b,y+.143,4.938,.062,.114,.011,ivory,wool)
+     }
+   }
+   // Paper log with sprung clip, pencil and charging cradle at the desk.
+   C.panel(x+.541,3.052,z+.01,.527,.039,.381,navy,plain);
+   C.panel(x+.541,3.081,z+.01,.496,.019,.356,ivory,plain);
+   C.panel(x+.541,3.096,z-.14,.203,.022,.05,brass,metal);
+   for(let i=0;i<8;i++)C.panel(x+.528,3.091,z-.069+i*.029,.408,.002,.004,0xb4c4c0,plain);
+   C.pole([x+.759,3.098,z+.109],[x+.673,3.098,z-.093],.007,0x9c7143,oak,7);
+   deckRadio(x-1.413,3.033,z-.108);
+   // Working cleat on a raised oak block, with a figure-eight line.
+   const u=x+1.149;
+   C.panel(u,3.063,z,.39,.062,.251,ash,oak);
+   C.pole([u-.144,3.203,z],[u+.144,3.203,z],.021,bronze,metal,10);
+   for(let k of each)C.disc(u+.076*k,3.146,z,.017,.103,bronze,metal,9);
+   C.pipe(Array.from({length:47},(_,i)=>{
+     const a=i*TAU/22;
+     return [u+.11*cos(a),3.115+.00143*i,z+.066*sin(2*a)]
+   }),.009,flax,wool,5,47);
+   lamp(x,4.519,5.054,.32)
+ }
+ const almondLine=0xe8dbbf,ironLine=0x2a4349;
+ function boatDesk(){
+   const x=-5.995,z=6.284;
+   welcome(x,z,4.283,true);
+   const site=s;
+   deskAction(x,2,z,2.214,'船屋 · 借艇与下水',()=>Trips.pick('湾口借艇','一人一艇，免费使用。下艇后可在水面重新登艇，或在码头召回。',[
+     ['借艇出发','前往下水台，将自己的皮艇召回并登艇。',()=>{
+       if(!warpTo('paddle',{silent:true})||state.boat||game.subsea())return;
+       if(rangeOf(myBoat)>=4.52)myBoat={...dockBoat};
+       boardBoat()
+     },true],
+     ['步行去下水台','沿折桥走到低平台，按 E 登艇。',()=>navigateTo('paddle')],
+     ['看桨板构造','观察抓地垫、提手、板尾和脚绳。',()=>boards(site)],
+     ['楼上帆船课','标记二楼船模旁的练习位。',()=>navigateTo('tideLoft')],
+     ['近看出艇装备','看救生圈、浮力背心和缆绳。',()=>exhibit(site,'船屋 · 装备台',[
+       ['救生圈','四段反光带之间连着环形抓绳。',[x+.103,3.771,6.167],[x,3.73,4.902],44],
+       ['浮力背心','肩带两侧缝有反光布，前襟设两道织带扣。',[x+1.476,3.885,6.126],[x+1.48,3.8,4.897],45],
+       ['系缆桩','双角之间的绳索交叠成八字。',[x+1.351,3.487,z+.4],[x+1.149,3.135,z],43]
+     ])]
+   ]));
+   // A return screen separates the public desk from the tender behind it.
+   B.panel(x,3.496,4.589,4.792,2.977,.151,0xdde2d9,stone);
+   bodyAt(x,4.589,4.792,.153,2,4.99,'wall');
+   B.panel(x,5.011,4.589,4.887,.088,.354,ash,oak);
+   B.panel(x,4.966,4.719,4.679,.03,.062,glow,lit);
+   B.pole([x-2.144,4.303,4.814],[x+2.144,4.303,4.814],.026,bronze,metal,8);
+   for(let j of each){
+     C.pole([x+j*2.097,4.303,4.814],[x+j*2.097,4.303,4.646],.03,bronze,metal,8);
+     for(let n of [0,1])vest(x+j*(1.185+.64*n)-.055,3.592,4.814,n)
+   }
+   rescueBay(x,z);
+   for(let j=0;j<4;j++)B.panel(x+(j-1.5)*1.156,5.91,4.589,.046,1.744,.111,brass,metal);
+   C.panel(x,4.604,4.733,1.536,.42,.032,brass,metal);
+   R8.plaque(C.parent,x,4.604,4.752,'湾口皮艇','LAUNCH   /   RETURN',1.487,0,{bg:'#355760',rim:'#dfc3a0'});
+   // Flush steel feet and lashings bind each paddle to the storage rail.
+   for(let k of each)for(let j=0;j<(k<0?6:4);j++){
+      const u=k*(3.013+j*1.148),p=u+k*.488;
+      C.panel(u,2.114,-4.201,.42,.21,.431,0x4e6767,plain);
+      C.panel(u,2.206,-3.991,.376,.037,.051,brass,metal);
+      C.pole([p,2.312,-4.038],[p,2.312,-3.831],.041,bronze,metal,7);
+      C.pipe([[p-.083,4.103,-4.239],[p-.083,4.103,-3.877],[p,4.103,-3.818],[p+.083,4.103,-3.877],[p+.083,4.103,-4.239]],.014,brass,metal,5,9)
+   }
+ }
+
  function spa(){
    setup('F');
    slab(0,2,7.75,35.8,34.5,1.77,.52,true);
@@ -553,18 +1033,37 @@ const Tide10=(()=>{
    table(2.34,2,10.596,.461);table(-4.05,2,10.596,.461);
    divan(-8.16,2,-5.139,4,slate,'靠窗听潮');table(-8.16,2,-3.441);light(-8.16,-3.441,6.91,.849,2.108);
    barAt(8.126,2,-3.42,7.1);juiceKit(8.126,2,-3.42);pot(12.63,2,-3.62,.565,1.52);
+   drinksPrep(8.126,-3.42);
    for(let i=0;i<4;i++){
      let y=2.792+i*.699;
      B.panel(8.134,y,-6.53,6.76,.119,.814,ash,oak);
      C.panel(8.134,y-.082,-6.194,6.71,.057,.042,glow,lit);
      for(let j=0;j<9;j++){
        let u=5.12+j*.742;
+       if(i===3&&j>=3&&j<=5){if(j===4)tableLeaves(u,y+.06,-6.414,.184);continue}
+       if(i===1&&j>=1&&j<=3){
+         for(const k of each){
+           const a=u+.146*k;
+           turn(C,a,y+.0595,-6.452,.092,[[0,.934],[.058,.949,brass,metal],[.129,.051,bronze,metal],[1.456,.061,bronze,metal],[1.625,.464,0xd8e5e4,softGlass],[2.232,.848,0xc6e6ec,softGlass],[3.27,.838,0xccded7,softGlass],[3.3,.795,brass,metal]],10);
+           C.hoop(a,y+.362,-6.452,.076,.004,0xd8e7db,metal,'y',12)
+         }
+         continue
+       }
        if(i%2&&j%3===2)continue;
-       C.panel(u,y+.172,-6.442,.526,.224,.47,(i+j)%3?ivory:mist,wool,.063)
+       if(i===0||i===2){
+         // Footed, open-necked carafes sit on the actual shelves.
+         const color=[0x7ea5a7,0xead9b8,0x7a9b8c][(i+j)%3];
+         for(let side of (j%3===0?each:[.16]))turn(C,u+side*.134,y+.0595,-6.414,.096,[[0,.79],[.13,.973,bronze,metal],[.31,1,color,plain],
+           [2.61,.932,color,plain],[3.33,.37,color,plain],[4.089,.37,color,plain],[4.22,.48,brass,metal],
+           [4.29,.293,ivory,stone],[4,.263,shadow,plain]],10)
+       }else{
+         for(let k=0;k<2;k++)turn(C,u,y+.063+.07*k,-6.417,.223,[[0,.54],[.36,.973,flax,stone],[.479,1,ivory,stone],[.48,.934,brass,metal],[.13,.453,ivory,stone],[.12,0,flax,stone]],11)
+       }
      }
    }
    bodyAt(8.134,-6.53,6.76,.814,2,4.967);
    action(8.126,2,-2.31,1.969,'补给台 · 选一杯冰饮',site=>drinks(site,8.126,2,-3.42));
+   poolReception();
    canopy(-14.21,2,21.17,5.851,6.31);
    canopy(14.54,2,21.52,5.78,5.895);
    for(let k of each){
@@ -647,20 +1146,73 @@ const Tide10=(()=>{
    finish()
  }
  // Three dispensers and a hand-finished tasting glass at the juice bar.
+ // Workstation at the east end of the bar, mise en place at the west
+ // end. The central dispenser remains aligned with the tasting lens.
+ let tapStream;
+ function drinksPrep(x,z){
+   const y=3.1095,U=x-1.847;
+   pod(C,U,y+.022,z+.055,1.196,.046,.64,.113,0xe9ce9f,birch,3);
+   const slice=(u,v,h,r,col,c)=>{
+     C.disc(u,h+.022,v,r,.042,col,wool,19);
+     C.disc(u,h+.042,v,r*.894,.008,ivory,plain,19);
+     const p=(a,d)=>[u+d*r*sin(a),h+.047,v+d*r*cos(a)];
+     for(let i=0;i<10;i++){
+        const a=i*PI*.2+.017,b=a+.59;
+        C.face(p(a,.098),p(a,.828),p((a+b)*.5,.864),p(b,.82),c,plain)
+     }
+   };
+   for(let j=0;j<4;j++)slice(U-.347+.174*j,z+.159,y+.045,.086,j<2?0xd58339:0x7e9a3c,j<2?0xffbc47:0xd6e974);
+   const bowl=x-2.712;
+   turn(C,bowl,y,z,.239,[[0,.306],[.098,.566,pine,plain],[.461,.96,0x387272,plain],[.497,1,brass,metal],[.543,.938,ivory,stone],[.196,.504,ivory,stone],[.165,0,flax,plain]],20);
+   for(let j=0;j<7;j++){
+     const a=j*2.4,l=j*.022,u=bowl+l*sin(a),v=z+l*cos(a),h=y+.201-j*.011;
+     turn(C,u,h,v,.072,[[ -1,.07],[-.81,.662,0xe99843,plain],[-.21,.97,0xe99843,plain],[.419,.904,0xeeac51,plain],[.831,.632,0xf5b75a,plain],[.95,0,0xf5ba6c,plain]],9);
+     C.face([u,h+.064,v],[u-.054,h+.106,v-.029],[u-.082,h+.111,v-.071],[u-.018,h+.087,v-.059],0x659a4c,plain)
+   }
+   tableLeaves(U+.33,y+.045,z-.093,.114);
+   for(let k=0;k<2;k++)turn(C,U-.363+.22*k,y+.046,z-.104,.091,[[0,.66],[.163,.91,bronze,metal],[2.271,1,k?0x78958d:0xbfa677,metal],[2.651,.474,ivory,metal],[3.136,.465,brass,metal],[3.176,0,bronze,metal]],16);
+   const tx=x+1.997;
+   pod(C,tx,y+.025,z+.062,1.446,.048,.608,.116,bronze,metal,4);
+   for(let i=-2;i<=2;i++){
+     const u=tx+.236*i;
+     turn(C,u,y+.049,z+.117,.08,[[0,.851],[.05,.937,bronze,metal],[.129,.146,brass,metal],[1.17,.083,brass,metal],[1.396,.921,mist,softGlass],[1.427,.877,ivory,metal],[1.277,.164,0xe9fbf3,softGlass]],13);
+     C.disc(u,y+.155,z+.117,.063,.012,i%2?0xe4924e:0xc0d285,plain,12)
+   }
+   for(let j=-3;j<=3;j++)C.panel(8.134+j*1.112,3.766,-6.737,.046,3.713,.183,0xb8a482,metal);
+   B.panel(8.134,2.347,-6.541,6.541,.694,.693,0x9da99e,plain);
+   for(let i=-3;i<=3;i++){
+     const a=x+.908*i;
+     C.panel(a,2.386,-6.172,.873,.624,.046,0xcdb490,birch);
+     C.panel(a,2.532,-6.126,.246,.022,.049,bronze,metal)
+   }
+   // Bridge the fixed tap to the real animated drink, leaving clearance
+   // around the cup rim, glass straw and citrus.
+   const u=x-.801;
+   C.pipe([[u,y,z-.137],[u,y+.401,z-.137],[u,y+.465,z-.091],[u,y+.466,z+.154],[u,y+.396,z+.183]],.021,brass,metal,9,15);
+   C.disc(u,y+.04,z-.137,.049,.081,bronze,metal,12);
+   C.disc(u,y+.399,z+.18,.027,.048,navy,metal,12);
+   tapStream=node('果饮 · 注入',C.parent,u,y+.374,z+.18);
+   for(const c of [0xffb648,0xc0e395,0xf4909a]){
+      const m=model(node('流束',tapStream),false);
+      m.disc(0,-.5,0,.007,1,c,plain,8);m.end()
+   }
+   tapStream.visible=false
+ }
  function drinks(site,x,y,z){
    const names=['橙花苏打','青柚薄荷','荔枝双莓'],tips=['橙片落在细泡上，尝得到一点盐味。','薄荷叶浮到杯沿，杯壁慢慢凝起水珠。','草莓泥淌进荔枝冰，杯底还留了几颗蓝莓。'];
    const glass=tasting;let chosen=1,fill=0;
    function select(i){
+     tapStream.visible=true;tapStream.children.forEach((a,j)=>a.visible=i===j);
      chosen=i;fill=.01;glass.children.forEach((a,j)=>{a.visible=i===j});tone(352+i*74,.19,.033)
    }
    let session={kind:'tideJuice',title:'海盐果饮',buttons:names.map((n,i)=>['Digit'+(i+1),n,()=>select(i)]).concat([['KeyE','放下杯子',()=>Trips.leave()]]),
      tick(dt){
-       if(fill<1){fill=min(1,fill+dt*.94);glass.scale.y=fill;if(fill>=1)chime()}
+       if(fill<1){fill=min(1,fill+dt*.94);glass.scale.y=fill;tapStream.scale.y=.342-.197*fill;tapStream.visible=fill<1;if(fill>=1)chime()}
        Trips.status(names[chosen],fill>=1?tips[chosen]:'正在注入果汁…',fill)
      },
      enter(){glass.visible=true;select(chosen);session.tick(0)},
      lens(){Trips.gaze(worldP(site,x-.216,y+1.599,z+1.036),worldP(site,x-.809,y+1.301,z+.18),30)},
-     free(){glass.visible=false}
+     free(){glass.visible=false;tapStream.visible=false}
    };
    Trips.begin(session)
  }
@@ -705,6 +1257,46 @@ const Tide10=(()=>{
      return [x+l*(.5*u-.041*u*(1-v)),y+h*(v+rise),z+k*w*.5*r*sqrt(.012+.988*v)]
    }
    const rows=[0,.17,.37,.567,.737,.802,.946,1];
+   if(s.id==='H'&&y<loft){
+     // A lines plan for the full-size tender. All profiles, station
+     // widths and seats come straight from the lofting function below.
+     const ink=R8.signTexture(1024,400,g=>{
+       g.fillStyle='#1c434b';g.fillRect(0,0,1024,400);
+       const trace=(pts,c,w)=>{
+         g.strokeStyle=c;g.lineWidth=w;g.beginPath();
+         for(let i=0;i<pts.length;i++)if(i===0)g.moveTo(...pts[i]);else g.lineTo(...pts[i]);
+         g.stroke()
+       };
+       const line='#edd8a8',chalk='#def5f0',soft='#84b1ac';
+       const plan=([a,b,c])=>[320-(a-x)*82,295-(c-z)*82];
+       const elev=([a,b,c])=>[320-(a-x)*82,169-(b-y)*82];
+       for(let i=0;i<=10;i++)trace([[50+54*i,50],[50+54*i,371]],'#375b60',1.1);
+       trace([[32,295],[610,295]],soft,1.4);
+       const along=(k,q)=>Array.from({length:65},(_,i)=>rib(i/64,k,q));
+       for(let q of rows){
+          trace(along(1,q).map(elev),q===1?line:soft,q===1?3:1.5);
+          for(const side of each)trace(along(side,q).map(plan),q===1?chalk:soft,q===1?2.7:1.1)
+       }
+       for(let j=1;j<9;j++){
+         const t=j/9;
+         trace(rows.map(q=>elev(rib(t,1,q))),chalk,1.1);
+         trace([plan(rib(t,-1,1)),plan(rib(t,1,1))],soft,1.65);
+         for(const side of each){
+           const pts=rows.map(q=>{const [a,b,c]=rib(t,side,q);return [815+(c-z)*133,335-(b-y)*133]});
+           trace(pts,j===4?line:soft,j===4?3.2:1.4)
+         }
+       }
+       for(const t of [.188,.4,.65,.827])trace([plan(rib(t,-1,.753)),plan(rib(t,1,.753))],line,6);
+       g.fillStyle=chalk;g.textAlign='left';g.font='500 31px sans-serif';g.fillText('湾口手造艇',678,60);
+       g.fillStyle=line;g.font='17px sans-serif';g.fillText('TENDER    /    H–01',680,91);
+       g.fillText('6.59 m     ×     1.77 m',680,119);
+       g.font='18px sans-serif';g.fillText('横剖面    /    SECTIONS',700,371)
+     },'湾口手造艇 · 实艇型线图');
+     B.panel(x,4.086,4.488,3.611,1.468,.056,bronze,metal);
+     R8.printOn(C.parent,ink,x,4.086,4.452,3.54,3.54*400/1024,PI,false);
+     B.panel(x,4.896,4.37,3.784,.051,.164,bronze,metal);
+     B.panel(x,4.862,4.31,3.672,.02,.053,glow,lit)
+   }
    for(let k of each){
      for(let j=1;j<rows.length;j++)for(let i=0;i<26;i++){
        let p=rows[j-1],q=rows[j],a=i/26,b=(i+1)/26;
@@ -955,6 +1547,7 @@ const Tide10=(()=>{
    action(-5.86,2,1.077,1.92,'细看手造艇 · 船肋与龙骨',site=>tour(site));
    action(-4.525,2,-3.066,1.66,'选桨板 · 查看板型',site=>boards(site));
    action(4.427,2,-3.066,1.66,'选桨板 · 查看板型',site=>boards(site,true));
+   boatDesk();
    hangar();
    for(let k of each){
      veil([-8.828,.792*k],[-8.828,4.479*k],loft,11.92,true);
@@ -969,12 +1562,12 @@ const Tide10=(()=>{
    for(let i of [-1,1]){
      const x=i===1?5.69:-7.82,z=3.53;
      for(let j=0;j<22;j++)for(let k=0;k<10;k++){
-       function point(t,u){
+       function foldPoint(t,u){
          const gather=1-.577*Math.exp(-66*(u-.289)**2);
          return [x-i*(.12+gather*t*1.248),loft+.039+4.429*u+.021*cos(31*t),z+.124*sin(t*39)+.117*cos(4.1*u)]
        }
        const a=j/22,b=(j+1)/22,g=k/10,h=(k+1)/10;
-       B.face(point(a,g),point(a,h),point(b,h),point(b,g),flax,wool)
+       B.face(foldPoint(a,g),foldPoint(a,h),foldPoint(b,h),foldPoint(b,g),flax,wool)
      }
      B.pole([x,loft+4.477,z],[x-i*1.457,loft+4.477,z],.042,brass,metal,10);
      B.pole([x-i*.119,loft+1.294,z+.202],[x-i*.691,loft+1.294,z+.202],.064,bay,wool,9);
@@ -1007,7 +1600,8 @@ const Tide10=(()=>{
    exhibit(site,'小艇工坊',[
      ['艇身','浅色压边沿着船舷上扬，勾出艇身的弧度。',[-2.318,4.971,-.976],[-5.601,3.089,2.84],51],
      ['桨与横座','横座连起左右舷，划桨收在座板上。',[-5.726,6.177,3.642],[-5.718,3.011,2.887],51],
-     ['船首','木肋托起舷侧，船头逐渐收尖，划开水面。',[-1.289,3.972,4.356],[-3.29,3.237,2.831],45]
+     ['船首','木肋托起舷侧，船头逐渐收尖，划开水面。',[-1.289,3.972,4.356],[-3.29,3.237,2.831],45],
+     ['艇体型线','侧视看首尾起翘，俯视看船宽，右侧叠画了八道肋骨。',[-5.968,4.147,1.379],[-5.968,4.086,4.452],42]
    ])
  }
  function boards(site,opposite=false){
@@ -1019,5 +1613,5 @@ const Tide10=(()=>{
    }))
  }
  spa();house();frame.copy(keep);
- return {root,landmarks,interactions}
+ return {root,landmarks,interactions,services}
 })();

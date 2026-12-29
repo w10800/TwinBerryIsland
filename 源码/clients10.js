@@ -35,6 +35,8 @@ const Clients10=(()=>{
    }
    if(q.ravine?.info)add(q.ravine,'ravine',q.ravine);
    for(let street of q.spines||[])add(street,'street',street.mid);
+   // Append after street routes so their IDs and timings remain stable.
+   for(const s of q.civicSites||[])if(s.type==='kite')add(s,'kiteDeck',s,s.info.deck);
    return list
  }
  // Store a timetable, not pre-sampled character poses. Each leg ends at
@@ -142,14 +144,10 @@ const Clients10=(()=>{
          clerk(a,{open:early?351:503,close:early?810:1270,side:side*.509});
       }else if(type==='podium')clerk(a,{back:1.433,side:.413*side});
       else if(type==='terrace')clerk(a,{back:1.196,side:-.092});
-      else if(type==='kite'){
-         // These boutiques have tall fitted shelves, not an open bar.
-         // Stand at the end of the display, facing the waiting customer.
-         const dir=cos(a.a)>0.5?-side:side;
-         clerk(a,{back:-1.366,side:dir*1.948});
-         rows.at(-1).client.plan.segments[0].yaw=a.a-dir*1.398
-      }else if(mode==='annex'||mode==='ravine')clerk(a,{open:432,close:1168})
+      else if(type==='kite')clerk(a,s.info.service);
+      else if(mode==='annex'||mode==='ravine')clerk(a,{open:432,close:1168})
    }
+   if(mode==='kiteDeck')return rows;
    if(type==='podium'){
       if(!retail){
          for(let k of [-1,1]){
@@ -203,9 +201,12 @@ const Clients10=(()=>{
          route('散步',pts,ab+(a>.5?1:-1)*1.21,{open:373,close:1254,pause:4.385})
       }
    }else if(mode==='ravine'){
-      // Follow the actual timber path beside the water, not the road deck.
-      for(let j of [0,4]){
-         const pts=s.info.paths[j].slice(2,10).map(p=>s.at(...p));
+      // Both walkers start a full sidestep inside the river park. Their
+      // approach and the stop by the produce stand use the rebuilt paths.
+      const {paths,bridge}=s.info;
+      for(const j of [0,4]){
+         const pts=paths[j].filter(p=>abs(p[2])>=bridge.edgeZ+2&&abs(p[2])<=bridge.edgeZ+16)
+            .map(p=>s.at(...p));
          route('看水景',pts,ab+(j?-1:1)*PI/2,{open:411,close:j===4?1301:1151})
       }
    }

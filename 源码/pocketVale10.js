@@ -162,6 +162,7 @@ const PocketVale10=(()=>{
  const shore=(x,z)=>noise(x*.188+21,z*.15+71);
  const layers=[-1,-.824,-.572,-.205,0,.317,.667,.922,1],margins=[[],[]];
  const posW=[],attrs=[],idx=[],depths=[];
+ const rushBanks=[[],[]],rushRocks=[],rushBlooms=[];
  // A small, local, linear field. Its channels hold crown coverage, wet
  // rock contact, sky occlusion and lantern throw for the river reflection.
  const widthF=256,heightF=384,spanF=152/widthF,localRaw=new Uint8Array(widthF*heightF*4);
@@ -304,6 +305,7 @@ const PocketVale10=(()=>{
           if(j<4)p[1]=max(p[1],base+.011);
           shoreBand.push(p)
        }
+       rushBanks[k>0?1:0].push(shoreBand);
        const last=margins[k>0?1:0];margins[k>0?1:0]=shoreBand;
        if(i>0)for(let j=0;j<4;j++){
           const a=last[j],b=shoreBand[j],c=shoreBand[j+1],d=last[j+1];
@@ -371,6 +373,7 @@ const PocketVale10=(()=>{
     const base=supportAt(x,z,y+.103,.033);
     const rise=heavy?h*.813:r*(.258+.227*hash(k,115)),axis=r*(.691+.256*hash(k,198));
     const a=hash(k,726)*tau;
+    rushRocks.push({x,z,r:max(r,axis)*(heavy?1.38:1),heavy});
     if(!heavy){
        flora.add(gravel,rock,Canopy10.frame(x,base-.017,z,r,rise,axis,a),tone,0,52,false);
        return
@@ -629,6 +632,7 @@ const PocketVale10=(()=>{
     [-3692,-24,8,14,1],[-3704,0,11,7,3],[-3693,38,17,9,4],[-3713,60,17,19,2],
     [-3728,96,9,11,4],[-3641,26,16,21,1],[-3707,87,14,9,5],[-3691,-44,19,11,0]];
  function sprig(x,z,id,k,r,h=groundY(x,z)){
+    if(near(x,z,3.44,'water')){rushBlooms.push({x,z,h,id,k,r});return}
     const a=hash(k,101)*tau,y=r*(.69+.37*hash(k,512));
     const mat=Canopy10.frame(x,h-.015,z,r,y,r*(.83+.16*hash(46,k)),a);
     const col=shade(0xfff9f0,.721+.34*hash(k,184));
@@ -649,30 +653,239 @@ const PocketVale10=(()=>{
             0x93b76d,k%3,123,21,false)
     }
  }
- // Stepped pockets of reeds follow the surveyed water edge. A dark
- // throat and a split, pale tip stay readable against the sunlit stream.
- for(let i=2;i<run.length;i++){
-    const p=run[i];
-    for(let k of [-1,1]){
-       const n=i*713+k*132,d=k*(k<0?p.left:p.right),a=edge(p,d);
-       if(hash(n,51)>.53||near(a[0],a[2],1.148,'path')||near(a[0],a[2],.819,'court'))continue;
-       const x=a[0]+.39*p.nx*k,z=a[2]+.39*p.nz*k;
-       if(i%3===1)sprig(x,z,5,n,.874,p.y+.023);
-       for(let j=0;j<9;j++){
-          const angle=2.399*j+hash(i,8),u=x+cos(angle)*.363,v=z+sin(angle)*.393,h=.338+hash(j,n)*.811;
-          const w=.009+.014*hash(n,j);
-          const base=[u,p.y-.12,v],side=(q,r,g)=>[u+q*cos(angle)+g*sin(angle),p.y+h*r,v+q*sin(angle)-g*cos(angle)];
-          const A=side(.072,.47,w),B=side(.075,.469,-w),C=side(.128,.786,.68*w),D=side(.131,.776,-.67*w);
-          mid.face(base,A,B,base,0x637333);
-          mid.face(A,C,D,B,j%3===0?0x96ac57:0x819343);
-          mid.face(C,side(.236,.946,.24*w),side(.351,.951,0),D,0x94a95a);
-          if(j%4===3){
-             fine.pole(base,side(.243,1.032,0),.006,0x758640,plain,4);
-             fine.pole(side(.218,.946,0),side(.269,1.18,0),.016,0x946c39,plain,6)
+ // Shore plants are rooted on the *same* triangle pair as hill(). The
+ // short-lived survey and gravel footprint lists are released below.
+ (()=>{
+    const range=16.8;
+    const mat=R8.phong('蝶汀谷 · 水岸蒲苇与鸢尾',0xffffff,21,0x24261b,{vertexColors:true});
+    mat.customProgramCacheKey=()=>'vale/reeds103';
+    mat.onBeforeCompile=sh=>{
+       Object.assign(sh.uniforms,{rushT:Tw,rushQ:fx.quality,rushDay:nightMix,rushSun:fx.dir});
+       const vary='varying vec2 blade103;\n';
+       sh.vertexShader=vary+'attribute vec3 reedFold; uniform float rushT,rushQ;\n'+sh.vertexShader
+       .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+          // Scale the transition the same way as landscapeGroup. Both
+          // meshes agree before its camera movement hysteresis kicks in.
+          vec3 foot103=instanceMatrix[3].xyz;
+          float stop103=${range.toFixed(1)}*(rushQ<.25?.53:rushQ<.75?.78:1.);
+          float far103=smoothstep(.54*stop103,stop103-2.3,distance(foot103,cameraPosition));
+          vec3 shape103=position+reedFold*far103;
+          blade103=uv;
+          // One travelling breeze in world space. Transform the offset
+          // back into each yawed tuft so neighbours bend together. The
+          // two harmonics close exactly at the valley clock rollover.
+          float phase103=dot(foot103.xz+vec2(3672.,-13.),vec2(.473,.282));
+          float secs103=rushT*.0046199892;
+          float gust103=.036+.039*sin(233.*secs103+phase103)+.017*sin(397.*secs103+phase103*1.54);
+          vec2 sway103=vec2(.871,.491)*gust103+vec2(-.491,.871)*.012*sin(301.*secs103+.843*phase103);
+          vec2 ax103=instanceMatrix[0].xz,az103=instanceMatrix[2].xz;
+          vec2 wind103=vec2(dot(sway103,ax103)/dot(ax103,ax103),dot(sway103,az103)/dot(az103,az103));
+          float height103=max(0.,shape103.y*instanceMatrix[1].y-.035);
+          objectNormal.y-=dot(objectNormal.xz,wind103)*(2.*height103*instanceMatrix[1].y);
+       `).replace('#include <begin_vertex>',`#include <begin_vertex>
+          transformed=shape103;
+          transformed.xz+=wind103*height103*height103;`);
+       sh.fragmentShader=vary+'uniform float rushDay; uniform vec3 rushSun;\n'+sh.fragmentShader
+       .replace('#include <color_fragment>',`#include <color_fragment>
+          float x103=blade103.x,t103=clamp(blade103.y,0.,1.);
+          float dx103=fwidth(x103),dt103=fwidth(t103);
+          // No cutout mask. Fade subpixel veins before a blade gets
+          // thinner than the screen sample, including in the reflection.
+          if(x103<1.01){
+             float central103=1.-smoothstep(.018,.061+dx103,abs(x103-.5));
+             float fibre103=sin(x103*53.+1.7*sin(6.*t103))*(1.-smoothstep(.018,.075,dx103));
+             float edge103=pow(min(1.,abs(2.*x103-1.)),6.)*(1.-smoothstep(.26,1.2,dx103));
+             diffuseColor.rgb*=1.+.055*fibre103+.135*edge103;
+             diffuseColor.rgb+=vec3(.094,.092,.033)*central103*(1.-smoothstep(.03,.28,dx103))*(.32+.68*t103);
+          }else if(x103>2.99){
+             float seed103=sin(t103*591.+sin(x103*61.)*2.3);
+             diffuseColor.rgb*=1.+.134*seed103*(1.-smoothstep(.002,.009,dt103));
+          }
+       `).replace('#include <opaque_fragment>',`
+          float back103=max(0.,-dot(normal,mat3(viewMatrix)*rushSun));
+          float scatter103=(x103<1.01?.201:.073)*back103+.045;
+          outgoingLight+=diffuseColor.rgb*vec3(1.24,1.,.54)*scatter103*(1.-.813*rushDay);
+          #include <opaque_fragment>`)
+    };
+    // The fine mesh contains the coarse samples exactly. Each intermediate
+    // vertex stores the offset to its own triangle on the distant mesh.
+    function tuft(id,detail){
+       const positions=[],colours=[],uv=[],fold=[],faces=[];
+       function point(p,target,c,u,v){
+          const j=positions.length/3;
+          for(let i=0;i<3;i++){
+             positions.push(p[i]);fold.push(Math.round((target[i]-p[i])*32767))
+          }
+          for(let t of [c.r,c.g,c.b])colours.push(Math.round(255*step(t)));
+          uv.push(u,v);return j
+       }
+       // A ribbon is sampled in arc length and across the folded blade.
+       function ribbon(bands,segments,shape,tint,kind=0){
+          const rows=detail?segments:1,cols=detail?2:1;
+          const control=Array.from({length:bands+1},(_,i)=>[shape(i/bands,-1),shape(i/bands,1)]);
+          let prev=[];
+          for(let j=0;j<=bands*rows;j++){
+             const t=j/(bands*rows),i=min(bands-1,floor(j/rows)),s=j/rows-i;
+             const [a,b]=control[i],[c,d]=control[i+1],row=[];
+             for(let side=0;side<=cols;side++){
+                const v=side/cols,k=v*2-1,base=a.map((x,m)=>s>v?
+                   x*(1-s)+c[m]*(s-v)+d[m]*v:x*(1-v)+d[m]*s+b[m]*(v-s));
+                const p=detail?shape(t,k):base;
+                row.push(point(p,base,tint(t,k),kind+v,t));
+                if(side&&j){
+                   const l=side-1;
+                   faces.push(prev[l],row[l],row[side],prev[l],row[side],prev[side])
+                }
+             }
+             prev=row
           }
        }
+       const bloom=id>=3,spike=id===1||id===2,n=[6,7,5,6,6][id];
+       const palettes=[0x7c913e,0x899a49,0x587836,0x73934c,0x67833a,0x859753];
+       for(let j=0;j<n;j++){
+          const a=2.39996*j+id*.976+.632*hash(j,37+id),c=cos(a),s=sin(a),age=j/(n-1);
+          const rand=hash(11*j+id,71),reach=(.71+.32*hash(j+71,id))*(1.-.32*age);
+          const tilt=.031+.188*age+.039*rand,bend=.284+age*1.721+.273*rand;
+          const width=(.0149+.0107*hash(j,37+id))*(bloom?1.36:1);
+          const roll=1.479*(rand-.5),base=shade(palettes[(j+id*2)%6],.83+.198*rand);
+          const dark=shade(0x5b572e),dry=shade(0xb69b50);
+          const shape=(t,k)=>{
+             // Integrate tangent angle for a continuous arc. The tip can
+             // hang below the crest without ever turning back to the soil.
+             const b=tilt+t*bend,r=reach/bend;
+             const f=.021+r*(cos(tilt)-cos(b)),y=r*(sin(b)-sin(tilt));
+             const w=width*(.017+.983*(1.-t)**.66)*(.31+.85*S(0,.31,t));
+             const q=roll*t+.22*sin(t*3.7+a);
+             const v=k*w*cos(q)+.056*t*t*sin(a+.918*t),h=w*(k*sin(q)-.281*abs(k));
+             const out=f+h*cos(b);
+             return [c*out-s*v,y-h*sin(b),s*out+c*v]
+          };
+          ribbon(3,bloom?2:3,shape,(t,k)=>base.clone().lerp(dark,.734*(1.-S(0,.44,t)))
+             .lerp(dry,(.083+.507*age**4)*S(.67,1,t)).multiplyScalar(.631+.558*S(0,.79,t)+k*.026))
+       }
+       // Round stems and velvet seed heads share the bank shader. Ring
+       // seams are indexed once. A slim central spike closes each head.
+       function stem(a,lean,h,r,head){
+          const c=cos(a),s=sin(a),body=shade(0x809044),tip=shade(0x9d6636);
+          const smooth=head?[[0,.005],[.691,.0046],[.796,.0041],[.808,r*.758],
+            [.837,r],[.935,r*.914],[.957,r*.617],[.969,.002],[1,.0006]]:
+            [[0,.0042],[.56,.0038],[1,.0027]];
+          const main=head?[0,2,4,5,8]:[0,2];
+          const levels=detail?smooth:main.map(i=>smooth[i]);
+          const sides=detail?6:3;
+          let prev=[];
+          const axis=t=>[c*lean*t*t,h*t,s*lean*t*t];
+          for(let i=0;i<levels.length;i++){
+             const [t,w]=levels[i],p=axis(t),row=[];
+             const stage=detail?i:main[i];
+             const tint=head&&stage>=3&&stage<7?tip.clone().multiplyScalar(stage===4?.763:stage===5?.877:1.21):body.clone().multiplyScalar(.63+.376*t);
+             const edgeAt=(u,q=p,radius=w)=>[q[0]+radius*cos(u*tau),q[1],q[2]+radius*sin(u*tau)];
+             let strip=0;
+             while(strip+2<main.length&&main[strip+1]<stage)strip++;
+             const [t0,r0]=smooth[main[strip]],[t1,r1]=smooth[main[strip+1]];
+             const lo=axis(t0),hi=axis(t1),along=(t-t0)/(t1-t0);
+             for(let k=0;k<sides;k++){
+                const f=k/sides,j=floor(f*3);
+                const start=j/3,stop=(j+1)/3,v=f*3-j;
+                const A=edgeAt(start,lo,r0),B=edgeAt(stop,lo,r0),C=edgeAt(start,hi,r1),D=edgeAt(stop,hi,r1);
+                const base=A.map((x,m)=>along>v?x*(1-along)+C[m]*(along-v)+D[m]*v:
+                   x*(1-v)+D[m]*along+B[m]*(v-along));
+                row.push(point(edgeAt(f),base,tint,stage>=3?3+f:2+f,t))
+             }
+             if(i)for(let k=0;k<sides;k++){
+                const v=(k+1)%sides;
+                faces.push(prev[k],row[k],row[v],prev[k],row[v],prev[v])
+             }
+             prev=row
+          }
+          return axis(1)
+       }
+       if(spike)stem(id*2.1,.081+.094*hash(id,71),id===1?1.233:1.108,id===1?.015:.012,true);
+       if(bloom)for(let j=0;j<2;j++){
+          const a=.251+j*2.729,p=stem(a,.136+j*.103,.78-j*.119,0,false);
+          // Arching outer falls and shorter upright standards.
+          for(let k=0;k<6;k++){
+             const theta=a+k*tau/6,c=cos(theta),s=sin(theta),outer=k%2===0;
+             const root=shade(id===3?0xc66820:0x8c5599),rim=shade(id===3?(outer?0xffca58:0xffdf8e):(outer?0xbea7ff:0xf2ceff));
+             ribbon(2,2,(t,b)=>{
+                const r=t*(outer?.082:.035),v=b*(.002+.024*sin(PI*t)**.73);
+                const u=t*(outer?.106-.139*t:.073)-.292*abs(v);
+                return [p[0]+r*c-v*s,p[1]+u,p[2]+r*s+v*c]
+             },(t,b)=>root.clone().lerp(rim,S(0,.91,t)).multiplyScalar(1.-.066*abs(b)),1.18)
+          }
+       }
+       const geo=new T.BufferGeometry();
+       geo.name='芦岸 '+id+(detail?' · 近':' · 远');
+       geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+       geo.setAttribute('color',new T.Uint8BufferAttribute(colours,3,true));
+       geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+       geo.setAttribute('reedFold',new T.Int16BufferAttribute(fold,3,true));
+       geo.setIndex(faces);geo.computeVertexNormals();geo.computeBoundingSphere();
+       geo.boundingSphere.radius+=.27; // include the outermost tip in a gust
+       return geo
     }
- }
+    const kinds=Array.from({length:5},(_,i)=>[tuft(i,true),tuft(i,false)]);
+    // Large deformed cobbles already have surveyed upper faces, so
+    // use their actual footprint near the margins. Loose gravel has
+    // no collision sheet and instead uses its outer radius.
+    const occupied=[];
+    function clearOfRock(x,y,z){
+       for(let i=0;i<rushRocks.length;i++){
+          const a=rushRocks[i];
+          if((x-a.x)**2+(z-a.z)**2>=(a.r+.092)**2)continue;
+          if(!a.heavy||Skins10.support(x,z,y+2,.092,y)>y+.012)return false
+       }
+       return true
+    }
+    for(let i=2;i<run.length;i++)for(let k of [-1,1]){
+       const p=run[i],n=i*713+k*132,side=k<0?0:1;
+       const density=noise(.154*p.l+38,k*11.394);
+       if(hash(n,51)>.225+.691*density)continue;
+       const prior=rushBanks[side][i-1],row=rushBanks[side][i];
+       const count=2+floor(3.031*density+.659*hash(n,671));
+       let placed=0;
+       for(let j=0;j<count||(!placed&&density>.574&&j===count);j++){
+          const m=n*7+j,repair=j===count;
+          const along=repair?.975:.057+.862*hash(m,716),lane=j===2||j===1&&hash(n,602)>.61?1:0;
+          const across=repair?.196:.112+.833*hash(m,673);
+          const a=prior[lane],b=row[lane],c=row[lane+1],d=prior[lane+1];
+          const [x,y,z]=a.map((u,g)=>along>across?u*(1-along)+b[g]*(along-across)+c[g]*across:
+             u*(1-across)+c[g]*along+d[g]*(across-along));
+          if(near(x,z,.92,'path')||near(x,z,.683,'court')||near(x,z,.149,'tree'))continue;
+          const h=Skins10.support(x,z,y+.17,0,groundY(x,z));
+          if(abs(h-y)>.018||abs(p.y-y)>.364)continue;
+          if(!clearOfRock(x,y,z))continue;
+          if(occupied.some(a=>(x-a[0])**2+(z-a[1])**2<.165**2))continue;
+          const r=.79+.31*hash(m,79),H=(.62+.46*hash(m,29))*(.79+.385*density);
+          const id=lane===1&&i%3===1?3:hash(m,57)<.394?0:hash(m,31)>.498?1:2;
+          const t=Canopy10.frame(x,h-.026,z,r,H,r*(.87+.195*hash(m,426)),tau*hash(m,85));
+          const tint=shade(hash(m,135)<.55?0xf7f4dc:0xeafaed,.802+.261*hash(m,912));
+          flora.add(kinds[id][0],mat,t,tint,0,range,false);
+          // Only the tall plumes read beyond the bend. Keep lower fans
+          // and meadow petals in the existing local flower distance band.
+          flora.add(kinds[id][1],mat,t,tint,range,id===1?191:id===2?113:68,false);
+          if(id===3)flowers.push({x,y:h,z,id:5});
+          occupied.push([x,z]);placed++
+       }
+    }
+    // The old meadow flowers overlap the bank from the landward side.
+    // Keep the broad meadow untouched. Only the narrow fringe uses these
+    // cupped blooms, seated on the final gravel/silt support surface.
+    for(const {x,z,h,id,k,r} of rushBlooms){
+       if(near(x,z,.71,'path')||near(x,z,.62,'court'))continue;
+       if(!clearOfRock(x,h,z))continue;
+       if(occupied.some(a=>(x-a[0])**2+(z-a[1])**2<.23**2))continue;
+       const u=Skins10.support(x,z,h+.771,0,h),B=kinds[id===2||id===1?4:3];
+       const s=.322+.54*r,H=s*(.702+.353*hash(k,512));
+       const t=Canopy10.frame(x,u-.027,z,s,H,s*(.83+.168*hash(46,k)),hash(k,101)*tau);
+       const tint=shade(0xfff7ee,.827+.24*hash(k,184));
+       flora.add(B[0],mat,t,tint,0,range,false);
+       flora.add(B[1],mat,t,tint,range,68,false);
+       flowers.push({x,y:u,z,id});
+       occupied.push([x,z])
+    }
+    rushBanks.length=rushRocks.length=rushBlooms.length=0
+ })();
  // Ferns in the shade of the access route, with the centre kept open.
  let next=9;
  for(let r of routes){
@@ -1098,8 +1311,8 @@ const PocketVale10=(()=>{
 
  far.end();mid.end();fine.end();wayside.end();canopy.end();flora.finish();
  const north=pos(-3910,417.49,25.734);
- const city=[pos(-3901.89,675.911,25.734),pos(-3904.1,675.326,25.734),pos(-3910,675.38,25.734),pos(-3910,661,25.734),pos(-3910,629.65,25.734)];
- const outbound=[city.at(-1),north,...route.pts,...A.pts];
+ const city=[pos(-3887.6,690.4,25.734),pos(-3887.85,645.85,25.734),pos(-3887.85,629.65,25.734)];
+ const outbound=[city.at(-1),pos(-3887.85,420.713,25.734),north,...route.pts,...A.pts];
  const itinerary=[
    ['wardsail','sailWalk10',city,'穿过主路斑马线，进入归帆步行街','从归帆步行街返回观光车站'],
    ['sailWalk10','valeWing',outbound,'沿步行街向北，循木标下到蝶汀谷','经花溪南口返回归帆步行街'],

@@ -27,7 +27,7 @@ const Connections10=(()=>{
  // the marked zebra before continuing to the district or lakeside walk.
  function connection(a){
     if(a.id==='coastCampus10'&&P.x<2440)
-       return [[2432.945,750.3],[2433.09,738.91],[2446.91,738.91]].map(([x,z])=>({x,z,y:a.y}));
+       return [[2417.85,777],[2418.46,749.15],[2461.54,749.15],[2461.54,755.6]].map(([x,z])=>({x,z,y:a.y}));
     if(a.id==='riverJade10'&&P.z> -304)
        return [[960.84,-296.542],[967.62,-296.866],[967.62,-311.134]].map(([x,z])=>({x,z,y:a.y}));
     if(a.id==='passCave10'&&P.z> -1030)

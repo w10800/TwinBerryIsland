@@ -40,6 +40,34 @@ function actorGeometry(parts){
  }
  bodyMeshes9.set(parts,geo);return geo
 }
+// A shared flex target for the four service/visitor slots only. Other
+// avatars keep their original face, paddle grip and pilot controls.
+const workingHands103=new WeakMap();
+function handPattern103(base,joints){
+ const known=workingHands103.get(base);if(known)return known;
+ const mesh=new T.BufferGeometry(),{position:p,skinIndex:b}=base.attributes;
+ for(const name in base.attributes)mesh.setAttribute(name,base.attributes[name]);
+ mesh.setIndex(base.index);mesh.morphTargetsRelative=true;
+ const shape=new T.BufferAttribute(new Float32Array(3*p.count),3);
+ shape.name='counterGrip';
+ for(let i=0;i<p.count;i++){
+    const k=b.getX(i);if(k!==6&&k!==12)continue;
+    const pivot=joints[k],sign=k===6?-1:1;
+    const x=(p.getX(i)-pivot.x)*sign,h=pivot.y-p.getY(i),z=p.getZ(i)-pivot.z;
+    if(h<.031)continue;
+    const finger=clamp((h-.059)/.076,0,1);
+    const thumb=clamp((z-.033)*53,0,1)*clamp((x-.008)*69,0,1);
+    const a=clamp((h-.071)/.044,0,2.59);
+    const curve=(.040-x+.37*max(0,x-.02)),touch=1-thumb;
+    const fold=curve*(1-cos(a))*touch;
+    const reach=max(0,h-.071)-curve*sin(a);
+    shape.setXYZ(i,sign*(fold-.014*thumb*finger),
+       reach*touch+.008*thumb*finger,
+       -.31*z*finger*touch-.031*thumb*clamp((h-.035)*14,0,1))
+ }
+ mesh.morphAttributes.position=[...base.morphAttributes.position.slice(0,4),shape,...base.morphAttributes.position.slice(4)];
+ workingHands103.set(base,mesh);return mesh
+}
 function makeActor(type,costume=null,role=''){
  if(role==='driver'&&!costume){
    costume=type==='host'?['#e5e7db','#174752','#29394d',.968]:['#244c65','#d8c290','#243744',1.064]
@@ -60,6 +88,12 @@ function makeActor(type,costume=null,role=''){
  })[type];
  const guide=type==='guide',host=type==='host',coach=type==='coach',ranger=type==='ranger',red=type==='red',blue=type==='blue';
  const female=guide||host||red,straw=guide||ranger||red,hat=straw||coach||blue;
+ const counterLight103={value:new T.Vector4(0,0,0,0)};
+ if(red||blue)root.userData.dateLight103=counterLight103.value;
+ const hatOcclusion={value:+hat};
+ if(role==='counterPool'){root.userData.hatShadow103=hatOcclusion;root.userData.savedHat103=+hat}
+ const shade=root.userData.hatShadow103||{value:+hat};
+ const iris={value:new T.Color()},rouge={value:0};
  const phase=['guide','host','coach','ranger','red','blue'].indexOf(type)*1.724+.51;
  const joints=asset.joints.map(p=>new V(...p)),parent=[-1,0,1,2,1,4,5,0,7,8,1,10,11,0,13,14],bones=[];
  const names=['pelvis','chest','neck','head','arm.L','forearm.L','wrist.L','thigh.L','shin.L','foot.L','arm.R','forearm.R','wrist.R','thigh.R','shin.R','foot.R'];
@@ -70,48 +104,122 @@ function makeActor(type,costume=null,role=''){
  }
  root.updateMatrixWorld(true);
  const skeleton=new T.Skeleton(bones),[hip,chest,neck,head]=bones;
- const skin=new T.MeshPhongMaterial({map:makeup[asset.skin],color:coach?0xfff6e9:ranger?0xd8c1b2:host?0xfff9fa:0xfff2ee,shininess:28,specular:0x292022});
+ const skin=new T.MeshPhongMaterial({map:makeup[asset.skin],color:coach?0xfff6e9:ranger?0xd8c1b2:host?0xfff9fa:0xfff2ee,shininess:34,specular:0x231e1c});
  skin.defines={PORTRAIT_9:1};
  skin.name='Peach fuzz';skin.customProgramCacheKey=()=>'human-skin';
  skin.onBeforeCompile=s=>{
 
-  Object.assign(s.uniforms,{grainBody:{value:lut},hatBody:{value:+hat},toneBody:{value:coach?1.45:1.},clockBody:nightMix,beardTone:{value:ranger?.617:coach?.39:0}});
-  s.vertexShader='varying vec3 restBody;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n restBody=position;');
-  s.fragmentShader='varying vec3 restBody;uniform sampler2D grainBody;uniform float clockBody,hatBody,toneBody,beardTone;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  Object.assign(s.uniforms,{grainBody:{value:lut},hatBody:shade,counterLight103,toneBody:{value:coach?1.45:1.},clockBody:nightMix,beardTone:{value:ranger?.617:coach?.39:0}});
+  s.uniforms.rouge103=rouge;s.uniforms.paint103={value:makeup.studio};
+  s.uniforms.lips103={value:FaceArt103.settings[type][0]};
+  s.uniforms.shape103={value:new T.Vector3(asset.eyes[0][0],asset.eyes[0][2],female?1:0)};
+  s.uniforms.foundation103={value:coach?new T.Color(0x985c43):ranger?new T.Color(0xe5ac8d):
+    new T.Color(female?0xffdfcd:0xffceb1)};
+  s.uniforms.eyeLine103={value:asset.eyes[0][1]};
+  s.vertexShader='attribute vec2 cosmetics103;varying vec2 plateUV103;varying vec3 restBody;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n restBody=position;plateUV103=cosmetics103;');
+  s.fragmentShader='varying vec2 plateUV103;uniform sampler2D paint103;varying vec3 restBody;uniform sampler2D grainBody;uniform vec4 counterLight103;uniform vec3 shape103,foundation103;uniform float clockBody,hatBody,toneBody,beardTone,rouge103,lips103,eyeLine103;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec3 grain=texture2D(grainBody,vMapUv*11.).rgb;
-   float face=smoothstep(1.48,1.61,restBody.y);
-   float cheek=exp(-pow(abs(abs(restBody.x)-.043)/.020,2.)-pow(abs(restBody.y-1.584)/.021,2.))*smoothstep(.06,.11,restBody.z);
-   float shadeUnder=.66+.34*smoothstep(1.424,1.543,restBody.y);
-   float shadeAbove=1.-hatBody*.22*smoothstep(1.559,1.692,restBody.y);
-   vec2 underEye=(vec2(abs(restBody.x),restBody.y)-vec2(.031,1.606))*vec2(51.,93.);
-   float occluded=exp(-dot(underEye,underEye))*.142*smoothstep(.036,.102,restBody.z);
-   diffuseColor.rgb*=1.-occluded*vec3(.77,.94,1.05);
-   diffuseColor.rgb*=mix(1.,shadeUnder,smoothstep(1.32,1.434,restBody.y))*toneBody*shadeAbove;
-   diffuseColor.rgb*=vec3(1.054,1.028,1.057)*(.97+.056*grain.b);
-   diffuseColor.rgb*=1.+cheek*vec3(.128,-.078,-.083);
+   float face=smoothstep(1.48,1.566,restBody.y);
+   float zFace=restBody.z-shape103.y;
+   float front=smoothstep(-.033,.016,zFace);
+   float browY=restBody.y-eyeLine103;
+   vec2 p103=vec2(abs(restBody.x),browY);
+   vec2 blush103=(p103-vec2(.043,-.027))*vec2(42.,49.);
+   float cheek=exp(-dot(blush103,blush103))*front;
+   float shadeUnder=.688+.312*smoothstep(1.444,1.54,restBody.y);
+   float shadeAbove=1.-hatBody*.146*smoothstep(1.565,1.673,restBody.y);
+   vec3 base103=foundation103*diffuse;
+   float value103=(.25*diffuseColor.r+.55*diffuseColor.g+.2*diffuseColor.b)/max(.01,dot(base103,vec3(.25,.55,.2)));
+   vec3 smoothSkin=base103*clamp(.848+.22*value103,.838,1.092);
+   diffuseColor.rgb=mix(diffuseColor.rgb*toneBody,smoothSkin,.49+.147*face);
+   diffuseColor.rgb*=mix(1.,shadeUnder,smoothstep(1.32,1.434,restBody.y))*shadeAbove;
+   diffuseColor.rgb*=vec3(1.037,1.008,1.039)*(.991+.018*grain.b);
+   diffuseColor.rgb*=1.+cheek*vec3(.095,-.156,-.109)*(rouge103>1.5?1.59:.89);
+   float eyeX=p103.x-shape103.x;
+   float makeupY=browY-.109*eyeX;
+   vec2 shadowBand=vec2(eyeX*47.,(makeupY-.004)*113.);
+   float lidShadow=exp(-dot(shadowBand,shadowBand))*front;
+   diffuseColor.rgb*=1.-lidShadow*vec3(.179,.362,.311);
+   vec2 lightBand=vec2(eyeX*60.,(makeupY+.0087)*506.);
+   diffuseColor.rgb+=base103*exp(-dot(lightBand,lightBand))*vec3(.058,.092,.11)*front;
+   vec2 noseTip=vec2(p103.x*103.,(p103.y+.036)*166.);
+   diffuseColor.rgb*=1.+exp(-dot(noseTip,noseTip))*vec3(.067,-.069,-.047)*front;
+   vec2 wing103=vec2((eyeX-.016)*91.,(makeupY-.001)*219.);
+   diffuseColor.rgb*=1.-exp(-dot(wing103,wing103))*front*vec3(.213,.371,.281);
+   if(rouge103>.5 && rouge103<1.5 && cheek>.035){
+     vec2 spot=restBody.xy*vec2(171.,187.);
+     vec2 id=floor(spot);
+     vec2 noise=texture2D(grainBody,(id+.5)/53.).gb;
+     float grainSpot=length(fract(spot)-.5-(noise-.5)*.71);
+     float aa=clamp(fwidth(grainSpot),.022,.32);
+     float freckles=(1.-smoothstep(.094-aa,.157+aa,grainSpot))*smoothstep(.425,.589,noise.x);
+     diffuseColor.rgb*=1.-freckles*min(cheek*1.6,1.)*vec3(.33,.47,.52);
+   }
+   vec2 nostril=vec2((p103.x-.008)*264.,(p103.y+.0421)*531.);
+   diffuseColor.rgb*=1.-exp(-dot(nostril,nostril))*.446*front;
    float beardArea=smoothstep(1.481,1.514,restBody.y)*(1.-smoothstep(1.528,1.572,restBody.y-.029*abs(restBody.x)/.09))*smoothstep(.067,.120,restBody.z);
-   float mouthDist=length((restBody.xy-vec2(0.,1.54))*vec2(1.,2.17));
+   float mouthDist=length((restBody.xy-vec2(0.,lips103))*vec2(1.,2.17));
    float stubble=beardArea*smoothstep(.018,.031,mouthDist)*beardTone;
    diffuseColor.rgb*=1.-vec3(.43,.365,.28)*stubble*(.81+grain.g*.61);
-   float lip=(1.-smoothstep(.016,.026,mouthDist))*smoothstep(.089,.113,restBody.z);
-   diffuseColor.rgb*=1.+vec3(.051,-.096,-.093)*lip;
-   // Warm scattered light follows cheek and ear tissue without bleaching the
-   // lips. Keep the recessed oral cavity dark at idle and during speech.
-   float zEye=restBody.z-smoothstep(1.525,1.552,restBody.y)*.002;
-   float innerLip=smoothstep(.0,.007,mouthDist)*(1.-smoothstep(.014,.024,mouthDist));
-   diffuseColor.rgb*=1.-innerLip*.23*step(.092,zEye);
-
+   float bow=abs(restBody.x)/mix(.0202,.0198,shape103.z);
+   float line=restBody.y-lips103-.0033*pow(min(1.,bow),2.);
+   float lipHeight=mix(.0063,.0051,step(0.,line))*(1.-.72*pow(min(1.,bow),1.64));
+   lipHeight+=.00133*exp(-120.*(bow-.327)*(bow-.327))*step(0.,line);
+   float lip=(1.-smoothstep(.77,1.087,bow))*(1.-smoothstep(.47,1.42,abs(line)/max(.0003,lipHeight)))*front;
+   vec3 lipstick=mix(vec3(.69,.347,.321),vec3(.846,.216,.278),shape103.z);
+   vec3 rouge=base103*lipstick*(1.-.332*smoothstep(-.004,.002,line));
+   diffuseColor.rgb=mix(diffuseColor.rgb,rouge,.901*lip);
+   float gloss=lip*exp(-pow(abs(line+.0029)*881.,2.))*(1.-smoothstep(.11,.69,bow));
+   diffuseColor.rgb*=1.-.296*lip*(1.-smoothstep(.00036,.00136,abs(line)));
+   diffuseColor.rgb+=gloss*vec3(.059,.035,.032);
+   // Blender's second UV set stops at the mobile lid margins. Keep
+   // pupils and lash lines on their own geometry even at full closure.
+   if(browY>-.124 && browY<.076 && front>.0){
+      vec3 plate=texture2D(paint103,plateUV103).rgb;
+      float amount=front*smoothstep(-.112,-.084,browY)*(1.-smoothstep(.041,.063,browY));
+      amount*=1.-smoothstep(.044,.064,p103.x);
+      vec2 lake=vec2(eyeX/.0193,(browY-.093*eyeX)/.0078);
+      float sockets=smoothstep(.874,1.273,length(lake));
+      float browGap=1.-.169*smoothstep(.005,.008,browY)*(1.-smoothstep(.019,.032,browY));
+      float weight=mix(.856,.219,step(.01,beardTone))*sockets*browGap;
+      weight*=1.-.38*smoothstep(.038,.055,p103.x);
+      vec3 makeup=plate*diffuse*vec3(1.24,1.31,1.31);
+      makeup*=1.+cheek*vec3(.042,-.108,-.074)*(rouge103>1.5?1.42:.59);
+      diffuseColor.rgb=mix(diffuseColor.rgb,makeup,amount*weight*(rouge103==1.?.692:1.));
+   }
   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-   normal=normalize(normal+(.035+.028*face)*(grain-.5));
-   specularStrength=.34+.42*grain.r;
+   normal=normalize(normal+(.021+.012*face)*(grain-.5));
+   specularStrength=.34+.18*grain.r+.93*gloss;
   `).replace('#include <opaque_fragment>',`
    float rim=pow(clamp(1.-dot(normal,normalize(vViewPosition)),0.,1.),2.35);
+   // The thin seam at each corner turns inward as the lips move.
+   // Keep its grazing highlight soft even against bright beach light.
+   float corner103=exp(-pow(abs(abs(restBody.x)-.019)*194.,2.)-pow(abs(restBody.y-lips103-.002)*273.,2.))*front;
+   rim*=1.-.941*corner103;
+   outgoingLight*=1.-.138*corner103;
    vec3 tintSkin=diffuseColor.rgb*vec3(1.066,.967,.958);
    vec3 softSkin=tintSkin*(.91-.53*clockBody);
    float lowerFace=smoothstep(1.51,1.566,restBody.y)*(1.-smoothstep(1.57,1.625,restBody.y));
    outgoingLight=mix(outgoingLight,softSkin,.19+.079*face);
-   outgoingLight*=1.-.049*lowerFace;
+   float wrap=clamp(dot(normal,normalize(vec3(-.41,.66,.62)))*.5+.5,0.,1.);
+   vec3 silkLight=tintSkin*mix(vec3(.51,.407,.51),vec3(1.115,1.064,1.),smoothstep(.371,.89,wrap));
+   outgoingLight=mix(outgoingLight,silkLight*(1.-.629*clockBody),.22*face);
+   outgoingLight*=1.-.021*lowerFace;
    outgoingLight+=.014*grain.r*face*vec3(1.,.68,.39);
+   // Broad counter-top bounce. Measure incident light first, so sunlit
+   // faces retain their highlights. Feed a warm direction in world space,
+   // not view space, and leave the original skin tone and texture intact.
+   if(counterLight103.w>.0){
+      vec3 n103=inverseTransformDirection(normal,viewMatrix);
+      float flow103=max(0.,dot(n103,counterLight103.xyz));
+      float reflect103=dot(tintSkin,vec3(.2126,.7152,.0722));
+      float value103=dot(outgoingLight,vec3(.2126,.7152,.0722));
+      float shade103=1.-smoothstep(.022,.147,value103);
+      float weight103=(.21+.79*flow103)*(.41+.59*smoothstep(1.39,1.55,restBody.y));
+      vec3 bounce103=tintSkin*vec3(1.052,1.,.939)/(.054+reflect103);
+      outgoingLight+=bounce103*(.115*counterLight103.w*weight103*shade103*(1.-.54*clockBody));
+   }
+
    outgoingLight+=rim*(.18*tintSkin+vec3(.021,.009,.005))*(1.-.63*clockBody);
    #include <opaque_fragment>`)
  };
@@ -122,6 +230,7 @@ function makeActor(type,costume=null,role=''){
    root.add(model);return model
  }
  const shell=actorGeometry(asset.human);
+ FaceArt103.model(type,shell);
  // Blend in the finger curl around the shaft without affecting the open wave.
  if(!shell.morphAttributes.position.some(t=>t.name==='grasp')){
  const rest=shell.attributes.position,indices=shell.attributes.skinIndex,grip=new T.BufferAttribute(new Float32Array(rest.count*3),3);
@@ -130,7 +239,7 @@ function makeActor(type,costume=null,role=''){
   const side=k===6?1:-1;
   const t=clamp((joints[k].y-rest.getY(i)-.072)/.084,0,1);
   const bend=sin(t*2.3);
-  grip.setXYZ(i,-side*.026*bend,.058*pow(t,1.673),.017*(joints[k].z-rest.getZ(i))*t)
+  grip.setXYZ(i,-side*.026*bend,.058*pow(t,1.673),.531*(joints[k].z-rest.getZ(i))*t)
  }
  grip.name='grasp';shell.morphAttributes.position.push(grip)
  }
@@ -166,7 +275,10 @@ function makeActor(type,costume=null,role=''){
     }
     arc.name='pilotGrip';shell.morphAttributes.position.push(arc)
  }
- const person=dress(shell,skin,'skin'),expressions=[person],eyes=[];
+ FaceArt103.shapes(type,shell);
+ const person=dress(role==='counterPool'?handPattern103(shell,joints):shell,skin,'skin'),expressions=[person],eyes=[];
+ if(role==='counterPool')root.userData.serviceHand103=person.morphTargetInfluences;
+ let hairObject,browObject;
  const attach=(g,m,bone,pivot,label)=>{
   const o=new T.Mesh(g,m);o.position.copy(pivot).multiplyScalar(-1);o.name=type+' · '+label;
   o.receiveShadow=true;bone.add(o);return o
@@ -177,21 +289,41 @@ function makeActor(type,costume=null,role=''){
  eyeMat.customProgramCacheKey=()=>'corneal-reflection';
  eyeMat.onBeforeCompile=s=>{
 
-  s.uniforms.eyeNight=nightMix;
+  s.uniforms.eyeNight=nightMix;s.uniforms.iris103=iris;
+  s.uniforms.pupil103={value:FaceArt103.settings[type][3]/FaceArt103.settings[type][2]};
+  s.fragmentShader='uniform vec3 iris103;uniform float pupil103;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   // Two UV islands share the atlas. Preserve radial fibres and the
+   // natural shading of the sclera without the source map's red cast.
+   vec2 locus=vMapUv-(vMapUv.x<.5?vec2(.289,.29):vec2(.706,.701));
+   locus.y*=pupil103;
+   float radius=length(locus);
+   float sclerotic=smoothstep(.109,.122,radius);
+   float pupil=smoothstep(.043,.055,radius);
+   float angle=atan(locus.y,locus.x);
+   float fibre=.87+.101*sin(36.*angle+radius*19.)+.087*cos(57.*angle-radius*64.);
+   float crystal=smoothstep(-.014,.083,-locus.y);
+   vec3 pigment=iris103*fibre*(.42+crystal*2.54)*(1.-.879*smoothstep(.083,.113,radius));
+   pigment+=vec3(.036,.03,.021)*crystal*smoothstep(.047,.093,radius);
+   vec3 white=vec3(.589,.559,.568)*clamp(.64+diffuseColor.g*.704,.69,1.);
+   white*=.716+.284*(1.-smoothstep(-.03,.043,locus.y));
+   diffuseColor.rgb=mix(mix(vec3(.005,.003,.011),pigment,pupil),white,sclerotic);
+   float glass=1.-smoothstep(.011,.021,length(locus-vec2(-.045,.031)));
+   glass+=.69*(1.-smoothstep(.004,.009,length(locus-vec2(-.018,.044))));
+   glass+=.43*(1.-smoothstep(.004,.013,length(locus-vec2(.047,-.056))));
+  `);
   s.fragmentShader='uniform float eyeNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 lightInEye=reflect(-normalize(vViewPosition),normal);
-   float point=max(0.,dot(lightInEye,normalize(vec3(-.18,.378,.926))));
-   vec3 toward=normalize(vViewPosition);
-   float rim=max(0.,dot(normal,toward));
-   float sheen=pow(1.-rim,3.);
-   outgoingLight+=vec3(.081,.071,.063)*sheen;
-   float catchlight=pow(point,226.)*.947+pow(point,27.)*.077;
-   outgoingLight+=diffuseColor.rgb*.286+vec3(catchlight)*(.94-eyeNight*.62);
+   float point=max(0.,dot(lightInEye,normalize(vec3(-.36,.47,.807))));
+   float rim=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+   float glint=pow(point,144.)*.391+pow(point,24.)*.069+glass*.857;
+   outgoingLight+=diffuseColor.rgb*(.133+.068*rim)+vec3(glint)*(1.-eyeNight*.62);
    #include <opaque_fragment>`)
  };
  for(let i=0;i<2;i++){
   const eye=new T.Group(),pos=new V(...asset.eyes[i]);
   head.add(eye);eye.position.copy(pos).sub(joints[3]);eyes.push(eye);
+  const [,,sx,sy]=FaceArt103.settings[type];
+  eye.scale.set(sx,sy,1);eye.position.y+=female?.00036:.0015;
   attach(actorGeometry(asset['iris'+i]),eyeMat,eye,pos,'iris')
  }
  const tintHair=({ponytail01:0x845d41,bob02:0x654734,short01:0xe1b99a,short04:0xd0a68e,braid01:0xfff0df})[asset.hair];
@@ -199,13 +331,10 @@ function makeActor(type,costume=null,role=''){
    const hair=key==='hairMesh',m=new T.MeshPhongMaterial({map:makeup[map],side:T.DoubleSide,
     color:hair?tintHair:0x896956,specular:hair?0x222019:0x080604,shininess:hair?29:14,
     transparent:!hair,opacity:hair?1:key==='lash'?(female?.573:.469):blue?.759:.856,alphaTest:hair?.263:.016,depthWrite:hair});
-   if(key==='browMesh'&&blue){
-     // Relax the inner eyebrow on the short-haired avatar.
-     m.customProgramCacheKey=()=>'brow-relax9';
-     m.onBeforeCompile=q=>{
-       q.vertexShader=q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y+=.00363*(1.-smoothstep(.016,.042,abs(position.x)))-.00045;')
-     }
+   if(key==='browMesh'){
+     m.map=null;m.vertexColors=true;m.opacity=coach||ranger?.798:.457;m.alphaTest=.003;
    }
+   if(key==='lash'){m.opacity=.985;m.map=null;m.vertexColors=true;m.color.set(0x251422)}
    if(hair){
     m.customProgramCacheKey=()=>'islander-hair';
     m.onBeforeCompile=s=>{
@@ -216,59 +345,78 @@ function makeActor(type,costume=null,role=''){
       #include <opaque_fragment>`)
     }
    }
-   const o=attach(actorGeometry(asset[key]),m,head,joints[3],key);
-   if(!hair)expressions.push(o)
+   const geometry=key==='browMesh'?FaceArt103.brows(shell,type):key==='lash'?FaceArt103.liner(shell,type):actorGeometry(asset[key]);
+   const o=attach(geometry,m,head,joints[3],key);
+   if(hair)hairObject=o;
+   else if(key==='browMesh')browObject=o;
+   else expressions.push(o)
  }
  const garments=tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female,straw,shirt,accent,shorts,phase,type});
+ const portrait=Portrait103.fit({person,bones,eyes,expressions,type,asset,skin,hair:hairObject,brow:browObject,root,iris,rouge,shade,player:pilot,phase});
+ if(!pilot&&role)portrait.identify(++Portrait103.serial);
  root.scale.setScalar(scale);
  let gait=phase,last=-1,hand=0,interest=0,talking=0,attention=0;
- function pose(t,speed=0,wave=false,mode='',look=0,conversation=false,vertical=0){
+ function pose(t,speed=0,wave=false,mode='',look=0,conversation=false,vertical=0,aim=0){
+  if(role==='counterPool'||role==='attendant'){
+    const v=counterLight103.value,yaw=root.rotation.y;
+    if(root.userData.station103)v.set(.86*sin(yaw)-.264*cos(yaw),.438,.86*cos(yaw)+.264*sin(yaw),1);
+    else v.w=0
+  }
   let dt=last<0?.016:clamp(t-last,0,.13);last=t;
   const sail=mode==='飞行翼',kick=mode==='电动滑板车',surf=mode==='电动冲浪板',leap=mode==='跳跃',sport=sail||kick||surf||leap;
   const drive=mode==='滑车',swim=mode==='游泳',row=mode==='划艇',sit=drive||mode==='合影'||mode==='休息'||mode==='泡汤',idle=swim||row||sit||sport;
   const run=idle?0:clamp((speed-3.6)*.312,0,1),stride=idle?0:clamp(speed**.63*.633,0,1);
-  const relax=1-stride,breath=sin(t*1.696+phase),shift=sin(t*.967+phase);
+  const seed=portrait.seed;
+  const relax=1-stride,breath=sin(t*(1.379+.413*seed)+phase+seed*7),shift=sin(t*.824+phase+seed*4);
   hand+=((wave?1:0)-hand)*(1-Math.exp(-6.5*dt));
   interest+=(look-interest)*(1-Math.exp(-8*dt));attention+=(+conversation-attention)*(1-Math.exp(-5*dt));
   talking=conversation?talking+dt:0;
-  const speech=conversation&&talking<3.85?(.51+.31*sin(t*17.4)+.19*sin(28.44*t+phase))*(.65+.35*sin(3.3*t)):0;
+  // Accents separated by quiet closures instead of constant jaw movement.
+  const accent=sin(talking*4.42+seed*.73);
+  const speech=conversation&&talking<3.85?clamp((.5+.36*sin(t*17.4)+.18*sin(28.44*t+phase))*
+     (.58+.42*accent)*min(1,talking*9,(3.85-talking)*6.4),0,1):0;
   gait=root.userData.pedestrianCycle10??(gait+dt*(3.1+stride*6.1+run*2.48));const step=sin(gait),pace=cos(gait);
   const resting=relax*(idle?0:1);
   const settle=resting*sin(.656*t+phase);
+  // Hold a resting side for several breaths, then cross smoothly. The
+  // shoulders counter the hip, rather than translating the whole body.
+  const lean=resting*Math.tanh(2.6*sin(.491*t+seed*21.73));
   const rock=relax*.014*shift+stride*.018*pace+.007*settle;
   hip.position.y=swim?1.14+.044*breath:row||sit?.49:joints[0].y-.006+.0021*breath-(.027*step*step)*stride+.029*run;
-  hip.position.x=idle?0:rock;
+  hip.position.x=idle?0:rock+.011*lean;
   hip.rotation.set(swim?1.143:0,swim?.12*breath:step*.098*stride,.019*pace*stride+.011*shift*relax);
-  chest.rotation.set(swim?-.29:row?.14*breath:sit?-.104:.015+.051*stride+.076*run+.0085*breath,(row?.31*sin(t*3.8):-.171*step*stride)+.045*shift,.014*breath-.031*pace*stride);
-  const headYaw=(.057*sin(1.13*t+phase)+.04*step*stride)*(1.-.77*attention);
-  const nod=.014*breath+.007*shift+.043*speech+.034*sin(4*t)*attention;
-  neck.rotation.set(interest*.32+nod*.5,headYaw*.48,.012*shift);
-  head.rotation.set((swim?-.72:0)+nod*.5+interest*.68-.025,headYaw*.52-chest.rotation.y*.76,.018*shift-.073*hand);
-  let closed=Math.exp(-1*(((t+phase+.19)%4.07-1.05)/.071)**2);
-  closed+=.99*Math.exp(-1*(((t*.91+phase+1.04)%5.73-2.30)/.067)**2);
-  for(let o of expressions){
-   const w=o.morphTargetInfluences;w[0]=min(1,closed);
-   w[1]=.211+.063*shift+.154*attention+.166*hand;
-   w[2]=speech*.414
-  }
+  chest.rotation.set(swim?-.29:row?.14*breath:sit?-.104:.015+.051*stride+.076*run+.0085*breath,(row?.31*sin(t*3.8):-.171*step*stride)+.041*shift+.063*lean,.013*breath-.031*pace*stride+.027*lean);
+  portrait.animate(t,interest,attention,hand,speech,breath,step,stride,swim,aim);
+  if(role==='counterPool')person.morphTargetInfluences[4]=0;
   if(pilot)person.morphTargetInfluences[4]=sail?1:0;
-  person.morphTargetInfluences[3]=row?1:hand>.3?0:.19;
-  for(let [i,o] of eyes.entries())o.rotation.set((female?.021:.047)+.018*sin(t*2.61)+interest*.115,-headYaw*.43+.039*sin(t*.91+phase)+.014*sin(t*5.4)+.012*(i?1:-1),0);
+  person.morphTargetInfluences[3]=row?1:hand>.3?0:sit?.339:.443+.039*breath+.301*run;
   for(let i=0;i<2;i++){
    let index=4+6*i,s=i?-1:1;
    const [arm,elbow,wrist,thigh,knee,foot]=bones.slice(index,index+6);
    let swing=max(0,-s*pace),a=s*step;
    const thighAngle=stride*(a*(.395+.14*run)-.043-.201*swing)*(female?.83:1);
-   thigh.rotation.set(swim?s*.31*sin(6*t):row?-1.88:sit?-1.48:thighAngle,s*.059,s*(sit?.17:.018)-.028*shift*relax);
+   thigh.rotation.set(swim?s*.31*sin(6*t):row?-1.88:sit?-1.48:thighAngle,s*(sit?.009:.059),s*(sit?-.037:.018)-.028*shift*relax);
    knee.rotation.set(0,0,0);foot.rotation.set(0,0,0);
    knee.rotation.x=swim?.26:row?1.014:sit?1.49:.042+swing*stride*(.73+.36*run);
    foot.rotation.x=swim?.54:row?.165:sit?.049:-.037+stride*(.21*swing-.27*a);
    let k=(mode==='合影'&&red?!i:i)?hand:0;
-   const gesture=(1-i)*attention*(.4+.53*speech);
-   let angle=swim?t*3.6+s*1.6:row?-1.21+.26*s*sin(t*3.82):sit?-.63:-a*(.37+.17*run)*stride+.112+.026*shift-.157*gesture;
-   arm.rotation.set(angle*(1-k)-.38*k,s*(gesture*.33-.08),swim?.67*s:s*(.124+.021*breath+.081*stride+1.11*k+.184*gesture)+.021*settle*(1-k));
-   elbow.rotation.set((row?-.66:swim?-.43:sit?-.79:-.268-.12*stride-.67*run-.029*shift-.093*s*settle-.983*gesture)*(1-k)-.211*k,s*.043,s*(k*(1.43+.159*sin(9*t))+(row?.42:-.061)));
+   const gesture=(1-i)*attention*(.24+.42*speech+.105*accent);
+   const hang=clamp(.158+(female?.044:.002)+(portrait.clearance-1)*.334,.145,.245);
+   const reach=hang+.014*breath+.033*stride+(i&&(guide||ranger)?.063:0);
+   let angle=swim?t*3.6+s*1.6:row?-1.21+.26*s*sin(t*3.82):sit?-.63:-a*(.329+.204*run)*stride+.137+.024*shift-.187*gesture+.029*s*breath+.054*s*lean;
+   arm.rotation.set(angle*(1-k)-.38*k,s*(gesture*.33-.08),swim?.67*s:s*(reach*(1-k)+1.238*k+.184*gesture)+.012*settle*(1-k));
+   elbow.rotation.set((row?-.66:swim?-.43:sit?-.79:-.315-.111*stride-.67*run-.021*shift-.052*s*settle-.116*max(0,s*lean)-.983*gesture)*(1-k)-.211*k,s*.043,s*(k*(1.43+.159*sin(9*t))+(row?.42:-.061)));
    wrist.rotation.set(-.03+gesture*.17,s*(.11+.88*k+gesture*.43),s*(.033*breath+.30*k*sin(t*9.8)+.1*gesture));
+   if(sit&&!drive&&k<1){
+     // Rest the forearms over the lap. The upper arm hangs below the
+     // socket, while elbows turn the wrists inward toward each knee.
+     const m=1-k;
+     arm.rotation.x+=m*(-.066+.014*breath-arm.rotation.x);
+     arm.rotation.z+=m*(s*.061-arm.rotation.z);
+     elbow.rotation.x+=m*(-1.054+.022*shift-elbow.rotation.x);
+     elbow.rotation.z+=m*(-s*.239-elbow.rotation.z);
+     wrist.rotation.x-=m*.24;wrist.rotation.y-=m*s*.87
+   }
   }
   if(drive){
     hip.position.y=.41;chest.rotation.set(.051+.018*breath,.013*shift,.013*breath);
@@ -279,6 +427,13 @@ function makeActor(type,costume=null,role=''){
      arm.rotation.x=-1.12;elbow.rotation.x=-.682
     }
     person.morphTargetInfluences[3]=1
+  }
+  if(garments&&root.userData.skirt103!==false&&(row||drive)){
+   // In a low cockpit the raised knees rotate the pelvis slightly
+   // into the backrest. Counter-rotate the torso and thighs.
+   const tuck=drive?.475:.422;
+   hip.rotation.x-=tuck;chest.rotation.x+=tuck;
+   bones[7].rotation.x+=tuck;bones[13].rotation.x+=tuck
   }
   if(sport){
    const glide=clamp(speed/20,0,1),hang=clamp(.5-vertical/16,0,1);
@@ -301,31 +456,44 @@ function makeActor(type,costume=null,role=''){
    }
    person.morphTargetInfluences[3]=sail?0:kick?1:.156
   }
-  garments?.(t,leap?.633:sail?-.22:kick?.288:surf?.531:step*stride,sport?.636:stride,row||sit,swim);
+  garments?.(t,sport?.636:stride);
  }
  // Analytic two-link reach. The two grip points use the actual animated
  // paddle matrix, including the oscillation of the hull.
- const A=new V(),B=new V(),C=new V(),D=new V(),axis=new V(0,-1,0),Q=new T.Quaternion();
+ const B=new V(),C=new V(),D=new V(),axis=new V(0,-1,0),Q=new T.Quaternion();
+ // Solve in the chain's parent space. A world-space unit vector divided
+ // by the root scale loses shoulder width, torso depth and hip width.
+ const inverseFrame=new T.Matrix4();
+ function segmentGoal(bone,target,a,b,margin){
+   bone.parent.updateWorldMatrix(true,false);
+   inverseFrame.copy(bone.parent.matrixWorld).invert();
+   D.copy(target).applyMatrix4(inverseFrame).sub(bone.position);
+   const distance=D.length();
+   if(distance<1e-7)D.set(0,-1,0);else D.divideScalar(distance);
+   return clamp(distance,abs(a-b)+.001,a+b-margin)
+ }
+ function pole(v){
+   v.transformDirection(root.matrixWorld).transformDirection(inverseFrame);
+   v.addScaledVector(D,-v.dot(D));
+   if(v.lengthSq()<1e-8)v.set(abs(D.x)<.7?1:0,0,abs(D.x)<.7?0:1).cross(D);
+   return v.normalize()
+ }
  function rowWith(paddle,offset=.334,one=-1,dy=0,dz=0,blend=1,jet=null){
    for(let i=0;i<2;i++){
     if(one!==-1&&i!==one)continue;
     const side=i?-1:1,j=4+i*6;
     const shoulder=bones[j],elbow=bones[j+1],wrist=bones[j+2];
     const a=elbow.position.length(),b=wrist.position.length()+.067;
-    shoulder.getWorldPosition(A);
     paddle.localToWorld(B.set(offset*side,dy,dz));
     if(blend<1){wrist.getWorldPosition(C);B.lerp(C,1.-blend)}
-    D.subVectors(B,A);
-    const span=clamp(D.length()/scale,abs(a-b)+.001,a+b-.002);
-    D.normalize();
+    const span=segmentGoal(shoulder,B,a,b,.002);
     const along=(a*a-b*b+span*span)/(2*span);
     if(jet===null)C.set(side*.71,-.88,-.27);
     else C.set(side*(.42+.67*jet),-1.+jet*.368,-.151+.066*jet);
-    C.applyQuaternion(root.quaternion);C.addScaledVector(D,-C.dot(D)).normalize().multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
+    pole(C).multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
     C.addScaledVector(D,along);D.multiplyScalar(span).sub(C);
-    shoulder.parent.getWorldQuaternion(Q).invert();C.normalize().applyQuaternion(Q);
-    shoulder.quaternion.setFromUnitVectors(axis,C);
-    shoulder.getWorldQuaternion(Q).invert();D.normalize().applyQuaternion(Q);
+    shoulder.quaternion.setFromUnitVectors(axis,C.normalize());
+    D.normalize().applyQuaternion(Q.copy(shoulder.quaternion).invert());
     elbow.quaternion.setFromUnitVectors(axis,D);wrist.rotation.set(.016,side*.74,-.034*side)
    }
  }
@@ -339,17 +507,14 @@ function makeActor(type,costume=null,role=''){
    const targetX=isFoil?s*.048:s*.053, targetZ=isFoil?(i?.214:-.267):(i?.121:-.256);
    const sole=isFoil?(i?.217:.208):.205;
    frame.localToWorld(hoof.set(targetX,sole+joints[k+2].y*scale-.005,targetZ));
-   leg.getWorldPosition(A);D.subVectors(hoof,A);
-   const span=clamp(D.length()/scale,abs(a-b)+.002,a+b-.001);
-   D.normalize();
+   const span=segmentGoal(leg,hoof,a,b,.001);
    const along=(a*a-b*b+span*span)/(2*span);
-   legDir.set(s*(isFoil?.44:.234),0,1).applyQuaternion(root.quaternion);
-   legDir.addScaledVector(D,-legDir.dot(D)).normalize().multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
+   legDir.set(s*(isFoil?.44:.234),0,1);
+   pole(legDir).multiplyScalar(sqrt(max(.0000001,a*a-along*along)));
    C.copy(D).multiplyScalar(along).add(legDir);
    D.multiplyScalar(span).sub(C);
-   leg.parent.getWorldQuaternion(Q).invert();C.normalize().applyQuaternion(Q);
-   leg.quaternion.setFromUnitVectors(B.copy(shin.position).normalize(),C);
-   leg.getWorldQuaternion(Q).invert();D.normalize().applyQuaternion(Q);
+   leg.quaternion.setFromUnitVectors(B.copy(shin.position).normalize(),C.normalize());
+   D.normalize().applyQuaternion(Q.copy(leg.quaternion).invert());
    shin.quaternion.setFromUnitVectors(B.copy(foot.position).normalize(),D);
    shin.getWorldQuaternion(Q).invert();
    frame.getWorldQuaternion(rotRider);
@@ -360,5 +525,31 @@ function makeActor(type,costume=null,role=''){
  pose(0);
  // Vendors and close-range pedestrians may be created after the lighting pass.
  partial9.lantern?.lighting?.actor(root);
- return {root,pose,scale,rowWith,standOn,eyeHeight:asset.eyes[0][1]*scale,bones}
+ function identify(id){
+   // Recycled crowd slots never inherit a smile, raised hand or a
+   // half-finished line of dialogue from the previous visitor.
+   portrait.identify(id);
+   last=-1;hand=interest=talking=attention=0
+ }
+ return {root,pose,scale,rowWith,standOn,type,appearance:portrait.change,identify,eyeHeight:asset.eyes[0][1]*scale,bones}
+}
+
+// Gameplay keeps the same player object, root transform and parent even
+// when two room seats choose the same character. Keep the physical scale
+// on that root for seat pans, linked hands, paddles and vehicle fixtures.
+function playerSlot103(type){
+ const root=new T.Group(),variants=new Map();
+ const player={root};
+ function select(model){
+   if(model===player.type)return;
+   if(player.type)variants.get(player.type).root.removeFromParent();
+   if(!variants.has(model))variants.set(model,makeActor(model));
+   const rig=variants.get(model);
+   Object.assign(player,rig,{root,select,pedestrian10:null});
+   root.name=rig.root.name;root.userData=rig.root.userData;
+   root.scale.setScalar(rig.scale);rig.root.scale.setScalar(1);
+   rig.root.traverse(m=>{if(m.isMesh&&(m.material.name||m.name.includes('hairMesh')))m.layers.enable(4)});
+   root.add(rig.root)
+ }
+ select(type);return player
 }

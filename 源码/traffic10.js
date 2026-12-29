@@ -19,7 +19,7 @@ const Traffic10=(()=>{
    id,name,hl:length/2,hw:width/2,height,wheel,axle,belt,rear,front,roof,
    side:width/2-.112,bus:id===4,taxi:id===2,wagon:id===3
  }));
- const nearStreet=r=>r.j?min(2.055,(r.width*.5-2.9)*.503):1.805;
+ const nearStreet=r=>r.j?min(2.055,(r.width*.5-2.9)*.503):2.625;
  const key=(i,j)=>i*64+j;
  // Timetable for the original seven-car services. They run on pairs
  // of blocks where removing a bend can drop a length-based estimate to
@@ -174,13 +174,14 @@ const Traffic10=(()=>{
      leg.end=loop.length;leg.last=N.length-1;loop.legs.push(leg);
      for(const t of q.streets){
        if(h===t.orientation||road.cross<t.a||road.cross>t.b)continue;
-       const stop=t.cross-s*(shifted?Dogleg10.inset(t)+4.12:t.width*.5+3.978);
+       const halfCross=SlowStreets10.half(q,t,road.cross);
+       const stop=t.cross-s*(shifted?Dogleg10.inset(t)+4.12:halfCross+3.978);
        if(s*(stop-a)<0||s*(b-stop)<0)continue;
        const u=(stop-a)/(b-a)*count,j=min(count-1,floor(u)),p=N[leg.first+j],r=N[leg.first+j+1];
        const d=p.d+(r.d-p.d)*(u-j);
        const x=h?t.cross:road.cross,z=h?road.cross:t.cross;
        const signal={d,x,z,h,s,turn:t===sides[(i+1)%4],
-          shift:24*hash(x|0,z|0)+(h?0:12),side:road.width/2-(road.j?2.28:3.32),back:t.width/2+.28};
+          shift:24*hash(x|0,z|0)+(h?0:12),side:SlowStreets10.half(q,road,t.cross)-(road.j?2.28:3.32),back:halfCross+.28};
        loop.gates.push(signal)
      }
      if(folded){
@@ -231,6 +232,7 @@ const Traffic10=(()=>{
  }
  function pose(l,d,p){
    if(l.bank10)return BankTraffic10.at(l,d,p);
+   if(l.highway)return highwayPose(l,d,p);
    p.y=l.q.G;
    const a=l.table,k=mod(d,l.length)/l.step,j=floor(k),i=j*6%a.length,n=(i+6)%a.length,u=k-j;
    p.x=l.q.x+a[i]+(a[n]-a[i])*u;p.z=l.q.z+a[i+1]+(a[n+1]-a[i+1])*u;
@@ -333,7 +335,179 @@ const Traffic10=(()=>{
     city.express=typeof Elevated10!=="undefined"?Elevated10.assign(city.q,types):null;
     city.visibleCars=city.express?city.cars.concat(city.express.cars):city.cars
  }
- const activeZones=typeof BankTraffic10==='undefined'?cities:cities.concat(BankTraffic10.attach(types,palette));
+ // The outside lane is reserved for Liner100. Passenger cars circulate
+ // on concentric return pockets inside each gate. All 31 routes share
+ // the same footprint test, braking and actor sweep as the city fleet.
+ function highwayService(){
+   const regions=[];
+   if(typeof Arteries10==='undefined')return regions;
+   let serial=60000;
+   for(const road of Arteries10.routes){
+      const rows=road.row;
+      let x0=Infinity,z0=Infinity,low=Infinity,x1=-Infinity,z1=-Infinity,high=-Infinity;
+      for(const p of rows){
+         x0=min(x0,p.x);x1=max(x1,p.x);z0=min(z0,p.z);z1=max(z1,p.z);
+         low=min(low,p.y);high=max(high,p.y)
+      }
+      const q={x:(x0+x1)/2,z:(z0+z1)/2,w:(x1-x0+54)/1.652,d:(z1-z0+54)/1.652,G:(low+high)/2};
+      const zone={q,low,high,road,cars:[],loops:[],clock:0};
+      const pattern=[[1,3,5],[2,4],[1,4,5],[2,3,5],[1,3,4]][road.id%5];
+      for(let lane of pattern){
+         const l=highwayLoop(road,lane);
+         zone.loops.push(l);
+         const cruise=22-.94*lane;
+         const count=max(5,Math.round(l.length/(164+hash(road.id,lane)*66)));
+         const space=l.length/count,phase=hash(lane,road.id+123);
+         for(let j=0;j<count;j++){
+            const id=serial++,style=hash(id,239),spec=types[style<.24?0:style<.68?1:style<.762?2:3];
+            const paint=spec.taxi?0xecaa1e:palette[floor(hash(id,395)*palette.length)];
+            const d=(j+.23+.51*phase+(hash(id,17)-.5)*.45)*space;
+            const car={id,loop:l,spec,paint:new T.Color(paint),d,cruise:cruise+hash(id,22)*2.36,
+               spin:0,blinkMetres:0,brake:false,gate:0,stopped:0,reason:''};
+            highwayPose(l,d,car);
+            car.vel=min(car.limit,car.cruise);
+            l.cars.push(car);zone.cars.push(car)
+         }
+         orderLane(l)
+      }
+      zone.visibleCars=zone.cars;regions.push(zone)
+   }
+   return regions
+ }
+ function highwayLoop(road,lane){
+   const r=max(2,lane),offset=1+(r-.5)*road.laneWidth;
+   const from=18.25,to=road.length-from;
+   const path=[];
+   let length=0;
+   // The median lane uses a larger radius in the return pocket. It is
+   // only paired with services outside lane two on these corridors.
+   function add(d,k,turn=false){
+      const p=road.at(d,k),last=path.at(-1);
+      if(last){
+         const ds=hypot(last.x-p.x,last.z-p.z);
+         if(ds<.004)return;
+         length+=ds
+      }
+      const y=road.urban?p.y:Arteries10.surface(p.x,p.z,p.y);
+      path.push({x:p.x,y:y??p.y,z:p.z,d:length,turn})
+   }
+   function leg(dir){
+      const at=d=>{
+         const t=clip((min(d-from,to-d)-13)/56,0,1);
+         const side=offset-(lane===1?road.laneWidth*t*t*(3-2*t):0);
+         add(d,-dir*side)
+      };
+      const row=road.row;
+      let prev=dir>0?from:to;
+      at(prev);
+      for(let j=dir>0?0:row.length-1;j>=0&&j<row.length;j+=dir){
+         const d=clip(row[j].d,from,to);
+         if((d-prev)*dir<.013)continue;
+         const n=ceil(abs(d-prev)/3.8);
+         for(let i=1;i<=n;i++)at(prev+(d-prev)*i/n);
+         prev=d
+      }
+      const steps=ceil(PI*offset/.89),gate=dir>0?to:from;
+      for(let i=1;i<=steps;i++){
+         const a=PI*i/steps;
+         add(gate+dir*offset*sin(a),-dir*offset*cos(a),true)
+      }
+   }
+   leg(1);leg(-1);path.pop();
+   const n=path.length,table=new Float32Array(n*9);
+   for(let j=0;j<n;j++){
+      const a=path[(j+n-1)%n],b=path[(j+1)%n],p=path[j],u=b.x-a.x,v=b.z-a.z;
+      const d=hypot(u,v);
+      p.tx=u/d;p.tz=v/d;p.pitch=Math.atan2(a.y-b.y,d)
+   }
+   for(let j=0;j<n;j++){
+      const a=path[(j+n-1)%n],b=path[(j+1)%n],p=path[j];
+      p.k=(a.tx*b.tz-a.tz*b.tx)/hypot(a.x-b.x,a.z-b.z);
+      p.limit=min(p.turn?7.6:25,sqrt(3.7/max(.0001,abs(p.k))))
+   }
+   // Backward brake envelope and forward acceleration out of each turn.
+   for(const sign of [1,-1])for(let i=0;i<n*2;i++){
+      const p=path[mod(sign*i,n)],a=path[mod(sign*(i-1),n)];
+      p.limit=min(p.limit,sqrt(a.limit*a.limit+(sign>0?3.41:5.61)*hypot(a.x-p.x,a.z-p.z)))
+   }
+   for(let i=0;i<n;i++){
+      const p=path[i];
+      table.set([p.d,p.x,p.y,p.z,p.tx,p.tz,p.pitch,p.k,p.limit],9*i)
+   }
+   return {road,lane,table,length,n,highway:true,cars:[],gates:[]}
+ }
+ function highwayPose(l,d,p){
+   const g=l.table;
+   d=mod(d,l.length);
+   let a=0,b=l.n;
+   while(b-a>1){const k=(a+b)>>1;if(g[k*9]>d)b=k;else a=k}
+   const i=a*9,j=b===l.n?0:b*9,t=(d-g[i])/((j?g[j]:l.length)-g[i]);
+   const field=k=>g[i+k]+t*(g[j+k]-g[i+k]);
+   p.x=field(1);p.y=field(2);p.z=field(3);
+   const u=field(4),v=field(5),length=hypot(u,v);
+   p.tx=u/length;p.tz=v/length;p.pitch=field(6);p.roll=0;
+   p.k=field(7);p.limit=field(8);
+   return p
+ }
+ const highways=highwayService();
+ // Dedicated through traffic on the two primary axes. The service loops
+ // and coaches turning at the kerb have their own lanes. Cars below use
+ // the local intersection clock and the same queues as side-street cars.
+ function avenueService(){
+   const zones=[];
+   let serial=78000;
+   for(const city of cities){
+      const q=city.q,zone={q,urban:true,clock:city.clock,cars:[],loops:[],parent:city};
+      if(!q.avenue||!q.slow10)continue;
+      for(const r of q.streets.filter(s=>!s.j)){
+         const h=r.orientation,len=r.b-r.a;
+         const road={length:len,laneWidth:3.25,urban:true,
+            row:Array.from({length:ceil(len/7.3)+1},(_,i)=>({d:min(i*7.3,len)})),
+            at:(d,v)=>({x:h?r.a+d:r.cross+v,y:q.G,z:h?r.cross-v:r.a+d})};
+         for(const lane of (q.dense?[2,3,5]:[2,4])){
+            const l=highwayLoop(road,lane);
+            l.avenue=r;zone.loops.push(l);
+            // A guide uses the actual signal's stop coordinate in both
+            // directions. The semicircles remain outside the last head.
+            const radius=Boulevard10.lanes[lane-1];
+            const arc=PI*radius,leg=l.length*.5-arc;
+            for(const a of q.slow10.junctions.get(r)){
+               const n=a.node;
+               if(!n.edges.some(s=>s.road!==r&&s.motor))continue;
+               for(const dir of [-1,1]){
+                  const t=a.d-dir*(a.half+3.978);
+                  const d=(dir===1?t-r.a:r.b-t)-18.25;
+                  if(d<4||d>leg-1)continue;
+                  l.gates.push({d:d+(dir<0?l.length/2:0),x:n.x,z:n.z,h,s:dir,turn:false,
+                     shift:24*hash(n.x|0,n.z|0)+(h?0:12)})
+               }
+            }
+            l.gates.sort((a,b)=>a.d-b.d);
+            const density=(q.dense?67:89)+hash(q.index+791,lane+8*h)*16;
+            const n=max(4,Math.round(l.length/density)),span=l.length/n;
+            for(let j=0;j<n;j++){
+               const id=serial++,type=hash(id,145);
+               const spec=types[type<.21?0:type<.626?1:type<.843?2:3];
+               const tint=spec.taxi?0xf0ab1c:palette[floor(hash(id,210)*palette.length)];
+               let d=(j+.247+.512*hash(id,414))*span;
+               for(let g of l.gates){
+                  const cross=mod(d-g.d+4.29,l.length);
+                  if(cross<23&&phase(g,zone.clock)>=8.17)d=mod(g.d-4.36,l.length)
+               }
+               const car={id,loop:l,spec,paint:new T.Color(tint),d,cruise:11.73+hash(id,98)*2.93,
+                  spin:0,blinkMetres:0,brake:false,gate:0,stopped:0,reason:''};
+               highwayPose(l,d,car);car.vel=initialSpeed(car,zone.clock);
+               zone.cars.push(car);l.cars.push(car)
+            }
+            orderLane(l)
+         }
+      }
+      zone.visibleCars=zone.cars;zones.push(zone)
+   }
+   return zones
+ }
+ const boulevards=avenueService();
+ const activeZones=cities.concat(typeof BankTraffic10==='undefined'?[]:BankTraffic10.attach(types,palette),highways,boulevards);
  // Vehicles use the same oriented footprint for collision and braking.
  function touches(c,p,x,z,r){
    const dx=x-p.x,dz=z-p.z;
@@ -348,7 +522,8 @@ const Traffic10=(()=>{
  function contact(x,z,y,radius=.31,height=1.79){
    for(const city of activeZones){
      const q=city.q;
-     if(y>q.G+18||y+height<q.G-12||!around(q,x,z,radius+4))continue;
+     if(!around(q,x,z,radius+4))continue;
+     if(city.road?y>city.high+4||y+height<city.low-.24:y>q.G+18||y+height<q.G-12)continue;
      for(const c of city.visibleCars)if(y<c.y+c.spec.height+.02&&y+height>c.y-.04&&touches(c,c,x,z,radius))return true
    }
    return false
@@ -364,7 +539,7 @@ const Traffic10=(()=>{
    const {q}=city;
    walkers.length=0;
    function add(p,key,r){
-     if(!p||abs(p.y-q.G)>16.18||!around(q,p.x,p.z,6))return;
+     if(!p||!city.road&&abs(p.y-q.G)>16.18||!around(q,p.x,p.z,6))return;
      let a=seen.get(key);
      if(!a){a={x:p.x,z:p.z,t,vx:0,vz:0};seen.set(key,a)}
      const dt=t-a.t;
@@ -376,7 +551,19 @@ const Traffic10=(()=>{
    }
    add(P,'player',state.travel==='scooter'?.91:.405);
    add(state.peer,'peer',.49);
-   if(abs(P.y-q.G)<18&&around(q,P.x,P.z,150)){
+   // The large U-turn pockets are inside lane six. Project approaching
+   // coaches before their wheels enter the intersections with lanes 2–5.
+   if(city.urban){
+      const list=Liner100.byTown.get(q.key);
+      if(list)for(let t of list)for(let c of t.line.cars){
+         const p=c.p;if(p?.a!==t.to||p.d<p.a.arc-18)continue;
+         if(p.d>p.a.arc+PI*18.875+3)continue;
+         for(let j of [-2.04,0,2.04]){
+            walkers.push({x:p.x+j*p.s,y:p.y,z:p.z-j*p.c,r:1.218,vx:p.s*p.speed,vz:-p.c*p.speed})
+         }
+      }
+   }
+   if((city.road||abs(P.y-q.G)<18)&&around(q,P.x,P.z,150)){
      if(typeof Crowd10!=='undefined')for(const a of Crowd10.list)add(a,a.lane,.435);
      for(const a of partial9.guests?.travellers||[])add(a,a.name,.445);
      if(typeof people!=='undefined')for(const a of people)if(a.act)add(a.act,a,.431)
@@ -416,8 +603,8 @@ const Traffic10=(()=>{
      let safe=max(0,follow),goal=min(c.limit,c.cruise),why='';
      const front=max(0,sqrt(next.vel*next.vel+6.9*safe+6.25)-2.5);
      if(front<goal){goal=front;why='queue'}
-     const gate=l.gates[c.gate],remaining=mod(gate.d-c.d-hl-.48,l.length);
-     const signal=phase(gate,city.clock);
+     const gate=l.gates[c.gate],remaining=gate?mod(gate.d-c.d-hl-.48,l.length):Infinity;
+     const signal=gate?phase(gate,city.clock):0;
      // Nine seconds green, two amber and an all-red interlock. Commit
      // through amber only when a comfortable stop is no longer possible.
      if(signal<9||signal>=11||c.vel<.38)c.commit=null;
@@ -444,8 +631,8 @@ const Traffic10=(()=>{
      if(c.move>=safe-1e-7||safe<.022){c.speed=0;c.move=min(c.move,safe)}
      c.reason=why;
      c.brake=c.speed<c.vel-.32*dt||c.speed<.43;
-     if(gate.turn&&remaining<14)c.blinkMetres=l.folded?28:21;
-     c.indicator=c.blinkMetres>0?(l.folded?-1:1):0;
+     if(gate?.turn&&remaining<14)c.blinkMetres=l.folded?28:21;
+     c.indicator=l.highway?(abs(c.k)>.046?-1:0):c.blinkMetres>0?(l.folded?-1:1):0;
      c.blinkMetres=max(0,c.blinkMetres-c.move);
      if(c.move>0&&c.move>=remaining-1e-7&&!(signal>=9&&c.commit!==gate)){
        c.gate=(c.gate+1)%l.gates.length;c.commit=null
@@ -904,7 +1091,7 @@ const Traffic10=(()=>{
        const detail=d<near*near;
        draw(c,d,detail,night,city.clock,eye);if(detail)close++;else distant++
      }
-     if(abs(dy)>146)continue;
+     if(city.urban||abs(dy)>146)continue;
      for(const l of city.loops)for(const g of l.gates){
        const u=g.x-eye.x,v=g.z-eye.z,d=u*u+v*v+dy*dy;
        if(d>146**2||abs(g.x-q.x)+abs(g.z-q.z)<1)continue; // central wayfinding
@@ -929,7 +1116,7 @@ const Traffic10=(()=>{
  }
  game.tick(tick);
  detailCallbacks.push(refresh);
- return {contact,ceiling,root,cities,fleet,pose,phase,tick,refresh,batches,types,nearby,
+ return {contact,ceiling,root,cities,highways,boulevards,fleet,pose,phase,tick,refresh,batches,types,nearby,
    get close(){return close},get distant(){return distant}}
 })();
 partial9.traffic=Traffic10;

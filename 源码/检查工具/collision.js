@@ -16,8 +16,19 @@
  for(let dt of [.0167,.05,.145,.16]){
   yawFeet("F",-3.45,-2.5,2.2,PI);walk(55,dt);
   let uv=project(byId.F,P.x,P.z);
+  // The staffed reception counter now stands on the original line to
+  // the rear glazing. Probe it, then walk from the working aisle to the
+  // same wall. Both collisions must hold under all four time steps.
+  check(uv[1]>-4.036&&uv[1]<-3.89,'F reception',uv);
+  yawFeet('F',-3.45,-5.763,2.2,PI);walk(55,dt);
+  uv=project(byId.F,P.x,P.z);
   check(uv[1]>-7.306&&uv[1]<-6.22,'F rear',uv);
-  yawFeet("E2",-8.38,2.05,2.2,PI/2);walk(39,dt);
+  // Test the new seat as well as the old glazed leaf. Start the
+  // glass sweep in its clear approach, outside the bench footprint.
+  yawFeet('E2',-8.38,3.814,2.2,PI);walk(39,dt);
+  const seat=project(byId.E2,P.x,P.z);
+  check(seat[1]>3.27&&seat[1]<3.413,'E2 seat',seat);
+  yawFeet("E2",-8.38,3.814,2.2,PI/2);walk(39,dt);
   let localPos=project(byId.E2,P.x,P.z);
   check(localPos[0]<-9.47&&localPos[0]>-10.79,'glass E',localPos);
   yawFeet('A',0,7.15,13.42,0);walk(47,dt);
@@ -33,18 +44,40 @@
   yawFeet('A',0,7.1,13.42,0);jumpQueue=.16;walk(Math.ceil(1.55/dt),dt);
   check(project(byId.A,P.x,P.z)[1]>10.77&&P.y<8.61,'jump over rail',pt());
  }
+ // A ring floor may have no slab at its centre. Use the centroid of
+ // its largest rendered triangle for contact, and also assert that every
+ // real opening remains clear through the full thickness of this deck.
+ const sample=new Map();
+ for(const m of Galleria10.malls)for(const o of m.wings)for(const p of o.plates){
+    const y=o.ys[1]+p.y;
+    const r=(walls.get(locKey(o.x,o.z))||[]).find(a=>a.apertures===p.cuts);
+    check(r&&abs(r.top-y)<.002,'floor survey',[m.title,o.index,p.k]);
+    if(!r)continue;
+    let largest=0;
+    for(const tri of p.tris){
+       const [a,b,c]=tri.map(i=>p.points[i]);
+       const area=abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));
+       if(area<=largest)continue;
+       largest=area;
+       sample.set(r,{x:o.x+(a[0]+b[0]+c[0])/3,z:o.z+(a[1]+b[1]+c[1])/3})
+    }
+    check(largest>0&&hit(r,sample.get(r).x,sample.get(r).z,0),'floor triangle',[m.title,o.index,p.k]);
+    for(const cut of p.cuts)check(!hit(r,r.x+cut.x,r.z+cut.z,.213),'blocked opening',[m.title,o.index,p.k])
+ }
  for(const r of bounds){
   if(!['trunk','wall','rail','seat','pot','slab','slide','structure','roof','post','craft','pendant'].includes(r.kind))continue;
   const feet=r.bottom+min((r.top-r.bottom)*.28,.021);
   if(r.top-r.bottom<.075||feet< -6.5)continue;
-  check(!!solidAtFoot(r.x,r.z,feet,.213,1.64,false),'missing '+r.kind,[r.x,r.z]);
+  const {x,z}=sample.get(r)||r;
+  check(!!solidAtFoot(x,z,feet,.213,1.64,false),'missing '+r.kind,[x,z]);
  }
  // Repeated head checks beneath every accessible low overhang.
  let topHits=0,passed=0;
  for(let r of bounds){
    if(r.bottom<2.4||r.top-r.bottom<.08||!['roof','ceiling','pendant','slab','stair'].includes(r.kind))continue;
-   let y=surfaceAt(r.x,r.z,r.bottom-2.002);if(blocked(r.x,r.z,y)||r.bottom>y+3.31)continue;
-   place(r.x,r.z,0,0,y);jumpQueue=.175;
+   const {x,z}=sample.get(r)||r;
+   let y=surfaceAt(x,z,r.bottom-2.002);if(blocked(x,z,y)||r.bottom>y+3.31)continue;
+   place(x,z,0,0,y);jumpQueue=.175;
    let limit=headroom(P.x,P.z,P.y);if(limit>y+1.53)continue;
    for(let i=0;i<38;i++){
     seek(.027);if(P.y>limit+.016){negative.push(['head',[pt(),r.kind,f(limit)]]);break}

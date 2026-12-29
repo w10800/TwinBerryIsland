@@ -6,12 +6,33 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
 const {pathToFileURL}=require('node:url');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.resolve(__dirname,'../光照工具')]}));
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
-const source=read('../../双莓岛_一起度假.html'),end='})();</script></body>';
+const source=process.env.HTML?fs.readFileSync(path.resolve(process.env.HTML),'utf8'):read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
+ boulevards:['checkBoulevard10','checkGalleriaApron10'],
+ galleria:['checkGalleria10','checkGalleriaTrips10','checkGalleriaPaths10','checkGalleriaRoofs10'],
+ galleriaShops:['checkGalleriaShops10'],
+ underpass:['checkGalleriaPassage10'],
  aerial:['checkHorizon10','checkCanopyRange10','checkForestShade10'],
  streaming:['checkForms10'],
- artkarst:['checkKarstWell10'],
- artaqua:['checkAqua10'],
+ artkarst:['checkKarstWell10','checkKarstHydro10'],
+ leaf103:['checkLeafCare103'],
+ suites103:['checkCrescent103'],
+ materials103:['checkStills103','checkTextiles103','checkReeds103'],
+ books103:['checkPaperShelf103'],
+ wharf103:['checkWharfStack103','checkWharfDesign103','checkPortsideRooms103'],
+ tour103:['checkBayDirectory103','checkBayStudios103','checkDeskRoom103','checkTeaRoom103'],
+ facade103:['checkFacade103','checkWharfStack103','checkSuiteArt103'],
+ dates103:['checkWaterDate103','checkMoonDates103'],
+ craft103:['checkTideRooms103','checkVillaKeys103','checkGardenVillas103'],
+ shore103:['checkWaterStudio10','checkStudyActions10'],
+ pass103:['checkKiteApproach103'],
+ innExtra:['checkFieldBorders10','checkClearPanes10','checkInnCraft10'],
+ contact103:['checkInteraction10','checkBeachPosture10'],
+ alcoves103:['arcade10','checkAlcoves103'],
+ teams103:['checkCounterRoles103','checkCounterGallery103','checkCounterLegacy103'],
+ court103:['checkDining103','checkBeach10'],
+ site103:['checkClub103','lagoonAudit103','checkRoadSeams103'],
+ artaqua:['checkAqua10','checkReefHabitat10'],
  arttram:['checkTramFit10', 'checkTramDeck10', 'checkTramRoad10'],
  artcabins:['checkCabins10'],
  artairport:['checkAirfield102','checkExpressTrees10'],
@@ -26,7 +47,7 @@ const groups={
  artskybus:['checkSkybus10'],
  artsuites:['checkSuiteLife10'],
  artcrowd:['checkMarketLight10','checkCrowdRhythm10'],
- artwaterfall:['silverCatchment'],
+ artwaterfall:['silverCatchment','falls103'],
  directory:['checkDoorIndex10'],
  sounds:['checkSound10'],
  atlas:['landmarks10','checkWildMap10','checkStreetGuide10','checkDirectoryPixels10'],
@@ -82,11 +103,22 @@ const file=path.join(folder,'audit.html');
 const tests=jobs.flatMap(k=>{assert(groups[k],'未找到分区 '+k);return groups[k]});
 const injected=tests.map(test=>JSON.stringify(test)+':()=>'+read(test+'.js')).join(',\n');
 assert.equal(source.split(end).length,2);
-const edition=source.replaceAll('requestAnimationFrame(run);','').replace('network();','')
+// Expose the owners of deferred geometry only inside this disposable page.
+const auditSource=tests.includes('checkForms10')?source
+ .replace('return {root,houses,pools:pools10,studios}', 'return {root,houses,pools:pools10,studios,fixtures}')
+ .replace('return {root,sites,byIndex}', 'return {root,sites,byIndex,details}'):source;
+const edition=auditSource.replaceAll('requestAnimationFrame(run);','').replace('network();','')
  .replace('   update,contact,clear,','   probe:()=>routes.filter(r=>r.v.x===75).map(r=>[r.v.id,r.v.y,r.rank,usable(r)]),update,contact,clear,')
  .replace(end,()=>`
    ;sound.enabled=false;
    ${read('waitRide10.js')}
+   const oldCity10={
+     lots:Boroughs10.lots.length,original:Boroughs10.lots.length+Galleria10.malls.reduce((n,m)=>n+m.removed,0),
+     mirror:Boroughs10.lots.filter(b=>b.hand<0).length,civic:CitySquares10.places.length,
+     streets:CourtWalk10.rows.length,market:Galleria10.malls.reduce((n,m)=>n+m.shops.length,0),
+     links:Galleria10.malls.reduce((n,m)=>n+m.links.length,0),lifts:Galleria10.malls.reduce((n,m)=>n+m.cores.length,0)
+   };
+   window.survey10=oldCity10;
    const tasks={${injected}};
    window.check10=async key=>{
      if(Trips.active)Trips.leave(true);
@@ -98,26 +130,41 @@ const edition=source.replaceAll('requestAnimationFrame(run);','').replace('netwo
      return typeof result==='string'?JSON.parse(result):result
    };
    ${end}`);
-function verify(key,out){
+function verify(key,out,city){
+  // Reconcile the old survey against the rebuilt plan. Every removed
+  // frontage is accounted for, and each new entrance is exercised below.
+  assert.equal(city.original,1012);
+  assert(city.lots>0&&city.market>5000&&city.civic===64);
+  if(key==='checkGalleriaApron10')assert(out.towns===28&&out.cells===482&&out.gates===28&&out.doors===out.footways&&out.surfaces>=28000&&out.rests===out.benches&&out.shops>2200&&out.lobbies===city.lifts);
+  if(key==='checkBoulevard10')assert(out.towns===28&&out.roads===56&&out.lanes===672&&out.walks===112&&out.arteries===31&&out.feeders===4&&out.links===35&&out.linkLanes===420&&out.linkWalks===70&&out.samples>2200000);
+  if(key==='checkGalleriaPassage10')assert(out.passages===12&&out.walks===24&&out.rides===48&&out.upper===24&&out.photos===24);
+  if(key==='checkGalleria10')assert(out.towns===28&&out.blocks===482&&out.wings===171&&out.atriums>400&&out.bridges===city.links&&out.lifts===city.lifts&&out.landings>=2*city.lifts&&out.belts>=1500&&out.visits===city.market);
+  if(key==='checkGalleriaTrips10')assert(out.pairs===28&&out.courtPairs===28&&out.openDoors===2&&out.journeys===city.lifts*2&&out.shops===city.market&&out.events>14000);
+  if(key==='checkGalleriaPaths10')assert(out.nodes>3000000&&out.links===2*city.links&&out.walks>=500&&out.actions>9000);
+  if(key==='checkGalleriaRoofs10')assert(out.towns===28&&out.porticos===28&&out.wings===171&&out.landings===out.stable&&out.drop<.1&&out.drift<.002);
+  if(key==='checkGalleriaShops10')assert(out.towns===28&&out.walks===city.market&&out.completed===4&&out.groups===44&&out.receipts===4);
   assert.ok(out,key);
   const data=out.summary||out;
-  for(const item of ['errors','missing','missed','failed','bad','invalid','fails','trim','overlap']){
+  for(const item of ['errors','missing','missed','failed','bad','invalid','fails','failures','fail','trim','overlap']){
     let e=out[item]??data[item];if(!e)continue;
     if(Array.isArray(e)){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
+  if(key==='checkPortsideRooms103')assert(out.pass&&out.issues.length===0&&out.counters===29&&out.actions===98,JSON.stringify(out.issues.slice(0,4)));
+  if(key==='checkWharfDesign103')assert(out.counts.floors===58&&out.counts.desks>0);
+  if(key==='checkBayDirectory103')assert(out.total===250&&out.private===28&&out.visits===250&&out.partners===250);
   if(key==='checkMarketLight10')assert(out.portraits>0&&out.materials>90&&out.lanterns>=500,'灯光需要同时到达街面和人物');
   if(key==='checkHorizon10')assert(out.views===80&&out.covered>8000&&out.peak<=3);
   if(key==='checkCanopyRange10')assert(out.views===6&&out.near>300&&out.middle>300&&out.edge>300);
   if(key==='checkForestShade10')assert(out.roots>350&&out.recentered===out.roots&&out.bytes===576*576*4);
-  if(key==='checkForms10')assert(out.stops.length===5&&out.checks>20&&out.models>=150&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
-  if(key==='checkDoorIndex10')assert(out.towns===29&&out.doors===1032&&out.arrivals===2064&&out.openings>=116&&out.negativeTests===261);
-  if(key==='checkCourtLight10')assert(out.courts===98&&out.addresses===14&&out.corners>46000&&out.probes>=105);
-  if(key==='checkRoofMesh10')assert(out.summary.near===1012&&out.summary.far===1012&&out.summary.negative===515);
-  if(key==='checkTownBlocks10')assert(out.ok&&out.plots===1012&&out.seated===out.seats*2&&out.links>=370);
-  if(key==='checkTownFaces10')assert(out.lots===1012&&out.slabs>=3200&&out.storeys>=3500);
-  if(key==='checkTownRoofs10')assert(data.lots===1012&&data.marine===20&&data.dual===1032);
+  if(key==='checkForms10')assert(out.stops.length===5&&out.checks>1600&&out.models===out.modelTargets&&out.rebuilt===out.siteTargets&&out.siteTargets>=170&&out.galleries===28&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
+  if(key==='checkDoorIndex10')assert(out.towns===29&&out.doors===city.lots+20&&out.arrivals===2*out.doors&&out.openings>=2*out.towns&&out.negativeTests===261);
+  if(key==='checkCourtLight10')assert(out.courts===city.civic+6&&out.addresses===14&&out.corners>34000&&out.probes>=105);
+  if(key==='checkRoofMesh10')assert(data.near===city.lots&&data.far===city.lots&&data.negative===city.mirror);
+  if(key==='checkTownBlocks10')assert(out.ok&&out.plots===city.lots&&out.seated===out.seats*2&&out.links===out.lanes&&out.pavements===8*city.lots);
+  if(key==='checkTownFaces10')assert(out.lots===city.lots&&out.slabs>=city.lots&&out.storeys===out.glazing);
+  if(key==='checkTownRoofs10')assert(data.lots===city.lots&&data.marine===20&&data.dual===city.lots+20);
   if(key==='checkDirectoryPixels10')assert(out.towns===29&&out.front===29&&out.back===29&&out.revisits===29);
   if(key==='checkStreetGuide10')assert(out.views===58&&out.maps===29&&out.stops===28&&out.signed>=92&&out.options>=62);
   if(key==='checkWildMap10')assert(out.views===50&&out.links===1282&&out.sites===50);
@@ -151,7 +198,7 @@ function verify(key,out){
   if(key==='checkReefHouse10')assert(out.passages>=56&&out.rides>=8&&out.flight>=3800&&out.capSamples===242&&out.rimSteps===4800&&out.rimMetres>448);
   if(key==='cableProfile10')assert(out.pylons.length===7&&out.spans.length>=6&&out.cases>260000);
   if(key==='checkRiverRun10')assert(out.starts===4&&out.finishes===4&&out.km>32&&out.breaks===2);
-  if(key==='network10')assert(out.stations>=386&&out.walks>=840&&out.landmarks===682&&out.steps>625000&&out.paid===15);
+  if(key==='network10')assert(out.stations>=386&&out.walks>=840&&out.landmarks===686&&out.steps>625000&&out.paid===15);
   if(key==='riverChannel10')assert(out.lines.length===4&&out.samples>=17000&&out.distance>35400&&out.treeRoots>30000&&out.area===100000000);
   if(key==='checkBankTraffic10')assert(out.stats.cars===40&&out.stats.loops===5&&out.stats.frames>9200&&out.stats.crossings===18&&out.checks>550000);
   if(key==='gradeSeams10')assert(out.centres===7168&&out.slots>=76000&&out.air>9000&&out.falls>=6);
@@ -163,11 +210,11 @@ function verify(key,out){
   if(key==='checkPearlCruise10')assert(out.cases>23500&&out.clearance>=10.72&&out.frames>410);
   if(key==='checkShoreLanding10')assert(out.sites===74&&out.rays===592&&out.glides>=575&&out.hovered+out.touch===out.glides&&out.drop<.295);
   if(key==='checkShoreFit10')assert(out.places===75&&out.arrivals===150&&out.racks===128&&out.products===608&&out.labels===608&&out.types===32);
-  if(key==='clientDoors10')assert(out.towns===28&&out.ways===out.doors*2&&out.columns>=5000&&out.checks>=18000);
+  if(key==='clientDoors10')assert(out.towns===28&&out.walks===56&&out.ways===out.doors*2&&out.columns>=city.lots*4&&out.checks>=out.columns*3);
   if(key==='shoreLifeCheck10')assert(out.sites===74&&out.bridges===3&&out.lanes>=365&&out.duo>5600);
   if(key==='checkJadeWest10')assert(out.metrics.coverage>22000&&out.metrics.landings===33&&out.metrics.steps>=400000);
   if(key==='itineraries10')assert(out.journeys.length>=26&&out.steps>35000&&out.boardings>=38);
-  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops===682&&out.views===72);
+  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops===686&&out.views===72);
   if(key==='walkingLinks100')assert(out.samples>25000&&out.count>900&&out.links.length===2);
   if(key==='coastRideCheck'||key==='riverRideCheck')assert(out.rides.length>=8&&out.checks.clearance>90000&&out.walks.length>=10);
   if(key==='scarpCheck')assert(out.engine&&out.rocks>=40&&out.count>9000&&out.minRoad>5.5&&out.support>100);
@@ -184,21 +231,21 @@ function verify(key,out){
   if(key==='port-journey')assert(data.pass&&data.purchases.length>=5);
   if(key==='movingStairs10')assert(out.rides===150&&out.leaps===10&&out.reverse===10&&out.maxGap<.011);
   if(key==='checkTraffic10')assert(data.integrated&&data.towns===28&&data.cars>=900&&data.corners>300000);
-  if(key==='civicCentres10')assert(out.towns===28&&out.sites===92&&out.walks>=1400&&out.spawns===184&&out.actions>=600);
+  if(key==='civicCentres10')assert(out.towns===28&&out.sites===city.civic&&out.walks>=880&&out.spawns===2*out.sites&&out.actions===380);
   if(key==='civicBridges10')assert(out.groups===8&&out.bridges>=48&&out.northLinks>=16&&out.solved===8);
-  if(key==='civicSky10')assert(out.sites===92&&out.roofs>=104&&out.landed+out.hovered===out.roofs);
-  if(key==='wardAudit10')assert(out.buildings===out.portals&&out.buildings>=840&&out.nookSessions>=85);
-  if(key==='rimCheck10')assert(out.vertical>132000&&out.orientations===64);
+  if(key==='civicSky10')assert(out.sites===city.civic&&out.roofs>=80&&out.landed+out.hovered===out.roofs);
+  if(key==='wardAudit10')assert(out.buildings===out.portals&&out.buildings===city.lots&&out.nookSessions>=80);
+  if(key==='rimCheck10')assert(out.vertical>city.lots*90&&out.orientations>=56);
   if(key==='mallLanding10')assert(out.samples>=20000&&out.flights>=69&&out.edgeStable>0&&out.edgeStable+out.edgeHover>=14&&out.maxDrop<.295);
   if(key==='passForest10')assert(out.cleared>1600&&out.preserved>170);
   if(key==='karstRoute10')assert(out.checks>48000&&out.runs.length===6);
   if(key==='elevatedCheck10')assert(out.bridges===5&&out.landings===10&&out.ramps===20&&out.cars===40&&out.under>=25);
-  if(key==='clients10')assert(out.sites===126&&out.streets>=48&&out.routes>=700&&out.controls>=40);
+  if(key==='clients10')assert(out.sites===city.civic+6+28&&out.streets===city.streets&&out.parks===28&&out.waterWalkers===56&&out.controls>=40);
   if(key==='starParks10')assert(out.parks===5&&out.locked===3&&out.photos===5&&out.steps>110000&&out.kayak>8700);
   if(key==='wheelSky10')assert(out.poses===3840&&out.seconds===240&&out.held===1440&&out.clearance>7.8&&out.terrace===120);
   if(key==='podium10')assert(out.sites===4&&out.rides===160&&out.counters===144&&out.items===412&&out.skywalks===8&&out.gardens===4&&out.paid>0);
   if(key==='innCheck10')assert(out.rooms===8&&out.inns===2&&out.stairs>=48&&out.lifts>=18&&out.expired>=2);
-  if(key==='checkFootbridge10')assert(out.count>=14);
+  if(key==='checkFootbridge10')assert(out.count===out.sites.length&&out.count>=8);
   if(key==='retail10')assert(out.models===32&&out.tenants===24&&out.visits===168&&out.shelfBays===48&&out.buys===3&&out.declines===1);
   if(key==='mall-walktest')assert(out.pass&&out.guestRoutes>=30);
   if(key==='port-crowd')assert(data.all>=150&&data.valid===data.all&&data.crowdChat);
@@ -231,7 +278,7 @@ function verify(key,out){
           try{
             const out=await page.evaluate(key=>window.check10(key),key);
             if(persist)fs.writeFileSync(path.join(report,key+'.json'),JSON.stringify(out));
-            verify(key,out);
+            verify(key,out,await page.evaluate(()=>window.survey10));
             const v=out.summary||out;
             console.log('通过',key,JSON.stringify(Object.fromEntries(Object.entries(v).filter(([k,v])=>typeof v==='number'||typeof v==='boolean'))).slice(0,239))
           }catch(e){

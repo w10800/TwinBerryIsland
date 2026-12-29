@@ -9,7 +9,7 @@
    state.peer=null;state.started=true;clearKeys();
    for(const q of Boroughs10.areas){
      out.towns++;
-     const sign=q.near.children.find(v=>abs(v.position.x-q.x-8.236)<.002&&abs(v.position.z-q.z-10.017)<.002);
+     const sign=q.near.children.find(v=>v.position===q.board);
      const cards=sign?.children.filter(o=>o.material?.map?.name===q.name&&o.userData.signRange10)||[];
      if(cards.length!==2||cards[0].material.map!==cards[1].material.map)bad(q,'街口正反图版',cards.length);
      else{
@@ -22,12 +22,13 @@
      for(let slot of [0,1]){
        state.seat=slot;
        if(!warpTo(q.id,{silent:true})||blocked(P.x,P.z,P.y))bad(q,'落点',slot);
-       const x=q.x+8.236-P.x,z=q.z+10.017-P.z;
+       const x=q.board.x-P.x,z=q.board.z-P.z;
        // The directory may be visible to the side. No part should block
        // the centre of either player's view on entry to the district.
        for(let dx of [-1.246,0,1.246]){
-          const d=(x+dx)*sin(P.yaw)-z*cos(P.yaw);
-          const cross=(x+dx)*cos(P.yaw)+z*sin(P.yaw);
+          const X=x+dx*cos(sign.rotation.y),Z=z-dx*sin(sign.rotation.y);
+          const d=X*sin(P.yaw)-Z*cos(P.yaw);
+          const cross=X*cos(P.yaw)+Z*sin(P.yaw);
           if(d>0&&abs(cross)<.368*d)bad(q,'导览牌挡住视线',slot,d,cross);
        }
        if(!Boroughs10.forPlayer()?.label?.includes('街区导览'))bad(q,'街口触点',slot);
@@ -40,6 +41,7 @@
         else out.signed++
      }
      if(q.marine){closeSheet();continue}
+     if(!menu.some(b=>b.textContent.includes(q.mall.title)))bad(q,'商场导览');
      const bus=menu.filter(b=>b.querySelector('b')?.textContent==='城际观光接驳');
      if(bus.length!==1){bad(q,'接驳入口',bus.length);closeSheet();continue}
      bus[0].click();out.stops++;

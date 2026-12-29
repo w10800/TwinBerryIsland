@@ -29,6 +29,8 @@
        rows[buildings.length]?.click();
        if(!entries().some(b=>b.querySelector('b').textContent==='按门牌找店'))fail(q.id,'不能返回');
        closeSheet();
+       // Clearance can leave gaps. No retired number is silently reassigned.
+       for(let i=1;i<Math.max(...seen);i++)if(!seen.has(i)&&Boroughs10.visitNumber(q.id,String(i)))fail(q.id,i,'旧门牌误入其他建筑');
        const first=buildings[0];
        Boroughs10.directory(q);
        entries()[0].click();
@@ -42,7 +44,7 @@
           }
        }
        const a={...P};
-       for(const code of ['0','-1','1e2','1.2','001',' ','1&n=2',String(buildings.length+1),'9999']){
+       for(const code of ['0','-1','1e2','1.2','001',' ','1&n=2',String(1+Math.max(...buildings.map(b=>b.no))),'9999']){
          if(Boroughs10.visitNumber(q.id,code)||P.x!==a.x||P.z!==a.z||P.y!==a.y)fail(q.id,code,'无效门牌');
          result.negativeTests++
        }

@@ -37,7 +37,7 @@ const Citizen=(()=>{
    return o
  }
  function fresh(id,at){
-   return {id,name:'游客',guest:true,wear:'',...copy(cfg.start),luggage:{},postcards:[],hotel:null,home:'',quests:{},cooldowns:{},
+   return {id,name:'游客',guest:true,wear:'',appearance:{},...copy(cfg.start),luggage:{},postcards:[],hotel:null,home:'',quests:{},cooldowns:{},
      position:null,revision:1,_rested:at,_fed:at,_receipts:[],
      ledger:[{at,label:'初到双莓岛',delta:cfg.start.cash,bankDelta:cfg.start.bank,cash:cfg.start.cash,bank:cfg.start.bank}]}
  }
@@ -175,8 +175,21 @@ const Citizen=(()=>{
      v.canGoods=!bp||types.has('lathe')||types.has('belt')
    }
  }
+ // Sparse stable IDs allow old saves to inherit new slots. Only the
+ // catalogue can name an option. A shop print still belongs to inventory.
+ function appearance(raw,strict=false){
+   const fields=cfg.appearance,result={};
+   const valid=raw&&typeof raw==='object'&&!Array.isArray(raw);
+   if(strict)need(valid,'请重新选择人物外观。','APPEARANCE');
+   if(valid)for(const [slot,id] of Object.entries(raw)){
+     if(own(fields,slot)&&typeof id==='string'&&own(fields[slot],id))result[slot]=id;
+     else if(strict)reject('有一项外观已不可用，请重新选择。','APPEARANCE')
+   }
+   return result
+ }
  function update(world,p,at){
    p.wear??='';
+   p.appearance=appearance(p.appearance);
    if(!p.luggage)p.luggage={};
    if(!p.postcards)p.postcards=[];
    for(const [k,last,step] of [['energy','_rested',75],['hunger','_fed',48]]){
@@ -245,12 +258,16 @@ const Citizen=(()=>{
       const x=qty(args.amount)*(action==='deposit'?1:-1);
       money(-x,x);result=x>0?'存款':'取款';break
     }
-    case 'wear':{
+    case 'dress':case 'wear':{
       result='换回原装';
       if(item!==''){
         const spec=lookup(items,item);
         need(spec.cloth&&p.inventory[item]>0,'请先把这件衣服放进背包。','OUTFIT');
         result='换上 · '+spec.name
+      }
+      if(action==='dress'){
+        p.appearance=appearance(args.appearance,true);
+        result='已保存人物与穿搭'
       }
       p.wear=item;break
     }
