@@ -5,16 +5,18 @@ function islandBytes(encoded){
  for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
  return a.buffer
 }
-function modelMap(name,data,linear=false,flip=false,repeat=false){
+function modelMap(name,data,linear=false,flip=false,repeat=false,barrier=null){
  const m=new T.Texture(),photo=new Image();
  if(!linear)m.colorSpace=T.SRGBColorSpace;
  m.name=name;m.flipY=flip;m.anisotropy=min(4,ren.capabilities.getMaxAnisotropy());
  if(repeat)m.wrapS=m.wrapT=T.RepeatWrapping;
- mapLoad.push(new Promise(done=>{
+ const ready=new Promise(done=>{
    photo.onload=()=>{m.image=photo;m.needsUpdate=true;done()};
    photo.onerror=()=>{console.warn('图像解码失败',name);done()};
    photo.src='data:image/webp;base64,'+data
- }));
+ });
+ mapLoad.push(ready);
+ if(barrier)barrier.push(ready);
  return m
 }
 function decodeModels(data){

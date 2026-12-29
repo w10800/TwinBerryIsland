@@ -1,0 +1,259 @@
+// Lagoon bedding • 36. Offline Blender plates. World +Y up; +Z is the
+// visible side of the pillow. Do not send these UVs through R8.model.
+const BayBed36=(()=>{
+ const packed=/*GLB36*/null;
+ const relief=modelMap('月澜 · 软褶法线与遮蔽',/*N36*/null,true,false);
+ const shared=new Map(),crest={value:0};
+ function mesh(key){
+  if(shared.has(key))return shared.get(key);
+  const [minima,span,count,ic,code]=packed[key];
+  const bytes=islandBytes(code),raw=new Uint8Array(bytes),view=new DataView(bytes);
+  const p=new Float32Array(count*3),n=new Int16Array(count*3),t=new Int16Array(count*4),
+      uv=new Uint16Array(count*2),part=new Uint8Array(count),idx=new Uint16Array(ic);
+  function oct(pos,a,j){
+    let x=raw[pos]/127.5-1,y=raw[pos+1]/127.5-1,z=1-Math.abs(x)-Math.abs(y);
+    if(z<0){
+     const u=x;x=(1-Math.abs(y))*(x<0?-1:1);y=(1-Math.abs(u))*(y<0?-1:1)
+    }
+    const r=32767/Math.sqrt(x*x+y*y+z*z);
+    a[j]=Math.round(x*r);a[j+1]=Math.round(y*r);a[j+2]=Math.round(z*r)
+  }
+  let at=0;
+  for(let i=0;i<count;i++,at+=15){
+   const j=3*i,k=4*i;
+   for(let a=0;a<3;a++)p[j+a]=minima[a]+span[a]*view.getUint16(at+2*a,true)/65535;
+   uv[i*2]=view.getUint16(at+6,true);uv[i*2+1]=view.getUint16(at+8,true);
+   oct(at+10,n,j);oct(at+12,t,k);
+   // Re-orthogonalise after octahedral quantisation. Never reflect the
+   // object matrix to get the second pillow; handedness comes from glTF.
+   const d=(n[j]*t[k]+n[j+1]*t[k+1]+n[j+2]*t[k+2])/(n[j]**2+n[j+1]**2+n[j+2]**2);
+   const x=t[k]-n[j]*d,y=t[k+1]-n[j+1]*d,z=t[k+2]-n[j+2]*d,r=32767/Math.sqrt(x*x+y*y+z*z);
+   t[k]=Math.round(x*r);t[k+1]=Math.round(y*r);t[k+2]=Math.round(z*r);
+   t[k+3]=(raw[at+14]&1)?-32767:32767;part[i]=(raw[at+14]>>1)+(key==='silk'?4:0)
+  }
+  for(let i=0,last=0;i<ic;i++){
+   let q=0,j=0,b;
+   do{b=raw[at++];q|=(b&127)<<j;j+=7}while(b&128);
+   last+=(q>>>1)^-(q&1);idx[i]=last
+  }
+  const g=new T.BufferGeometry();g.name='月澜 · 织物 '+key;
+  for(const [name,value,size,normal] of [['position',p,3,false],['normal',n,3,true],
+    ['tangent',t,4,true],['uv',uv,2,true],['trim36',part,1,false]])
+   g.setAttribute(name,new T.BufferAttribute(value,size,normal));
+  g.setIndex(new T.BufferAttribute(idx,1));g.computeBoundingSphere();g.computeBoundingBox();
+  packed[key]=null;shared.set(key,g);return g
+ }
+ // RG is signed tangent relief. B stores horizon visibility, A packs four
+ // embroidered marks. Fine fabric uses the island’s existing cloth tile.
+ function textile(finish){
+  const mat=finish(R8.plain,'棉缎与滚边'),base=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey();
+  mat.normalMap=relief;mat.vertexColors=false;mat.specular.setHex(0x252322);mat.shininess=11;
+  mat.customProgramCacheKey=()=>oldKey+'/laguna-press36';
+  mat.onBeforeCompile=function(sh,...args){
+   base.call(this,sh,...args);
+   sh.uniforms.cloth36={value:islandTextures.fabric};sh.uniforms.crest36=crest;
+   sh.vertexShader='attribute float trim36; varying vec4 selvage36;\n'+sh.vertexShader
+    .replace('modelMatrix*vec4(transformed,1.)','modelMatrix*instanceMatrix*vec4(transformed,1.)')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nselvage36=vec4(trim36,length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));');
+   sh.fragmentShader='varying vec4 selvage36;uniform sampler2D cloth36;uniform float crest36;\n'+sh.fragmentShader
+    .replace('#include <color_fragment>', '#include <color_fragment>\n'+dyer)
+    .replace('#include <normal_fragment_maps>',normalCode)
+    .replace('#include <opaque_fragment>',[
+      'float nap36=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);',
+      'outgoingLight+=reflectedLight.indirectDiffuse*nap36*nap36*.239;',
+      '#include <opaque_fragment>'].join('\n'))
+  };
+  return mat
+ }
+ const dyer=[
+  'vec2 uv36=vNormalMapUv;',
+  'vec3 plate36=texture2D(normalMap,uv36).rgb;',
+  'bool silk36=selvage36.x>3.5;',
+  'float range36=1.-smoothstep(1.4,4.2,length(vViewPosition));',
+  'vec2 panel36=(uv36-vec2(.012,.015))/vec2(.976,.453);',
+  'if(uv36.y>.48)panel36.y=(uv36.y-.479)/.453;',
+  'vec2 yarn36=panel36*selvage36.yz*vec2(3.6,2.55);',
+  'vec3 textileSample36=texture2D(cloth36,yarn36).rgb;float cotton36=textileSample36.g;',
+  'float rib36=abs(panel36.x-.5);',
+  'vec3 cream36=vec3(.844,.77,.59);',
+  'vec3 gold36=vec3(.628,.365,.159);',
+  'float edge36=mod(floor(selvage36.x+.5),4.);',
+  'vec2 place36=(panel36-.5)*vec2(.72,.51)*selvage36.yz;',
+  'if(silk36)place36=(panel36-vec2(.713,.486))*vec2(.912,.449);',
+  'vec2 motif36=place36/vec2(.164,.212)+.5;',
+  'vec2 offset36=vec2(mod(crest36,2.),floor(.5*crest36));',
+  'float stitchArt36=(1.-texture2D(normalMap,(offset36+clamp(motif36,.001,.999))*.5).a)*2.276;',
+  'if(edge36<.5&&uv36.y<.47&&(silk36||selvage36.z<1.08)){',
+  ' vec3 fiber36=mix(vec3(.88,.79,.57),vec3(.035,.142,.213),smoothstep(.254,.42,diffuseColor.g));',
+  ' diffuseColor.rgb=mix(diffuseColor.rgb,fiber36,min(1.,stitchArt36)*(.345+.651*range36));',
+  '}',
+  'if(edge36>.5){',
+  '  diffuseColor.rgb=mix(diffuseColor.rgb,cream36,edge36>1.5?.063:.714);',
+  '  float stitch36=smoothstep(.31,.49,abs(fract(uv36.x*222.)-.5));',
+  '  diffuseColor.rgb*=1.-.148*stitch36*range36;',
+  '}else if(!silk36&&selvage36.z<1.08&&uv36.y<.47){',
+  '  float u36=rib36+.004*sin(panel36.y*9.);',
+  '  float seam36=smoothstep(.230,.241,u36)*(1.-smoothstep(.289,.298,u36));',
+  '  float trimLine36=1.-smoothstep(.005,.011,abs(u36-.332));',
+  '  float v36=abs(fract(12.*panel36.y)-.5);',
+  '  float points36=(1.-smoothstep(.002,.007,abs(u36-.246-.042*v36)))*range36;',
+  '  vec3 bind36=mix(cream36,gold36,points36*.92);',
+  '  diffuseColor.rgb=mix(diffuseColor.rgb,bind36,max(trimLine36,seam36)*.913);',
+  '}',
+  'float hem36=min(min(panel36.x,1.-panel36.x),min(panel36.y,1.-panel36.y));',
+  'float dart36=1.-smoothstep(.002,.009,abs(hem36-.044));',
+  'float shade36=(silk36||edge36>.5)?1.:plate36.b;',
+  'diffuseColor.rgb*=shade36*(1.-dart36*range36*.187)*(.874+.319*cotton36);'
+ ].join('\n');
+ const normalCode=[
+  'vec2 relief36=plate36.rg-vec2(.501961);',
+  'vec2 micro36=(textileSample36.rb-vec2(.52))*.109*range36;',
+  'vec2 slope36=relief36*(silk36||edge36>.5?.0:.87)+micro36;',
+  'normal=normalize(tbn*vec3(slope36,1.));'
+ ].join('\n');
+
+ function deskSet(style,kit){
+  const {metal,mat,glass}=kit;
+  const g=new T.Group(),m=R8.model(g,false),rim=0xbc9962,bark=0x593c30,navy=0x214353,bone=0xf6ead7;
+  g.name='月澜 · 夜读小物';
+  const x=1.781,z=-.657,y=.7775,a=-.182;
+  // The outer boards sit on the original book. A narrow silk ribbon
+  // continues down the fore-edge, short of the top drawer.
+  const P=(u,h,v)=>[x+u*Math.cos(a)+v*Math.sin(a),y+h,z-u*Math.sin(a)+v*Math.cos(a)];
+  m.panel(...P(0,.003,0),.229,.005,.306,[navy,0x7a5144,0x365c5c,0x303c54][style],mat,0,[0,a,0]);
+  for(let k of [-1,1]){
+   m.panel(...P(0,.006,k*.131),.188,.0014,.0024,rim,metal,0,[0,a,0]);
+   m.panel(...P(k*.095,.006,0),.0026,.0014,.264,rim,metal,0,[0,a,0])
+  }
+  m.panel(...P(.048,.006,.136),.014,.0015,.049,0xae684c,mat,0,[0,a,0]);
+  m.panel(...P(.048,-.031,.159),.014,.075,.0018,0xae684c,mat,0,[.023,a,0]);
+  m.panel(...P(.048,-.068,.16),.016,.006,.003,rim,metal,0,[.023,a,0]);
+  if(style===0||style===2){
+   // Pantoscopic bridge and folded temples, each lens ground to an oval.
+   const eye=(s,t,h=0)=>P(s*.038+.033*Math.cos(t),.018+h,.067+.026*Math.sin(t));
+   for(let s of [-1,1]){
+    m.pole(eye(s,s===1?0:Math.PI,-.007),P(-s*.051,.01,.041),.0027,bark,mat,5);
+    const n=24;
+    for(let j=0;j<n;j++){
+     const u=2*Math.PI*j/n,v=2*Math.PI*(j+1)/n;
+     m.pole(eye(s,u),eye(s,v),.00166,rim,metal,5);
+     m.face(P(s*.038,.017,.067),eye(s,u),eye(s,v),P(s*.038,.017,.067),0x98bcca,glass)
+    }
+    m.pole(eye(s,s===1?0:Math.PI),eye(s,s===1?0:Math.PI,-.008),.0033,bark,mat,7)
+   }
+   m.pipe([P(-.009,.018,.057),P(-.005,.021,.053),P(.005,.021,.053),P(.009,.018,.057)],.00154,rim,metal,5,7);
+   // Porcelain infusion cup, saucer and a tag hanging from the outside lip.
+   const X=2.116,Z=-.656,H=.6772;
+   const lathe=(points,c,finish)=>{
+    const geo=new T.LatheGeometry(points.map(p=>new T.Vector2(...p)),24);
+    m.primitive(geo,X,H,Z,1,1,1,c,finish);geo.dispose()
+   };
+   lathe([[.004,0],[.059,.001],[.083,.01],[.084,.014],[.077,.014],[.041,.006],[.003,.006]],bone,mat);
+   lathe([[.033,.005],[.039,.015],[.049,.071],[.049,.079],[.045,.08],[.043,.07],[.029,.012]],style===2?0x83a69f:bone,mat);
+   m.disc(X,H+.067,Z,.0429,.0011,0x9a5927,mat,22);
+   m.pipe([[X+.041,H+.062,Z],[X+.069,H+.063,Z],[X+.074,H+.039,Z],[X+.039,H+.017,Z]],.0043,bone,mat,8,14);
+   m.pipe([[X-.009,H+.067,Z+.012],[X-.014,H+.081,Z+.048],[X-.018,H+.046,Z+.054]],.00086,navy,mat,4,8);
+   m.panel(X-.018,H+.038,Z+.054,.016,.023,.0019,0xa86d47,mat,0,[.139,.194,.052]);
+   m.panel(X-.017,H+.04,Z+.055,.008,.003,.0018,bone,mat,0,[.139,.194,.052])
+  }
+  return m.end()
+ }
+
+ // One visible floor owns both instance streams. Matrix buffers are shared
+ // by all twelve rooms. Distant views keep the exact original pillow fallback.
+ function install({rooms,lists,origin,finish,materials,sleeve}){
+  const surface=textile(finish),group=new T.Group(),beds=[],levels=[],extras=[];
+  group.name='月澜 · 精梳棉近景';
+  function batch(id,count,label){
+   const inst=new T.InstancedMesh(mesh(id),surface,count);
+   inst.name=label;inst.castShadow=false;inst.receiveShadow=true;
+   inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   inst.setColorAt(0,new T.Color(0xffffff));group.add(inst);return inst
+  }
+  function affine(x,y,z,tilt,yaw,roll,w,h,d,color){
+   const matrix=new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt,yaw,roll,'YXZ'));
+   matrix.scale(new V(w,h,d));matrix.setPosition(x,y,z);
+   return {matrix,color:new T.Color(color)}
+  }
+  function configure(inst,parts){
+   for(let i=0;i<parts.length;i++){
+    inst.setMatrixAt(i,parts[i].matrix);inst.setColorAt(i,parts[i].color)
+   }
+   inst.count=parts.length;
+   inst.instanceMatrix.needsUpdate=true;inst.instanceColor.needsUpdate=true;
+   inst.computeBoundingSphere()
+  }
+  for(const r of rooms){
+   const base=r.near.getObjectByName('月澜 · 常规枕组');
+   const rear=[],front=[],masks=[];
+   for(const [j,p] of lists[r.style].entries()){
+    const s=(j+r.n)%2?1:-1;
+    const [x,y,z,w,h,d,tilt,roll,c,band]=p;
+    const yaw=(band?.028:.014)*s;
+    // The headboard and mattress contact planes set the angle and height.
+    // On the twins the two bolsters lean slightly towards one another.
+    const against=z< -1;
+    (band?front:rear).push(affine(x+s*.008,y+(band?.008+.006*s:against?.053:.025),z+.004*s+(against?.042:.006),
+      tilt+.018*s,yaw,roll+.018*s,w/.72,h/.51,2*d/.261,c))
+   }
+   if(r.style===1||r.style===3){
+    for(const s of [1,-1]){
+     if(s<0&&r.style!==1)continue;
+     masks.push(affine(2.102*s,.676,-.634,0,-.107*s,0,1,1,1,s<0?0x739da1:r.style===1?0x284e6d:0x255a60))
+    }
+   }
+   beds.push({base,bed:base.parent,rear,front,masks})
+  }
+  let body=null,accent=null,mask=null,owner=null,props=null,shown=0;
+  function restore(){
+   if(!owner)return;
+   owner.base.visible=true;group.removeFromParent();
+   if(props)props.removeFromParent();
+   shown=0;owner=null;props=null
+  }
+  function update(r,eye,q){
+   if(!r||!r.near.visible||q===0||(typeof liteDevice!=='undefined'&&liteDevice)){
+    restore();return
+   }
+   const pose=beds[r.n-1],same=owner===pose;
+   const dx=eye.x-(origin.x-5.23),dy=eye.y-(r.y+1.036),dz=eye.z-(origin.z+.987);
+   const dist=dx*dx+dy*dy+dz*dz;
+   const limit=(q===1?5.8:7.5)+(same?.56:0);
+   if(dist>limit*limit||eye.z<origin.z-.45){restore();return}
+   const tier=q===2&&dist<(3.43+(same&&shown===2?.44:0))**2?2:1;
+   if(same&&tier===shown)return;
+   if(!same){
+    restore();crest.value=r.style;
+    if(!body){
+     body=batch('mid',4,'月澜 · 靠枕与睡枕');
+     accent=batch('mid',2,'月澜 · 刺绣软枕')
+    }
+    configure(body,pose.rear);configure(accent,pose.front);
+    if(pose.masks.length){
+     if(!mask)mask=batch('silk',2,'月澜 · 真丝眼罩');
+     configure(mask,pose.masks)
+    }
+    if(mask)mask.visible=!!pose.masks.length;
+    if(!levels[r.style])levels[r.style]=deskSet(r.style,materials);
+    if(!extras[r.n-1]){
+     props=levels[r.style].clone();
+     sleeve(props,r);
+     extras[r.n-1]=props
+    }else props=extras[r.n-1];
+    pose.bed.add(group,props);pose.base.visible=false;owner=pose
+   }
+   accent.geometry=mesh(tier===2?'near':'mid');accent.computeBoundingSphere();
+   shown=tier
+  }
+  function status(){
+   let bytes=0;
+   for(const g of shared.values()){
+    bytes+=g.index.array.byteLength;
+    for(const a of Object.values(g.attributes))bytes+=a.array.byteLength
+   }
+   return {tier:shown,active:owner?1+beds.indexOf(owner):0,shared:shared.size,bytes}
+  }
+  return {update,restore,status}
+ }
+ return {install}
+})();

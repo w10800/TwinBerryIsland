@@ -42,10 +42,10 @@
     let i=old.length-1;
     while(i&&z<old[i-1].z)i--;
     const b=old[i],a=old[i-1],f=clamp((z-a.z)/(b.z-a.z),0,1);
-    const w=a.w+(b.w-a.w)*f;
-    const s=(a.d+(b.d-a.d)*f-old.at(-1).d+43)/36;
-    const e=clamp(s,0,1);
-    return 20.5-abs(x-a.x-(b.x-a.x)*f)
+    const approach=S.routes.find(r=>r.key==='reef');
+    const w=approach.profile(approach.length-(a.d+(b.d-a.d)*f)).w;
+    const dx=x-a.x-(b.x-a.x)*f;
+    return w-abs(dx)*(a.u+(b.u-a.u)*f)
  }
  function chase(path,v){
     const first=path[0];

@@ -1,0 +1,543 @@
+// Fair36 · 汐光集. Offline geometry from Blender's GLB exporter, in metres.
+// Place after lantern9 and before night10. Rebuild with atelier/pack.py.
+partial9.fair36=(()=>{
+ 'use strict';
+ const parts=/*GLB36*/;
+ const palette=/*MATS36*/;
+ const {shifts,onShift,lights,glsl,extras}=Lantern9.counter36;
+ const L=Lantern9.lighting;
+ const roles=['鱼铺分装师','制皂师','炙烤师','手冲师','礼品包装师','染灯师'];
+ const goods=['fish','soap','meal','coffee','lamp',null];
+ const labels=['打烊','备货','营业','收档'];
+ // Supply rhythms, independent of the player's actual orders. These are
+ // quantities on the window ledges, not a cap on purchasable stock.
+ const flow=[
+   [[492,4],[636,3],[785,2],[1007,4],[1190,3],[1327,2]],
+   [[492,2],[553,3],[805,4],[964,3],[1148,4],[1294,3]],
+   [[492,1],[618,3],[686,4],[849,2],[1014,3],[1095,4],[1355,2]],
+   [[492,4],[671,2],[794,3],[868,4],[1060,2],[1191,3],[1359,2]],
+   [[492,1],[607,2],[861,3],[1051,4],[1283,3]],
+   [[492,2],[698,3],[910,2],[1001,4],[1241,3],[1351,2]]
+ ];
+ const counts=['盘','托','盘','组','组','套'];
+ const messages=[
+   ['分切台整理渔获','鲜鱼上冰，按盘补货','最后一批鲜鱼入冷藏'],
+   ['备好盐粒与椰子油','海盐皂切好后包上棉纸','收起切线与皂模'],
+   ['炭炉预热，正在穿串','贝壳朝下，先把鲜汁留在壳里','炉火渐熄，回收烤签'],
+   ['手冲壶温杯，滤纸就位','少量注水闷蒸，再分次续水','清洁滤杯与分享壶'],
+   ['检查灯芯与提梁','弯竹做骨，棉纸透光','把提灯装进衬纸盒'],
+   ['整理竹篾与颜料','扎篾糊绢，试染六色灯面','清洗画笔，晾干灯罩']
+ ];
+ const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+ const hours=i=>hm(shifts[i].open)+' 至次日 '+hm(shifts[i].close);
+ let roster=null;
+ function binding(){
+   if(roster)return;
+   const posts=typeof Crowd10==='undefined'?null:Crowd10.posts;
+   if(posts)roster=shifts.map(s=>posts.find(p=>p.to===s.id&&p.post))
+ }
+ function stateAt(i,minute=IslandClock.visual){
+   binding();
+   const m=((minute%1440)+1440)%1440,role=roster?.[i],start=role?.post.start??492,end=role?.post.end??1425;
+   const working=onShift(i,m);
+   const phase=!working?0:m<shifts[i].close||m>=end?3:m<start?1:2;
+   let n=phase?1:0;
+   if(phase===2)for(let j=0;j<flow[i].length&&m>=flow[i][j][0];j++)n=flow[i][j][1];
+   if(phase===1&&m>=shifts[i].open+18+(i%3)*6)n=2;
+   const brightness=[.165,.68,1,.47][phase];
+   return {phase,n,brightness,start,end,title:labels[phase],role:role?.kind||roles[i],
+     detail:phase?messages[i][phase-1]:'侧窗已歇业，前柜仍可自助'+(i===5?'染灯':'选购')}
+ }
+ function price(i){
+   if(i===5)return '绢灯配色 · 可试亮';
+   const item=civicSpec.items[goods[i]];
+   return item.name+'  '+item.price+' 岛币'
+ }
+ function plate(i,s){
+   const key=shifts[i].service;
+   return i===5?'六色绢面 · 三种纹样':extras[key]+'  '+civicSpec.services[key].price+' 岛币'
+ }
+ // A linear colour attribute plus AO, per-vertex surface class, tangents
+ // and full original UV range. No pass through R8's colour-only mesh merge.
+ function unpack(key){
+   const [o,d,v,ix]=parts[key],raw=new Uint8Array(islandBytes(v));
+   const count=raw.length/16,data=new DataView(raw.buffer);
+   const p=new Float32Array(3*count),n=new Int8Array(3*count),uv=new Float32Array(2*count),
+      tangent=new Int8Array(4*count),rgb=new Float32Array(3*count),paint=new Uint8Array(4*count);
+   function oct(at,out,idx){
+     let x=data.getInt8(at)/127,y=data.getInt8(at+1)/127,z=1-abs(x)-abs(y);
+     if(z<0)[x,y]=[(1-abs(y))*Math.sign(x),(1-abs(x))*Math.sign(y)];
+     const a=127/hypot(x,y,z);out[idx]=Math.round(a*x);out[idx+1]=Math.round(a*y);out[idx+2]=Math.round(a*z)
+   }
+   for(let i=0;i<count;i++){
+     const at=i*16,m=raw[at+14],c=palette[m&127];
+     for(let j=0;j<3;j++){p[i*3+j]=o[j]+d[j]*data.getUint16(at+2*j,true)/65535;rgb[i*3+j]=c[j]}
+     for(let j=0;j<2;j++)uv[i*2+j]=data.getUint16(at+6+2*j,true)*1.1/65535-.05;
+     oct(at+10,n,3*i);oct(at+12,tangent,4*i);tangent[4*i+3]=m>127?-127:127;
+     paint[4*i]=c[5];paint[4*i+1]=Math.round(255*c[3]);paint[4*i+2]=Math.round(255*c[4]);paint[4*i+3]=raw[at+15]
+   }
+   const g=new T.BufferGeometry();
+   for(const [name,arr,size,norm] of [['position',p,3],['normal',n,3,true],['uv',uv,2],
+       ['color',rgb,3],['tangent',tangent,4,true],['pigment36',paint,4]]){
+     g.setAttribute(name,new T.BufferAttribute(arr,size,!!norm))
+   }
+   g.setIndex(new T.BufferAttribute(new Uint16Array(islandBytes(ix)),1));
+   g.name='潮架 · '+key;g.computeBoundingSphere();return g
+ }
+ function glaze(){
+   const mat=R8.phong('潮架 · 铜木绢釉',0xffffff,38,0x382e25,{vertexColors:true});
+   mat.userData.islandLight=true;
+   mat.customProgramCacheKey=()=>'fair36/cabinet/v3';
+   mat.onBeforeCompile=sh=>{
+     const link='varying vec2 st36; varying vec4 pigmentV36,ax36;\n';
+     sh.vertexShader=link+`attribute vec4 pigment36;
+       #ifndef USE_TANGENT
+       attribute vec4 tangent;
+       #endif
+     `+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+       st36=uv; pigmentV36=pigment36/vec4(1.,255.,255.,255.);
+       vec3 t36=tangent.xyz;
+       #ifdef USE_INSTANCING
+         t36=mat3(instanceMatrix)*t36;
+       #endif
+       ax36=vec4(normalize(mat3(modelViewMatrix)*t36),tangent.w);`);
+     sh.uniforms.microTex36={value:lut};
+     sh.fragmentShader=link+'uniform sampler2D microTex36;\n'+sh.fragmentShader
+       .replace('#include <color_fragment>',`#include <color_fragment>
+         float kind36=floor(pigmentV36.x+.5), rough36=pigmentV36.y, metal36=pigmentV36.z;
+         float timber36=1.-step(.45,abs(kind36-3.)),silk36=1.-step(.45,abs(kind36-4.));
+         float scale36=1.-step(.45,abs(kind36-5.));
+         vec2 uv36=st36;
+         vec2 glint36=texture2D(microTex36,uv36*vec2(1.38,.77)).xy-.5;
+         float detail36=1.-smoothstep(1.2,4.5,length(vViewPosition));
+         float ribs36=cos(uv36.y*144.51+glint36.x*.35);
+         float fibre36=sin(207.35*uv36.x+sin(uv36.y*15.)*.77+glint36.y*1.85);
+         float etch36=.5+.5*cos(uv36.x*125.66+2.38*sin(uv36.y*94.2));
+         float tool36=.32*timber36*fibre36+.115*metal36*ribs36+.087*silk36*ribs36+.085*scale36*etch36;
+         diffuseColor.rgb*=pigmentV36.w*(1.+detail36*(tool36+.103*glint36.x));`)
+       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+         vec3 brushT36=ax36.xyz-normal*dot(normal,ax36.xyz);
+         vec3 grainT36=brushT36*inversesqrt(max(.0001,dot(brushT36,brushT36)));
+         vec3 grainB36=cross(normal,grainT36)*ax36.w;
+         normal=normalize(normal+detail36*(grainT36*(.048*glint36.x+.029*fibre36*timber36)
+                          +grainB36*(.033*glint36.y+.019*ribs36*metal36)));`)
+       .replace('#include <opaque_fragment>',`
+         vec3 dir36=reflect(-normalize(vViewPosition),normal);
+         vec3 env36=inverseTransformDirection(dir36,viewMatrix);
+         float edge36=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+         float streak36=pow(max(0.,1.-abs(env36.y-.296+.145*env36.x)),mix(18.,6.,rough36));
+         vec3 veil36=mix(vec3(.53,.71,.88),vec3(.107,.155,.26),marketDark10);
+         vec3 warm36=vec3(1.,.596,.246);
+         vec3 refl36=veil36*(.7+.3*env36.y)+warm36*streak36*(.49+.66*marketHour10);
+         float gain36=(1.-rough36)*(.041+.14*edge36+.41*metal36+.105*scale36);
+         outgoingLight+=refl36*mix(vec3(1.),diffuseColor.rgb,metal36*.66)*gain36*pigmentV36.w;
+         outgoingLight+=silk36*diffuseColor.rgb*marketHour10*taskLight36(marketPoint10)*1.24;
+         #include <opaque_fragment>`)
+   };
+   L.bind(mat);return mat
+ }
+ const shared=glaze();
+ // Retain only geometry whose cabinet is still within the district.
+ function use(b,key){
+   let g=b.assets.get(key);
+   if(!g){g=unpack(key);b.assets.set(key,g)}
+   return g
+ }
+
+
+ function ticket(b,s){
+   const i=b.index,key=s.phase;
+   if(b.labels.has(key))return b.labels.get(key);
+   const tex=R8.signTexture(640,198,(g,W,H)=>{
+     const ink=s.phase===0?'#2d3339':b.dye;
+     g.fillStyle=ink;g.fillRect(0,0,W,H);
+     g.lineWidth=2;g.strokeStyle='#deb87c';g.strokeRect(7,7,W-14,H-14);
+     g.fillStyle=s.phase===2?'#fff0c4':'#dfba89';
+     g.font='600 51px "PingFang SC",sans-serif';g.fillText(s.title,29,74);
+     g.fillStyle='#fff3d6';g.font='600 38px "PingFang SC",sans-serif';g.fillText(price(i),178,69,422);
+     g.fillStyle='#ebc28e';g.fillRect(31,94,W-62,2);
+     g.font='500 31px "PingFang SC",sans-serif';
+     g.fillText(s.phase===0?'前柜自助':s.phase===2?s.role:'前柜值班',28,151,193);
+     g.textAlign='right';g.fillText('当班  '+hours(i),609,151,370)
+   },shifts[i].title+' · '+s.title);
+   b.labels.set(key,tex);return tex
+ }
+ function menuFrame(m,mat,i){
+   const s=i%3===1||i===5?-1:1;
+   const x=s*4.16,y=4.176,z=3.452;
+   for(let sign of [-1,1]){
+     const q=x+sign*.721;
+     m.pole([q,4.53,z],[q,5.615,z],.0155,0xd2a55f,mat,7);
+     m.disc(q,4.572,z,.032,.084,0xc18d48,mat,8)
+   }
+   m.panel(x,y,z,2.503,.828,.072,0x6e4129,mat);
+   m.panel(x,y+.403,z,2.57,.046,.101,0xc18b4f,mat);
+   m.panel(x,y-.401,z,2.57,.05,.106,0xd9bb83,mat);
+   const saved=frame.clone();
+   setFrame(shifts[i].x,shifts[i].z,shifts[i].angle/rad);
+   bodyAt(x,z,2.57,.106,y-.426,y+.426,'pendant');
+   frame.copy(saved);
+   return {x,y,z}
+ }
+ function hangMenu(b){
+   const {x,y,z}=b.bracket,parent=b.area.parent;
+   const panel=R8.printOn(parent,ticket(b,{phase:0,n:0,title:labels[0]}),x,y,z+.05,2.439,.752);
+   panel.userData.signRange10=32**2;panel.name=shifts[b.index].title+' · 当班菜单';b.panel=panel
+ }
+ function rollerGeometry(){
+   const p=[],uv=[],idx=[];
+   for(let j=0;j<=12;j++)for(let i=0;i<=6;i++){
+     const x=i/6,t=j/12,k=p.length/3;
+     p.push(x-.5,-t,.0042*sin(PI*j*.5)+.009*cos(x*TAU)*sin(PI*t));
+     uv.push(x,t);
+     if(i&&j)idx.push(k-8,k-1,k,k-8,k,k-7)
+   }
+   const geo=new T.BufferGeometry();geo.setIndex(idx);
+   geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   geo.computeVertexNormals();geo.computeBoundingSphere();return geo
+ }
+ const shutter=rollerGeometry(),canvas36=R8.phong('汐光集 · 麻织卷帘',0xffffff,15,0x292524);
+ canvas36.userData.islandLight=true;canvas36.customProgramCacheKey=()=>'fair36/slatted-linen';
+ canvas36.onBeforeCompile=sh=>{
+   sh.uniforms.cloth36={value:islandTextures.fabric};
+   sh.vertexShader='varying vec2 reed36;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      reed36=uv;`);
+   sh.fragmentShader='uniform sampler2D cloth36;varying vec2 reed36;\n'+sh.fragmentShader
+    .replace('#include <color_fragment>',`#include <color_fragment>
+      float dx36=abs(reed36.x-.5);
+      float rim36=smoothstep(.482,.496,dx36)+smoothstep(.962,.974,reed36.y);
+      float hem36=step(.941,reed36.y)*(1.-step(.95,reed36.y));
+      float weight36=step(.981,reed36.y);
+      float stitch36=step(.444,dx36)*(1.-step(.448,dx36));
+      float reedLine36=.5+.5*cos(reed36.y*188.49556);
+      float weave36=texture2D(cloth36,reed36*vec2(2.83,1.38)).g;
+      vec3 flax36=vec3(.79,.583,.327);
+      float scallop36=.728+.035*cos(31.41593*reed36.x);
+      float line36=1.-smoothstep(.007,.011,abs(abs(reed36.y-scallop36)-.022));
+      vec3 hemp36=mix(flax36,diffuseColor.rgb,.28+.72*min(1.,rim36+hem36+stitch36+.72*line36));
+      diffuseColor.rgb=mix(hemp36,vec3(.23,.084,.034),weight36)*(.788+.306*weave36+.101*reedLine36);`)
+ };
+ L.bind(canvas36);
+ function roll(b,s){
+   const m=new T.Matrix4(),i=b.index,c=new T.Color(b.dye);
+   const phase=s.phase;
+   let j=0;
+   for(let side of [-1,1])for(let tool of [true,false]){
+     const u=tool?-1.861:1.242,span=tool?3.227:2.606;
+     let f=phase===0?1:phase===1?(tool?.19:.46):phase===3?(tool?.69:.51):
+       .034+.076*R8.hash(i*13+side,tool?72:37);
+     // When a side is unattended the cloth covers the view into the
+     // preparation area. The sill stays clear of the front aisle.
+     if(phase===1&&s.n===1&&!tool)f=.66;
+     if(phase===2&&s.n<3&&side===-1&&tool)f=.283;
+     const lower=4.543-f*1.59;
+     m.makeRotationY(side*PI*.5).scale(new V(span,4.543-lower,1)).setPosition(side*7.121,4.543,u);
+     b.cloth.setMatrixAt(j,m);b.cloth.setColorAt(j,c);j++
+   }
+   b.cloth.instanceMatrix.needsUpdate=true;b.cloth.instanceColor.needsUpdate=true;
+   b.cloth.computeBoundingSphere()
+ }
+ function shadeLights(porcelain){
+   const prev=porcelain.onBeforeCompile;
+   porcelain.customProgramCacheKey=()=>'fair36/shields';
+   porcelain.onBeforeCompile=function(sh,...args){
+     prev.call(this,sh,...args);Object.assign(sh.uniforms,lights);
+     sh.vertexShader=glsl+'varying float dutyGlow36;\n'+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+        vec4 site36=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          site36=instanceMatrix*site36;
+        #endif
+        dutyGlow36=taskLight36((modelMatrix*site36).xyz);`);
+     sh.fragmentShader='varying float dutyGlow36;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight*=dutyGlow36;
+        #include <opaque_fragment>`)
+   }
+ }
+ const tmp=new T.Matrix4(),one=new T.Matrix4(),scale=new V();
+ const modelNames=['Bream','Salt',null,'Swan','Reef',null];
+ function insert(b,g,mat,name,capacity){
+   const pack=new T.InstancedMesh(g,mat,capacity);pack.count=0;pack.visible=false;
+   pack.name=shifts[b.index].title+' · '+name;pack.receiveShadow=true;
+   b.area.add(pack);return pack
+ }
+ function makeTray(b,fn,label,tools){
+   const node=new T.Group(),q=tools(node);fn(q);q.end();
+   return node.children.map(o=>insert(b,o.geometry,o.material,label,6))
+ }
+ const chip=new T.IcosahedronGeometry(1,0);
+ function deck(i,q){
+   const {disc,line,box,dot,tray,b}=q;
+   if(i===0){
+     tray(0,0,0,1.06,.496,0x304849);
+     for(let j=0;j<56;j++){
+       const x=(j%14-6.5)*.068,z=(Math.floor(j/14)-1.5)*.096;
+       b.primitive(chip,x,.067,z,.068,.037+.011*R8.hash(j,11),.068,j%4?0xd2ebeb:0xaccaca,deckMat,[.1,j*.74,.16])
+     }
+     for(let sign of [-1,1]){
+       const u=sign*.426,z=sign*.105;
+       disc(u,.113,z,.064,.038,0xde9b32);
+       disc(u,.134,z,.058,.004,0xffeca4);
+       for(let j=0;j<8;j++)line([u,.136,z],[u+.052*sin(j*PI*.25),.136,z+.052*cos(j*PI*.25)],.0027,0xf8fdcc,4);
+       dot(u-.04,.115,z-.091,.07,.011,.021,0x56814f,[.25,sign*.8,-.3])
+     }
+   }else if(i===1){
+     tray(0,0,0,.803,.363,0x623823);
+     for(let j=-7;j<=7;j++)box(j*.048,.045,0,.037,.014,.297,j%2?0xc48d58:0xc99468);
+     q.jar(.291,.052,-.047,.19,.066,0x366c68,0xffe4b3);
+     disc(.305,.079,.073,.058,.052,0x85a78b);
+     for(let j=0;j<16;j++)b.primitive(chip,.305+.041*sin(j*2.3),.108,.073+.038*cos(j*2.3),.013,.014,.015,0xffeddb,deckMat)
+   }else if(i===3){
+     tray(0,0,0,.974,.353,0x604132);
+     for(let j=-9;j<=9;j++)box(.046*j,.041,0,.038,.006,.289,0x946540);
+     q.jar(.343,.044,.011,.191,.056,0x52654b,0xffecd5);
+     q.jar(-.396,.044,-.033,.126,.048,0x844536,0xf8e0c6)
+   }else if(i===4){
+     tray(0,0,0,.93,.383,0x754b38);
+     for(let j=-1;j<=1;j++){
+       disc(j*.261,.048,0,.113,.02,0xa67344);
+       disc(j*.261,.062,0,.105,.008,0x275453)
+     }
+   }
+ }
+ const deckMat=R8.phong('汐光集 · 冰晶与盐粒',0xffffff,72,0x675f54,{vertexColors:true});
+ deckMat.userData.islandLight=true;L.bind(deckMat);
+ function fill(b,kit){
+   const i=b.index;
+   b.assets=new Map();b.loaded=true;b.signature='';
+   b.rows=[0,1].map(k=>makeTray(b,kit.recipes[i][k],kit.trades[i][5-k],kit.tools));
+   b.fine=null;b.plinth=null;
+   b.area.traverse(o=>{if(o.geometry)partial9.compress?.(o.geometry,o.material)})
+ }
+ function clear(b){
+   const shed=new Set();
+   for(const obj of b.area.children){
+     obj.dispose();
+     if(!shed.has(obj.geometry)){obj.geometry.dispose();shed.add(obj.geometry)}
+   }
+   for(const g of b.assets.values())if(!shed.has(g))g.dispose();
+   b.area.clear();b.rows=b.fine=b.plinth=null;b.assets.clear();b.loaded=false;b.signature=''
+ }
+ function put(list,m){for(const item of list)item.setMatrixAt(item.count++,m)}
+ function decorate(b,v,n){
+   const i=b.index,f=b.fine;
+   put(b.plinth,v);
+   function item(x,y,z,theta,size,xTilt=0){
+     const q=tmp.makeRotationFromEuler(new T.Euler(xTilt,theta,0,'YXZ')).scale(scale.setScalar(size)).setPosition(x,y,z);
+     f.setMatrixAt(f.count++,one.multiplyMatrices(v,q))
+   }
+   if(i===0){
+     const k=n>=3?3:2;
+     for(let j=0;j<k;j++)item((j-(k-1)*.5)*.298+.015,.084,.025*sin(j*2),-.843+j*.159,.91+.073*sin(2*j+1))
+   }else if(i===1){
+     for(let j=0;j<n+1;j++){
+       const x=j%3,z=Math.floor(j/3);
+       item(-.264+x*.174,.052,-.067+.14*z,-.093+.037*j,1.026+(j%2)*.06)
+     }
+   }else if(i===3)item(-.005,.044,.006,-.042,1);
+   else if(i===4)for(let j of [0,-1,1])if(j===0||n>2||j<0&&n===2)item(j*.261,.066,0,.12*j,j===0?1.106:j<0?.92:.787)
+ }
+ // Select only the closest instance of each type for detailed display.
+ // The other positions retain the simple cut, including their supporting trays.
+ function arrange(b,p,q,kit){
+   const {n,phase}=b.state,i=b.index;
+   const hand=b.z< -500?1:-1;
+   const X=hand*(p.x-b.x),Z=hand*(p.z-b.z);
+   let closest=null,d=1e9;
+   const category=i===3?1:0;
+   const focus=Trips.active?.fair36;
+   for(const a of b.slots){
+     const on=a.tool?phase===2&&(a.left||n>=3)||phase===1&&a.left:
+       (a.id===2?n>0:a.id===3?n===4:a.id===1?n>=2:n>=3);
+     a.on=on;
+     if(!on||!modelNames[i]||+a.tool!==category)continue;
+     let r=(a.x-X)**2+(a.z-Z)**2+(a.y-p.y)**2;
+     if(focus===a)r=0;
+     if(b.hero===a)r*=.89;
+     if(r<d){d=r;closest=a}
+   }
+   const hi=q>=2?4.1:3.1,med=q>=2?9.6:7.8;
+   let tier=0;
+   if(closest&&q>0&&api.enabled){
+     tier=d<(hi+(b.tier===2?.46:0))**2?2:d<(med+(b.tier>=1?.75:0))**2?1:0
+   }
+   if(!tier)closest=null;
+   let sig=(closest?closest.id+1:0)*1000+tier*100+phase*10+n;
+   if(sig===b.signature)return;
+   b.signature=sig;b.hero=closest;b.tier=tier;
+   if(tier){
+     const key=modelNames[i]+'_'+(tier===2?'near':'mid'),g=use(b,key);
+     if(!b.fine){
+       b.fine=insert(b,g,shared,'手作细部 · '+modelNames[i],6);
+       b.plinth=makeTray(b,q=>deck(i,q),'托盘与备料',kit.tools)
+     }
+     b.fine.geometry=g;
+   }
+   for(const ob of b.area.children)ob.count=0;
+   for(const a of b.slots)if(a.on){
+     const mat=a.mat;
+     if(a===closest)decorate(b,mat,n);
+     else put(b.rows[+a.tool],mat)
+   }
+   for(const ob of b.area.children){
+     ob.visible=ob.count>0;
+     if(ob.visible){ob.instanceMatrix.needsUpdate=true;ob.computeBoundingSphere()}
+   }
+ }
+
+ // Low-frequency silhouettes behind the working counter, inside the
+ // existing shelf depth. Share the wood batch and retain the middle bay
+ // above the second brass bracket for access.
+ function shelfStock(m,i,k,tint,mat){
+   const h=4.727,Z=-5.261,cream=0xf1dfb9,oak=0xa46232,gold=0xc58c4e;
+   const board=(x,y,z,w,a,d,c)=>m.panel(x,y,z,w,a,d,c,mat);
+   const cup=(x,y,z,r,d,c)=>m.disc(x,y,z,r,d,c,mat,12);
+   const rod=(a,b,r,c)=>m.pole(a,b,r,c,mat,6);
+   for(let j=0;j<2;j++){
+     const x=k*(j?4.735:3.367);
+     if(i===0){
+       // Shallow stackable fish baskets, gapped timber slats and end grips.
+       const rows=(j===0)===(k>0)?2:1;
+       for(let p=0;p<rows;p++){
+         const y=h+p*.209;
+         board(x,y+.018,Z,1.005,.036,.521,oak);
+         for(let side of [-1,1]){
+           for(let c of [-1,1])board(x+side*.467,y+.117,Z+c*.203,.064,.184,.061,oak);
+           for(let l of [0,1])board(x,y+.08+.089*l,Z+side*.249,.996,.069,.036,l?cream:gold);
+           board(x+side*.473,y+.073,Z,.052,.079,.384,oak);
+           rod([x+side*.47,y+.176,Z-.225],[x+side*.47,y+.176,Z+.225],.024,tint)
+         }
+       }
+     }else if(i===2){
+       for(let side of [-1,1]){
+         const u=x+side*.239;
+         for(let l=0;l<(j===0?4:2)+(side===k?1:0);l++){
+           cup(u,h+.027+l*.055,Z,.146,.054,l%2?tint:cream);
+           cup(u,h+.052+l*.055,Z,.19,.018,cream)
+         }
+       }
+     }else if(i===3){
+       for(let l=0;l<2+(j===1?1:0);l++){
+         const u=x-.314+.326*l,r=.107+.027*l,b=.295+.073*sin(k*1.7+j*1.8+l);
+         cup(u,h+.5*b,Z,r,b,l%2?cream:tint);
+         cup(u,h+b+.018,Z,r+.008,.036,oak);
+         cup(u,h+b+.039,Z,r*.38,.011,gold);
+         cup(u,h+.48*b,Z,r+.002,.062,l%2?tint:gold)
+       }
+     }else if(i===5){
+       for(let s=-1;s<=1;s++){
+         const u=x+s*.311,t=.416+s*.066+.057*k;
+         const c=Lantern9.tones[3*j+s+1][1];
+         cup(u,h+.5*t,Z,.093,t,c);
+         for(let lift of [.022,t-.022])cup(u,h+lift,Z,.116,.033,oak);
+         cup(u,h+t+.016,Z,.044,.039,cream)
+       }
+     }else{
+       const w=i===4?.473:.308,deep=i===4?.352:.251,step=i===4?.245:.139;
+       for(let l=0;l<(i===4?2:3);l++)for(let r=0;r<(l===j?2:1);r++){
+         const u=x+(l-(i===4?.5:1))*(w+.044),y=h+step*(r+.5),c=(r+l)%2?cream:tint;
+         board(u,y,Z,w,step,deep,c);
+         board(u,y+step*.361,Z,w+.013,step*.209,deep+.014,oak);
+         board(u+w*.16,y,Z,.043,step+.002,deep+.018,gold);
+         board(u-.043,y-.014,Z+deep*.5+.003,w*.277,.037,.01,c===cream?tint:cream)
+       }
+     }
+   }
+ }
+ function shelf(i,j){
+   const tool=j>=4,side=j%2?1:-1,front=j===2||j===3;
+   const x=(front?6.173:7.153)*side,y=front?3.1195:2.951;
+   const z=front?3.844:tool?-1.89+.187*sin(i*3.8+j):1.242+.264*cos(i*2.51+j*1.63);
+   const a=(front?0:side*PI*.5)+(front?.105:tool?.019:.028)*sin(i*2.64+j*1.261);
+   const size=(front?.881:tool?.956:.937)+.034*cos(i*1.38+j*2.77);
+   const mat=new T.Matrix4().makeRotationY(a).scale(new V(size,size,size)).setPosition(x,y,z);
+   return {id:j,x,y,z,a,mat,tool,side,left:side===-1,on:false}
+ }
+ function glance(b,a){
+   const i=b.index,hand=b.z< -500?1:-1;
+   const point=new V(b.x+a.x*hand,a.y,b.z+a.z*hand);
+   const target=point.clone();target.y+=i===4?.189:i===5&&a.tool?.254:.102;
+   const eye=new V(),info=shifts[i],s={kind:'marketWindow36',title:info.title+' · 窗前小景',fair36:a};
+   s.buttons=[
+     ['KeyQ',i===5?'去染灯':'前柜选品',()=>{Trips.leave(true);Trips.play(info.id)}],
+     ['KeyF','留影',()=>Trips.snapshot(info.title+' · 当班手作')],
+     ['KeyE','返回步道',()=>Trips.leave(true),'main']
+   ];
+   s.spin=(u,v)=>{s.pan=clamp(s.pan+u,-.55,.55);s.tilt=clamp(s.tilt+v,-.16,.31)};
+   s.tick=()=>{
+     if(!a.on||!onShift(i,IslandClock.visual)){Trips.leave(true);toast(info.title+' 已收起这批陈列，前柜仍可自助。');return}
+     Trips.status(b.state.detail,'拖动看细节 · F 留影 · Q 前往柜台')
+   };
+   s.lens=()=>{
+     const yaw=a.a+s.pan,dist=(innerWidth<innerHeight?1.25:1)*(a.tool&&i!==3?1.36:.91);
+     eye.set(point.x+hand*dist*sin(yaw),target.y+.406+s.tilt,point.z+hand*dist*cos(yaw));
+     Trips.gaze(eye,target,48)
+   };
+   s.enter=s.tick;Trips.begin(s)
+ }
+ function browse(b,a){
+   const i=b.index,shop=shifts[i],s=stateAt(i),dye=i===5;
+   const rows=[];
+   if(s.phase&&a.on&&b.loaded)rows.push(['近看'+b.trade[a.tool?4:5],'换个角度看手作细节，也可以拍照。',()=>glance(b,a),true]);
+   rows.push([dye?'前往染灯台':'前柜选品 · '+price(i),dye?'换色、试亮后挂到海台。':'前往柜台看实物和价签，确认购买前不会扣款。',()=>Trips.play(shop.id),!rows.length]);
+   if(!dye)rows.push([plate(i,s),'查看服务内容和费用。',()=>Life9.open('service',shop.service)]);
+   rows.push(['继续逛街','留在窗边。',()=>{}]);
+   Trips.pick(shop.title+' · '+s.title,s.detail+'。主柜 '+hours(i)+'，'+s.role+' '+hm(s.start)+' 至 '+hm(s.end)+'。'+
+       (s.phase?'窗边与侧柜陈列 '+s.n+' '+counts[i]+'，另有工器具。':''),rows)
+ }
+ function register(b){
+   const i=b.index,h=b.z< -500?1:-1;
+   b.windows=[];
+   for(const a of b.slots){
+     if(a.id===2||a.id===3)continue;
+     const side=h*a.side,x=b.x+side*8.437,z=b.z+h*a.z;
+     const mark=R8.action(x,1.714,z,1.496,()=>shifts[i].title+' · '+(b.state?.title||'窗口')+'与菜单',
+       ()=>browse(b,a),()=>abs(P.y-1.714)<.39&&(P.x-b.x)*side>7.47&&abs(P.z-z)<1.442,.157);
+     b.windows.push(mark)
+   }
+ }
+ function syncClock(b,s){
+   b.state=s;
+   b.panel.material.map=ticket(b,s);
+   roll(b,s);
+   if(b.grill)b.grill.visible=s.phase>0;
+   const uniform=(b.index%2?lights.south36:lights.north36).value;
+   uniform.setComponent(b.index>>1,s.brightness)
+ }
+ function install(kit){
+   const {displayBays:bays,trades,shops,porcelain}=kit;
+   shadeLights(porcelain);
+   for(const b of bays){
+     b.trade=trades[b.index];b.dye='#'+b.trade[3].toString(16).padStart(6,'0');
+     b.slots=Array.from({length:6},(_,j)=>shelf(b.index,j));
+     b.labels=new Map();hangMenu(b);
+     b.cloth=new T.InstancedMesh(shutter,canvas36,4);
+     b.cloth.name=b.trade[0]+' · 四扇麻帘';b.cloth.receiveShadow=true;
+     b.area.parent.add(b.cloth);register(b)
+   }
+   let last=-1,sleeping=false;
+   function update(p,q){
+     if(!shops.visible&&sleeping)return;
+     const m=Math.floor(IslandClock.visual);
+     for(const b of bays){
+       if(b.loaded&&(p.x-b.x)**2+(p.y-3.15)**2+(p.z-b.z)**2>72**2)clear(b);
+       if(!shops.visible)continue;
+       if(m!==last){
+         const s=stateAt(b.index,m),old=b.state;
+         if(!old||old.phase!==s.phase||old.n!==s.n)syncClock(b,s)
+       }
+       if(!b.state?.phase){
+         if(b.loaded)clear(b);
+         continue
+       }
+       if(!b.area.visible)continue;
+       if(!b.loaded)fill(b,kit);
+       arrange(b,p,q,kit)
+     }
+     last=shops.visible?m:-1;sleeping=!shops.visible
+   }
+   return {bays,update,stateAt,hours}
+ }
+ const api={install,shelfStock,menuFrame,enabled:true};
+ return api
+})();

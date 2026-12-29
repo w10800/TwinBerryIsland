@@ -1,0 +1,180 @@
+// Oar · Blue Cape 2F. Original Blender mesh data; offline, metre-scale,
+// Y up. Insert before wharf10, or omit to use the previous compatible kit.
+// The shared material is attached with the permanent desktop before the
+// global irradiance pass. It is never disposed with a temporary floor.
+const Workdesk36=(()=>{
+ 'use strict';
+ const pack=/*PACK36*/null;
+ const lamp={value:new T.Vector2(.04,.04)};
+ const gap=.921,nearLabel='蓝岬 · 编织调度椅与支架',desktopLabel='蓝岬 · 双席圆边工作台';
+ function decode(name){
+   const [count,payload,short]=pack[name],data=atob(payload);
+   const pos=new Float32Array(count*3),normal=new Int16Array(count*3),tangent=new Int16Array(count*4);
+   const uv=new Float32Array(count*2),col=new Float32Array(count*3),finish=new Uint8Array(count*4);
+   const byte=n=>data.charCodeAt(n),signed=n=>(byte(n)<<24)>>24,u16=n=>byte(n)+256*byte(n+1),i16=n=>(u16(n)<<16)>>16;
+   function oct(base,a,p){
+      const X=signed(base)/127,Y=signed(base+1)/127,z=1-Math.abs(X)-Math.abs(Y);
+      const x=z<0?Math.sign(X||1)*(1-Math.abs(Y)):X,y=z<0?Math.sign(Y||1)*(1-Math.abs(X)):Y;
+      const scale=32767/Math.sqrt(x*x+y*y+z*z);
+      a[p]=Math.round(x*scale);a[p+1]=Math.round(y*scale);a[p+2]=Math.round(z*scale)
+   }
+   for(let k=0;k<count;k++){
+      const p=k*17,j=3*k,h=4*k,m=byte(p+15),row=pack.mats[m];
+      for(let i=0;i<3;i++){pos[j+i]=i16(p+2*i)/16000;col[j+i]=row[i]}
+      oct(p+6,normal,j);oct(p+8,tangent,h);tangent[h+3]=signed(p+10)*32767;
+      uv[k*2]=i16(p+11)/2048;uv[k*2+1]=i16(p+13)/2048;
+      finish[h]=Math.round(255*row[3]);finish[h+1]=Math.round(255*row[4]);
+      finish[h+2]=pack.names[m]==='Inlay'?5:row[5];finish[h+3]=byte(p+16)
+   }
+   const index=new Uint16Array((data.length-count*17)/2);
+   for(let j=0;j<index.length;j++)index[j]=u16(count*17+2*j);
+   const g=new T.BufferGeometry();g.name='Oar 36 · '+name;g.setIndex(new T.BufferAttribute(index,1));
+   for(const [label,values,n,normalized] of [['position',pos,3],['normal',normal,3,true],['tangent',tangent,4,true],['uv',uv,2],['color',col,3],['finish36',finish,4,true]])
+       g.setAttribute(label,new T.BufferAttribute(values,n,!!normalized));
+   g.userData.short=short;g.computeBoundingSphere();g.computeBoundingBox();
+   return g
+ }
+ function surface(){
+   // Linear data map. RG is the over-under yarn slope, B a separate
+   // quarter-sawn grain and A the broad envelope of the woven fibres.
+   const n=128,p=new Uint8Array(n*n*4),tau=2*Math.PI;
+   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const u=tau*i/n,v=tau*j/n,k=(j*n+i)*4;
+      const warp=Math.cos(u*8)*Math.cos(v*8);
+      const ring=v*7+1.37*Math.sin(2*v+.49*Math.cos(2*u))+.42*Math.sin(3*u-v);
+      p[k]=128+Math.round(76*Math.sin(u*16)*(.54+.39*warp)+12*Math.cos(v*26+u));
+      p[k+1]=128+Math.round(76*Math.sin(v*16)*(.54-.39*warp)+12*Math.sin(v+u*27));
+      p[k+2]=128+Math.round(63*Math.sin(ring)+22*Math.cos(3*ring)+15*Math.sin(38*v+u*3)+13*Math.cos(61*v+u));
+      p[k+3]=128+Math.round(49*Math.sin(16*v)+46*Math.cos(16*u)+18*warp)
+   }
+   const tex=new T.DataTexture(p,n,n);tex.name='Oar · 经纬斜率与木孔';tex.wrapS=tex.wrapT=T.RepeatWrapping;
+   tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
+   const mat=new T.MeshStandardMaterial({vertexColors:true,normalMap:tex,roughness:1,metalness:1,side:T.DoubleSide});
+   mat.name='Oar · 织物、阳极铝及亚光白蜡木';
+   mat.customProgramCacheKey=()=> 'oar36.mesh.v2';
+   mat.onBeforeCompile=sh=>{
+      sh.uniforms.deskLed36=lamp;sh.uniforms.nightDesk36=nightMix;
+      sh.vertexShader='attribute vec4 finish36; varying vec4 blend36; varying float led36; uniform vec2 deskLed36;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        blend36=finish36;
+        led36=0.;
+        #ifdef USE_INSTANCING
+          if(finish36.z>.018)led36=instanceMatrix[3].x<0.?deskLed36.x:deskLed36.y;
+        #endif
+      `);
+      sh.fragmentShader='uniform float nightDesk36; varying vec4 blend36; varying float led36;\n'+sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>',`float roughnessFactor=blend36.x;`)
+        .replace('#include <metalnessmap_fragment>',`float metalnessFactor=blend36.y;`)
+        .replace('#include <normal_fragment_maps>',`
+          #ifdef USE_NORMALMAP_TANGENTSPACE
+             float grain36=blend36.z*255.;
+             float thread36=1.-step(.4,abs(grain36-2.));
+             float ash36=1.-step(.4,abs(grain36-3.));
+             vec2 uv36=vNormalMapUv*mix(vec2(23.5),vec2(.91,6.85),ash36);
+             vec4 coat36=texture2D(normalMap,uv36);
+             vec2 slope36=(coat36.rg-.5)*(.018+.39*thread36);
+             slope36.y+=(coat36.b-.5)*.121*ash36;
+             normal=normalize(tbn*normalize(vec3(slope36,1.)));
+             diffuseColor.rgb*=1.+thread36*.173*(coat36.a-.5)+ash36*.344*(coat36.b-.5);
+             totalEmissiveRadiance+=led36*vec3(.21,.79,.83);
+          #endif
+        `)
+        .replace('#include <lights_fragment_end>',`
+           #include <lights_fragment_end>
+           reflectedLight.indirectDiffuse*=blend36.w;
+           reflectedLight.indirectSpecular*=mix(.64,1.,blend36.w);
+           // A soft strip of reflected window in the brushed fittings.
+           vec3 refl36=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+           float band36=smoothstep(.665,.947,refl36.y*.48-refl36.z*.88);
+           reflectedLight.indirectSpecular+=mix(vec3(.128,.162,.17),vec3(.068,.051,.038),nightDesk36)*band36*blend36.y*(1.-blend36.x)*blend36.w;
+        `)
+   };
+   return mat
+ }
+ function keyboard(){
+    // The 126 caps share one profiled key and one small legend sheet.
+    const atlas=R8.canvasTexture(512,512,c=>{
+       c.textAlign='center';c.textBaseline='middle';
+       pack.keys.forEach(([x,z,w,label,index],k)=>{
+          const px=(k%8)*64,py=(k>>3)*64;
+          const tone=pack.names[index];
+          c.fillStyle=tone==='Fn'?'#dd7e56':tone==='Indigo'?'#4b6e83':'#dce2dc';c.fillRect(px,py,64,64);
+          c.fillStyle=tone==='Key'?'#263c47':'#fdedcc';
+          c.font='600 '+(label.length>2?19:26)+'px system-ui';c.fillText(label,px+32,py+33,45)
+       })
+    },'海燕号 · 值班热键');
+    const mat=new T.MeshStandardMaterial({map:atlas,roughness:.59,metalness:.04});mat.name='蓝岬 · 桌面键帽';
+    mat.customProgramCacheKey=()=> 'oar36.key.v1';
+    mat.onBeforeCompile=sh=>{
+       sh.vertexShader='attribute vec2 stamp36;\n'+sh.vertexShader.replace('#include <uv_vertex>',`
+         #include <uv_vertex>
+         vMapUv=(stamp36+.06+.88*vMapUv)/8.;
+       `)
+    };
+    // A slope around the crown and a recessed legend plane avoid a
+    // keyboard-sized decal. Local Y rises from the physical key bed.
+    const points=[],uv=[],tri=[],stamp=[];
+    function pane(q,top=false){
+       const k=points.length/3;
+       for(let [x,y,z] of q){points.push(x,y,z);uv.push(top?x+.5:.045,top?.5-z:.045)}
+       tri.push(k,k+1,k+2,k,k+2,k+3)
+    }
+    const ring=(s,y)=>[[-s,y,-s],[-s,y,s],[s,y,s],[s,y,-s]];
+    const a=ring(.5,0),b=ring(.456,.77),c=ring(.397,1);
+    for(let [p,q] of [[a,b],[b,c]])for(let j=0;j<4;j++){const k=(j+1)%4;pane([p[j],p[k],q[k],q[j]])}
+    pane(c,true);
+    const geom=new T.BufferGeometry();geom.name='Oar 36 · key';
+    geom.setAttribute('position',new T.Float32BufferAttribute(points,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geom.setIndex(tri);geom.computeVertexNormals();
+    const caps=new T.InstancedMesh(geom,mat,2*pack.keys.length),matrix=new T.Matrix4();
+    caps.name='蓝岬 · 双席键帽';caps.receiveShadow=true;
+    let n=0;
+    for(let side of [-1,1])pack.keys.forEach(([x,z,w],k)=>{
+       matrix.makeScale(w,.013,.0216);matrix.setPosition(x+side*gap,.819,z);caps.setMatrixAt(n++,matrix);
+       stamp.push(k%8,7-(k>>3))
+    });
+    geom.setAttribute('stamp36',new T.InstancedBufferAttribute(new Float32Array(stamp),2));caps.computeBoundingSphere();return caps
+ }
+ function install(root,b,i,x,z){
+    const parent=R8.group('外潟湖 · 双人调度台',root,b.x+x,b.levels[i],b.z+z);
+    parent.visible=false;parent.userData.workdesk36=true;
+    const mat=surface(),deck=R8.draw(parent,decode('bench'),mat,desktopLabel,false);
+    deck.userData.keepFloats=true;
+    const caps=keyboard();parent.add(caps);
+    let medium=null,full=null,tier=0;
+    function pair(name){
+       const item=new T.InstancedMesh(decode(name),mat,2);
+       item.name=nearLabel+' · '+name;item.userData.keepFloats=true;
+       for(let j=0;j<2;j++)item.setMatrixAt(j,new T.Matrix4().makeTranslation(j?gap:-gap,0,0));
+       item.receiveShadow=true;item.computeBoundingSphere();parent.add(item);
+       return item
+    }
+    function sync(p,q,here,cached){
+       if(!here){
+          parent.visible=false;tier=0;
+          if(!cached&&full){full.removeFromParent();full.geometry.dispose();full.dispose();full=null}
+          return
+       }
+       const dx=p.x-parent.position.x,dy=p.y-parent.position.y-1,dz=p.z-parent.position.z-.387;
+       const d2=dx*dx+dy*dy+dz*dz,r=q===0?0:(q===1?3.87:6.23)+(tier===3?.7:0);
+       const next=q!==0&&d2<r*r?3:d2<(tier>1?118:100)?2:1;
+       parent.visible=true;
+       if(next!==tier){
+          if(next===3&&!full)full=pair('near');
+          if(next!==3&&!medium)medium=pair('mid');
+          if(full)full.visible=next===3;
+          if(medium){
+             medium.visible=next!==3;
+             const g=medium.geometry;g.setDrawRange(0,next===1?g.userData.short:g.index.count)
+          }
+          caps.visible=next!==1;tier=next;parent.userData.tier36=tier
+       }
+    }
+    function led(focus,held){
+       const power=held?.234:.878;
+       lamp.value.set(focus===0?power:.057,focus===1?power:.057)
+    }
+    return {sync,led,level:b.key+i,parent}
+ }
+ return {install}
+})();

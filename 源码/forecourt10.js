@@ -41,51 +41,318 @@ const Forecourt10=(()=>{
  function plate(x,y,z,title,en,w,a=0){
     R8.plaque(cell(x,z,1).parent,x,y,z,title,en,w,a,{bg:'#183e5e',ink:'#fefff7',rim:'#98d4ed'})
  }
- function taxiway(pts,width,divided=false,surface=H+.035){
-    const r=width*.5,transfer=abs(pts[0][0]-2366.319)<.008&&pts[0][1]===26.27;
+ // P2 has 2.28 m between the carriageway and the edge of the stalls.
+ // Carry the walking and riding strips past all three entry throats.
+ function parkingWalk(){
+    const start=2861,end=3172,h=H+.029;
+    for(const k of both){
+       const z=102.18+k*6.27;
+       const p=(x,l,t)=>[x,h+t,z+k*l];
+       const gates=k<0?[2939.319,3026,3112.681]:[];
+       let left=start;
+       for(const x of [...gates,end+6.1155]){
+          const right=x-6.1155,m=cell((left+right)*.5,z);
+          const band=(a,b,g,c,mat=plain)=>m.face(p(left,a,g),p(right,a,g),p(right,b,g),p(left,b,g),c,mat);
+          band(0,.164,.026,0xf6ebcc);
+          band(.164,1.082,.026,0x3e827d);
+          band(1.082,2.276,.026,0xd9cdb7,stone);
+          for(let u of [0,2.276])m.face(p(left,u,.026),p(right,u,.026),p(right,u,u?-.146:0),p(left,u,u?-.146:0),pearl,stone);
+          if(x>end)break;
+          for(let j=0;j<11;j++){
+             const u=x+8.32*((j+.5)/11-.5);
+             rect(u,z-1.686,.376,1.053,h+.013,ice,plain);
+             rect(u,z-.645,.614,.811,h+.013,0x3e827d,plain)
+          }
+          left=x+6.1155
+       }
+    }
+ }
+ const mouths=new Map(),terminalGate=[];
+ // The western parking feeder meets the outside of the terminal bend.
+ // Stitch to the actual polygonal edge, not to an ideal circular radius.
+ function westernGate(m,pos,w){
+    const y=H+.027,left=[],right=[],J=terminalGate,skin=Skins10.create(0,0,0,.078);
+    for(const k of both){
+       const branch=k<0?left:right;
+       const end=k<0?1:J.length-2,near=J[end],next=J[end+k];
+       function point(i,v,h=0){
+          const a=near(v),b=next(v),c=pos(1,k*(w+v)),d=pos(2,k*(w+v));
+          const t=i/16,u=1-t;
+          const f=j=>u**3*a[j]+3*u*u*t*(a[j]+(k>0?.486:.96)*(a[j]-b[j]))+
+             3*u*t*t*(c[j]+.196*(c[j]-d[j]))+t**3*c[j];
+          return [f(0),L(a[1],c[1],t)+h,f(2)]
+       }
+       for(let i=0;i<=16;i++){
+          branch.push(point(i,0));
+          if(!i)continue;
+          const strip=(a,b,h,c,mat)=>m.face(point(i-1,a,h),point(i,a,h),point(i,b,h),point(i-1,b,h),c,mat);
+          strip(-.267,-.151,.011,ice,plain);strip(.018,.964,-.008,pearl,stone)
+       }
+    }
+    const edge=[...left.reverse(),...J.slice(2,-2).map(f=>f(0)),...right];
+    const outline=edge.map(([x,,z])=>new T.Vector2(x,z));
+    for(const [a,b,c]of T.ShapeUtils.triangulateShape(outline,[])){
+       m.face(edge[a],edge[c],edge[b],edge[b],0x63747c,tar);
+       skin(edge[a],edge[c],edge[b])
+    }
+    const p=pos(1,.245),q=pos(1,w-.344);
+    // The curb loop is one-way. From P1 enter towards the shuttle
+    // stands, continuing traffic travels from the taxi rank round the bend.
+    const D=(u,v)=>[2575.71+u*.768-v*.64,62.925+u*.64+v*.768];
+    strip(m,D(-1.16,0),D(.74,0),.154,H+.049,ice);
+    for(const k of both)strip(m,D(1.04,0),D(.141,.446*k),.155,H+.049,ice);
+    strip(m,[p[0],p[2]],[q[0],q[2]],.192,y+.015,ice)
+ }
+
+ function taxiway(pts,width,divided=false,surface=H+.035,entries=null){
+    const r=width*.5;
     const angles=pts.map((p,i)=>{
       const a=pts[max(0,i-1)],b=pts[min(i+1,pts.length-1)];
       return Math.atan2(b[0]-a[0],b[1]-a[1])
     });
     const pos=(i,d,y=surface)=>[pts[i][0]+d*cos(angles[i]),y,pts[i][1]-d*sin(angles[i])];
-    let run=0;
+    if(entries)for(const centre of entries){
+       // Sample the actual northern boundary. P1's eastern mouth spans
+       // a change in bearing, so preserve each intermediate survey knot.
+       const side=pts[0][0]<pts.at(-1)[0]?1:-1;
+       const edge=pts.map((_,i)=>{
+          const [x,y,z]=pos(i,r*side);
+          return {x,y,z,u:side*cos(angles[i]),v:-side*sin(angles[i])}
+       }).sort((a,b)=>a.x-b.x);
+       const at=(x,d=0)=>{
+          const i=edge.findIndex(p=>p.x>=x),a=edge[i-1],b=edge[i];
+          const f=(x-a.x)/(b.x-a.x);
+          return [x+d*L(a.u,b.u,f),surface,L(a.z,b.z,f)+d*L(a.v,b.v,f)]
+       };
+       mouths.set(centre,{at,knots:edge.filter(p=>abs(p.x-centre)<6.1155).map(p=>[p.x,p.y,p.z])})
+    }
+    const terminal=pts[0][0]===2844,west=pts[0][0]===2576.17;
+    const start=terminal?pts.findIndex(([x,z])=>abs(x-2571.44)<.001&&abs(z-53.99)<.001)+1:-1;
+    if(terminal){
+       angles[angles.length-1]=0;
+       for(let i=start-1;i<=start+6;i++)terminalGate.push(v=>pos(i,-r-v))
+    }
     for(let i=1;i<pts.length;i++){
       const p=pts[i-1],q=pts[i],a=angles[i-1],b=angles[i];
       const m=cell((p[0]+q[0])*.5,(p[1]+q[1])*.5),length=hypot(q[0]-p[0],q[1]-p[1]);
       const band=(l,t,y,c,mat=plain)=>m.face(pos(i-1,l,y),pos(i,l,y),pos(i,t,y),pos(i-1,t,y),c,mat);
+      if(i===1&&west){westernGate(m,pos,r);continue}
       band(-r,r,surface,0x63747c,tar);
-      for(let k of both){
-         band(k*(r-.267),k*(r-.151),surface+.011,ice);
-         if(divided||transfer)band(.069*k,.133*k,surface+.014,amber);
-         if(abs(p[0]-2700)>14.04&&abs(q[0]-2700)>14.04){
-            band((r+.018)*k,(r+.964)*k,surface-.008,pearl,stone)
+      // Clip the kerb, stone and white line together, including where the
+      // last western lot meets the gently turning outer edge of the feeder.
+      function edge(k){
+         if(terminal&&k<0&&i>start&&i<=start+5)return;
+         let spans=[[0,1]];
+         const cuts=terminal?[[2693.14,2706.86]]:entries&&k===(pts[0][0]<pts.at(-1)[0]?1:-1)?entries.map(x=>[x-6.1155,x+6.1155]):[];
+         const axis=0;
+         const u=pos(i-1,k*r)[axis],v=pos(i,k*r)[axis];
+         for(const [l,t]of cuts){
+            if(min(u,v)>=t||max(u,v)<=l)continue;
+            const a=(l-u)/(v-u),b=(t-u)/(v-u),low=min(a,b),high=max(a,b);
+            spans=spans.flatMap(([a,b])=>[[a,min(b,low)],[max(a,high),b]].filter(([s,t])=>t-s>.00001))
+         }
+         for(const [s,t]of spans){
+            const cut=(l,h,y,c,mat=plain)=>{
+               const p=(d,f)=>{const a=pos(i-1,k*d,y),b=pos(i,k*d,y);return [L(a[0],b[0],f),y,L(a[2],b[2],f)]};
+               m.face(p(l,s),p(l,t),p(h,t),p(h,s),c,mat)
+            };
+            cut(r-.267,r-.151,surface+.011,ice);
+            if(!entries||west)cut(r+.018,r+.964,surface-.008,pearl,stone)
          }
       }
-      if(!transfer&&length>10)for(let j=1.43;j<length-3;j+=7.4){
+      for(let k of both){
+         edge(k);
+         if(divided){
+            // The median opens opposite each parking aisle. Use the same
+            // x stations as the edge cuts, including the skew P1 throat.
+            let spans=[[0,1]];
+            for(const x of entries||[]){
+               const a=(x-6.1155-p[0])/(q[0]-p[0]),b=(x+6.1155-p[0])/(q[0]-p[0]);
+               spans=spans.flatMap(([s,t])=>[[s,min(t,min(a,b))],[max(s,max(a,b)),t]].filter(([l,r])=>r-l>.0001))
+            }
+            const c=(v,u)=>{const a=pos(i-1,k*u),b=pos(i,k*u);return [L(a[0],b[0],v),surface+.014,L(a[2],b[2],v)]};
+            for(const [s,t] of spans)m.face(c(s,.069),c(t,.069),c(t,.133),c(s,.133),amber)
+         }
+      }
+      if(length>10)for(let j=1.43;j<length-3;j+=7.4){
          for(let side of divided?both:[0]){
            const point=t=>[L(p[0],q[0],t/length)+r*.497*side*cos(a),L(p[1],q[1],t/length)-r*.497*side*sin(a)];
+           if(entries?.some(x=>abs(point(j+1.52)[0]-x)<7.638))continue;
+           if(terminal&&abs(point(j+1.52)[0]-2700)<9.21)continue;
            strip(cell(...point(j),1),point(j),point(j+3.04),.11,surface+.014,ice)
          }
       }
-      run+=length
     }
     roads.push({points:pts,width})
  }
  const arc=(x,z,r,a,b,n=12)=>Array.from({length:n+1},(_,k)=>[x+r*cos(L(a,b,k/n)),z+r*sin(L(a,b,k/n))]);
- // The terminal forecourt is still 16 m wide. Flare only the 58 m
- // between the last parking access and the first 48 m surveyed section.
+ // Keep the full cycle and foot strips across the 58 m
+ // between the terminal roundabout and the first 48 m surveyed section.
  // Share the interpolation knots with the collision provider.
  const throatSteps=32;
  function sectionAt(i){
    const z=118+58*i/throatSteps,k=R8.smooth(118,172,z);
-   return {z,k,edge:L(8.964,24,k),curb:L(8,20.5,k),rise:L(-.008,.034,k),y:H+.035*(1-R8.smooth(151,176,z))}
+   return {z,k,edge:L(9.28,24,k),curb:5.78,rise:.034,y:H+.035*(1-R8.smooth(151,176,z))}
+ }
+ // Stationing is outwards from the centre. Positive v always points to
+ // the right of a departing vehicle. The four incoming carriageways have
+ // different centre lines, heights, widths and setbacks.
+ const rotary={x:2840,z:102.8,bed:1.98,apron:2.45,radius:9.96,crossing:13.26,
+    arms:[[21,6.27,-.62,.029],[15.2,5.78,0,.035],[21,7.339,-.59,.023],[17.15,7.8925,0,.035]]};
+ function airportRing(){
+    const {x,z,bed,apron,radius:R,crossing}=rotary,y=H+.035;
+    const m=cell(x,z),d=cell(x,z,1),skin=Skins10.create(0,0,0,.081);
+    const tint=0x556377,cycle=0x3e827d,paper=0xd9cdb7,ivory=0xf6ebcc;
+    const r=3.4,w=5.78,cut=Math.asin((w+r)/(R+r)),run=(R+r)*cos(cut);
+    const shift=(q,h)=>[q[0],q[1]+h,q[2]];
+    const round=(a,v,h=0)=>[x+v*cos(a),y+h,z+v*sin(a)];
+    const centre=[x,y,z];
+    const triangle=(a,b)=>{
+       m.face(centre,b,a,a,tint,tar);
+       skin(centre,b,a)
+    };
+    // The cycle strip follows the tangent at both ends of the return.
+    // Lower the verge across the pedestrian and cycle crossings.
+    function kerb(p,q,a,b){
+       const band=(u,v,U,V,col,mat=plain,t=0)=>{
+          m.face(shift(p(u),a.h+t),shift(q(U),b.h+t),shift(q(V),b.h+t),shift(p(v),a.h+t),col,mat)
+       };
+       const edge=(u,v,t=0)=>m.face(p(u),q(v),shift(q(v),b.h+t),shift(p(u),a.h+t),pearl,stone);
+       if(a.h||b.h)edge(0,0);
+       band(0,a.l,0,b.l,ivory);
+       if(a.c>a.l||b.c>b.l)band(a.l,a.c,b.l,b.c,cycle);
+       band(a.c,a.s,b.c,b.s,a.cross&&b.cross?0xd7b06e:paper,stone);
+       const A=p(a.s),B=q(b.s);
+       m.face(shift(A,a.h),shift(B,b.h),shift(B,-.171),shift(A,-.171),0xa49f90,stone);
+       skin(p(0),q(0),B,A)
+    }
+    const level={h:.034,l:.216,c:1.361,s:2.85};
+    for(let i=0;i<4;i++){
+       const [end,half,offset,rise]=rotary.arms[i];
+       const t=i*PI/2,c=cos(t),s=sin(t);
+       const point=(u,v,h=0)=>[x+c*u-s*v,y+h,z+s*u+c*v];
+       const turn=(k,j,l)=>{
+          const a=j*(PI/2-cut)/15;
+          return point(run-(r-l)*sin(a),k*(w+r-(r-l)*cos(a)))
+       };
+       for(let k of both)for(let j=1;j<=15;j++){
+          const p=v=>turn(k,j-1,v),q=v=>turn(k,j,v);
+          if(k>0)triangle(p(0),q(0));else triangle(q(0),p(0));
+          kerb(p,q,level,level)
+       }
+       for(let j=1;j<=6;j++){
+          const p=v=>round(t+L(cut,PI/2-cut,(j-1)/6),R+v);
+          const q=v=>round(t+L(cut,PI/2-cut,j/6),R+v);
+          triangle(p(0),q(0));kerb(p,q,level,level)
+       }
+       triangle(point(run,-w),point(run,w));
+       const row=u=>{
+          const f=R8.smooth(run,end,u),g=i===1?0:R8.smooth(crossing+.94,end,u);
+          const h=L(.035,rise,f)-.035;
+          const curb=L(w,half,f),mid=offset*f;
+          const v=.034*(1-R8.smooth(9.95,11.38,u)+R8.smooth(14.26,end,u));
+          const land=i===2?1.67:i===0?2.276:.964;
+          return {p:(k,l,t=0)=>point(u,mid+k*(curb+l),h+t),mid,curb,
+             h:L(v,i===2?.073:i===0?.026:-.008,g),l:L(.216,i===2?.163:i===0?.164:.018,g),
+             c:L(1.361,i===2?.163:i===0?1.082:.018,g),s:i===1?L(2.85,3.5,f):L(2.85,land,g),
+             cross:abs(u-crossing)<=.951}
+       };
+       const knots=[run,10.7,11.45,12.31,crossing,14.21,14.6];
+       for(let j=1;j<=7;j++)knots.push(L(14.6,end,j/7));
+       for(let j=1;j<knots.length;j++){
+          const a=row(knots[j-1]),b=row(knots[j]);
+          const A=a.p(-1,0),B=b.p(-1,0),C=b.p(1,0),D=a.p(1,0);
+          m.face(A,D,C,B,tint,tar);skin(A,D,C,B);
+          for(let k of both){
+             kerb(v=>a.p(k,v),v=>b.p(k,v),a,b);
+             if(j>5){
+                m.face(a.p(k,-.267,.012),b.p(k,-.267,.012),b.p(k,-.151,.012),a.p(k,-.151,.012),ice);
+                if(i!==2)m.face(a.p(k,.069-a.curb,.014),b.p(k,.069-b.curb,.014),
+                   b.p(k,.133-b.curb,.014),a.p(k,.133-a.curb,.014),amber)
+             }
+          }
+       }
+       // Cross above the full changing width, leaving both landings open.
+       function stripe(a,b,l,h,col){
+          const p=(u,k)=>{const a=row(u);return a.p(1,(2*k-2)*a.curb,.012)};
+          m.face(p(a,l),p(b,l),p(b,h),p(a,h),col)
+       }
+       for(let j=0;j<15;j++)stripe(12.31,14.21,(j+.241)/15,(j+.759)/15,ice);
+       for(let j=0;j<10;j++)stripe(11.034,11.902,(j+.071)/10,(j+.929)/10,cycle);
+       stripe(14.57,14.78,.028,.485,ice);
+       for(let j=0;j<7;j++){
+          const v=-.567-.746*j;
+          const a=point(9.861,v-.245,.013),b=point(9.861,v+.245,.013),p=point(10.421,v,.013);
+          d.face(a,b,p,p,ice)
+       }
+       // Counter-clockwise curved arrows on the inner running lane.
+       const head=t+.572;
+       for(let j=0;j<9;j++){
+          const a=head+.104+j*.038,b=a+.038;
+          m.face(round(a,4.914,.013),round(b,4.914,.013),round(b,5.113,.013),round(a,5.113,.013),ice)
+       }
+       const tip=round(head,5.01,.013);
+       m.face(round(head+.157,4.47,.013),round(head+.157,5.56,.013),tip,tip,ice)
+    }
+    // A3 keeps the original x +/-4 m straight chord. Its 2.766 m mirror
+    // envelope clears the 2.45 m mountable apron even at full body width.
+    for(let j=0;j<72;j++){
+       const a=TAU*j/72,b=TAU*(j+1)/72;
+       const band=(l,r,p,q,col,mat=plain)=>m.face(round(a,l,p),round(b,l,p),round(b,r,q),round(a,r,q),col,mat);
+       band(bed,2.329,.086,.012,j%2?0xb3a789:0xbbae98,stone);
+       band(2.329,apron,.012,.004,amber);
+       if(j%3===1)band(6.385,6.519,.013,.013,ice)
+    }
+    m.disc(x,y+.154,z,bed,.397,pearl,stone,72);
+    m.disc(x,y+.36,z,bed,.058,ivory,stone,72);
+    m.disc(x,y+.391,z,1.79,.036,0x487044,plain,64);
+    bodyAt(x,z,2.7,2.7,y-.054,y+.51,'island');
+    for(let j=0;j<24;j++){
+       const a=TAU*j/24;
+       bodyAt(x+1.634*cos(a),z+1.634*sin(a),.68,.552,y-.044,y+.47,'island',-a/rad);
+       const g=new T.Matrix4().makeRotationY(j*2.399).scale(new V(.79,.53,.75));
+       g.setPosition(x+1.284*cos(a),y+.37,z+1.284*sin(a));
+       flora.add(archipelagoPlants.shrubs[j%4],archipelagoPlants.shrub,g,0xe4f6df,0,129,false)
+    }
+    // A folded glider, lit along the leading edges. Low enough to keep
+    // the opposite crossing visible from behind the wheel.
+    m.disc(x,y+.547,z,.678,.291,ocean,brushed,32);
+    m.disc(x,y+.71,z,.642,.041,sky,brushed,32);
+    m.disc(x,y+.826,z,.108,.226,navy,brushed,14);
+    const p=(u,v,h)=>[x+u,y+h,z+v];
+    const nose=p(.312,-1.198,1.426),tail=p(-.209,.816,.831);
+    for(const k of both){
+       const wing=p(-.212+1.107*k,.761+.263*k,1.339);
+       const fold=p(-.212+.193*k,.827+.046*k,1.162);
+       m.face(nose,fold,tail,tail,k>0?ocean:sky,brushed);
+       m.face(nose,wing,fold,fold,k>0?ice:pearl,brushed);
+       d.pole(nose,wing,.023,ice,light,7);d.pole(fold,tail,.029,navy,brushed,6)
+    }
+    bodyAt(x,z,1.046,1.593,y+.37,y+1.324,'island');
+    glow(x,y+.981,z,.27)
  }
  const profile=Array.from({length:throatSteps+1},(_,i)=>sectionAt(i));
  function throat(){
    const m=cell(link.x,153);
-   const lanes=[[2840,176],[2840,153],[2840,118],[2840,84.79]];
-   taxiway(lanes.slice(2),16,true);
-   roads[0].points=lanes;
+   airportRing();
+   roads.push({points:[[2840,176],[2840,153],[2840,118],[2840,85.65]],width:11.56});
+   for(const k of both){
+      for(let j=0;j<3;j++){
+         const d=139.81+j*12.81;
+         const a=sectionAt((d-118)*throatSteps/58);
+         const b=a.curb+1.361+2.329;
+         const lo=b+.49,hi=a.edge-2.28*a.k-.533;
+         const u=L(lo,hi,j%2?.345:.715);
+         const px=link.x+k*u,h=a.y+a.rise;
+         tree(px,d,4.92+1.31*hash(j,k),h+.007);
+         for(let s=-3;s<=3;s++){
+            const v=sectionAt((d+s*1.129-118)*throatSteps/58);
+            const xc=link.x+k*clamp(u+.98*cos(s*1.364),v.curb+4.01,v.edge-2.28*v.k-.375);
+            const pose=new T.Matrix4().makeRotationY(2.18*s).scale(new V(1.46,.84,1.32)).setPosition(xc,v.y+v.rise-.047,v.z);
+            flora.add(archipelagoPlants.shrubs[(s+3)%4],archipelagoPlants.shrub,pose,0xf1ffe1,0,107,false)
+         }
+      }
+   }
    for(let i=0;i<throatSteps;i++){
      const a=profile[i],b=profile[i+1];
      for(const s of both){
@@ -98,21 +365,22 @@ const Forecourt10=(()=>{
        const mark=0x556377;
        band(0,.069,0,.069,mark,tar);
        band(.069,.133,.069,.133,0xe0b159);
-       let left=.133,right=.133;
-       for(let j=0;j<5;j++){
-         const line=j?1+3.25*(j+1):4+.25*a.k,next=j?line:4+.25*b.k;
-         if(line+.106>a.curb-.38||i%4>1)continue;
-         band(left,line,right,next,mark,tar);
-         band(line,line+.106,next,next+.106,ice);
-         left=line+.106;right=next+.106
-       }
-       band(left,a.curb-.296,right,b.curb-.296,mark,tar);
+       band(.133,a.curb-.296,.133,b.curb-.296,mark,tar);
        band(a.curb-.296,a.curb-.148,b.curb-.296,b.curb-.148,ice);
        band(a.curb-.148,a.curb,b.curb-.148,b.curb,mark,tar);
-       const u=a.curb+.216*a.k,v=b.curb+.216*b.k;
+       const u=a.curb+.216,v=b.curb+.216;
        band(a.curb,u,b.curb,v,0xf6ebcc,plain,true);
-       band(u,u+1.145*a.k,v,v+1.145*b.k,0x3e827d,plain,true);
-       band(u+1.145*a.k,a.edge,v+1.145*b.k,b.edge,0xd9cdb7,stone,true);
+       band(u,u+1.145,v,v+1.145,0x3e827d,plain,true);
+       const A=u+1.145,B=v+1.145,C=min(a.edge,A+2.139),D=min(b.edge,B+2.139);
+       band(A,C,B,D,0xd9cdb7,stone,true);
+       if(C<a.edge||D<b.edge){
+          band(C,min(C+.19,a.edge),D,min(D+.19,b.edge),0x9c987f,plain,true);
+          const lawn=(u,v)=>max(u+.19,v-2.28*a.k);
+          const c=min(C+.19,a.edge),d=min(D+.19,b.edge);
+          const A1=min(a.edge,lawn(C,a.edge)),B1=min(b.edge,max(d,b.edge-2.28*b.k));
+          band(c,A1,d,B1,0x5a7747,plain,true);
+          band(A1,a.edge,B1,b.edge,0xd9cdb7,stone,true)
+       }
        m.face(p(a,a.curb),p(b,b.curb),p(b,b.curb,b.rise),p(a,a.curb,a.rise),0xb0b4b0,stone);
        m.face(p(a,a.edge,a.rise),p(b,b.edge,b.rise),p(b,b.edge,-.181),p(a,a.edge,-.181),0xafa89b,stone)
      }
@@ -153,7 +421,7 @@ const Forecourt10=(()=>{
          band(k*.054,k*.123,.014,amber)
       }
    }
-   const A=3172,r=6.27,cy=H+.029,outer=r+.913;
+   const A=3172,r=6.27,cy=H+.029,outer=r+2.276;
    const sheet=cell(A,z),d=cell(A,z,1);
    east.points.pop();east.points.push([3163,z],[3168,z+3.491],[A,z+3.491]);
    for(let i=1;i<=36;i++){
@@ -161,13 +429,14 @@ const Forecourt10=(()=>{
       const band=(a,b,h,c,material=plain,kit=d)=>kit.face(p(i-1,a,h),p(i,a,h),p(i,b,h),p(i-1,b,h),c,material);
       const here=p(i,3.491,0);east.points.push([here[0],here[2]]);
       band(.82,r,0,0x63747c,tar,sheet);
-      band(r,outer,-.006,pearl,stone,sheet);
-      band(r,r+.208,.062,ice,stone);
+      band(r+1.082,outer,.026,0xd9cdb7,stone,sheet);
+      band(r,r+.164,.026,0xf6ebcc,plain,sheet);
+      band(r+.164,r+1.082,.026,0x3e827d,plain,sheet);
       band(r-.265,r-.145,.011,ice);
       band(.989,1.087,.012,amber);
-      const a=p(i-1,r,.061),b=p(i,r,.061);
+      const a=p(i-1,r,.026),b=p(i,r,.026);
       d.face(a,b,p(i,r,-.096),p(i-1,r,-.096),grey,stone);
-      const u=p(i-1,outer,-.006),v=p(i,outer,-.006);
+      const u=p(i-1,outer,.026),v=p(i,outer,.026);
       sheet.face(u,v,p(i,outer,-.192),p(i-1,outer,-.192),grey,stone)
    }
    sheet.disc(A,cy+.004,z,.824,.137,pearl,stone,32);
@@ -191,26 +460,43 @@ const Forecourt10=(()=>{
    if(z>=118&&z<=176){
       const f=(z-118)*throatSteps/58,i=min(throatSteps-1,Math.floor(f)),a=profile[i],b=profile[i+1];
       const u=abs(x-link.x),v=f-i;
-      if(u<=L(a.edge,b.edge,v))return L(a.y,b.y,v)+(u>L(a.curb,b.curb,v)?L(a.rise,b.rise,v):0);
+      // Match the boulevard's ground provider. Pavers are 34 mm relief
+      // over the same roadbed on both sides of the z=176 survey joint.
+      if(u<=L(a.edge,b.edge,v))return L(a.y,b.y,v);
       return null
    }
-   if(x>=2832&&x<=2848&&z>=62&&z<118)return H;
-   if(z>=93.93&&z<=96.71){
-      const gap=min(abs(x-2453),abs(x-3026));
-      if(gap<=4.366||abs(gap-86.681)<=4.366)return H+.009
+   if(x>=2831&&x<=2849&&z>=62&&z<=85.65)return H+.035;
+   if(z>=92.826&&z<=96.71){
+      if(abs(x-2366.319)<=4.366)return H+.009;
+      for(const [u,edge] of mouths)if(abs(x-u)<=4.366){
+         // The scooter's leading tyre enters before the foot disk. Keep
+         // the roadbed continuous through the flared 20 mm threshold.
+         const [,h,v]=edge.at(x);
+         return L(H+.009,h,clamp((z-92.826)/(v-92.826),0,1))
+      }
    }
    if(x<2372&&z>=96.71){
       const d=hypot(x-2371.789,z-96.71);
       if(d>=.882&&d<10.061)return H+.009+.018*Math.atan2(z-96.71,max(0,2371.789-x))*2/PI
    }
-   if(x>=3172&&hypot(x-3172,z-102.18)<7.19)return H+.029;
+   if(x>=3172&&hypot(x-3172,z-102.18)<8.546)return H+.029;
+   if(x>=2861&&x<3172&&z>=93.63&&z<=110.73)return H+.029;
+   if(x>=2372&&x<2546&&z>=96.4575&&z<=107.9025)return H+.027;
+   if(x<2724.6935&&x>2715.67){
+      const d=hypot(x-2724.6935,z-103.39);
+      if(d<9.009)return H+.023+.073*min(1,max(0,(d-7.339)/.163))
+   }
+   if(x>=2724.6935&&x<2819){
+      const t=abs(z-103.39)-7.339;
+      if(t<=1.67)return H+.023+.073*min(1,max(0,t/.163))
+   }
    if((x>2359&&x<2547||x>2932&&x<3120)&&z>=23&&z<=94)return H;
-   if((x>=2724&&x<=2832&&z>95&&z<111)||(x>=2848&&x<3173&&z>95&&z<109))return H;
+   if((x>=2724&&x<=2819&&z>95&&z<111)||(x>=2861&&x<3173&&z>95&&z<109))return H;
    if(x>=2372&&x<2547&&z>96&&z<109)return H;
-   if(x>2541&&x<2579&&z>60&&z<108)return H;
+   if(x>2541&&x<2585&&z>56&&z<108)return H+.027;
    if(x>=2571&&x<=2822&&(abs(z-42.43)<4.92||abs(z-65.55)<4.92))return H;
    if(x>2565&&x<2584&&abs(hypot(x-2583,z-53.99)-11.56)<4.88)return H;
-   if(x>2815.9&&x<2849&&z>=37&&z<86)return H;
+   if(x>2815.9&&x<2849&&z>=37&&z<85.65)return H;
    return null
  }
  game.surface(surface);
@@ -219,12 +505,12 @@ const Forecourt10=(()=>{
    const inbound=arc(2820.8,65.63,23.2,0,-PI*.5);
    const outbound=arc(2815.9,85.65,20.1,-PI*.5,0);
    throat();
-   taxiway([[2844,84.81],[2844,72.78],...inbound,[2810,42.43],[2711.4,42.43],[2688.6,42.43],[2592,42.43],
+   taxiway([[2844,85.65],[2844,72.78],...inbound,[2810,42.43],[2711.4,42.43],[2688.6,42.43],[2592,42.43],
       ...west,[2591.91,65.55],[2688.6,65.55],[2711.4,65.55],[2808,65.55],...outbound],7.785);
    // Short feeder loops to the parking aisles stay north of the elevated railway.
-   taxiway([[2847.993,102.18],[2921,102.18],[3017,102.18],[3172,102.18]],12.54,true,H+.029);
-   taxiway([[2576.17,62.57],[2568.73,72.131],[2558.76,89.87],[2554.97,96.261],[2547.314,101.61],[2541.134,102.18],[2392,102.18]],11.445,true,H+.027);
-   lotEnds();
+   taxiway([[2861,102.18],[2921,102.18],[3017,102.18],[3172,102.18]],12.54,true,H+.029,[2939.319,3026,3112.681]);
+   taxiway([[2576.17,62.57],[2568.73,72.131],[2558.76,89.87],[2554.97,96.261],[2547.314,101.61],[2541.134,102.18],[2392,102.18]],11.445,true,H+.027,[2453,2539.681]);
+   lotEnds();parkingWalk();
    for(let x of [2583,2700,2818])for(let z of [42.43,65.55]){
      if(x!==2700&&z>60)continue;
      for(let j=-4;j<=4;j++)rect(x,z+.762*j,x===2700?13.713:4.441,.403,H+.066,ice,plain,1)
@@ -256,7 +542,7 @@ const Forecourt10=(()=>{
    const axle=bus?3.517:tug?.782:wagon?.843:1.369,radius=bus?.449:tug?.299:wagon?.213:.319;
    for(let i of both)for(let j of both){
      const x=track*i,z=axle*j;
-     m.pole([x-.144,radius,z],[x+.144,radius,z],radius,rubber,plain,near?12:6);
+     m.pole([x-.144,radius,z],[x+.144,radius,z],radius,rubber,plain,near?12:8);
      if(near){
        m.pole([x+.137*i,radius,z],[x+.16*i,radius,z],radius*.59,grey,brushed,9);
        m.pole([x+.158*i,radius,z],[x+.169*i,radius,z],radius*.272,ink,plain,8)
@@ -352,10 +638,14 @@ const Forecourt10=(()=>{
  function vehicle(kind,x,z,yaw=0,index=0){
    const [w,d,h]=kind==='bus'?[2.476,10.956,3.364]:kind==='tug'?[1.544,2.453,2.207]:kind==='cart'?[1.48,2.544,1.27]:[1.89,4.52,kind==='taxi'?1.839:1.57];
    const paint=kind==='car'?[0xc0e4f1,0x539aba,0xc4cccf,0x596674,0x748993,0xebcbac,0xd16a4d,0xf9fbfb][index%8]:0xffffff;
-   const pose=new T.Matrix4().makeRotationY(yaw).setPosition(x,H+.029,z);
+   // Use the actual wearing course at the rank, parking and terminal
+   // loop. The two LODs have cardinal tyre vertices at the same height.
+   const local=z>22;
+   const floor=H+(local?(kind==='car'?.003:z>94?.023:.035):.029);
+   const pose=new T.Matrix4().makeRotationY(yaw).setPosition(x,floor,z);
    vehicles.push({kind,x,z,w,d,yaw});
    bodyAt(x,z,w,d,H-.023,H+h,kind==='bus'?'shuttle':'vehicle',yaw/rad);
-   shadow(x,z,w*1.65,d*1.39,H+.087,yaw);
+   shadow(x,z,w*1.65,d*1.39,local?floor+.029:H+.087,yaw);
    const block=kind+'-'+Math.floor((x-2100)/213);
    let list=buckets.get(block);if(!list)buckets.set(block,list={kind,items:[]});
    list.items.push({pose,paint})
@@ -408,16 +698,26 @@ const Forecourt10=(()=>{
          flora.add(archipelagoPlants.shrubs[(i+j)%6],archipelagoPlants.shrub,m,0xe8edcd,0,78,false)
       }
    }
-   if(!n)for(let i=0;i<18;i++){
-      const u=x+w*((i+.5)/18-.5);
-      const a=new T.Matrix4().makeRotationY(1.812*i).scale(new V(1.786,1.153,1.442));
-      a.setPosition(u,h+.016,z);flora.add(archipelagoPlants.shrubs[i%6],archipelagoPlants.shrub,a,0xe5efc9,0,103,false)
+   if(!n)for(let i=0,count=w>d?18:2;i<count;i++){
+      const u=w>d?x+w*((i+.5)/count-.5):x,v=w>d?z:z+(i?.302:-.302)*d;
+      const a=new T.Matrix4().makeRotationY(1.812*i).scale(w>d?new V(1.786,1.153,1.442):new V(.86,.64,.82));
+      a.setPosition(u,h+.016,v);flora.add(archipelagoPlants.shrubs[i%6],archipelagoPlants.shrub,a,0xe5efc9,0,103,false)
    }
    for(let s of both)rect(x,z+d*.5*s,w-.127,.067,h+.068,sky,light,1)
  }
- function lamp(x,z,y=6.1,s=1){
-   const m=cell(x,z,1);
-   m.disc(x,H+y*.5,z,.087,y,ink,brushed,7);
+ // Socket and flange are seated in the bed or buried in the real turf.
+ // Only freestanding bases need a separate ground-level collider.
+ function socket(x,z,planted){
+   const m=cell(x,z,1),h=planted?H+.403:groundY(x,z);
+   m.panel(x,h+.013,z,.458,.264,.458,pearl,stone);
+   m.panel(x,h+.167,z,.346,.044,.346,grey,brushed);
+   m.panel(x,h+.238,z,.272,.098,.272,navy,brushed);
+   if(!planted)bodyAt(x,z,.458,.458,h-.119,h+.287,'footing');
+   return h+.287
+ }
+ function lamp(x,z,y=6.1,s=1,planted=false){
+   const m=cell(x,z,1),base=socket(x,z,planted);
+   m.disc(x,(H+y+base)*.5,z,.087,H+y-base,ink,brushed,8);
    m.pole([x,H+y-.612,z],[x+s*1.941,H+y+.314,z],.057,grey,brushed,6);
    m.panel(x+s*1.841,H+y+.333,z,.931,.116,.293,grey,brushed);
    m.panel(x+s*1.844,H+y+.259,z,.779,.041,.283,ice,light);
@@ -502,11 +802,18 @@ const Forecourt10=(()=>{
  }
  function terminal(){
    portico();lanes();
+   // airportSurvey10 already supplies the matching A3 platform collider.
+   // Give the glazed shelter a visible stone deck on that exact footprint.
+   cell(2718.98,71.43).panel(2718.98,H-.058,71.43,14.02,.286,4.058,pearl,stone);
    for(let x of [2596,2602.1,2608.43,2614.76,2620.79,2647.11,2653.52,2659.94,2666.21,2672.535,2678.864])vehicle('taxi',x,39.88,-PI*.5);
-   for(let x of [2723,2740.8,2787.84,2804.91])vehicle('bus',x,39.863,-PI*.5);
-   for(let x of [2608,2634,2662,2740,2774,2802])vehicle('bus',x,62.843,PI*.5);
+   for(let x of [2723,2740.8,2787.84,2804.91])vehicle('bus',x,40.142,-PI*.5);
+   for(let x of [2608,2634,2662,2740,2774,2802])vehicle('bus',x,63.275,PI*.5);
    for(let k of both){
      const a=X+18.84*k;
+     // Link the two wayfinding bays and both shelter benches to the
+     // central 32 m stone walk, stopping at the kerb of the bus lane.
+     block(X+18.51*k,50.94325,5.02,7.3135,H-.171,.174,pearl,stone,'slab',0);
+     block(X+65.75*k,57.64675,99.5,6.0935,H-.171,.174,pearl,stone,'slab',0);
      wayfinding(a,51.174,k>0);
      garden(X+k*105.647,51.324,20.467,6.479,2);
      for(let j=0;j<=4;j++)lamp(X+k*(29.7+j*17.344),73.58,5.873,-k);
@@ -531,26 +838,161 @@ const Forecourt10=(()=>{
      if(abs(x-2700)<20)continue;
      garden(x,85.44,8.717,5.631,1)
    }
-   garden(2770,92.464,74.34,6.343,6);
-   garden(2770,114.254,74.34,6.343,6);
+   garden(2770,91.538,74.34,4.49,6);
+   garden(2770,115.18,74.34,4.49,6);
    for(let j=0;j<9;j++){
      const x=2735.5+8.31*j;
      vehicle('taxi',x,105.37,PI*.5);
      rect(x,108.019,5.622,.094,H+.052,amber,plain,1)
    }
-   rect(2776,103.39,102.613,14.678,H+.004,0x747d84,tar);
-   for(let x=2730;x<2823;x+=6.2)rect(x,101.517,2.974,.103,H+.029,ice,plain,1);
-   taxiway([[2825,103.401],[2832.12,103.401]],14.544,false,H+.014)
+   holdingReturn()
+ }
+
+ // Westbound arrivals wheel round the end of the queue. Keep the nine
+ // taxis at their marked stands and leave the southern lane for departures.
+ function holdingReturn(){
+    const x=2724.6935,z=103.39,r=7.339,h=H+.023,m=cell(x,z),d=cell(x,z,1);
+    const road=0x747d84;
+    const p=(t,v,y=0)=>[x-v*sin(t),h+y,z-v*cos(t)];
+    const band=(a,b,u,v,low,high,c,mat=plain,obj=m)=>obj.face(p(a,u,low),p(b,u,low),p(b,v,high),p(a,v,high),c,mat);
+    for(let i=0;i<48;i++){
+       const a=i*PI/48,b=(i+1)*PI/48;
+       band(a,b,1.31,1.54,.123,.07,pearl,stone);
+       band(a,b,1.54,2.04,.07,.008,i%2?0xbba98c:0xb6a58b,stone);
+       band(a,b,2.04,2.165,.008,0,amber);
+       band(a,b,2.165,r-.276,0,0,road,tar);
+       band(a,b,r-.276,r-.161,0,0,ice);
+       band(a,b,r-.161,r,0,0,road,tar);
+       band(a,b,r,r+.163,0,.073,pearl,stone);
+       band(a,b,r+.163,r+1.67,.073,.073,0xc2c8c0,stone);
+       band(a,b,r+1.67,r+1.67,.073,-.201,grey,stone);
+       if(i%4===1)band(a,b,r+.013,r+.139,.018,.076,amber,plain,d)
+    }
+    // Flush contact across the wearing course, then a pavement upstand.
+    m.disc(x,h+.141,z,1.314,.331,ocean,stone,48);
+    m.disc(x,h+.323,z,1.324,.043,pearl,stone,48);
+    m.disc(x,h+.341,z,1.121,.027,0x587644,plain,40);
+    for(let j=0;j<11;j++){
+       const a=2.4*j,w=.715*Math.sqrt(j/10);
+       const q=new T.Matrix4().makeRotationY(a).scale(new V(.58,.451,.493));
+       q.setPosition(x+w*cos(a),h+.33,z+w*sin(a));
+       flora.add(archipelagoPlants.shrubs[j%4],archipelagoPlants.shrub,q,0xe2edcb,0,93,false)
+    }
+    for(let j=0;j<12;j++){
+       const a=PI*j/6;
+       bodyAt(x+1.141*cos(a),z+1.141*sin(a),.356,.62,h-.06,h+.411,'planter',-30*j)
+    }
+    bodyAt(x,z,1.75,1.75,h-.06,h+.429,'planter');
+    const e=2819;
+    rect((x+e)*.5,z,e-x,r*2,h,road,tar);
+    for(const k of both){
+       const l=(u,v,y)=>[u,h+y,z+k*(r+v)];
+       const join=(a,b,s,t,w,c,mat)=>m.face(l(a,s,w),l(b,s,w),l(b,t,w),l(a,t,w),c,mat);
+       join(x,e,-.276,-.161,0.013,ice,plain);
+       // A full 1.507 m clear walkway alongside the stands. The beds
+       // keep their outside edge, with both inner walls set back equally.
+       m.face(l(x,0,0),l(e,0,0),l(e,.163,.073),l(x,.163,.073),pearl,stone);
+       join(x,e,.163,1.67,.073,0xc2c8c0,stone);
+       m.face(l(x,1.67,.073),l(e,1.67,.073),l(e,1.67,-.201),l(x,1.67,-.201),grey,stone)
+    }
+    for(let j=0;j<7;j++){
+       const t=1.273+.061*j;
+       band(t,t+.061,4.648,4.839,.014,.014,ice,plain,d)
+    }
+    d.face(p(1.7,4.235,.014),p(1.7,5.242,.014),p(1.908,4.768,.014),p(1.908,4.734,.014),ice);
+    for(let u=2728;u<2816;u+=6.2)rect(u,101.517,2.974,.103,h+.013,ice,plain,1);
+    for(const k of both){
+       const v=z+k*4.743,t=2731.14;
+       strip(d,[t-k*.95,v],[t+k*.672,v],.159,h+.014,ice);
+       for(const s of both)strip(d,[t+k*.92,v],[t+k*.115,v+s*.42],.144,h+.014,ice)
+    }
+    roads.push({points:[[x,z],[e,z]],width:2*r})
+ }
+
+ // The open parking court feeds three aisles per lot. Only the westmost
+ // aisle continues directly into the existing quarter-turn. The other five
+ // flare at the access road; do not draw a continuous kerb across a mouth.
+ function aisle(x,transfer){
+    const m=cell(x,90),d=cell(x,90,1),w=4.3655,y=H+.009;
+    const z0=26.27,start=92.826,z1=transfer?96.71:start;
+    const p=(u,v,h=0)=>[x+u,y+h,v];
+    const slab=(l,r,a,b,h,c,mat=plain)=>m.face(p(l,a,h),p(l,b,h),p(r,b,h),p(r,a,h),c,mat);
+    slab(-w,w,z0,z1,0,0x737f85,tar);
+    for(const k of both){
+       for(const [a,b] of [[32,37],[49,65.4],[80.52,z1]]){
+          slab(k*(w-.267),k*(w-.151),a,b,.011,ice);
+          if(transfer)slab(k*.069,k*.133,a,b,.014,amber)
+       }
+    }
+    if(!transfer)for(let v=35;v<86;v+=7.4)slab(-.055,.055,v,v+2.866,.014,ice);
+    // A capped pedestrian verge at the north end, clear of the first
+    // parking row. Access turns laterally through either open cross aisle.
+    slab(-w,w,23.41,z0,.029,pearl,stone);
+    slab(-w,w,z0,z0+.169,.029,amber);
+    slab(-w+.35,w-.35,27.18,27.36,.014,ice);
+    for(let j=-2;j<=2;j++)strip(d,[x+j*1.415-.32,24.015],[x+j*1.415+.32,25.762],.127,y+.045,ice);
+    if(!transfer){
+       const skin=Skins10.create(0,0,0,.072);
+       const {at,knots}=mouths.get(x),r=1.75,contour=[];
+       for(const k of both){
+          const end=x+k*(w+r);
+          const point=(j,offset)=>{
+             const t=j*PI/32,[u,h,v]=at(end,offset);
+             const a=1-cos(t),b=sin(t);
+             return [L(x+k*(w+offset),u,a),L(y,h,b),L(start,v,b)]
+          };
+          const edge=[];
+          for(let j=0;j<=16;j++){
+             edge.push(point(j,0));
+             if(!j)continue;
+             const band=(l,u,h,c,mat=plain)=>{
+                const f=(i,v)=>{const [x,y,z]=point(i,v);return [x,y+h,z]};
+                m.face(f(j-1,l),f(j,l),f(j,u),f(j-1,u),c,mat)
+             };
+             band(-.267,-.151,.011,ice);if(x<2700)band(.018,.964,-.008,pearl,stone)
+          }
+          if(x>2700){
+             // The crosswalk only spans the 8.32 m clear throat. Fill the
+             // two crescents between its flares and the raised footway.
+             const base=95.91,top=H+.055;
+             for(let j=1;j<edge.length;j++){
+                const a=edge[j-1],b=edge[j];
+                for(const [l,u,c,mat] of [[.164,1.082,0x3e827d,plain],[1.082,2.276,0xd9cdb7,stone],[0,.164,0xf6ebcc,plain]]){
+                   const p=max(a[2],base-u),q=min(b[2],base-l);
+                   if(q-p<.00001)continue;
+                   const at=v=>[L(a[0],b[0],(v-a[2])/(b[2]-a[2])),top,v];
+                   const A=at(p),B=at(q);
+                   m.face(A,B,[end,top,q],[end,top,p],c,mat);
+                   m.face(A,B,[B[0],y,q],[A[0],y,p],pearl,stone)
+                }
+             }
+          }
+          if(k<0)contour.push(...edge,...knots);
+          else contour.push(...edge.reverse())
+       }
+       const outline=contour.map(([x,y,z])=>new T.Vector2(x,z));
+       for(const [a,b,c]of T.ShapeUtils.triangulateShape(outline,[])){
+          m.face(contour[a],contour[c],contour[b],contour[b],0x63747c,tar);
+          skin(contour[a],contour[c],contour[b])
+       }
+       slab(-w+.36,-.137,91.941,92.157,.015,ice)
+    }
+    roads.push({points:[[x,z0],[x,96.71]],width:w*2})
  }
 
  function parking(cx,east){
    const left=cx-92,end=cx+92;
    rect(cx,58.52,187.18,70.22,H+.003,0x737f85,tar);
    for(let x of [left+5.319,cx,end-5.319]){
-      taxiway([[x,26.27],[x,96.71]],8.731,false,H+.009);
-      for(let k of both){
-        if(abs(x-cx)<5)continue;
-        lamp(x+k*5.418,90.762,6.832,-k)
+      aisle(x,!east&&x<cx);
+      if(x!==cx){
+         const side=Math.sign(x-cx);
+         // One lamp in the existing bed, its mate beyond the parking
+         // apron. Keep the full 2.5435 m outer walking margin open.
+         const edge=cx+side*94.55;
+         garden(edge,89.37,1.92,4.217,0);
+         lamp(edge,89.37,6.832,-side,true);
+         lamp(cx+side*76.67,89.37,6.832,side,true)
       }
    }
    for(let k of both){
@@ -569,7 +1011,8 @@ const Forecourt10=(()=>{
            vehicle('car',x+1.599,z+(dice-.19)*.431,(f>0?PI:0)+(dice-.2)*.13,(j+i*3+(east?3:0))%8)
         }
       }
-      for(let x of [u-19.38,u+25.72])lamp(x,58.419,6.779,1);
+      // Keep the luminaire below the photovoltaic roof soffit at 6.136.
+      for(let j of both)lamp(u+j*19.51,58.466,3.684,-j,true);
       const m=cell(u,60);
       m.panel(u,6.294,58.48,65.837,.274,19.586,ice,brushed);
       bodyAt(u,58.48,65.847,19.597,6.136,6.472,'roof');
@@ -588,10 +1031,13 @@ const Forecourt10=(()=>{
         bodyAt(x,58.576,.24,.24,H,6.348,'post')
       }
    }
-   const x=cx+(east?-5.331:5.331);
-   block(x,90.379,.239,.257,H,4.097,navy,brushed,'post');
-   block(x,90.38,4.211,.212,4.817,1.009,ocean,brushed,'sign');
-   plate(x,5.317,90.506,east?'东区　P2':'西区　P1','P A R K I N G',3.88)
+   // Both edges of the sign and its socket stay within the planted
+   // median. Its reverse points to the exit from inside the car park.
+   const x=cx+(east?-10.947:10.947),z=89.37,base=socket(x,z,true);
+   block(x,z,.239,.257,base,4.817-base,navy,brushed,'post');
+   block(x,z,4.211,.212,4.817,1.009,ocean,brushed,'sign');
+   plate(x,5.317,z+.126,east?'东区　P2':'西区　P1','P A R K I N G',3.88);
+   plate(x,5.317,z-.126,east?'←　出口':'出口　→',east?'P2    /    EXIT':'P1    /    EXIT',3.88,PI)
  }
  function hangar(x,z,w,d,id){
     const m=cell(x,z),b=cell(x,z,1),half=w/2,front=z-d*.5,h=H+13.287;
@@ -701,5 +1147,5 @@ const Forecourt10=(()=>{
     patches.visible=p.x>2172&&p.x<3470&&p.z> -410&&p.z<419
  });
  frame.copy(saved);
- return {root,link,roads,vehicles,stations,islands,apron,totals,firstSolid:t0,solidEnd:architecture.solids.length}
+ return {root,link,rotary,roads,vehicles,stations,islands,apron,totals,firstSolid:t0,solidEnd:architecture.solids.length}
 })();

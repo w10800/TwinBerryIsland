@@ -1,0 +1,788 @@
+[
+  {
+    "size": [
+      880,
+      495
+    ],
+    "minX": -0.10180414160858409,
+    "maxX": 0.4095304846320776,
+    "minY": -0.6429201095553092,
+    "maxY": 0.695579262173105,
+    "flow": 190,
+    "blocked": 0,
+    "tipGapMM": 1.7763568394002505e-12,
+    "bedGapMM": 0.00003623962463450425,
+    "liquidGapMM": 0.0000073152506274709594,
+    "times": [
+      {
+        "t": 0,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": false,
+        "wet": false,
+        "reading": "手冲示范   ·   0 ml",
+        "handlePx": [
+          1560,
+          -401
+        ]
+      },
+      {
+        "t": 0.9,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   4 ml",
+        "handlePx": [
+          577,
+          110
+        ]
+      },
+      {
+        "t": 1.73,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   41 ml",
+        "handlePx": [
+          568,
+          117
+        ]
+      },
+      {
+        "t": 3.89,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   177 ml",
+        "handlePx": [
+          632,
+          198
+        ]
+      },
+      {
+        "t": 4.28,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          1266,
+          -114
+        ]
+      },
+      {
+        "t": 4.3,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          1312,
+          -155
+        ]
+      },
+      {
+        "t": 4.7,
+        "pot": false,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": null
+      }
+    ],
+    "cutEdge": 1.4595727919982087,
+    "armView": 81281,
+    "palmMotion": 0,
+    "bodyTransition": 0.5885611519286036,
+    "handRayBlocks": 0,
+    "gripError": 1.1102230246251565e-16,
+    "handMinY": 0.21496898773742054,
+    "handMaxY": 0.6693859296563103,
+    "handMaxX": 0.42791306154501624,
+    "lastSeen": 4.233333333333333,
+    "reset": true,
+    "leave": true
+  },
+  {
+    "size": [
+      1440,
+      864
+    ],
+    "minX": -0.1085910843824897,
+    "maxX": 0.4368325169408767,
+    "minY": -0.6429201095553092,
+    "maxY": 0.695579262173105,
+    "flow": 190,
+    "blocked": 0,
+    "tipGapMM": 1.7763568394002505e-12,
+    "bedGapMM": 0.00003623962463450425,
+    "liquidGapMM": 0.0000073152506274709594,
+    "times": [
+      {
+        "t": 0,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": false,
+        "wet": false,
+        "reading": "手冲示范   ·   0 ml",
+        "handlePx": [
+          2674,
+          -701
+        ]
+      },
+      {
+        "t": 0.9,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   4 ml",
+        "handlePx": [
+          959,
+          193
+        ]
+      },
+      {
+        "t": 1.73,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   41 ml",
+        "handlePx": [
+          944,
+          204
+        ]
+      },
+      {
+        "t": 3.89,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   177 ml",
+        "handlePx": [
+          1055,
+          345
+        ]
+      },
+      {
+        "t": 4.28,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          2162,
+          -199
+        ]
+      },
+      {
+        "t": 4.3,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          2242,
+          -271
+        ]
+      },
+      {
+        "t": 4.7,
+        "pot": false,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": null
+      }
+    ],
+    "cutEdge": 1.5480831226029785,
+    "armView": 80706,
+    "palmMotion": 0,
+    "bodyTransition": 0.598269376219441,
+    "handRayBlocks": 0,
+    "gripError": 1.1102230246251565e-16,
+    "handMinY": 0.21496898773742054,
+    "handMaxY": 0.6693859296563103,
+    "handMaxX": 0.4564405989813446,
+    "lastSeen": 4.216666666666667,
+    "reset": true,
+    "leave": true
+  },
+  {
+    "size": [
+      390,
+      844
+    ],
+    "minX": -0.6654209908873403,
+    "maxX": 0.7075369619401929,
+    "minY": -0.46909234728226185,
+    "maxY": 0.5044456122438207,
+    "flow": 190,
+    "blocked": 0,
+    "tipGapMM": 1.7763568394002505e-12,
+    "bedGapMM": 0.00003623962463450425,
+    "liquidGapMM": 0.0000073152506274709594,
+    "times": [
+      {
+        "t": 0,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": false,
+        "wet": false,
+        "reading": "手冲示范   ·   0 ml",
+        "handlePx": [
+          1188,
+          -270
+        ]
+      },
+      {
+        "t": 0.9,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   4 ml",
+        "handlePx": [
+          278,
+          252
+        ]
+      },
+      {
+        "t": 1.73,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   41 ml",
+        "handlePx": [
+          265,
+          260
+        ]
+      },
+      {
+        "t": 3.89,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   177 ml",
+        "handlePx": [
+          347,
+          359
+        ]
+      },
+      {
+        "t": 4.28,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          951,
+          17
+        ]
+      },
+      {
+        "t": 4.3,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          989,
+          -26
+        ]
+      },
+      {
+        "t": 4.7,
+        "pot": false,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": null
+      }
+    ],
+    "cutEdge": 2.8936759208698066,
+    "armView": 72863,
+    "palmMotion": 0,
+    "bodyTransition": 0.593671014562405,
+    "handRayBlocks": 0,
+    "gripError": 1.1102230246251565e-16,
+    "handMinY": 0.16041744383830125,
+    "handMaxY": 0.4857061877287979,
+    "handMaxX": 0.7620038596094634,
+    "lastSeen": 4.166666666666667,
+    "reset": true,
+    "leave": true
+  },
+  {
+    "size": [
+      412,
+      915
+    ],
+    "minX": -0.6654939139184707,
+    "maxX": 0.7054294118635213,
+    "minY": -0.45814156238359577,
+    "maxY": 0.4894063155664477,
+    "flow": 190,
+    "blocked": 0,
+    "tipGapMM": 1.7763568394002505e-12,
+    "bedGapMM": 0.00003623962463450425,
+    "liquidGapMM": 0.0000073152506274709594,
+    "times": [
+      {
+        "t": 0,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": false,
+        "wet": false,
+        "reading": "手冲示范   ·   0 ml",
+        "handlePx": [
+          1213,
+          -244
+        ]
+      },
+      {
+        "t": 0.9,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   4 ml",
+        "handlePx": [
+          293,
+          278
+        ]
+      },
+      {
+        "t": 1.73,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   41 ml",
+        "handlePx": [
+          279,
+          287
+        ]
+      },
+      {
+        "t": 3.89,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   177 ml",
+        "handlePx": [
+          367,
+          391
+        ]
+      },
+      {
+        "t": 4.28,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          982,
+          42
+        ]
+      },
+      {
+        "t": 4.3,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          1020,
+          -1
+        ]
+      },
+      {
+        "t": 4.7,
+        "pot": false,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": null
+      }
+    ],
+    "cutEdge": 2.820129907210687,
+    "armView": 73056,
+    "palmMotion": 0,
+    "bodyTransition": 0.5463980487361759,
+    "handRayBlocks": 0,
+    "gripError": 1.1102230246251565e-16,
+    "handMinY": 0.15606731596656426,
+    "handMaxY": 0.47124250087673997,
+    "handMaxX": 0.759901723668332,
+    "lastSeen": 4.166666666666667,
+    "reset": true,
+    "leave": true
+  },
+  {
+    "size": [
+      768,
+      1024
+    ],
+    "minX": -0.2767433666044216,
+    "maxX": 0.672975079975856,
+    "minY": -0.5096064029936763,
+    "maxY": 0.5543951643010417,
+    "flow": 190,
+    "blocked": 0,
+    "tipGapMM": 1.7763568394002505e-12,
+    "bedGapMM": 0.00003623962463450425,
+    "liquidGapMM": 0.0000073152506274709594,
+    "times": [
+      {
+        "t": 0,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": false,
+        "wet": false,
+        "reading": "手冲示范   ·   0 ml",
+        "handlePx": [
+          2117,
+          -554
+        ]
+      },
+      {
+        "t": 0.9,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   4 ml",
+        "handlePx": [
+          571,
+          286
+        ]
+      },
+      {
+        "t": 1.73,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   41 ml",
+        "handlePx": [
+          555,
+          296
+        ]
+      },
+      {
+        "t": 3.89,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   177 ml",
+        "handlePx": [
+          662,
+          429
+        ]
+      },
+      {
+        "t": 4.28,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          1658,
+          -83
+        ]
+      },
+      {
+        "t": 4.3,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          1730,
+          -151
+        ]
+      },
+      {
+        "t": 4.7,
+        "pot": false,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": null
+      }
+    ],
+    "cutEdge": 2.518446317326433,
+    "armView": 75660,
+    "palmMotion": 0,
+    "bodyTransition": 0.6579492264034075,
+    "handRayBlocks": 0,
+    "gripError": 1.1102230246251565e-16,
+    "handMinY": 0.1724613006351167,
+    "handMaxY": 0.5335826568176517,
+    "handMaxX": 0.7078353284021609,
+    "lastSeen": 4.166666666666667,
+    "reset": true,
+    "leave": true
+  },
+  {
+    "size": [
+      640,
+      640
+    ],
+    "minX": -0.18098514063748283,
+    "maxX": 0.7280541949014308,
+    "minY": -0.6429201095553092,
+    "maxY": 0.695579262173105,
+    "flow": 190,
+    "blocked": 0,
+    "tipGapMM": 1.7763568394002505e-12,
+    "bedGapMM": 0.00003623962463450425,
+    "liquidGapMM": 0.0000073152506274709594,
+    "times": [
+      {
+        "t": 0,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": false,
+        "wet": false,
+        "reading": "手冲示范   ·   0 ml",
+        "handlePx": [
+          1767,
+          -519
+        ]
+      },
+      {
+        "t": 0.9,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   4 ml",
+        "handlePx": [
+          497,
+          143
+        ]
+      },
+      {
+        "t": 1.73,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": true,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   41 ml",
+        "handlePx": [
+          486,
+          151
+        ]
+      },
+      {
+        "t": 3.89,
+        "pot": true,
+        "potIn": true,
+        "handIn": true,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   177 ml",
+        "handlePx": [
+          568,
+          256
+        ]
+      },
+      {
+        "t": 4.28,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          1388,
+          -148
+        ]
+      },
+      {
+        "t": 4.3,
+        "pot": true,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": true,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": [
+          1447,
+          -201
+        ]
+      },
+      {
+        "t": 4.7,
+        "pot": false,
+        "potIn": false,
+        "handIn": false,
+        "flow": false,
+        "drip": false,
+        "brew": true,
+        "wet": true,
+        "reading": "手冲示范   ·   185 ml",
+        "handlePx": null
+      }
+    ],
+    "cutEdge": 2.564814169751022,
+    "armView": 74854,
+    "palmMotion": 0,
+    "bodyTransition": 0.7260034564970285,
+    "handRayBlocks": 0,
+    "gripError": 1.1102230246251565e-16,
+    "handMinY": 0.21496898773742054,
+    "handMaxY": 0.6693859296563103,
+    "handMaxX": 0.7607343316355439,
+    "lastSeen": 4.133333333333334,
+    "reset": true,
+    "leave": true
+  }
+]

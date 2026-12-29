@@ -641,6 +641,10 @@ const Goods10=(()=>{
     for(const h of [.137,.14])turn([[.0833,h],[.0833,h+.0016]],sea,plain,22,local(q,0,-.04));
  };
  function make(q,key){
+    if((key==='kit'||key==='soap')&&typeof CounterGoods36!=='undefined'){
+       const height=CounterGoods36.make(q,key);
+       if(height)return height
+    }
     if(!Object.prototype.hasOwnProperty.call(draw,key))return 0;
     // Shopfront10 caches the final batch. Drop intermediate pigment meshes.
     const unit=tools();draw[key](unit);
@@ -801,6 +805,7 @@ const Goods10=(()=>{
  }
  // Legible silhouettes for the opposite gallery, based on the actual SKU.
  function outline(q,key){
+   if((key==='kit'||key==='soap')&&typeof CounterGoods36!=='undefined'&&CounterGoods36.outline(q,key))return;
    const b=q.panel,d=q.disc,p=q.pole;
    const tray=(c=wood)=>b(0,.019,0,.448,.038,.262,c);
    const form=(x,y,z,profile,c,n=10,ax=0)=>{

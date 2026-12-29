@@ -6,6 +6,39 @@ const FaceArt103=(()=>{
  const fade=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
  const settings=Object.fromEntries(Object.entries(artData103.heads).map(([k,d])=>[k,d.landmarks]));
  const feminine=type=>['red','guide','host'].includes(type);
+ // The cut at the base of the neck crosses two draw calls. Rebuild
+ // one smooth field in bind space before both shapes are skinned.
+ const neckNormal=`
+   float baseY103=smoothstep(1.363,1.448,position.y);
+   vec2 radial103=position.xz-vec2(0.,chestZ103);
+   float shoulder103=1.-smoothstep(1.388,1.456,position.y);
+   float front103=smoothstep(-.025,.022,radial103.y);
+   float tendon103=abs(position.x)-.015-.196*(position.y-1.394);
+   vec3 n103=vec3(radial103.x*(.54+.58*baseY103),.004+.021*shoulder103,radial103.y);
+   n103.x+=front103*sign(position.x)*.0037*sin(131.*tendon103);
+   float joint103=smoothstep(1.366,1.397,position.y)*(1.-smoothstep(1.481,1.50,position.y));
+   joint103*=1.-smoothstep(.068,.106,abs(position.x));
+   objectNormal=normalize(mix(objectNormal,normalize(n103),joint103));
+ `;
+ const neckColor=`
+ vec3 neckline103(vec3 pigment,vec3 p){
+   float x=abs(p.x);
+   float cord=x-.012-.215*(p.y-1.391);
+   float fold=p.y-1.387-.255*x;
+   float soft=exp(-pow(abs(cord)*83.,2.));
+   float depth=exp(-pow(abs(fold-.009)*93.,2.));
+   float bone=exp(-pow(abs(fold)*176.,2.));
+   float light=(soft*.094-.109*depth+.127*bone)*smoothstep(-.013,.041,p.z);
+   float throat=.975-.171*smoothstep(1.38,1.474,p.y)-.117*exp(-pow(abs(p.y-1.49)*29.,2.));
+   return pigment*vec3(.988,.928,.938)*(throat+light);
+ }
+ `;
+ function neckline(sh,type,garment){
+   sh.uniforms.chestZ103={value:feminine(type)?-.005:.021};
+   sh.vertexShader='uniform float chestZ103;\n'+sh.vertexShader.replace('#include <skinnormal_vertex>',
+       'if('+(garment?'sewing>5.5':'position.y>1.365 && position.y<1.496 && abs(position.x)<.106')+'){'+neckNormal+'}\n#include <skinnormal_vertex>');
+   sh.fragmentShader=neckColor+sh.fragmentShader
+ }
  function delta(data,key,n){
    const [ids,shift]=data.keys[key],vertices=new Uint16Array(islandBytes(ids)),offsets=new Int16Array(islandBytes(shift));
    const a=new T.Float32BufferAttribute(new Float32Array(n*3),3);a.name=key;
@@ -17,7 +50,10 @@ const FaceArt103=(()=>{
    // Append only after the hand keys, whose slots the vehicle rigs use.
    const keys=g.morphAttributes.position;
    if(keys.some(x=>x.name==='fullCheek'))return;
-   for(const key of ['fullCheek','jawLine','profile'])keys.push(delta(artData103.heads[type],key,g.attributes.position.count))
+   for(const key of ['fullCheek','jawLine','profile'])keys.push(delta(artData103.heads[type],key,g.attributes.position.count));
+   // Legacy neutral-uniform exports predate this optional hand key.
+   const data=artData103.heads[type];
+   if(data.keys.relaxHands)keys.push(delta(data,'relaxHands',g.attributes.position.count))
  }
  function model(type,geometry){
    if(done.has(geometry))return;
@@ -54,7 +90,7 @@ const FaceArt103=(()=>{
       const fine=max(bell(y-lip,.012)*bell(x,.027),bell(y-ey,.009)*bell(abs(x)-ex,.02),
            bell(y-ey+.035,.025)*bell(x,.014));
       end.set(x*11.2,(y-ey+.019)*6.5,(z-ez+.071)*10).normalize();
-      original.lerp(end,shape*(.42-.293*fine)).normalize();
+      original.lerp(end,shape*(.592-.461*fine)).normalize();
       for(const j of ids)n.setXYZ(j,original.x,original.y,original.z)
    }
  }
@@ -82,7 +118,7 @@ const FaceArt103=(()=>{
        return h
     };
     const pos=[],cols=[],index=[];
-    const sweep=type==='blue'?.0083:type==='ranger'?.0056:type==='host'?.0054:.0037;
+    const sweep=type==='blue'?.0043:type==='ranger'?.0056:type==='host'?.0054:.0037;
     for(const side of [-1,1]){
       const n=42;
       for(let i=0;i<=n;i++){
@@ -134,17 +170,17 @@ const FaceArt103=(()=>{
     }
     for(const s of [-1,1]){
        for(let n=0;n<=40;n++){
-          const t=n*.25,q=t/10,thick=(girl?.00174:.00133)*sin(q*PI)**.567*(.61+.58*q);
+          const t=n*.25,q=t/10,thick=(girl?.00124:.00081)*sin(q*PI)**.567*(.61+.58*q);
           const kick=fade(7,10,t);
-          const x=.0017*kick,y=(girl?.00235:.00197)*kick,z=.00171-.0024*kick;
-          const a=mark(t,s,x,y-.00032,z,.936);
+          const x=(girl?.0024:.00068)*kick,y=(girl?.00117:.00037)*kick,z=.00141-.0024*kick;
+          const a=mark(t,s,x,y-.00021,z,.67+.274*sin(q*PI));
           mark(t,s,x,y+thick,z+.00039,.993);
           mark(t,s,x,y+thick+.00146,z+.00065,.02);
           if(n)for(let i=a;i<a+2;i++)index.push(i-3,i-2,i,i,i-2,i+1)
        }
        for(let j=0;j<(girl?13:5);j++){
           const u=j/(girl?13:5),t=4.32+5.1*u;
-          const h=(girl?.0043:.0024)*(.63+.33*sin(j*2.368));
+          const h=(girl?.0049:.0022)*(.725+.223*sin(j*2.368));
           const a=mark(t,s,0,.00015,.002,.935);
           mark(t+.24,s,0,.00024,.002,.764);
           mark(t+.45,s,.00243*u,h+.0012,.0043,.129);
@@ -159,5 +195,5 @@ const FaceArt103=(()=>{
     g.morphAttributes.position=m.map((a,i)=>{const e=new T.Float32BufferAttribute(a,3);e.name=d[i].name;return e});
     lines.set(shell,g);return g
  }
- return {settings,model,shapes,brows,liner}
+ return {settings,model,shapes,brows,liner,neckline}
 })();

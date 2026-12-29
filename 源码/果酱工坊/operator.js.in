@@ -1,0 +1,399 @@
+// The operator, glass and copperware share a metre frame. One active
+// pair of sleeves and two fitted palms are a single streamed surface.
+const tailoring=/*PALM45*/;
+const workingScale=tailoring.scale;
+function handCut(name){
+ const [count,nix,code,meta]=tailoring.parts[name],bytes=new Uint8Array(islandBytes(code));
+ const raw=new Uint8Array(15*count+2*nix);
+ for(let i=0,n=0;i<bytes.length;){
+   const a=bytes[i++];
+   if(a<128){raw.set(bytes.subarray(i,i+a+1),n);i+=a+1;n+=a+1}
+   else{
+     const d=bytes[i++]|(bytes[i++]<<8);
+     for(let j=0;j<(a&127)+4;j++,n++)raw[n]=raw[n-d]
+   }
+ }
+ const p=new Float32Array(count*3),norm=new Float32Array(count*3),uv=new Uint16Array(count*2),ix=new Uint16Array(nix);
+ for(let i=0;i<count;i++){
+    for(let j=0;j<3;j++){
+       const at=i+2*j*count;
+       p[i*3+j]=((raw[at]|raw[at+count]<<8)<<16>>16)/49000;
+       norm[i*3+j]=(raw[i+(6+j)*count]<<24>>24)/127
+    }
+    uv[i*2]=raw[i+9*count]|raw[i+10*count]<<8;
+    uv[i*2+1]=raw[i+11*count]|raw[i+12*count]<<8
+ }
+ for(let i=0,a=count*15;i<nix;i++)ix[i]=(ix[i-1]||0)+raw[a+i]+256*raw[a+i+nix];
+ return {count,p,norm,uv,ix,finish:raw.subarray(13*count,14*count),flex:raw.subarray(14*count,15*count),
+    pivot:meta.wrist?new V(...meta.wrist):null,axis:meta.axis?new V(...meta.axis):null}
+}
+function handSurface(){
+ const right=handCut('Scoop'),left=handCut('Seal'),cloth=handCut('Sleeve');
+ const n=right.count+left.count+cloth.count*2,g=new T.BufferGeometry();
+ const vertex=new T.BufferAttribute(new Float32Array(3*n),3),normal=new T.BufferAttribute(new Float32Array(3*n),3);
+ const rgb=new Float32Array(n*3),uv=new Uint16Array(n*2),skin=new Uint8Array(n),ix=[];
+ const offsets=[];let start=0;
+ for(const a of [right,left,cloth,cloth]){
+    offsets.push(start);uv.set(a.uv,2*start);
+    for(let j=0;j<a.count;j++){
+       const kind=a.finish[j];
+       skin[j+start]=kind===0?1:0;rgb.set(tailoring.inks[kind],3*(j+start));
+       if(kind===0){
+         // Pad occlusion in the two rigid grip frames. The wrist seam
+         // alone flexes, so the contact does not drift across the skin.
+         const x=a.p[3*j],y=a.p[3*j+1],z=a.p[3*j+2];
+         const gap=a===right?
+           hypot(.897*(x+.2148)+.441*(y-.1703),z)-.0154:
+           hypot(max(0,hypot(x,z)-.0806),max(0,y-.027));
+         const ao=.713+.287*S(.0004,.015,gap);
+         for(let d=0;d<3;d++)rgb[3*(j+start)+d]*=ao
+       }
+    }
+    for(const i of a.ix)ix.push(i+start);
+    start+=a.count
+ }
+ vertex.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
+ g.setAttribute('position',vertex);g.setAttribute('normal',normal);
+ g.setAttribute('color',new T.BufferAttribute(rgb,3));g.setAttribute('uv',new T.BufferAttribute(uv,2,true));
+ g.setAttribute('palm45',new T.BufferAttribute(skin,1));g.setIndex(ix);
+ const map=makeup[casts.host.skin];
+ const m=phong('工房 · 棉纱、贝母与手部肤色',0xffffff,24,0x1d1813,{map,vertexColors:true});
+ m.userData.islandLight=true;m.customProgramCacheKey=()=>'jam/kitchen/hold45';
+ m.onBeforeCompile=sh=>{
+   sh.uniforms.cloth45={value:islandTextures.fabric};sh.uniforms.dusk45=nightMix;
+   sh.vertexShader='attribute float palm45;varying float hand45;varying vec2 clothPoint45;\n'+sh.vertexShader
+     .replace('#include <begin_vertex>',`#include <begin_vertex>
+       hand45=palm45;clothPoint45=uv;`);
+   sh.fragmentShader='uniform sampler2D cloth45;uniform float dusk45;varying float hand45;varying vec2 clothPoint45;\n'+sh.fragmentShader
+     .replace('#include <map_fragment>',`
+       #ifdef USE_MAP
+         if(hand45>.5){
+           vec3 tone45=texture2D(map,vMapUv).rgb;
+           float value45=dot(tone45,vec3(.23,.64,.13));
+           diffuseColor.rgb*=mix(vec3(1.),tone45/vec3(.91,.64,.495),.61)*clamp(.87+value45*.17,.86,1.06);
+         }else{
+           float cotton45=texture2D(cloth45,clothPoint45*vec2(1.14,.79)).g;
+           diffuseColor.rgb*=.842+.291*cotton45;
+         }
+       #endif`)
+     .replace('#include <opaque_fragment>',`
+       float contour45=1.-abs(dot(normal,normalize(vViewPosition)));
+       outgoingLight+=diffuseColor.rgb*mix(.119,.179,hand45)*(1.-.32*dusk45)+vec3(.077,.049,.028)*contour45*contour45;
+       #include <opaque_fragment>`)
+ };
+ const obj=new T.Mesh(g,m);obj.name='执勺与旋盖 · 双手及翻袖';obj.frustumCulled=false;
+ obj.receiveShadow=true;obj.userData.keepFloats=true;
+ return {obj,vertex,normal,offsets,cloth,right,left}
+}
+const baseDown=new V(0,-1,0),baseForward=new V(0,0,1),baseUp=new V(0,1,0);
+const arm1=.306,arm2=.278,platform=.137;
+let cookModel=null;
+function operatorModel(){
+ if(cookModel)return cookModel;
+ const a=makeActor('host',['#fff4d9','#a25431','#554539',1.084],'counterPool');
+ a.root.userData.serviceSet103(CounterWear103.all[4]);
+ a.appearance({face:'oval',body:'soft',tone:'neutral',tint:'natural',eyes:'coffee',detail:'plain'});
+ a.root.userData.staffRole='preserves45';
+ a.root.name='果酱厨房 · 葵';
+ const mesh=a.root.children.find(o=>o.isSkinnedMesh&&o.material?.name==='Peach fuzz');
+ // Sleeve seam is inside the chef's existing upper-arm garment. Only
+ // change the station's index list. Avatar geometry is shared island-wide.
+ const raw=mesh.geometry,ids=raw.attributes.skinIndex,ps=raw.attributes.position;
+ const take=i=>{
+    const j=ids.getX(i);
+    return !([5,6,11,12].includes(j)||(j===10||j===4)&&ps.getY(i)<1.234)
+ };
+ const list=[],idx=raw.index.array;
+ for(let j=0;j<idx.length;j+=3)if(take(idx[j])&&take(idx[j+1])&&take(idx[j+2]))list.push(idx[j],idx[j+1],idx[j+2]);
+ const g=new T.BufferGeometry();
+ for(const [key,attr] of Object.entries(raw.attributes))g.setAttribute(key,attr);
+ g.morphAttributes=raw.morphAttributes;g.morphTargetsRelative=raw.morphTargetsRelative;
+ g.setIndex(list);mesh.geometry=g;
+ // Reuse the host's own 2,248-triangle hair cards for the compatibility
+ // tier. Do not change the shared portrait meshes or the two eyes.
+ const hair=a.root.getObjectByName('host · hairMesh'),full=hair.material;
+ const offset=hair.position.clone(),originalScale=hair.scale.clone();
+ const base=new V(...casts.host.joints[3]).negate();
+ function capFit(source,at,sc){
+   // Tuck the fringe beneath the actual pastry cap's sweatband.
+   // Hair below the brow, colour maps and the shared salon cut are untouched.
+   const local=new T.BufferGeometry(),p=source.attributes.position.clone();
+   for(const [name,attr] of Object.entries(source.attributes))local.setAttribute(name,name==='position'?p:attr);
+   local.setIndex(source.index);
+   for(let j=0;j<p.count;j++){
+     const h=p.getY(j)*sc.y+at.y-base.y;
+     if(h<1.606)continue;
+     const x=p.getX(j)*sc.x+at.x,z=p.getZ(j)*sc.z+at.z+.016;
+     const radius=hypot(x/.098,z/.115),fit=L(1,min(1,1/max(.001,radius)),S(1.606,1.637,h));
+     p.setX(j,(x*fit-at.x)/sc.x);p.setZ(j,(z*fit-at.z-.016)/sc.z)
+   }
+   local.computeBoundingSphere();return local
+ }
+ const standard=capFit(hair.geometry,offset,originalScale);
+ const cards=capFit(actorGeometry(casts.host.hairMesh),base,new V(1,1,1));
+ const capMat=phong('工房 · 低档短发',0x694736,19,0x221a16,{map:makeup[casts.host.hair],alphaTest:.265});
+ capMat.defines={PORTRAIT_9:1};
+ partial9.lantern?.lighting?.bind(capMat,true);
+ a.hair45=fine=>{
+   hair.geometry=fine?standard:cards;hair.material=fine?full:capMat;
+   hair.position.copy(fine?offset:base);
+   if(fine)hair.scale.copy(originalScale);else hair.scale.setScalar(1)
+ };
+ return cookModel=a
+}
+function solve45(joint,target,elbow,pole,l1,l2){
+ const v=target.clone().sub(joint),d=max(1.e-5,v.length());
+ v.multiplyScalar(1/d);pole.addScaledVector(v,-pole.dot(v)).normalize();
+ const distance=clamp(d,abs(l1-l2)+.0001,l1+l2-.0001);
+ const u=(distance*distance+l1*l1-l2*l2)/(2*distance);
+ elbow.copy(joint).addScaledVector(v,u).addScaledVector(pole,sqrt(max(0,l1*l1-u*u)));
+ return d
+}
+function operator45(parent){
+ const actor=operatorModel(),stand=group('厨房 · 持勺工位',parent);
+ const surf=handSurface(),bones=actor.bones,scale=actor.scale;
+ stand.add(actor.root,surf.obj);
+ const q=new T.Quaternion(),u=new V(),v=new V(),w=new V();
+ const qHandle=new T.Quaternion(),qBend=new T.Quaternion(),qEnd=new T.Quaternion();
+ const tMark=new T.Quaternion(),tBasis=new T.Quaternion(),tTurn=new T.Quaternion();
+ const anchorX=.285,anchorZ=-1.179;
+ actor.root.position.set(anchorX,platform-table,anchorZ);
+ // Keep both chains in the same metric space. The portrait rig's
+ // inherited waist-width transforms otherwise scale a raised arm.
+ for(let j=0;j<3;j++)bones[j].scale.setScalar(1);
+ const aMatrix=new T.Matrix4();
+ const arms=[0,1].map(i=>({shoulder:new V(),elbow:new V(),wrist:new V(),direction:new V(),target:new V(),
+      rotation:new T.Quaternion(),part:i?surf.left:surf.right,side:i?1:-1}));
+ // Set both ankles against the kitchen floor. A small shift through the
+ // pelvis leads the transfer; it does not alter the foot targets.
+ const feet=[0,1].map(i=>new V(anchorX+(i?-.272:.272),platform-table+.092747*scale,anchorZ+(i?-.008:.016)));
+ const neutral=casts.host.joints.map(p=>new V(...p));
+ const spine=neutral[1].clone().sub(neutral[0]);
+ const fold=new T.Euler(),body=new T.Quaternion();
+ function connect(bone,p,t,relative){
+    const direction=u.subVectors(t,p).normalize();
+    const world=new T.Quaternion().setFromUnitVectors(baseDown,direction);
+    bone.quaternion.copy(world);
+    if(relative)bone.quaternion.premultiply(q.copy(relative).invert());
+    return world
+ }
+ function legs(){
+   for(let j=0;j<2;j++){
+      const id=j?13:7,s=j?-1:1,T=bones[id],K=bones[id+1],F=bones[id+2];
+      const hip=T.position.clone().add(bones[0].position).multiplyScalar(scale).add(actor.root.position);
+      const foot=feet[j],knee=new V(),a=neutral[id+1].clone().sub(neutral[id]),b=neutral[id+2].clone().sub(neutral[id+1]);
+      solve45(hip,foot,knee,new V(.8*s,0,.34),a.length()*scale,b.length()*scale);
+      T.quaternion.setFromUnitVectors(a.normalize(),u.subVectors(knee,hip).normalize());
+      const shin=q.setFromUnitVectors(b.normalize(),u.subVectors(foot,knee).normalize());
+      F.quaternion.copy(shin).invert();K.quaternion.copy(T.quaternion).invert().multiply(shin)
+   }
+ }
+ function torso(t,i,dt,starts){
+   const peak=(i<0?0:S(.081,.46,dt)*(1-S(.699,.962,dt)))*(.49+.237*i);
+   let cap=0;
+   for(let k=0;k<=i;k++){
+     const time=t-starts[k];
+     cap+=S(.76,1.102,time)*(k===2?1:1.-S(sealed+.047,1.635,time))*(k===0?.537:k===1?.711:1)
+   }
+   const lean=.252-.062*peak+.181*cap+.008*sin(3*t);
+   const pelvis=bones[0],chest=bones[1];
+   pelvis.position.set((-.052+.156*peak+.128*cap-.07*peak*cap)/scale,.85-.015*peak,.002+.009*cap);pelvis.quaternion.identity();
+   body.setFromEuler(fold.set(lean,.302*peak+.016-.31*cap-.16*cap*peak,-.104*peak-.137*cap,'YXZ'));
+   chest.position.copy(spine).applyQuaternion(body);chest.quaternion.copy(body);
+   const watch=peak*.37+cap*.73;
+   bones[2].rotation.x=-.084-.145*cap+.026*cos(2.4*t);
+   bones[2].rotation.y=-.08+.453*watch;
+   bones[3].rotation.x=.153+.034*cos(3*t);
+   bones[3].rotation.y=-.134+.669*watch;
+   legs()
+ }
+ function joints(a,i){
+   const id=i===0?10:4,H=bones[id],E=bones[id+1],W=bones[id+2];
+   a.shoulder.copy(H.position).applyQuaternion(body).add(bones[1].position).add(bones[0].position)
+      .multiplyScalar(scale).add(actor.root.position);
+   const reach=S(-.064,.284,a.wrist.x-a.shoulder.x);
+   const pole=i===0?new V(-.80+.967*reach,-.87,.046+.319*reach).addScaledVector(a.direction,.367):
+      new V(.986,-.296,.155).addScaledVector(a.direction,.76);
+   if(!i){
+     const lift=(1.-S(.352,.485,a.wrist.y))*(1.-S(.147,.297,abs(a.wrist.x)))*S(-.798,-.704,a.wrist.z);
+     pole.y+=.804*lift;pole.z-=.411*lift
+     const extend=S(.152,.337,a.wrist.x-a.shoulder.x)*S(.46,.53,a.wrist.y);
+     pole.z+=.981*extend;pole.x-=.661*extend
+   }
+   a.span=solve45(a.shoulder,a.wrist,a.elbow,pole,arm1,arm2);
+   const top=connect(H,a.shoulder,a.elbow,body);
+   E.position.set(0,-arm1/scale,0);
+   connect(E,a.elbow,a.wrist,top);
+   W.position.set(0,-arm2/scale,0);W.quaternion.identity()
+ }
+ function bend(a,i){
+   const p=surf.vertex.array,n=surf.normal.array,h=a.part,k=surf.offsets[i];
+   const toElbow=u.subVectors(a.elbow,a.wrist).normalize();
+   qHandle.copy(a.rotation);
+   qEnd.setFromUnitVectors(a.direction,toElbow).multiply(qHandle);
+   // Only the skin behind the heel of the hand can bend. Finger and palm
+   // coordinates always pass through the same rigid transform as the tool.
+   for(let j=0;j<h.count;j++){
+     let off=j*3,idx=off+3*k;
+     const rotate=h.flex[j]?qBend.slerpQuaternions(qHandle,qEnd,h.flex[j]/255):qHandle;
+     v.fromArray(h.p,off).sub(h.pivot).applyQuaternion(rotate).add(a.wrist).toArray(p,idx);
+     v.fromArray(h.norm,off).applyQuaternion(rotate).toArray(n,idx)
+   }
+   const cloth=surf.cloth,start=surf.offsets[i+2];
+   const b=v.subVectors(a.shoulder,a.elbow).normalize();
+   const t=arm2;
+   const outer=w.set(.91*a.side,.52,.02);
+   outer.addScaledVector(toElbow,-outer.dot(toElbow));
+   if(outer.lengthSq()<.003)outer.copy(baseUp).addScaledVector(toElbow,-toElbow.y);
+   outer.normalize();
+   const across=new V().crossVectors(toElbow,outer);
+   tBasis.setFromRotationMatrix(aMatrix.makeBasis(outer,across,toElbow));
+   tTurn.setFromUnitVectors(toElbow,b).multiply(tBasis);
+   const tube=new V();
+   for(let j=0;j<cloth.count;j++){
+     const off=j*3,idx=3*start+off,r=cloth.p[off+2],g=clamp((r-t+.075)/.15,0,1);
+     tMark.slerpQuaternions(tBasis,tTurn,g*g*(3-2*g));
+     // Integral of the blended directions gives a continuous centreline
+     // across the elbow, without a floating detached forearm.
+     const uLen=r<=t-.075?0:r>=t+.075?r-t:.15*g*g*(1.-.5*g);
+     tube.set(cloth.p[off],cloth.p[off+1],0).applyQuaternion(tMark)
+       .add(a.wrist).addScaledVector(toElbow,r-uLen).addScaledVector(b,uLen).toArray(p,idx);
+     tube.fromArray(cloth.norm,off).applyQuaternion(tMark).toArray(n,idx)
+   }
+ }
+ const brace=new V(),gripQ=new T.Quaternion();
+ function gripCap(t,caps,starts,count){
+   const j=max(0,count-1),a=arms[1];
+   a.target.set(.827,.077,-.726);
+   a.rotation.setFromAxisAngle(baseUp,.49);
+   a.press=0;a.which=-1;a.engaged=false;
+   for(let k=j;k>=max(0,count-2);k--){
+     const age=t-starts[k],c=caps[k];
+     const approach=k===0?1:S(.334,.706,age),release=k===2?0:S(sealed+.06,sealed+.237,age);
+     if(!count){
+        a.target.copy(c.position).multiplyScalar(workingScale);a.target.z+=rear;
+        a.rotation.copy(c.quaternion).multiply(q.setFromAxisAngle(baseUp,-1.274));a.press=1;a.which=0;a.engaged=true;
+        return
+     }
+     const at=approach*(1-release);
+     if(at<=0)continue;
+     brace.copy(c.position).multiplyScalar(workingScale);brace.z+=rear;
+     gripQ.copy(c.quaternion).multiply(q.setFromAxisAngle(baseUp,[-1.274,-1.032,-.637][k]));
+     a.target.lerp(brace,at);
+     if(k!==2)a.target.y+=.039*S(sealed,sealed+.067,age)*(1-S(sealed+.159,sealed+.238,age));
+     if(k!==0)a.target.y+=.042*S(.443,.658,age)*(1-S(.701,.768,age));
+     a.target.y+=(release>0?.046:.039)*sin(PI*at);
+     a.rotation.slerp(gripQ,at);
+     a.press=at;a.which=k;
+     a.engaged=(k===0||age>=.768)&&(k===2||age<=sealed)
+   }
+ }
+ function update(t,paddle,caps,starts,count){
+   const i=count-1,age=i<0?-1:t-starts[i];
+   actor.pose(t,0,false,'',0,false);
+   torso(t,i,age,starts);
+   arms[0].target.copy(paddle.position).multiplyScalar(workingScale);
+   arms[0].target.z+=rear;arms[0].rotation.copy(paddle.quaternion);
+   gripCap(t,caps,starts,count);
+   for(let j=0;j<2;j++){
+      const a=arms[j];
+      a.direction.copy(a.part.axis).applyQuaternion(a.rotation).normalize();
+      a.wrist.copy(a.part.pivot).applyQuaternion(a.rotation).add(a.target);
+      joints(a,j);bend(a,j)
+   }
+   surf.vertex.needsUpdate=surf.normal.needsUpdate=true
+ }
+ return {arms,actor,surf,stand,feet,update,
+    quality:fine=>actor.hair45(fine),
+    show(){if(!stand.parent)parent.add(stand);stand.visible=actor.root.visible=true},
+    hide(){stand.visible=actor.root.visible=false;stand.removeFromParent()},
+    clear(){stand.removeFromParent();actor.root.removeFromParent();surf.obj.geometry.dispose();surf.obj.material.dispose()}}
+}
+
+
+// Between the centre U-pick berry and the decimated rear skins, use a
+// shared, medium skin. Each achene is seated against its actual triangle.
+// The ring count, latitude and stagger match Orchard9.hull(true).
+function berryRow45(group,skin,transforms){
+ const geo=new T.BufferGeometry(),pos=[],rgb=[],normal=[],index=[];
+ const source=skin.geometry.attributes,n=32,height=31;
+ const p=new V(),N=new V(),c=new T.Color(),s=new V(),up=new V(),q=new V();
+ function v(pt,dir,tint){
+   pos.push(pt.x,pt.y,pt.z);normal.push(dir.x,dir.y,dir.z);rgb.push(tint.r,tint.g,tint.b);
+   return pos.length/3-1
+ }
+ for(let j=0;j<=height;j++)for(let i=0;i<n;i++){
+   const id=j*192+3*i;
+   p.fromBufferAttribute(source.position,id);N.fromBufferAttribute(source.normal,id);
+   c.fromBufferAttribute(source.color,id).multiply(skin.material.color);
+   const a=v(p,N,c),b=j*n+(i+1)%n;
+   if(j)index.push(a-n,b-n,a,a,b-n,b)
+ }
+ for(let j=0;j<8;j++){
+   const num=[10,13,14,14,13,12,10,7][j];
+   for(let i=0;i<num;i++){
+     const ht=.105+.111*j+.023*(hash(i,j)-.5),u=n*(i+(j%2)*.52+.213*hash(j+81,i))/num;
+     const a=Math.floor(u),b=Math.floor(ht*height),dx=u-a,dz=ht*height-b;
+     const A=b*n+a%n,B=b*n+(a+1)%n;
+     const ids=dx+dz<=1?[A,B,A+n]:[B+n,A+n,B];
+     const wt=dx+dz<=1?[1-dx-dz,dx,dz]:[dx+dz-1,1-dx,1-dz];
+     p.set(0,0,0);N.set(0,0,0);
+     for(let t=0;t<3;t++){
+       p.addScaledVector(q.fromArray(pos,3*ids[t]),wt[t]);
+       N.addScaledVector(q.fromArray(normal,3*ids[t]),wt[t])
+     }
+     N.normalize();s.crossVectors(baseUp,N).normalize();up.crossVectors(N,s);
+     const seed=v(q.copy(p).addScaledVector(N,.0049),N,c.setHex(i%3?0xffcf76:0xf2b461));
+     for(let k=0;k<6;k++){
+       const t=(k+.5)*PI/3;
+       const across=cos(t),along=sin(t),normalSide=new V().copy(N).addScaledVector(s,.47*across).addScaledVector(up,.28*along).normalize();
+       const point=q.copy(p).addScaledVector(s,.0052*across).addScaledVector(up,.0117*along).addScaledVector(N,.00085);
+       v(point,normalSide,c.setHex(0xe5a450));
+       v(q.copy(p).addScaledVector(s,.0105*across).addScaledVector(up,.0168*along).addScaledVector(N,-.0011),normalSide,c.setHex(0x9d1c2a))
+     }
+     for(let k=0;k<6;k++){
+       const R=seed+1+k*2,T=seed+1+((k+1)%6)*2;
+       index.push(seed,R,T,R,R+1,T,T,R+1,T+1)
+     }
+   }
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ geo.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(index);geo.computeBoundingSphere();
+ const mat=skin.material.clone();mat.color.set(0xffffff);
+ mat.customProgramCacheKey=skin.material.customProgramCacheKey;mat.onBeforeCompile=skin.material.onBeforeCompile;
+ mat.userData={...skin.material.userData,jamFruit45:true};
+ const each=new T.InstancedMesh(geo,mat,transforms.length);
+ each.name='果箱 · 金籽与莓窝';each.receiveShadow=true;
+ transforms.forEach((o,i)=>each.setMatrixAt(i,o));each.computeBoundingSphere();group.add(each)
+}
+
+
+// Powder and dimples continue onto the low-detail row. This variant
+// belongs solely to the kitchen. The picking bed keeps its materials.
+function berryCover45(source){
+ const m=source.clone(),hook=source.onBeforeCompile,key=source.customProgramCacheKey();
+ m.userData={...source.userData,jamFruit45:true};
+ m.customProgramCacheKey=()=>key+'/kitchen45';
+ m.onBeforeCompile=function(sh,...args){
+   hook.call(this,sh,...args);
+   const v='varying vec3 berryBasis45;\n';
+   sh.vertexShader=v+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     berryBasis45=position;`);
+   sh.fragmentShader=v+sh.fragmentShader.replace('#include <opaque_fragment>',`
+     float row45=(.174-berryBasis45.y)/.375;
+     float angle45=atan(berryBasis45.z,berryBasis45.x+.00001)/6.2831853;
+     float arc45=9.*row45-.444;
+     vec2 uv45=vec2(angle45*12.+.52*mod(floor(arc45),2.),arc45);
+     float vis45=1.-smoothstep(1.98,4.78,length(vViewPosition));
+     vis45*=smoothstep(.043,.101,row45)*(1.-smoothstep(.881,.958,row45));
+     vec2 d45=(fract(uv45)-.5)*vec2(3.63,1.857);
+     float lens45=length(d45);
+     float pocket45=(1.-smoothstep(.189,.52,lens45))*vis45;
+     outgoingLight*=1.-.38*pocket45;
+     outgoingLight=mix(outgoingLight,vec3(.965,.513,.121)*(.578+.532*outgoingLight.r),
+       .835*vis45*(1.-smoothstep(.067,.272,lens45)));
+     #include <opaque_fragment>`)
+ };
+ return m
+}

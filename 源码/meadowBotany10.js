@@ -436,43 +436,22 @@ function MeadowBotany10(ctx){
    const x=1.762*k,z=-2.166;
    shape(m,x,0,z-.314,[[.268,.065],[.327,.672],[.213,1.132],[.092,1.281],[0,1.302]],0x937d63,stone,11);
    rod(m,[x,1.144,z-.407],[x-.271*k,1.037,z+.284],.071,bronze,metal,9);
-   rod(f,[x-.271*k,1.037,z+.284],[x-.261*k,.452,z+.32],.012,0x96d3c7,plain,7);
-   for(let j=0;j<3;j++)f.hoop(x-.261*k,.456,z+.32,.071+.063*j,.005,0xc7e8df,plain,'y',19);
    box(x,z-.314,.552,.551,0,1.301)
   }
   desk(0,-.611,2.737,1.119,.861);
-  m.panel(0,.897,-.602,2.531,.06,.859,dark,ipe);
-  f.panel(0,.935,-.604,2.431,.022,.711,bronze,metal);
-  f.panel(0,.956,-.625,2.396,.022,.637,teak,oak);
   mark(0,.588,-.024,1.439,'流晶茶泉','S P R I N G    T E A');
-  const cups=[],az=-.452;
-  for(let j=0;j<3;j++){
-   const x=(j-1)*.586,c=[petrol,cream,0x779582][j];
-   f.disc(x,.986,az,.239,.033,c,stone,22);
-   shape(f,x,1.003,az,[[.075,0],[.112,.031],[.157,.119],[.183,.217],[.174,.231],[.156,.224],[.15,.04],[0,.032]],c,stone,32);
-   f.hoop(x,1.231,az,.17,.006,bronze,metal,'y',24);
-   const tea=object('茶汤 '+j,b=>b.disc(0,.5,0,.151,1,0xba7032,plain,26));
-   tea.position.set(x,1.036,az);tea.scale.set(.89,.093,.89);cups.push(tea);
-   rod(f,[x,.974,-.907],[x,1.706,-.907],.036,bronze,metal,10);
-   rod(f,[x,1.711,-.911],[x,1.711,az],.034,bronze,metal,10);
-   f.disc(x,1.672,az,.054,.118,bronze,metal,12);
-   f.disc(x,1.63,az,.062,.033,teak,ipe,12);
-   f.disc(x,1.745,-.899,.058,.061,c,stone,10)
-  }
-  const jet=object('细流',b=>b.disc(0,-.5,0,.014,1,0xe5aa4d,plain,9));
-  jet.visible=false;
+  const service=PourCraft103.tea(group,at,ctx);
   register(0,1.036,1.526,'茶席 · 三盏分茶',()=>{
    function reset(s){
     s.stage=0;s.won=false;s.pouring=false;s.level=0;s.hint='按目标水量操作，先注水再关阀';
-    s.targets=[.5,.75,.62];s.accuracy=[];jet.visible=false;
-    for(const c of cups)c.scale.set(.77,.003,.77)
+    s.targets=[.5,.75,.62];s.accuracy=[];service.reset()
    }
    function toggle(s){
     if(s.won)return;
-    if(!s.pouring){s.pouring=true;s.hint='接近目标时停水';return}
+    if(!s.pouring){s.pouring=true;service.open(s.stage);s.hint='接近目标时停水';return}
     const err=Math.abs(s.targets[s.stage]-s.level);
-    s.pouring=false;jet.visible=false;
-    if(err>.1){cups[s.stage].scale.set(.77,.003,.77);s.hint=s.level>s.targets[s.stage]?'多了，重新斟这一盏':'少了，重新斟这一盏';s.level=0;return}
+    s.pouring=false;service.close(s.stage,err>.1);
+    if(err>.1){s.hint=s.level>s.targets[s.stage]?'多了，重新斟这一盏':'少了，重新斟这一盏';s.level=0;return}
     s.accuracy.push(Math.round(100*(1-err)));s.stage++;s.level=0;
     s.won=s.stage===3;s.hint=s.won?'三盏已齐，茶汤留在桌上':'下一盏水量不同，点注水继续'
    }
@@ -480,13 +459,11 @@ function MeadowBotany10(ctx){
    session=begin(title,[.016,1.978,1.312],[0,1.175,-.578],43,[
     ['Space',()=>session?.won?'再斟一席':session?.pouring?'关阀':'注水',s=>s.won?reset(s):toggle(s),'main']
    ],reset,(s,dt)=>{
-    if(s.pouring){
-     const cup=cups[s.stage];s.level=min(1,s.level+dt*(.291+.04*s.stage));cup.scale.set(.772+.228*s.level,.003+.178*s.level,.772+.228*s.level);
-     jet.position.set(cup.position.x,1.635,az);jet.scale.y=.602-cup.scale.y;jet.visible=true;
-     if(s.level>=1)toggle(s)
-    }
+    if(s.pouring)s.level=min(1,s.level+dt*(.291+.04*s.stage));
+    service.tick(dt,s.level);
+    if(s.pouring&&s.level>=1)toggle(s)
     say(s,s.won?'准确度 '+Math.round(s.accuracy.reduce((a,b)=>a+b,0)/3)+'%':'第 '+(s.stage+1)+' 盏　目标 '+Math.round(s.targets[s.stage]*100)+'%　当前 '+Math.round(s.level*100)+'%',s.hint,s.won?1:s.level)
-   },s=>{jet.visible=false;if(!s.won)cups.forEach(c=>c.scale.set(.89,.093,.89))})
+   },s=>service.leave(s.won))
   });
   view('stone',[4.02,2.121,5.362],[-.18,1.367,-.609],55);
   view('tea',[.19,1.854,1.193],[0,1.22,-.546],52)

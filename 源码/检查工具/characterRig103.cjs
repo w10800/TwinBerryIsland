@@ -4,12 +4,14 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const dir=path.resolve(__dirname,'..'),T=require(path.join(dir,'three.min.js')),read=k=>fs.readFileSync(path.join(dir,k+'.js'),'utf8');
 const civicSpec=JSON.parse(fs.readFileSync(path.join(dir,'civic.json'),'utf8'));
+const guests=read('guests9');
+const grip=guests.slice(guests.indexOf(' const palm9='),guests.indexOf(' // One dynamic batch'));
 const program=[read('scene').split('const canv=')[0],read('models').split('function modelMap')[0],read('people').split('const makeup=')[0],
  'const makeup=new Proxy({},{get:()=>null}),islandTextures={},lut=null,supportAt=()=>0;',
  ...['人物素材/islanders103','style103','faceArt103','atelier103','portrait103','actors','wardrobe','pedestrian10'].map(read),
  'const partnerModels=[playerSlot103("red"),playerSlot103("blue")],Trips={active:null},state={seat:0,peer:null},Citizen={profile:{wear:"",appearance:{}}};',
- read('outfit9'),'return {artData103,casts,makeActor,Pedestrian10,Portrait103,Atelier103,garmentPatterns10,partnerModels,Outfit9,Citizen,state};'].join('\n;\n');
-const {artData103,casts,makeActor,Pedestrian10:walk,Portrait103,Atelier103,garmentPatterns10,partnerModels:players,Outfit9,Citizen,state}=new Function('THREE','civicSpec',program)(T,civicSpec);
+ read('outfit9'),'const L=(a,b,t)=>a+(b-a)*t;',grip,'return {carry,artData103,casts,makeActor,Pedestrian10,Portrait103,Atelier103,garmentPatterns10,partnerModels,Outfit9,Citizen,state};'].join('\n;\n');
+const {carry,artData103,casts,makeActor,Pedestrian10:walk,Portrait103,Atelier103,garmentPatterns10,partnerModels:players,Outfit9,Citizen,state}=new Function('THREE','civicSpec',program)(T,civicSpec);
 const result={actorTypes:0,grips:0,gripError:0,frames:0,swaps:0,fits:0,cycles:0,blink:0,poses:0,maxSole:0,minSole:100,maxBob:0,rests:[],lod:{},errors:[]};
 const check=(ok,why,...context)=>{if(!ok&&result.errors.length<25)result.errors.push([why,...context])};
 const root=players.map(a=>a.root);
@@ -42,6 +44,16 @@ for(const type of Object.keys(casts)){
  assert.equal(v.position.count,v.cosmetics103.count);
  assert(Object.hasOwn(face.morphTargetDictionary,'fullCheek'));
  assert(Object.hasOwn(face.morphTargetDictionary,'jawLine'));
+ const relaxed=face.morphTargetDictionary.relaxHands;
+ assert(Number.isInteger(relaxed)&&relaxed>face.morphTargetDictionary.profile);
+ a.pose(.05);assert(morph[relaxed]>.9,'open hands relax');
+ a.pose(.1,0,false,'划艇');assert.equal(morph[relaxed],0);
+ a.pose(.2,0,false,'休息');assert.equal(morph[relaxed],0);
+ if(type==='red'||type==='blue'){
+    a.appearance({top:'resort',hat:'bare',tone:'bronze'});
+    assert(a.root.userData.yokeTone103.equals(face.material.color),'neck pigmentation');
+    a.appearance({});
+ }
  const eyes=a.bones[3].children.filter(q=>q.children.some(m=>m.name.endsWith(' · iris')));
  assert.equal(eyes.length,2);
  let high=0,low=1,before=0;
@@ -159,5 +171,49 @@ for(const model of ['red','blue']){
     a.root.position.set(0,0,0);a.root.rotation.set(0,0,0)
  }
 }
+// The top animated pleat meets the matching waist ring. Catch exports
+// that move, for example, an embroidered buckle ahead of that ring.
+const a=makeActor('red');a.appearance(Outfit9.resolve({},0));
+a.pose(2.7,1.1);a.root.updateMatrixWorld(true);
+const cloth=skinned(a,'uniform').geometry;
+const pat=[...garmentPatterns10.values()].find(q=>q.source.attributes.skinIndex===cloth.attributes.skinIndex);
+const band=pat.style.sections.find(q=>q.cut==='waist').from;
+for(const channel of ['position','normal','color','skinWeight','skinIndex']){
+ const field=cloth.attributes[channel],n=field.itemSize,start=pat.start/3+18*85;
+ for(let i=0;i<85*n;i++)assert(Math.abs(field.array[start*n+i]-field.array[band*n+i])<.00005,channel+' waist '+i)
+}
+const [width,height,tex]=artData103.fibres;
+assert.equal(Buffer.from(tex,'base64').length,4*width*height);
+for(const name of ['ribbon','wind','guideGroom','hostGroom','coachGroom','rangerGroom']){
+ const a=Atelier103.mesh(name).attributes;
+ assert(a.finish103.array.some(v=>v===15),'missing strand cards '+name)
+}
+// Measure the actual palm anchor and raised drinking aperture on rotated
+// visitors of each body size. No canvas, room state or island required.
+result.cup={samples:0,palm:0,lip:0};
+for(const type of Object.keys(artData103.heads)){
+ const actor=makeActor(type),drink=new T.Group();
+ const [lipY,lipZ]=artData103.heads[type].landmarks;
+ const head=casts[type].joints[3];
+ for(const body of Object.keys(Portrait103.frames)){
+    actor.appearance({body,top:'resort',bottom:type==='red'?'skirt':'shorts',hat:'bare'});
+    for(const side of [1,-1])for(const sit of [0,.49])for(let j=0;j<=5;j++){
+       const t=1+j*.1,sip=j/5,yaw=-1.135+.154*j;
+       const step=walk.pose({},type,t,2,0,1,yaw,actor.scale,walk.style(type),.064,0,sit,+!!sit,false);
+       walk.sync(actor,step);actor.pose(t,0,false,sit?'休息':'',-.113*sip);
+       walk.finish(actor,step,false,false);
+       carry({actor,lane:{item:'cup',seed:.064,side,sit},prop:drink,yaw,sip},t);
+       const hand=actor.bones[side===1?6:12].localToWorld(new T.Vector3(-side*.027,-.083,.007));
+       const anchor=drink.localToWorld(new T.Vector3(side*.047,-.014,-.013));
+       result.cup.palm=Math.max(result.cup.palm,anchor.distanceTo(hand));result.cup.samples++;
+       if(sip===1){
+          const mouth=actor.bones[3].localToWorld(new T.Vector3(0,lipY-head[1],lipZ+.006-head[2]));
+          const top=drink.localToWorld(new T.Vector3(0,.087,-.036));
+          result.cup.lip=Math.max(result.cup.lip,top.distanceTo(mouth))
+       }
+    }
+ }
+}
+check(result.cup.palm<.001&&result.cup.lip<.001,'cup contact',result.cup);
 console.log(JSON.stringify(result));
 assert.deepEqual(result.errors,[]);

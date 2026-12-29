@@ -571,7 +571,7 @@ function ReefFauna10(ctx,lensCode=''){
        butterflies=batch(BUTTERFLY,-1),tangs=batch(TANG,-1),scads=batch(SCAD,1);
  // Coordinates of a stadium measured by arc length. Close neighbours
  // follow offset curves of the *same* turning circle, not a rigid box.
- // A small stagger prevents a parade line, without allowing overtaking.
+ // Fractional chainage and lateral motion stay continuous across the wrap.
  function lane(side,y,lap,d,r,offset,sway){
    return {z:side*8.20,y,d,r,offset,sway,length:4*d+tau*r,lap,sign:lap<0?-1:1}
  }
@@ -595,15 +595,42 @@ function ReefFauna10(ctx,lensCode=''){
  const pelagic=lane(0,9.436,4,5.872,3.786,7.41,.215);
  const eagle=add(rays,pelagic,0,0,0,.988,82,.314);
  add(rays,pelagic,pelagic.length*.529,.404,.186,.844,94,.388);
+ // School members use fixed strings of three to five neighbours. Distances
+ // are in the local frame of the swimming lane, not in camera space. A
+ // longer gap behind a knot of fish gives its last member room to drift.
+ const groups={
+   7:[4,3],8:[3,5],10:[4,3,3],12:[3,5,4],16:[5,3,4,4]
+ };
+ // chainage behind the local leader, signed cross-current offset, depth
+ const shoalShape={
+   3:[[0,-.387,.232],[.526,.451,-.141],[1.538,-.164,-.246]],
+   4:[[0,.409,-.209],[.411,-.473,.067],[1.561,.164,.253],[2.475,-.427,-.164]],
+   5:[[0,.227,.113],[1.01,-.448,-.262],[1.347,.466,.129],[2.139,-.239,.264],[3.106,.327,-.112]]
+ };
  function school(b,lane,n,radius,scale,drift){
-   let head;
-   for(let i=0;i<n;i++){
-    const row=i%2,col=Math.floor(i/2),j=animals.length;
-    const shift=(col*1.268+row*.531+.204*hash(j,34)+.149*sin(col*.919))*-lane.sign;
-    const height=(row-.5)*.182+.157*(hash(j,2)-.5);
-    const speed=b===scads?421:331;
-    const a=add(b,lane,shift,(row-.5)*radius+.107*(hash(j,39)-.5),height,scale*(b===scads?1.146:1.129)*(.82+.19*hash(j,7)),speed+Math.floor(76*hash(j,35)),drift);
-    if(!i)head=a
+   const scad=b===scads,low=b===butterflies,first=animals.length;
+   const stretch=scad?1.062:low?1.046:1.013,vertical=low?1.047:lane.z===0?.759:.928;
+   let lag=0,head;
+   for(let [cell,total] of groups[n].entries()){
+     const shape=shoalShape[total],mirror=hash(first,39+cell)>.5?1:-1;
+     const cue=tau*hash(first,931)+cell*2.139,high=hash(first,495+cell)>.5?1:-1;
+     const width=lane.z===0?radius:1+(radius-.91)*.35;
+     for(let i=0;i<total;i++){
+       const [u,v,h]=shape[i],j=animals.length;
+       const delay=lag+u*stretch,shift=(low?2.15:0)-delay;
+       const across=width*mirror*v+.048*(hash(j,79)-.5);
+       const height=vertical*high*h+.056*(hash(j,2)-.5);
+       const size=scale*(scad?1.146:1.129)*(.82+.19*hash(j,7));
+       const a=add(b,lane,shift*lane.sign,across,height,size,
+         (scad?421:331)+Math.floor(76*hash(j,35)),drift*(low?1:.802));
+       // A neighbour picks up a surge after the animal in front of it.
+       // The last one of each group makes a longer catch-up stroke.
+       a.pod=cell;a.cue=cue-.337*u;a.stroke=i===total-1?.147:.068;
+       a.tempo=8+Math.floor(hash(first,107+cell)*5);
+       a.lift=cue-.472*u;
+       if(!head)head=a
+     }
+     lag+=shape[total-1][0]*stretch+1.786+.386*hash(first,978+cell)
    }
    return head
  }
@@ -640,11 +667,38 @@ function ReefFauna10(ctx,lensCode=''){
  function position(a,t,mesh,rhythm){
    const path=a.path,{d,r,length,sign}=path,j=a.index;
    const slow=t*tau/period,theta=slow*a.swing+a.cycle,k=slow*a.heave+a.beat;
-   const fast=a.family>=BUTTERFLY;
-   const rw=path.sway*sin(theta),radius=r+a.across+rw;
-   const wav=fast?.057:.25,frequency=fast?21:7;
-   const q=(path.offset+path.lap*t*length/period+a.shift+wav*sin(frequency*slow+a.cycle))%length;
-   const u=q<0?q+length:q,D=d*2,S=PI*r;
+   const fast=a.family>=BUTTERFLY,D=d*2,S=PI*r,omega=tau/period;
+   let radius=r+a.across+path.sway*sin(theta);
+   let radial=path.sway*a.swing*omega*cos(theta);
+   let y=path.y+a.level+a.drift*sin(k),dy=a.drift*a.heave*omega*cos(k);
+   let speed=path.lap*length/period;
+   let u=path.offset+speed*t+a.shift;
+   let surge=0;
+   if(fast){
+     const beat=slow*a.tempo+a.cue,stroke=slow*a.heave+a.cycle;
+     const shoal=slow*7+a.lift;
+     const sway=.066*cos(shoal);
+     radius+=sway;
+     radial-=.462*omega*sin(shoal);
+     y+=.066*sin(shoal);
+     dy+=.462*omega*cos(shoal);
+     surge=.37*cos(beat)*a.tempo+a.stroke*a.heave*cos(stroke);
+     u+=sign*(.37*sin(beat)+a.stroke*sin(stroke));
+     speed+=sign*omega*surge;
+     // Delay the outside arc, release the accumulated separation gradually
+     // on exit. Include the derivative in the heading used by the camera.
+     u-=length*Math.floor(u/length);
+     const h=max(min(u-D,D+S-u),min(u-2*D-S,length-u),-u);
+     const q=unit((h+1.36)/3.21);
+     const factor=sign*a.across*.358;
+     const rise=u<D*.5||u>D+S*.5&&u<1.5*D+S||u>2*D+1.5*S?-1:1;
+     u-=factor*q*q*(3-2*q);
+     speed*=1-factor*rise*6*q*(1-q)/3.21
+   }else{
+     u+=.25*sin(7*slow+a.cycle);
+     speed+=.25*7*omega*cos(7*slow+a.cycle)
+   }
+   u-=length*Math.floor(u/length);
    let x,z,dx,dz,turning=false;
    if(u<D){
     x=-d+u;z=-radius;dx=1;dz=0
@@ -657,12 +711,20 @@ function ReefFauna10(ctx,lensCode=''){
    }
    const horizon=max(min(u-D,D+S-u),min(u-2*D-S,length-u),-u);
    const turn=ease(.5+horizon/(fast?.84:1.6));
-   const sp=(path.lap*length/period+wav*frequency*tau/period*cos(frequency*slow+a.cycle))*(turning?radius/r:1);
-   const radial=path.sway*a.swing*tau/period*cos(theta);
-   const y=path.y+a.level+a.drift*sin(k),dy=a.drift*a.heave*tau/period*cos(k);
+   const sp=speed*(turning?radius/r:1);
+   // On an offset circle the tangent speed changes by radius/r. Ease
+   // that difference across a short stretch of the common tangent. Its
+   // derivative is also included in the body and follow-camera heading.
+   let tangent=0;
+   if(fast&&abs(horizon)<.394){
+     const w=.394-abs(horizon),dome=w*w/(4*.394);
+     const end=u>D*.5&&u<1.5*D+S?1:-1;
+     x+=end*dome*(radius/r-1);
+     tangent=end*dome*radial/r+(dx>0?1:-1)*(turning?-1:1)*w/(2*.394)*(radius/r-1)*speed
+   }
    const phase=a.beat+a.beats*slow+.31*sin(theta);
    const pulse=fast?.019*sin(phase):a.family===SHARK?.043*sin(phase):.013*cos(phase);
-   const headingX=sp*dx+(radial+pulse)*dz,headingZ=sp*dz-(radial+pulse)*dx;
+   const headingX=sp*dx+tangent+(radial+pulse)*dz,headingZ=sp*dz-(radial+pulse)*dx;
    const len=sqrt(headingX*headingX+headingZ*headingZ);
    const c=headingX/len,s=headingZ/len;
    const rise=dy+(a.family===TORTOISE?.029*sin(phase):.009*sin(phase));
@@ -673,7 +735,7 @@ function ReefFauna10(ctx,lensCode=''){
    a.p.set(a.side*19+x,y,path.z+z);
    a.forward.set(c*cp,hp,s*cp);a.right.set(-s*co-vx*sn,-vy*sn,c*co-vz*sn);
    a.phase=phase;a.bank=bank;a.bend=sign*turn*scale/radius;
-   a.effort=.904+.062*sin(theta)+.084*turn;
+   a.effort=.904+.062*sin(theta)+.084*turn+.005*surge;
    temp.set(
     a.forward.x*scale,(vx*co-s*sn)*scale,a.right.x*scale,a.p.x,
     a.forward.y*scale,vy*co*scale,a.right.y*scale,a.p.y,

@@ -22,7 +22,7 @@ const Shopfront10=(()=>{
     if(tables.has(id))return id;
     if(!id||typeof name!=='string'||![x,y,z,a].every(Number.isFinite)||!goods?.length)
       throw new Error('柜台数据有误 '+id);
-    const b={id,name,x,y,z,a,c:cos(a),s:sin(a),goods,points:null,gallery:!!desc.gallery};
+    const b={id,name,x,y,z,a,c:cos(a),s:sin(a),goods,points:null,gallery:!!desc.gallery,marketBay:!!desc.marketBay};
     let radius=0;
     for(const row of goods){
        if(!Object.hasOwn(items,row.key)||![row.x,row.y,row.z,row.scale??1,row.turn??0].every(Number.isFinite)||!(row.scale==null||row.scale>0))throw Error('商品位置有误 '+id+'/'+row.key);
@@ -89,10 +89,12 @@ const Shopfront10=(()=>{
       const x=b.x+b.c*row.x+b.s*row.z,y=b.y+row.y,z=b.z+b.c*row.z-b.s*row.x;
       const tagZ=scale*(row.tagZ??.3),tagY=scale*(row.tagY??0);
       const tilt=row.tagTilt??(tagY<-.025?-.08:row.y>1.63?-.064:row.y>1.17?-.282:-.485);
-      const inset=tagZ+.031*sin(tilt)+.0028*cos(tilt);
+      // A flat shelf-edge strip is printed by the stocked case. Its
+      // touch target is the strip itself, separate from the brass clip.
+      const strip=row.edgeCard,inset=strip?strip.z-row.z:tagZ+.031*sin(tilt)+.0028*cos(tilt);
       return {table:b,index:i,key:row.key,scale,angle,s,c,head:row.head??Infinity,spill:spill[row.shelf]||neutral,label:row.label!==false,x,y,z,
         tagZ,tagY,clip:row.clip??(tagY<-.025),tagW:.098,tilt,cardX:x+s*inset,cardZ:z+c*inset,
-        cardY:y+tagY+.005+.031*cos(tilt)-.0028*sin(tilt),spare:null}
+        cardY:strip?y-strip.drop:y+tagY+.005+.031*cos(tilt)-.0028*sin(tilt),edgeCard:strip,spare:null}
     });
     arrange(b);
     return b.points
@@ -212,6 +214,10 @@ const Shopfront10=(()=>{
  }
  function product(key){
    if(stock.has(key))return stock.get(key);
+   const pour=typeof Pour103!=='undefined'&&Pour103.product(key,batch);
+   if(pour){pour.tag=paper(key);stock.set(key,pour);return pour}
+   const pastry=typeof Patisserie103!=='undefined'&&Patisserie103.product(key,batch,()=>focus?.item||looking);
+   if(pastry){pastry.tag=paper(key);stock.set(key,pastry);return pastry}
    const group=new T.Group(),m=R8.model(group,false);
    const height=Garment10.make(m,key)||Pantry10.make(m,key)||Goods10.make(m,key);
    if(!height)throw Error('缺少实物模型 '+key);
@@ -287,7 +293,9 @@ const Shopfront10=(()=>{
    let best=null;
    for(const row of nearby){
       const r2=(row.x-x)**2+(row.z-z)**2;
-      const range=row.gallery?radius+12:radius;
+      // Keep the ground floor market visible from the entrance, without
+      // opting it into the two-storey retail gallery or its vertical span.
+      const range=row.gallery||row.marketBay?radius+12:radius;
       if(abs(row.y-y)>(row.gallery?7.27:5.46)||r2>(range+row.radius)**2)continue;
       for(const v of materialize(row)){
          const dist=(v.x-x)**2+(v.z-z)**2+(v.y-y)**2;
@@ -307,7 +315,9 @@ const Shopfront10=(()=>{
             const twist=pick?focus.pan:0,rise=min(items[v.key].cloth?.037:.064,v.head-(v.y-v.table.y)-obj.height*v.scale);
             const lift=pick?max(0,rise)*R8.smooth(0,.247,focus.age):0;
             const pose=matrixAt(v.x,v.y+lift,v.z,v.angle+twist,v.scale);
-            for(const mesh of obj.detail)mesh.add(pose,pick?null:v,v.spill);
+            const closeRange=quality===0?1.27:quality===1?2.08:3.12;
+            const pieces=obj.display?obj.display(v,pick||looking===v||dist<(closeRange*v.scale)**2):obj.detail;
+            for(const mesh of pieces)mesh.add(pose,pick?null:v,v.spill);
             drawn++;
             shadow.add(matrixAt(v.x,v.y+.002,v.z,v.angle,v.scale*(items[v.key].cloth?.664:.624)),v);
             if(looking===v)best=v;
@@ -352,6 +362,8 @@ const Shopfront10=(()=>{
       buf.clearUpdateRanges?.();buf.addUpdateRange?.(0,16*mesh.count);buf.needsUpdate=true
    }
  }
+ if(typeof Patisserie103!=='undefined')Patisserie103.seed(batch);
+ if(typeof Pour103!=='undefined')Pour103.seed(batch);
  detailCallbacks.push(render);
 
  // Pick the actual display in the line of sight. A shelf on another
@@ -366,7 +378,7 @@ const Shopfront10=(()=>{
     if(strict&&miss>.026&&t>.09){
        // A tap on the card or the neighbouring refill belongs to the same
        // paid SKU. Keep the original centre authoritative in a tight bay.
-       if(v.label){
+       if(v.label||v.edgeCard){
           const a=v.cardX-eye.x,b=v.cardY-eye.y,c=v.cardZ-eye.z,d=a*aim.x+b*aim.y+c*aim.z;
           const r=hypot(a-d*aim.x,b-d*aim.y,c-d*aim.z);
           if(r<.07)miss=min(miss,r+.014)

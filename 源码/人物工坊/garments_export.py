@@ -6,7 +6,7 @@ from mesh_source import ORIGIN, JOINTS, encode, from_blender
 
 # Compact shading classes. Stored in a vertex attribute to share a single
 # draw per skinned outfit or hairstyle, independent of the number of locks.
-SURFACES=("surface","hair","ribbon","metal","pearl","flower","cotton","shirt","stripe","trim","thread","canvas","sole","lining","skin")
+SURFACES=("surface","hair","ribbon","metal","pearl","flower","cotton","shirt","stripe","trim","thread","canvas","sole","lining","skin","strand")
 
 def relative(o):
     root=o
@@ -22,6 +22,11 @@ def collect(objects):
     indices=[]
     count=0
     with_skin=any(o.type=='MESH' and len(o.vertex_groups)>0 for o in objects)
+    # The dynamic rows must precede embroidery, which lives in another
+    # collection and may otherwise precede the pleats after a reload.
+    if objects and objects[0].get('cut')=='waist-red':
+        objects=sorted(objects,key=lambda o:0 if o.get('pleat_rows') or len(o.data.vertices)==8*85 else 1)
+        assert len(objects[0].data.vertices)==8*85
     for obj in objects:
         item=obj.evaluated_get(deps)
         g=item.to_mesh()

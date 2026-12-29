@@ -145,7 +145,14 @@ def journey(raw):
         if isinstance(raw.get(key),(float,int)) and math.isfinite(raw[key]):
             out[key]=round(max(-1e12,min(raw[key],1e12)),5)
     return out
-def sync(d):
+def mark_local_load(now):
+    # A second loopback tab shares this GPU. A one-sided, expiring hint
+    # is stored on the *existing* seat only, never in the peer payload.
+    active = [s for s in SEATS if s and now - s['last'] < 12]
+    if len(active) == 1 and active[0].get('local'):
+        active[0]['preparing'] = now + 70
+
+def sync(d, local=False):
     now=time.monotonic()
     ident=d.get('id')
     if not isinstance(ident,str) or not re.fullmatch('[a-z0-9]{10,70}',ident):raise ValueError
@@ -166,7 +173,12 @@ def sync(d):
     pos['parked']=bool(d.get('parked'));pos['bx']=number(d,'bx',9700);pos['bz']=number(d,'bz',9700);pos['byaw']=number(d,'byaw',100000)
     pos['chat']=str(d.get('chat') or '')[:46];pos['mode']=str(d.get('mode') or '')[:18]
     pos['seq']=str(d.get('seq') or '')[:22]
-    SEATS[seat]={'id':ident,'last':now,'pos':pos}
+    preparing=(SEATS[seat] or {}).get('preparing',0) if local else 0
+    SEATS[seat]={'id':ident,'last':now,'pos':pos,'local':local}
+    if SEATS[1-seat]:
+        SEATS[1-seat].pop('preparing', None)
+    elif now < preparing:
+        SEATS[seat]['preparing']=preparing
     for k in list(d.get('stamps',[]))[:32]:
         if isinstance(k,str) and re.fullmatch('[a-z0-9_-]{1,18}',k) and len(shared['stamps'])<48:shared['stamps'].add(k)
     for k in ('dark','screen'):
@@ -175,6 +187,8 @@ def sync(d):
     partner=SEATS[1-seat]
     civic_state={'clock':accounts.clock.packet(d.get('clock')),
                  'civicRevision':accounts.revision} if accounts else {}
+    if not partner and now < preparing:
+        civic_state['localLoad']=True
     return {**civic_state,'seat':seat,'peer':partner['pos'] if partner else None,'age':round(now-partner['last'],1) if partner else 0,
             'dark':shared['dark'],'sky':shared['sky'],'screen':shared['screen'],'time':round(now-shared['start'],2),'stamps':sorted(shared['stamps'])}
 class Handler(BaseHTTPRequestHandler):
@@ -198,7 +212,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.ok():return self.reply(b'{}',code=403)
         target=urlsplit(self.path).path
-        if target==entry:return self.reply(GAME.read_bytes().replace(b'<!--ROOM-->',config),'text/html')
+        if target==entry:
+            if self.client_address[0]=='127.0.0.1':
+                with lock:mark_local_load(time.monotonic())
+            return self.reply(GAME.read_bytes().replace(b'<!--ROOM-->',config),'text/html')
         if target==entry+'room.svg' and qr:return self.reply(qr,'image/svg+xml')
         if target=='/' and self.client_address[0]=='127.0.0.1':
             self.send_response(302);self.send_header('Location',entry);self.send_header('Content-Length','0');self.end_headers();return
@@ -249,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<4096:raise ValueError
             payload=json.loads(self.rfile.read(n))
             if not isinstance(payload,dict):raise ValueError
-            with lock:reply=sync(payload)
+            with lock:reply=sync(payload, self.client_address[0]=='127.0.0.1')
             self.reply(json.dumps(reply,ensure_ascii=False).encode())
         except (TypeError,ValueError,AttributeError,OverflowError,RecursionError,CookieError):
             self.close_connection=True;return self.reply(b'{}',code=400)

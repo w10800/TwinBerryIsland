@@ -41,6 +41,7 @@ async function network(){
    if(s.peer&&!state.peer)toast(peerNow()+'已到岛上 · T 键打招呼',3);
    if(!s.peer&&state.peer)toast('同伴暂时离开了岛。');
    state.peer=s.peer;state.ping=performance.now()-tm;
+   state.localLoadUntil=s.localLoad&&!s.peer?performance.now()+480:0;
    state.timeDiff=s.time-state.time;Trips.sync(s.time,state.ping);Trips.seenRemote();
    if(pendingDusk===sentDusk)pendingDusk=null;
    if(pendingScreen===pkt.screen)pendingScreen=null;

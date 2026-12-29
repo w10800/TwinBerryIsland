@@ -32,7 +32,8 @@ const Style103=(()=>{
      const hat=!v.hat||v.hat==='classic'?(red?'straw':'cap'):v.hat;
      const include=new Set(['all','canvas',top,bottom,hat,v.glasses||'none']);
      if(top!=='resort')include.add('casual');
-     if(top!=='resort'||red)include.add('belt');
+     if(red&&top==='resort'&&bottom==='skirt')include.add('waist');
+     else if(top!=='resort'||red)include.add('belt');
      if(red&&(!v.hair||v.hair==='braid'))include.add('temple');
      if(top==='sailor'||top==='tee')include.add('knit');
      const key=Array.from(include).join('/');

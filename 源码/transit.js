@@ -22,7 +22,7 @@ const Transit9=(()=>{
     graph.set(vertex.id,[])
  };
  for(let [i,q] of junctions.entries()){
-   let node={x:q.x,z:q.z,id:'cross'+i};mark(q.ns,node);mark(q.ew,node)
+   let node={x:q.x,z:q.z,q,id:'cross'+i};mark(q.ns,node);mark(q.ew,node)
  }
  setFrame();
  for(let [i,[id,title,desc]] of timetable.entries()){
@@ -40,11 +40,13 @@ const Transit9=(()=>{
      {stations:names,index:names.indexOf(title),line:north?'T2':'T1',accentIndex:hue});
    for(let [u,v,w,d,yaw,b,h,k] of stop.boxes)bodyAt(pad.x+u*cos(angle)+v*sin(angle),pad.z-u*sin(angle)+v*cos(angle),w,d,b+pad.y,h+pad.y,k,yaw+angle/rad);
    const entry=line.at(a.d,offset-direction*.794),key='bus'+id;
-   const s={...a,num:i,title,desc,angle,key,entry,dir:direction,stop};
+   const opposite=line.at(a.d,-direction*5.471);
+   const s={...a,num:i,title,desc,angle,key,entry,opposite,dir:direction,stop};
    mark(a.line,s);stations.push(s);
    Trips.point(key,'接驳 · '+title,entry.x,entry.y,entry.z,Math.atan2(-sin(angle),cos(angle)),.03,desc,4.6);
    const act=()=>Life9.open('shuttle',i);
    R8.action(entry.x,entry.y,entry.z,3.66,'免费乘车 · '+title,act,()=>abs(P.y-entry.y)<1,.61);
+   R8.action(opposite.x,opposite.y,opposite.z,1.852,'免费乘车 · '+title,act,()=>abs(P.y-opposite.y)<1,.61);
    Trips.shortcuts[key]=act;
    recorded.lamps.push([pad.x,pad.y+2.69,pad.z])
  }
@@ -76,46 +78,139 @@ const Transit9=(()=>{
    while(k!==a.id){
      const step=prior.get(k);links.unshift({...step});k=step.from.id
    }
-   for(let i=links.length-1;i>0;i--)if(links[i-1].name===links[i].name){
+   for(let i=links.length-1;i>0;i--)if(links[i-1].name===links[i].name&&!links[i].from.q?.circle){
      links[i-1].to=links[i].to;links[i-1].weight+=links[i].weight;links.splice(i,1)
    }
    return links
  }
+ // Geometric tangent stations are shared with the painted circulation
+ // lanes. Keep these vertices even on a through service.
+ function connector(e,next){
+   const q=e.to.q;
+   const a=lines[e.name].at(e.to.d),b=lines[next.name].at(next.from.d);
+   if(q.circle){
+      const pts=Roads9.orbit(q,e.dir*a.tx,e.dir*a.tz,next.dir*b.tx,next.dir*b.tz);
+      return {inset:q.circle.reach,outset:q.circle.reach,pts,circle:true}
+   }
+   const inset=min(9.7,e.weight*.362),outset=min(9.7,next.weight*.362);
+   const start=position(e,e.weight-inset),target=position(next,outset);
+   const f=position(e,e.weight),g=position(next,0);
+   const control=new V(f.x+g.x-q.x,(f.y+g.y)/2,f.z+g.z-q.z);
+   return {inset,outset,pts:new T.QuadraticBezierCurve3(start,control,target).getPoints(14)}
+ }
+ function position(leg,d){
+   // Pull up parallel to the kerb on the service's own side. A bus
+   // at rest leaves a 25 cm door gap instead of stopping in traffic.
+   const remaining=min(leg.from.q?Infinity:d,leg.to.q?Infinity:leg.weight-d);
+   const lane=3.53-1.39*R8.smooth(2.4,17.2,remaining);
+   const p=lines[leg.name].at(leg.from.d+leg.dir*d,lane*leg.dir);
+   return new V(p.x,p.y+.008,p.z)
+ }
+ // A bounded longitudinal acceleration at every approach and departure.
+ // The distance clock is shared by ambient traffic, passengers and peers.
+ function schedule(length,slow){
+   const cap=12.8,rate=3.27,segments=[];
+   let duration=0,d=0,v=0;
+   function leg(l,a){
+      if(l<1e-7)return;
+      const speed=sqrt(max(0,v*v+2*a*l)),t=2*l/(v+speed);
+      segments.push({d,v,a,start:duration,end:duration+t});
+      d+=l;v=speed;duration+=t
+   }
+   function run(end,speed){
+      const len=end-d,peak=min(cap,sqrt(rate*len+.5*(v*v+speed*speed)));
+      const rise=(peak*peak-v*v)/(2*rate),fall=(peak*peak-speed*speed)/(2*rate);
+      leg(rise,rate);leg(len-rise-fall,0);leg(fall,-rate);
+      v=speed;d=end
+   }
+   for(const a of slow){
+      run(a.a,a.ring?3.41:3.92);leg(a.b-d,0)
+   }
+   run(length,0);
+   const meters=time=>{
+      if(time<=0)return 0;
+      for(const l of segments)if(time<l.end){
+         const t=time-l.start;
+         return min(length,l.d+t*(l.v+t*.5*l.a))
+      }
+      return length
+   };
+   return {duration,meters,speed:cap}
+ }
+ // Offset lanes have different lengths on the inner and outer arcs.
+ // Share the same chord samples with the trip planner, once per arm.
+ const runs=new Map();
+ function roadLength(e,start,end){
+    const key=[e.name,e.dir,e.from.id,e.to.id,start,end].join('/');
+    if(runs.has(key))return runs.get(key);
+    const n=Math.ceil((end-start)/2.8);
+    let p=position(e,start),l=0;
+    for(let j=1;j<=n;j++){
+       const q=position(e,start+(end-start)*j/n);
+       l+=q.distanceTo(p);p=q
+    }
+    runs.set(key,l);return l
+ }
+ function plan(a,b){
+   const legs=shortest(a,b),slow=[];
+   let length=0,from=0;
+   for(let [i,e] of legs.entries()){
+      const c=legs[i+1]?connector(e,legs[i+1]):null;
+      length+=roadLength(e,from,e.weight-(c?.inset||0));
+      if(!c)break;
+      from=c.outset;
+      const start=length;
+      for(let j=1;j<c.pts.length;j++)length+=c.pts[j].distanceTo(c.pts[j-1]);
+      slow.push({a:start,b:length,ring:c.circle})
+   }
+   return length?{length,duration:schedule(length,slow).duration}:{length:Infinity,duration:Infinity}
+ }
  function trace(a,b){
    const k=a.id+'/'+b.id;if(memo.has(k))return memo.get(k);
    const legs=shortest(a,b);if(!legs.length)return null;
-   const points=[];
-   const at=(leg,d)=>{
-     let p=lines[leg.name].at(leg.from.d+leg.dir*d,2.14*leg.dir);
-     return new V(p.x,p.y+.008,p.z)
+   const points=[],segments=[];
+   const add=p=>{
+      if(!points.length||points.at(-1).distanceTo(p)>.024)points.push(p)
    };
+   let start=0;
    for(let [i,e] of legs.entries()){
-     const next=legs[i+1],start=i>0?min(9.7,e.weight*.362):0,end=e.weight-(next?min(9.7,e.weight*.362):0);
-     for(let j=start;j<end;j+=2.8)points.push(at(e,j));
-     const last=at(e,end);points.push(last);
-     if(next){
-       const f=at(e,e.weight),g=at(next,0);
-       const centre=new V(f.x+g.x-e.to.x,(f.y+g.y)/2,f.z+g.z-e.to.z);
-       const target=at(next,min(9.7,next.weight*.362));
-       const curve=new T.QuadraticBezierCurve3(last,centre,target);
-       for(let j=1;j<10;j++)points.push(curve.getPoint(j*.1))
-     }
+      const next=legs[i+1],turn=next?connector(e,next):null;
+      const end=e.weight-(turn?.inset||0),n=Math.ceil((end-start)/2.8);
+      for(let j=0;j<n;j++)add(position(e,start+(end-start)*j/n));
+      add(position(e,end));
+      if(turn){
+         const a=points.length-1;
+         for(const p of turn.pts)add(p);
+         segments.push({a,b:points.length-1,ring:turn.circle});
+         start=turn.outset
+      }
    }
-   // Avoid tiny intervals at the joins between cubic and quadratic pieces.
-   const knots=points.filter((p,i)=>!i||p.distanceTo(points[i-1])>.243||i===points.length-1);
-   const curve=new T.CatmullRomCurve3(knots,false,'centripetal');
-   curve.arcLengthDivisions=knots.length*2+220;curve.updateArcLengths();
-   const length=curve.getLength(),speed=min(12.8,sqrt(3.66*length)),ramp=speed/3.89;
-   const meters=t=>t<0?0:t<ramp?.5*speed*t*t/ramp:t>duration?length:t>duration-ramp?length-.5*speed*(duration-t)**2/ramp:speed*(t-.5*ramp);
-   const duration=length/speed+ramp;
+   const curve=new T.CatmullRomCurve3(points,false,'centripetal');
+   const resolution=4;
+   curve.arcLengthDivisions=(points.length-1)*resolution;
+   const lengths=curve.getLengths(curve.arcLengthDivisions),length=lengths.at(-1);
+   const slow=segments.map(s=>({a:lengths[s.a*resolution],b:lengths[s.b*resolution],ring:s.ring}));
+   const {duration,meters,speed}=schedule(length,slow);
    const sample=d=>curve.getPointAt(clamp(d/length,0,1));
+   const map=()=>{
+      const line=[],add=(lo,hi,stride)=>{
+         const n=Math.ceil((hi-lo)/stride);
+         for(let j=0;j<n;j++){
+            const p=sample(lo+(hi-lo)*j/n);line.push([p.x,p.z])
+         }
+      };
+      let d=0;
+      for(const seg of slow){add(d,seg.a,8);add(seg.a,seg.b,.811);d=seg.b}
+      add(d,length,8);const p=sample(length);line.push([p.x,p.z]);
+      return line
+   };
    const yaw=d=>{const p=sample(d-.5),q=sample(d+.5);return Math.atan2(q.x-p.x,p.z-q.z)};
    function pose(d){
     const p=sample(d),dir=yaw(d);
     const steer=clamp(-shortAngle(yaw(d+2)-yaw(d-2))*.943,-.42,.42);
     return {x:p.x,y:p.y,z:p.z,yaw:dir,steer}
    }
-   const route={a,b,length,duration,speed,pose,meters,curve,legs};
+   const route={a,b,length,duration,speed,pose,meters,curve,legs,slow,map};
    if(memo.size>24)memo.delete(memo.keys().next().value);
    memo.set(k,route);return route
  }
@@ -262,9 +357,8 @@ const Transit9=(()=>{
  // The map asks for service costs before anyone has boarded. Survey the
  // road graph only, and construct the spline just for the chosen journey.
  function metres(a,b){
-   const route=shortest(a,b);
-   return route.length?route.reduce((n,v)=>n+v.weight,0):Infinity
+   return plan(a,b).length||Infinity
  }
- return {stations,trace,metres,ride,contact,ceiling,nearest,group,fleet,traffic}
+ return {stations,trace,metres,plan,ride,contact,ceiling,nearest,group,fleet,traffic}
 })();
 partial9.road=Transit9;

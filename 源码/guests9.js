@@ -303,30 +303,48 @@ const Guests9=(()=>{
  // A hanging load follows the palm. For a book or drink, the desired
  // contact is on the prop instead. Solve the arm in two segments with a
  // backward and downward elbow guide, keeping the wrist rotation local.
- const palm9=new V(),elbow9=new V(),target9=new V(),start9=new V();
+ const palm9=new V(),elbow9=new V(),target9=new V();
  const ray9=new V(),down9=new V(0,-1,0),lower9=new V(),rot9=new T.Quaternion();
  const mouth9=new V(),lip9=new V(),placement9=new V();
+ const teacup9=new T.Euler(),grip9=new T.Quaternion(),undo9=new T.Quaternion();
  function hold(a,side,o,x,y,z,style){
    const i=side>0?4:10,arm=a.bones[i],fore=a.bones[i+1],hand=a.bones[i+2];
    const reading=style==='book'||style==='guide';
-   const phone=style==='read',cup=style==='cup';
-   hand.rotation.set(reading?-.153:cup?.051:-.166,side*(reading?.307:phone?.179:.153),side*(reading?-.136:.057));
-   lower9.set(-side*.027,-.083,.007).applyQuaternion(hand.quaternion).add(hand.position);
+   const phone=style==='read',cup=style==='cup',china=style==='china';
+   const small=a.type==='guide'||a.type==='host';
+   if(china){
+     // Turn the palm with the handle. The thumb rests on its crown and
+     // the first finger curls around the outer rail, not the hot bowl.
+     teacup9.set(small?-1.569:-1.486,side*(small?-.087:-.003),-side*.267,'YXZ');
+     arm.parent.getWorldQuaternion(grip9).invert().multiply(o.quaternion);
+     if(side<0)grip9.multiply(undo9.setFromAxisAngle(down9,PI));
+     grip9.multiply(undo9.setFromEuler(teacup9));
+     lower9.copy(hand.position)
+   }else{
+     hand.rotation.set(reading?-.153:cup?.051:-.166,side*(reading?.307:phone?.179:.153),side*(reading?-.136:.057));
+     lower9.set(-side*.027,-.083,.007).applyQuaternion(hand.quaternion).add(hand.position)
+   }
    const A=fore.position.length(),B=lower9.length();
    o.localToWorld(target9.set(x,y,z));
-   arm.getWorldPosition(start9);
-   ray9.subVectors(target9,start9);
-   const d=clamp(ray9.length()/a.scale,abs(B-A)+.0007,A+B-.001);
+   // Project the contact into the actual shoulder frame. A scalar
+   // avatar height cannot undo the wardrobe's separate X/Z scaling.
+   arm.parent.worldToLocal(target9);
+   if(china){
+     palm9.set(-side*(small?.039:.045),small?-.091:-.095,.023);
+     target9.sub(palm9.applyQuaternion(grip9))
+   }
+   ray9.subVectors(target9,arm.position);
+   const d=clamp(ray9.length(),abs(B-A)+.0007,A+B-.001);
    ray9.normalize();
    const along=(A*A-B*B+d*d)/(2*d);
-   elbow9.set(side*(cup?.173:.119),-.943,-.717).applyQuaternion(a.root.quaternion);
+   elbow9.set(side*(china?1:cup?.173:.119),-.943,china?-1.11:-.717);
    elbow9.addScaledVector(ray9,-ray9.dot(elbow9)).normalize();
    elbow9.multiplyScalar(sqrt(max(.000001,A*A-along*along))).addScaledVector(ray9,along);
    ray9.multiplyScalar(d).sub(elbow9);
-   arm.parent.getWorldQuaternion(rot9).invert();
-   arm.quaternion.setFromUnitVectors(down9,elbow9.normalize().applyQuaternion(rot9));
-   arm.getWorldQuaternion(rot9).invert();
-   fore.quaternion.setFromUnitVectors(lower9.normalize(),ray9.normalize().applyQuaternion(rot9))
+   arm.quaternion.setFromUnitVectors(down9,elbow9.normalize());
+   rot9.copy(arm.quaternion).invert();
+   fore.quaternion.setFromUnitVectors(lower9.normalize(),ray9.normalize().applyQuaternion(rot9));
+   if(china)hand.quaternion.copy(fore.quaternion).invert().multiply(rot9).multiply(grip9)
  }
  function hanging(s,t){
    const {actor:a,lane:p,prop:o}=s;
@@ -387,16 +405,28 @@ const Guests9=(()=>{
    if(item==='case'||item==='tote'||item==='basket'){
      hanging(s,t)
    }else if(item==='cup'){
-     const sip=s.sip,pitch=-.025-.456*sip;
+     const sip=s.sip,china=s.tea,pitch=china?-.014-.261*sip:-.025-.456*sip;
      const x=scale*k*.173,z=seat?.349:.353;
-     pose(x,shoulderY-.135+breath,z,pitch,0,.023*k);
+     pose(china?scale*k*.114:x,shoulderY-(china?.159:.135)+breath,z,pitch,0,china?0:.023*k);
      // Pin the drinking aperture to the lips at the top of a sip, including
      // the actor's current nod, breathing and small side-to-side head turn.
-     a.bones[3].localToWorld(mouth9.set(0,-.041,.112));
-     lip9.set(0,.087,-.036).applyQuaternion(o.quaternion);
+     const [lipY,lipZ]=FaceArt103.settings[a.type],head=casts[a.type].joints[3];
+     const offset=china?(a.type==='coach'?.0069:a.type==='ranger'?.0037:.0029):.006;
+     a.bones[3].localToWorld(mouth9.set(0,lipY-head[1],lipZ+offset-head[2]));
+     if(china)lip9.set(0,.08791,-.0524);
+     else lip9.set(0,.087,-.036);
+     lip9.applyQuaternion(o.quaternion);
      placement9.subVectors(mouth9,lip9);
      o.position.lerp(placement9,sip);
-     hold(a,k,o,k*.047,-.014,-.013,item);
+     if(china){
+       // The round lip stays at the mouth as the ear turns forward.
+       // Sweep out over the lap to leave room for the bent elbow.
+       o.rotateY((k<0?PI:0)-k*.65*sip);
+       const arc=.062*sin(PI*sip);
+       o.position.x+=d*arc;o.position.z+=c*arc;
+       const small=a.type==='guide'||a.type==='host';
+       hold(a,k,o,small?.08065:.0867,small?.0501:.05,k*.00515,'china')
+     }else hold(a,k,o,k*.047,-.014,-.013,item);
      if(seat){
        const i=k>0?10:4;
        a.bones[i].rotation.set(-.213,-k*.121,-k*.049);
@@ -412,7 +442,7 @@ const Guests9=(()=>{
      pose(k*.012,shoulderY-.247+.127*h+breath,seat?.322:.349,.809-.233*h,-k*.016);
      for(let side of [-1,1])hold(a,side,o,side*.153,-.047,-.019,item)
    }
-   if(s.skin?.morphTargetInfluences)s.skin.morphTargetInfluences[3]=item==='read'?.529:item==='cup'?.71:.888
+   if(s.skin?.morphTargetInfluences)s.skin.morphTargetInfluences[3]=item==='read'?.529:s.tea?1:item==='cup'?.71:.888
  }
 
 
@@ -576,6 +606,7 @@ const Guests9=(()=>{
  function remove(s){
    s.actor.root.removeFromParent();s.shadow.removeFromParent();
    if(s.prop)s.prop.removeFromParent();
+   if(s.tea){WindowSet103.tea(s.x,s.z,false);s.tea=null}
    s.lane=null;s.prop=null;s.velocity=0;s.carryRadius=0
  }
  function assign(p,t){
@@ -604,7 +635,8 @@ const Guests9=(()=>{
    s.yaw=p.sit?p.look:Math.atan2(a.x-s.x,a.z-s.z);
    s.height=p.sit?1.488:1.878;
    s.carryRadius=p.item==='case'?.183:p.item==='basket'?.189:p.item==='tote'?.142:0;
-   s.prop=portable(p.item);
+   s.tea=p.v.id==='tide'&&p.sit&&p.item==='cup'?WindowSet103.tea(s.x,s.z,true):null;
+   s.prop=s.tea||portable(p.item);
    s.pull=p.item==='case'?s.prop.getObjectByName('伸缩拉杆'):null;
    const shades=[0xd5e7e3,0xffdab8,0xd4defc,0xfaeeb5,0xeab5ad,0xbfdad1];
    for(let mat of s.materials)mat.color.set(shades[(s.slot+p.i)%shades.length]);

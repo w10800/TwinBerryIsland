@@ -1,0 +1,102 @@
+{
+  "layout": {
+    "placements": 2180,
+    "sha": "47805e1a7680522f9668cc2da9d5dd3f4dc67604677d946c93f606bdd1af1a67",
+    "sameAsBaseline": true,
+    "total": 106.64299290455018,
+    "length": 1614.1663404700057
+  },
+  "cost": {
+    "before": {
+      "allExpress": {
+        "tris": 174756,
+        "calls": 114
+      },
+      "nearCar": {
+        "tris": 12580,
+        "calls": 15
+      },
+      "incline": {
+        "tris": 11520,
+        "calls": 13
+      }
+    },
+    "after": {
+      "allExpress": {
+        "tris": 262012,
+        "calls": 122
+      },
+      "nearCar": {
+        "tris": 41104,
+        "calls": 19
+      },
+      "incline": {
+        "tris": 24976,
+        "calls": 14
+      }
+    },
+    "far": {
+      "allExpress": {
+        "tris": 186596,
+        "calls": 98
+      },
+      "nearCar": {
+        "tris": 6792,
+        "calls": 14
+      },
+      "incline": {
+        "tris": 11464,
+        "calls": 14
+      }
+    }
+  },
+  "incline": {
+    "seats": 4,
+    "sharedGrip": true,
+    "glassGap": 42.3,
+    "belowGrip": 73.558,
+    "barEnd": 489,
+    "postClampOverlap": 7,
+    "apronOverlap": 1,
+    "roofOverlap": 2.5,
+    "doorClearance": 115,
+    "aisleFromCentre": 858,
+    "gripToSeatRoot": 222.3
+  },
+  "assembly": {
+    "wheelRadius": 218,
+    "tread": [
+      684,
+      813
+    ],
+    "flangeOuter": 678,
+    "deckClear": 23.96,
+    "truckDeckGap": 0,
+    "flangeTieGap": 116.96
+  },
+  "track": {
+    "crownQuads": 1264,
+    "topY": [
+      -362,
+      -362
+    ],
+    "samples": 77376,
+    "maxLateral": 3.912,
+    "maxAxleSlide": 33.631,
+    "maxYawDegrees": 1.40095,
+    "maxTreadDatumError": 0,
+    "maxMeshLift": 0,
+    "maxMeshInset": 0,
+    "minFlangeGap": 27.088,
+    "minFlatMargin": 21.088
+  },
+  "geometry": {
+    "soleTraces": 96,
+    "seatBoxes": 8,
+    "maxFloorGap": 0,
+    "deckToBolster": 0,
+    "beamCrownGap": 194,
+    "cycleEdgeGap": 28.353,
+    "greenwayRailGap": 9.714
+  }
+}

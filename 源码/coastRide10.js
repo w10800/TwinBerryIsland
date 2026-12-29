@@ -511,9 +511,27 @@ function scenicCoach10(options){
       if(safe<1)return safe
    }
    const x=user.x-p.x,z=user.z-p.z,u=x*p.s-z*p.c;
-   if(u<0||abs(x*p.c+z*p.s)>1.298+r)return 1;
-   const y=user.y-p.y-u*Math.tan(p.pitch);
+   if(u<0)return 1;
+   const y=user.y-p.y-u*Math.tan(p.pitch),side=abs(x*p.c+z*p.s);
    if(y>3.472||y< -1.836)return 1;
+   // The A3 crosses two pedestrian axes at the terminal and both sides
+   // of the campus rotary. Only activate on surveyed straight approaches.
+   const hall=cfg.harbor&&p.leg===3&&abs(p.s)>.99999&&abs(user.x-2700)<6.91&&
+      min(abs(p.z-66.913),abs(p.z-43.586))<.036;
+   const campus=cfg.harbor&&abs(p.c)>.99999&&abs(abs(p.x-2440)-18.875)<.036&&
+      abs(abs(user.z-727)-22.15)<2.71;
+   if(hall||campus){
+      const face=hall?(2700-p.x)*p.s:(p.z-(user.z<727?704.85:749.15))*p.c;
+      const movingIn=user===P&&(hall?z*velZ:x*velX)<-.09;
+      if(face>4.72&&side<4.58&&movingIn){
+         return clamp((face-6.26)/(2+p.speed*.72),0,1)
+      }
+      // A passenger already alongside has to wait for the rear axle.
+      // The safety band for *approaching* actors is deliberately wider
+      // than the hard body. Do not pin the bus inside that extra band.
+      if(user===P&&!state.travel&&!state.boat&&u<3.561+bodyRadius&&side>=1.236+bodyRadius)return 1
+   }
+   if(side>1.298+r)return 1;
    return clamp((u-4.073-r)/(1.792+p.speed*.822),0,1)
  }
  function next(leg,lead=0){

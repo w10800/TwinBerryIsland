@@ -94,7 +94,12 @@ const ready=new Promise((resolve,reject)=>{
     await until(()=>!data(d).kind&&!data(a).kind,112000);
     for(const p of [a,d]){
        const peer=pack.get(p).peer;
-       assert(Math.hypot(peer.x-2432.945,peer.z-750.3)<4.1);
+       // The new rotary displaced the former in-road platform. A3
+       // southbound now unloads at the west kerb at z=777 m. Check
+       // the usable pavement, the alighting span and the raised datum.
+       console.log('南屿大学城 · 西站台实测',peer.x,peer.y,peer.z);
+       assert(Math.hypot(peer.x-2417.85,peer.z-777)<2.08&&
+           peer.x>2416&&peer.x<2419.5&&Math.abs(peer.y-16.734)<.17);
        assert(!/海风号/.test(peer.mode));
     }
     await screen(a,'campus');await screen(d,'campus');

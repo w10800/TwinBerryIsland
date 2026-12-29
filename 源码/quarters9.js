@@ -255,7 +255,7 @@ const Quarters9=(()=>{
  // and the junction supplies the missing pieces including the crosswalks.
  function districtWays(){
    const main={half:8,road:5,y:lane,ink:0x676e71};
-   const side={half:4.43,road:2.85,y:1.657,ink:0xaa9681};
+   const side={half:4.43,road:2.85,y:1.657,ink:0x6a7476};
    const lake={half:4.43,road:4.43*.667,y:1.657,ink:0x556377};
    const chalk=0xf6ebcc,brassLine=0xe0b159,cycle=0x3e827d,stone=0xe2cead;
    const top=R8.asphalt;
@@ -266,26 +266,141 @@ const Quarters9=(()=>{
    // street geometry when loaded with a narrow coastal connector.
    const gate=typeof coastalLinks100==='function'?coastalLinks100().lakeGate:null;
    const bell=(x,z)=>gate&&Math.abs(x+side.half-gate.x)<.001&&z===gate.z?gate:null;
-   // Keep the exact original support slabs and registration order. The
-   // two grades differ by 23 mm, eased over the last few metres of an arm.
+   // Keep the registration order. Stop the support slabs at the tangent
+   // cuts so that no corner of an invisible slab extends into the lawn.
+   const northTie=zs[0]-side.half-3.62;
    const slab=(ns,f,a,b,q)=>{
      const t=(a+b)/2,w=2*q.half;
      R8.floor(ns?f:t,ns?t:f,ns?w:b-a,ns?b-a:w,q.y,.096)
    };
-   slab(true,660,-790,-232,main);
+   slab(true,660,northTie,-232,main);
    for(const [a,b]of [[480,652],[668,857]])slab(false,-500,a,b,main);
-   for(const x of [499,838])for(const [a,b]of [[-770,-508],[-492,-249]])slab(true,x,a,b,side);
+   for(const x of [499,838])for(const [a,b]of [[zs[0]+side.half,-508],[-492,zs.at(-1)-side.half]])slab(true,x,a,b,side);
    for(const z of zs)if(z!==-500){
      slab(false,z,503.43,652,side);
      if(z!==-431)slab(false,z,668,833.57,side)
    }
+   // One surface and one contact patch for each swept verge. At the
+   // four outside corners the old rectangular slabs would support grass.
+   const tread=Skins10.create(0,0,0,.096);
+   const panel=(a,b,c,d,colour,material=plain,walk=true)=>{
+     if(b[0]===c[0]&&b[1]===c[1]&&b[2]===c[2])c=d;
+     const det=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
+     if(det>0)[a,c]=[c,a];
+     surface.face(a,b,c,d,colour,material);
+     if(walk)tread(a,b,c,d)
+   };
+   const hem=(a,b)=>{
+     const low=p=>[p[0],ground-.081,p[2]];
+     surface.face(a,b,low(b),low(a),0xb8a991,travertine)
+   };
+   function outerBend(x,z){
+     const i=x===499?1:-1,k=z===-766?1:-1;
+     const {half:H,road:W,ink,y}=side;
+     const at=(t,r)=>[x+i*(H-r*cos(t)),y,z+k*(H-r*sin(t))];
+     // Continue both edge lines and the centre dashes around the turn.
+     // The inner pavement is a fan, leaving an uninterrupted walking line.
+     const N=24;
+     for(let j=0;j<N;j++){
+       const a=PI*.5*j/N,b=PI*.5*(j+1)/N;
+       const band=(r,s,c,m)=>panel(at(a,r),at(a,s),at(b,s),at(b,r),c,m);
+       band(0,H-W-.12,stone,travertine);
+       for(const sign of [-1,1]){
+         const line=H+sign*(W-.288);
+         band(H+sign*W,H+sign*(W+.12),ivory);
+         band(H+sign*.049,line,ink,top);
+         band(line,line+sign*.073,0xe8d3b5);
+         band(line+sign*.073,H+sign*W,ink,top)
+       }
+       const mark=j%12>=3&&j%12<9;
+       band(H-.049,H+.049,mark?brassLine:ink,mark?plain:top);
+       band(H+W+.12,2*H,stone,travertine);
+       hem(at(a,2*H),at(b,2*H))
+     }
+   }
+   // North garden court. The 15.95 m left beyond the last zebra fits a
+   // 7.27 m return, two reverse curves and the original 10 m carriageway.
+   // Positive Z points back down the street. The paved rim continues on
+   // both sides of the head and doubles as the northern walking route.
+   function northCourt(){
+     const X=660,Z=-781.5,R=7.27,F=3.777,W=main.road,bed=1.72,lip=2.59;
+     const reach=Math.sqrt((R+F)**2-(F+W)**2),cut=Math.atan2(reach,F+W);
+     const start=northTie-Z;
+     const at=(a,r,h=0)=>[X+r*cos(a),lane+h,Z+r*sin(a)];
+     const rim=(p,q,first,last)=>{
+       const band=(u,v,c,m)=>panel(p(u),p(v),q(v),q(u),c,m);
+       band(-.288,-.215,chalk);band(-.215,0,main.ink,top);
+       band(0,.12,ivory);
+       panel(p(.12),p(first-.233),q(last-.233),q(.12),stone,travertine);
+       panel(p(first-.233),p(first),q(last),q(last-.233),0xc5aa86,travertine);
+       hem(p(first),q(last))
+     };
+     // The radial cuts follow the inner edge of the painted line. This
+     // keeps the tapered entrance and the garden apron on the same mesh.
+     function sector(p,q){
+       const aim=u=>Math.atan2(u[2]-Z,u[0]-X);
+       const a=aim(p),b=aim(q),ring=(r,s,h,k,c,m=travertine,walk=false)=>
+          panel(at(a,r,h),at(a,s,k),at(b,s,k),at(b,r,h),c,m,walk);
+       panel(at(a,lip),p,q,at(b,lip),main.ink,top);
+       ring(lip,lip-.117,0,.013,ivory,plain,true);
+       ring(lip-.117,bed+.12,.013,.061,0xc59772,travertine,true);
+       ring(bed+.12,bed,.061,.092,0xd9c8ac,travertine,true);
+       ring(bed,bed,.092,.284,0x365b56);
+       ring(bed,bed,.284,.308,0xdba761,plain);
+       ring(bed,bed,.308,.369,0x365b56);
+       ring(bed,bed-.158,.369,.381,ivory);
+       ring(bed-.158,bed-.158,.381,.276,0x806746);
+       ring(bed-.158,0,.276,.316,0x546145)
+     }
+     for(const s of [-1,1]){
+       const stem=(u,d)=>[X+s*(W+d),lane,Z+u];
+       rim(d=>stem(start,d),d=>stem(reach,d),3,3);
+       const a=stem(start,-.288);
+       sector([X,lane,Z+start],a);sector(a,stem(reach,-.288));
+       const radius=(j,d)=>{
+          const t=cut*j/12;
+          return [X+s*(W+F-(F-d)*cos(t)),lane,Z+reach-(F-d)*sin(t)]
+       };
+       const width=j=>3-.48*R8.smooth(0,12,j);
+       for(let j=0;j<12;j++){
+          rim(d=>radius(j,d),d=>radius(j+1,d),width(j),width(j+1));
+          sector(radius(j,-.288),radius(j+1,-.288))
+       }
+     }
+     const turn=j=>cut-(PI+2*cut)*j/64;
+     for(let j=0;j<64;j++){
+        const p=d=>at(turn(j),R+d),q=d=>at(turn(j+1),R+d);
+        rim(p,q,2.52,2.52);sector(p(-.288),q(-.288))
+     }
+     // Inbound on the east side. Stagger the two arcs of the arrows
+     // and keep the centre of the crossing clear of additional paint.
+     for(const a of [.047,-PI*.5,-PI-.047]){
+        const p=(u,r)=>at(a-u,r,.012);
+        for(let j=0;j<7;j++){
+           const u=-.285+.053*j;
+           panel(p(u,4.693),p(u,4.883),p(u+.053,4.883),p(u+.053,4.693),ivory,plain,false)
+        }
+        panel(p(.086,4.284),p(.086,5.298),p(.292,4.823),p(.292,4.795),ivory,plain,false)
+     }
+     for(let j=0;j<16;j++){
+        const a=PI*j/8,p=at(a,bed-.174);
+        bodyAt(p[0],p[2],.348,.676,lane-.04,lane+.427,'planter',-22.5*j)
+     }
+     bodyAt(X,Z,2.22,2.22,lane-.04,lane+.51,'planter');
+     for(let j=0;j<17;j++){
+        const p=at(j*2.4,1.203*Math.sqrt(j/16));
+        shrub(p[0],p[2],.539+.089*cos(2.17*j),j%3,lane+.276)
+     }
+   }
+   northCourt();
    // A strip's local +d runs south or east. Every edge is generated
    // from the same interval endpoints. Paint replaces pavement in the
    // mesh, including at the stop bars. There are no coplanar decals.
    function run(ns,f,a,b,q,A,B){
      if(b-a<.001)return;
      const {road:R,half:W,ink,y}=q,L=b-a;
-     const cutA=A?Math.min(3.62,L*.5):0,cutB=B?Math.min(3.62,L*.5):0;
+     const limit=A&&B?L*.5:L;
+     const cutA=A?Math.min(3.62,limit):0,cutB=B?Math.min(3.62,limit):0;
      const left=a+cutA,right=b-cutB;
      const grade=d=>d<left?A+(y-A)*(d-a)/cutA:d>right?B+(y-B)*(b-d)/cutB:y;
      const at=(d,u)=>ns?[f+u,grade(d),d]:[d,grade(d),f+u];
@@ -301,6 +416,12 @@ const Quarters9=(()=>{
           fill(R,.691*W,chalk);
           fill(.691*W,.814*W,cycle);
           fill(.814*W,W,0xd9cdb7,travertine)
+        }else if(!ns&&f===-500&&u<494.57&&s>0){
+          // The west tram actually turns through this curb. Match its
+          // tangent and leave the transverse pedestrian band continuous.
+          if(u<480.5)band(u,min(480.5,v),R,R+.12,ivory);
+          if(v>480.5)band(max(480.5,u),v,R,R+.12,stone,travertine);
+          fill(R+.12,W,stone,travertine)
         }else{
           fill(R,R+.12,ivory);
           fill(R+.12,W,stone,travertine)
@@ -329,14 +450,24 @@ const Quarters9=(()=>{
            band(p+.301*pace,p+.699*pace,-.066,.066,ivory);
            band(p+.699*pace,p+pace,-.066,.066,ink,top)
          }
-       }else band(u,v,-lip,lip,ink,top)
+       }else{
+         const N=Math.max(1,Math.round((v-u)/5)),d=(v-u)/N;
+         for(let j=0;j<N;j++){
+            const a=u+j*d,b=a+d,t=a+d*.512;
+            band(a,t,-lip,-.049,ink,top);band(a,t,-.049,.049,brassLine);
+            band(a,t,.049,lip,ink,top);band(t,b,-lip,lip,ink,top)
+         }
+       }
        edges(u,v)
      }
      function crossing(origin,sign){
        const d=t=>origin+sign*t;
        const fill=(a,b,x,z,c,m)=>band(Math.min(d(a),d(b)),Math.max(d(a),d(b)),x,z,c,m);
-       const zebra=q===main||q===lake||A===lane&&sign===1||B===lane&&sign===-1||
-         ns&&Math.abs(Math.abs(origin+614)-(bell(f,-614)?.half??lake.half))<.002;
+       const rotary=gate?.ring&&(
+         ns&&f===838&&Math.abs(Math.abs(origin+614)-gate.half)<.002||
+         !ns&&f===-614&&Math.abs(origin-838+gate.west)<.002);
+       const zebra=!rotary&&(q===main||q===lake||A===lane&&sign===1||B===lane&&sign===-1||
+         ns&&Math.abs(Math.abs(origin+614)-(bell(f,-614)?.half??lake.half))<.002);
        const n=q===main?11:7,margin=.221,pitch=(2*R-2*margin)/n;
        if(zebra){
          fill(0,.387,-R,R,ink,top);
@@ -434,12 +565,13 @@ const Quarters9=(()=>{
    }
    for(const x of xs){
      const v=down(x),levels=x===838?zs.filter(z=>z!==-431):zs;
-     let lo=x===660?-790:null,prior=null;
+     let lo=x===660?northTie:null,prior=null;
      for(const z of levels){
        const h=across(z),y=Math.max(h.y,v.y);
        const arrival=bell(x,z),cut=arrival?.half??h.half;
        if(lo!==null)run(true,x,lo,z-cut,v,prior,y);
        if(arrival)arrival.draw(surface,x,z,y,v.half,v.road,arrival);
+       else if(x!==660&&(z===zs[0]||z===zs.at(-1)))outerBend(x,z);
        else junction(x,z);
        lo=z+cut;prior=y
      }
@@ -449,7 +581,7 @@ const Quarters9=(()=>{
      const h=across(z);
      if(h===main)run(false,z,480,499-side.half,h,null,lane);
      run(false,z,499+side.half,652,h,h.y,lane);
-     if(z!==-431)run(false,z,668,838-side.half,h,lane,h.y);
+     if(z!==-431)run(false,z,668,838-(z===-614&&gate?.ring?gate.west:side.half),h,lane,h.y);
      if(h===main)run(false,z,838+side.half,857,h,lane,null)
    }
  }

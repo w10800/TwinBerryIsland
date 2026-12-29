@@ -63,7 +63,11 @@ const CounterWear103=(()=>{
     }
     return all[2]
  }
- return {all,select}
+ // Civic tellers use the existing collared cut and hand posture.
+ // Their two permanent counters can use separate uniforms without
+ // increasing the 64-vector palette for passing, instanced pedestrians.
+ const postal=outfit(13,'双莓邮务','host',0xffeed7,0x8b3431,0x43343b,0xefa75d,0x22645a,'check');
+ return {all,select,postal}
 })();
 
 // All sheets share the original skeleton, skin material and vertex buffers.
@@ -119,17 +123,21 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  const mat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,shininess:23,specular:0x1b1814});
  mat.defines={PORTRAIT_9:1};
  const clothing={value:0},player=red||blue,baseTone=c1(shirt);
+ const yokeTone103=new T.Color();
+ if(player)root.userData.yokeTone103=yokeTone103;
  if(player)root.userData.fabric103=baseTone;
  if(red||blue)root.userData.islandShirt9=clothing;
  else root.userData.visitorDye=clothing;
  mat.name='Hand-sewn linen';mat.customProgramCacheKey=()=>'islander-clothes';
  mat.onBeforeCompile=s=>{
 
+  FaceArt103.neckline(s,type,true);
+  s.uniforms.yokeTone103={value:yokeTone103};
   s.uniforms.dye9=clothing;s.uniforms.base9={value:baseTone};
   s.uniforms.warp={value:islandTextures.fabric};s.uniforms.yarn={value:islandTextures.fabricN};s.uniforms.spool={value:lut};
   s.vertexShader='attribute float sewing; varying vec3 fabricUV; varying vec3 stitch;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    fabricUV=vec3(uv,sewing);stitch=position;`);
-  s.fragmentShader='varying vec3 fabricUV; varying vec3 stitch;uniform sampler2D warp,yarn,spool;uniform float dye9;uniform vec3 base9;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.fragmentShader='varying vec3 fabricUV; varying vec3 stitch;uniform sampler2D warp,yarn,spool;uniform float dye9;uniform vec3 base9,yokeTone103;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float fabricType=fabricUV.z;
    vec2 coords=fabricUV.xy;
    vec3 wood=texture2D(spool,stitch.xy*1.9+stitch.zy*vec2(1.,.2)).rgb;
@@ -137,7 +145,11 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
    vec2 relief=vec2(0.);
    float sharpness=1.-smoothstep(2.1,7.,length(vViewPosition));
    vec2 patterns=coords*2.86;
-   if(fabricType>4.5){
+   if(fabricType>5.5){
+     // Extend the skinned neck beneath the notch. Preserve the pigment
+     // selected in the wardrobe when changing body and complexion.
+     diffuseColor.rgb=neckline103(diffuseColor.rgb*yokeTone103,stitch);
+   }else if(fabricType>4.5){
      float weft=abs(fract(coords.x*21.)-.5);
      float aa=clamp(fwidth(coords.x)*14.,.005,.22);
      float pin=1.-smoothstep(.034-aa,.045+aa,weft);
@@ -209,12 +221,12 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
    diffuseColor.rgb*=max(.34,result);
    `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     normal=normalize(normal+vec3(relief*sharpness,.0));
-    specularStrength=fabricType>4.5?.16:fabricType>3.5?1.4:fabricType>2.5?.48:.18;
+    specularStrength=fabricType>5.5?.026:fabricType>4.5?.16:fabricType>3.5?1.4:fabricType>2.5?.48:.18;
    `).replace('#include <lights_phong_fragment>',`#include <lights_phong_fragment>
     if(fabricType>3.5&&fabricType<4.5){material.specularColor=vec3(.46,.368,.27);material.specularShininess=71.;}
    `).replace('#include <opaque_fragment>',`
     float edge=1.-abs(dot(normalize(vViewPosition),normal));
-    outgoingLight+=diffuseColor.rgb*(.027+edge*edge*.151);
+    if(fabricType<5.5)outgoingLight+=diffuseColor.rgb*(.027+edge*edge*.151);
     #include <opaque_fragment>`)
  };
  // The same skeleton works at the boat dock, at a reception counter
@@ -376,13 +388,15 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  // Skirt panels flex with the gait. The hips keep the gathered waist anchored.
  bone=0;
  const skirtStart=pos.length/3,hasSkirt=female&&!operator||blue;
- const skirtEnd=hasSkirt?(host?.484:red?.61:.573):0;
+ const skirtEnd=hasSkirt?(host?.484:red?.658:.573):0;
  let skirtCount=skirtStart;
  const target={pos,cols,index,weights,ids,uvs,kinds};
  if(player){
     Atelier103.stitch('skirt-'+type,'skirt',piece,target);
     skirtCount=pos.length/3;
-    layer=0;contour([0,0,.002],[[.947,0,0],[.952,.132,.09],[.98,.143,.103],[.99,0,0]],shorts,26)
+    layer=0;
+  if(red)contour([0,0,.01],[[.947,0,0],[.952,.122,.082],[.98,.125,.087],[.99,0,0]],c1('#de5962',.65),26);
+  else contour([0,0,.002],[[.947,0,0],[.952,.132,.09],[.98,.143,.103],[.99,0,0]],shorts,26)
  }else if(hasSkirt){
   const skew=(p,a,y)=>{
    const k=clamp((.954-y)/(.954-skirtEnd),0,1.09);
@@ -414,7 +428,10 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  cut('guest');
  const bw=female?1:1.138;
  piece('belt','shorts');
- if(player)Atelier103.stitch('belt-'+type,'belt',piece,target);
+ if(player){
+   Atelier103.stitch('belt-'+type,'belt',piece,target);
+   if(red)Atelier103.stitch('waist-red','waist',piece,target)
+ }
  else{
  const belt=host?accent:ranger?strap:guide?'#945536':c1(shorts,.62);
  contour([0,0,0],[[.948,.175,.138,0,.004,.57],[.955,.179,.141,0,.004],[.992,.176,.143,0,.004],[1.003,.174,.14,0,.004]].map(([y,x,z,...a])=>[y,x*bw,z*bw,...a]),belt,52);
@@ -641,11 +658,15 @@ function tailor({root,joints,bones,dress,guide,host,ranger,coach,red,blue,female
  const head=joints[3].toArray();bone=3;
  // The moving lip edges have a narrow opening. Close the volume behind
  // them on the head joint so the bright scenery cannot shine through.
- const [lipY,lipZ]=({red:[1.5469,.1215],blue:[1.5373,.1495],guide:[1.5451,.1217],
-    host:[1.5479,.122],ranger:[1.5404,.1476],coach:[1.5512,.1426]})[type];
+ const [lipY,lipZ]=FaceArt103.settings[type];
  layer=3;
  bulb(0,lipY,lipZ-.018,.018,.006,.009,'#692f2a',18);
  bulb(0,head[1]-.034,head[2]+.063,.018,.014,.011,'#421916',16);
+ // Close the lateral corners as well as the central mouth. Keep this
+ // recessed behind the vermilion so it never appears outside the smile.
+ for(const side of [-1,1]){
+   bulb(.0171*side,lipY+.001,lipZ-.0141,.0067,.0059,.0041,'#492329',12)
+ }
  // A shallow dental arch becomes visible during conversation.
  for(let i=0;i<6;i++){
   let q=i-2.5,x=q*.0055;
@@ -1040,12 +1061,17 @@ function fitGarment10(pattern,dress,mat,phase,bones,root){
     }
  }
  const radial=pattern.radial;
+ const seam=pattern.style?.sections.find(q=>q.cut==='waist');
+ const waist=seam?3*seam.from:-1;
  function finishNormals(){
-   for(let j=0;j<=rows;j++){
-      const head=start+stride*j;
+   // The high waist and the dynamic skirt have separate vertex ranges.
+   // Treat them like a continuous grid on both sides of the shared ring.
+   const last=waist>=0?rows+7:rows;
+   for(let j=0;j<=last;j++){
+      const head=j>rows?waist+stride*(j-rows):start+stride*j;
       for(let i=0;i<side;i++){
          const k=head+i*3,l=i?k-3:k+3*(side-1),r=k+3;
-         const u=j===rows?k:k+stride,d=j===0?k:k-stride;
+         const u=j===last?k:j===rows?waist+stride+3*i:k+stride,d=j===0?k:k-stride;
          const x=pos[r]-pos[l],y=pos[r+1]-pos[l+1],z=pos[r+2]-pos[l+2];
          const a=pos[u]-pos[d],b=pos[u+1]-pos[d+1],c=pos[u+2]-pos[d+2];
          const m=y*c-z*b,n=z*a-x*c,p=x*b-y*a;
@@ -1054,10 +1080,11 @@ function fitGarment10(pattern,dress,mat,phase,bones,root){
       }
       nrm.copyWithin(head+stride-3,head,head+3)
    }
+   if(waist>=0)nrm.copyWithin(waist,start+stride*rows,start+stride*(rows+1));
    // Rolled hems follow the same tessellation so they never flicker into
    // the folds or hang motionless behind the moving fabric.
    for(let j=0;j<4;j++){
-      const level=((j>>1)*.024+(j%2)*.007)*rows/(.998-hem);
+      const level=(pattern.style?.red?.017+(j>>1)*.021+(j%2)*(j<2?.009:.006):(j>>1)*.024+(j%2)*.007)*rows/(.998-hem);
       const a=Math.floor(level),u=level-a;
       const lo=start+a*stride,k=start+(rows+1+j)*stride;
       for(let i=0;i<stride;i++){
@@ -1075,6 +1102,9 @@ function fitGarment10(pattern,dress,mat,phase,bones,root){
    const hinge=Math.atan2(-L.z-R.z,-L.y-R.y);
    const folded=clamp((abs(hinge)-.61)*1.46,0,1);
    const open=clamp(abs(L.z-R.z)*2.084,0,1);
+   // The short pleats hang from the waist. During toe-off the legs
+   // lift in turn, but the front edge should not lift with both knees.
+   const hang=pattern.style?.red?clamp((.232+hinge)*14.,0,1)*clamp(-hinge*6.9,0,1):0;
    const fullC=cos(hinge),fullS=sin(hinge);
    const reach=min(-fullC*L.y-fullS*L.z,-fullC*R.y-fullS*R.z);
    const bend=max(bones[8].rotation.x,bones[14].rotation.x)+.5*abs(bones[7].rotation.x-bones[13].rotation.x);
@@ -1127,12 +1157,15 @@ function fitGarment10(pattern,dress,mat,phase,bones,root){
             py+=folded*(-fullC*u-fullS*v-py);
             pz+=folded*(-fullS*u+fullC*v-pz)
          }
+         if(hang&&b>0)py-=hang*fraction*fraction*b*max(0,py-y+.006);
          pos[n+1]=high+py;pos[n+2]=pivot+pz
       }
    }
    finishNormals();
    for(const attr of [dest,normals]){
-     attr.clearUpdateRanges?.();attr.addUpdateRange?.(start,end-start);attr.needsUpdate=true
+     attr.clearUpdateRanges?.();attr.addUpdateRange?.(start,end-start);
+     if(attr===normals&&waist>=0)attr.addUpdateRange?.(waist,stride*8);
+     attr.needsUpdate=true
    }
  }
 

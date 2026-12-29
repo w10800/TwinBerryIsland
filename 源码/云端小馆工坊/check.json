@@ -1,0 +1,21 @@
+{
+  "layers": [
+    60832,
+    34490,
+    506,
+    12592,
+    12701
+  ],
+  "counters": 2,
+  "nearTriangles": 108420,
+  "farTriangles": 13207,
+  "swaps": 144,
+  "raycasts": 16,
+  "duplicateBytes": 4874466,
+  "geometryBytes": 7639626,
+  "marks": 2322,
+  "decals": 2506,
+  "collapses": 0,
+  "maxDot": 0.024227247324449364,
+  "contactDelta": 1969052
+}

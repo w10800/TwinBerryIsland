@@ -9,6 +9,10 @@ const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=process.env.HTML?fs.readFileSync(path.resolve(process.env.HTML),'utf8'):read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
  boulevards:['checkBoulevard10','checkGalleriaApron10'],
+ apron103:['checkA3Yield103'],
+ airport44:['checkAirportRotary44'],
+ lobby103:['checkWindowSet103','checkRoadVisits103'],
+ landings103:['checkMajor40','checkArcTravel40','checkRoadSeams103'],
  galleria:['checkGalleria10','checkGalleriaTrips10','checkGalleriaPaths10','checkGalleriaRoofs10'],
  galleriaShops:['checkGalleriaShops10'],
  underpass:['checkGalleriaPassage10'],
@@ -16,10 +20,11 @@ const groups={
  streaming:['checkForms10'],
  artkarst:['checkKarstWell10','checkKarstHydro10'],
  leaf103:['checkLeafCare103'],
- suites103:['checkCrescent103'],
- materials103:['checkStills103','checkTextiles103','checkReeds103'],
+ suites103:['checkCrescent103','checkBayLinen103','checkSuiteJoinery45'],
+ materials103:['checkPatisserie103','checkStills103','checkGoods36','checkTextiles103','checkReeds103','checkBank103'],
  books103:['checkPaperShelf103'],
- wharf103:['checkWharfStack103','checkWharfDesign103','checkPortsideRooms103'],
+ cinema103:['checkFilmHarbor45'],
+ wharf103:['checkWharfStack103','checkWharfDesign103','checkWorkdesk36','checkPortsideRooms103'],
  tour103:['checkBayDirectory103','checkBayStudios103','checkDeskRoom103','checkTeaRoom103'],
  facade103:['checkFacade103','checkWharfStack103','checkSuiteArt103'],
  dates103:['checkWaterDate103','checkMoonDates103'],
@@ -38,7 +43,7 @@ const groups={
  artairport:['checkAirfield102','checkExpressTrees10'],
  artlake:['checkLakeReeds10'],
  artwakes:['checkWash10'],
- artshops:['checkDisplays10'],
+ artshops:['checkDisplays10','checkFreshStock103'],
  artdoors:['checkDoors10', 'checkMallDoors10'],
  artpicnic:['checkPicnicDetails10'],
  arthousing:['checkHousing102'],
@@ -55,7 +60,7 @@ const groups={
  wild:['checkGardenWalks10','checkSongbirds10','checkAnchorPlants10','valeCheck10','checkSward10','checkAirfield10','checkAirportOverlook10'],
  mirrors:['reflection10','checkVisibleWorld10'],
  connections:['itineraries10','network10'],
- riverbank:['checkQuayJunctions10','checkPearlBanks10','checkPearlParks10','checkPearlCruise10','checkPearlNetwork10'],
+ riverbank:['checkQuayJunctions10','checkPearlBanks10','checkPearlParks10','checkPearlCruise10','checkVesselTea42','checkBridge45','checkPearlNetwork10'],
  riverfront:['checkPearlA10','checkPearlB10','checkPearlD10','checkPearlP10'],
  terraces:['checkIncline10','checkJadeWest10','checkJadeAB10','checkJadeCD10','checkJadeE10','checkJadeP10','checkJadeLinks10'],
  cove:['arcade10','jetflight10','bay10','slides10','tide10','water10','palms10','lugeClearance10','diorama10','skyline10'],
@@ -86,7 +91,7 @@ const groups={
  customers:['clients10','clientDoors10','shoreLifeCheck10'],
  showcase:['checkShoreFit10','checkShoreLanding10'],
  port:['port-paths','port-regress','port-crowd','port-journey'],
- lake:['lake10'],
+ lake:['lake10','checkObserv42'],
  shore:['lakeside10','shoreLifeCheck','scarpCheck','starParks10'],
  links:['coastRideCheck','riverRideCheck','coastlink100','checkFerry10','grotto10','express10'],
  south:['blueport10','walking100','walkingLinks100'],
@@ -150,6 +155,10 @@ function verify(key,out,city){
     if(Array.isArray(e)){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
+  }
+  if(key==='checkFilmHarbor45'){
+     assert.deepEqual(out.issues,[]);
+     assert(out.out.stops===22 && out.out.sessions===7 && out.out.rectangles===72 && out.out.views===2 && out.out.stills===4 && out.out.focus===3);
   }
   if(key==='checkPortsideRooms103')assert(out.pass&&out.issues.length===0&&out.counters===29&&out.actions===98,JSON.stringify(out.issues.slice(0,4)));
   if(key==='checkWharfDesign103')assert(out.counts.floors===58&&out.counts.desks>0);

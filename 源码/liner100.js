@@ -328,6 +328,12 @@ const Liner100=(()=>{
  function inView(l,p){
    return p.x>=l.x0-reach&&p.x<=l.x1+reach&&p.z>=l.z0-reach&&p.z<=l.z1+reach
  }
+ // Shared clock stamps match the age at sampling. Extrapolate at
+ // most a short packet interval, never advance a stationary coach.
+ function remoteAge(p,now){
+    const dt=Number.isFinite(p.sync)?clamp(now-p.sync,0,.2):0;
+    return p.age+dt*(Number.isFinite(p.rate)?clamp(p.rate,0,1.372):1)
+ }
  let previous=-1,stamp=-1;
  function tick(t,dt){
    if(stamp===t)return;stamp=t;
@@ -349,11 +355,26 @@ const Liner100=(()=>{
           f=min(f,yieldTo(p,P,state.travel==='scooter'?.88:.37));
        if(state.peer&&peer?.kind!=='townLiner')f=min(f,yieldTo(p,state.peer,.399));
        if(ride===o&&hero.stopAt!=null)f=min(f,clamp((hero.stopAt-t)/2.412,0,1));
+       // An unexpected stop on the turn is handled like the existing
+       // pedestrian yield. Signal only this client's restriction, so
+       // a shared ride cannot feed a remote stop back to its sender.
+       const shared=ride===o&&peer?.kind==='townLiner'&&peer.id===Trips.active.token&&peer.slot===o.slot;
+       const localPace=partial9.traffic?.coachGate45?.(p)??1;
+       const fresh=shared&&Number.isFinite(peer.sync)&&abs(now-peer.sync)<.72;
+       const peerPace=fresh&&Number.isFinite(peer.brake)?clamp(1-peer.brake,0,1):1;
+       o.turnPace45=localPace;
+       const own=min(f,localPace);
+       f=min(own,peerPace);
        o.brake=f<.975;
        let step=delta*f;
        if(hero?.rider&&o===ride&&peer?.kind==='townLiner'&&peer.id===Trips.active.token&&Number.isFinite(peer.age)){
-         const gap=mod(peer.age-o.age+l.cycle*.5,l.cycle)-l.cycle*.5;
-         step+=clamp(gap,-step*.372,step*.372)
+         const gap=mod(remoteAge(peer,now)-o.age+l.cycle*.5,l.cycle)-l.cycle*.5;
+         if(peerPace<1||fresh&&peer.rate<1)step=min(delta*own*1.372,max(0,gap));
+         else step+=clamp(gap-(fresh?step:0),-step*.372,step*.372)
+       }
+       if(ride===o){
+          o.at45=now;
+          if(delta>0)o.rate45=step/delta
        }
        const yaw=p.yaw,speed=p.speed;
        setCar(o,o.age+step);
@@ -385,8 +406,8 @@ const Liner100=(()=>{
  function curb(a,seat=state.seat){
    return {...a.at(stop+(seat?.324:-.846),walk),yaw:a.yaw-1.194,pitch:-.094}
  }
- function landing(a){
-   const c=curb(a),p=safeSite(c.x,c.z,c.y,false,1.129,state.peer);
+ function landing(a,peer=state.peer){
+   const c=curb(a),p=safeSite(c.x,c.z,c.y,false,1.129,peer);
    return p?{...c,...p}:c
  }
  function shoulder(p){
@@ -473,11 +494,15 @@ const Liner100=(()=>{
    const ride={line:l,phase:peer?.ready?2:0,vehicle:peer?l.cars[peer.slot]:next(a,route.duration).vehicle,rider:!!peer};
    const s={kind:'townLiner',title:l.code+' · '+a.q.name+' → '+b.q.name,liner:ride,token:peer?.id,
      start:peer?.start??Trips.clock(),rider:!!peer,view:0};
-   let since=0,off=null;
+   let since=0,off=null,platform=null;
    if(peer){
-     const delta=peer.age-ride.vehicle.age;
+     const delta=remoteAge(peer,Trips.clock())-ride.vehicle.age;
      for(let o of l.cars)setCar(o,o.age+delta);
-     l.last=state.time
+     l.last=state.time;
+     // A companion joining a parked coach can still walk through
+     // the door while the scheduled dwell has room for the blend.
+     const p=ride.vehicle.p;
+     if(peer.ready&&p.a===a&&p.t<dwell-1.4)ride.phase=1
    }
    const outside=()=>ride.phase===2&&s.view===2;
    const seated=()=>seat(ride.vehicle.p,index);
@@ -505,7 +530,7 @@ const Liner100=(()=>{
        if(!peer||!leader)ride.vehicle=pick.vehicle;
        else if(l.cars[leader.slot]&&l.cars[leader.slot]!==ride.vehicle&&Number.isFinite(leader.age)){
          ride.vehicle=l.cars[leader.slot];
-         const delta=leader.age-ride.vehicle.age;
+         const delta=remoteAge(leader,Trips.clock())-ride.vehicle.age;
          for(let o of l.cars)setCar(o,o.age+delta)
        }
        const p=ride.vehicle.p;
@@ -524,9 +549,13 @@ const Liner100=(()=>{
      if(ride.phase===2){
        Object.assign(P,c);
        const remain=p.a===a?max(0,Math.ceil(a.length-p.d)):0;
-       const label=ride.stopAt!=null?'正在靠边':o.brake?'礼让行人':p.t<dwell?'停靠 · '+p.a.q.name:'前往'+b.q.name;
+       const label=ride.stopAt!=null?'正在靠边':o.turnPace45<.975?'等待前车通过':o.brake?'礼让行人':p.t<dwell?'停靠 · '+p.a.q.name:'前往'+b.q.name;
        Trips.status(label,'约 '+remain+' 米 · 拖动环顾 · 可拍照',1-remain/a.length);
        if(p.a===b&&p.t>.418){
+         // Pick the final safe step before blending. The second seat
+         // reserves room for the first even while both are on board.
+         const other=Trips.together(s);
+         platform=landing(b,other?(index?curb(b,0):null):state.peer);
          off=null;ride.phase=3;since=0;chime()
        }else if(ride.stopAt!=null&&state.time>=ride.stopAt){
          off=shoulder(p);
@@ -535,11 +564,11 @@ const Liner100=(()=>{
        }else return
      }
      if(ride.phase===3){
-       blend(c,off||curb(b),since/1.317);
+       blend(c,off||platform,since/1.317);
        Trips.status(off?'沿途下车':'抵达'+b.q.name,'正在下车');
        if(since>=1.324){
          if(!off&&s.transferGoal===b.q.id)s.transferGoal='';
-         Trips.leave(true,off||landing(b));
+         Trips.leave(true,off||platform);
          toast(off?'已在步道安全下车':'已到'+b.q.name+' · 站牌可换乘或返程',3.26)
        }
      }
@@ -573,7 +602,11 @@ const Liner100=(()=>{
        if(m.root.visible)CabinCrew10.passenger(m,t,p,j?.485:-.485,.975,-.404,.563)
      }
    };
-   s.net=()=>({from:a.index,to:b.index,slot:ride.vehicle.slot,age:ride.vehicle.age,start:s.start,ready:+(ride.phase>0),done:+(ride.phase===3)});
+   // Existing room fields: sample clock, actual rate, local braking.
+   s.net=()=>({from:a.index,to:b.index,slot:ride.vehicle.slot,age:ride.vehicle.age,start:s.start,ready:+(ride.phase>0),done:+(ride.phase===3),
+      sync:ride.vehicle.at45??Trips.clock(),
+      ...(ride.vehicle.rate45<1?{rate:ride.vehicle.rate45}:{}),
+      ...(ride.vehicle.turnPace45<1?{brake:1-ride.vehicle.turnPace45}:{})});
    s.exit=()=>!ride.phase?waiting()?{...P}:landing(a):off||shoulder(ride.vehicle.p)||landing(ride.phase===1?a:b);
    s.free=()=>{partnerModels[index].root.visible=false;state.speed=0};
    return Trips.begin(s)

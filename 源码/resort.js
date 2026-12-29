@@ -898,8 +898,8 @@ const Resort9=(()=>{
  function restShadow(m,x,z,w,d,y,height,kind,angle=0){
    if(['roof','stair','trunk','clerk'].includes(kind)||height<.128||y<-.31)return;
    const s=sin(angle),c=cos(angle);
-   const blur=kind==='glass'||kind==='rail'?.242:clamp(.313+.167*min(2.51,height)+min(w,d)*.137,.351,1.579);
-   const alpha=kind==='glass'?.123:kind==='rail'?.163:kind==='pot'?.548:kind==='wall'?.348:.463;
+   const blur=kind==='shoe'?.135:kind==='glass'||kind==='rail'?.242:clamp(.313+.167*min(2.51,height)+min(w,d)*.137,.351,1.579);
+   const alpha=kind==='screen'?.172:kind==='shoe'?.474:kind==='glass'?.123:kind==='rail'?.163:kind==='pot'?.548:kind==='wall'?.348:.463;
    const g=kind==='seat'?.044:.006;
    const a=max(.013,w*.5-g),b=max(.013,d*.5-g);
    let base=m.y+y+.008;
@@ -1265,7 +1265,7 @@ const Resort9=(()=>{
  }
  // All modesty panels and plinths face the local service aisle. The
  // centre stays open for the exit, second player and existing attendants.
- function worktop103(m,x,z,w,key){
+ function worktop103(m,x,z,w,key,equipped=false){
     const seaSide=m.x===-51,medical=m.x===-74;
     if(!medical&&!seaSide&&m.x!==-101&&m.x!==68)return;
     const tint=medical?0x659998:key==='双莓邮局'?0x923e32:0x454f56;
@@ -1278,7 +1278,7 @@ const Resort9=(()=>{
       m.panel(u,.538,z+.648,.053,.721,.056,gold,metal)
     }
     const u=x-.241*w;
-    if(m.x!==68&&key!=='药房服务'){
+    if(!equipped&&m.x!==68&&key!=='药房服务'){
       // Outgoing documents in a shallow spring tray. Bell is in front.
       m.panel(u,1.156,z-.31,.611,.041,.426,0x775742,oak);
       m.panel(u,1.202,z-.498,.598,.114,.038,tint,metal);
@@ -1782,9 +1782,13 @@ const Resort9=(()=>{
    m.panel(x,.567,z+.685,min(w*.73,2.087),.574,.087,copper,metal);
    sign(m,x,.562,z+.733,key,sub,min(w*.69,1.976),0,'#1a3f41');
    monitor(m,x+w*.273,z-.137,1.133,iron,key);
-   counterFinish(m,x,z,w);worktop103(m,x,z,w,key);
-   m.disc(x-w*.257,1.17,z+.22,.132,.078,copper,metal,18);
-   m.bulb(x-w*.257,1.249,z+.22,.097,.081,.097,0xa58a69,metal);
+   const equipped=ServiceCounter42.install(m,x,z,sub,1.133,{plain,metal,oak,cloth,glass},HarborStudio103.grounding);
+   if(!equipped)counterFinish(m,x,z,w);
+   worktop103(m,x,z,w,key,equipped);
+   if(!equipped){
+     m.disc(x-w*.257,1.17,z+.22,.132,.078,copper,metal,18);
+     m.bulb(x-w*.257,1.249,z+.22,.097,.081,.097,0xa58a69,metal)
+   }
    geomBlocked(m,x,z,w+.109,1.43,0,1.128,'counter')
  }
  function register(id,title,x,z,desc,y=ground,display=null){
@@ -2245,7 +2249,7 @@ const Resort9=(()=>{
 
  const marketRows10=[
    [['椰香早餐','bread','milk'],['泉水与鲜奶','water','milk'],['厨房调味','salt','oil']],
-   [['双莓早茶','berry','bread'],['饮用水','water','milk'],['工坊材料','wood','glass']]
+   [['双莓与面包','berry','bread'],['饮水与鲜奶','water','milk'],['工坊材料','wood','glass']]
  ];
  const marketCold10=[
    [['双莓鲜果','berry','berry'],['码头鲜鱼','fish','fish']],
@@ -2284,7 +2288,7 @@ const Resort9=(()=>{
          goods.push({key,x:(k-(cols-1)*.5)*(high?1.058:1.052),y:tops[j],
            z:high?.083:.232,scale:high?.892:.628,label:j===1})
        }
-       const group=display10(m,id+(side>0?'S':'N')+(i+2),name,cx,z,goods,a);
+       const group=FreshStock43.bay(m,id+(side>0?'S':'N')+(i+2),name,cx,z,goods,a,high?'chill':'row');
        pick10(m,group,name,cx,z+side*1.461,high?2.031:2.329,a)
      }
    }
@@ -2312,7 +2316,7 @@ const Resort9=(()=>{
    for(let s of [1,-1]){
      const a=s===1?0:PI;
      const goods=keys.map((key,i)=>({key,x:(i-1)*1.406*s,y:.985,z:.273,scale:.821}));
-     const group=display10(m,id+(s>0?'S':'N'),name,x,z,goods,a);
+     const group=FreshStock43.bay(m,id+(s>0?'S':'N'),name,x,z,goods,a,'island');
      pick10(m,group,name,x,z+s*1.543,2.492,a)
    }
  }
@@ -2335,6 +2339,11 @@ const Resort9=(()=>{
    pick10(m,id,label,x,z+1.327,1.921)
  }
 
+ function aisleHook43(m,x,y,z){
+   const span=(x+21.18)%8.481,h=5.633+2.908*span/8.48;
+   m.pole([x,y,z],[x,h,z],.014,iron,metal,6);
+   m.disc(x,h-.047,z,.029,.065,copper,metal,10)
+ }
  function marketHall(m){
    entryMat(m,0,11.961,5.137,2.032,'FRESH MARKET','#245341');
    for(let k of [-1,1]){
@@ -2373,19 +2382,20 @@ const Resort9=(()=>{
      const c=k*3.46;
      belt(m,c,1.978,3.778,3);
      for(let j=0;j<3;j++){
-       const z=1.792-j*4.711;
-       const x=k*9.749;
+       const z=[1.736,-2.977,-7.722][j];
+       const x=k*10.812;
        const label=marketRows10[+(k>0)][j][0];
        brand(m,x,3.816,z,label,'AISLE   /   0'+(j+1+Number(k>0)*3),2.811,k===1?'#805630':'#2f6056');
-       for(let l of [-1,1])m.pole([x+l*1.017,4.17,z],[x+l*1.017,6.781,z],.012,iron,metal,5)
+       for(let l of [-1,1])aisleHook43(m,x+l*1.017,4.17,z)
      }
      for(let j=0;j<2;j++){
        const x=k*(7.881+j*5.862),z=6.129;
-       for(let q of [-1,1])m.pole([x+q*1.414,1.559,z],[x+q*1.414,5.557,z],.017,0xaa7d44,metal,5);
+       for(let q of [-1,1])aisleHook43(m,x+q*1.414,1.933,z);
+       m.panel(x,2.294,z,2.854,.689,.084,0xb59662,metal);
        m.panel(x,1.892,z,3.154,.121,.397,0x80613e,oak);
        lineLamp(m,x,1.811,z+.083,2.973,.073);
        const names=produce10[+(k>0)].map(row=>row[0]);
-       sign(m,x,2.217,z+.053,names[j],'LOCAL PRODUCE',2.514,0,k>0?'#36694d':'#9e5231')
+       sign(m,x,2.294,z+.046,names[j],['BERRIES','FRESH CATCH','BREAKFAST','COCONUT BREAD'][2*Number(k>0)+j],2.514,0,k>0?'#36694d':'#9e5231')
      }
    }
  }
@@ -2509,6 +2519,8 @@ const Resort9=(()=>{
  }
 
 
+ // Both the shop entrance and the pickup counter attach to this roof.
+ function lanternY(x){return 5.633+2.908*(x+4.22)/8.48}
  function grocery(){
    const m=lot('鲜市 · 采光长棚',68,-452),a=detail(m,'当季水果',70),cold=detail(m,'冷藏与日用品',56),oven=detail(m,'日出面包房',59);
    deck(m,7.759,-.218,61.51,37.742,0,0xdec5a2);
@@ -2543,8 +2555,13 @@ const Resort9=(()=>{
    nameplate10(m,0,4.261,17.764,'鲜市超市','GROCER   /   MARKET',4.628);
    threshold10(m,'market',0,14.041,5.772,0x557262,'鲜市超市','MARKET',-1);
    brand(m,0,3.318,-4.705,'自 助 结 账','CHECKOUT',3.661,'#22443b');
-   m.pole([-1.236,3.581,-4.739],[-1.236,6.46,-4.739],.017,ink,metal);
-   m.pole([1.236,3.581,-4.739],[1.236,6.46,-4.739],.017,ink,metal);
+   // Both suspensions finish in the sloping lantern, at their own X.
+   for(const x of [-1.236,1.236]){
+     const h=lanternY(x);
+     m.pole([x,3.83,-4.739],[x,h,-4.739],.017,ink,metal,8);
+     m.disc(x,h-.054,-4.739,.043,.071,copper,metal,10);
+     m.disc(x,3.875,-4.739,.037,.057,copper,metal,10)
+   }
    reception(m,0,-.59,5.482,'鲜市结账','MARKET  /  01',0x3b6557,0xeadbba);
    const desk=samples10(m,'freshDesk','鲜市超市',0,-.59,5.482,['berry','bread','milk','water']);
    special10(m,2.277,.933,'market','鲜市 · 野餐篮服务');
@@ -2555,7 +2572,12 @@ const Resort9=(()=>{
     for(let i=0;i<2;i++){
       const u=k*(5.03+9.418*i),row=marketCold10[side][i];
       provisions(cold,u,-15.26,8.67,row,prefix+'Chill'+i,true);
-      brand(cold,u,3.433,-15.125,row[0],'TWIN BERRY    /    FRESH',3.149,'#47816d')
+      for(const s of [-1,1]){
+        const x=u+s*1.249;
+        cold.panel(x,2.773,-15.162,.046,.435,.057,iron,metal);
+        cold.panel(x,2.575,-15.162,.138,.021,.119,sea,metal)
+      }
+      brand(cold,u,3.433,-15.125,row[0],['BERRIES','FRESH CATCH','FRESH MILK','SPRING WATER'][2*side+i],3.149,'#47816d')
     }
     for(let j of [0,1]){
       let u=k*(5.214+j*10.794);
@@ -2593,6 +2615,7 @@ const Resort9=(()=>{
      actionAt(m.x+X,m.y,m.z+7.775,1.491,'坐下来吃面包',()=>seatPause(m.x+X-.981,m.y+1.291,m.z+6.679,PI/2,-.251,'日出面包房'))
    }
    marketHall(a);pastryBay(oven);foodFinish103(a,oven);bakeFinish103(oven);
+   FreshStock43.finish(m);
    m.end();a.end();cold.end();oven.end();
    register('market','鲜市超市',68,-450,'沿过道挑选食材与生活用品，在收银台结账。',ground,desk);
    register('bakery','日出面包房',95,-450,'在超市旁的烘焙坊买一份点心。',ground,pastry)
@@ -2878,9 +2901,24 @@ const Resort9=(()=>{
    }
    // The sign reads the same package price as the staffed register.
    const bundle=civicSpec.services.market;
-   sign(m,0,2.637,-4.587,'野餐篮   '+bundle.price+' 岛币','PICNIC BASKET',2.426,0,'#386556');
-   for(let k of [-1,1])m.pole([k*.963,2.36,-4.639],[k*.963,3.137,-4.639],.016,iron,metal,6);
-   m.panel(0,2.627,-4.646,2.566,.673,.086,0x6b885e,plain)
+   // A separate blade above the right-hand picnic service aisle. The
+   // hangers terminate on the sloping canopy, away from the checkout sign.
+   const px=3.318,pz=-5.105,py=3.3475,height=.493,top=py+height*.5;
+   m.panel(px,py,pz,1.914,height,.076,0x6b885e,plain,.018);
+   for(const u of [px-.725,px+.725]){
+     const h=lanternY(u);
+     m.pole([u,top,pz],[u,h,pz],.014,iron,metal,8);
+     m.disc(u,h-.048,pz,.033,.064,copper,metal,10);
+     m.disc(u,top+.03,pz,.029,.06,copper,metal,10)
+   }
+   const tariff=R8.signTexture(640,156,(c,W,H)=>{
+     c.fillStyle='#386556';c.fillRect(0,0,W,H);
+     c.fillStyle='#fff3d5';c.textAlign='center';c.textBaseline='middle';
+     c.font='600 74px "PingFang SC",sans-serif';
+     c.fillText('野餐篮   '+bundle.price+' 岛币',320,55,W-40);
+     c.font='500 29px Georgia,serif';c.fillText('PICNIC BASKET',320,124,W-40)
+   },'鲜市 · 野餐篮');
+   R8.printOn(m.node,tariff,px,py,pz+.04,1.828,1.828*156/640,0,true)
  }
 
  function visitor(){
@@ -3138,7 +3176,24 @@ const Resort9=(()=>{
        slab(L+.071,r-.071,Y+.007,.031,.076,-.118,edge,metal)
      }
      slab(L,r,step-.066,.057,.461,.111,sea?0x9baeb0:0x977859,sea?satin10:oak);
-     if(H>4.055)slab(L,r,2.886,.091,.168,.016,outer,metal)
+     if(H>4.055)slab(L,r,2.886,.091,.168,.016,outer,metal);
+     // The window seat faces the inner rebate. The stone nose and the
+     // narrow return light sit inside the collision line of the fixed sill.
+     if(sea&&lobby&&m.x>300&&r-L>.46){
+       const coal=0x243b3e;
+       slab(L+.099,r-.099,step+.058,.031,.052,-.099,coal,metal);
+       slab(L+.072,r-.072,step-.041,.044,.181,-.087,0xe8e2ce,alabaster10);
+       slab(L+.076,r-.076,step-.078,.025,.058,-.137,0x866445,satin10);
+       slab(L+.115,r-.115,top-.092,.018,.05,-.103,coal,metal);
+       for(const f of [L+.104,r-.104]){
+         slab(f-.017,f+.017,step+.071,top-step-.16,.027,-.094,coal,metal);
+         slab(f-.009,f+.009,step+.081,top-step-.18,.016,-.112,0xb59457,satin10)
+       }
+       if(H>4.055){
+          slab(L+.065,r-.065,2.878,.016,.064,-.088,coal,metal);
+          slab(L+.065,r-.065,2.952,.012,.047,-.11,0xa68c57,satin10)
+       }
+     }
    }
  }
  function ceil11(n){return max(1,Math.ceil(n))}
@@ -7244,6 +7299,37 @@ const Resort9=(()=>{
  // Hotels share the guest workflow. The coastal hotel has one panoramic
  // suite per level. The lodge is a low, deep-eaved timber gallery arranged
  // around its bath court, with three rooms facing the garden on each floor.
+ // Turned base, a recessed scotia and quarter-round flutes. Keep the shaft
+ // plumb and align the brass ring with the fluted wooden sleeve.
+ function tideBase103(m,x,z,h,perimeter){
+    const pieces=perimeter?24:36,shadow=0x443429,edge=0xb98e55;
+    const foot=perimeter?.337:.372;
+    const bands=[
+       [foot-.027,.001],[foot-.019,.014,shadow],[foot,.039,0xcac4b1,alabaster10],
+       [foot,.101,0xded6c3,alabaster10],[foot-.021,.12,0xb1a791,alabaster10],
+       [.314,.129,0x7e6648],[.311,.148,shadow],[.321,.152,edge],[.329,.165,gold],
+       [.314,.181,edge],[.309,.244,0x785137,oak],
+       [.31,.81,0x946140,oak],[.317,.823,shadow],[.322,.835,edge],
+       [.323,.849,gold],[.318,.864,edge],[.302,.883,0x675037],[.29,.908,shadow]
+    ];
+    function p(t,r,y){return [x+r*cos(t),y,z+r*sin(t)]}
+    for(let i=0;i<pieces;i++){
+       const a=i*2*PI/pieces,b=(i+1)*2*PI/pieces;
+       for(let j=1;j<bands.length;j++){
+         const [r0,l]=bands[j-1],[r1,u,c,mat=metal]=bands[j];
+         m.face(p(a,r0,l),p(a,r1,u),p(b,r1,u),p(b,r0,l),c,mat)
+       }
+       if(i%2===0)continue;
+       // Open grooves at the top and bottom, under the two collars.
+       const u=.42*(b-a),A=a-u,B=a+u;
+       for(const [s,t,r,q,col] of [[A,a,.309,.32,0xa17957],[a,B,.32,.309,0x896145]]){
+          m.face(p(s,r,.178),p(s,r,.819),p(t,q,.819),p(t,q,.178),col,oak)
+       }
+    }
+    if(!perimeter)bodyAt(m.x+x,m.z+z,foot*1.91,foot*1.91,m.y,m.y+.19,'post');
+    m.disc(x,h-.231,z,.323,.057,edge,metal,28);
+    m.disc(x,h-.115,z,.352,.169,0xa98954,metal,28)
+ }
  function lobby(m,id,h){
    if(id==='palm'){cedarLobby10(m);return}
    const tall=id==='tide',front=tall?16.091:14.813,b=tall?24.658:25.661;
@@ -7256,11 +7342,13 @@ const Resort9=(()=>{
    for(let x of [-b,-14.451,-7.774,7.774,14.451,b]){
      for(let z of [-12.302,3.719,front-1.106]){
        post(m,x,z,h,.291,col,tall?metal:timber);
-       for(let dy of [.097,.672,h-.222])m.disc(x,dy,z,.343,.171,gold,metal,19)
+       if(tall)tideBase103(m,x,z,h,abs(x)===b);
+       else for(let dy of [.097,.672,h-.222])m.disc(x,dy,z,.343,.171,gold,metal,19)
      }
    }
    arrival10(m,front,h,tall);
    reception10(foyer,true);deskRelief10(foyer);
+   const windowSeats103=[];
    wall(foyer,0,-4.321,9.336,.658,h-.461,tall?0xbac6c1:0x746654,tall?alabaster10:cliff10);
    for(let k of [-1,1]){
      for(let i=0;i<10;i++){
@@ -7276,14 +7364,32 @@ const Resort9=(()=>{
      const deskX=k*18.133;
      cove(foyer,deskX,3.118,10.238,18.628,h-.333);
      for(let z of [-4.11,2.755,10.103]){
-       bistro(foyer,deskX,z,.713);
-       for(let j of [-1,1]){
-         chair(foyer,deskX+1.234*j,z,-PI*.5*j);
-         Haven.cup(foyer,deskX+.319*j,.828,z-.099,sea)
+       if(tall){
+         // Keep the original collision envelopes. The floor contact comes
+         // from the three distances baked under the real furniture.
+         const X=m.x+deskX,Z=m.z+z;
+         windowSeats103.push([deskX,z]);
+         bodyAt(X,Z,1.836*.713,1.836*.713,m.y,m.y+.837,'seat',0);
+         for(let j of [-1,1]){
+           const side=X+1.234*j;
+           bodyAt(side,Z,.576,.576,m.y,m.y+1.006,'seat',-90*j);
+           // The east centre place belongs to the guest with the cup.
+           if(k===1&&j===1&&z===2.755)continue;
+           const label=z<0?'白花席':z>6?'晚晴席':'午潮席';
+           actionAt(side,m.y,Z+.558,.819,(k>0?'东窗':'西窗')+' · '+label+'落座',()=>{
+              seatPause(side,m.y+1.255,Z,-j*PI*.5,-.304,'海镜 · '+label)
+           },.316)
+         }
+       }else{
+         bistro(foyer,deskX,z,.713);
+         for(let j of [-1,1]){
+           chair(foyer,deskX+1.234*j,z,-PI*.5*j);
+           Haven.cup(foyer,deskX+.319*j,.828,z-.099,sea)
+         }
        }
        drop(foyer,deskX,z,h-.339,tall?3.383:1.942,.241)
      }
-     pot(foyer,21.901*k,12.338,.819,false);
+     pot(foyer,(tall?22.743:21.901)*k,12.338,.819,false);
      garden(foyer,21.418*k,-10.017,3.781,1.173,.449);
      seat(foyer,k*13.546,-8.912,4.987,tall?0x30696a:0xd2b387);
      sculpture(foyer,k*16.163,-10.681,.023,1.197,tall?gold:0xbecbc3);
@@ -7296,6 +7402,10 @@ const Resort9=(()=>{
    }
    grandInterior10(foyer,tall,h);
    hotelHall(foyer,tall,h,front);
+   if(tall){
+     WindowSet103.install(foyer,district,windowSeats103);
+     WindowScreens103.install(foyer,district,geomBlocked,restShadow)
+   }
    foyer.end()
  }
  function daybeds(m,x,z,n,access=true){
@@ -7678,6 +7788,14 @@ const Resort9=(()=>{
    moving.push(()=>mat.uniforms.screen9.value=canv.height*.521)
  }
  const staff=[];
+ // Assign the three existing rigs to fixed counters before allocating
+ // remaining slots by distance. A bank visit followed by the post office
+ // should not move the same teller across the street.
+ const deskCast103=new Map([
+   ['RECEPTION',0],['PHARMACY',2],['ISLAND BANK',1],['POST OFFICE',2],
+   ['SHUTTLE',2],['GUEST SERVICES',0],['LEFT LUGGAGE',1],
+   ['MARKET  /  01',0],['FRESH  BAKED',2]
+ ]);
  function staffTick(t){
    const nearby=[];
    for(let a of staffAnchors){
@@ -7688,21 +7806,33 @@ const Resort9=(()=>{
    // Match the previous shift first. Passing a neighbouring counter should
    // not change the identity of a clerk who remains in view.
    const visible=nearby.slice(0,3);
-   for(let actor of staff){
-     if(!visible.some(e=>e.a===actor.anchor)){
-       actor.anchor=null;actor.root.visible=false
-     }
+   const free=new Set([0,1,2]);
+   for(const e of visible){
+      const old=staff.findIndex(o=>o&&o.anchor===e.a);
+      if(old>=0){e.rig=old;free.delete(old)}
    }
-   for(let {a,d} of visible){
-     let actor=staff.find(o=>o.anchor===a)||staff.find(o=>!o.anchor);
+   for(const e of visible){
+      const idx=deskCast103.get(e.a.desk);
+      if(e.rig===undefined&&free.has(idx)){free.delete(idx);e.rig=idx}
+   }
+   for(let i of free)if(staff[i]){
+      staff[i].anchor=null;staff[i].root.visible=false
+   }
+   for(let {a,d,rig} of visible){
+     const i=rig??free.values().next().value;
+     free.delete(i);
+     let actor=staff[i];
      if(!actor){
-       const name=['host','coach','guide'][staff.length];
+       const name=['host','coach','guide'][i];
        actor=typeof Crowd10==='undefined'?makeActor(name,null,'attendant'):Crowd10.reserve103(name);
-       world9.add(actor.root);staff.push(actor)
+       world9.add(actor.root);staff[i]=actor
      }
-     actor.anchor=a;
      if(typeof Crowd10!=='undefined')Crowd10.assign103(actor,a.desk);
-     const i=staff.indexOf(actor);
+     if(actor.anchor!==a){
+        actor.anchor=a;
+        actor.root.userData.desk103=a.desk||'';
+        actor.identify?.(1931+staffAnchors.indexOf(a)*17)
+     }
      actor.root.position.set(a.x,a.y,a.z);actor.root.visible=true;
      actor.root.rotation.y=clamp(Math.atan2(P.x-a.x,max(1.622,P.z-a.z)),-.486,.486);
      actor.pose(t,0,d<36&&(t+2.41*i)%19.7<1.96,'',0,d<16&&!!state.modal);
@@ -7844,6 +7974,7 @@ const Resort9=(()=>{
      }
    });
    detailCallbacks.push(Upholstery103.update);
+   detailCallbacks.push(WindowSet103.update);
    detailCallbacks.push(renderMirror10);
    Trips.handlers.push((t,dt)=>{
      poolMat.uniforms.tick.value=t;

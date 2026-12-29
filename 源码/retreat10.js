@@ -24,10 +24,10 @@ const Retreat10=(()=>{
   m.customProgramCacheKey=()=>'laguna10/'+family;
   m.onBeforeCompile=(s,...args)=>{
    base.call(m,s,...args);
-   Object.assign(s.uniforms,{lgN:nightMix,lgS:switches,lgSeats:seatAxes});
+   Object.assign(s.uniforms,{lgN:nightMix,lgS:switches,lgSeats:seatAxes,lgPools45:lampSeats45});
    const q='varying vec3 lgPoint;\n';
    s.vertexShader=q+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n lgPoint=(modelMatrix*vec4(transformed,1.)).xyz-vec3(-59.,0.,122.2);');
-   s.fragmentShader=q+'uniform float lgN;uniform vec2 lgS[12];uniform vec4 lgSeats[24];\n'+s.fragmentShader.replace('#include <lights_fragment_end>',`
+   s.fragmentShader=q+'uniform float lgN;uniform vec2 lgS[12];uniform vec4 lgSeats[24];uniform vec3 lgPools45[12];\n'+s.fragmentShader.replace('#include <lights_fragment_end>',`
    #include <lights_fragment_end>
    vec3 pLG=lgPoint;
    vec3 normLG=inverseTransformDirection(normal,viewMatrix);
@@ -55,6 +55,13 @@ const Retreat10=(()=>{
      vec2 planLG=vec2(dot(offsetLG,dirLG),dot(offsetLG,vec2(-dirLG.y,dirLG.x)));
      couchLG=min(couchLG,length(max(vec2(0.),abs(planLG)-vec2(widthLG-.094,.382))));
     }
+    vec3 pool45=lgPools45[pairLG/2];
+    vec2 table45=pLG.xz-pool45.xy;
+    float beam45=exp(-dot(table45,table45)*.736)*pool45.z;
+    float cove45=exp(-1.734*abs(pLG.z+.103)-1.852*abs(pLG.x-3.716)-1.241*abs(hLG-2.367));
+    lampLG+=beam45*(.152+.653*max(0.,normLG.y)+.278*downLG)+.948*cove45;
+    float toe45=1.-smoothstep(.206,.589,length(table45));
+    aoLG*=1.-.378*toe45*exp(-9.47*abs(hLG-.071));
     float sideLG=length(max(vec2(0.),abs(pLG.xz-vec2(-5.23,.42))-vec2(2.64,.28)));
     float footLG=min(eLG,min(bedLG,min(couchLG,sideLG)));
     aoLG*=1.-.57*exp(-4.23*abs(hLG-.065)-3.51*footLG);
@@ -258,10 +265,22 @@ const Retreat10=(()=>{
  function act(x,y,z,title,fn,range=2.2,ok=null){
   actions.push(R8.action(X+x,y,Z+z,range,title,fn,()=>abs(P.y-y)<1.32&&(!ok||ok()),.571))
  }
- function sit(title,x,eyeY,z,yaw,pitch=-.1,fov=64){
+ function sit(title,x,eyeY,z,yaw,pitch=-.1,fov=64,suite=null){
   const s={kind:'rest9',title,pad:true,exit:{...P},buttons:[['KeyE','起身',()=>Trips.leave(true),'main'],['Space','拍照',()=>Trips.snapshot(title)]]};
-  s.tick=(dt,j)=>{s.pan+=dt*j.h;s.tilt=clamp(s.tilt+dt*j.v,-1.07,1.04);Trips.status(title,'拖动环顾 · 空格拍照 · E 起身')};
-  s.lens=t=>Trips.camera(X+x,eyeY+.004*sin(1.9*t),Z+z,yaw+s.pan,pitch+s.tilt,fov);
+  let reverse=false;
+  if(suite)s.buttons.splice(1,0,['KeyQ',()=>reverse?'换回窗边':'换到对席',()=>{
+   if(!stays(suite)){Trips.leave(true);return}
+   reverse=!reverse;s.pan=s.tilt=0;optics.reset()
+  }]);
+  s.tick=(dt,j)=>{
+   s.pan+=dt*j.h;s.tilt=clamp(s.tilt+dt*j.v,-1.07,1.04);
+   Trips.status(title,suite?'Q 换座 · 拖动环顾 · 空格拍照 · E 起身':'拖动环顾 · 空格拍照 · E 起身')
+  };
+  s.lens=t=>{
+   const a=reverse&&suite.salon.opposite;
+   if(a)Trips.camera(X+a.x,eyeY+.004*sin(t*1.9),Z+a.z,a.yaw+s.pan,a.pitch+s.tilt,62);
+   else Trips.camera(X+x,eyeY+.004*sin(1.9*t),Z+z,yaw+s.pan,pitch+s.tilt,fov)
+  };
   Trips.begin(s)
  }
  function go(p){
@@ -311,7 +330,7 @@ const Retreat10=(()=>{
    ['上床休息','恢复体力',()=>Life9.service('sleep'),true],
    [r.lit?'关闭房灯':'开启房灯','阅读灯与室内灯带',()=>{r.lit=!r.lit}],
    [r.closed?'拉开窗帘':'合上窗帘','临海全景窗',()=>{r.closed=!r.closed}],
-   ['临窗小坐','欣赏南岸风光',()=>sit(r.label+' · '+r.salon.title,r.salon.x,r.y+1.28,r.salon.z,r.salon.yaw,-.231)],
+   ['临窗小坐','欣赏南岸风光，或换座看'+r.salon.title,()=>sit(r.label+' · '+r.salon.title,r.salon.x,r.y+1.28,r.salon.z,r.salon.yaw,-.231,64,r)],
    ['返回前台','入住与退房',visit]
   ])
  }
@@ -321,6 +340,7 @@ const Retreat10=(()=>{
   let eject=roomHere();moving=false;
   const slide=1-Math.exp(-12*dt),fade=1-Math.exp(-5.7*dt);
   for(const r of rooms){
+   if(slideBath45(r,dt))moving=true;
    const mine=stays(r),opening=mine&&abs(P.y-r.y)<2&&hypot(P.x-X,P.z-Z+5.5)<3.58;
    if(!mine){
     if(r.lock.top<r.y+.01&&P.y<r.y+3.08&&P.y+bodyHeight>r.y+.01&&hit(r.lock,P.x,P.z,bodyRadius))eject=r;
@@ -683,7 +703,6 @@ const Retreat10=(()=>{
   const x=7.218,y=2.01+(i%3)*.031;
   const front=[mat,fabric,wood,mat][i%4];
   m.panel(7.229,1.716,.008,4.491,3.317,.027,[accent,base,oak,base][r.style],front);
-  m.panel(3.713,2.806,.016,2.414,.899,.065,base,mat);
   m.panel(x,.49,.029,4.336,.863,.039,oak,wood);
   m.panel(x,.952,.056,4.336,.052,.076,trim,metal);
   l.panel(x,.916,.073,4.303,.018,.018,warm,light);
@@ -725,7 +744,7 @@ const Retreat10=(()=>{
     line(u+.077,v+.089*k,.073,-.089*k,.022,j%4?base:accent)
    }
   }
-  wetRoom(m,l,r);windowCorner(m,l,r,tile)
+  wetRoom(m,l,r);bathAssembly45(m,l,r);windowCorner(m,l,r,tile)
  }
  function tableFrame(m,r,x,z,w,d,h){
   const [base,oak,accent,tile,trim]=series[r.n-1];
@@ -1515,11 +1534,224 @@ const Retreat10=(()=>{
   solid(7.553,r.y+3.143,-1.58,2.141,.159,2.101)
  }
 
+ // The leaf retracts into the panel behind the artwork. The opposing
+ // linen wall remains between the salon and both mirrors with the door open.
+ const reed45=finish(plain,'压花乳玻璃');
+ reed45.transparent=true;reed45.opacity=.734;reed45.depthWrite=false;
+ reed45.forceSinglePass=true;reed45.shininess=34;reed45.specular.setHex(0x6d665b);
+ const bathAxis45=3.727,pass45=1.195,doorZ45=-.111;
+ function reeded45(m,x,y,z,w,h,d,tone,count){
+  const left=x-w/2,step=w/count;
+  // Each pair meets at its curved ridge. A single optical surface keeps
+  // the oblique view diffuse, without stacking transparent back faces.
+  for(let i=0;i<count;i++){
+   const a=left+i*step;
+   for(let j=0;j<3;j++){
+    const u=a+step*j/3,v=a+step*(j+1)/3;
+    ribbon(m,[u,z+d*sin(j*PI/3)],[v,z+d*sin((j+1)*PI/3)],y,y+h,tone,reed45)
+   }
+  }
+ }
+ function bathReturn45(m,l){
+  // Solid to above the lit mirrors, with high borrowed light. The side
+  // return forms a second corner to cut the view across the bathing area.
+  m.panel(3.808,1.381,-2.193,2.238,2.69,.138,0xd9d1bc,mat);
+  m.panel(3.812,.112,-2.187,2.261,.136,.164,walnut,wood);
+  m.panel(3.814,3.234,-2.192,2.253,.153,.139,pearl,mat);
+  for(let x of [2.742,4.885]){
+   m.panel(x,1.699,-2.187,.097,3.223,.18,teak,wood);
+   m.panel(x,1.381,-2.091,.021,2.66,.024,gold,metal)
+  }
+  m.panel(3.813,2.722,-2.196,2.227,.087,.165,teak,wood);
+  reeded45(m,3.815,2.743,-2.19,2.055,.426,.012,linen,22);
+  m.panel(3.82,2.654,-2.091,2.029,.089,.163,walnut,wood);
+  l.panel(3.82,2.603,-2.053,1.977,.019,.042,warm,light);
+  // The towels face the washstand. Recessed backing, brackets and a
+  // separate rail keep the fabric hung clear of the dry walk.
+  for(let x of [3.012,4.462])m.pole([x,1.352,-2.242],[x,1.352,-2.389],.021,copper,metal,8);
+  m.pole([2.979,1.352,-2.396],[4.491,1.352,-2.396],.019,gold,metal,9);
+  for(let j=0;j<2;j++){
+   const a=3.393+j*.66;
+   m.panel(a,1.066,-2.37,.491,.576,.021,linen,fabric);
+   const q=(i,t)=>{
+    const u=i/20,v=t/13;
+    const end=.645+.026*sin(5.3*u+.43*j)+.009*cos(18*u);
+    const h=1.353-v*(1.353-end);
+    return [a+(u-.5)*(.512-.038*v),h,-2.429-.018*cos(7.8*PI*u+j+.57*v)-.032*v*v]
+   };
+   for(let i=0;i<20;i++){
+    for(let t=0;t<13;t++){
+     m.face(q(i,t),q(i+1,t),q(i+1,t+1),q(i,t+1),t===11?(j?sky:pale):linen,fabric)
+    }
+    m.face(q(i,0),q(i+1,0),[q(i+1,0)[0],1.387,-2.374],[q(i,0)[0],1.387,-2.374],pearl,fabric)
+   }
+  }
+  // Right inner cheek; its rounded end can be seen from the bath.
+  m.panel(4.546,1.658,-.551,.366,3.275,.646,teak,wood);
+  m.panel(4.347,1.67,-.554,.041,3.236,.668,0xe9dfce,mat);
+  m.panel(4.745,1.58,-.564,.023,3.07,.619,walnut,wood);
+  oval(m,4.537,.046,-.872,.427,3.209,.242,.116,0xd3bc9b,wood,6);
+  for(let y of [.134,3.182])oval(m,4.537,y,-.872,.438,.037,.255,.12,copper,metal,6);
+  // WC wing is visually separate from the shower and accessible along
+  // the dry side of the bath. Frit is backed by a solid privacy apron.
+  m.panel(6.085,1.063,-3.453,.685,2.031,.089,0xb2c0b5,mat);
+  for(let x of [5.785,6.41])m.panel(x,1.566,-3.445,.064,3.018,.102,copper,metal);
+  reeded45(m,6.093,2.053,-3.45,.612,.973,.013,ice,12);
+  m.panel(6.094,3.038,-3.452,.686,.067,.114,copper,metal);
+  m.panel(6.094,2.058,-3.441,.686,.043,.115,teak,wood);
+  m.panel(5.769,1.662,-4.39,.081,.93,1.851,0xb2c0b5,mat);
+  // Head rail and a recessed mat-black track across the full pocket.
+  m.panel(4.364,2.287,doorZ45,2.524,.041,.124,deep,metal);
+  m.panel(3.727,.048,-.103,1.243,.012,.011,bronze45,metal)
+ }
+ const bronze45=0xae8554;
+ // The mobile skin is shallow enough to clear both faces of the pocket.
+ // Jamb positions follow the original survey. Nothing swings into the room.
+ function bathAssembly45(m,l,r){
+  const y=r.y,[base,oak,accent,tile,trim]=series[r.n-1];
+  const slot=group('盥洗过厅 · 侧移隔扇',r.near,bathAxis45,0,doorZ45);
+  const leaf=model(slot,false),side=r.style,w=1.258;
+  function bar(x,h,W,H,D,c,f,z=0){leaf.panel(x,h,z,W,H,D,c,f)}
+  for(let s of sides){
+   bar(.593*s,1.157,.072,2.211,.07,oak,wood);
+   for(let k of sides)bar(.561*s,1.171,.011,2.113,.009,trim,metal,.037*k)
+  }
+  bar(0,.355,1.132,.6,.063,accent,wood);
+  bar(0,.086,w,.067,.072,trim,metal);
+  bar(0,2.2,1.169,.111,.068,oak,wood);
+  for(let h of [.653,2.111])bar(0,h,1.189,.059,.072,oak,wood);
+  const paneTone=[0xc9d5c2,0xb6cfd4,0xd9ded1,0xe9d4c6][side];
+  reeded45(leaf,0,.681,-.012,1.122,1.414,.017,paneTone,side===3?27:19);
+  // Grouped glazing beads and the recessed pull are on both sides.
+  for(let k of sides){
+   const f=.038*k;
+   bar(-.493,1.109,.097,.453,.012,trim,metal,f);
+   bar(-.493,1.109,.054,.379,.005,deep,mat,f+.008*k);
+   bar(-.473,1.109,.011,.379,.006,base,metal,f+.011*k);
+   bar(0,.596,1.13,.011,.007,trim,metal,f);
+   bar(0,2.174,1.15,.013,.007,trim,metal,f);
+   for(let x of [-.428,.438])bar(x,1.383,.024,1.419,.019,trim,metal,f*.66);
+   if(side===0||side===2){
+    for(let j=0;j<3;j++){
+     const h=side===0?1.819+.057*j:.774+.063*j;
+     bar(0,h,1.114,j===1?.029:.011,.012,j===1?oak:trim,j===1?wood:metal,f*.78)
+    }
+   }else{
+    const n=side===1?6:4;
+    for(let j=0;j<n;j++){
+     const a=(j+.5)*PI/n;
+     const x=.383*cos(a);
+     const t=side===1?1:-1;
+     beam(leaf,[x,1.349+t*.724,.026*k],[x*.129,1.349+t*.261,.026*k],.013,.014,trim,metal)
+    }
+   }
+  }
+  leaf.end();
+  // Different inlaid cloth fields sit on the dry wall behind the glass.
+  m.panel(3.812,1.389,-2.104,1.949,2.332,.035,accent,r.style%2?fabric:mat);
+  for(let x of [2.884,4.74]){
+   m.panel(x,1.382,-2.076,.044,2.35,.045,oak,wood);
+   l.panel(x,1.384,-2.05,.011,2.262,.009,warm,light)
+  }
+  // A backlit shallow linen niche, behind the reeded door. The two
+  // courses of folded fabric face the basin on the reverse of this wall.
+  const span=r.tier?.869:.777;
+  for(let j=-6;j<=6;j++){
+   const u=3.81+.133*j,t=j/6;
+   const top=2.199+.239*sqrt(max(0,1-t*t)),bottom=1.073;
+   m.panel(u,(top+bottom)/2,-2.081,.127,top-bottom,.047,
+     j%2?oak:tile,r.style%2?wood:fabric);
+   if(j%2===0)m.panel(u-.057,(top+bottom)/2,-2.054,.011,top-bottom,.014,trim,metal)
+  }
+  const line=(i,d=0)=>{
+   const a=i*PI/28;return [3.812+(span+.014+d)*cos(a),2.186+(.259+d)*sin(a),-2.038]
+  };
+  for(let i=0;i<28;i++){
+   beam(m,line(i),line(i+1),.021,.024,trim,metal);
+   l.face(line(i,-.033),line(i+1,-.033),line(i+1,-.017),line(i,-.017),warm,light)
+  }
+  for(let k of sides)m.panel(3.812+k*(span+.014),1.604,-2.048,.022,1.169,.023,trim,metal);
+  m.panel(3.804,.933,-2.017,1.691,.095,.211,oak,wood);
+  l.panel(3.804,.874,-1.966,1.588,.021,.037,warm,light);
+  const vase=3.493+.141*r.tier;
+  turned(m,vase,.981,-1.999,[[.062,0],[.079,.088],[.059,.191],[.027,.287],[.017,.282]],base,mat,13);
+  // Narrow ceramic bottle and branches fit entirely within the recess depth.
+  for(let j=-1;j<=1;j++){
+   const u=vase+.212*j,h=1.979-.127*j*j+.073*sin(1.231*r.n+j);
+   const path=t=>[vase+(u-vase)*t*t+.037*sin(2.781*t+j)*t,1.223+(h-1.223)*t,-1.993+.012*sin(3.11*t+j)];
+   for(let i=0;i<6;i++)beam(m,path(i/6),path((i+1)/6),.007,.009,0x48624a,mat);
+   for(let k=1;k<=5;k++){
+    const [x,y,z]=path(.313+.115*k),a=k%2===0?-1:1;
+    const e=[x+.136*a,y+.083,z+.026];
+    m.face([x,y,z],[x+.048*a,y+.061,z],e,[x+.082*a,y+.023,z+.031],k%2?0x618066:0x9ba681,mat)
+   }
+   if((r.n+j)%3!==0)for(let t=0;t<6;t++){
+    const [x,y,z]=path(1),petal=(a,u)=>[x+.069*u*sin(a),y+.063*u*cos(a),z+.021*u];
+    m.face([x,y,z],petal(t-.521,.654),petal(t,1),petal(t+.513,.642),t%2?0xe7bf9c:linen,fabric)
+   }
+  }
+  for(let j=0;j<2;j++){
+   const u=4.168+j*.173,h=.148+.051*j;
+   turned(m,u,.981,-2.002,[[.047,0],[.066,.032],[.064,h-.02],[.038,h],[.021,h+.011]],j?tile:base,mat,11);
+   m.disc(u,1.019+h,-2.002,.026,.041,trim,metal,10)
+  }
+
+  // A continuous top rail and an inset fanlight replace the blank fascia.
+  const lintel=r.style===1?tile:oak;
+  m.panel(3.739,2.82,.033,2.424,.921,.084,lintel,wood);
+  for(let k of sides)m.panel(3.731+1.116*k,2.832,.097,.134,.883,.082,accent,wood);
+  m.panel(3.731,2.858,.084,2.097,.574,.036,base,fabric);
+  for(let j=-7;j<=7;j++)m.panel(3.731+j*.133,2.863,.122,.027,.565,.051,oak,wood,0,[0,.314*sin(r.n*.34),0]);
+  m.panel(3.731,2.524,.109,2.184,.057,.127,trim,metal);
+  l.panel(3.731,2.486,.135,1.934,.023,.029,warm,light);
+  m.panel(3.731,3.207,.106,2.163,.067,.121,oak,wood);
+  for(let x of [3.092,4.364])m.panel(x,1.188,.009,.057,2.316,.057,trim,metal);
+  const block45=solid(bathAxis45,y,-.111,pass45,2.274,.092,0,'door');
+  solid(3.811,y,-2.193,2.242,3.287,.188,0,'partition');
+  solid(3.822,y+.596,-2.338,1.641,.839,.281);
+  solid(3.804,y+.861,-2.015,1.691,1.293,.229);
+  solid(4.54,y,-.594,.425,3.263,.799,0,'partition');
+  solid(6.087,y,-3.45,.697,3.069,.111,0,'partition');
+  r.vestibule45={slot,block45,fraction:0,wait:0}
+ }
+ function slideBath45(r,dt){
+  const a=r.vestibule45;
+  if(!a.fraction&&abs(P.y-r.y)>1.395&&(!state.peer||abs(state.peer.y-r.y)>1.395))return false;
+  // The grid keeps the original aperture cells. The occupied width only
+  // shrinks within them. The pocket itself belongs to the permanent wall.
+  const inRange=who=>{
+   if(!who||abs(who.y-r.y)>1.395)return false;
+   const x=abs(who.x-X-bathAxis45),z=who.z-Z-doorZ45;
+   return x<1.063&&z> -1.873&&z<2.082
+  };
+  const crossing=who=>who&&abs(who.y-r.y)<1.38&&abs(who.x-X-bathAxis45)<.89&&abs(who.z-Z-doorZ45)<.372;
+  const close=crossing(P)||crossing(state.peer);
+  const request=close||inRange(P)||inRange(state.peer);
+  if(!request&&a.fraction===0)return false;
+  a.wait=request?.53:max(0,a.wait-dt);
+  const open=request||a.wait>0;
+  if(open&&a.fraction===1)return true;
+  // At normal walking speed the gates have already cleared the jamb
+  // before the shoulder reaches it. A running guest can reverse the slide.
+  const rate=4.083+min(2.25,max(0,(state.speed-7.35)*.35));
+  a.fraction=close?1:clamp(a.fraction+dt*(open?rate:-2.019),0,1);
+  const t=a.fraction*a.fraction*(3-2*a.fraction),shift=t*1.281;
+  a.slot.position.x=bathAxis45+shift;
+  const cut=clamp(shift-(1.258-pass45)*.5,0,pass45);
+  a.block45.x=X+bathAxis45+cut*.5;
+  a.block45.w=(pass45-cut)*.5;
+  a.block45.top=r.y+(cut>=pass45?.001:2.274);
+  return a.fraction>0||open
+ }
+
  function vanity(m,l){
+  bathReturn45(m,l);
   // Separate shower, WC and double vanity. The oval bath has a hollow bowl.
   m.panel(6.174,.024,-2.676,7.095,.042,5.21,0xd7d8ce,mat);
   m.panel(2.622,1.95,-2.682,.165,3.9,5.265,pearl,stone);
-  m.panel(7.288,1.95,-.114,4.962,3.9,.21,ink,wood);
+  // Two skins separated by the actual swept volume of the pocket leaf.
+  for(let z of [-.1975,-.0245])m.panel(5.29,1.95,z,.978,3.9,.039,ink,wood);
+  m.panel(7.773,1.95,-.114,3.992,3.9,.21,ink,wood);
   for(let j=0;j<9;j++){
    const u=5.15+.526*j;
    m.panel(u,1.924,-.241,.035,3.842,.093,copper,metal)
@@ -1550,14 +1782,14 @@ const Retreat10=(()=>{
     m.disc(u+k*.48,1.107,-4.71-j*.169,.039,.06,copper,metal,9)
    }
   }
-  // Recessed bathroom portal. The opening between the two oak returns
-  // preserves access from the vestibule and masks the basin from the sofa.
+  // Retain the original clear width and approach from the central aisle.
   m.panel(3.731,2.817,-.11,2.317,.944,.196,0xe8dec9,stone);
   m.panel(3.731,2.34,-.11,2.311,.077,.201,walnut,wood);
   l.panel(3.731,2.295,-.168,1.34,.019,.021,warm,light);
   for(let k of sides){
    const x=3.727+k*.827;
-   m.panel(x,1.188,-.111,.459,2.322,.185,teak,wood);
+   if(k<0)m.panel(x,1.188,-.111,.459,2.322,.185,teak,wood);
+   else for(let z of [-.188,-.034])m.panel(x,1.188,z,.459,2.322,.031,teak,wood);
    for(let i=-2;i<=2;i++)m.panel(x+.087*i,1.188,.003,.032,2.317,.042,walnut,wood)
   }
   // Frameless shower and the translucent side of the WC compartment.
@@ -1939,67 +2171,134 @@ const Retreat10=(()=>{
  // upholstered piece is the actual seat for this suite's bedside scene.
  // [x,z,width,yaw], then the table, activity and fabric, rug, joinery.
  const plans=[
-  ['晨茶', [5.31,1.28,3.12,0], [7.87,3.04,1.15,-1.23], [5.41,3.06], 'tea', 0x699e9d,0xd5c5aa,0xbb9269],
-  ['航海棋', [6.52,1.34,2.57,-.25], [4.91,3.91,1.6,2.41], [5.81,2.69], 'go', 0x395777,0xb2c4c8,0x83573c],
-  ['潮声书室', [7.633,2.52,2.87,-1.25], [4.86,1.29,1.32,.61], [6.13,2.57], 'books', 0xc09c78,0x77989a,0x6e5240],
+  ['晨茶', [5.713,1.28,3.12,0], [7.87,3.04,1.15,-1.23], [5.41,3.06], 'tea', 0x699e9d,0xd5c5aa,0xbb9269],
+  ['航海棋', [6.807,1.34,2.57,-.25], [4.783,2.839,1.6,1.654], [6.243,2.721], 'go', 0x395777,0xb2c4c8,0x83573c],
+  ['潮声书室', [7.633,2.52,2.87,-1.25], [4.96,1.29,1.32,.61], [6.13,2.57], 'books', 0xc09c78,0x77989a,0x6e5240],
   ['双人早午餐', [5.18,1.21,1.71,.22], [7.71,2.86,1.29,-1.4], [5.91,2.69], 'dine', 0x306d73,0xc5cabe,0x947356],
-  ['湾畔画室', [4.97,1.48,2.52,.32], [7.75,2.71,2.13,-1.46], [5.92,3.04], 'ink', 0x89a9b0,0xcdbfab,0x806348],
+  ['湾畔画室', [5.44,1.48,2.52,.32], [7.75,2.71,2.13,-1.46], [5.92,3.04], 'ink', 0x89a9b0,0xcdbfab,0x806348],
   ['帆影小聚', [6.42,1.1,3.22,0], [7.91,3.43,2.41,-1.57], [6.12,2.98], 'tea', 0xb69e86,0x7b98ae,0xb07d59],
-  ['观星笔记', [5.39,1.27,2.63,-.03], [7.86,2.08,1.51,-1.14], [5.42,2.99], 'chart', 0x57898d,0xc5c0b7,0xa88f72],
+  ['观星笔记', [5.46,1.27,2.63,-.03], [7.86,2.08,1.51,-1.14], [5.42,2.99], 'chart', 0x57898d,0xc5c0b7,0xa88f72],
   ['日落棋局', [4.892,2.4,1.96,1.06], [7.67,3.51,1.77,-1.94], [6.329,2.87], 'go', 0x34667d,0xcdbaa3,0x715649],
-  ['云间茶会', [5.77,1.14,3.57,.043], [7.81,3.69,1.56,-1.97], [5.67,3.12], 'tea', 0x668495,0xd4cebe,0x896448],
-  ['长桌写生', [7.76,2.15,2.39,-1.32], [4.9,1.49,1.27,.58], [6.25,2.69], 'ink', 0xc8b394,0x7d929e,0x9e7e61],
-  ['阅海长榻', [5.91,1.61,3.86,-.18], [7.45,4.13,1.35,-2.41], [5.36,3.28], 'books', 0x9fb5b8,0xb9987e,0x78543e],
+  ['云间茶会', [5.943,1.14,3.57,.043], [7.81,3.69,1.56,-1.97], [5.67,3.12], 'tea', 0x668495,0xd4cebe,0x896448],
+  ['长桌写生', [7.76,2.15,2.39,-1.32], [4.99,1.49,1.27,.58], [6.25,2.69], 'ink', 0xc8b394,0x7d929e,0x9e7e61],
+  ['阅海长榻', [6.13,1.61,3.86,-.18], [7.45,4.13,1.35,-2.41], [5.36,3.28], 'books', 0x9fb5b8,0xb9987e,0x78543e],
   ['月下私宴', [6.73,1.14,2.83,-.14], [7.622,3.81,1.93,-2.22], [6.14,2.77], 'dine', 0x285364,0xd2c5b2,0x745444]
  ];
  // The seat half-axis also encodes half-width. Upload once, without
  // sampling a light map or tracking moving cameras.
+ const lampSeats45={value:plans.map(row=>new V(row[3][0],row[3][1],row[4]==='dine'?1.167:row[4]==='books'?.871:1))};
  const seatAxes={value:plans.flatMap(row=>row.slice(1,3).map(([x,z,w,a])=>
     new T.Vector4(x,z,w*.5*cos(a),-w*.5*sin(a))))};
 
- // Curved hull, welt and deeply upholstered backs. The radius tapers
- // towards the arms so that the upholstery follows the hardwood shell.
- function settee(m,y,place,tint,timber,kind){
-   const [x,z,w,a]=place,c=cos(a),s=sin(a);
-   const p=(u,h,v)=>[x+u*c+v*s,y+h,z-u*s+v*c];
-   const n=22,hull=(t,r,h)=>{
-     let u=t*2-1,b=abs(u)**3;
-     return p((w*.5-.015-r)*sin(u*1.689),h,.23-(.727-r)*cos(u*1.547)+b*.042)
+ // Turned ash feet bear on the rug. The inner plinth follows the curve
+ // below the upholstery and never sticks through an arm or seat cushion.
+ function upholsteredSeat45(m,r,place,tint,oak,secondary){
+   const shell=LagunaSalon45.add(m.parent,place,tint,finish);
+   r.upholstery45.push(shell);
+   const [x,z,w,a]=place,c=cos(a),s=sin(a),style=r.style;
+   const p=(u,h,v)=>[x+u*c+v*s,.033+h,z-u*s+v*c];
+   const [base,timber,accent,glaze,trim]=series[r.n-1];
+   const hw=w*.5-.128,back=-.353,front=.408,radius=min(.189,w*.147);
+   const frame=(i,k)=>{
+    const j=Math.floor(i/6)%4,b=i*PI/12;
+    const u=(j===0||j===3?1:-1)*(hw-radius),v=j<2?front-radius:back+radius;
+    const [h,offset]=[[.151,-.059],[.171,0],[.212,.006],[.222,.007],[.262,-.014],[.29,-.036]][k];
+    return p(u+(radius+offset)*cos(b),h,v+(radius+offset)*sin(b))
    };
-   const st=(t,i)=>{
-     const top=.945+.157*cos(t*3.142*kind)-.259*pow(abs(2*t-1),4);
-     return [hull(t,.052,.18),hull(t,.003,.325),hull(t,0,top-.04),hull(t,.046,top),
-       hull(t,.111,top-.014),hull(t,.17,top-.109),hull(t,.204,.32)][i]
-   };
-   for(let j=0;j<n;j++){
-    const t=j/n,u=(j+1)/n;
-    m.face(st(t,0),st(t,6),st(u,6),st(u,0),timber,wood);
-    for(let i=0;i<6;i++)m.face(st(t,i),st(u,i),st(u,i+1),st(t,i+1),
-      i===0?timber:i===2?linen:tint,i?fabric:wood);
-    if(!j||j===n-1){
-     const k=j?1:0;
-     const edge=p((k?1:-1)*(w/2-.107),.419,.228);
-     for(let i=0;i<7;i++)m.face(st(k,i),st(k,(i+1)%7),edge,edge,tint,fabric)
+   for(let i=0;i<24;i++){
+    for(let j=0;j<5;j++)m.face(frame(i,j),frame(i,j+1),frame(i+1,j+1),frame(i+1,j),
+       j===2?trim:j===3?oak:walnut,j===2?metal:wood);
+    m.face(p(0,.151,0),frame(i,0),frame(i+1,0),p(0,.151,0),walnut,wood);
+    m.face(p(0,.29,0),frame(i+1,5),frame(i,5),p(0,.29,0),walnut,wood)
+   }
+   const span=hw-.158;
+   if(w<1.756&&(r.n===4||r.n===8||r.n===12||r.n===3)){
+    const [u,,v]=p(0,0,.018);
+    turned(m,u,.021,v,[[.327,0],[.357,.032],[.339,.056],[.207,.117],[.264,.164]],oak,wood,21);
+    m.disc(u,.064,v,.351,.014,trim,metal,21)
+   }else{
+    for(const k of (w>3?[-1,0,1]:sides)){
+     for(const j of sides){
+      const b=p(span*k,.163,.024+j*.241),u=p((span+.029)*k,-.009,.024+j*.277);
+      m.pole(u,b,.039,oak,wood,8);
+      m.disc(u[0],.041,u[2],.044,.036,trim,metal,9)
+     }
     }
    }
-   m.panel(...p(0,.218,.072),w-.29,.117,.71,timber,wood,0,[0,a,0]);
-   for(let k of sides)for(let j of sides)m.pole(p(k*(w*.336+.04),-.011,.046+j*.292),p(k*w*.336,.218,.046+j*.266),.043,copper,metal,6);
-   for(let k of sides){
-    m.panel(...p(k*(w*.5-.105),.312,.158),.151,.236,.394,tint,fabric,0,[0,a,0]);
-    m.panel(...p(k*(w*.5-.112),.189,.101),.109,.072,.469,timber,wood,0,[0,a,0])
+   const side=(r.n+(secondary?1:0))%2?1:-1;
+   const held=w>1.7?w*.5-.585:.012;
+   const count=w>2.356?2:1;
+   for(let j=0;j<count;j++){
+    const q=side*(j?-1:1),b=q*held,oblique=w<1.7;
+    const broad=oblique||j===1||style===2;
+    const dx=oblique?.406:broad?.544:.477,dy=oblique?.252:broad?.327:.448;
+    const u=oblique?side*.045:b;
+    const col=secondary?(j?glaze:accent):(j?glaze:base);
+    cushion(m,...p(u,.483+dy*.466,-.108+.012*sin(r.n+j)),dx,dy,.193,col,
+       a-.159*q,.084*q,-.301,r.n*4+j);
    }
-   const pieces=w>2.6?2:1;
-   for(let i=0;i<pieces;i++){
-    cushion(m,...p((i-(pieces-1)/2)*(w-.27)/pieces,.399,.119),(w-.286)/pieces,.266,.816,tint,a,.012,-.012,kind+i)
+   if((r.n===3||r.n===6||r.n===11)&&!secondary){
+    // The broad edge turns over the front welt. A folded selvedge runs
+    // with it all the way to the weighted hem.
+    const center=side*(w*.195),tone=r.n===6?0xe3cfaf:0xa4c6c6;
+    const q=(i,t,off=0)=>{
+     const u=i/12,v=t/16,bend=clamp((v-.464)*5.7,0,1);
+     const folds=.021*cos(u*PI*4+.38*sin(6*v))+ .012*sin(24*u+v*5);
+     return p(center+(u-.5)*.429+.039*sin(3*v),
+       .568-.071*bend*bend-.801*max(0,v-.593)+folds*(1-bend)+.014*sin(13*u)*bend+off*(1-bend),
+       -.066+1.119*min(v,.504)+.061*sin(PI*bend*.5)+bend*(.028+folds)+off*bend)
+    };
+    for(let i=0;i<12;i++)for(let j=0;j<16;j++){
+     m.face(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j+1),j===14?accent:tone,fabric)
+    }
+    for(let j=0;j<16;j++)for(let k of [0,12])beam(m,q(k,j),q(k,j+1),.006,.012,trim,fabric)
    }
-   cushion(m,...p((w*.29-.162)*(kind%2?1:-1),.704,-.117),min(.61,w*.431),.49,.207,kind%2?linen:0x7daaba,a+.106,-.154,-.21,kind+1)
+   solid(x,r.y,z,w-.008,1.15,1.051,a)
  }
+
  function pot(m,x,y,z,c){
   turned(m,x,y,z,[[.082,0],[.106,.014],[.136,.092],[.116,.144],[.078,.158],[.081,.166],[.01,.184]],c,mat,16);
   m.disc(x,y+.196,z,.025,.03,gold,metal,10);
   m.pipe([[x+.088,y+.063,z],[x+.15,y+.087,z],[x+.202,y+.157,z],[x+.24,y+.167,z]],.017,c,mat,7,8);
   m.pipe([[x-.104,y+.051,z],[x-.175,y+.062,z],[x-.183,y+.142,z],[x-.112,y+.157,z]],.013,walnut,wood,6,9)
  }
+ // Final setting for the two dining suites. Reuse the existing pastry,
+ // jar and guest-order artwork; curl the china rims around the serving plate.
+ function placeSetting45(m,x,y,z,u,k,r){
+  const [base,oak,accent,tile,trim]=series[r.n-1];
+  const v=z-.281;
+  const china=r.n===4?0xfff1d8:0xe1d9c7;
+  turned(m,u,y,z,[[.124,.004],[.17,.011],[.182,.026],[.18,.033],[.163,.029],[.121,.019]],china,mat,24);
+  turned(m,u,y,z,[[.179,.029],[.182,.033],[.177,.034]],trim,metal,24);
+  // Cup and small spoon above the raw-edge linen.
+  turned(m,u,y+.002,v,[[.012,0],[.064,.001],[.088,.009],[.089,.016],[.078,.014],[.046,.009],[0,.006]],tile,mat,16);
+  turned(m,u,y+.009,v,[[.036,0],[.043,.011],[.054,.069],[.056,.094],[.051,.096],[.047,.076],[.031,.013]],china,mat,20);
+  m.disc(u,y+.091,v,.048,.003,r.n===4?0x81492d:0x995435,mat,19);
+  turned(m,u,y+.102,v,[[.056,0],[.055,.003],[.051,.003]],trim,metal,19);
+  m.pipe([[u+k*.05,y+.083,v],[u+k*.083,y+.087,v],[u+k*.091,y+.057,v],[u+k*.042,y+.033,v]],.006,china,mat,6,11);
+  const s=u-.092*k;
+  m.pole([s,y+.008,v-.057],[s-.032*k,y+.008,v+.048],.004,silver,metal,6);
+  m.bulb(s-.032*k,y+.009,v+.056,.011,.004,.016,silver,metal,[0,-k*.283,0]);
+  if(k>0){
+   // Mounted wafer, two chocolate shavings and a piped rosette.
+   for(let j=0;j<2;j++){
+    const q=(t,h)=>{
+     const a=TAU*(t*.983+j*.426),R=.032-.014*t;
+     return [u+.022*j+R*cos(a),y+.147+.067*t+.01*h,z+R*sin(a)]
+    };
+    for(let i=0;i<16;i++)m.face(q(i/16,0),q((i+1)/16,0),q((i+1)/16,1),q(i/16,1),j?0xf9dc99:0x854429,mat)
+   }
+   const cream=t=>[u+.029*cos(11*t)*(1-t),y+.151+.056*t,z+.029*sin(11*t)*(1-t)];
+   m.pipe(Array.from({length:18},(_,i)=>cream(i/17)),.011,linen,mat,6,19)
+  }else{
+   // Almond slivers follow the helix of the berry bun.
+   for(let j=0;j<7;j++){
+    const a=j*.889,b=.043+.007*j;
+    m.bulb(u+b*cos(a),y+.098-.004*j,z+b*sin(a),.021,.003,.009,j%2?0xe4c189:0xf2d9aa,mat,[0,-a,.167])
+   }
+  }
+ }
+
  function activity(m,x,y,z,kind,c,r){
   if(kind==='go'){
    m.panel(x,y+.026,z,.726,.048,.726,teak,wood);
@@ -2022,9 +2321,8 @@ const Retreat10=(()=>{
    for(let s of sides){
     const u=x+.349*s;
     patisserie(m,u,y,z,s===1?0:1);
-    m.disc(u,y+.064,z-.268,.061,.127,pearl,mat,10);
-    m.disc(u,y+.131,z-.268,.049,.004,walnut,mat,10);
-    for(let i of sides)m.pole([u+.205*i,y+.009,z-.102],[u+.205*i,y+.009,z+.116],.009,silver,metal,5)
+    placeSetting45(m,x,y,z,u,s,r);
+    m.pole([u-.205*s,y+.009,z-.102],[u-.205*s,y+.009,z+.116],.009,silver,metal,5)
    }
    giftPot(m,x,y,z+.116,false)
   }else if(kind==='books'){
@@ -2127,9 +2425,379 @@ const Retreat10=(()=>{
    turned(m,x,h,v,[[.069,.001],[.078,.081],[.032,.172],[.018,.183]],tile,mat,12);
    for(let j=-2;j<=2;j++){
     const u=x+.053*j,b=h+.316+.091*hash(r.n,j);
-    m.pole([x,h+.156,v],[u,b,v],.004,0x517451,mat,4);
-    m.bulb(u,b,v,.027,.041,.026,j%2?0xda7952:linen,fabric,[0,0,-.197*j])
+    m.pole([x,h+.156,v],[u,b-.024,v],.0036,0x517451,mat,5);
+    const petal=(t,d,k=0)=>[u+.035*sin(t)*d-.012*j*d,b-.038+.056*d+k,v+.028*cos(t)*d];
+    for(let i=0;i<6;i++){
+     const a=i*TAU/6+.42*j;
+     m.face(petal(a,0),petal(a-.61,.71),petal(a,1,.003*cos(i)),petal(a+.61,.71),
+       j%2?(r.n===4?0xda784a:0xd99484):linen,fabric)
+    }
+    m.disc(u,b-.011,v,.008,.022,0xd4b678,mat,7);
+    const s=j%2?1:-1,y=h+.174;
+    m.face([x,y-.018,v],[u+.038*s,y+.032,v+.02],[u+.057*s,y+.048,v-.004],[u+.026*s,y+.041,v-.012],0x638667,mat)
    }
+  }
+ }
+
+ // Individual fixtures share the same ceiling datum and room switch. All
+ // pendants are anchored to the cove, with continuity at each attachment.
+ function tableLight45(m,l,r,x,z){
+  const [stoneTone,oak,accent,tile,trim]=series[r.n-1],milk=0xffebc8,op=0xfff6de,cap=3.394;
+  const p=(u,h,v=0)=>[x+u,h,z+v],bar=(a,b,w,d,c=trim,s=metal)=>beam(m,a,b,w,d,c,s);
+  const rod=(a,b,r=.011,c=trim)=>m.pole(a,b,r,c,metal,7);
+  function drop(u,v,y,b=.083){
+   m.disc(x+u,cap-.024,z+v,b,.054,deep,metal,11);
+   m.disc(x+u,cap-.061,z+v,b*.74,.024,trim,metal,11);
+   rod(p(u,cap-.061,v),p(u,y,v))
+  }
+  function socket(u,v,h){
+   m.disc(x+u,h,z+v,.047,.084,trim,metal,11);
+   m.disc(x+u,h-.023,z+v,.049,.023,walnut,wood,11)
+  }
+  function span(g,n,point,c,s){
+   for(let i=0;i<n;i++){
+    const p=point(i,0),q=point(i+1,0),u=point(i+1,1),v=point(i,1);
+    g.face(p,q,u,v,typeof c==='function'?c(i):c,s)
+   }
+  }
+  // A cast outer shade and a recessed opal core remain distinct when off.
+  function discShade(u,v,b,h,R,throat,c,pleats=0){
+   const N=pleats||24;
+   const point=(j,t,g=0)=>{
+    const a=j*TAU/N,w=L(R,throat,t)+(pleats&&j%2?.018:0)+g;
+    return p(u+sin(a)*w,b+h*t,v+cos(a)*w)
+   };
+   span(m,N,point,c,pleats?fabric:mat);
+   span(m,N,(j,t)=>point(j,t*.043,.003),trim,metal);
+   span(m,N,(j,t)=>point(j,.929+t*.071,.003),trim,metal);
+   m.disc(x+u,b+h,z+v,throat,.016,c,metal,16);
+   m.disc(x+u,b+.028,z+v,R*.896,.026,op,mat,N);
+   l.disc(x+u,b+.013,z+v,R*.887,.017,milk,light,N)
+  }
+  function lens(u,v,y,w,h,c){
+   const n=18;
+   turned(m,x+u,y,z+v,[[w*.156,0],[w*.74,h*.092],[w,h*.353],[w*.912,h*.736],[w*.381,h*.969],[w*.19,h]],c,mat,n);
+   m.disc(x+u,y,z+v,w*.542,.014,trim,metal,14);
+   l.disc(x+u,y-.011,z+v,w*.446,.013,milk,light,14)
+  }
+  function orbit(u,v,y,R,slope,turn,w,lit){
+   const q=(j,r,t)=>{
+    const a=j*TAU/40,b=r*sin(a),d=r*cos(a)*cos(slope),h=r*cos(a)*sin(slope);
+    return p(u+b*cos(turn)+d*sin(turn),y+h+t,v-b*sin(turn)+d*cos(turn))
+   };
+   for(let k of sides){
+    span(m,40,(i,t)=>q(i,R+t*w,.023*k),trim,metal);
+    span(m,40,(i,t)=>q(i,k>0?R+w:R,.046*t-.023),k<0?accent:trim,metal)
+   }
+   if(lit)span(l,40,(i,t)=>q(i,R+.005+t*(w-.01),-.026),milk,light);
+   return q
+  }
+  function swath(u,v,y,w,h,phi,c){
+   const aa=cos(phi),bb=sin(phi);
+   const f=(j,t,o=0)=>{
+    const a=j/12,U=(a-.5)*w,F=(.5-t)*.121+.154*sin(a*PI);
+    return p(u+U*aa+F*bb,y+h*(.356*sin(a*PI)+(.021+.613*sin(PI*a))*t)+o,v-U*bb+F*aa)
+   };
+   span(m,12,f,c,fabric);
+   span(l,12,(i,t)=>f(i,t*.081,-.004),milk,light);
+   for(let j of [0,12])drop(f(j,0)[0]-x,f(j,0)[2]-z,y-.013,.061);
+   for(let i=0;i<12;i++)bar(f(i,1),f(i+1,1),.014,.019)
+  }
+  switch(r.n){
+   case 1: { // Amber tea lamp: open bamboo basket around a rice-paper liner.
+    drop(0,0,2.825,.147);
+    discShade(0,0,2.326,.469,.321,.206,linen);
+    for(let i=0;i<24;i++){
+     const a=TAU*i/24;
+     bar(p(.391*sin(a),2.354,.391*cos(a)),p(.228*sin(a+.189),2.819,.228*cos(a+.189)),.024,.027,oak,wood)
+    }
+    orbit(0,0,2.35,.378,0,0,.029,false);
+    m.disc(x,2.813,z,.245,.057,trim,metal,24);
+    l.disc(x,2.321,z,.317,.044,op,light,24);break
+   }
+   case 2: { // Tidal keel; individual suspended ceramic blades follow the crest.
+    for(let k of sides)drop(k*.629,0,2.739);
+    bar(p(-.876,2.748),p(.876,2.748),.047,.066);
+    for(let j=-9;j<=9;j++){
+     const u=.091*j,v=.079*sin(j*.423),b=2.457+.131*sin(.449*j),s=.157+.106*cos(j*.299);
+     rod(p(u,2.757),p(u,b-.073,v),.008);
+     const a=p(u,b+.034,v-s),d=p(u,b-.067,v),e=p(u,b+.034,v+s);
+     bar(a,d,.036,.094,j%3?tile:stoneTone,mat);bar(d,e,.036,.094,j%3?tile:stoneTone,mat);
+     beam(l,a.map((o,i)=>i===1?o-.029:o),[d[0],d[1]-.029,d[2]],.013,.07,cool,light)
+    }
+    break
+   }
+   case 3: { // A pair of counterweighted lamps for the reading table.
+    for(let k of sides){
+     const u=k*.428,v=k*.14,y=k===1?2.364:2.503;
+     drop(u,v,y+.229);
+     discShade(u,v,y,.23,.265,.059,accent);
+     socket(u,v,y+.263);
+     const b=p(u-.239*k,3.059,v);
+     bar(b,p(u+.039*k,3.059,v),.026,.027);
+     rod(b,p(u-.239*k,2.697,v));m.disc(x+u-.239*k,2.654,z+v,.039,.133,trim,metal,11)
+    }
+    break
+   }
+   case 4: { // Three coloured shells, like thin slices of winter citrus.
+    drop(0,0,2.267,.138);
+    for(let j=0;j<3;j++){
+     const h=2.442+j*.154,r=.467-.092*j;
+     discShade(0,0,h,.099,r,r*.454,[0xb3653f,stoneTone,accent][j]);
+     l.disc(x,h-.022,z,r*.814,.029,milk,light,22)
+    }
+    lens(0,0,2.246,.142,.201,op);break
+   }
+   case 5:{ // Studio rail, articulated knuckles and tilted shades.
+    for(let k of sides)drop(k*.648,0,2.865);
+    m.panel(x,2.879,z,1.778,.057,.089,oak,wood);
+    for(let j=-1;j<=1;j++){
+     const u=.621*j,v=.114*j,h=2.43+.086*abs(j);
+     const a=p(u,h+.15),b=p(u-.083*j,h-.038,v);
+     rod(p(u,2.878),a,.019);rod([a[0]-.082,a[1],a[2]],[a[0]+.082,a[1],a[2]],.038);
+     const dir=new V(...b).sub(new V(...a)),len=dir.length();
+     const g=new T.CylinderGeometry(.12,.061,len,17);
+     m.primitive(g,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,1,1,1,j?tile:trim,metal,new T.Quaternion().setFromUnitVectors(Y,dir.normalize()));g.dispose();
+     const tip=new V(...b).addScaledVector(dir,.014);
+     l.pole(b,tip.toArray(),.099,op,light,15)
+    }
+    break
+   }
+   case 6:{ // Two independently tensioned sailcloth leaves.
+    swath(.01,-.187,2.473,1.467,.392,.173,linen);
+    swath(.136,.188,2.284,1.058,.309,-.179,tile);
+    break
+   }
+   case 7:{ // An inclined orrery with a second, offset orbit.
+    drop(0,0,2.455,.074);
+    const o=orbit(0,0,2.594,.602,.393,.614,.04,true);
+    const second=orbit(0,0,2.631,.431,-.621,.326,.027,true);
+    for(let j of [1,21])rod(second(j,.441,0),p(0,2.71),.008);
+    lens(0,0,2.455,.142,.314,0xe8cd9a);
+    for(let i of [3,17,29]){
+     const a=o(i,.619,.016);rod(a,[a[0],3.392,a[2]],.006);
+     m.bulb(...a,.064,.064,.064,i===3?tile:trim,metal)
+    }
+    break
+   }
+   case 8:{ // Staggered fluted paper lanterns on a single angled yoke.
+    for(let s of sides){
+     const u=.282*s,v=.189*s,y=2.231+(s+1)*.136;
+     drop(u,v,y+.477);
+     discShade(u,v,y,.454,.191,.134,s===1?0xe1c39d:stoneTone,32);
+     socket(u,v,y+.472)
+    }
+    bar(p(-.341,3.193,-.228),p(.341,3.193,.228),.029,.029);
+    break
+   }
+   case 9:{ // Wide pleated silk parasol over the tea service.
+    drop(0,0,2.77,.11);
+    discShade(0,0,2.415,.319,.525,.123,linen,54);
+    socket(0,0,2.775);
+    for(let k of sides){
+     m.disc(x,2.349+.044*k,z,.073-.025*k,.063,trim,metal,16)
+    }
+    rod(p(0,2.29),p(0,2.823),.021);
+    l.disc(x,2.348,z,.055,.038,milk,light,14);break
+   }
+   case 10:{ // Opaline bells. Their separate glass beads catch the edge light.
+    for(let j=0;j<3;j++){
+     const u=(j-1)*.386,v=.217*cos(3*j),h=2.405+.19*j;
+     drop(u,v,h+.224,.071);
+     lens(u,v,h,.164,.244,j===1?tile:stoneTone);
+     for(let i=-2;i<=2;i++){
+      const x1=u+.048*i,g=h-.203+.044*abs(i);
+      rod(p(x1,h+.032,v),p(x1,g,v),.0046);
+      l.disc(x+x1,g,z+v,.013,.038,j?milk:cool,light,7)
+     }
+    }
+    break
+   }
+   case 11:{ // Horizontal library light with timber ends and brass stretcher.
+    for(let s of sides){
+     drop(s*.491,0,2.655);
+     m.pole(p(.767*s,2.477,-.117),p(.767*s,2.477,.117),.164,oak,wood,17);
+     rod(p(.77*s,2.485),p(s*.491,2.721),.027)
+    }
+    const curve=(i,u)=>{
+     const a=PI*i/21;
+     return p(1.526*(u-.5),2.476+.176*sin(a),.18*cos(a))
+    };
+    span(m,21,curve,accent,metal);
+    l.panel(x,2.474,z,1.45,.017,.286,milk,light);
+    for(let k of sides)bar(p(-.761,2.469,.175*k),p(.761,2.469,.175*k),.018,.027);
+    break
+   }
+   case 12:{ // A folded orchid, held open by a pierced central collar.
+    drop(0,0,2.405,.132);
+    lens(0,0,2.293,.172,.232,linen);
+    for(let j=0;j<9;j++){
+     const a=TAU*j/9;
+     const petal=(i,v)=>{
+      const t=i/8,r=.084+.462*t,ang=a+(v-.5)*(.051+.697*sin(t*PI)**.765);
+      return p(r*cos(ang),2.413+.33*t*t-.082*sin(PI*t)+.039*cos(j)*t,r*sin(ang))
+     };
+     span(m,8,petal,j%3?0xf1d9c9:0xeaac92,fabric);
+     for(let i=0;i<8;i++)bar(petal(i,0),petal(i+1,0),.011,.011)
+    }
+    l.disc(x,2.336,z,.13,.022,milk,light,17);break
+   }
+  }
+  // Conservative overhead volume. Even the lowest drop clears 2.15 m.
+  const extent=[.854,1.731,1.483,1.019,1.654,1.591,1.31,1.095,1.134,1.186,1.865,1.156][r.n-1];
+  const height=[2.287,2.214,2.338,2.229,2.36,2.246,2.322,2.211,2.281,2.174,2.311,2.252][r.n-1];
+  solid(x,r.y+height,z,extent,cap-height,min(extent,1.341))
+ }
+
+ // Articulated reading lights sit outboard of the pillows and inboard
+ // of both nightstand lamps. They follow the same room lighting switch.
+ function reader45(m,l,r){
+  const [base,oak,accent,tile,trim]=series[r.n-1];
+  const hue=r.tier===0?trim:r.tier===1?oak:accent;
+  for(let k of sides){
+   const X=-5.23;
+   const p=(u,h,z)=>[X+k*u,h,z];
+   const h=1.667+.047*r.style+.033*r.tier;
+   const pivot=p(1.702,h,.232),elbow=p(1.58,h+.045,.433);
+   const end=p(1.439,h+.028,.533),head=p(1.374,h-.077,.622);
+   m.pole(p(1.702,h,.045),p(1.702,h,.141),.112,hue,metal,18);
+   m.pole(p(1.702,h,.141),p(1.702,h,.151),.088,trim,metal,18);
+   m.pole(p(1.702,h,.15),pivot,.041,trim,metal,9);
+   for(let a of [pivot,elbow]){
+    m.pole([a[0],a[1]-.045,a[2]],[a[0],a[1]+.045,a[2]],.036,hue,metal,11);
+    m.disc(a[0],a[1]+.043,a[2],.024,.012,trim,metal,9)
+   }
+   beam(m,pivot,elbow,.032,.046,trim,metal);beam(m,elbow,end,.025,.028,hue,metal);
+   const v=new V(...head).sub(new V(...end)),len=v.length(),q=new T.Quaternion().setFromUnitVectors(Y,v.normalize());
+   const shape=r.style===2?.088:.068;
+   const cone=new T.CylinderGeometry(shape,r.style===3?.064:.036,len,18);
+   m.primitive(cone,...head.map((u,i)=>(u+end[i])*.5),1,1,1,accent,metal,q);cone.dispose();
+   const tip=n=>head.map((u,i)=>u+v.getComponent(i)*n);
+   m.pole(tip(-.019),tip(.011),shape+.003,trim,metal,16);
+   m.pole(tip(.008),tip(.015),shape-.014,linen,mat,16);
+   l.pole(tip(.014),tip(.02),shape-.017,0xffe1a6,light,15);
+   // A tailored fillet at the seam of the upholstered wing. Upper floors
+   // have a centre inset in cast metal; the first tier retains pale wood.
+   m.panel(X+k*2.628,1.677,.154,.126,3.178,.164,oak,wood);
+   m.panel(X+k*2.633,1.795,.242,.034,2.832,.023,trim,metal);
+   l.panel(X+k*2.559,1.878,.169,.021,2.642,.062,warm,light);
+   if(r.tier===2){
+    for(let j=0;j<5;j++){
+     const u=1.755+j*.147;
+     m.panel(X+k*u,2.716,.142,.072,.716-.074*j,.021,j%2?trim:oak,j%2?metal:wood)
+    }
+   }else if(r.tier===1){
+    for(let j=0;j<3;j++)m.panel(X+k*2.114,2.676+.088*j,.138,.726,.018,.019,trim,metal)
+   }
+   // The upper limit includes both light heads and the existing plinth.
+   solid(X+k*1.678,r.y+1.48,.421,.772,.537,.673,0,'laguna')
+  }
+ }
+ function bedVeil45(m,l,r){
+  const [base,oak,accent,tile,trim]=series[r.n-1];
+  const end=1.568+.162*r.tier+.095*r.style,xc=-1.872,z0=-.187,z1=z0+end;
+  for(let j=0;j<2;j++){
+   const h=j?3.317:.143;
+   m.panel(xc,h,end*.5+z0,.244,j?.117:.225,end,oak,wood);
+   l.panel(xc+.066,j?3.249:.259,end*.5+z0,.062,.026,end-.094,warm,light)
+  }
+  for(const z of [z0+.071,z1-.071]){
+   m.panel(xc,1.753,z,.185,3.087,.127,oak,wood);
+   m.panel(xc+.101,1.758,z,.021,2.895,.039,trim,metal)
+  }
+  // Staggered battens over real translucent cast glass. Opaque linen
+  // protects a reclining guest without closing off the luggage route.
+  const top=1.324+.184*r.tier,span=end-.256;
+  m.panel(xc,top*.5+.124,end*.5+z0,.121,top-.216,span,r.style%2?accent:tile,fabric);
+  const waves=16+r.style*2;
+  for(let i=0;i<waves;i++){
+   const v=z0+.128+i*span/waves,b=v+span/waves;
+   ribbon(m,[xc,v],[xc+.019,(v+b)/2],top,3.259,base,reed45);
+   ribbon(m,[xc+.019,(v+b)/2],[xc,b],top,3.259,base,reed45)
+  }
+  for(let j=0;j<9;j++){
+   const v=z0+.184+(span-.112)*j/8,h=top-.118+.09*cos(j*.717+r.n);
+   m.panel(xc+.056,(3.277+h)*.5,v,.089,3.277-h,.039,oak,wood,0,[0,.336*sin(j*.312+r.n),0]);
+   m.panel(xc+.077,(h+.25)*.5,v,.019,h-.24,.018,trim,metal)
+  }
+  m.panel(xc,top,end*.5+z0,.184,.041,span+.068,oak,wood);
+  solid(xc,r.y,end*.5+z0,.245,3.363,end)
+ }
+ // An actual napkin, a second drink and a small table setting share the
+ // existing place cards. They do not acquire any independent actions.
+ function finishing45(m,l,r,x,z,h,kind){
+  const [base,oak,accent,tile,trim]=series[r.n-1];
+  if(kind==='tea'){
+   // Fluted gaiwan on a slotted timber tray. The lid is tipped over a
+   // spare saucer beside the two tasting cups.
+   m.panel(x,h+.026,z,.849,.008,.511,0x544236,wood);
+   for(let j=-5;j<=5;j++)m.panel(x,h+.031,z+j*.043,.811,.003,.008,0x9c7551,wood);
+   m.disc(x+.265,h+.032,z+.125,.092,.009,tile,mat,14);
+   m.disc(x+.265,h+.032,z-.125,.092,.009,tile,mat,14);
+   const u=x-.431,v=z+.16;
+   turned(m,u,h+.002,v,[[.028,0],[.086,.011],[.078,.023],[.013,.012]],linen,mat,14);
+   turned(m,u,h+.019,v,[[.066,0],[.053,.025],[.019,.031],[.018,.051],[0,.052]],tile,mat,14)
+  }else if(kind==='go'){
+   // Curved lids set aside, visible stones inside the two small bowls.
+   for(let s of sides){
+    const u=x+.459*s;
+    for(let j=0;j<4;j++){
+     const a=j*PI*.5;
+     m.disc(u+.031*cos(a),h+.09,z+.031*sin(a),.018,.012,s>0?pearl:ink,mat,9)
+    }
+    turned(m,u,h+.002,z-.193*s,[[.074,0],[.079,.011],[.058,.024],[.028,.026],[0,.031]],s<0?pearl:deep,mat,12)
+   }
+  }else if(kind==='books'){
+   // Book cloth and tea; the glass coaster is separate from the plinth.
+   const u=x+.289,v=z-.111;
+   m.disc(u,h+.009,v,.104,.016,trim,metal,15);
+   turned(m,u,h+.017,v,[[.042,0],[.064,.099],[.057,.116],[.055,.09]],linen,mat,14);
+   m.disc(u,h+.115,v,.054,.005,0x7d4931,mat,13);
+   m.pipe([[u+.047,h+.11,v],[u+.098,h+.107,v],[u+.092,h+.052,v],[u+.039,h+.038,v]],.007,linen,mat,6,8)
+  }else if(kind==='dine'){
+   for(let k of sides){
+    const u=x+k*.354,v=z+.278;
+    m.pole([u-.126,h+.021,v],[u+.125,h+.021,v],.021,k>0?tile:base,fabric,10);
+    m.pole([u-.025,h+.021,v],[u+.025,h+.021,v],.024,trim,metal,10);
+    const a=x+k*.553;
+    m.panel(a,h+.009,z+.04,.019,.009,.143,silver,metal);
+    if(k<0)for(let j of [-1,0,1])m.pole([a+j*.009,h+.01,z-.036],[a+j*.009,h+.01,z-.089],.003,silver,metal,5);
+    else m.panel(a-.008,h+.011,z-.059,.032,.006,.122,silver,metal)
+   }
+   if(r.n===4){
+    // A sectioned tangerine from the same winter orchard as the print.
+    const u=x-.13,v=z-.3;
+    m.disc(u,h+.013,v,.086,.019,linen,mat,14);
+    m.disc(u,h+.03,v,.067,.024,0xf5a541,mat,18);
+    const q=(a,b)=>[u+b*sin(a),h+.043,v+b*cos(a)];
+    for(let j=0;j<9;j++){
+     const a=j*TAU/9;
+     m.face(q(a,.007),q(a,.059),q(a+.611,.059),q(a+.61,.008),j%2?0xd6672a:0xffbd60,mat)
+    }
+   }else{
+    const u=x+.548,v=z-.238;
+    m.disc(u,h+.014,v,.074,.026,trim,metal,16);
+    turned(m,u,h+.027,v,[[.063,0],[.067,.159],[.062,.161],[.06,.039]],0xe5ceae,glass,16);
+    m.disc(u,h+.069,v,.047,.084,linen,mat,16);
+    l.bulb(u,h+.131,v,.012,.034,.014,0xffd68b,light)
+   }
+  }else if(kind==='ink'){
+   const c=x-.302;
+   m.panel(c,h+.018,z+.313,.387,.033,.088,oak,wood);
+   for(let i of [-1,0,1]){
+    const u=c+i*.127;
+    m.disc(u,h+.045,z+.313,.042,.024,base,mat,11);
+    m.disc(u,h+.059,z+.313,.033,.008,[accent,0xc36936,0x6b98a4][i+1],mat,11)
+   }
+  }else if(kind==='chart'){
+   const a=x-.417,v=z+.312;
+   m.disc(a,h+.019,v,.091,.034,trim,metal,19);
+   m.disc(a,h+.038,v,.083,.006,deep,mat,19);
+   for(let j=0;j<16;j++){
+    const t=j*TAU/16;
+    m.panel(a+.071*sin(t),h+.044,v+.071*cos(t),.003,.005,j%4?.011:.017,gold,metal,0,[0,t,0])
+   }
+   m.pole([a-.026,h+.047,v-.053],[a+.027,h+.047,v+.05],.006,0xc66843,metal,5)
   }
  }
 
@@ -2139,43 +2807,20 @@ const Retreat10=(()=>{
   const [x,z]=centre;
   r.salon={title,x:anchor[0],z:anchor[1],yaw:PI-anchor[3]};
   const high=kind==='ink'||kind==='chart'||kind==='dine',h=high?.785:.486;
+  const [bx,bz]=other,dx=x-bx,dz=z-bz;
+  r.salon.opposite={x:bx,z:bz,yaw:Math.atan2(dx,-dz),pitch:Math.atan2(h-1.093,hypot(dx,dz))};
   rug(m,6.188,.012,2.76,4.936+r.tier*.19,4.379+(r.n%3)*.148,carpet);
-  for(const a of [anchor,other]){
-   settee(m,.033,a,a===anchor?tint:r.tier===1?linen:0xd3cebf,timber,r.n%4);
-   solid(a[0],y,a[1],a[2]-.061,1.096,1.051,a[3])
-  }
+  r.upholstery45=[];
+  upholsteredSeat45(m,r,anchor,tint,timber,false);
+  upholsteredSeat45(m,r,other,r.tier===1?linen:0xd3cebf,timber,true);
   const w=kind==='dine'?1.339:1.184,d=kind==='tea'?.781:kind==='go'?.962:.844;
   tableFrame(m,r,x,z,w,d,h);
   solid(x,y,z,w,h,d);
   activity(m,x,h,z,kind,tint,r);workSurface(m,x,h,z,kind,r);
-  if(r.style===0||r.style===3){
-   for(let j of [-1,0,1]){
-    const b=2.437+.138*sin(1.4*j+r.n);
-    pendant(m,l,x+.359*j,b,z+.133*cos(j+r.n),3.392-b,.199)
-   }
-  }else{
-   const R=.673+.049*r.tier;
-   for(let i=0;i<=r.tier;i++){
-    const t=2.494+.209*i,v=R-.122*i;
-    m.hoop(x,t,z,v,.036,copper,metal,'y',24);
-    l.hoop(x,t-.032,z,v,.019,warm,light,'y',24);
-    for(let j=0;j<3;j++){
-     const u=TAU*j/3;
-     m.pole([x+v*cos(u),t,z+v*sin(u)],[x+v*cos(u),3.393,z+v*sin(u)],.005,gold,metal,4)
-    }
-   }
-  }
-  const end=1.29+.241*r.tier+.087*r.style,xc=-1.872;
-  for(let j=0;j<2;j++){
-    const h=j?3.317:.143;
-    m.panel(xc,h,end*.5-.187,.244,j?.117:.225,end,timber,wood)
-  }
-  for(let j=0;j<=9;j++){
-   const v=(end-.124)*j/9-.124,y1=r.style===1?.348:1.056+.381*cos(.39*j+r.n);
-   m.panel(xc,(3.277+y1)*.5,v,.114,3.277-y1,.047,timber,wood,0,[0,.436*sin(j*.312+r.n),0]);
-   m.panel(xc,(y1+.244)*.5,v,.043,y1-.24,.039,gold,metal)
-  }
-  solid(xc,y,end*.5-.187,.24,3.363,end);
+  tableLight45(m,l,r,x,z);
+  bedVeil45(m,l,r);
+  reader45(m,l,r);
+  finishing45(m,l,r,x,z,h,kind);
   salonCase(m,l,r);
   for(let s of sides)sideBay(m,l,r,s,tint,timber);
   // A writing bar or a low outdoor table on the extra depth of the setbacks.
@@ -2200,7 +2845,10 @@ const Retreat10=(()=>{
  }
 
  // Four textile suites. Each set is baked once and shared by the three tiers.
+ const pillowPlan36=[[],[],[],[]];
  function sleeping(m,l,style,c){
+  // Keep the old contour in its own batch for mobile and distant views.
+  const plainPillows=model(group('月澜 · 常规枕组',m.parent),false);
   const china=0xfff8e9,linen=0xe9e1d3,silk=0xf4ecdf,night=0x162f45,pearl=0xbad4d9,
         bronze=0x956846,gold=0xdab67c,lamp=0xffdfaa,ash=0xb99774,walnut=0x6b4935,
         dark=0x342822,twin=style===1;
@@ -2208,7 +2856,7 @@ const Retreat10=(()=>{
         deep=mix(c,night,.69),ice=mix(c,pearl,.68),sand=0xd1b797;
   const arc=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n));
   // Shared vertices preserve smooth normals over the rumpled cotton.
-  function cloth(nx,ny,point,tint,flip=false){
+  function cloth(nx,ny,point,tint,flip=false,out=m){
    const p=[],ix=[];
    for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
     const k=p.length/3;
@@ -2221,18 +2869,19 @@ const Retreat10=(()=>{
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
    g.setIndex(ix);g.computeVertexNormals();
-   m.primitive(g,0,0,0,1,1,1,tint,fabric);g.dispose()
+   out.primitive(g,0,0,0,1,1,1,tint,fabric);g.dispose()
   }
-  function ribbon(a,b,n,tint,material=fabric){
+  function ribbon(a,b,n,tint,material=fabric,out=m){
    let u=a(0),v=b(0);
    for(let i=1;i<=n;i++){
     const s=a(i/n),t=b(i/n);
-    m.face(u,s,t,v,tint,material);u=s;v=t
+    out.face(u,s,t,v,tint,material);u=s;v=t
    }
   }
   // A pinched knife edge surrounds two puffy faces. Local tilt applies to
   // the fibre filling, bias binding and embroidered bands together.
   function pillow(x,y,z,w,h,d,tilt,roll,tint,thread,band=false){
+   pillowPlan36[style].push([x,y,z,w,h,d,tilt,roll,tint,band]);
    const ca=cos(tilt),sa=sin(tilt),cb=cos(roll),sb=sin(roll);
    function pt(u,v,side=1,off=0){
     const a=u*w*(.49+.031*v**4),b=v*h*(.49+.039*u**4),
@@ -2242,16 +2891,16 @@ const Retreat10=(()=>{
     const j=a*cb-b*sb,k=a*sb+b*cb;
     return [x+j,y+k*ca-t*sa,z+k*sa+t*ca]
    }
-   for(const s of [-1,1])cloth(12,8,(i,j)=>pt(i/6-1,j/4-1,s),tint,s>0);
+   for(const s of [-1,1])cloth(12,8,(i,j)=>pt(i/6-1,j/4-1,s),tint,s>0,plainPillows);
    const seam=[];
    for(let k of [1,-1]){
     for(let i=0;i<12;i++)seam.push(pt(k*(i/6-1),-k));
     for(let i=0;i<8;i++)seam.push(pt(k,k*(i/4-1)))
    }
-   seam.push(seam[0]);m.pipe(seam,.007,thread,fabric,4,40);
+   seam.push(seam[0]);plainPillows.pipe(seam,.007,thread,fabric,4,40);
    if(band)for(let s of [-1,1])for(let [a,b,col] of [[.55,.66,thread],[.72,.76,silk]]){
     const line=u=>t=>pt(s*u,2*t-1,1,.01);
-    ribbon(line(a),line(b),8,col)
+    ribbon(line(a),line(b),8,col,fabric,plainPillows)
    }
   }
   function dress(x,w,seed){
@@ -2336,6 +2985,7 @@ const Retreat10=(()=>{
   }
   if(twin){dress(-.745,1.29,2);dress(.745,1.29,3)}
   else dress(0,2.78,style+1);
+  plainPillows.end();
   // Headboard joinery. Relief layers face the foot of the bed; the narrow
   // floating margins at both sides are for grazing light around the timber.
   const back=style===0?deep:twin?ash:style===2?sand:night;
@@ -4115,13 +4765,22 @@ const Retreat10=(()=>{
  const m=model(facade),far=model(low,false);
  buildTower(m,far);lobby(m,far);observatory(m,far);gardens(m,far);pool(m,far);
  m.end();far.end();unitBeam.dispose();integrate();
+ const textiles36=BayBed36.install({
+  rooms,lists:pillowPlan36,origin:{x:X,z:Z},finish,materials:{mat,metal,glass},
+  sleeve(parent,r){
+   // Same artwork ID and existing paper cache as this room's framed edition.
+   const i=r.n-1,a=-.182;
+   print({parent},'湾岸版画 '+i+' '+editionNames[i],1.781-.045*sin(a),.784,-.657-.045*cos(a),
+      .174,.073,estampe(i),a,-PI*.5,672)
+  }
+ });
  detailCallbacks.push(({position:p},q)=>{
   const x=p.x-X,z=p.z-Z,dy=p.y-31.8,dist=x*x+z*z+dy*dy;
   const size=q===0?.719:q===1?.886:1;
   root.visible=dist<(1230*size)**2;
-  if(!root.visible)return;
+  if(!root.visible){textiles36.restore();return}
   body.visible=dist<(206*size)**2;low.visible=!body.visible;
-  if(!body.visible)return;
+  if(!body.visible){textiles36.restore();return}
   // Interior floors are opaque. Clip only the non-shadow-casting detail
   // groups screened by the floor above or below the current camera.
   const enclosed=abs(x)<9.37&&z<5.86&&z> -11.7;
@@ -4140,6 +4799,9 @@ const Retreat10=(()=>{
    r.hall.visible=r.hall.visible&&dh>-.34&&dh<H+.12;
    r.glow.visible=r.lighting.visible&&!r.closed
   }
+  const room45=rooms[Math.floor((p.y-F+.21)/H)];
+  LagunaSalon45.update(room45,x,p.y,z,q);
+  textiles36.update(room45,p,q)
  });
- return {root,rooms,hotelRooms:rooms,roomHere,allowedAt,enterHotel,visit,lift,levels,actions,front,landing,doors,origin:{x:X,z:Z}}
+ return {root,rooms,hotelRooms:rooms,roomHere,allowedAt,enterHotel,visit,lift,levels,actions,front,landing,doors,linenStatus36:textiles36.status,origin:{x:X,z:Z}}
 })();

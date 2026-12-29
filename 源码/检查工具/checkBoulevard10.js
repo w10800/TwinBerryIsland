@@ -89,11 +89,14 @@
        const at=(d,w)=>{
           if(d<r.rows[i].d)i=0;
           while(i<r.n-1&&d>r.rows[i+1].d)i++;
+          // Trace the lane as it tapers into the entrance. The survey
+          // retains the former axis through the island, which is now solid.
+          w=r.lateral(d,w);
           const a=r.rows[i],b=r.rows[i+1],f=(d-a.d)/(b.d-a.d),u=1-f;
           return {x:(a.x+w*a.u)*u+(b.x+w*b.u)*f,z:(a.z+w*a.v)*u+(b.z+w*b.v)*f,y:a.h*u+b.h*f}
        };
        check(r.rows.every(p=>p.w===24),'支线收窄',r.key);
-       trace(r.key,.08,r.length-.16,at,false)
+       trace(r.key,r.landing+.08,r.length-r.landing-.16,at,false)
     }
     check(out.joins===66&&out.traffic>1000&&out.signals>=500&&out.trees>=3200&&out.lights>700,
        '全网覆盖',out.joins,out.traffic,out.signals,out.trees,out.lights)

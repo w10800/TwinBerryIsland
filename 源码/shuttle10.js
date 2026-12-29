@@ -69,25 +69,51 @@ const Greenway10=(()=>{
    };
    // The old 16 m road ends at x=480. A short independent return bay
    // and a crossing lead back to its existing stop, without sharing lanes.
-   slab(X,-466,9.96,58,Y0,0x646e73,R8.asphalt);
+   // Close the loop around the surveyed 3.18 m turn. Leave a clear
+   // crossing and the same unbroken walks from both station canopies.
+   const top=Z+R,base=-447.56,edge=-434.246,width=4.98;
+   const straight=(u,w,c,mat)=>slab(X+u,(top+base)*.5,w,base-top,Y0,c,mat);
+   straight(0,width*2,0x646e73,R8.asphalt);
+   Roads9.returnBay({label:'榕岸电车西湾',parent:g,x:X,z:edge,tx:0,tz:-1,y:Y0,
+      half:7.77,lane:width,centre:edge-W,radius:5.462,extent:edge-base,theme:teal});
    for(let k of [-1,1]){
-     slab(X+k*6.377,-466,2.786,58,Y0,0xd7c7ae,R8.travertine);
-     m.panel(X+k*4.89,Y0+.006,-465,.119,.011,56,foam);
-     m.panel(X+k*4.629,Y0+.006,-465,.052,.011,55,0xe3b361)
+     straight(k*6.375,2.79,0xd7c7ae,R8.travertine);
+     m.panel(X+k*4.89,Y0+.006,(base+top)*.5,.119,.011,base-top,foam);
+     m.panel(X+k*4.629,Y0+.006,(base+top)*.5,.052,.011,base-top,0xe3b361)
    }
-   slab(X,-435.626,15.54,2.76,Y0,0xd7c7ae,R8.travertine);
    slab(473.84,-444,7.71,3.37,Y0,0xd7c7ae,R8.travertine);
    // Tangential connection to the two original traffic lanes.
+   const bendSkin=Skins10.create(0,0,0,.107);
    for(let i=0;i<16;i++){
      const pt=(u,r)=>[X+R+r*cos(PI+u*PI/2),Y0+.008,Z+R+r*sin(PI+u*PI/2)];
      let a=i/16,b=(i+1)/16;
-     m.face(pt(a,R-4.94),pt(b,R-4.94),pt(b,R+4.94),pt(a,R+4.94),0x646e73,R8.asphalt);
+     const pa=pt(a,R-width),pb=pt(b,R-width),qa=pt(a,R+width),qb=pt(b,R+width);
+     m.face(pa,pb,qb,qa,0x646e73,R8.asphalt);
+     for(let k of [-1,1]){
+        const curb=R+k*width;
+        // The full-radius footway meets the quarter on its south
+        // boundary, then disappears below the existing paving.
+        const spoke=(u,r,h)=>{
+           const v=pt(u,r);
+           v[1]=h-.032*S(0,.25,Math.max(0,-492-v[2]));
+           return v
+        };
+        const bank=(r,t,y,c,mat)=>m.face(spoke(a,r,y),spoke(b,r,y),spoke(b,t,y),spoke(a,t,y),c,mat);
+        bank(curb,curb+k*2.79,Y0+.002,0xd7c7ae,R8.travertine);
+        bank(curb,curb+k*.134,Y0+.011,foam,R8.plain);
+        bank(curb-k*.333,curb-k*.273,Y0+.014,0xe3b361,R8.plain);
+        const foot=(j,r)=>{const p=pt(j,r);p[1]=Y0;return p};
+        bendSkin(foot(a,curb),foot(b,curb),foot(b,curb+k*2.79),foot(a,curb+k*2.79))
+     }
      let A=pt(a,R),B=pt(b,R);
      R8.floor(.5*(A[0]+B[0]),.5*(A[2]+B[2]),9.829,hypot(B[0]-A[0],B[2]-A[2])+.65,Y0,.073,Math.atan2(B[0]-A[0],B[2]-A[2])/rad);
-     if(i%3!==0)m.face(pt(a,R-.049),pt(b,R-.049),pt(b,R+.049),pt(a,R+.049),foam)
+     if(i%3!==0){
+        const mark=(u,r)=>{const p=pt(u,r);p[1]+=.011;return p};
+        m.face(mark(a,R-.049),mark(b,R-.049),mark(b,R+.049),mark(a,R+.049),foam)
+     }
    }
-   for(let j=0;j<8;j++)m.panel(X,Y0+.007,-448-j*4.65,.083,.013,2.168,foam);
-   for(let x of [462,X])for(let j=-5;j<=5;j++)m.panel(x+j*.814,x===462?1.702:1.694,-444,.457,.014,2.853,foam);
+   for(let j=0;j<8;j++)m.panel(X,Y0+.007,-449-j*4.65,.083,.013,2.168,foam);
+   for(let x of [462,X])for(let j=-5;j<=5;j++)m.panel(x+j*.814,x===462?1.702:1.694,x===462?-444:-445.09,.457,.014,2.853,foam);
    for(let a of [538,628,714,810])for(let j=-5;j<=5;j++)
      m.panel(a+5.928,1.693,Z+j*.814,2.779,.012,.443,foam);
    for(let j=0;j<4;j++)for(let k of [-1,1]){

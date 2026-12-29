@@ -185,7 +185,7 @@ const StreetSignals10=(()=>{
        const walk=original??edge-dir*1.98;
        const stop=control?.station??ink?.stop??edge-dir*3.978;
        const gate=control?.gate;
-       const source=gate||{shift:24*R8.hash(n.x|0,n.z|0)+(h?0:12)};
+       const source=gate||{shift:24*R8.hash(n.x|0,n.z|0)+(h?0:12),h,centre40:n.centre40};
        const t={q,city,n,r,s,dir,side,center,edge,walk,stop,gate,source,ink,existing:original!==undefined,
            R:s.radius?s.radius(walk):s.driveWidth*.5,folded:!!control?.folded,span:0,addedArrows:0,island:false};
        stripe(kit,t);group.legs.push(t);lanes.push(t)
@@ -285,7 +285,30 @@ const StreetSignals10=(()=>{
  });
  const housing=unit(m=>{
    m.panel(0,.422,0,.091,.454,.112,dark,metal);
-   m.panel(0,0,0,1.664,.631,.217,0x1b2428,metal);
+   m.panel(0,0,0,1.664,.631,.217,0x222d31,metal);
+   // Rear service covers are visible at walking height on the far
+   // approach. Press a bevel round each one and tie the centre cover to
+   // the riser. Back plates carry no colour that could read as a signal.
+   const rim=(x,r,d)=>[
+      [x-r,d,.143],[x+r,d,.143],[x+r,-d,.143],[x-r,-d,.143]
+   ];
+   for(let i=-1;i<=1;i++){
+      const u=.532*i,a=rim(u,.246,.26),b=rim(u,.224,.234);
+      for(let j=0;j<4;j++){
+         a[j][2]=.107;
+         const k=(j+1)%4;
+         const lo=[a[k][0],a[k][1],.107];
+         m.face(a[j],b[j],b[k],lo,[0x65777c,0x334446,0x253539,0x4f6467][j],metal)
+      }
+      m.face(b[3],b[2],b[1],b[0],0x44565a,metal);
+      if(i)for(let k=-1;k<=1;k++){
+         m.panel(u,.063*k,.152,.304,.021,.023,0x29393d,metal);
+         m.panel(u,.063*k+.012,.151,.307,.006,.026,0x87958f,metal)
+      }
+      for(let k of [-1,1])m.pole([u+k*.189,.196,.14],[u+k*.189,.196,.158],.014,0xa0ada9,metal,6)
+   }
+   m.panel(0,.107,.157,.087,.614,.065,0x344649,metal);
+   for(let h of [-.142,.193])m.panel(0,h,.184,.177,.047,.04,0x899692,metal);
    for(let k of [-1,1]){
      m.panel(0,.288*k,-.115,1.597,.023,.018,0xe4cc93,metal);
      m.panel(.787*k,0,-.115,.023,.584,.018,0xe4cc93,metal)

@@ -83,6 +83,7 @@ function traverseGround(x,z,startFoot=P.y){
    const u=x+i*sin(P.yaw),v=z-i*cos(P.yaw);
    const wheel=solidAtFoot(u,v,y,.166,1.22);
    if(wheel==='canopy'&&typeof TownWays10==='function'&&TownWays10.tyre(u,v,y))continue;
+   if(wheel==='canopy'&&partial9.roads?.tyre(u,v,y))continue;
    if(wheel==='canopy'&&partial9.reefGate?.tyre(u,v,y))continue;
    if(wheel==='canopy'&&partial9.passRoad?.tyre(u,v,y))continue;
    if(wheel==='canopy'&&partial9.jadeWest?.tyre(u,v,y))continue;

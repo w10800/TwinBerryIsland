@@ -295,7 +295,7 @@ const Portside10=(()=>{
  function rest(b,i,x,z,yaw,pitch,label){
    const q={kind:'rest9',title:label,pad:true,buttons:[['KeyE','离开',()=>Trips.leave(true),'main'],['Space','拍照',()=>Trips.snapshot(label)]]};
    q.tick=(dt,u)=>{q.pan=clamp(q.pan+u.h*dt,-PI,PI);q.tilt=clamp(q.tilt+u.v*dt,-1,1);Trips.status(label,'拖动环顾 · 空格拍照 · E 离开')};
-   q.lens=()=>Trips.camera(b.x+x,F+b.levels[i]+1.31,b.z+z,yaw+q.pan,pitch+q.tilt,58);Trips.begin(q)
+   q.lens=()=>Trips.camera(b.x+x,F+b.levels[i]+1.31,b.z+z,yaw+q.pan,pitch+q.tilt,58);palm45?.review(b,i,q);Trips.begin(q)
  }
  // Silent 32-second miniature, drawn locally on the screen's own material.
  // Day to dusk to moonrise. No recording, audio, external footage or requests.
@@ -382,7 +382,9 @@ const Portside10=(()=>{
    for(let j=0;j<12;j++)q.panel(x,y+1.531,z+d*((j+.5)/12-.5),.134,2.022,.051,finish,walnut,0,[0,.337,0]);
    body(b,x,z,.244,d,y,y+2.667,'screen')
  }
+ const palm45=typeof FilmHarbor45==='undefined'?null:FilmHarbor45.create({body,spot,detail,animate,F,coastPrint});
  function optical103(b,q,i,u,y){
+   if(palm45)return palm45.glassRig(b,q,i,u,y);
    const x=u-5.013,z=-2.215;
    // Three vintage optics on a graduated focussing rail. Sliding the
    // front element changes the focal length of the live print viewer.
@@ -416,6 +418,7 @@ const Portside10=(()=>{
  }
  function filmCraft103(b,q,i,u,y){
    if(i===4)optical103(b,q,i,u,y);
+   if(palm45&&i===3)return;
    if(i===5||i===6){
       const patch=HarborStudio103.grounding(q.parent);
       patch(u+.586,y+.027,-2.796,5.257,1.69);
@@ -462,9 +465,10 @@ const Portside10=(()=>{
       }
       q.panel(x,y+1.38,-3.555,3.763,2.771,.105,0xc5b39d,stone);
       body(b,x,-3.556,3.766,.124,y,y+2.779,'wall');
-      printPanel(q,x,y+1.944,-3.431,2.319,1.414,i*2+1)
+      if(!palm45?.panels(b,q,i,x,y))printPanel(q,x,y+1.944,-3.431,2.319,1.414,i*2+1)
    }else{
       for(let j of [-1,0,1]){
+         if(palm45&&i===4&&j===-1)continue;
          const x=u-.548+j*4.465;
          q.panel(x,y+3.197,-2.183,3.097,.086,.324,0x8b7152,walnut);
          q.panel(x,y+3.14,-2.081,2.923,.03,.063,led,lit);
@@ -534,6 +538,7 @@ const Portside10=(()=>{
  function cinema(){
    const b=site('portFilm','棕影放映馆',-53,-338.42,['放映厅 · 鲸过月湾','影像书店 · 露台','海图画廊','暮色放映室','光学工作室','临港茶间','影像会客室','天台观景台'],4.37,1.257),m=b.outer;
    const screen=lanternFilm(),H=b.levels[1],d=9.38;
+   palm45?.source(screen);
    slab(b,0,0,42.04,10.03,0,2.78);
    skin(b,0,0,41.13,d,0,H,2.32,[['N',0,4.13]],0x7da4b1,['E']);
    door(b,0,-4.69,0,-1);
@@ -580,7 +585,7 @@ const Portside10=(()=>{
    m.panel(11.13,.009,0,12.84,.018,8.503,0x563337,linen);
    const q=detail(b,0,40);
    let time=0,paused=false,inside=false,cached=-1;
-   function show(upstairs=false){
+   function show(upstairs=false,row=1){
      const title='鲸过月湾 · 无声短片';
      time=0;inside=true;paused=false;
      const s={title,kind:'rest9',buttons:[['KeyE','离席',()=>Trips.leave(true),'main'],
@@ -593,18 +598,20 @@ const Portside10=(()=>{
      // Use the screen inside the selected room, retaining all projection controls.
      s.lens=()=>upstairs===true?Trips.camera(b.x-11.551,F+b.levels[3]+1.463,b.z+1.744,clamp(s.pan,-.45,.45),.085+clamp(s.tilt,-.22,.26),innerWidth<innerHeight?69:31):
        Trips.camera(b.x+10.342,F+1.728,b.z+.028,PI/2+clamp(s.pan,-.62,.62),.112+clamp(s.tilt,-.24,.43),innerWidth<innerHeight?84:41);
+     palm45?.session(s,b,upstairs===true,row);
      Trips.begin(s)
    }
    animate.push(t=>{
      if(!inside&&(!b.near.visible||abs(P.x-b.x)>33||abs(P.z-b.z)>16||
         abs(P.y-F)>7.2&&abs(P.y-F-b.levels[3])>2.22))return;
      let frame=Math.floor((inside?time:t%32)*(inside?24:9));
-     if(frame!==cached){cached=frame;screen.paint(inside?time:t%32)}
+     if(frame!==cached){cached=frame;screen.paint(inside?time:t%32);palm45?.spinFrame(inside?time:t%32)}
    });
+   palm45?.theatre(b,q);
    for(let j=0;j<3;j++){
      let x=7.378+j*2.447;
      for(let s of twins){
-       for(let k=0;k<3;k++){
+       if(!palm45)for(let k=0;k<3;k++){
          let z=s*(1.089+k*.946),c=k%2?0x7d3539:0x944640;
          round(q,x,0,z,.679,.648,.31,.167,dim,linen,3);
          round(q,x,.323,z,.825,.779,.179,.15,c,linen,3);
@@ -614,7 +621,7 @@ const Portside10=(()=>{
        }
        body(b,x,s*2.029,.997,2.819,0,1.286,'seat')
      }
-     spot(b,0,x,0,'入座 · 鲸过月湾',show,1.771)
+     spot(b,0,x,0,'入座 · 鲸过月湾',()=>show(false,j),1.771)
    }
    letters(b.near,4.734,3.349,.004,'鲸过月湾','M O O N L I T   P A S S A G E',3.967,-PI/2);
    m.panel(4.827,3.382,0,.145,1.103,5.493,ink,stone);
@@ -659,8 +666,9 @@ const Portside10=(()=>{
          if(j%4===0)b.low.panel(x,y+2.11,s*(d*.5+.153),.209,4.211,.341,wood,plain)
        }
      }
-     for(let j=0;j<3;j++)pendant(n,u-4.661+j*3.692,y+3.97,0,.526);
+     if(!palm45||i!==3)for(let j=0;j<3;j++)pendant(n,u-4.661+j*3.692,y+3.97,0,.526);
      filmCraft103(b,n,i,u,y);
+     if(palm45&&i===3)palm45.dusk(b,n,u,y,screen.map);
      if(i===5||i===6){
        sofa(b,n,u+.586,y,-2.796,3.863,i===5?coral:0x416776);
        if(i===5){
@@ -673,6 +681,7 @@ const Portside10=(()=>{
      }else{
        for(let j=0;j<3;j++){
          let x=u-5.013+j*4.465;
+         if(palm45&&(i===3||i===4&&j===0))continue;
          if(j===1&&(i===1||i===4)){
            // The two floors taper differently. Leave a complete staff
            // aisle between the fixed sales counter and the print cabinet.
@@ -705,7 +714,7 @@ const Portside10=(()=>{
            const screenUp=R8.printOn(n.parent,screen.map,x,y+1.834,-2.132,3.064,1.532,0,true);
            screenUp.material.transparent=false;screenUp.material.depthWrite=true;
            letters(n.parent,x,y+2.739,-2.13,'暮 色 放 映','D U S K   C I N E M A',1.119)
-         }else printPanel(n,x,y+1.83,-2.209,2.938,2.122,i*5+j)
+         }else if(!palm45?.bay(b,n,i,j,x,y))printPanel(n,x,y+1.83,-2.209,2.938,2.122,i*5+j)
        }
        if(i===2||i===3)spot(b,i,u-1.281,-.386,i===2?'海图 · 收藏画面':'暮色放映 · 观看',
          ()=>i===3?show(true):rest(b,i,u-.561,1.46,0,.139,'海图画廊'))
@@ -791,6 +800,7 @@ const Portside10=(()=>{
        }
        roll.end();
        let index=1,stroke=-2;
+       if(palm45)palm45.press(b,q,i,slide);
        spot(b,1,-2.99,-.133,'套色工坊 · 制作海岸画',()=>{
          const session={kind:'rest9',title:'海风邮社 · 套色工坊',buttons:[
            ['KeyQ','换版',()=>{index=(index+1)%12;canvas.material.map=coastPrint(index);stroke=session.t}],
@@ -1519,7 +1529,7 @@ const Portside10=(()=>{
    }
    // Theatre seat numbers and foot lights are only resolved from the auditorium.
    let seats=detail(film,0,31);
-   for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let s of twins){
+   if(!palm45)for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let s of twins){
      let x=7.378+i*2.447,z=s*(1.089+j*.946);
      seats.panel(x-.475,.798,z,.037,.11,.222,brass,bronze);
      for(let k of twins)seats.panel(x-.501,.803,z+.041*k,.016,.051,.018,ink,bronze)
@@ -2249,6 +2259,7 @@ const Portside10=(()=>{
        }
     }
     function projector(q,x,y,z){
+       if(palm45)return palm45.archive(q,x,y,z);
        q.panel(x,y+.048,z,1.213,.534,.092,graphite,bronze);
        for(let s of twins){
           q.panel(x+s*.397,y+.153,z,.121,.128,.411,steel,bronze);
@@ -2264,6 +2275,7 @@ const Portside10=(()=>{
 
     function pictures(r,i){
        const {q,y,fold,cabinet,rug,obstacle,shade}=r,u=-9.947-.352*i;
+       palm45?.pictures(film,i,r,u);
        if(!i){
           // Art-deco sconces stop behind the proscenium and leave the
           // optical path of the silent short clear.
@@ -2337,7 +2349,7 @@ const Portside10=(()=>{
           const x=u-.548;
           // A second screening room uses the same hand-drawn live reel.
           rug(x,1.156,4.561,2.967,0x7e5146);
-          sofa(film,q,x-.373,y,2.946,3.009,0x944f4b,-1);
+          if(!palm45)sofa(film,q,x-.373,y,2.946,3.009,0x944f4b,-1);
           for(let s of twins){
              const X=x+s*2.041;
              fold(X,-3.024,X,-.61,3.328,0x7c4741,-s*.172)
@@ -2350,17 +2362,17 @@ const Portside10=(()=>{
           // focal lengths. The full camera field stays clear.
           const x=u-5.013;
           rug(x,-.664,4.061,2.344,0x859595);
-          for(let s of twins){
+          if(!palm45)for(let s of twins){
              q.panel(x+s*1.476,y+1.827,-2.084,.124,2.29,.116,graphite,bronze);
              for(let j=0;j<11;j++)q.panel(x+s*1.476,y+.954+j*.175,-2.018,.113,.086,.019,j%2?pearl:0x222a2e,plain)
           }
-          card(q,x,y+.471,-1.831,2.239,.397,0,'广角　标准　长焦','71°    /    45°    /    24°',graphite);
+          if(!palm45)card(q,x,y+.471,-1.831,2.239,.397,0,'广角　标准　长焦','71°    /    45°    /    24°',graphite);
           const X=u-3.523;
           cabinet(X,2.948,3.12,.85,.883,graphite,3,-1);
           edition(q,X,y+1.973,3.131,2.36,1.549,PI,2);
           q.panel(X,y+1.811,3.231,2.406,1.894,.113,pine,walnut);
           body(film,X,3.196,2.441,.239,y+.874,y+2.822,'show103');
-          for(let j=-2;j<=2;j++){
+          if(!palm45)for(let j=-2;j<=2;j++){
              const h=.266+.167*cos(j*2);
              q.disc(X+j*.502,y+.891+h*.5,2.832,.134,h,graphite,bronze,14);
              q.disc(X+j*.502,y+.887+h,2.832,.149,.043,brass,bronze,14);
@@ -2374,7 +2386,8 @@ const Portside10=(()=>{
              const h=y+1.518+k*.679;
              q.panel(x,h,-3.533,3.883,.071,.433,wood,walnut);
              q.panel(x,h-.046,-3.386,3.719,.021,.041,led,lit);
-             for(let l=-4;l<=4;l++)jar(q,x+l*.391,h+.039,-3.507,.128,.32+.083*cos(k+l),[mint,ochre,pine][(l+4+k)%3])
+             palm45?.teaJars(q,x,h+.039,-3.507,k);
+             for(let l=-4;l<=4;l++)if(!palm45||abs(l)>=2)jar(q,x+l*.391,h+.039,-3.507,.128,.32+.083*cos(k+l),[mint,ochre,pine][(l+4+k)%3])
           }
           q.panel(x,y+1.907,-3.783,3.952,2.037,.123,pine,walnut);
           body(film,x,-3.641,3.969,.526,y+.954,y+2.947,'rack103');
@@ -2386,7 +2399,7 @@ const Portside10=(()=>{
        }else if(i===6){
           albumShelf(r,u-4.863,-3.238,3.555,1);
           q.panel(u-2.194,y+1.742,2.972,3.509,2.921,.13,pine,walnut);
-          edition(q,u-2.194,y+1.872,2.866,3.152,2.056,PI,0);
+          if(palm45)palm45.boards(film,q,u-2.194,y+1.872,2.866);else edition(q,u-2.194,y+1.872,2.866,3.152,2.056,PI,0);
           q.panel(u-2.194,y+.161,2.967,3.507,.321,.416,wood,walnut);
           obstacle(u-2.194,2.968,3.539,.424,3.211,'poster103');
           fold(u-6.55,-2.969,u-6.391,1.224,2.912,0xacbaba,-.313);
@@ -2721,6 +2734,7 @@ const Portside10=(()=>{
        shade.end()
     }
     for(let i=0;i<3;i++)conservatory(room(bloom,i),i);
+    palm45?.decks({room,film,post,club,diner,bloom});
 
  }
  function staff(t){
@@ -2749,7 +2763,14 @@ const Portside10=(()=>{
      const d=hypot(s.x-p.x,s.z-p.z,(p.y-8)*.57);
      s.near.visible=d<(q===0?101:q===1?148:206)+(s.near.visible?5:0);s.far.visible=!s.near.visible&&d<874
    }
-   for(let {g,x,y,z,r} of lod)g.visible=abs(y-p.y+1.912)<4.13&&hypot(x-p.x,z-p.z)<r*f
+   for(let {g,x,y,z,r} of lod){
+      g.visible=abs(y-p.y+1.912)<4.13&&hypot(x-p.x,z-p.z)<r*f;
+      // From within the opaque upper floors, the original 4.13 m band
+      // also loaded the studio directly below the camera through its slab.
+      if(palm45&&g.visible&&x===sites[0].x&&z===sites[0].z&&y>F+.3&&
+         p.y>y+4.37&&p.x>x-19.4&&p.x<x-3.46&&abs(p.z-z)<3.73)g.visible=false
+   }
+   palm45?.sync(p,q);
  });
  game.tick(t=>{for(let fn of animate)fn(t);staff(t)});
  return {targets,actions,doors,volumes,stats,lift:id=>{const b=sites.find(o=>o.id===id);if(b)lift(b)},visit:id=>{

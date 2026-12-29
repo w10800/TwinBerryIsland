@@ -839,6 +839,139 @@ const Airport10=(()=>{
       extra.when=()=>abs(P.y-y)<.63&&P.z>z+.62&&P.x-X>u-.529
     }
  }
+ // The counter panels and the hall departure board read one public
+ // itinerary. No substitute tickets, stock, personal data or timers.
+ const flight={code:'TB 108',route:'海岛全景航线',gate:'01'};
+ const counterScreens=new Map(),terminalBodies=[];
+ function screenPrint(label,sub,sale){
+   const key=sale?sale[1]:label.trim().replaceAll(' ','');
+   if(counterScreens.has(key))return counterScreens.get(key);
+   const face=R8.signTexture(512,296,p=>{
+     const write=(text,x,y,size,maxW,dye,bold=600)=>{
+       p.fillStyle=dye;p.font=bold+' '+size+'px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+       p.fillText(text,x,y,maxW)
+     };
+     const rect=(x,y,w,h,c)=>{p.fillStyle=c;p.fillRect(x,y,w,h)};
+     const paper='#fff8e8',yellow='#ffd07b',ice='#a7e4f1',sea='#102f48';
+     const head=name=>{
+       const bg=sale?'#15494a':sea;
+       rect(0,0,512,296,bg);rect(0,0,512,7,sale?'#e5b377':'#77d3ee');
+       // A two-lobe departure mark keeps the header legible at the desk.
+       p.fillStyle=yellow;p.beginPath();p.arc(32,37,11,0,TAU);p.fill();
+       p.fillStyle=ice;p.beginPath();p.arc(50,37,11,0,TAU);p.fill();
+       write(name,78,50,31,250,paper);
+       const priceLabel=sale&&['arrival','post','gifts'].includes(sale[1])?'选购  /  岛币':'MENU  /  岛币';
+       p.textAlign='right';write(sale?priceLabel:'双莓国际机场',491,47,20,162,ice);
+       p.textAlign='left';rect(18,65,476,2,sale?'#518079':'#4a7487')
+     };
+     const row=(i,title,value)=>{
+       const y=83+i*68;
+       rect(18,y,476,61,sale?i===0?'#27625b':'#1c5552':i===0?'#285b75':'#1a455f');
+       write(title,33,y+44,35,348,paper);
+       p.textAlign='right';write(String(value),474,y+45,39,104,yellow,700);p.textAlign='left'
+     };
+     if(sale){
+       const {items,services}=Citizen.catalog;
+       const [,kind,service]=sale;
+       const choices={arrival:['shell','jam','soap'],gifts:['lamp','tea','orchid'],
+          dining:['meal','juice'],post:['postcard','shell'],cafe:['tea','juice'],bakery:['bun','loaf']};
+       head(label.replaceAll(' ',''));
+       const order=[];
+       if(service){
+          const [title,k]=service,s=services?.[k];
+          if(s)order.push([title.split('·').at(-1).trim(),s.price])
+       }
+       for(const k of choices[kind]){
+          const item=items[k];
+          if(item&&stock[kind].includes(k))order.push([item.name,item.price])
+       }
+       for(let j=0;j<order.length;j++)row(j,...order[j]);
+     }else if(sub==='BAG   DROP'){
+       head('行李服务');
+       write('随身行李寄取',23,130,49,462,paper);
+       const fee=Citizen.catalog.services?.luggage?.price;
+       if(Number.isFinite(fee))write('寄存每次 '+fee+' 岛币',24,190,36,460,yellow);
+       rect(18,216,476,61,'#23556c');
+       write('可在岛上其他寄存柜取回',31,258,32,453,ice)
+     }else if(sub==='VISITOR   DESK'){
+       head('到达咨询');row(0,'行李提取','1F');row(1,'候机厅 · 1 号门','1F');row(2,'餐饮与观景廊','2F')
+     }else{
+       head(key);write(flight.code,20,151,74,286,paper,700);
+       write(flight.route,23,207,40,296,ice);
+       rect(339,81,154,133,yellow);write('登机口',362,118,29,119,sea);
+       write(flight.gate,369,195,72,111,sea,700);
+       rect(19,231,474,48,'#255467');
+       write('随到随飞　·　一层候机厅',33,266,30,447,paper)
+     }
+   },'空港柜屏 · '+key);
+   counterScreens.set(key,face);return face
+ }
+ function counterUnit(retail){
+   const key=+retail;
+   if(terminalBodies[key])return terminalBodies[key];
+   const node=new T.Group(),b=model(node,false),tilt=-.148;
+   node.name=retail?'空港 · 收款屏与按键':'空港 · 值机工作站';
+   const center=.5015,cz=-.124;
+   const at=(x,y,z)=>[x,center+y*cos(tilt)-z*sin(tilt),cz+y*sin(tilt)+z*cos(tilt)];
+   const shell=(rows,col)=>mould(b,0,center,cz,rows,col,alloy,[tilt,0,0],4);
+   // Folded pedestal, pads resting at local y=0, pivot and cable return.
+   const base=(rows,col)=>mould(b,0,0,-.124,rows,col,alloy,[-PI/2,0,0],3);
+   base([[0,.277,.178,.028],[.004,.277,.178,.028]],0x132932);
+   base([[.004,.293,.194,.032],[.012,.298,.199,.032],[.022,.283,.187,.031]],gun);
+   base([[.021,.183,.134,.023],[.041,.133,.102,.018],[.283,.098,.074,.018],[.347,.099,.071,.014]],0x385564);
+   b.panel(0,.151,-.082,.054,.212,.013,ink,alloy);
+   b.panel(0,.19,-.075,.035,.004,.004,zinc,alloy);
+   b.pole([-.074,.333,-.161],[.074,.333,-.161],.037,ink,alloy,10);
+   b.pole([-.078,.333,-.161],[.078,.333,-.161],.024,zinc,alloy,9);
+   b.pipe([[.007,.386,-.196],[.007,.303,-.234],[.007,.225,-.188],[.007,.082,-.19],[.007,.018,-.2]],.006,ink,alloy,5,11);
+   shell([[-.062,.456,.272,.04],[-.04,.639,.391,.025],[-.028,.683,.427,.021],[.022,.683,.427,.021]],gun);
+   shell([[.022,.684,.429,.021],[.027,.681,.426,.021]],zinc);
+   shell([[.027,.681,.426,.021],[.034,.674,.42,.018]],0x112832);
+   b.panel(...at(0,0,.034),.653,.386,.003,0x192c32,alloy,0,[tilt,0,0]);
+   b.panel(...at(.268,-.2,.035),.027,.004,.002,0xb5efce,alloy);
+   for(let j=-6;j<=6;j++)b.panel(...at(.015*j,.085,-.062),.006,.046,.004,ink,alloy,0,[tilt,0,0]);
+   // Customer PIN pad at tills, compact key bank at airline counters.
+   // Each sits on its own sealed foot. Key widths include a real spacebar.
+   const W=retail?.211:.492,D=retail?.247:.179,v=retail?.206:.214,x0=retail?.047:0;
+   mould(b,x0,0,v,[[0,W-.016,D-.012,.018],[.004,W,D,.018],[.023,W,D,.018],[.029,W-.009,D-.009,.014]],ink,alloy,[-PI/2,0,0],3);
+   if(retail){
+     b.panel(x0,.03,v-.077,.16,.006,.044,0x253e43,alloy);
+     b.panel(x0,.034,v-.077,.122,.003,.008,0x78cda8,alloy);
+     b.panel(x0,.015,v+D*.5,.133,.009,.002,0x0c161d,alloy);
+     for(let i=0;i<4;i++)for(let j=-1;j<=1;j++){
+       const c=i===3?(j<0?red:j>0?0x72b88d:pearl):0x80969c;
+       b.panel(x0+j*.056,.034,v-.025+i*.036,.046,.011,.028,c,alloy)
+     }
+   }else{
+     for(let i=0;i<4;i++)for(let j=0;j<13;j++){
+       if(i===3&&j>3&&j<9)continue;
+       const bar=i===3&&j===3;
+       b.panel(bar?-.018:(j-6)*.035,.034,v+(i-1.5)*.036,bar?.206:.031,.011,.03,j===12&&i===2?lagoon:i===3?gun:0x566f7a,alloy)
+     }
+   }
+   // A single low-res occlusion decal under the two actual support
+   // footprints. Shared with every copy of this keyboard or payment pad.
+   const size=64,rgba=new Uint8Array(size*size*4);
+   for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+     const x=.628*((i+.5)/size-.5),z=.068-.681*((j+.5)/size-.5);
+     const patch=(u,v,w,d)=>Math.exp(-((max(0,abs(x-u)-w)**2+max(0,abs(z-v)-d)**2)/.00048));
+     rgba[4*(j*size+i)+3]=Math.round(96*max(patch(0,-.124,.135,.085),patch(x0,v,W*.481,D*.45)))
+   }
+   const map=new T.DataTexture(rgba,size,size);map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true;
+   const shade=new T.Mesh(new T.PlaneGeometry(.628,.681).rotateX(-PI*.5),
+      new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+   shade.name='值机台 · 接触影';shade.position.set(0,.00064,.068);
+   terminalBodies[key]=b.end();node.add(shade);return terminalBodies[key]
+ }
+ function terminalAt(n,u,y,z,label,sub,sale){
+   const g=group('柜台终端 · '+label,n.parent,u,y+shopTop,z);
+   visibility(g,X+u,y+shopTop,z,28);
+   g.add(counterUnit(!!sale).clone());
+   const tilt=-.148,depth=.037;
+   const card=R8.printOn(g,screenPrint(label,sub,sale),0,.5015-depth*sin(tilt),-.124+depth*cos(tilt),.642,.372,0,true,tilt);
+   card.name='柜屏 · '+label;card.material.toneMapped=false;
+   card.userData.signRange10=28**2;card.onBeforeRender=R8.signCache.read
+ }
  function station(x,y,z,w,label,sub,fn,deep=navy,sale=null){
     const n=batch(x,z,2);
     solid(x,z,w,1.254,y,y+1.071,deep,alloy,'counter',1,0,.047);
@@ -851,10 +984,7 @@ const Airport10=(()=>{
        box(u,y+2.817,z,.861,.076,.283,white,light);hanger(u,y+2.818,z,.019);
        if(sale&&s<0)continue;
        const registerX=sale?x+w*.5-.586:u;
-       n.panel(registerX,y+1.368,z-.137,.11,.37,.123,gun,alloy);
-       n.panel(registerX,y+1.677,z-.124,.672,.428,.069,gun,alloy,0,[-.148,0,0]);
-       n.panel(registerX,y+1.677,z-.079,.637,.376,.018,0x8fbec6,plain,0,[-.148,0,0]);
-       n.panel(registerX,y+1.204,z+.178,.569,.042,.212,ink,alloy)
+       terminalAt(n,registerX,y,z,label,sub,sale)
     }
     if(sale)saleAt(x,y,z,w,label,...sale);
     else touch(x,y,z+1.787,2.541,label,fn)
@@ -871,8 +1001,8 @@ const Airport10=(()=>{
       }
       p.fillStyle='#315268';p.fillRect(29,158,874,92);
       p.fillStyle='#f7f7e7';p.font='600 44px "PingFang SC",sans-serif';
-      p.fillText('TB 108',51,219);p.fillText('海岛全景航线',284,219);
-      p.fillStyle='#ffcf69';p.font='700 52px Arial';p.fillText('01',702,222);
+      p.fillText(flight.code,51,219);p.fillText(flight.route,284,219);
+      p.fillStyle='#ffcf69';p.font='700 52px Arial';p.fillText(flight.gate,702,222);
       p.fillStyle='#96ddcc';p.font='500 26px "PingFang SC",sans-serif';p.fillText('随到随飞　·　经一层候机厅前往 1 号门',34,316)
     },'TB 108 航班牌');
     const center=y+(y<U?6.954:5.763);
@@ -913,40 +1043,421 @@ const Airport10=(()=>{
    }
    return choose
  }
+ // Yellow datum is phase π/2. Keep game time and phase in their original
+ // units. The same inverse arc table drives shell centres and slat UVs.
+ const claimTrack=(()=>{
+   const A=6.113,B=2.399,omega=.417,zero=PI*.5,N=2048,step=TAU/N;
+   const arc=new Float64Array(N+1);
+   for(let k=0;k<N;k++){
+     const q=zero+(k+.5)*step;
+     arc[k+1]=arc[k]+hypot(A*sin(q),B*cos(q))*step
+   }
+   const length=arc[N];
+   function angle(phase){
+     const f=(phase-zero)/TAU,s=(f-Math.floor(f))*length;
+     let a=0,b=N;
+     while(b>a+1){const m=(a+b)>>1;if(arc[m]<=s)a=m;else b=m}
+     return zero+(a+(s-arc[a])/(arc[b]-arc[a]))*step
+   }
+   // Preserve the original two strict crossing instants, including the
+   // front-side check. Widening this to the old x extent adds ~339 ms.
+   const half=min(Math.asin(1.182/A),Math.acos(.914));
+   const gate=abs(A*cos(angle(zero+half)));
+   return {A,B,omega,zero,angle,gate}
+ })();
+
+ // Edge rings for the moulded halves, inset panels, soles and monitor
+ // housings. Each row gives depth, full width, full height, corner radius.
+ // Coordinates stay local to the part, in metres. End faces are planar.
+ function mould(m,x,y,z,rows,tint,mat,rot=null,segments=4){
+   const p=[],ix=[],N=(segments+1)*4;
+   for(let [depth,w,h,r] of rows){
+     for(let k=0;k<4;k++){
+       const u=(k===0||k===3?1:-1)*(w/2-r),v=(k<2?1:-1)*(h/2-r);
+       for(let j=0;j<=segments;j++){
+         const a=(k+j/segments)*PI*.5;
+         p.push(u+r*cos(a),v+r*sin(a),depth)
+       }
+     }
+   }
+   const last=(rows.length-1)*N;
+   for(let i=0;i<last;i+=N)for(let k=0;k<N;k++){
+     const a=i+k,b=i+(k+1)%N;
+     ix.push(a,b,b+N,b+N,a+N,a)
+   }
+   for(let i=1;i<N-1;i++)ix.push(0,i+1,i,last,last+i,last+i+1);
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setIndex(ix);g.computeVertexNormals();
+   m.primitive(g,x,y,z,1,1,1,tint,mat,rot);g.dispose()
+ }
+ // Claim deck. Radial joins are flush rubber inlays, carried by the belt,
+ // never raised, stationary battens under the wheels.
+ const slatMap=R8.canvasTexture(192,192,(p,w,h)=>{
+   const roll=p.createLinearGradient(0,0,0,h);
+   for(let [f,c] of [[0,'#111f29'],[.036,'#304550'],[.23,'#384f5e'],[.59,'#354857'],[.972,'#263c4c'],[1,'#172731']])roll.addColorStop(f,c);
+   p.fillStyle=roll;p.fillRect(0,0,w,h);
+   for(let i=0;i<48;i++){
+     p.fillStyle=i%2?'rgba(232,244,249,.035)':'rgba(0,15,28,.041)';p.fillRect(0,4*i,w,1)
+   }
+   for(let j=0;j<2;j++){
+     const x=j*w*.5;
+     if(j){p.fillStyle='rgba(14,25,33,.116)';p.fillRect(x,0,w*.5,h)}
+     p.fillStyle='#14222b';p.fillRect(x,0,4,h);
+     p.fillStyle='#61757e';p.fillRect(x+4,0,1.5,h);
+     for(let y of [9,h-9]){
+       p.fillStyle='#172631';p.fillRect(x+8,y-2,4,4);p.fillStyle='#809298';p.fillRect(x+9,y-1,2,2)
+     }
+   }
+ },'到达厅 · 平齐胶板与铰缝');
+ slatMap.wrapS=T.RepeatWrapping;
+ const treadY=H+.673;
+ function reclaimDeck(x,z,index,m,n){
+   const {A,B,zero,angle}=claimTrack,panels=192,pos=[],norm=[],uv=[],ix=[];
+   const map=index?slatMap.clone():slatMap;
+   const band=phong('转盘 · 嵌缝输送带',0xffffff,19,0x24292a,{map});
+   const at=(a,r,h)=>[x+(A+r)*cos(a),H+h,z+(B+r)*sin(a)];
+   for(let j=0;j<=panels;j++){
+      const a=angle(zero+j*TAU/panels),i=j*2;
+      for(let r of [-.593,.634]){
+        pos.push(...at(a,r,.673));norm.push(0,1,0);
+        uv.push(32*j/panels,r>0?1:0)
+      }
+      if(j===panels)break;
+      ix.push(i,i+2,i+3,i,i+3,i+1);
+      const b=angle(zero+(j+1)*TAU/panels);
+      const strip=(r,h,u,v,c,mat=alloy,kit=m)=>kit.face(at(a,r,h),at(b,r,h),at(b,u,v),at(a,u,v),c,mat);
+      strip(.634,.652,.634,.694,0x263844);
+      strip(.634,.694,.662,.707,pearl);
+      strip(.662,.707,.687,.689,white);
+      strip(.687,.689,.672,.647,zinc);
+      strip(.672,.647,.633,.621,0x56707e);
+      strip(.633,.621,.633,.126,gun);
+      strip(.633,.126,.569,.079,0x1c313e);
+      strip(.569,.079,.569,-.002,ink);
+      strip(-.593,.669,-.593,.763,ink);
+      strip(-.593,.763,-.572,.816,zinc);
+      strip(-.572,.816,-.524,.848,pearl);
+      strip(-.524,.848,-.466,.848,0x899da4);
+      strip(-.466,.848,-.423,.85,cloud);
+      strip(-.423,.85,-.392,.844,gold,brushed,n);
+      const ctr=[x,H+.844,z];
+      m.face(at(a,-.392,.844),at(b,-.392,.844),ctr,ctr,0xd2dee0,plain);
+      if(j%8===0){
+        const s=at(a,.634,.113),t=at(a,.634,.618);
+        if(j)line(n,s,t,.006,0x152b38,plain,4);
+        const p=at(a,-.49,.85);n.disc(...p,.014,.006,gun,alloy,6)
+      }
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+   g.setAttribute('normal',new T.Float32BufferAttribute(norm,3));
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeBoundingSphere();
+   R8.draw(m.parent,g,band,'转盘 · 传送面 '+(index+1),false);
+   // A folded lip fits over the stationary outer skin. The amber pickup
+   // plate spans 1.804 m just as before. Its centre is the scoring datum.
+   const v=z+3.146;
+   n.panel(x,H+.713,v-.041,1.842,.042,.251,0x253b46,alloy);
+   n.panel(x,H+.617,v+.043,1.827,.182,.059,ink,alloy);
+   for(let j of signs){
+     n.panel(x+.782*j,H+.592,v-.064,.084,.231,.219,zinc,alloy);
+     n.panel(x+.764*j,H+.617,v+.078,.158,.076,.014,amber,soft)
+   }
+   n.panel(x,H+.614,v+.078,1.163,.028,.014,white,soft);
+   // Flush chevrons share their mitre instead of overlapped boxes.
+   const y=H+.801;
+   for(let k of signs){
+     n.panel(x+claimTrack.gate*k,y-.001,v,.014,.003,.224,ink,plain);
+     for(let i=0;i<3;i++)for(let j of signs){
+       const p=(t,w)=>[x+k*(.322+.136*i+.079*t+w),y,v+j*.09*t];
+       n.face(p(0,-.022),p(1,-.022),p(1,.022),p(0,.022),ink,plain)
+     }
+   }
+   n.panel(x,y-.001,v,.024,.003,.235,ink,plain);
+   // The centre island stays below its original collision envelope.
+   // Folded inspection doors, captive latches and a recessed number plate.
+   for(let s of signs){
+     const u=x+3.437*s;
+     const lip=(w,d,r,low,high,c)=>mould(n,u,H,z,[[low,w,d,r],[high,w-.01,d-.01,r]],c,alloy,[-PI/2,0,0],3);
+     lip(1.782,1.304,.096,.841,.847,0x657f8a);
+     lip(1.756,1.28,.091,.846,.851,0xc4d4da);
+     n.panel(u,H+.852,z+.476,.253,.004,.065,gun,alloy);
+     n.panel(u,H+.855,z+.483,.215,.004,.021,pearl,alloy);
+     for(let j of signs){
+       n.pole([u+.535*j-.097,H+.849,z-.621],[u+.535*j+.097,H+.849,z-.621],.009,zinc,alloy,6);
+       for(let r of signs)n.disc(u+.819*j,H+.852,z+.559*r,.015,.005,gun,alloy,8)
+     }
+   }
+   const inset=(h,w,d,r,c)=>mould(n,x,H,z,[[h-.004,w,d,r],[h,w-.007,d-.007,r]],c,alloy,[-PI/2,0,0],4);
+   inset(.847,2.246,1.036,.182,zinc);
+   inset(.85,2.203,.994,.173,0x295067);
+   const print=R8.signTexture(480,176,p=>{
+     p.fillStyle='#295067';p.fillRect(0,0,480,176);
+     p.fillStyle='#f6f3e9';p.font='bold 57px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+     p.fillText('行李提取',19,84,289);
+     p.font='bold 29px Arial';p.fillStyle='#b9e0e1';p.fillText('BAGGAGE CLAIM',22,135,269);
+     p.fillStyle='#ffcf77';p.font='bold 111px Arial';p.fillText('0'+(index+1),324,127,147)
+   },'转盘内台 · '+(index+1));
+   R8.printOn(n.parent,print,x,H+.852,z,2.035,.746,0,false,-PI*.5).name='转盘 · 台号';
+   return map
+ }
+ // Four patterns are shared by both carousels. One millimetre-accurate
+ // coordinate system: floor at zero, axles at 27 mm, shell sole at 76 mm.
+ const cases=[],pieces=[],axle=.027,sole=.076;
+ const profiles=[
+   [red,.636,.466,.338,.079,'朱砂 · 压筋登机箱'],
+   [lagoon,.477,.608,.321,.054,'海蓝 · 铝框立箱'],
+   [0xd2a44e,.611,.417,.355,.051,'蜂蜜 · 皮角旅行箱'],
+   [0x5f8a74,.527,.518,.337,.085,'松针 · 织物前袋箱']
+ ];
+ const caseTrim=0x203541,epdm=0x18242b,brass=0xd4ae71,hide=0x855137;
+ const luggageMat=phong('行李 · 珠纹护面',0xffffff,41,0x555751,{vertexColors:true});
+ function castors(m,x,z0){
+    // Revolved twin tyres with a recessed hub, stainless axle, yoke and
+    // swivel plate. Wheel tread runs tangent to the slat under the case.
+    const turn=(profile,col,z=0,n=12)=>{
+      const geo=new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),n);
+      m.primitive(geo,x,axle,z0+z,1,1,1,col,luggageMat,[PI*.5,0,0]);geo.dispose()
+    };
+    for(let j of signs){
+      turn([[.0118,-.0068],[.0243,-.0068],[axle,-.0046],[axle,.0046],[.0243,.0068],[.0118,.0068]],epdm,j*.014);
+      turn([[.0037,-.0064],[.0126,-.0064],[.0126,.0064],[.0037,.0064]],zinc,j*.014,10)
+    }
+    m.pole([x,axle,z0-.021],[x,axle,z0+.021],.0045,caseTrim,luggageMat,8);
+    mould(m,x,axle,z0,[[-.006,.021,.023,.006],[.006,.021,.023,.006]],gun,luggageMat,null,2);
+    m.pole([x,axle,z0],[x+.011,.057,z0],.0071,gun,luggageMat,6);
+    m.disc(x+.011,.058,z0,.013,.013,zinc,luggageMat,9);
+    m.disc(x+.011,.065,z0,.021,.006,epdm,luggageMat,9);
+    m.disc(x+.011,.073,z0,.026,.011,caseTrim,luggageMat,10);
+ }
+ // One contact mask per wheelbase. The rolling contact and broader shell
+ // occlusion have separate radii. Both follow the exact bag transform.
+ function caseShade(w,d,dx,dz){
+   const W=w+.167,D=d+.145,N=80,u=new Uint8Array(N*N*4);
+   for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+     const x=abs(W*((i+.5)/N-.5)),z=abs(D*((j+.5)/N-.5)),id=4*(j*N+i);
+     const box=(max(0,x-.337*w)/.103)**2+(max(0,z-.298*d)/.084)**2;
+     const patch=((x-dx)/.044)**2+((z-dz)/.037)**2;
+     u[id+3]=Math.round(255*min(.83,.34*Math.exp(-box)+.55*Math.exp(-patch)))
+   }
+   const t=new T.DataTexture(u,N,N,T.RGBAFormat);
+   t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;
+   const mat=new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+   const g=new T.PlaneGeometry(W,D).rotateX(-PI/2),o=new T.Mesh(g,mat);
+   o.position.y=.00067;o.name='行李 · 随行接触影';return o
+ }
+ function tag(parent,b,x,h,z,k){
+   // A paper loop passes over the grab handle and down the curved shell.
+   // The last section is a physical bent label with print on the front.
+   const pts=[[x+.009,h+.016,.028]];
+   for(let i=0;i<=9;i++){
+      const a=PI*.32+TAU*i/9;
+      pts.push([x+.006*i/9,h+.0158*sin(a),.0158*cos(a)])
+   }
+   pts.push([x+.009,h+.016,.028],[x+.011,h-.016,z*.79],[x+.012,h-.077,z+.022]);
+   b.pipe(pts,.0037,0xb69667,luggageMat,6,27);
+   const top=pts.at(-1),W=.083,H=.151;
+   const p=[],uv=[],idx=[];
+   for(let i=0;i<7;i++){
+     const t=i/6,u=.013*t;
+     for(let j of signs){
+       p.push(top[0]+u+j*W*.5,top[1]-H*t+j*.0035,top[2]+.013*t*t+.0028*sin(PI*t));
+       uv.push((j+1)*.5,1-t)
+     }
+     const a=i*2;if(i<6)idx.push(a,a+2,a+1,a+1,a+2,a+3)
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+   const paper=R8.signTexture(128,232,p=>{
+     p.fillStyle='#fff7df';p.fillRect(0,0,128,232);
+     p.fillStyle='#1e435b';p.fillRect(0,0,128,46);
+     p.fillStyle='#fffbee';p.font='bold 28px Arial';p.fillText(flight.code,12,37,108);
+     p.fillStyle='#163443';p.font='bold 32px "PingFang SC","Hiragino Sans GB",sans-serif';p.fillText('双莓岛',10,84,108);
+     p.font='bold 17px Arial';p.fillText('BAG    /    0'+(k+1),10,109,108);
+     for(let i=8;i<119;i+=5){p.fillRect(i,119,(i+k*7)%4+1,63)}
+     p.font='bold 19px Arial';p.fillText('GATE   '+flight.gate,11,209);
+     p.fillStyle='#dd9940';p.fillRect(0,218,128,14)
+   },'样品托运签 · TB 108 / '+(k+1));
+   const mat=phong('纸质托运签',0xffffff,12,0x17171a,{map:paper});
+   R8.signCache.bind(mat);
+   const o=R8.draw(parent,g,mat,'行李 · 托运签',false);
+   o.userData.signRange10=16**2;
+   b.pole([top[0],top[1]-.006,top[2]-.001],[top[0],top[1]-.006,top[2]+.002],.0062,brass,luggageMat,9);
+   b.pole(top,[top[0],top[1]-.006,top[2]+.003],.0037,0xb69667,luggageMat,6)
+ }
+ function pattern(k){
+    const [col,w,h,d,r,name]=profiles[k],half=d*.5,cap=h+sole,Y=sole+h*.5;
+    const full=new T.Group(),low=new T.Group(),q=model(full,false),simple=model(low,false);
+    full.name=name;low.name=name+' · 远';
+    const hard=k!==3,skin=hard?luggageMat:wool,band=k===2?hide:caseTrim;
+    const dx=w*.5-.074,dz=half-.063;
+    // Two tapered pans, rolled returns around the gusset,
+    // a recessed closure and a raised cord on either side of the split.
+    const e=hard?.042:.061,bead=k===1?zinc:k===2?hide:caseTrim;
+    for(let j of signs){
+      const rows=[[.009,w-.008,h-.008,r],[.016,w,h,r],[half-e,w,h,r],
+        [half-e*.43,w-.011,h-.011,r-.006],[half-.006,w-e,h-e,r*.71],[half,w-e*1.61,h-e*1.61,r*.56]];
+      if(j<0){rows.reverse();for(let a of rows)a[0]=-a[0]}
+      mould(q,0,Y,0,rows,col,skin,null,5);
+      const u=j*.016;
+      mould(q,0,Y,u,[[-.004,w+.002,h+.002,r],[.004,w+.002,h+.002,r]],bead,luggageMat);
+      for(let s of signs){
+         const X=dx*s,Z=dz*j;
+         castors(q,X,Z);
+         simple.disc(X,sole*.5,Z,.023,sole,epdm,luggageMat,5)
+      }
+    }
+    mould(q,0,Y,0,[[-.014,w-.002,h-.002,r],[.014,w-.002,h-.002,r]],k===1?0x8299a7:epdm,luggageMat);
+    mould(simple,0,Y,0,[[-half,w-.053,h-.053,r*.69],[-half+.035,w,h,r],[half-.035,w,h,r],[half,w-.053,h-.053,r*.69]],col,luggageMat,null,2);
+    // Preserve each profile and its largest contrasts across the LOD cut.
+    if(k===2)for(let s of signs)simple.panel(s*w*.291,Y,0,.037,h+.012,d+.012,band,luggageMat);
+    if(k===3)mould(simple,0,Y-.041,half,[[-.012,w-.086,h*.68,.062],[.055,w-.124,h*.68-.05,.046]],0x638f77,luggageMat,null,2);
+    simple.panel(.071,cap-.091,half+(hard?.03:.079),.081,.144,.003,0xf1e8cb,luggageMat);
+    simple.panel(.071,cap-.041,half+(hard?.032:.081),.082,.031,.004,caseTrim,luggageMat);
+    // Stamped ribs are domed on the exposed face with run-out at the
+    // ends. The two hard cases use opposite tooling directions.
+    if(k<2){
+      const ridge=(length,width,x,y,z,side,turn)=>{
+        const depth=.011,points=[],ix=[],rows=[0,.019,.06,.94,.981,1];
+        for(let i=0;i<rows.length;i++){
+          const t=rows[i],f=i===0||i===5?.16:i===1||i===4?.76:1;
+          for(let l=0;l<7;l++){
+            const a=(l/6-.5)*PI;
+            points.push(width*f*sin(a),length*(t-.5),side*(depth*f*cos(a)-.00054));
+            if(l&&i){
+              const n=7*i+l;ix.push(n-8,n-7,n,n-8,n,n-1)
+            }
+          }
+        }
+        const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(ix);g.computeVertexNormals();
+        q.primitive(g,x,y,z,1,1,1,col,luggageMat,[0,0,turn]);g.dispose()
+      };
+      for(let s of signs)for(let i=-3;i<=3;i++){
+         const u=i*(k?.061:.071);
+         ridge((k?w:h)-.114-.007*abs(i),k?.018:.022,k?0:u,Y+(k?u:0),s*half,s,k?PI*.5:0)
+      }
+      if(k===1)for(let j of signs)for(let s of signs){
+         const X=j*(w*.5-.028),y=Y+s*h*.318;
+         q.panel(X,y,0,.061,.063,.077,caseTrim,luggageMat);
+         q.panel(X+j*.031,y,0,.012,.041,.052,zinc,luggageMat);
+         q.panel(X+j*.039,y,0,.006,.013,.027,epdm,luggageMat)
+      }
+    }
+    if(k===2){
+       // Saddle-leather belts actually turn over the crown and under
+       // the sole. Cast buckles, keeper and tongue are individual parts.
+       for(let s of signs){
+         const X=s*w*.291;
+         mould(q,X,Y,0,[[-.018,d+.011,h+.011,.048],[.018,d+.011,h+.011,.048]],hide,luggageMat,[0,PI*.5,0],4);
+         for(let a of signs){
+           q.panel(X+a*.023,Y+.048,half+.012,.006,.066,.01,brass,luggageMat);
+           q.panel(X,Y+.048+a*.03,half+.012,.051,.006,.01,brass,luggageMat);
+           q.panel(X,Y-.023+a*.021,half+.009,.039,.01,.009,0x63412c,luggageMat)
+         }
+         q.panel(X,Y+.062,half+.018,.006,.037,.006,brass,luggageMat);
+         for(let j of signs){
+           const centerX=s*(w*.5-r),centerY=Y+j*(h*.5-r);
+           const wing=(a,v,t)=>[centerX+s*v*cos(a),centerY+j*v*sin(a),t];
+           const radii=[[.017,r+.002],[half-e,r+.003],[half-e*.43,r-.002],[half-.006,r-.017],[half+.003,r-.029]];
+           // Follow the corner over the rolled edge and onto the face.
+           // The triangular end flap is riveted through the outer pan.
+           const toe=[centerX-s*.035,centerY-j*.035,half+.003];
+           for(let l=0;l<6;l++){
+             const a=l*PI/12,b=(l+1)*PI/12;
+             for(let u=1;u<radii.length;u++){
+               const [z0,r0]=radii[u-1],[z1,r1]=radii[u];
+               q.face(wing(a,r0,z0),wing(b,r0,z0),wing(b,r1,z1),wing(a,r1,z1),hide,luggageMat)
+             }
+             q.face(wing(a,r-.029,half+.003),wing(b,r-.029,half+.003),toe,toe,hide,luggageMat)
+           }
+           q.pole([centerX,centerY,half+.002],[centerX,centerY,half+.006],.0058,brass,luggageMat,8)
+         }
+       }
+    }
+    if(!hard){
+       const pocketY=Y-.041,fw=w-.076,fh=h*.68;
+       mould(q,0,pocketY,half,[[-.013,fw,fh,.062],[.021,fw-.003,fh-.003,.061],[.048,fw-.029,fh-.029,.051],[.057,fw-.063,fh-.064,.042]],0x638f77,wool);
+       mould(q,0,pocketY,half,[ [.018,fw+.002,fh+.001,.062],[.026,fw+.002,fh+.001,.062]],0x223f3e,luggageMat);
+       const at=t=>[(t-.5)*(fw-.071),pocketY+.071+.021*cos(PI*(t-.5)),half+.059];
+       const seam=Array.from({length:9},(_,j)=>at(j/8));
+       q.pipe(seam,.006,caseTrim,luggageMat,5,9);
+       for(let i=1;i<21;i++){
+         const [x,y,z]=at(i/21);
+         q.panel(x,y-.013,z,.009,.0017,.002,0xc2c09d,luggageMat)
+       }
+       const [x,y,z]=at(.19);
+       q.panel(x,y,z+.001,.021,.018,.012,zinc,luggageMat);
+       q.pipe([[x-.006,y,z],[x-.023,y-.045,z+.004],[x-.016,y-.052,z+.006],[x-.007,y-.047,z+.004],[x+.006,y,z]],.0038,brass,luggageMat,5,10)
+    }
+    // Telescopic rear handle, moulded grip with thumb release, and a
+    // separate folding carry handle seated in a pair of ferrules.
+    const pull=k===1?.178:k===2?.088:.121,reach=cap+pull,back=-half+.054;
+    for(let j of signs){
+       const x=j*.088;
+       q.panel(x,cap+.001,back,.041,.019,.052,caseTrim,luggageMat);
+       q.panel(x,cap+(pull-.021)*.5,back,.019,pull-.021,.022,pearl,luggageMat);
+       q.panel(x,reach-.027,back,.025,.034,.029,caseTrim,luggageMat);
+       q.panel(x,cap+.028,back,.027,.046,.033,gun,luggageMat);
+       simple.panel(x,cap+pull*.5,back,.022,pull,.029,ink,luggageMat);
+       const a=j*.103;
+       q.panel(a,cap+.011,0,.034,.027,.054,zinc,luggageMat);
+       q.pole([a,cap+.011,-.03],[a,cap+.011,.03],.007,brass,luggageMat,6)
+    }
+    if(k===0||k===3){
+       // Two sliders run on the zip channel. Closed wire pulls lie down
+       // the side, captive in the eyes of the slider bodies.
+       for(const j of signs){
+         const X=w*.5+.006,y=Y+.084+j*.021;
+         q.panel(X,y,0,.016,.024,.023,zinc,luggageMat);
+         const pt=(u,v)=>[X+.01,y+u*j,v];
+         q.pipe([pt(0,-.006),pt(.037,-.009),pt(.053,-.008),pt(.058,0),pt(.053,.008),pt(.037,.009),pt(0,.006)],.0036,brass,luggageMat,5,12)
+       }
+    }
+    const grip=[[-.089,reach-.027,back],[-.08,reach,back],[-.049,reach+.005,back],[.05,reach+.005,back],[.08,reach,back],[.089,reach-.027,back]];
+    q.pipe(grip,.017,caseTrim,luggageMat,9,18);
+    q.panel(0,reach+.021,back,.058,.006,.022,zinc,luggageMat);
+    simple.panel(0,reach,back,.198,.029,.036,caseTrim,luggageMat);
+    const lift=cap+.057;
+    q.pipe([[-.105,cap+.012,0],[-.091,lift-.005,0],[-.068,lift,0],[.068,lift,0],[.091,lift-.005,0],[.105,cap+.012,0]],.012,band,luggageMat,7,14);
+    // Hardware on the viewer's left so the tag can never obscure it.
+    const z=half+(hard?.014:.062);
+    mould(q,-w*.175,Y-.071,z,[[-.014,.091,.033,.009],[.002,.088,.032,.008],[.005,.084,.027,.007]],caseTrim,luggageMat,null,2);
+    for(let j of signs)q.pole([-.175*w+j*.011,Y-.071,z+.005],[-.175*w,Y-.062,z+.005],.003,brass,luggageMat,5);
+    tag(full,q,.053,lift,z+.003,k);
+    q.end();simple.end();
+    return {full,low,shadow:caseShade(w,d,dx,dz)}
+ }
+ function fitCase(bag,k){
+   if(!cases[k])cases[k]=pattern(k);
+   const q=cases[k],full=q.full.clone(),low=q.low.clone(),shadow=q.shadow.clone();
+   full.visible=shadow.visible=false;
+   bag.add(full,low,shadow);
+   pieces.push({bag,full,low,shadow})
+ }
  function luggageCarousel(x,z,index){
    const m=batch(x,z),n=batch(x,z,2),belt={x,z,bags:[],phase:index?1.716:0};
-   const outline=(a,r,h)=>[x+(6.671+r)*cos(a),H+h,z+(2.96+r)*sin(a)];
-   for(let i=0;i<68;i++){
-     const a=i*TAU/68,b=(i+1)*TAU/68;
-     const side=(r,y,h,c)=>m.face(outline(a,r,y),outline(b,r,y),outline(b,r,h),outline(a,r,h),c,alloy);
-     side(.071,.029,.661,gun);side(.112,.627,.699,pearl);
-     side(-1.159,.58,.837,zinc);
-     m.face(outline(a,-1.19,.673),outline(b,-1.19,.673),outline(b,.076,.673),outline(a,.076,.673),i%2?0x324550:ink,plain);
-     if(i%3===0)line(n,outline(a,-1.16,.69),outline(a,.081,.69),.009,zinc,alloy,5);
-     m.face(outline(a,-1.152,.826),outline(b,-1.152,.826),[x,H+.827,z],[x,H+.827,z],pearl,alloy)
-   }
+   const track=reclaimDeck(x,z,index,m,n);
    for(let j=-5;j<=5;j++){
       const offset=j*1.16,k=3.04*sqrt(1-(offset/6.75)**2);
       anchor(x+offset,z,1.17,2*k,H,'cabinet',.86)
    }
    const rack=visibility(group('行李转盘 · 样品箱',root),X+x,H,z,73);
    for(let i=0;i<8;i++){
-     const bag=group('行李 · '+(i+1),rack),b=model(bag,false);
-     b.panel(0,.296,0,.669,.486,.452,[red,lagoon,0xd2a44e,0x5f8a74][i%4],alloy,.068);
-     for(let q of signs){
-       b.panel(.191*q,.286,0,.032,.505,.467,gun,plain);
-       b.panel(q*.091,.589,0,.019,.112,.043,ink,alloy)
-     }
-     b.panel(0,.643,0,.212,.024,.043,ink,alloy);b.panel(.069,.476,.228,.141,.076,.018,white,plain);
-     b.end();belt.bags.push(bag)
+     const bag=group('行李 · '+(i+1),rack);
+     fitCase(bag,i%4);
+     belt.bags.push(bag)
    }
    box(x,H+.767,z+3.146,1.804,.061,.263,amber,soft);
    belt.set=t=>{
-     belt.phase=t*.417+index*1.716;
+     const {A,B,angle,omega,zero}=claimTrack;
+     belt.phase=t*omega+index*1.716;
+     const turns=(belt.phase-zero)/TAU;
+     track.offset.x=-(turns-Math.floor(turns))*32;
      for(let i=0;i<8;i++){
-       const q=belt.phase+i*TAU/8,p=belt.bags[i];
-       p.position.set(x+6.113*cos(q),H+.683,z+2.399*sin(q));
-       p.rotation.y=Math.atan2(2.399*cos(q),6.113*sin(q))
+       const a=angle(belt.phase+i*TAU/8),u=cos(a),v=sin(a),p=belt.bags[i];
+       p.position.set(x+A*u,treadY,z+B*v);
+       p.rotation.y=Math.atan2(B*u,A*v)
      }
    };
    belt.set(0);belts.push(belt);
@@ -957,9 +1468,11 @@ const Airport10=(()=>{
       const claim=()=>{
          if(done)return;
          attempts++;
-         const k=(Math.round((PI*.5-belt.phase)*8/TAU)%8+8)%8;
-         const a=k*TAU/8+belt.phase;
-         const hit=abs(6.113*cos(a))<1.182&&sin(a)>.914&&k%4===wanted[count];
+         // Read the last rendered centre, even between scene ticks. A
+         // matching colour on the opposite side never counts as a claim.
+         const k=belt.bags.findIndex(({position:p})=>
+            p.z-z>claimTrack.B*.914&&abs(p.x-x)<claimTrack.gate);
+         const hit=k>=0&&k%4===wanted[count];
          if(hit){count++;chime();feedback='认领正确'}else feedback='再看一次箱子颜色和黄线位置';
          until=s.t+.82;done=count===3
       };
@@ -1046,21 +1559,21 @@ const Airport10=(()=>{
     const m=batch(x,z),n=batch(x,z,2);
     station(x,y,z,11.84,'云 端 小 馆','TERMINAL   DINING',null,0x517376,
       [x<0?'airDiningWest':'airDiningEast','dining',['云端小馆 · 海鲜套餐','restaurant']]);
-    solid(x,z-3.636,12.036,1.019,y,y+.93,0xaf946d,oak,'cabinet');
-    box(x,y+1.016,z-3.631,12.161,.117,1.116,white,stone);
+    // Keep the existing collision and service lane. The geometry-only
+    // navigation harness deliberately omits the Blender assets.
+    bodyAt(x,z-3.636,12.036,1.019,y,y+.93,'cabinet',0);
+    if(typeof Galley44!=='undefined')Galley44.fit(root,X,x,y,z-3.631);
     overhead(x,y+3.986,z,'云端小馆','MEALS   /   COFFEE',5.916);
     for(let i=-2;i<=2;i++){
        const u=x+i*2.287;
-       m.disc(u,y+3.143,z-.361,.027,2.641,navy,alloy,6);
-       m.disc(u,y+2.139,z-.361,.266,.312,gold,brushed,12);
-       n.disc(u,y+1.971,z-.361,.237,.042,cream,soft,12);
-       box(u,y+1.493,z-3.763,1.536,.82,.539,i%2?zinc:gun,alloy);
-       box(u,y+1.499,z-3.463,1.323,.552,.08,0x71949d,glass);
-       for(let j=-3;j<=3;j++){
-         const a=u+j*.201;
-         n.disc(a,y+1.14,z-3.157,.074,.145,j%3?white:sage,stone,8);
-         n.disc(a,y+1.237,z-3.161,.079,.032,white,plain,8)
-       }
+       // Anchor at 4.4635 m. The cable ends in the top of the shade,
+       // clear of the light below. Both reveal rings share its axis.
+       const top=4.4635,seat=2.281;
+       m.disc(u,y+(top+seat)/2,z-.361,.016,top-seat,navy,alloy,10);
+       m.disc(u,y+2.308,z-.361,.054,.061,gun,alloy,16);
+       m.disc(u,y+2.139,z-.361,.266,.312,gold,brushed,32);
+       n.disc(u,y+1.982,z-.361,.251,.022,ink,alloy,32);
+       n.disc(u,y+1.971,z-.361,.237,.042,cream,soft,32);
     }
     carpet(x,y,z+8.414,24.781,8.289,0x649094);
     for(let j=-2;j<=2;j++){
@@ -1261,7 +1774,9 @@ const Airport10=(()=>{
    // remains clear from the curb to the glass departure lounge.
    const m=batch(0,28,0),a=batch(0,28),n=batch(0,28,2);
    for(let k of signs){
-     patch(51.6*k,36.13,72.64,16.452,0x8f9faa,stone,.008);
+     // The last column stands beyond the old paving. Extend to the end
+     // of the colonnade, stopping at the front drive's north kerb.
+     solid(53.22*k,32.78675,74.44,9.5735,H-.16,H+.003,0x8f9faa,stone,'slab',0);
      for(let i=0;i<8;i++){
        const x=(18.821+9.982*i)*k,z=32.75;
        anchor(x,z,.436,.436,1.609,'column',5.415);
@@ -1273,22 +1788,28 @@ const Airport10=(()=>{
      const c=53.67*k;
      solid(c,32.747,79.812,9.53,7.083,7.336,white,shell,'roof',0);
      box(c,7.142,37.618,79.728,.303,.147,sea,alloy,0);
+     // Start outside the road and its 964 mm stone shoulder.
      for(let j=0;j<5;j++){
-       const x=k*(26+j*13.261),z=50.311;
+       const x=k*(26+j*13.261),z=50.94;
        const r=2.113+j*.334;
-       solid(x,z,9.93,8.421,1.447,2.274,cloud,stone,'planter');
-       box(x,2.29,z,9.697,.081,8.227,0x6b7e5b,stone);
+       solid(x,z,9.93,7.152,1.447,2.274,cloud,stone,'planter');
+       box(x,2.29,z,9.697,.081,6.958,0x6b7e5b,stone);
        Canopy10.plant(flora.add,Canopy10.frame,X+x,2.166,z,8.837,r+.591,.915,j*2.718,
          color('#cadfae',.911),color('#ddcfbb',.905),j%4,29,103,561);
        canopyAt(X+x,z,r,5.622,12.1);
        anchor(x,z,.584,.584,1.653,'trunk',7.125);
-       for(let i=0;i<4;i++)nursery.fern(X+x+3.76*sin(i*1.567),2.329,z+2.9*cos(i*1.566),2.269,i,i%4)
+       for(let i=0;i<4;i++)nursery.fern(X+x+3.76*sin(i*1.567),2.329,z+2.42*cos(i*1.566),2.269,i,i%4)
      }
-     for(let j=0;j<8;j++){
-        const z=17.168+j*7.673,x=k*10.627;
-        box(x,H+1.38,z,.1,2.781,.1,navy,alloy);
+     // Pair the lights across the pedestrian axis. The two carriageways
+     // span z=38.5375..46.3225 and 61.6575..69.4425. Keep the transfer
+     // strip at z=70.125 unobstructed, including the approaching scooter.
+     for(const z of [17.168,24.841,32.514,36.85,47.86,51.88,56.49,72.76]){
+        const x=k*10.627;
+        box(x,H+.074,z,.232,.151,.232,gun,alloy);
+        box(x,H+.16,z,.176,.021,.176,gold,alloy);
+        box(x,H+1.465,z,.1,2.59,.1,navy,alloy);
         box(x,H+2.733,z,.216,.427,.216,white,light);
-        anchor(x,z,.16,.16,H,'post',3.085);led(x,H+2.717,z,white)
+        anchor(x,z,.232,.232,H,'post',3.085);led(x,H+2.717,z,white)
      }
      box(4.053*k,H+.027,48,.239,.04,55.981,sea,alloy);
      box(4.427*k,H+.025,48,.047,.04,55.981,gold,alloy)
@@ -1893,6 +2414,16 @@ const Airport10=(()=>{
    const dx=max(0,abs(p.x-3350)-1415),dz=max(0,abs(p.z+174)-301);
    root.visible=dx*dx+dz*dz<4230*4230||p.y>432;
    if(!root.visible)return;
+   if(abs(p.x-X)<110&&abs(p.z+31.109)<95&&p.y<84){
+      const range=q===0?7.9:q===1?10.6:14.7;
+      for(const piece of pieces){
+         const v=piece.bag.position;
+         const d2=(p.x-X-v.x)**2+(p.z-v.z)**2+(p.y-v.y)**2;
+         piece.full.visible=d2<range*range;
+         piece.low.visible=!piece.full.visible;
+         piece.shadow.visible=d2<25*25
+      }
+   }
    const dusk=night.value;
    ribbon.color.setScalar(.741+1.885*dusk);
    pearlLED.color.setScalar(.624+1.014*dusk);

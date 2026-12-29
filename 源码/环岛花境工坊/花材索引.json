@@ -1,0 +1,191 @@
+[
+  {
+    "stock": "hosta",
+    "tier": 0,
+    "points": 170,
+    "triangles": 180,
+    "radius": 0.30896,
+    "bottom": -0.0140380859375,
+    "height": 0.265625
+  },
+  {
+    "stock": "hosta",
+    "tier": 1,
+    "points": 54,
+    "triangles": 36,
+    "radius": 0.30896,
+    "bottom": -0.0140380859375,
+    "height": 0.2608642578125
+  },
+  {
+    "stock": "hosta",
+    "tier": 2,
+    "points": 28,
+    "triangles": 14,
+    "radius": 0.30896,
+    "bottom": -0.0140380859375,
+    "height": 0.2501220703125
+  },
+  {
+    "stock": "strap",
+    "tier": 0,
+    "points": 168,
+    "triangles": 140,
+    "radius": 0.31249,
+    "bottom": -0.0140380859375,
+    "height": 0.3343505859375
+  },
+  {
+    "stock": "strap",
+    "tier": 1,
+    "points": 72,
+    "triangles": 48,
+    "radius": 0.31249,
+    "bottom": -0.0140380859375,
+    "height": 0.292724609375
+  },
+  {
+    "stock": "strap",
+    "tier": 2,
+    "points": 36,
+    "triangles": 18,
+    "radius": 0.31249,
+    "bottom": -0.0140380859375,
+    "height": 0.2509765625
+  },
+  {
+    "stock": "carpet",
+    "tier": 0,
+    "points": 182,
+    "triangles": 156,
+    "radius": 0.27248,
+    "bottom": -0.0140380859375,
+    "height": 0.1895751953125
+  },
+  {
+    "stock": "carpet",
+    "tier": 1,
+    "points": 66,
+    "triangles": 44,
+    "radius": 0.27248,
+    "bottom": -0.0140380859375,
+    "height": 0.1566162109375
+  },
+  {
+    "stock": "carpet",
+    "tier": 2,
+    "points": 32,
+    "triangles": 16,
+    "radius": 0.27248,
+    "bottom": -0.0140380859375,
+    "height": 0.1278076171875
+  },
+  {
+    "stock": "ray",
+    "tier": 0,
+    "points": 198,
+    "triangles": 248,
+    "radius": 0.15369,
+    "bottom": -0.0152587890625,
+    "height": 0.385986328125
+  },
+  {
+    "stock": "ray",
+    "tier": 1,
+    "points": 75,
+    "triangles": 65,
+    "radius": 0.15369,
+    "bottom": -0.0155029296875,
+    "height": 0.385986328125
+  },
+  {
+    "stock": "ray",
+    "tier": 2,
+    "points": 23,
+    "triangles": 22,
+    "radius": 0.15835,
+    "bottom": -0.0152587890625,
+    "height": 0.37939453125
+  },
+  {
+    "stock": "spike",
+    "tier": 0,
+    "points": 230,
+    "triangles": 244,
+    "radius": 0.14636,
+    "bottom": -0.0147705078125,
+    "height": 0.4459228515625
+  },
+  {
+    "stock": "spike",
+    "tier": 1,
+    "points": 80,
+    "triangles": 68,
+    "radius": 0.14636,
+    "bottom": -0.014892578125,
+    "height": 0.4488525390625
+  },
+  {
+    "stock": "spike",
+    "tier": 2,
+    "points": 21,
+    "triangles": 32,
+    "radius": 0.09999,
+    "bottom": -0.0150146484375,
+    "height": 0.4283447265625
+  },
+  {
+    "stock": "lily",
+    "tier": 0,
+    "points": 170,
+    "triangles": 216,
+    "radius": 0.19235,
+    "bottom": -0.0147705078125,
+    "height": 0.4637451171875
+  },
+  {
+    "stock": "lily",
+    "tier": 1,
+    "points": 44,
+    "triangles": 42,
+    "radius": 0.19235,
+    "bottom": -0.014892578125,
+    "height": 0.4620361328125
+  },
+  {
+    "stock": "lily",
+    "tier": 2,
+    "points": 19,
+    "triangles": 18,
+    "radius": 0.20242,
+    "bottom": -0.0155029296875,
+    "height": 0.478759765625
+  },
+  {
+    "stock": "cluster",
+    "tier": 0,
+    "points": 299,
+    "triangles": 251,
+    "radius": 0.1539,
+    "bottom": -0.0146484375,
+    "height": 0.3590087890625
+  },
+  {
+    "stock": "cluster",
+    "tier": 1,
+    "points": 164,
+    "triangles": 106,
+    "radius": 0.1541,
+    "bottom": -0.0145263671875,
+    "height": 0.3590087890625
+  },
+  {
+    "stock": "cluster",
+    "tier": 2,
+    "points": 24,
+    "triangles": 38,
+    "radius": 0.13757,
+    "bottom": -0.0150146484375,
+    "height": 0.333984375
+  }
+]

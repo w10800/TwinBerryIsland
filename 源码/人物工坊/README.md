@@ -4,6 +4,16 @@
 
 日常构建在仓库根目录运行 `python3 源码/build.py`。素材已经在分支里，游戏离线可用。只有编辑、重做和导出角色才需要 Blender。
 
+## 离线试镜
+
+可单独装配角色，避免试衣时加载岛屿。下面第二个参数是可选的本地 PNG 参考图。带参考图的页面仅用于本地对照，不会送进日常游戏构建。省略参考图时也能独立使用。
+
+```sh
+node 源码/人物工坊/lookbook.cjs /tmp/双莓岛试镜.html
+```
+
+试镜页与游戏共用 `Outfit9.resolve`、人物网格、骨骼、材质和脚步求解。双人面容模式分屏构图，全身保留两人的真实身高差。默认静止，按左右键或拖动可以转身，按 Home 回正。选择「捏脸换装」可分别试穿，两人的修改只保留在当前页面。角色页采用单独的棚拍光源，落座和喝水复用咖啡馆的靠椅和杯子，以及游客的持杯解算。回到游戏按 U 才能保存搭配。
+
 ## 制作思路
 
 海风度假村的造型以轻薄亚麻、短发或高马尾、白帆布鞋为主。草莓穿红边白衫和海棠褶裙，蓝莓穿浅蓝条纹外衫和沙色短裤。两人都能混搭。小满、葵、阿杉和阿浪保留各自的工作服装、配饰和装备。
@@ -11,6 +21,19 @@
 制作参考了 [Blender Studio 的角色制作课程](https://studio.blender.org/training/stylized-character-workflow/) 和 [面部拓扑示例](https://studio.blender.org/training/stylized-character-workflow/5d52987f1afa2dafe69820c9/)。现有 MPFB 成人数据提供基础拓扑、UV 和权重。Blender 脚本重新合并适合编辑的三角面，在原顶点序号上调整眼眶、颊面、鼻唇、下颌和颈部。闭眼、微笑、说话及三组脸部轮廓控制均保存成[形态键](https://docs.blender.org/manual/en/4.5/animation/shape_keys/introduction.html)。发型由可改半径和扭转角的[贝塞尔曲线与截面](https://docs.blender.org/manual/en/5.0/modeling/curves/properties/geometry.html)组成。肩袖、领片、裤缝和鞋口按裁片建模，细分与厚度修改器留在工程里。
 
 视线和眨眼的时间设计参考了[眼睛与头部协调](https://graphics.cs.wisc.edu/Papers/2016/Pej16/)与[眼睑运动研究](https://la.disneyresearch.com/publication/modeling-and-animating-eye-blinks/)。眼睛先转向短暂停留的目标，头颈稍后跟随。上眼睑快闭慢开，进入交谈时减小四处扫视的幅度。步态采用[足部接地和双段逆运动学](https://www.theorangeduck.com/page/inverse-kinematics-foot-locking)的思路，在支撑期估算鞋底接触高度，在加速阶段缩短着地期。玩家移动速度仍由游戏物理模块管理。
+
+## 面部与衣片的联动
+
+- 参考 Blender Studio 的[头部布线](https://studio.blender.org/training/stylized-character-workflow/8-retopo-head/)和[发型布线](https://studio.blender.org/training/stylized-character-workflow/9-hair-retopology/)示例。保留游戏人体的基础拓扑，在 `mesh_source.py` 用 `LANDMARKS`、`FACE_CAGES` 分别定义六人的颧颊、鼻梁、口唇与下颌。中性脸和三个表情目标经过同一形变，眼睑边缘驱动睫毛，挂在眼部轴上的眼球独立转动。
+- `studio.py` 在合并了缝线两侧邻接关系的脸颊和颈部做局部平滑，避开口唇及眼睑。眼高、坐姿锚点和 16 个关节不变。面部三个相对键之后追加 `relaxHands`，按名称选取。空手时收拢拇指并分别屈曲指节，驾驶、握持及岗位动作沿用原有控制。
+- `grooming.py` 保留曲线和截面，游戏端从发束重建切向与高光。草莓的高腰裙头 `waist-red` 和普通腰带 `belt-red` 互斥。仅在亚麻衫搭配百褶裙时使用前者。两件亚麻衫领口的锁骨区与选中的肤色联动。
+- 制作工程与游戏素材应成套更新，尤其是衣片名称、面部关键点与形态键。游戏灯光、化妆、布料动态和配饰由运行时处理，编辑工程主要用于形体、梳发、裁片和骨骼编辑。
+
+## 发型近景和动作校正
+
+参考 [Epic 的毛发卡片数据说明](https://dev.epicgames.com/documentation/unreal-engine/setting-up-cards-and-meshes-for-grooms-in-unreal-engine?lang=en-US)。本项目的 Blender 曲线定义轮廓和发量，`hair_cards.py` 在鬓角、额发、分缝、耳后和后颈补充弧面发片，打包一张 512 × 192 线性纹理。RGBA 分别表示厚度、丝束明暗、局部偏转和覆盖率。材质的 `surface=strand` 在游戏中对应 15。发片每行四个顶点，保留根梢顺序和 UV。导出器直接读取工程内的发丝遮罩，发卡、细发和主发束共用原角色的头发绘制批次。
+
+`FaceArt103.neckline` 在身体和衣领插片上使用相同的颈部法线与肤色。高腰裁片前 8 × 85 点的顺序受 `pleat_rows` 标记保护，首圈与裙身共用法线计算。顶端和腰头在实际网格上逐点检查。`guests9.js` 将杯身握点变换到肩膀的父骨空间，避免身形改变后手掌偏移。杯口位置按当前人物的嘴唇标记求得。测试用例验证的是定位锚点，手指接触细节仍要看动作实拍。
 
 ## 编辑和再导出
 
@@ -45,6 +68,7 @@ python3 源码/build.py
 ```sh
 python3 -B 源码/检查工具/civic_test.py
 node 源码/检查工具/characterRig103.cjs
+node 源码/检查工具/lookbook103.cjs
 node 源码/检查工具/garmentPose10.cjs --gpu
 node 源码/检查工具/civic_browser.cjs
 node 源码/检查工具/closet103.cjs desk phone wide small

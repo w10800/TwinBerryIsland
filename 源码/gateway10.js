@@ -20,7 +20,12 @@ const Gateway10=(()=>{
    orig.call(m,s,...args);
    Object.assign(s.uniforms,{bayNight:nightMix,bayRoom:switches});
    const v='varying vec3 bayPoint;\n';
-   s.vertexShader=v+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n bayPoint=(modelMatrix*vec4(transformed,1.)).xyz;');
+   s.vertexShader=v+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+    vec4 bayLocal10=vec4(transformed,1.);
+    #ifdef USE_INSTANCING
+     bayLocal10=instanceMatrix*bayLocal10;
+    #endif
+    bayPoint=(modelMatrix*bayLocal10).xyz;`);
    s.fragmentShader=v+'uniform float bayNight; uniform vec2 bayRoom[16];\n'+s.fragmentShader;
    // Lift the pigment under the grain on pale ash. Keep the texture
    // and the existing triplanar normal response on all six faces.
@@ -54,6 +59,16 @@ const Gateway10=(()=>{
      if(in10){
        vec2 alcove10=vec2(abs(b10.x),b10.z);
        float screen10=max(0.,abs(alcove10.y+2.396)-.28);
+       // Shadow beneath the shaped foot rail. The break between both
+       // short returns at the dressing entry stays open and evenly lit.
+       vec2 j45=abs(b10.xz-vec2(-1.762,.071));
+       float shoe45=length(max(vec2(.0),j45-vec2(.066,1.838)));
+       float cuff45=length(max(vec2(.0),abs(b10.xz-vec2(-1.77,-4.963))-vec2(.067,.832)));
+       shade10*=1.-.49*exp(-6.35*min(shoe45,cuff45)-5.1*abs(ht10-.04));
+       vec2 vanity45=b10.xz+vec2(5.977,1.916);
+       float bench45=min(max(0.,length(vanity45)-.282),
+           length(max(vec2(.0),abs(vanity45-vec2(0.,.545))-vec2(1.384,.27))));
+       shade10*=1.-.432*exp(-5.36*bench45-5.18*abs(ht10-.036));
        float cove10=smoothstep(11.4,12.25,alcove10.x);
        float return10=min(abs(alcove10.x-11.82),abs(alcove10.y+7.05));
        shade10*=1.-cove10*.34*exp(-4.*abs(ht10-.05))*max(exp(-3.6*return10),.6*exp(-5.*screen10)*step(13.5,alcove10.x));
@@ -71,6 +86,10 @@ const Gateway10=(()=>{
        float ceilingEdge=exp(-5.2*abs(ht10-3.4));
        shade10*=1.-.19*wallEdge*ceilingEdge;
        bounce10+=.22*ceilingEdge*exp(-2.5*abs(abs(b10.z)-6.45));
+       if(abs(b10.x+5.977)<2.79&&b10.z<-.936){
+          vec3 wall45=vec3(abs(b10.x+5.977)-.994,(ht10-1.786)*.78,b10.z+1.17);
+          bounce10+=.87/(1.+5.72*dot(wall45,wall45));
+       }
        if(abs(b10.x)>11.5){
          vec3 c=b10;
          c.y=ht10;
@@ -2012,45 +2031,7 @@ const Gateway10=(()=>{
  }
  // Shared suite furniture in local coordinates. Geometry and maps are reused,
  // while the lock, shades, lighting state and floor contacts remain per guest.
- // Hand-hemmed bed linen. The coverlet has a shallow crown, turned edges
- // and hanging ends. Points on its seam are sampled from the same surface.
- function woven(m,x,z,w,d,y,fall,c,throw10=false){
-  const cols=36,rows=throw10?10:16,g=new T.PlaneGeometry(1,1,cols,rows);
-  const wave=(u,v)=>{
-   const s=abs(u),f=max(0,(s-.847)/.153),q=Math.sign(u)*(min(s,.847)+.067*sin(f*1.81));
-   const t=max(0,(v-.891)/.109),k=throw10?v:min(v,.891)+.082*sin(t*1.742);
-   const bend=.013*sin(u*16.+v*6.)+.009*sin(17.*v+sin(u*13.))+.0068*cos(37*u+v*5.3);
-   return [x+q*w*.542+.014*f*sin(19*v),
-    y+.054*(1.-s*s)+bend*(.53+.45*s)-fall*f*f-(throw10?0:.327*t*t),
-    z+d*(k-.5)+.017*sin(u*5.15+v*4)*s]
-  };
-  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++)g.attributes.position.setXYZ(j*(cols+1)+i,...wave(i/cols*2-1,j/rows));
-  g.computeVertexNormals();m.primitive(g,0,0,0,1,1,1,c,fabric);g.dispose();
-  const stitch=(v,off,col)=>{
-   for(let i=0;i<cols;i++){
-    const p=(j,k)=>{let q=wave(2*j/cols-1,k);q[1]+=.007;return q};
-    m.face(p(i,v),p(i,v+off),p(i+1,v+off),p(i+1,v),col,fabric)
-   }
-  };
-  if(throw10)for(let v of [.046,.112,.858,.923])stitch(v,.018,linen);
-  else for(let v of [.063,.092,.13])stitch(v,.013,0xd4c7b2);
-  for(let k of [-1,1])for(let j=0;j<(throw10?24:0);j++){
-   const a=wave(k,j/24);
-   m.pole(a,[a[0]+k*.013,a[1]-.068-.031*hash(j,57),a[2]+.007],.006,linen,fabric,4)
-  }
- }
- function bolster(m,x,y,z,w,h,d,color,a,slant=0){
-  // Pressed seams, piping and a slightly tucked centre.
-  const radius=min(w,h,d)*.38;
-  m.panel(x,y,z,w,h,d,color,fabric,radius,[-.402,a,slant]);
-  const p=(u,v)=>{
-   const pt=new V(u,v,d*.354).applyEuler(new T.Euler(-.402,a,slant,'YXZ'));
-   return [x+pt.x,y+pt.y,z+pt.z]
-  };
-  const loop=outline(0,0,w*.962,h*.947,min(w,h)*.195,5).map(([u,v])=>p(u,v));
-  ring(loop,(a,b)=>m.pole(a,b,.0059,color===linen?bone:linen,fabric,5));
-  if(w<.86)for(let k of [-1,1])m.pole(p(w*.249*k,-h*.369),p(w*.249*k,h*.383),.011,0xd5b997,fabric,6)
- }
+ // Bedding and clocks retain their native UVs in BayLinen103.
  const chambers=['海盐','月帐','双汀','白栀'],studios=['茶叙','藏书','对弈','写作'];
  const seaTextile=[0x386368,0x686780,0x91715f,0x668478];
  function sleepSet(style){
@@ -2099,30 +2080,23 @@ const Gateway10=(()=>{
    rounded(m,cx,.023,1.157,w-.18,.153,2.64,.111,onyx,wood);
    m.panel(cx,.284,1.157,w,.37,2.924,dark,wood,.124);
    m.panel(cx,.538,1.171,w-.08,.294,2.819,ivory,fabric,.142);
-   m.panel(cx,.728,1.495,w-.136,.183,2.042,0xf2ede2,fabric,.087);
-   woven(m,cx,1.641,w+.17,2.177,.841,.481,0xf8f4eb);
-   woven(m,cx,2.124,w+.249,.711,.892,.565,A,true);
-   const groups=twin?[0]:[-1,1];
-   for(let k of groups){
-    const u=twin?cx:cx+k*.694;
-    bolster(m,u,1.152,.061,twin?1.042:1.226,.683,.301,ivory,k*.085,.035*k);
-    bolster(m,u,1.117,.39,twin?.872:1.069,.527,.266,linen,k*.104,-.027*k);
-    bolster(m,twin?u:cx+k*.46,1.093,.709,.613,.502,.241,k<0?0xbb8767:A,k*.113,.064*k)
-   }
+   // Keep the tucked pad under the duvet. The three rows of pillows
+   // bear on this pad and the exposed fitted sheet at the head.
+   m.panel(cx,.742,1.58,w-.136,.161,1.88,0xf2ede2,fabric,.078);
   };
   if(twin){
    for(let k of [-1,1]){
     cover(x+k*.922,1.417);
-    m.panel(x+k*.922,.318,3.465,1.291,.374,.714,linen,fabric,.136);
-    for(let u of [-1,1])m.disc(x+k*.922+u*.461,.11,3.468,.051,.219,bronze,metal,12)
+    rounded(m,x+k*.922,.137,3.465,1.167,.05,.602,.112,dark,wood);
+    for(let u of [-1,1])for(let z of [-1,1])
+     m.disc(x+k*.922+u*.461,.078,3.465+z*.211,.046,.138,bronze,metal,12)
    }
   }else{
    cover(x,3.012);
-   m.panel(x,.338,3.519,2.812,.412,.731,linen,fabric,.128);
    m.panel(x,.149,3.519,2.726,.073,.68,dark,wood,.03);
    for(let k of [-1,1])m.panel(x+k*1.016,.097,3.52,.08,.191,.526,bronze,metal,.019);
-   m.panel(x+.643,.553,3.504,.684,.041,.431,dark,wood,.018);
-   for(let k of [-1,1])Haven.cup(m,x+.643+.161*k,.584,3.504+.046*k,ivory)
+   m.panel(x+.643,.5645,3.504,.684,.041,.431,dark,wood,.018);
+   for(let k of [-1,1])Haven.cup(m,x+.643+.161*k,.585,3.504+.046*k,ivory)
   }
   for(let k of [-1,1]){
    const u=x+k*(twin?2.316:2.174);
@@ -2131,12 +2105,12 @@ const Gateway10=(()=>{
    rounded(m,u,.658,.255,.956,.066,.836,.147,ivory,stone);
    m.panel(u,.493,.665,.273,.024,.048,bronze,metal);
    for(let j=0;j<9;j++)m.panel(u-.32+j*.08,.393,.657,.016,.416,.018,dark,wood);
-   if(k===1)vase(m,u,.692,.234,.736);
-   else {
+   // The right cabinet carries the porcelain sprig and moving clock.
+   if(k<0){
     Haven.book(m,u,.691,.231,.314,.216,ink,.083);
     Haven.book(m,u,.74,.236,.362,.262,ivory,-.065);
-    m.disc(u+.182,.793,.489,.088,.038,bronze,metal,16);
-    m.disc(u+.182,.886,.489,.076,.151,linen,mat,18)
+    m.disc(u+.182,.710,.489,.088,.038,bronze,metal,16);
+    m.disc(u+.182,.8045,.489,.076,.151,linen,mat,18)
    }
   }
   return m.end()
@@ -2203,9 +2177,9 @@ const Gateway10=(()=>{
    void main(){
     vec3 base=vec3(.144,.231,.245);
     vec3 col=texture2D(image10,clamp(st,.001,.999)).rgb;
-    gl_FragColor=vec4(mix(base,col*vec3(.819,.91,.963)+vec3(.029,.041,.042),shine10),1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    // The room already used the island's display transform. Applying
+    // it a second time washes the cabinet and the viewer to chalk.
+    gl_FragColor=vec4(mix(vec3(.336,.426,.445),col*vec3(.873,.938,.953)+vec3(.025,.033,.037),shine10),1.);
    }`
  });
  function reflectBath(detail){
@@ -2213,32 +2187,73 @@ const Gateway10=(()=>{
   const ambient=new T.HemisphereLight(0xe6f5ff,0xb6a79a,1.7),beam=new T.DirectionalLight(0xffebce,1.12);
   beam.position.set(4,8,5);roomScene.add(ambient,beam,copy);roomScene.background=new T.Color(0xafd1dc);
   const pos=new V(),dir=new V();
-  let old=null,frame=-100,dusk=-1;
+  let old=null,frame=-100,dusk=-1,bay45=false,orientation45=0,appearance45='';
+  const west=CrescentJoinery45.vanity45;
+  // Floor plate, wall and ceiling belong to the shared tower shell. Give
+  // the reflected copy their actual room-side planes, never open sky.
+  const casing=node('换衣镜 · 房间内表面',roomScene),mirrorRoom=model(casing,false);
+  mirrorRoom.panel(0,-.044,0,23.477,.08,14.579,0xded8cb,stone);
+  mirrorRoom.panel(0,soffit+.028,0,23.477,.06,14.579,0xf3e8d9,stone);
+  mirrorRoom.panel(0,soffit/2,-7.223,23.477,soffit,.205,0xd5cbbc,stone);
+  mirrorRoom.panel(-11.49,soffit/2,-4.085,.13,soffit,6.111,0xdbd3c5,stone);
+  mirrorRoom.end();
   detailCallbacks.push((camera,q,always)=>{
    const p=camera.position,r=roomHere(p.x,p.y-.931,p.z);
-   vanity.uniforms.shine10.value=0;
-   if(!r||p.x<X-.846||p.x>X+11.824||p.z>Z+2.061||p.z<Z-6.123)return;
+   vanity.uniforms.shine10.value=west.knob.value=0;
+   if(!r||p.x>X+11.824||p.z>Z+2.061||p.z<Z-6.123)return;
+   const isWest=p.x<X-.846;
    camera.getWorldDirection(dir);
-   if(dir.z>.71)return;
+   if(isWest){
+      if(!stays(r)||p.x<X-11.67||p.z>Z+west.z-.17||dir.z<-.674)return
+   }else if(dir.z>.71)return;
    const dim=nightMix.value,now=state.time;
    if(r!==old){
     copy.clear();copy.add(detail[r.n-1][0].clone());old=r;copy.children[0].visible=true;frame=-100
    }
-   vanity.uniforms.shine10.value=.971;
-   const gap=q===0?.23:q===1?.106:.061;
-   if(!always&&abs(dusk-dim)<.039&&now>frame&&now-frame<gap&&pos.distanceToSquared(p)<.136)return;
-   const z0=Z-6.296,x=p.x-X,y=p.y-r.y,d=p.z-z0;
-   view.position.set(p.x,p.y,z0-d);view.rotation.set(0,PI,0);
-   view.projectionMatrix.makePerspective(x-7.337,x-2.713,3.14-y,1.34-y,d,47);
+   (isWest?west.knob:vanity.uniforms.shine10).value=.971;
+   const gap=isWest?(q===0?.119:q===1?.067:.044):q===0?.23:q===1?.106:.061;
+   const look=partnerModels[state.seat],stamp=look.type+'_'+(Citizen.profile?.wear||'');
+   if(!always&&bay45===isWest&&abs(dusk-dim)<.039&&now>frame&&now-frame<gap&&
+      (!isWest||stamp===appearance45&&abs(P.yaw-orientation45)<.077)&&
+      pos.distanceToSquared(p)<(isWest?.008:.136))return;
+   const x=p.x-X,y=p.y-r.y,z0=Z+(isWest?west.z:-6.296),d=abs(p.z-z0);
+   view.position.set(p.x,p.y,2*z0-p.z);view.rotation.set(0,isWest?0:PI,0);
+   if(isWest){
+      view.projectionMatrix.makePerspective(west.x-west.w/2-x,west.x+west.w/2-x,
+         west.y+west.h/2-y,west.y-west.h/2-y,d,47)
+   }else view.projectionMatrix.makePerspective(x-7.337,x-2.713,3.14-y,1.34-y,d,47);
    view.projectionMatrixInverse.copy(view.projectionMatrix).invert();view.updateMatrixWorld();
    ambient.intensity=1.762-1.387*dim;beam.intensity=1.-.832*dim;
+   casing.position.set(X,r.y,Z);casing.visible=isWest;
    roomScene.background.set(0xadd3dd).multiplyScalar(.82-.744*dim);
    copy.children[0].children[0].children[0].visible=r.lighting.visible;
    const previous=ren.getRenderTarget(),shadow=ren.shadowMap.needsUpdate;
-   vanity.visible=false;ren.shadowMap.needsUpdate=false;
-   try{ren.setRenderTarget(reflectTarget);ren.clear();ren.render(roomScene,view)}
-   finally{ren.setRenderTarget(previous);ren.shadowMap.needsUpdate=shadow;vanity.visible=true}
-   frame=now;dusk=dim;pos.copy(p)
+   const self=look.root,showing=self.visible,kept=roomScene.children.length;
+   vanity.visible=west.pane.visible=false;ren.shadowMap.needsUpdate=false;
+   const drawSelf=isWest&&roomHere()===r&&!state.travel&&!state.ride&&!state.boat;
+   const back=drawSelf&&!showing?[self.position.clone(),self.quaternion.clone()]:null;
+   try{
+      if(drawSelf){
+         if(!showing){
+            self.position.set(P.x,P.y,P.z);self.rotation.set(0,PI-P.yaw,0,'YXZ');
+            self.visible=true;look.pose(now,state.speed,state.wave>performance.now(),'',P.pitch)
+         }
+         // Both scenes have identity world frames. Borrow live skinned
+         // meshes for this pass only, without reparenting or cloning bones.
+         roomScene.children.push(self);
+         const peer=partnerModels[1-state.seat].root;
+         if(state.joined&&peer.visible&&abs(peer.position.y-r.y)<1.9&&
+              roomHere(peer.position.x,r.y,peer.position.z)===r)roomScene.children.push(peer)
+      }
+      ren.setRenderTarget(isWest?west.target:reflectTarget);
+      ren.clear();ren.render(roomScene,view)
+   }finally{
+      roomScene.children.length=kept;
+      if(back){self.visible=false;self.position.copy(back[0]);self.quaternion.copy(back[1]);self.updateMatrixWorld(true)}
+      ren.setRenderTarget(previous);ren.shadowMap.needsUpdate=shadow;
+      vanity.visible=west.pane.visible=true
+   }
+   frame=now;dusk=dim;pos.copy(p);bay45=isWest;orientation45=P.yaw;appearance45=stamp
   })
  }
  function towel(m,x,y,z,w,c){
@@ -2419,7 +2434,8 @@ const Gateway10=(()=>{
   const parent=node('湾心 · 套房'),m=model(parent,false);
   const light=node('灯槽与晨光',parent),l=model(light,false);
   for(let k of [-1,1])lamp(l,-5.61+k*2.217,1.587,.149,3.35,.285,m);
-  rounded(l,-5.61,.097,1.157,2.823,.037,2.746,.152,warm,lights);
+  // Each fixture stays behind the plinth, clear of the twin-bed gap.
+  for(const k of [-1,1])rounded(l,-5.61+k*.901,.097,1.157,1.021,.037,2.536,.131,warm,lights);
   l.panel(-5.61,1.562,-.379,3.214,.047,.06,warm,lights);
   for(let x of [-10.7,10.7])pot(m,x,0,5.843,.918,false);
   // Teak wardrobe with inset rails, hangers and folded towels.
@@ -2921,7 +2937,6 @@ const Gateway10=(()=>{
    for(const s of [-1,1])fitSalonDoor(v,r,s);
    design.suite(m,r,i);
    salonHost(r).install(m,r,lounge);
-   detail.push([v,y]);
    deck(shell,X+shift,y,Z,W,D,6.331,.548,0xdce2de);
    rim(shell,X+shift,y,Z,W,D,6.331,[],1.219);
    skin(shell,r,i);loggia(shell,plants,skyline,r,i);
@@ -2982,6 +2997,8 @@ const Gateway10=(()=>{
    for(let j=0;j<3;j++)grove(plants,sideEdge,y+.542,gz-.471+j*.471,.552,31*i+j,garden&&j===1);
    // Per-floor conditioning keeps this storey unambiguous even while jumping.
    const inside=()=>stays(r)&&roomHere()===r;
+   detail.push([v,y,BayLinen103.install(v,r,finish,seaTextile[style],action,inside),
+                  CrescentJoinery45.install(v,r,finish,fixed,action,inside)]);
    action(X,y,Z-8.267,'房卡 · '+r.label,()=>enterHotel(id,n),1.98,()=>roomHere()!==r);
    action(X,y,Z-5.445,'套房 · 返回大堂',()=>visit(),1.467,inside);
    for(const [u,w] of [[-.156,3.478],[-.156,-.606],[-3.318,2.126],[-5.61,4.371]])action(X+u,y,Z+w,'套房 · 休息与灯光',()=>roomMenu(r),1.951,inside);
@@ -3025,13 +3042,13 @@ const Gateway10=(()=>{
    }
   });
   let low=-1,high=-1;
-  detailCallbacks.push(({position:p})=>{
+  detailCallbacks.push(({position:p},q)=>{
    const close=hypot(p.x-X,p.z-Z)<45;
    let a=16,b=16;
    for(let i=0;i<detail.length;i++){
-    const [v,y]=detail[i];
+    const [v,y,updateBed,updateJoinery]=detail[i];
     v.visible=close&&p.y>y-1.6&&p.y<y+H+1.41;
-    if(v.visible){a=min(a,i);b=i+1}
+    if(v.visible){a=min(a,i);b=i+1;updateBed(p,q);updateJoinery(p,q)}
    }
    if(a!==low||b!==high){
     for(const set of windows)set(a,b);

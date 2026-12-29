@@ -32,6 +32,8 @@ class Workroom:
         self.denim=paint('沙滩短裤','E4D1B4','lining',.72)
         self.seam=paint('卡其明线','C2AC8C','thread',.644)
         self.foot=paint('海盐鞋面','F8F7EC','canvas',.59)
+        self.lace=paint('棉质鞋带','F9F9FD','thread',.592)
+        self.eyelet=paint('金属鞋眼','A6A1A1','metal',.386,.47)
         self.sole=paint('天然橡胶','E7E2D7','sole',.649)
         self.bind=1
     def sew(self,o,target=None):
@@ -98,120 +100,294 @@ class Workroom:
         return self.sew(o)
     def torso(self):
         red=self.red
-        self.bind=lambda x,y,z:(1,0,max(0,min(1,(y-.939)*8.72)))
-        # [height, front width, depth, seam ease]. Both halves meet at
-        # the yoke. The blue overshirt opens on a complete jersey lining.
+        self.bind=lambda x,y,z:(1,0,float(smooth(.983,1.081,y)))
+        # Horizontal stations of the pressed pattern. The neck is an open
+        # seam, not a closed cone. A small amount of ease collects at the
+        # tucked waist, and the fronts of the overshirt fall below the tee.
         if red:
-            rings=[(.957,.137,.096,.002),(.985,.147,.102,.002),(.999,.146,.103,.001),
-                (1.011,.158,.116,.002),(1.034,.157,.119,.001),
-                (1.087,.142,.109,.003),(1.14,.145,.113,.003),(1.2,.165,.132,.005),
-                (1.249,.173,.138,.006),(1.28,.178,.137,.006),(1.329,.181,.115,.002),
-                (1.37,.197,.101,0),(1.397,.193,.094,0),(1.42,.164,.091,0),
-                (1.435,.135,.085,0),(1.451,.097,.08,0),(1.456,.072,.074,0),(1.46,.045,.064,0)]
+            rings=[(.959,.135,.102,.003),(.986,.129,.093,.004),
+                (1.022,.121,.093,.004),(1.070,.116,.091,.005),(1.107,.109,.09,.005),
+                (1.121,.115,.091,.004),(1.134,.133,.106,.007),(1.153,.141,.111,.007),
+                (1.176,.138,.112,.006),(1.224,.153,.124,.008),
+                (1.267,.158,.132,.009),(1.292,.161,.131,.008),
+                (1.319,.163,.122,.004),(1.344,.165,.112,.002),
+                (1.365,.174,.105,-.001),(1.386,.18,.101,-.003),
+                (1.405,.175,.098,-.006),(1.423,.157,.095,-.008),
+                (1.437,.135,.09,-.011),(1.45,.104,.083,-.012),
+                (1.459,.075,.072,-.017),(1.462,.062,.065,-.014)]
         else:
-            rings=[(.922,.21,.163,.005),(.939,.209,.165,.006),(.965,.205,.16,.006),
-                (1.013,.197,.16,.007),(1.08,.187,.151,.008),(1.17,.185,.146,.01),
-                (1.24,.198,.159,.011),(1.27,.201,.159,.011),(1.31,.211,.148,.012),
-                (1.357,.214,.134,.012),(1.384,.217,.12,.009),(1.405,.21,.113,.01),
-                (1.429,.169,.106,.01),(1.451,.12,.099,.01),(1.466,.086,.094,.012),(1.468,.068,.079,.012)]
+            rings=[(.897,.212,.167,.007),(.902,.211,.167,.007),(.912,.211,.167,.007),
+                (.956,.209,.163,.007),(.986,.201,.158,.008),(1.031,.193,.148,.008),
+                (1.09,.177,.135,.009),(1.154,.176,.132,.011),
+                (1.224,.182,.136,.013),(1.278,.191,.143,.014),
+                (1.317,.196,.138,.014),(1.351,.199,.125,.014),
+                (1.382,.205,.114,.011),(1.405,.193,.109,.008),
+                (1.421,.171,.101,.008),(1.437,.145,.096,.008),
+                (1.453,.121,.092,.007),(1.463,.098,.085,.005),
+                (1.47,.083,.077,.005)]
         base=np.array(rings)
         def front(x,y,extra=0):
             w,d,z=(np.interp(y,base[:,0],base[:,k]) for k in range(1,4))
             return [x,y,extra+z+d*sqrt(max(.024,1-(x/w)**2))]
         if not red:
             def jersey(p,a,j):
-                p[1]-=.046*max(0,cos(a))**4*smooth(1.356,1.465,p[1])
+                p[1]-=.036*max(0,cos(a))**2*smooth(1.388,1.452,p[1])
                 return p
-            self.ring(self.linen,'内搭 · 精梳棉圆领',
-              [[y,max(.052,w-.018),d-.0135,0,z] for y,w,d,z in rings[1:]],self.basic,36,1,.001,jersey)
-        def point(y,w,d,z,u):
-            seam=0 if red else min(.769,.0475/w)
+            lining=[[y,w-.019,d-.011,0,z] for y,w,d,z in rings[3:-3]]
+            lining[:2]=[[.964,.196,.155,0,.009],[.976,.193,.154,0,.009]]
+            lining+=[[1.449,.103,.085,0,.008],[1.455,.083,.077,0,.007],[1.459,.071,.072,0,.008]]
+            self.ring(self.linen,'内搭 · 精梳棉圆领',lining,self.basic,36,1,.001,jersey)
+            self.ring(self.linen,'圆领螺纹',[(y,w,d,0,.008) for y,w,d in [
+                (1.442,.129,.094),(1.449,.121,.094),(1.458,.093,.087),
+                (1.462,.076,.082),(1.461,.068,.071)]],self.basic,40,1,.001,jersey)
+        # A clavicle inset continues the cut-off island neck into the V.
+        # It belongs to the body, so it follows the saved skin tone.
+        inset=paint('肩颈 · '+LABELS[self.key],'FFDFCD' if red else 'FFCEB1','skin',.61)
+        chest=[(1.315,.099,.107,0,-.007),(1.333,.108,.106,0,-.007),
+            (1.353,.108,.100,0,-.009),(1.38,.104,.092,0,-.009),
+            (1.397,.094,.088,0,-.011),(1.418,.079,.08,0,-.016),
+            (1.44,.072,.074,0,-.015),(1.461,.065,.064,0,-.015),(1.469,.058,.058,0,-.014),(1.485,.035,.033,0,-.014)] if red else [
+            (1.348,.122,.104,0,.009),(1.37,.121,.095,0,.008),
+            (1.391,.109,.082,0,.007),(1.403,.095,.077,0,.004),
+            (1.417,.082,.07,0,.003),(1.438,.074,.073,0,.008),
+            (1.457,.053,.059,0,.019),(1.469,.050,.055,0,.021),
+            (1.479,.047,.048,0,.023),(1.491,.042,.036,0,.026),(1.501,.022,.027,0,.03)]
+        def clavicle(p,a,j):
+            x,y,z=p
+            p[2]+=cos(a)*max(0,cos(a))*(.0027*exp(-((y-1.392-.17*abs(x))/.009)**2)*smooth(.003,.033,abs(x))-
+                            .0025*exp(-(x/.012)**2-((y-1.39)/.012)**2))
+            return p
+        self.ring(self.linen,'锁骨与肩颈衔接',chest,inset,42,1,0.,clavicle)
+        def opening(y):
+            if red:
+                return np.interp(y,[1.317,1.329,1.371,1.407,1.438,1.46],
+                                    [0.,0.,.027,.047,.058,.062])
+            return np.interp(y,[.897,.953,1.11,1.284,1.40,1.451],
+                                [.074,.068,.051,.049,.059,.068])
+        def panel_point(y,w,d,z,u,side):
+            seam=np.arcsin(min(.93,opening(y)/w))
             a=seam+(pi-seam)*u
-            ease=sin(13*a+9*y)*.0019+sin(17*a-10*y)*.0011
-            ease+=float(smooth(1.19,1.015,y))*.00271*cos(22*a+9*y)
-            value=float(smooth(1.339,1.46,y))
-            fall=max(0,cos(a))**4*value*(.047 if red else .014)
-            z-=float(smooth(1.32,1.408,y))*(.025 if red else .018)*max(0,-cos(a))
+            # Small creases radiate from the placket and armscye. There is
+            # no noise at buttonholes or at the centre-back seam.
+            amplitude=max(0.,sin(pi*u))**.56
+            crease=amplitude*(.00104*cos(15*a+6*y)+.00158*sin(11*a-5*y+side*.41))
+            hem=exp(-((y-1.153)/.052)**2) if red else .34*smooth(1.16,.907,y)
+            crease+=hem*amplitude*(.0051*cos(18*a+16*y)+.0034*sin(28*a-11*y))
+            # Diagonal tension between shoulder and placket, and longer
+            # channels over the hem. Keep both seams pressed flat.
+            taper=sin(pi*u)**.56
+            crease+=taper*(.00238*sin(18*a+8*y)+.00278*cos(13*a-5*y))*exp(-((y-1.203)/.189)**2)
+            crease+=.00337*taper*sin(12*a+51*y+side)*exp(-((y-1.322)/.094)**2)
             if not red and y<1.054:
-                shift=1+.058*float(smooth(1.047,.927,y))*sin(2*a)**2
+                shift=1+.05*float(smooth(1.047,.927,y))*sin(2*a)**2
                 w*=shift;d*=shift
-            return np.array([sin(a)*(w+ease),y-fall+.0018*sin(3*a),z+cos(a)*(d+ease)])
-        for side in [-1,1]:
-            sections=[]
-            for y,w,d,z in rings:
-                sections.append([point(y,w,d,z,k/35)*[side,1,1] for k in range(36)])
-            # UV follows the panel around to the centre-back. A narrowing
-            # yoke keeps the woven stripes from swimming on the shoulder.
-            self.surfaces(self.linen,'亚麻 · 前后片',sections,self.base,1,.0021,side<0,
-                          [(i/35,(y-.865)/.612) for y,*_ in rings for i in range(36)])
-            seam=[front(side*.009,y,.0057) for y,_,_,_ in rings[:11]] if red else [
-              [row[0][0],row[0][1],row[0][2]+.002] for row in sections[:9]]
-            self.lineArt('门襟车线',seam,.00116,self.line)
-            if not red:
-                for y in [.94,1.043,1.148,1.248,1.332]:
-                    if side>0:self.oval('亚麻扣',front(.064,y,.004),(.005,.005,.0023),self.button)
-            # Reverse lapels lie on the shoulder field and meet the neck
-            # stand along the rear centre. Cut a notch for the folded leaf.
-            rail1=[(.007,1.346),(.011,1.359),(.028,1.393),(.054,1.43),(.065,1.451)]
-            rail2=[(.023,1.338),(.054,1.361),(.105,1.396),(.093,1.424),(.081,1.446)]
-            if not red:
-                rail1=[(.041,1.307),(.041,1.338),(.048,1.378),(.059,1.421),(.067,1.455)]
-                rail2=[(.055,1.307),(.098,1.347),(.133,1.398),(.113,1.428),(.094,1.451)]
+            back=max(0,-cos(a))
+            z-=float(smooth(1.30,1.394,y))*(.014 if red else .016)*back
+            q=.0042*amplitude*sin(a*3.7+.71*side)*float(smooth(1.24,.91,y))
+            return np.array([side*sin(a)*(w+crease),y+q,z+cos(a)*(d+crease)])
+        def neckline(side):
+            # Interior roll, top surface and underside of the folded collar
+            # share the same stations. The marked edge is part of the same
+            # cloth and the piping follows it around the back of the neck.
+            if red:
+                guide=[
+                    ((.044,1.409,.099),(.112,1.393,.103)),
+                    ((.045,1.412,.097),(.112,1.395,.102)),
+                    ((.055,1.44,.082),(.114,1.414,.095)),
+                    ((.062,1.454,.05),(.117,1.426,.066)),
+                    ((.063,1.478,.012),(.115,1.437,.009)),
+                    ((.063,1.479,-.03),(.108,1.437,-.052)),
+                    ((.045,1.481,-.062),(.083,1.437,-.097)),
+                    ((.024,1.483,-.078),(.046,1.437,-.122)),
+                    ((0,1.483,-.083),(0,1.437,-.129))]
+            else:
+                guide=[
+                    ((.059,1.422,.112),(.129,1.384,.119)),
+                    ((.06,1.425,.11),(.129,1.386,.117)),
+                    ((.063,1.438,.098),(.123,1.411,.101)),
+                    ((.065,1.455,.083),(.121,1.425,.086)),
+                    ((.073,1.474,.035),(.129,1.442,.026)),
+                    ((.073,1.477,-.009),(.124,1.439,-.017)),
+                    ((.062,1.48,-.039),(.102,1.436,-.081)),
+                    ((.032,1.483,-.056),(.06,1.436,-.108)),
+                    ((0,1.483,-.06),(0,1.434,-.119))]
+            surface=[]
+            for i,(a,b) in enumerate(guide):
+                inner=np.array(a);outer=np.array(b)
+                row=[]
+                for f in [0,.045,.24,.53,.79,.965,1.]:
+                    x,y,z=inner*(1-f)+outer*f
+                    roll=sin(pi*f)
+                    row.append([side*x,y+.004*roll,z+.004*roll*cos(.39*i)])
+                surface.append(row)
+            uv=[(.115*k/6,j/(len(guide)-1)) for j in range(len(guide)) for k in range(7)]
+            self.surfaces(self.linen,'垂肩翻领',surface,self.base,1,.0026,side>0,uv)
+            # Give the folded leaf a continuous inner facing, closing
+            # the opening from the sloping rear yoke to the collar roll.
+            facing=[]
+            for j,row in enumerate(surface):
+                x,y,z=row[0]
+                d=float(smooth(0.,4.,j))
+                tuck=1.-float(smooth(0.,3.,j)) if not red else 0.
+                facing.append([(x,y,z),(x*(.949+.064*tuck),y-.005,z*.963),
+                    (x*(.933+.115*tuck),y-.017,z*.912),(x*(.894+.227*tuck),y-.047,z*.823)])
+            self.surfaces(self.linen,'领座 · 内里',facing,self.base,1,.0013,side<0)
+            outline=surface[0]+[q[-1] for q in surface[1:]]
+            outline=np.array(outline)
+            pts=[outline[0]]
+            for i in range(1,len(outline)-1):
+                pts.extend([.5*(outline[i-1]+outline[i]),
+                     .125*outline[i-1]+.75*outline[i]+.125*outline[i+1]])
+            pts.extend([.5*(outline[-2]+outline[-1]),outline[-1]])
+            self.lineArt('折边缝线',pts,.00169,self.rim if red else self.line)
+            if not red:return
+            railA=[(.000,1.32),(.003,1.331),(.022,1.36),(.038,1.39),(.048,1.412),(.061,1.432)]
+            railB=[(.009,1.32),(.023,1.334),(.055,1.354),(.085,1.375),(.10,1.386),(.08,1.416)]
             leaf=[]
-            for j,(a,b) in enumerate(zip(rail1,rail2)):
-                leaf.append([front(side*(a[0]+(b[0]-a[0])*u/8),a[1]+(b[1]-a[1])*u/8,
-                     .013+.0032*sin(pi*u/8)) for u in range(9)])
-            self.surfaces(self.linen,'翻驳领',leaf,self.base,1,.0027,side<0)
-            self.lineArt('翻领包边',[r[-1] for r in leaf],.00183,self.rim)
-            collar=[]
-            for j in range(15):
-                a=pi*(.223+.777*j/14)
-                h=1.45+.026*sin(a*.69)-.003*max(0,cos(a))
-                x=side*(.071 if red else .079)*sin(a)
-                t=.014 if not red else -.004
-                z=t+(.101 if red else .112)*cos(a)
-                edge=(.035 if red else .038)*(1.+.28*cos(a))
-                collar.append([[x+edge*sin(a)*u*side,h-(.043+.011*cos(a))*u,z+edge*cos(a)*u] for u in [0,.18,.62,.96,1]])
-            self.surfaces(self.linen,'领座与后领',collar,self.base,1,.002,side>0)
-            self.lineArt('后领滚边',[r[0] for r in collar],.0015,self.rim)
+            for i,(a,b) in enumerate(zip(railA,railB)):
+                row=[]
+                for u in np.linspace(0,1,9):
+                    x=a[0]+(b[0]-a[0])*u
+                    y=a[1]+(b[1]-a[1])*u
+                    row.append(front(x*side,y,.0061+.004*sin(pi*u)))
+                leaf.append(row)
+            self.surfaces(self.linen,'浅驳领',leaf,self.base,1,.0022,side<0)
+            self.lineArt('驳领压线',[r[-1] for r in leaf],.00135,self.line)
+        for side in [-1,1]:
+            sections=[[panel_point(y,w,d,z,k/36,side) for k in range(37)] for y,w,d,z in rings]
+            self.surfaces(self.linen,'亚麻 · 前后片',sections,self.base,1,.0021,side<0,
+                          [(i/36,(y-.865)/.612) for y,*_ in rings for i in range(37)])
+            neckline(side)
+            if not red:
+                strip=[]
+                for y in np.linspace(.899,1.41,30):
+                    edge=opening(y)
+                    strip.append([front(side*(edge+f*.0223),y,.0034+.0017*sin(f*pi)) for f in [0,.04,.25,.5,.95,1.]])
+                self.surfaces(self.linen,'压折门襟',strip,self.base,1,.001,side<0,
+                    [(i*.043/5,j/29) for j in range(30) for i in range(6)])
+                self.lineArt('门襟车线',[r[-1] for r in strip],.00082,self.line)
+                if side<0:
+                    for y in [.941,1.017,1.093,1.169,1.245,1.321]:
+                        self.oval('椰壳扣',front((opening(y)+.011)*side,y,.008),(.0059,.0059,.0023),self.button)
         if red:
-            edge=[front(.01,y,.0061) for y in np.linspace(.999,1.343,25)]
-            self.surfaces(self.linen,'衬衫门襟',[[[-x,y,z],[0,y,z+.001],[x,y,z]] for x,y,z in edge],self.base,1,.0021)
-            for y in [1.032,1.104,1.176,1.248,1.32]:
-                self.oval('珍珠白扣',front(0,y,.0111),(.005,.005,.002),self.button)
-        # Small fully modeled twin fruit patches, not text on a billboard.
-        u=.102 if red else .125
-        y=1.289
+            edge=[front(.011,y,.003) for y in np.linspace(.99,1.326,39)]
+            self.surfaces(self.linen,'衬衫门襟',[[[-x,y,z],[0,y,z+.002],[x,y,z]] for x,y,z in edge],self.base,1,.0021)
+            self.lineArt('门襟车线',edge,.00078,self.line)
+            for y in [1.051,1.118,1.181,1.249,1.312]:
+                self.oval('贝母白扣',front(0,y,.008),(.0057,.0057,.0024),self.button)
+        # The patch is projected onto the curved chest at each stitch.
+        u=.088 if red else .122
+        y=1.323 if red else 1.339
         if red:
-            for x in [-.005,.005]:
-                self.oval('小草莓 · 果瓣',front(u+x,y,.009),(.01,.015,.004),self.berry,.46 if x<0 else -.46)
-            for x,h in [(-.005,.004),(.005,.002),(-.002,-.006)]:
-                self.oval('果籽',front(u+x,y+h,.013),(.00116,.00188,.00113),self.basic)
+            for x in [-.0038,.0038]:
+                self.oval('小草莓 · 果瓣',front(u+x,y,.0058),(.0085,.0125,.0035),self.berry,.41 if x<0 else -.41)
+            for x,h in [(-.004,.0035),(.004,.002),(-.001,-.005)]:
+                self.oval('果籽',front(u+x,y+h,.0092),(.00112,.00169,.00113),self.basic)
         else:
-            for x,h in [(-.013,.002),(0,.007),(.012,0),(.002,-.008)]:
-                self.oval('蓝莓绣花',front(u+x,y+h,.01),(.009,.009,.0054),self.blue)
-                self.oval('蓝莓高光',front(u+x-.002,y+h+.002,.015),(.0019,.0019,.001),self.basic)
+            for x,h in [(-.012,.002),(0,.007),(.012,0),(.002,-.008)]:
+                self.oval('蓝莓绣花',front(u+x,y+h,.009),(.0089,.009,.0054),self.blue)
+                self.oval('蓝莓高光',front(u+x-.002,y+h+.002,.0143),(.00158,.00154,.001),self.basic)
         for s in [-1,1]:
-            self.oval('莓叶',front(u+s*.006,y+.016,.013),(.0064,.01,.0029),self.green,-.91*s)
+            self.oval('莓叶',front(u+s*.0059,y+(.012 if red else .017),.009),(.0044,.0077,.0021),self.green,-.99*s)
     def sleeves(self):
+        # A swept sleeve changes from a circular cuff across the upper
+        # arm to an almost vertical armscye at the shoulder seam. The
+        # controls above and below the pivot take different joint weights.
         for s in [-1,1]:
             k=4 if s>0 else 10
             x,h,z=self.j[k]
-            self.bind=lambda X,y,Z:(k,1,max(0,min(1,(h+.061-y)*6.3+(abs(X)-abs(x))*.56)))
-            r=.060 if self.red else .068
-            rings=[(-.183,1),(-.178,1),(-.151,1.024),(-.125,.993),
-                   (-.096,.974),(-.053,1.058),(-.024,1.06),(.006,1.051),(.029,.922),
-                   (.037,.74),(.043,.46),(.044,.04)]
-            def fold(p,a,j):
-                p[0]+=.00264*sin(7*a+j*.27)*sin(a)
-                p[1]+=.00246*cos(a*3)-.013*s*sin(a)*j/11
-                p[2]+=.0023*sin(7*a+j*.27)*cos(a)
-                return p
-            self.ring(self.linen,'短袖 · 袖山',[(h+y,r*f,r*f*1.123,x-s*.054*max(0,y/.057),z) for y,f in rings],self.base,28,1,.0022,fold)
+            r=.055 if self.red else .066
+            cuff=h-(.126 if self.red else .146)
+            body=.143 if self.red else .163
+            def weight(X,y,Z):
+                # Carry the underarm with the humerus until the seam.
+                cap=float(smooth(h-.065,h+.058,y))
+                base=1.-cap*.783
+                gather=1.-float(smooth(cuff+.028,h-.022,y))
+                contact=float(smooth(abs(x)-.082,abs(x)+.02,abs(X)))
+                return (k,1,base*max(gather,contact))
+            self.bind=weight
+            rows=[]
+            for j,(t,w,d,dy,tip) in enumerate([
+                (0,1,1,0,0),(.07,1,1,0,0),(.19,1.005,1,0,0),
+                (.46,1,1.01,.008,.04),(.622,.982,1.04,.022,.083),
+                (.797,.885,1.061,.041,.196),(.852,.757,1.047,.054,.336),
+                (.90,.506,1.022,.066,.576),(.935,.251,.95,.076,.817),
+                (.962,.042,.87,.078,1),(.97,0,.78,.074,1.215),(.951,0,.55,.058,1.84),(.91,0,.34,.054,2.77)
+            ]):
+                ring=[]
+                for i in range(33):
+                    a=i*tau/32
+                    tilt=s*sin(a)
+                    crease=(.00287*cos(5*a+j*.211)+.00282*sin(9*a-j*.46))*sin(t*pi)
+                    X=x+(r*w+crease)*sin(a)+s*(body-abs(x))*tip
+                    Y=cuff+(h-cuff-.014)*t+dy*tilt
+                    Z=z+(r*1.261*d+crease)*cos(a)
+                    ring.append([X,Y,Z])
+                rows.append(ring)
+            # Ink is carried in the grain direction across the joined
+            # shoulder. Keep the same stripe pitch at the folded cuff.
+            uv=[(.44*i/32,j/10) for j in range(len(rows)) for i in range(33)]
+            self.surfaces(self.linen,'袖山 · 弧形装袖',rows,self.base,1,.0021,False,uv)
             self.bind=k
-            for name,offset,width,m in [('翻折袖口',-.185,.031,self.base),('细窄包边',-.184,.004,self.rim)]:
-                a=r+.004+(.002 if m==self.rim else 0)
-                self.ring(self.linen,name,[(h+offset+dy,a,a*1.14,x,z) for dy in (0,width*.53,width)],m,28,1,.0016)
+            for name,start,end,pad,m in [
+               ('双折袖口',-.001,.027,.0041,self.base),
+               ('细窄包边',-.001,.0024,.0048,self.rim if self.red else self.line)
+            ]:
+                rim=[]
+                for f in [0,.06,.24,.84,.94,1.]:
+                    scale=pad-.002*(abs(f-.5)*2)**12
+                    rim.append([(x+(r+scale)*sin(tau*i/32),
+                       cuff+start*(1-f)+end*f,
+                       z+(r*1.261+scale)*cos(tau*i/32)) for i in range(33)])
+                uv=[(.44*i/32,j/5) for j in range(len(rim)) for i in range(33)]
+                self.surfaces(self.linen,name,rim,m,1,.0014,False,uv)
+
+            self.bind=k
+            self.ring(self.linen,'袖山底衬',[
+                (cuff+.015,r*.92,r*1.127,x,z),
+                (cuff+.076,r*.886,r*1.111,x,z),
+                (h-.027,r*.885,r*1.04,x,z),
+                (h+.006,r*.786,r*.902,x,z),
+                (h+.018,r*.535,r*.65,x,z),
+                (h+.019,.002,.002,x,z)],self.base,20,1)
+    def high_waist(self):
+        # Keep the existing animated leg envelope, but extend its last
+        # pleat up to the natural waist for the tucked holiday blouse.
+        self.cut='waist-'+self.key
+        self.bind=lambda x,y,z:(1,0,float(smooth(1.004,1.082,y)))
+        cloth=paint('海棠褶裙','DE5962','lining',.692)
+        linen=paint('贝沙皮带','EBDCC6','surface',.52)
+        rows=[]
+        for f in [0,.05,.24,.55,.758,.92,.98,1]:
+            ring=[]
+            for i in range(85):
+                a=tau*(i+(0,.028,-.19,.013,.129,.451,.134)[i%7])/84+.011*sin(3.)+.013
+                # This first row is exactly the final animated skirt
+                # row, in both position and skinning. Ease into the belt.
+                fold=(.005-.004*f)*[-.95,-.27,.63,.68,.69,.61,-.854][i%7]
+                w=.140-.033*f+.015*f*f+fold
+                d=.110-.015*f+.007*f*f+fold
+                ring.append([w*sin(a),.998+.134*f,.01+d*cos(a)])
+            rows.append(ring)
+        self.surfaces(self.pants,'高腰裙头 · 贴腰褶裥',rows,cloth,0)['pleat_rows']=8
+        self.bind=1
+        self.ring(self.pants,'象牙白窄腰带',[(y,w,d,0,.007) for y,w,d in [
+            (1.088,.13,.111),(1.091,.134,.115),(1.095,.135,.115),
+            (1.121,.133,.114),(1.126,.132,.112),(1.129,.123,.099),
+            (1.126,.102,.076)]],linen,48,1,.0018)
+        for s in [-1,1]:
+            for a in [.662,1.579,2.589]:
+                self.ring(self.pants,'裙头带袢',[(y,.007,.009,s*.134*sin(a),.008+.113*cos(a))
+                 for y in [1.088,1.091,1.128,1.132]],cloth,10,1)
+        loop=[]
+        for i in range(33):
+            a=i*pi/16
+            loop.append([.0266*np.sign(cos(a))*abs(cos(a))**.52,
+                1.109+.019*np.sign(sin(a))*abs(sin(a))**.49,.126])
+        self.lineArt('黄铜搭扣',loop,.00216,self.gold)
+        self.lineArt('穿针',[[.027,1.109,.126],[0,1.109,.127]],.00196,self.gold)
+
     def shorts(self,long=False):
         self.cut=('trousers-' if long else 'shorts-')+self.key
         fabric=paint('港湾丹宁','314F72','lining',.684) if long else self.denim
@@ -219,7 +395,8 @@ class Workroom:
         self.bind=0
         # One continuous crotch seam shared by both panels. The upper
         # halves wrap the hips, the lower tubes articulate independently.
-        rows=[(.55,.09,.113,0),(.56,.091,.117,0),(.604,.093,.121,0),
+        hem=.566 if self.red else .618
+        rows=[(hem,.09,.113,0),(hem+.009,.091,.117,0),(hem+.039,.093,.121,0),
               (.69,.096,.126,0),(.741,.099,.133,0),(.767,.102,.137,0),
               (.787,.106,.14,.248),(.814,.105,.14,.614),(.856,.104,.147,.93),
               (.903,.102,.144,1),(.959,.092,.127,1),(.977,.086,.12,1)]
@@ -238,7 +415,7 @@ class Workroom:
                (knee-.059,.078,.104,0),(knee-.029,.079,.104,0),
                (knee,.081,.104,0),(knee+.032,.082,.109,0),
                (knee+.069,.086,.112,0)] if long else []
-            pattern=leg+rows[2:] if long else rows
+            pattern=leg+[(.608,.093,.121,0)]+rows[3:] if long else rows
             for j,(h,w,d,mix) in enumerate(pattern):
                 arc=[]
                 for i in range(33):
@@ -260,7 +437,7 @@ class Workroom:
             if long:
                 self.ring(self.pants,'翻折裤脚',[(h,.065,.081,x,-.014) for h in (.154,.158,.192,.197)],seam,26,1,.0019)
             else:
-                self.ring(self.pants,'卷边',[(h,.095,.12,x,.006) for h in (.549,.553,.576,.579)],fabric,26,1,.0019)
+                self.ring(self.pants,'卷边',[(h,.095,.12,x,.006) for h in (hem-.001,hem+.003,hem+.026,hem+.029)],fabric,26,1,.0019)
             self.bind=0
             f=.915 if self.red else 1.
             self.lineArt('口袋嵌线',[[.125*s*f,.942,.096],[.156*s*f,.891,.094],[.18*s*f,.838,.072]],.00172,seam)
@@ -270,28 +447,28 @@ class Workroom:
         self.cut='skirt-'+self.key
         self.bind=0
         cloth=paint('海棠褶裙','DE5962','lining',.692)
-        end=.61 if self.red else .573
+        end=.658 if self.red else .573
         rows=[]
         for k in range(19):
             u=k/18
             ring=[]
             for i in range(85):
-                bend=[-.77,.51,.68,.727,.78,.68,-.962][i%7]
-                a=i*tau/84+.011*sin(3*u)+.013*u
-                fold=(.012-.011*u**3)*bend
-                w=.225-.074*u-.018*u**6+fold
-                d=.159-.032*u-.024*u**5+fold
+                bend=[-.95,-.27,.63,.68,.69,.61,-.854][i%7]
+                a=tau*(i+(0,.028,-.19,.013,.129,.451,.134)[i%7])/84+.011*sin(3*u)+.013*u
+                fold=(.021-.016*u**3)*bend
+                w=.239-.112*u+.013*u**2+fold
+                d=.172-.079*u+.017*u**2+fold
                 y=end+(.998-end)*u+.00265*(1-u)*cos(3*a)
                 ring.append((w*sin(a),y,.01+d*cos(a)))
             rows.append(ring)
         self.surfaces(self.pants,'十二道褶 · 自适应裙身',rows,cloth,0)
         for j in range(2):
-            thickness=.008 if j==0 else .005
+            thickness=.009 if j==0 else .006
             band=[]
             for dy in [0.,thickness]:
                 ring=[]
                 for i,(x,y,z) in enumerate(rows[0]):
-                    ring.append([x*1.002,y+.014+j*.019+dy,z*1.002])
+                    ring.append([x*1.002,y+.017+j*.021+dy,z*1.002])
                 band.append(ring)
             self.surfaces(self.pants,'奶白织带',band,self.basic,0)
     def belt(self):
@@ -327,11 +504,25 @@ class Workroom:
                  (.119,.045,.067,0),(.128,.044,.06,0),(.13,.041,.054,0),(.123,.032,.044,0)],self.foot)
             ring('护边条',[(h,.058,.138,.061) for h in [.026,.031,.033]],edge)
             ring('鞋口边',[(.116,.046,.066,.001),(.126,.046,.062,0),(.131,.042,.059,0)],edge)
-            for j in range(5):
-                d=.04+j*.0166
-                y=.124-.009*j
-                self.lineArt('帆布鞋带',[[x-.031,y-.014,z+d],[x-.017,y-.003,z+d+.003],[x,y,z+d+.005],
-                                          [x+.019,y-.006,z+d+.009],[x+.031,y-.014,z+d+.011]],.0029,self.basic)
+            # Fit the laces on the instep rather than inside the vamp.
+            # Successive crossings sit a millimetre above one another.
+            def vamp(dx,u):
+                h=np.interp(u,[0,1,2,3,4],[.128,.114,.101,.089,.078])
+                v=np.interp(u,[0,1,2,3,4],[.06,.073,.088,.110,.145])
+                return [x+dx,h+.003-.005*(dx/.028)**2,z+v+.005-.015*(dx/.028)**2]
+            for i in [-1,1]:
+                self.lineArt('撞色鞋襟',[vamp(i*.031,u) for u in np.linspace(0,4,12)],.0036,edge)
+                for j in range(5):
+                    self.oval('穿带孔',vamp(.024*i,j),(.0043,.0039,.0038),self.eyelet)
+                for j in range(4):
+                    thread=[]
+                    for t in np.linspace(0,1,9):
+                        u=j+t
+                        px,py,pz=vamp(i*(.024-.048*t),u)
+                        loft=(.0058+.0027*i)*sin(pi*t)
+                        thread.append([px,py+loft,pz+.002+loft])
+                    self.lineArt('交叉帆布鞋带',thread,.00246,self.lace)
+            self.lineArt('鞋舌织标',[vamp(u,0) for u in np.linspace(-.017,.017,6)],.002,edge)
             for i in [-1,1]:
                 self.lineArt('鞋侧线',[[x+.045*i,.081,z+.01],[x+.051*i,.065,z+.051],
                           [x+.056*i,.052,z+.085],[x+.052*i,.057,z+.106]],.0033,edge)
@@ -342,15 +533,15 @@ class Workroom:
 def dress(col,key,cast,arm,face):
     if key not in ('red','blue'):return
     w=Workroom(col,key,cast,arm)
-    w.torso();w.sleeves();w.belt();w.sneakers()
-    initial=set(w.pants.objects)
+    w.torso();w.sleeves();w.sneakers()
+    w.belt()
+    if w.red:w.high_waist()
     w.skirt()
-    if not w.red:
-        for o in set(w.pants.objects)-initial:o.hide_render=True
-    initial=set(w.pants.objects)
     w.shorts()
-    if w.red:
-        for o in set(w.pants.objects)-initial:o.hide_render=True
-    initial=set(w.pants.objects)
     w.shorts(long=True)
-    for o in set(w.pants.objects)-initial:o.hide_render=True
+    # The pocket welts, buckles and side seams live in the embroidery
+    # collection. Switch the entire cut together with those details.
+    hidden={'belt-'+key,'trousers-'+key,'shorts-red' if w.red else 'skirt-blue'}
+    # hide_render invalidates Blender’s recursive collection iterator.
+    for obj in list(w.col.all_objects):
+        if obj.get('cut') in hidden:obj.hide_render=True

@@ -65,12 +65,12 @@ const IslandLines10=(()=>{
        const from=stop(a.key,a.title);
        for(const b of bus){
           if(a===b)continue;
-          const to=stop(b.key,b.title),len=Transit9.metres(a,b);
+          const to=stop(b.key,b.title),trip=Transit9.plan(a,b),len=trip.length;
           if(!Number.isFinite(len))continue;
           const line=a.num>=13||b.num>=13?north:bay;
-          link(from,to,line,len,len/12.8+5.1,()=>Transit9.ride(a,b),()=>{
+          link(from,to,line,len,trip.duration+1.42,()=>Transit9.ride(a,b),()=>{
              const route=Transit9.trace(a,b);
-             return sample(route.length,d=>route.curve.getPointAt(clamp(d/route.length,0,1)))
+             return route.map()
           })
        }
     }
@@ -359,7 +359,10 @@ const IslandLines10=(()=>{
           const street=J.q.streets.find(r=>r.orientation&&!r.j);
           const town=stops.get('wardjade'),inTown=[];
           for(let x=J.q.x;x>street.a+3;x-=5)inTown.push(SlowStreets10.at(street,x,22.15));
-          inTown.push(SlowStreets10.at(street,street.a+2.35,22.15),SlowStreets10.at(street,street.a+2.35,7.596));
+          // The tapered walk is already aligned with the mountain deck.
+          // 7.596 is a deck offset, not another town lane to taper.
+          inTown.push(SlowStreets10.at(street,street.a+2.35,22.15));
+          if(!street.jadeFlare40)inTown.push(SlowStreets10.at(street,street.a+2.35,7.596));
           pair(town,first,inTown,'沿流晶镇西侧人行道进入云栈路','沿玉西路回到流晶镇街区导览');
           function entrance(b,id){
              const door=stop(id),r=b.group==='E'?quay:main;

@@ -1,0 +1,295 @@
+   function bay(b,q,i,j,x,y){
+      const B=q.panel,D=q.disc;
+      if(i===4&&j===2){
+         // A cutaway optical axis: convex front group, iris stop, divergent
+         // centre, rear doublet and a separate focal plane behind the lens.
+         B(x,y+1.819,-2.418,2.931,2.215,.093,deep,walnut);
+         for(let s of both)B(x+s*1.42,y+1.777,-2.221,.067,2.13,.315,copper,bronze);
+         for(let s of both)B(x,y+1.794+s*1.038,-2.201,2.903,.093,.357,cedar,walnut);
+         const axis=y+1.78;
+         for(let k=-6;k<7;k++){
+            B(x+k*.202,axis,-2.359,.007,1.291,.012,iron,bronze);
+            if(k%2===0)B(x,axis+k*.099,-2.355,2.617,.009,.013,iron,bronze)
+         }
+         B(x,axis-.543,-2.065,2.691,.047,.142,black,bronze);
+         for(let [u,r,k] of [[-.861,.349,0],[-.5,.29,1],[-.18,.213,2],[.176,.241,3],[.431,.202,4]]){
+            const U=x+u;
+            B(U,axis-.391,-2.108,.048,.305,.093,gold,bronze);
+            B(U,axis-.512,-2.093,.171,.073,.189,copper,bronze);
+            if(k!==2){
+               q.bulb(U,axis,-2.097,k===0?.117:k===1?.077:.058,r,r,0x86c9db,lowE);
+               q.hoop(U,axis,-2.096,r,.018,k===4?gold:iron,bronze,'x',22);
+               for(let j of both)B(U,axis+j*(r+.016),-2.11,.111,.039,.081,iron,bronze)
+            }else{
+               for(let t of both)B(U,axis+t*.169,-2.093,.058,.225,.31,black,bronze)
+            }
+         }
+         B(x+1.102,axis,-2.069,.035,.774,.397,0xb49776,linen);
+         for(let s of both){
+            const knots=[[-1.263,.26],[-.861,.26],[-.52,.136],[-.172,.034],[.162,.095],[.409,.134],[1.099,0]];
+            for(let n=1;n<knots.length;n++){
+               const p=([u,v])=>[x+u,axis+v*s,-1.995];
+               q.pole(p(knots[n-1]),p(knots[n]),.007,s<0?0x92d0c3:sun,lit,5)
+            }
+         }
+         plaque(q,x,y+2.571,-2.316,1.923,.343,'从镜片到焦平面','OBJECTIVE     •     IRIS     •     IMAGE');
+         body(b,x,-1.894,2.868,.378,y+.702,y+2.844,'cutaway45');
+         return true
+      }
+      if(i===2&&j===1){
+         // A relief map in a tide case instead of a flat second lighthouse.
+         B(x,y+1.803,-2.497,2.881,2.217,.118,deep,stone);
+         for(let k=0;k<5;k++){
+            let u=x-.11*k,w=2.682-.291*k;
+            const grid=(n,h)=>[u+w*(n/28-.5),y+.741+h,-2.412+.068*k];
+            for(let n=0;n<28;n++){
+               const alt=j=>.391+.063*k+.22*cos(j*.313+k*.145)+.076*sin(j*.578+k)+.09*sin(j*.768);
+               q.face(grid(n,.031),grid(n+1,.031),grid(n+1,alt(n+1)),grid(n,alt(n)),[0x345c62,0x568079,0x7c9a81,0xa5b599,cream][k],stone)
+            }
+         }
+         B(x,y+.761,-2.191,2.913,.09,.663,0x3b8291,stone);
+         for(let j=0;j<12;j++){
+            const Z=-2.209+.047*(j%7);
+            B(x+.52+.569*sin(j*.54),y+.813,Z,.132,.006,.014,ivory,linen)
+         }
+         for(let j=0;j<8;j++)D(x-.699+.308*cos(j*.77),y+.886,-2.166+.171*sin(j*.77),.111,.193+.086*sin(j),iron,stone,6);
+         D(x-.699,y+.982,-2.19,.237,.367,iron,stone,11);
+         item(q.parent,'Beacon',x-.699,y+1.164,-2.19,.157,1.118);
+         // Sighted brass alidade over the channel relief.
+         const X=x+.684,Z=-2.193,H=y+1.847;
+         B(X,y+1.327,Z,.074,1.087,.066,cedar,walnut);
+         q.hoop(X,H,Z,.482,.029,gold,bronze,'z',32);
+         q.hoop(X,H,Z,.355,.014,copper,bronze,'z',28);
+         q.pole([X,H,Z-.191],[X,H,Z+.116],.043,gold,bronze,11);
+         for(let k=0;k<24;k++){
+            const a=k*PI/12;
+            B(X+.428*cos(a),H+.428*sin(a),Z,.073,k%3?.012:.027,.028,k%3?gold:ivory,bronze,0,[0,0,a])
+         }
+         B(X,H,Z+.041,.821,.039,.037,copper,bronze,0,[0,0,.62]);
+         for(let j of both){
+            const p=[X+.279*j,H+.198*j,Z+.08];
+            q.pole(p,[X+.329*j,H+.233*j,Z+.08],.047,black,bronze,9)
+         }
+         for(let s of both)B(x+s*1.42,y+1.835,-2.238,.073,2.213,.554,copper,bronze);
+         B(x,y+2.918,-2.222,2.929,.089,.603,cedar,walnut);
+         B(x,y+2.866,-2.069,2.819,.019,.046,sun,lit);
+         // Bearing ticks stay outside the model.
+         for(let n=-11;n<=11;n++)B(x+n*.109,y+2.683,-2.428,.012,n%3?.079:.143,.027,gold,bronze);
+         return true
+      }
+      return false
+   }
+   function pictures(b,i,r,u){
+      const {q,y,shade}=r,B=q.panel,D=q.disc;
+      if(i===1){
+         const X=u-.548,back=-3.994;
+         // The reference collection sits on the narrow back-wall return
+         // behind the clerk, entirely within its established cabinet.
+         for(let k=-8;k<=8;k++){
+            const w=.139+.011*cos(3*k),h=.355+.056*cos(k*1.383);
+            B(X+k*.157,y+.866+h*.5,back,w,h,.112,[deep,cedar,glassBlue,ivory][(k+8)%4],linen);
+            B(X+k*.157,y+1.021,back+.058,.078,.067,.008,gold,bronze)
+         }
+         B(X,y+1.427,back,2.793,.041,.124,cedar,walnut);
+         B(X,y+1.396,back+.037,2.662,.025,.029,sun,lit);
+         body(b,X,back,2.823,.145,y+.855,y+1.463,'reference45');
+         // Short photo monographs on the far side of the reading bench;
+         // never cover the commercial print stands or price cards.
+         for(let j of both){
+            const X=u-.548+4.465*j;
+            B(X,y+.114,-1.839,2.676,.081,.038,deep,bronze);
+            for(let k=-4;k<=4;k++){
+               const t=X+k*.254;
+               B(t,y+.438,-1.836,.218,.456,.043,0x623f31,walnut);
+               B(t,y+.444,-1.809,.181,.417,.017,[cedar,glassBlue,deep,oxide][(k+4)%4],linen);
+               B(t,y+.531,-1.797,.113,.103,.013,cream,linen);
+               for(let v of both)B(t,y+.537+v*.017,-1.789,.072,.007,.011,black,plain)
+            }
+            body(b,X,-1.821,2.719,.099,y+.093,y+.678,'folio45')
+         }
+      }else if(i===3){
+         const cx=u-.921;
+         // Freestanding acoustic wainscot with rounded ends and a warm
+         // reveal behind the three seats. Stop short of the lift casing.
+         B(cx-.361,y+1.788,3.861,3.569,3.567,.123,night,walnut);
+         for(let k=0;k<7;k++){
+            const X=cx-1.876+.501*k;
+            B(X,y+1.783,3.737,.471,3.27,.164,k%2?0x425352:0x344445,linen,.049);
+            B(X,y+.215,3.635,.47,.047,.073,copper,bronze);
+            if(k===0||k===6){
+               B(X,y+1.892,3.633,.158,.738,.091,copper,bronze);
+               B(X,y+1.893,3.579,.059,.652,.041,sun,lit)
+            }
+         }
+         body(b,cx-.361,3.732,3.576,.383,y,y+3.575,'acoustic45');
+         for(let k of both){
+            const X=cx+k*1.279;
+            B(X,y+.069,2.432,.368,.046,.043,sun,lit);
+            shade(X,y+.019,2.521,.728,.563)
+         }
+         // Sealed film tins and the archive's rewind case.
+         const X=u-6.177;
+         for(let s of both){
+            const U=X+s*.839;
+            for(let k=0;k<3+(s===1);k++){
+               D(U,y+.816+k*.077,1.261,.198,.076,k%2?iron:jade,bronze,18);
+               D(U,y+.849+k*.077,1.261,.204,.015,k%2?copper:gold,bronze,18)
+            }
+         }
+         plaque(q,X,y+.44,1.682,1.356,.294,'放映档案','16 mm    •    MOONLIT PASSAGE');
+         body(b,X,1.682,1.427,.081,y+.247,y+.653,'label45');
+      }else if(i===4){
+         // Reuse the rear cabinet but let its three loose lens assemblies
+         // open toward the student. Product sales remain with the clerk.
+         const X=u-3.523;
+         const mounts=[];
+         for(let j=-1;j<=1;j++){
+            const U=X+.797*j;
+            for(let s of both)B(U+.103*s,y+.957,2.98,.064,.157,.333,copper,bronze,0,[0,0,s*.246]);
+            B(U,y+.903,2.949,.467,.041,.409,black,linen);
+            const lens=new T.Matrix4().makeRotationY(PI).scale(new T.Vector3().setScalar(2.947+j*.394));
+            mounts.push(lens.setPosition(U,y+1.077,3.09));
+            B(U,y+1.063,3.096,.235,.261,.065,deep,bronze)
+         }
+         copies(q.parent,'Prime',mounts,'拆镜柜');
+         body(b,X,2.949,2.267,.531,y+.881,y+1.274,'lens45')
+      }else if(i===5||i===6){
+         // Cup tray and director's folio share the actual coffee table.
+         // A short contact strip sits on the existing open book.
+         const X=u+.806;
+         for(let n=-1;n<=1;n++){
+            B(X+n*.09,y+.502,-1.178,.081,.008,.111,n===0?glassBlue:deep,linen);
+            for(let k=-2;k<=2;k++)B(X+n*.09+k*.013,y+.509,-1.219,.008,.004,.014,cream,plain)
+         }
+         if(i===6){
+            const U=u-2.194;
+            B(U,y+.78,2.821,2.878,.064,.223,cedar,walnut);
+            for(let j=0;j<5;j++){
+               const x=U+(j-2)*.517;
+               B(x,y+.905,2.741,.457,.232,.047,j%2?0x3a625f:0xa15b47,linen,0,[-.115,0,0]);
+               B(x,y+.929,2.711,.21,.061,.012,cream,linen)
+            }
+            body(b,U,2.841,2.908,.294,y+.714,y+1.047,'programme45')
+         }
+      }
+   }
+   function press(b,q,i,slide){
+      // Use the actual print carriage and keep its travel and duration.
+      // The spindle rotates with the existing Q-driven stroke.
+      const roll=model(slide,false),x=-2.987,y=b.levels[i];
+      for(let s of both){
+         const u=s*2.114;
+         roll.pole([1.811*s,0,0],[u,0,0],.04,iron,bronze,9);
+         roll.hoop(u,0,0,.162,.022,copper,bronze,'x',18);
+         for(let k=0;k<6;k++){
+            const t=k*PI/3;
+            roll.pole([u,0,0],[u,.156*cos(t),.156*sin(t)],.012,iron,bronze,6)
+         }
+         roll.pole([u,0,.129],[u+.124*s,0,.129],.023,cedar,walnut,9);
+         roll.pole([u-.049*s,0,0],[u+.049*s,0,0],.049,gold,bronze,10);
+         body(b,x+s*2.135,-1.532,.263,.409,y+.291,y+2.994,'handwheel45');
+         for(let k=0;k<18;k++){
+            const z=-1.367;
+            q.panel(x+s*1.886,y+.361+k*.128,z,k%3?.057:.103,.01,.014,cream,plain)
+         }
+         body(b,x+s*1.886,-1.35,.161,.086,y+.296,y+2.786,'rule45')
+      }
+      roll.end();
+      for(let k=0;k<3;k++){
+         const X=x+(k-1)*.874;
+         q.panel(X,y+.209,-1.256,.451,.137,.267,iron,bronze);
+         q.panel(X,y+.281,-1.253,.38,.015,.187,[jade,rose,gold][k],plain);
+         q.pole([X-.163,y+.321,-1.269],[X+.163,y+.321,-1.269],.043,[jade,rose,copper][k],plain,10);
+         for(let s of both)q.panel(X+s*.175,y+.262,-1.269,.019,.159,.054,copper,bronze)
+      }
+      body(b,x,-1.269,2.314,.345,y,y+.385,'inking45')
+   }
+   // All four stills are taken from the venue's own silent short during
+   // setup. There is no second movie player and no texture update loop.
+   let reel45=null;
+   function source(reel){reel45=reel}
+   function panels(b,q,i,x,y){
+      const p=q.panel;
+      if(i===5)return false;
+      const film=canvasTexture(768,384,(g,W,H)=>{
+         g.fillStyle='#1d2429';g.fillRect(0,0,W,H);
+         const time=[4,10,16,23];
+         for(let j=0;j<4;j++){
+            const u=23+j*184;
+            reel45.paint(time[j]);g.drawImage(reel45.map.image,193,0,444,416,u,73,169,217);
+            g.fillStyle='#ead8aa';g.font='500 20px system-ui';g.fillText('0'+(j+1)+'   /   '+time[j]+'s',u+11,319);
+            for(let k=0;k<6;k++)for(let h of [43,336])g.fillRect(u+6+k*28,h,17,8)
+         }
+         reel45.paint(0)
+      },'棕影 · 接片样带');
+      p(x,y+1.957,-3.459,2.956,1.521,.088,copper,bronze);
+      printOn(q.parent,film,x,y+1.957,-3.409,2.906,1.471,0,false);
+      for(let j of both){
+         p(x,y+1.963+j*.794,-3.393,3.041,.058,.081,deep,walnut);
+         p(x,y+1.96+j*.748,-3.355,2.998,.014,.019,sun,lit)
+      }
+      body(b,x,-3.426,3.063,.213,y+1.119,y+2.828,'contact45');
+      return true
+   }
+   function boards(b,q,x,y,z){
+      const sheet=canvasTexture(864,572,g=>{
+         g.fillStyle='#142d38';g.fillRect(0,0,864,572);
+         g.fillStyle='#f8ebc7';g.font='600 31px "PingFang SC",sans-serif';g.fillText('鲸过月湾　/　镜头手记',32,46);
+         g.font='500 18px sans-serif';g.fillText('MOONLIT    /    32 s',664,41);
+         const time=[4,10,16,23];
+         for(let j=0;j<4;j++){
+            const u=25+(j%2)*421,h=69+Math.floor(j/2)*249;
+            reel45.paint(time[j]);g.drawImage(reel45.map.image,u,h,393,196);
+            g.fillStyle='#eec58c';g.font='600 21px "PingFang SC",sans-serif';
+            g.fillText('0'+(j+1)+'　　 '+['启航','入夜','月升','归帆'][j],u,h+227);
+            g.fillStyle='#fff7e0';g.font='400 18px sans-serif';g.fillText('00 : '+String(time[j]).padStart(2,'0'),u+315,h+227)
+         }
+         reel45.paint(0)
+      },'鲸过月湾 · 镜头手记');
+      q.panel(x,y,z,3.176,2.137,.046,copper,bronze);
+      printOn(q.parent,sheet,x,y,z-.029,3.122,2.071,PI,false);
+      for(let k of both){
+         q.panel(x+k*1.53,y+1.091,z-.042,.059,.071,.189,black,bronze);
+         q.panel(x+k*1.53,y+1.035,z-.127,.149,.042,.093,sun,lit)
+      }
+      body(b,x,z-.083,3.203,.215,y-1.069,y+1.146,'board45')
+   }
+   function review(b,i,q){
+      if(b.id!=='portFilm'||i!==6)return;
+      let frame=-1;
+      const lens=q.lens,tick=q.tick;
+      q.buttons.splice(1,0,['KeyQ',()=>frame<0?'看分镜':frame===3?'返回会客席':'下一镜',()=>{
+         frame=frame===3?-1:frame+1;q.pan=q.tilt=0
+      }]);
+      q.tick=(dt,u)=>{
+         if(frame<0)tick(dt,u);
+         else Trips.status('鲸过月湾 · 第 '+(frame+1)+' 镜','Q 切换 · 拖动观察 · 空格拍照')
+      };
+      q.lens=()=>{
+         if(frame<0)return lens();
+         const x=-14.253+(frame%2?-.761:.761),h=frame<2?2.299:1.397;
+         Trips.camera(b.x+x,F+b.levels[i]+h,b.z+1.763,PI+q.pan,q.tilt,innerWidth<innerHeight?83:49)
+      }
+   }
+   function teaJars(q,x,h,z,k){
+      for(let j of [-1,1]){
+         const u=x+j*(k?.426:.509);
+         if((k&&j<0)||(!k&&j>0)){
+            for(let n=0;n<4;n++){
+               const H=h+n*.071;
+               spin(q,u,H,z,[[.065,0],[.088,.026],[.119,.082],[.112,.09],[.098,.079],[.062,.033]],n===3?jade:cream,plain,14)
+            }
+         }else{
+            spin(q,u,h,z,[[.092,0],[.116,.041],[.115,.184],[.083,.216],[.023,.231]],k?jade:cedar,stone,18);
+            q.hoop(u,h+.269,z,.091,.011,copper,bronze,'z',16);
+            q.pole([u-.093,h+.113,z],[u-.188,h+.216,z],.027,iron,bronze,9);
+            q.disc(u,h+.221,z,.053,.021,gold,bronze,12)
+         }
+      }
+      if(k){
+         for(let j of [-1,0,1])q.panel(x,h+.03+(j+1)*.054,z+j*.018,.307,.053,.179,cedar,walnut,0,[0,.174*j,0])
+      }else{
+         q.disc(x,h+.091,z,.083,.18,iron,bronze,12);
+         for(let j=-2;j<=2;j++)q.pole([x+j*.019,h+.176,z],[x+j*.049,h+.386,z+j*.016],.012,copper,walnut,6)
+      }
+   }

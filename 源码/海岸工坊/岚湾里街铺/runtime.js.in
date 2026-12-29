@@ -1,0 +1,202 @@
+// 岚湾里 | gated standalone asset module. Insert immediately before arcade10.
+// The workshop stays in metres, with local +Z towards the customer. Material
+// batches bypass R8.model. Tangents, UV seams and per-corner normals survive.
+const Arch36=(()=>{
+ 'use strict';
+ const payload=/*arch36-payload*/null;
+ const {group,draw,phong}=R8;
+ const {walnut,bronze,lamp,stone}=Finish10;
+ const entries=[],templates=[],materials=new Map();
+ const tiles={};
+ function unpack(){
+    const s=atob(payload.raw),out=new Uint8Array(payload.bytes);
+    for(let i=0,j=0;i<s.length;){
+       const tag=s.charCodeAt(i++);
+       if(tag<128){for(let k=0;k<=tag;k++)out[j++]=s.charCodeAt(i++)}
+       else{
+          const r=s.charCodeAt(i++)+(s.charCodeAt(i++)<<8);
+          for(let k=0;k<tag-124;k++){out[j]=out[j-r];j++}
+       }
+    }
+    payload.raw=null;
+    return out
+ }
+ function decode(spec,binary){
+    const [,lod,,,n,count,lo,step,base,unit,offset]=spec;
+    let start=offset;
+    function plane(stride,N=n){
+       const dest=new Uint8Array(stride*N);
+       for(let j=0;j<stride;j++){
+          let last=0;
+          for(let k=j;k<dest.length;k+=stride)dest[k]=last=(last+binary[start++])&255
+       }
+       return dest
+    }
+    function expand(p,B,D){
+       const raw=new Uint16Array(p.buffer),a=new Float32Array(raw.length);
+       for(let j=0;j<raw.length;j++)a[j]=B[j%B.length]+raw[j]*D[j%D.length];
+       return new T.BufferAttribute(a,B.length)
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',expand(plane(6),lo,step));
+    g.setAttribute('normal',new T.BufferAttribute(new Int8Array(plane(3).buffer),3,true));
+    const color=plane(3),colors=new Uint16Array(color.length);
+    for(let i=0;i<colors.length;i++){
+       const s=color[i]/255;
+       colors[i]=Math.round(65535*(s<.04045?s/12.92:((s+.055)/1.055)**2.4))
+    }
+    g.setAttribute('color',new T.BufferAttribute(colors,3,true));
+    if(!lod){
+       g.setAttribute('uv',expand(plane(4),base,unit));
+       g.setAttribute('tangent',new T.BufferAttribute(new Int8Array(plane(4).buffer),4,true))
+    }
+    g.setIndex(new T.BufferAttribute(new Uint16Array(plane(2,count).buffer),1));
+    g.computeBoundingSphere();
+    return g
+ }
+ function tile(k,id){
+    if(!tiles[k])tiles[k]=[];
+    if(!tiles[k][id]){
+       const img=new T.TextureLoader().load('data:image/png;base64,'+payload.textures[k][id]);
+       img.name='廊铺 · '+k+(id?' · 细纹':' · 底色');
+       img.wrapS=img.wrapT=T.RepeatWrapping;
+       img.colorSpace=id?T.NoColorSpace:T.SRGBColorSpace;
+       img.anisotropy=min(4,ren.capabilities.getMaxAnisotropy());
+       tiles[k][id]=img
+    }
+    return tiles[k][id]
+ }
+ function finish(k,lod){
+    const key=k+lod;
+    if(k==='light')return lamp;
+    if(k==='glass')return R8.softGlass;
+    if(materials.has(key))return materials.get(key);
+    const [spec,shine,relief]=({oak:[0x423126,38,.44],satin:[0x87795b,94,.23],
+      limestone:[0x373734,32,.29],weave:[0x2b2724,13,.45]})[k];
+    const options={vertexColors:true};
+    if(!lod){
+       options.map=tile(k,0);options.normalMap=tile(k,1);
+       options.normalScale=new T.Vector2(relief,relief)
+    }
+    const mat=phong('廊铺 · '+key,lod?0xeaeaea:0xffffff,shine,spec,options);
+    materials.set(key,mat);return mat
+ }
+ // Build once before the lighting/material survey. Instances at the two
+ // entrances share immutable buffers. The moving parts have their own pivots.
+ const make=()=>{
+    const data=unpack();
+    for(let j=0;j<6;j++){
+       const g=new T.Group();g.name='廊铺 · '+j;
+       templates.push({root:g,fixed:group('承重与封边',g),L:group('西侧扇',g),R:group('东侧扇',g)})
+    }
+    for(const spec of payload.records){
+       const [shop,lod,part,k]=spec,base=templates[shop*2+lod],g=decode(spec,data);
+       g.name='arch36/'+shop+'/'+lod+'/'+part+'/'+k;
+       const mesh=draw(base[part],g,finish(k,lod),g.name,false);
+       mesh.userData.keepFloats=true
+    }
+    payload.textures=null
+ };
+ make();
+ function section(i,u,t){
+    const b=2*u-1;
+    if(i===0)return [b*(2.818+.257*t),3.771+.085*cos(PI*b/2)-.329*t-.094*sin(PI*t),.146+2.056*t];
+    if(i===1)return [b*2.974,3.794-.719*(1-cos(1.293*t)),.148+1.994*sin(1.293*t)];
+    return [b*(2.445+.721*t),3.793-.39*t+.157*cos(b*PI/2)*sin(PI*t)+.152*sin(PI*7*u)**2*t,.151+t*(1.842+.37*cos(b*PI*.5))]
+ }
+ function canopy(q,i,world,theme){
+    const skin=Skins10.create(0,0,0,.043),cols=i===2?28:i===1?12:7;
+    const p=(j,k)=>section(i,j/cols,k/6);
+    for(let j=0;j<cols;j++){
+       for(let k=0;k<6;k++){
+          const corners=[p(j,k),p(j,k+1),p(j+1,k+1),p(j+1,k)];
+          skin(...corners.map(a=>world(...a)));
+          q.face(...corners,i===1&&j%2===0?0xe9d2ad:theme,walnut)
+       }
+       const a=p(j,6),b=p(j+1,6),lip=v=>[v[0],v[1]-(i===1?.236:.122),v[2]];
+       q.face(a,b,lip(b),lip(a),theme,walnut)
+    }
+    // The ends of the brackets stay above 2.6 m, including their flanges.
+    for(const s of [-1,1]){
+       const p=section(i,s<0?0:1,1);
+       q.pole([p[0]*.909,2.861,.358],p,.047,0x65493a,bronze,5)
+    }
+ }
+ const menus=[
+    [['coffee','tea','juice'],['juice','coffee','cake']],
+    [['bread','bun','cake'],['bun','loaf','bread']],
+    [['flowers','postcard','shell'],['shell','flowers','jam']]
+ ];
+ function install(root,b,i,side,y,retail,spot){
+    const {x,name}=b,z=b.z+b.d*.5*side,a=side<0?PI:0;
+    const frame=group(name+(side<0?' · 长街入口':' · 滨水入口'),root,x,y,z,a);
+    const world=(u,v,w)=>[x+u*side,y+v,z+w*side];
+    const copies=[0,1].map(lod=>{
+       const g=templates[i*2+lod].root.clone(true);frame.add(g);return g
+    });
+    const far=group('廊铺 · 远景',frame),q=R8.model(far,false);
+    canopy(q,i,world,b.theme);
+    const slots=payload.slots[i],C=slots[1][0],W=[2.046,1.938,2.389][i];
+    q.panel(C,.612,.852,W,1.004,.784,b.theme,walnut);
+    q.panel(C,1.939,.856,W,.103,.862,0xcbb18b,walnut);
+    q.panel(C,1.856,1.161,W-.1,.041,.053,0xffdeaa,lamp);
+    for(let s of [-1,1])q.panel(2.15*s,1.821,.425,.571,3.433,.052,b.theme,walnut);
+    q.end();
+    // Both touch lines are wall-mounted. The automatic return travels out
+    // into the side pocket and never crosses the clear 3.62 m opening.
+    for(let s of [-1,1]){
+       bodyAt(x+s*2.299,z+side*.456,.936,.412,y+.031,y+3.719,'doorPocket10');
+       bodyAt(x+s*2.765,z+side*1.14,.477,1.681,y+2.754,y+3.557,'beam')
+    }
+    bodyAt(x-3.028*side,z+1.407*side,.109,.781,y+1.982,y+2.841,'beam');
+    const X=x+C*side,Z=z+.828*side;
+    bodyAt(X,Z,W+.042,.934,y,y+1.078,'counter');
+    bodyAt(X,z+.418*side,W,.102,y+.818,y+1.997,'shopFront');
+    bodyAt(X,z+.856*side,W+.026,.888,y+1.879,y+1.998,'beam');
+    const keys=menus[i][side<0?0:1];
+    const goods=slots.map(([u,v,w],j)=>({key:keys[j],x:u-C,y:v,z:w-.828,
+       head:1.862,scale:[.932,.857,.845][i],tagZ:.343,pack:false}));
+    // The high street sign is foreshortened under an awning. A second,
+    // smaller enamel plate reads from a standing position beside the shelf.
+    const plate=group('廊铺 · 抬头牌',frame,C,1.692,.521);
+    const plaque=R8.model(plate,false);
+    plaque.panel(0,0,0,1.673,.357,.056,0xd1a165,bronze);
+    plaque.panel(0,0,.033,1.634,.319,.023,b.theme,walnut);
+    plaque.end();
+    Finish10.letters(plate,0,.002,.048,b.title,['HAND   DRIP','DAILY   BAKE','FRESH   CUT'][i],1.362);
+    const title=name+(side<0?' · 长街橱窗':' · 海边取物台');
+    const browse=retail('Arch36'+b.id+(side<0?'Street':'Sea'),title,X,y,Z,goods,a);
+    spot(X,y,Z+1.303*side,1.685,'选购 · '+title,browse,.729);
+    entries.push({frame,copies,far,plate,x,y,z,side,i,goods,X,Z,open:0,level:-1,last:-1})
+ }
+ function update(camera,quality){
+    const d=camera.position;
+    for(const e of entries){
+       const dx=d.x-e.x,dy=d.y-e.y-1.72,dz=d.z-e.z;
+       const distance=dx*dx+dy*dy+dz*dz,reach=quality===0?126:194;
+       if(distance>reach*reach){e.frame.visible=false;continue}
+       e.frame.visible=true;
+       const detail=(quality===0?6:quality===1?9.5:13.5)+(e.level===0?1.25:0);
+       const middle=(quality===0?29:quality===1?35:46)+(e.level===1?2:0);
+       const level=distance<detail*detail?0:distance<middle*middle?1:2;
+       if(e.level!==level){
+          e.copies[0].visible=level===0;e.copies[1].visible=level===1;e.far.visible=level===2;
+          e.plate.visible=level!==2;e.level=level
+       }
+       if(level===2)continue;
+       const near=p=>p&&abs(p.y-e.y)<2.1&&abs(p.x-e.x)<2.98&&abs(p.z-e.z)<3.81;
+       const target=(near(P)||near(state.peer))?1:0;
+       const dt=e.last<0?.65:clamp(state.time-e.last,0,.65);
+       e.last=state.time;
+       if(e.open!==target){
+          e.open=clamp(e.open+(target?1:-1)*dt*2.44,0,1);
+          const delta=.287*e.open*e.open*(3-2*e.open);
+          for(let g of e.copies){
+             g.children[1].position.x=-delta;g.children[2].position.x=delta
+          }
+       }
+    }
+ }
+ detailCallbacks.push(update);
+ return {install,entries,templates,update,materials}
+})();

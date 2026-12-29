@@ -1,0 +1,206 @@
+   // Lightweight textile panels are cut between structural supports. Their
+   // underside stays above every standing approach and does not close off
+   // the water horizon. Keep the original table and merchandise transforms.
+   function decks({room,film,post,club,diner,bloom}){
+      function run(b,i,f){
+         const r=room(b,i);
+         const fabric=model(group('港湾 · 遮阳面料',r.q.parent),true);
+         f(r,fabric);r.shade.end();fabric.end()
+      }
+      function rail(q,P,Q,width,c=copper,mat=bronze){q.pole(P,Q,width,c,mat,7)}
+      function drape(q,start,end,width,drop,tone,ribs=9){
+         const dx=end[0]-start[0],dy=end[1]-start[1],dz=end[2]-start[2],L=hypot(dx,dz);
+         function at(k,j){
+            const t=k/12,m=width*(j/ribs-.5);
+            return [start[0]+dx*t+dz*m/L,start[1]+dy*t-(drop+.014*sin(j*PI*.5))*sin(t*PI),start[2]+dz*t-dx*m/L]
+         }
+         for(let k=0;k<12;k++)for(let j=0;j<ribs;j++){
+            const h=j===0||j===ribs-1;
+            q.face(at(k,j),at(k+1,j),at(k+1,j+1),at(k,j+1),h?tone:0xf3ebd4,linen)
+         }
+         for(let j of [0,ribs])for(let k=0;k<12;k++){
+            const a=at(k,j),c=at(k+1,j);
+            q.face(a,[a[0],a[1]-.034,a[2]],[c[0],c[1]-.034,c[2]],c,tone,linen)
+         }
+         for(let k of [0,12])rail(q,at(k,0),at(k,ribs),.031,iron)
+      }
+      run(film,7,({q,y,shade},fabric)=>{
+         const u=-12.411;
+         // The former independent roof planks now bear on two continuous
+         // girders with saddles above the four existing brass columns.
+         for(let s of both){
+            const v=s<0?-2.846:.247;
+            q.panel(u,y+3.105,v,10.067,.174,.141,cedar,walnut);
+            q.panel(u,y+3.027,v,9.964,.014,.063,0xffd79e,lit);
+            for(let k of both){
+               const X=u+4.458*k;
+               q.disc(X,y+3.024,v,.144,.114,copper,bronze,12);
+               rail(q,[X,y+2.581,v],[X-k*.531,y+3.057,v],.028)
+            }
+         }
+         for(let j=0;j<4;j++){
+            const X=u-3.531+j*2.36;
+            drape(fabric,[X,y+3.052,-2.856],[X,y+3.052,.24],2.237,.126,j%2?0xb1bfa6:0xc8a987,12)
+         }
+         body(film,u,-1.306,10.08,3.29,y+2.878,y+3.252,'canopy45');
+         // A clear wind shield on the cabinet end, with only the lower
+         // strip fritted. Do not interrupt the route from the elevator.
+         const X=u+4.459;
+         q.panel(X,y+1.017,-1.314,.031,1.944,2.973,0xadcdd7,lowE);
+         for(let h of [.082,.669,1.983])q.panel(X,y+h,-1.314,.082,.043,3.092,copper,bronze);
+         for(let j=0;j<7;j++)q.panel(X,y+.149+j*.078,-1.314,.043,.024,3.018,0xc8cfba,linen);
+         body(film,X,-1.314,.094,3.088,y,y+2.02,'wind45');
+         const x=u-2.39;
+         for(let n=-2;n<=2;n++)q.panel(x+n*.831,y+.505,-2.195,.012,.015,.59,0x31564d,linen);
+         shade(x,y+.024,-2.144,5.09,1.292);
+         // A two-sided shelf for the camera club's contact sheets.
+         const v=.967,U=u-6.243;
+         q.panel(U,y+.536,v,.469,1.073,1.49,cedar,walnut);
+         q.panel(U,y+1.1,v,.523,.053,1.604,ivory,stone);
+         for(let j of [-1,0,1]){
+            const z=v+j*.469;
+            q.panel(U,y+1.232,z,.062,.331,.392,iron,bronze,0,[0,0,-.192]);
+            const tex=HarborStudio103.portrait(j+19,'棕影 · 天台相册 '+(j+2),256,192);
+            printOn(q.parent,tex,U+.034,y+1.237,z,.348,.254,PI/2,false,-.192)
+         }
+         body(film,U,v,.547,1.624,y,y+1.427,'folio45')
+      });
+      run(post,2,({q,y,shade})=>{
+         const p=(j,s)=>[-2.01+j*.443,y+2.819+.492*sin(j*.268),s*2.654];
+         for(let s of both){
+            for(let k=-11;k<=10;k++)rail(q,p(k,s),p(k+1,s),.073,cedar,walnut);
+            for(let k of both){
+               const X=-2.01+4.448*k,H=y+2.829+.492*sin(k*2.68);
+               q.disc(X,H-.062,s*2.654,.143,.116,copper,bronze,10);
+               rail(q,[X,H-.427,s*2.654],[X-.417*k,H-.038,s*2.654],.024)
+            }
+         }
+         // Accordion mosquito screens slide to the outer end of the post
+         // office canopy. A runner above the counter holds drying proofs.
+         const X=2.417,Z=-1.558;
+         q.panel(X,y+.225,Z,.312,.45,2.178,jade,walnut);
+         for(let k of both){
+            const z=Z+k*1.046;
+            q.disc(X,y+1.158,z,.04,2.316,copper,bronze,10);
+            rail(q,[X,y+2.303,z],[X,y+3.041,z],.014)
+         }
+         const uv=[],pos=[],ix=[];
+         const proofMap=canvasTexture(576,387,c=>{
+            for(let j=0;j<3;j++)for(let k=0;k<3;k++)
+               c.drawImage(coastPrint(k+j*3).image,k*192,j*129,192,129)
+         },'海风邮社 · 晒版印样');
+         for(let j=0;j<3;j++){
+            const h=y+.926+.493*j;
+            rail(q,[X,h,Z-1.069],[X,h,Z+1.069],.017,iron);
+            for(let k=-1;k<=1;k++){
+               const z=Z+.629*k;
+               q.panel(X-.021,h-.161,z,.025,.307,.463,ivory,linen);
+               for(let side of both){
+                  const base=pos.length/3;
+                  for(let [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+                     pos.push(X-.021+.019*side,h-.151+(v-.5)*.255,z-(u-.5)*.411*side);
+                     uv.push((k+1.012+.976*u)/3,(2.012-j+.976*v)/3)
+                  }
+                  ix.push(base,base+1,base+2,base,base+2,base+3)
+               }
+               for(let s of both)q.panel(X-.024,h,z+s*.129,.053,.099,.024,cedar,walnut,0,[0,0,-.112])
+            }
+         }
+         const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+         geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(ix);geom.computeVertexNormals();
+         R8.draw(q.parent,geom,new T.MeshPhongMaterial({map:proofMap,shininess:17}),'海岸版画 · 九格晒版',false);
+         plaque(q,X-.026,y+2.127,Z,1.536,.347,'海风邮社','POSTCARD   /   STUDIO',-PI/2);
+         plaque(q,X,y+2.127,Z,1.536,.347,'海岸印样','POSTCARD   /   PROOFS',PI/2);
+         body(post,X,Z,.328,2.211,y,y+3.124,'drying45');
+         shade(X,y+.014,Z,.912,2.682);
+         // Curved light open lattice around the public seating side.
+         for(let k=0;k<9;k++){
+            const x=-6.37+k*.181;
+            q.panel(x,y+1.58,2.654,.107,.916,.083,cedar,walnut,0,[0,.427,0])
+         }
+         for(let h of [1.116,2.055])q.panel(-5.647,y+h,2.654,1.583,.061,.122,gold,bronze);
+         q.disc(-4.869,y+1.243,2.654,.047,2.486,iron,bronze,8);
+         body(post,-5.654,2.654,1.606,.142,y+1.057,y+2.122,'lattice45');
+         body(post,-4.869,2.654,.099,.099,y,y+2.491,'post45');
+      });
+      run(club,5,({q,y,shade},fabric)=>{
+         // Sliding linen visors cover the pillow ends of the three existing
+         // chaises. Open feet, open horizon, no post in the entry aisle.
+         const x0=-4.857;
+         for(let j=0;j<4;j++){
+            const X=x0-1.668+3.336*j+(j===0?.253:0);
+            const z=1.763;
+            q.disc(X,y+1.341,z,.047,2.682,iron,bronze,10);
+            q.disc(X,y+.076,z,.119,.152,copper,bronze,10);
+            rail(q,[X,y+2.631,z],[X,y+2.882,3.919],.039);
+            rail(q,[X,y+2.114,z],[X,y+2.732,2.678],.031);
+            body(club,X,z,.222,.221,y,y+2.736,'mast45');
+            if(j===1||j===2){
+               for(let s of [0,1]){
+                  const v=z+s*1.806;
+                  q.disc(X,y+.828,v,.031,1.656,copper,bronze,8);
+                  body(club,X,v,.086,.086,y,y+1.672,'mast45')
+               }
+               for(let h of [.207,1.593])rail(q,[X,y+h,z],[X,y+h,z+1.806],.031);
+               const at=(t,h)=>[X+.043*sin(t*.95+h*.4),y+h,z+.012+t*.074];
+               for(let n=0;n<24;n++)for(let [lo,hi,tone] of [[.204,.447,0x779798],[.447,.473,ivory],[.473,1.413,0xe3d4b6],[1.413,1.589,0x94acac]])
+                  q.face(at(n,lo),at(n+1,lo),at(n+1,hi),at(n,hi),tone,linen);
+               body(club,X,z+.903,.115,1.827,y+.16,y+1.661,'cabana45')
+            }
+         }
+         for(let j=0;j<3;j++){
+            const x=x0+j*3.336;
+            const mid=x+(j===0?.1265:0);
+            drape(fabric,[mid,y+2.631,1.763],[mid,y+2.863,3.779],3.302-(j===0?.253:0),.211,[0x428681,0x45647a,0xbf8860][j],15);
+            body(club,x,2.817,3.336,2.264,y+2.443,y+2.941,'shade45');
+            // Piped towel cushion and a back bolster tailored to each lounger.
+            const mat=[jade,glassBlue,oxide][j];
+            for(let s of both)q.panel(x+s*.541,y+.684,2.052,.036,.017,.494,mat,linen,0,[.211,0,0]);
+            for(let s of both)q.panel(x+s*.803,y+.241,2.986,.029,.057,1.851,copper,bronze);
+            shade(x,y+.016,2.989,2.154,3.149)
+         }
+      });
+      run(diner,1,({q,y},fabric)=>{
+         // Short retractable awnings stop at each existing booth partition.
+         // The entire west side remains a continuous serving corridor.
+         for(let j=0;j<3;j++){
+            const z=-5.32+6.759*j,h=y+2.757;
+            for(let k of both){
+               const v=z+2.36*k;
+               rail(q,[-1.566,h,v],[1.564,h,v],.039);
+               for(let s of both)q.disc(s*1.56,h+.104,v,.027,.218,copper,bronze,8)
+            }
+            for(let k=0;k<5;k++){
+               let v=z-2.36+.944*k;
+               drape(fabric,[.193,h,v],[.193,h,v+.944],2.703,.073,j===1?0xb96656:0x548278,7)
+            }
+            body(diner,.193,z,2.896,4.826,y+2.621,y+2.898,'awning45')
+         }
+      });
+      run(bloom,2,({q,y,shade},fabric)=>{
+         // A roll-down shade follows only the upper third of the glazed
+         // ribs. It leaves both side views open, with a real roller at each end.
+         for(let s of both){
+            const x=s*3.612,start=s<0?-4.321:1.079,finish=start+3.24;
+            const at=(n,v)=>[x+3.54*cos(n*PI/12),y+2.417+1.869*sin(n*PI/12),v];
+            for(let k=0;k<12;k++){
+               let a=4.039+k*.321,b=a+.263;
+               for(let j=0;j<3;j++){
+                  const u=start+j*1.08,v=u+1.077;
+                  fabric.face(at(a,u),at(a,v),at(b,v),at(b,u),k%4?cream:0x7a9b81,linen)
+               }
+            }
+            for(let k of [4.016,7.892])rail(q,at(k,start),at(k,finish),.031);
+            for(let z of [start,finish])for(let k=4;k<8;k++)rail(q,at(k,z),at(k+1,z),.021);
+         }
+         const X=5.429,Z=3.887;
+         round(q,X,y,Z,1.901,.673,.522,.162,jade,stone,3);
+         round(q,X,y+.521,Z,1.974,.706,.047,.171,cream,stone,3);
+         for(let k=0;k<6;k++){
+            const U=X-.742+k*.298;
+            q.disc(U,y+.604,Z,.111,.073,iron,stone,10);
+            HarborStudio103.sprig(q,U,y+.641,Z,.851+.377*cos(2.45*k),k%2?0xe8cfaa:0xa85d4a)
+         }
+         body(bloom,X,Z,1.994,.757,y,y+1.452,'herbs45');shade(X,y+.011,Z,2.59,1.17)
+      })
+   }

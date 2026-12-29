@@ -429,6 +429,21 @@ graphicsGate10.pause=clearKeys;
 graphicsGate10.resume=()=>{
  lastTime=0;ren.shadowMap.needsUpdate=true;optics.reset();resize()
 };
+// While another game opens on this computer, leave time for the
+// driver's shader reflection. Keep input, physics, room updates and the
+// HUD live. A change of viewpoint or an action always draws immediately.
+const idleView103={last:0,pos:new V(),q:new T.Quaternion(),fov:0};
+function shareGraphics103(tm){
+ const a=idleView103;
+ const idle=NET&&state.joined&&!state.peer&&tm<state.localLoadUntil&&
+    !state.modal&&!Trips.active&&!state.ride&&!state.boat&&!state.travel&&!state.airborne&&
+    !dialogueNPC&&!keys.size&&mouseId===null&&stickId===null&&state.speed<.02&&state.hud;
+ if(!idle){a.last=0;return false}
+ if(a.last&&tm-a.last<68&&a.pos.distanceToSquared(cam.position)<.00044&&
+    1-abs(a.q.dot(cam.quaternion))<.000002&&abs(a.fov-cam.fov)<.055)return true;
+ a.last=tm;a.pos.copy(cam.position);a.q.copy(cam.quaternion);a.fov=cam.fov;
+ return false
+}
 function run(tm){
  const elapsed=lastTime?(tm-lastTime)/1000:.016,dt=clamp(elapsed,0,.16);lastTime=tm;
  if(!document.hidden&&!graphicsGate10.pending){
@@ -444,7 +459,9 @@ function run(tm){
  let t=state.time;
  moveView(t,dt);
  actorsUpdate(t,dt);Trips.cast(t,dt);lighting(t,dt);discover();updateHUD(tm);
- if(!state.modal||state.modal==='camera'||state.modal==='sky'||state.modal==='preview'||ren.info.render.frame===0){optics.frame();Trips.afterFrame()}
+ if(!state.modal||state.modal==='camera'||state.modal==='sky'||state.modal==='preview'||ren.info.render.frame===0){
+   if(!shareGraphics103(tm)){optics.frame();Trips.afterFrame()}
+ }
  if(elapsed>0&&elapsed<.65&&!state.modal){
   measured++;frameBudget+=min(elapsed,.081);
   if(measured>=45){
@@ -468,6 +485,7 @@ function run(tm){
 }
 window.addEventListener('resize',resize);
 $('arrivalState10').textContent='正在准备水面、树影和室内灯光…';
+await WindowSet103.prepareRoom();
 optics.prime();
 Stage10.start();
 const launchQuality10=fxPreference;

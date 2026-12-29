@@ -82,7 +82,10 @@
    for(let r of CoastLink100.routes){
      metrics.links++;
      for(let f of [-.78,-.38,0,.38,.78]){
-       let p=r.rows.map(t=>({x:t.x+t.u*t.w*f,z:t.z+t.v*t.w*f,y:t.h}));
+       let p=r.rows.slice(r.startRow).map(t=>{
+         const w=r.lateral(t.d,t.w*f);
+         return {x:t.x+t.u*w,z:t.z+t.v*w,y:t.h}
+       });
        for(let rev of [0,1])run(p,r.key+f,!!f,rev)
      }
    }
@@ -109,10 +112,20 @@
        for(let rev of [0,1]){run(link.concat(junction,target),'west '+arm+dx,true,rev);metrics.west++}
      }
    }
-   for(let [id,a,b] of [['airport',-7,7],['east',-7,7],['reef',-5,6]]){
+   // The east arm is now a four-arm rotary. Its old straight test
+   // crossed the planted centre. Take every ordered turn including
+   // returns; the reverse pass tests walking instead of reverse traffic.
+   const rotary=CoastLink100.lakeGate;
+   check(rotary.arms.length===4&&rotary.lip>12,'东口四臂');
+   for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+      const track=rotary.turn(i,j);
+      run(track,'east '+i+'>'+j,true);
+      run(track,'east walk '+i+'>'+j,false,true);
+   }
+   for(let [id,a,b] of [['airport',-7,7],['reef',-5,6]]){
      const line=CoastLink100.routes.find(r=>r.key===id),p=id==='reef'?line.rows.at(-1):line.rows[0];
      const path=Array.from({length:22},(_,j)=>{
-        const t=a+(b-a)*j/21,x=p.x+(id==='east'?t:0),z=p.z+(id==='east'?0:t);
+        const t=a+(b-a)*j/21,x=p.x,z=p.z+t;
         const level=CoastLink100.surface(x,z,1e4)??(id==='reef'?p.h+(4.046-p.h)*min(1,t/2.85):p.h);
         return {x,y:level,z}
      });

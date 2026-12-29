@@ -152,7 +152,7 @@ const Canal10=(()=>{
    }
  }
  function surface(x,z,ref){
-   if(x<855||x>1352||z< -419||z> -44)return null;
+   if(x<855||x>1352||z< -432||z> -44)return null;
    const faces=decks.get(Math.floor(x/8)*256+Math.floor(z/8));
    if(!faces)return null;
    let level=-100;
@@ -429,9 +429,18 @@ const Canal10=(()=>{
    const dir=toward(p,q);
    m.face(xyz(ofs(p,dir,-w/2),y),xyz(ofs(q,dir,-w/2),y),xyz(ofs(q,dir,w/2),y),xyz(ofs(p,dir,w/2),y),col,mat)
  }
- function bikeStamp(x,z,a,y,scale=1){
+ function bikeStamp(x,z,a,y,scale=1,banked=false){
    const m=cell(x,z,2),p=(u,v)=>ofs([x,z],a,u*scale,v*scale);
-   const mark=(u,v,q,r,d=.055)=>strip2(m,p(u,v),p(q,r),scale*d,y,white);
+   const mark=(u,v,q,r,d=.055)=>{
+      const l=p(u,v),t=p(q,r);
+      if(!banked)return strip2(m,l,t,scale*d,y,white);
+      const b=toward(l,t),k=scale*d*.5;
+      const on=(a,w)=>{
+         const point=ofs(a,b,w);
+         return xyz(point,(surface(...point,y+.35)??y-.029)+.029)
+      };
+      m.face(on(l,-k),on(t,-k),on(t,k),on(l,k),white)
+   };
    for(let f of [-.413,.413]){
      for(let j=0;j<12;j++){
        const b=j*PI/6,c=b+PI/6;
@@ -446,7 +455,7 @@ const Canal10=(()=>{
    const {high=road,name='街道',stop=false}=opts,p=[l,z],q=[u,v],a=toward(p,q),len=length(p,q);
    const north=z===v&&z===-382,foot=z===v&&z===-162,main=z===v&&z===-304,ting=l===u&&l===1198;
    const wide=foot?1.108:north?2.561:main?2.37:opts.wide??2.25;
-   const A=w*.5,L=A-wide,m=cell(...mix2(p,q,.5));
+   const A=w*.5,L=A-wide,m=opts.endLink?shoreCell(l):cell(...mix2(p,q,.5));
    const band=(off,width,rise,col,mat=plain,b=0,e=len)=>{
      if(e>b)strip2(m,ofs(p,a,off,b),ofs(p,a,off,e),width,high+rise,col,mat)
    };
@@ -457,7 +466,7 @@ const Canal10=(()=>{
    m.panel((l+u)/2,(high+1.472)/2,(z+v)/2,w,high-1.472,len,foot?0xbcd2cf:0x65757d,foot?stone:roadbed,0,[0,a,0]);
    bodyAt((l+u)/2,(z+v)/2,w,len+.012,1.472,high,'slab',a/rad);
    for(let s of S){
-     if(!foot&&w>6)band(s*.099,.075,.016,0xecc374,plain,trim,len-trim);
+     if(!foot&&w>6)band(s*.099,.075,.016,0xecc374,plain,opts.startLink?0:trim,len-(opts.endLink?0:trim));
      if(bike){
        band(s*(inside+L)*.5,L-inside,.007,cycleInk,roadbed);
        band(s*inside,.103,.018,white);
@@ -921,6 +930,386 @@ const Canal10=(()=>{
    for(let x of [X,1025])pier(x,Z,7.392,deck(x),'foot');
    approachBent(1047,Z,lerp(H,road,22/52),7.392,PI*.5,.496)
  }
+ // Southern streets continue around the ends of the two riverfront blocks.
+ // Coordinates, widths, paint, edge girders and the support triangles all
+ // use the same station table. The sea reach is a clear span over the cove.
+ // The last approach on each side, bridge, kerbs, handrails and deck
+ // share one permanent R8 cell so a distance threshold cannot split them.
+ function shoreCell(x){return x<1100?cell(901,-101):cell(1250,-94)}
+ function shoreLinks(){
+   const H=road+.004,grey=0x65757d,yellow=0xecc374;
+   const section=(x,z,a,y=H)=>({x,z,a,y});
+   const pt=(p,u,h=0,f=0)=>[p.x+cos(p.a)*u+sin(p.a)*f,p.y+h,p.z-sin(p.a)*u+cos(p.a)*f];
+   const plan=p=>[p[0],p[2]];
+   const phase=(a,b,u)=>R8.smooth(a,b,u);
+   function tile(m,a,b,c,d,tone,mat=plain,solid=false){
+      m.face(a,b,c,d,tone,mat);
+      if(solid){slope(a,b,c);slope(a,c,d)}
+   }
+   function lantern(m,p,u,h,dir){
+      const [x,y,z]=pt(p,u,h),a=p.a;
+      const v=(w,t)=>pt(p,u+dir*w,h+t);
+      m.disc(x,y+.13,z,.131,.26,gun,steel,10);
+      m.pole(v(0,.023),v(0,4.46),.068,gun,steel,7);
+      m.pole(v(0,4.15),v(.631,4.539),.05,gun,steel,6);
+      m.pole(v(0,4.465),v(1.16,4.603),.07,gun,steel,6);
+      m.panel(...v(1.255,4.568),.743,.124,.282,gun,steel,0,[0,a,0]);
+      m.panel(...v(1.255,4.497),.627,.036,.223,porcelain,lum,0,[0,a,0]);
+      bodyAt(x,z,.213,.213,y-.08,y+4.51,'post');
+      glow(...v(1.254,4.441),.656)
+   }
+   function grate(n,p,u){
+      n.panel(...pt(p,u,.018),.203,.018,.642,shadowBlue,steel,0,[0,p.a,0]);
+      for(let k=-3;k<=3;k++)n.panel(...pt(p,u,.031,k*.087),.182,.014,.025,zinc,steel,0,[0,p.a,0])
+   }
+   function line(east){
+      const row=[],x=east?1198:859.74,z=east?-72:-94;
+      let run=0;
+      const add=(x,z,a)=>{
+         const p=section(x,z,a),q=row.at(-1);
+         if(q)run+=hypot(x-q.x,z-q.z);
+         p.d=run;row.push(p)
+      };
+      const straight=(x,z,n)=>{
+         const p=row.at(-1);
+         for(let i=1;i<=n;i++)add(lerp(p.x,x,i/n),lerp(p.z,z,i/n),p.a)
+      };
+      const curve=(r,n)=>{
+         const p=row.at(-1),u=p.x+r*cos(p.a),v=p.z-r*sin(p.a);
+         for(let i=1;i<=n;i++){
+            const a=p.a+PI*.5*i/n;
+            add(u-r*cos(a),v+r*sin(a),a)
+         }
+      };
+      add(x,z,0);
+      if(east){
+         curve(15,16);straight(1250,-57,18);curve(60,48);straight(1310,-143,13)
+      }else{
+         straight(x,-78.5,9);curve(11,16);
+         straight(922.5,-67.5,26);curve(22.5,26);straight(945,-111,12)
+      }
+      // The coach alley fans out from a single lane clear of the front
+      // gardens. On the east side the cycle lanes ease into shared lanes
+      // before the pedestrian railway crossing at the original street.
+      for(const p of row){
+         const t=p.d,c=east?phase(run-27,run-4,t):phase(0,43,t);
+         p.y=H+(east?3.834*phase(32,91,t)*(1-phase(115,run-4,t)):0);
+         // Between the flower court and the boat dock the curved reserve
+         // is 9.7 m wide. Do not move the quay or its landing sign.
+         const dock=east?0:phase(56,81,t)*(1-phase(run-28,run-1,t));
+         p.half=east?lerp(7.08,5.933,c):lerp(2.665,5.923,c)-1.698*dock;
+         p.lip=p.half-(east?2.25:lerp(.673,2.25,c)-.621*dock);
+         p.bike=east?lerp(1.493,0,c):0;
+         p.outer=east?t>36&&t<run-7:t>69&&t<run-25;
+      }
+      const m=shoreCell(x);
+      const under=Skins10.create(0,-.165,0,.528);
+      const girder=east?Skins10.create(0,-.691,0,.396):null;
+      const ink=[];
+      let lamp=8,stamp=13,drain=6;
+      for(let i=0;i<row.length-1;i++){
+         const p=row[i],q=row[i+1],n=cell(p.x,p.z,1);
+         const near=cell(p.x,p.z,2);
+         const passage=east&&p.outer;
+         const foot=east?.693:.316;
+         const paint=(a,b,c,d,y,col,mat=plain,solid=false)=>{
+            tile(m,pt(p,a,y),pt(q,c,y),pt(q,d,y),pt(p,b,y),col,mat,solid)
+         };
+         paint(-p.lip,p.lip,-q.lip,q.lip,0,grey,roadbed,true);
+         const support=(u,v,h)=>{
+           const a=pt(p,-u,h),b=pt(q,-v,h),c=pt(q,v,h),d=pt(p,u,h);
+           if(passage)under(pt(p,-u),pt(q,-v),pt(q,v),pt(p,u));
+           m.face(a,d,c,b,0x88989a,stone)
+         };
+         support(p.half,q.half,-foot);
+         const fill=east&&(p.d<75||q.d>132)&&passage;
+         const toe=.157;
+         if(fill){
+            // Retained approaches, with a full backwall below each
+            // expansion joint. Neither wing projects above the deck.
+            if(q.d>=75&&p.d<75||p.d<=132&&q.d>132){
+               const end=p.d<75?q:p;
+               m.face(pt(end,-end.half,-foot),pt(end,end.half,-foot),
+                  pt(end,end.half,toe-end.y),pt(end,-end.half,toe-end.y),zinc,stone);
+               bodyAt(end.x,end.z,end.half*2,.392,toe,end.y-foot,'abutment',end.a/rad)
+            }
+            const y=min(p.y,q.y)-foot;
+            if(y>toe)bodyAt((p.x+q.x)*.5,(p.z+q.z)*.5,min(p.half,q.half)*2,q.d-p.d+.03,toe,y,'abutment',(p.a+q.a)*.5/rad)
+         }
+         for(const k of S){
+            const r=k*p.half,t=k*q.half,b=k*p.lip,e=k*q.lip;
+            const band=(a,b,c,d,y,tone,mat=plain,solid=false)=>paint(k*a,k*b,k*c,k*d,y,tone,mat,solid);
+            const skirt=(u,v,h,l,col,mat)=>m.face(pt(p,u,h),pt(q,v,h),pt(q,v,l),pt(p,u,l),col,mat);
+            band(p.lip,p.half,q.lip,q.half,.054,chalk,stone,true);
+            skirt(b,e,.054,0,mist,stone);skirt(r,t,.054,-foot,mist,stone);
+            band(p.lip,p.lip+.126,q.lip,q.lip+.126,.061,mist,stone);
+            band(p.lip-.2385,p.lip-.1315,q.lip-.2385,q.lip-.1315,.015,white);
+            if(east||p.d>29)band(.0615,.1365,.0615,.1365,.016,yellow);
+            if(p.bike>.001){
+               band(p.lip-p.bike,p.lip,q.lip-q.bike,q.lip,.007,cycleInk,roadbed);
+               const a=p.lip-p.bike,v=q.lip-q.bike;
+               if(p.bike>.31)band(a-.0515,a+.0515,v-.0515,v+.0515,.018,white);
+               if(p.d>=stamp&&p.bike>1.3){
+                  // Conform each short stroke to the actual transverse grade.
+                  const u=k*(p.lip-p.bike*.5);
+                  ink.push([...plan(pt(p,u)),p.a+(k>0?PI:0),p.y+.029,1,true])
+               }
+            }
+            if(p.outer&&(east||k<0)){
+               const A=pt(p,r-k*.093,.054),B=pt(q,t-k*.093,.054);
+               railRun(m,plan(A),plan(B),A[1],B[1],false,!q.outer);
+               skirt(r+k*.014,t+k*.014,-.207,-.151,amber,lum);
+               if(fill){
+                  m.face(pt(p,r,-foot),pt(q,t,-foot),pt(q,t,toe-q.y),pt(p,r,toe-p.y),zinc,stone)
+                  const run=(p,y)=>pt(p,k*(p.half+.012),y-p.y);
+                  if(i%2===0&&p.y>2.63){
+                     n.pole(run(p,1.56),run(p,p.y-.706),.046,gun,steel,6);
+                     n.pole(run(p,p.y-.746),run(q,q.y-.746),.025,bronze,steel,5)
+                  }
+               }else if(east){
+                  const box=(a,h)=>pt(p,k*(p.half-a),h);
+                  const next=(a,h)=>pt(q,k*(q.half-a),h);
+                  girder(box(2.71,0),next(2.71,0),next(.06,0),box(.06,0));
+                  m.face(box(.06,-.685),next(.06,-.685),next(2.71,-1.087),box(2.71,-1.087),zinc,steel);
+                  m.face(box(2.71,-1.087),next(2.71,-1.087),next(2.71,-.683),box(2.71,-.683),gun,steel)
+               }
+            }
+            if(p.d>=drain&&abs(q.y-p.y)<.012)grate(near,p,k*(p.lip-.361));
+            if(p.d>=lamp&&p.half-p.lip>1.85&&(!east||k<0||p.d>23))lantern(n,p,k*(p.half-.307),.054,-k)
+         }
+         if(p.d>=drain&&abs(q.y-p.y)<.012)drain=p.d+14;
+         if(p.d>=lamp&&p.half-p.lip>1.85)lamp=p.d+21;
+         if(p.d>=stamp)stamp=p.d+30;
+      }
+      for(const stamp of ink)bikeStamp(...stamp);
+      // Twin columns land on the dry spit between the two free spans.
+      // The ends sit on the retaining walls above the tide line.
+      if(east){
+         const p=row.find(a=>a.d>=101),n=cell(p.x,p.z,1);
+         for(const k of S){
+            const [x,y,z]=pt(p,3.173*k),bottom=groundY(x,z)-.42,top=y-1.334;
+            m.panel(...pt(p,3.173*k,-1.139),1.432,.444,1.442,gun,steel,0,[0,p.a,0]);
+
+            m.pole([x,bottom,z],[x,top,z],.764,frost,stone,16);
+            bodyAt(x,z,1.51,1.51,bottom,top+.193,'pier',p.a/rad);
+            for(let t of [-1,1]){
+               const b=pt(p,3.173*k+t*.492,-2.241),a=pt(p,3.173*k+t*1.317,-1.414);
+               m.pole(b,a,.233,frost,stone,10);
+               railBody(plan(b),plan(a),.496,b[1]-.141,a[1]+.167,'pier')
+            }
+            n.disc(x,top-.248,z,.848,.311,zinc,steel,16);
+         }
+         m.panel(...pt(p,0,-1.22),9.56,.487,1.66,frost,stone,0,[0,p.a,0]);
+         m.panel(...pt(p,0,-.795),8.22,.215,1.34,shadowBlue,steel,0,[0,p.a,0]);
+         bodyAt(p.x,p.z,9.56,1.66,p.y-1.469,p.y-.704,'beam',p.a/rad)
+      }
+      routes.push({name:east?'鹭湾弧桥':'花房南街',kind:'shore',width:east?14.16:11.846,points:row.map(p=>[p.x,p.z,p.y]),sections:row})
+   }
+   line(true);line(false);
+   // T4 already owns the 5.832 m one-way wearing course and swept bus
+   // path here. Tie the inner walk into both existing corners, using
+   // the same 15 chords, end tangents and precise survey normals.
+   function market(){
+      const line=[[946.816,-411.68]];
+      for(let sign of [1,-1]){
+         const x=sign>0?939.206:867.35;
+         for(let i=0;i<=15;i++){
+            const a=-PI*(i/30+(sign>0?0:.5));
+            line.push([x+7.61*cos(a),-418.82+7.61*sin(a)])
+         }
+         if(sign>0)for(let i=1;i<=21;i++)line.push([lerp(x,867.35,i/22),-426.43])
+      }
+      line.push([859.74,-412.95]);
+      const points=line.map((p,i)=>{
+         const a=toward(line[max(0,i-1)],line[min(line.length-1,i+1)]);
+         return (u,h=.0)=>xyz(ofs(p,a,u),1.774+h)
+      });
+      // End the walk at the two surveyed stop lines. No plane on top of
+      // the coach pavement, including the overrun into the market stop.
+      const left=(p,q,u)=>{const a=p(u),b=q(u);return mix3(a,b,(-413-a[2])/(b[2]-a[2]))};
+      points[0]=((p,q)=>(u,h=0)=>{const a=left(p,q,u);a[1]+=h;return a})(points[0],points[1]);
+      // Match the two independent visibility cells of the original
+      // feeder. Beyond their 846 m threshold retain its actual outline
+      // for the final 89 m of street LOD, with no overlapping surfaces.
+      const distant=[0,1].map(i=>model(visibility(group('汐光回环 · 远景',root),i?959:863,3,i?-341:-403,998,846),false));
+      const j=points.length-1,r=2.916,w=5.069;
+      points[j]=((p,q)=>(u,h=0)=>{const a=left(p,q,u);a[1]+=h;return a})(points[j],points[j-1]);
+      for(let i=0;i<j;i++){
+         const a=points[i],b=points[i+1],m=cell(...line[i]);
+         distant[+(line[i][0]+line[i+1][0]>=1846)].face(a(-r,-.046),b(-r,-.046),b(r,-.046),a(r,-.046),grey,roadbed);
+         tile(m,a(r),b(r),b(w),a(w),chalk,stone,true);
+         for(const off of [r,w])m.face(a(off),b(off),b(off,-.302),a(off,-.302),mist,stone);
+         for(const d of [r+.052,w-.167])m.face(a(d,.008),b(d,.008),b(d+.08,.008),a(d+.08,.008),zinc,steel);
+         if(i>=16&&i<38&&i%5===2){
+            const p=b(w+.474);
+            post([p[0],p[2]],ground-.082,1.036,.078,gun,steel);
+            m.disc(p[0],ground+.996,p[2],.083,.112,amber,lum,8);
+            glow(p[0],ground+1.063,p[2],.27)
+         }
+      }
+      for(const far of distant)far.end();
+      // The northbound side feeds the one-way road. Its other half is
+      // a closed kerb return, with flush passenger access at the corner.
+      block(940.412,-414.181,2.67,2.362,1.472,1.774);
+      block(863.607,-411.32,2.404,3.36,1.472,1.774);
+      block(950.3275,-414.164,1.191,2.328,1.472,1.77);
+      // Continuous, asymmetric outside limits, shared with the two
+      // planting passes. Keep the transit survey on its original axis.
+      const verges=[-r,w].map(u=>points.map(p=>{const [x,,z]=p(u);return {x,z}}));
+      routes.push({name:'汐光集回环',kind:'transfer',verges,width:r*2,points:line.map(([x,z])=>[x,z,1.728])})
+   }
+   market();
+   // An accessible shelter on the inside radius of the bend. The fan
+   // shares every joint with the first 15 m radius turn and never narrows
+   // its through footway. The open side of the seat faces the tree line.
+   function shadeBay(){
+      const x=1213,z=-72,y=H+.054,m=shoreCell(x),n=cell(x,z,1),d=cell(x,z,2);
+      const v=(i,r,h=0)=>[x-r*cos(i*PI/32),y+h,z+r*sin(i*PI/32)];
+      const top=(i,r)=>v(i,r,3.31+.146*(r-3.15)+.141*cos((i-8)*PI/12));
+      for(let i=2;i<14;i++){
+         const p=(r,h)=>v(i,r,h),q=(r,h)=>v(i+1,r,h);
+         tile(m,p(2.28),q(2.28),q(7.92),p(7.92),i%2?0xddd5c5:0xe2dacb,stone,true);
+         m.face(p(2.28),q(2.28),q(2.28,-.289),p(2.28,-.289),zinc,stone);
+         for(let r of [2.47,6.36,7.51])m.face(p(r,.003),q(r,.003),q(r+.042,.003),p(r+.042,.003),bronze,brushed);
+         if(i===2||i===13){
+            const e=i===2?p:q;
+            m.face(e(2.28),e(7.92),e(7.92,-.264),e(2.28,-.264),mist,stone)
+         }
+         const a=r=>top(i,r),b=r=>top(i+1,r);
+         const below=([x,y,z],h=.158)=>[x,y-h,z];
+         const r=3.1,w=7.11;
+         m.face(a(r),a(w),b(w),b(r),porcelain,steel);
+         m.face(below(a(r)),below(a(w)),below(b(w)),below(b(r)),0xc89f71,ipe);
+         for(const t of [r,w]){
+            m.face(a(t),b(t),below(b(t)),below(a(t)),white,steel);
+            n.pole(below(a(t),.172),below(b(t),.172),.026,amber,lum,5)
+         }
+         if(i===2||i===13){
+            const u=i===2?a:b;
+            m.face(u(r),u(w),below(u(w)),below(u(r)),white,steel)
+         }
+         for(let j=0;j<3;j++){
+            const at=r=>below(top(i+j/3,r),.192);
+            d.pole(at(3.14),at(7.03),.038,0x997958,ipe,5)
+         }
+         const bottom=min(a(r)[1],b(r)[1])-.205;
+         railBody(plan(a(5.1)),plan(b(5.1)),4.15,bottom,max(a(w)[1],b(w)[1]),'roof');
+         if([3,8,13].includes(i)){
+            const base=p(3.68),cap=a(3.68);
+            m.pole(base,cap,.092,shadowBlue,steel,10);
+            m.pole(p(3.68,2.61),below(a(5.83),.148),.061,zinc,steel,8);
+            m.disc(base[0],base[1]+.181,base[2],.134,.364,gun,steel,10);
+            bodyAt(base[0],base[2],.254,.254,y-.045,cap[1],'post');
+            glow(...below(a(5.51),.24),.418)
+         }
+      }
+      bench(...plan(v(8,4.81)),-PI/4,'鹭湾 · 林荫弧廊',y);
+      for(let i=1;i<16;i+=2)plant(...plan(v(i,1.53)),.849+.073*cos(i),i%6,ground);
+      for(const i of [1,15])tree(...plan(v(i,5.47)),i===1?6.3:5.86);
+   }
+   shadeBay();
+
+   // Two north-facing coves end at salt water, on opposite sides of
+   // a tidal inlet. Each has a loop with an outside promenade, a raised
+   // island and a widened lookout facing the strait. Match all five
+   // boundaries to the original road at the first transverse joint.
+   function bay(x,start,z,cycle,title){
+      const R=cycle?2.72:3.17,L=cycle?4.275:4.67,C=cycle?1.493:0;
+      const A=R+L+C+2.25,m=cell(x,z),n=cell(x,z,1);
+      const rows=[],v=(a,u,h=0)=>[x+u*cos(a),H+h,z-u*sin(a)];
+      const band=(p,q,a,b,h,color,mat=plain,solid=false)=>{
+         tile(m,p.at(a,h),q.at(a,h),q.at(b,h),p.at(b,h),color,mat,solid)
+      };
+      const verges=[];
+      const draw=(p,q,arc)=>{
+         verges.push([p,q].map(t=>{const [x,,z]=t.at('edge');return {x,z}}));
+         band(p,q,'isle','lip',0,grey,roadbed,true);
+         band(p,q,'lip','edge',.054,chalk,stone,true);
+         band(p,q,'lip','curb',.061,mist,stone);
+         band(p,q,'white','whiteR',.015,white);
+         if(cycle){
+            band(p,q,'ride','lip',.007,cycleInk,roadbed);
+            band(p,q,'rideL','rideR',.018,white)
+         }
+         band(p,q,'turn','turnR',.013,yellow);
+         const wall=(key,l,h,c)=>m.face(p.at(key,l),q.at(key,l),q.at(key,h),p.at(key,h),c,stone);
+         wall('lip',0,.054,mist);wall('edge',-.42,.054,frost);
+         wall('isle',0,.175,zinc);
+         if(p.isle>.01||q.isle>.01){
+            band(p,q,'centre','bed',.141,0x657352,stone,true);
+            band(p,q,'bed','isle',.175,chalk,stone,true);
+            wall('bed',.141,.175,mist)
+         }
+         if(arc&&p.av>.49&&q.av<PI-.49){
+            const a=p.at('fence',.054),b=q.at('fence',.054);
+            railRun(m,plan(a),plan(b),a[1],b[1],true,q.av>=PI-.49-PI/44)
+         }
+      };
+      function boundary(t,a,side,arc){
+         const r=R*t,lip=r+lerp(cycle?3.337:3.683,L,t)+C,ride=lip-C;
+         const edge=lip+2.25+(arc?2.82*phase(.7,1.26,min(a,PI-a)):0);
+         const p={av:a,centre:0,isle:r,bed:max(0,r-.183),turn:r+lerp(.0615,.142,t),turnR:r+lerp(.1365,.242,t),
+            ride,rideL:ride-.0515,rideR:ride+.0515,lip,curb:lip+.126,
+            white:lip-.2385,whiteR:lip-.1315,edge,fence:edge-.121};
+         p.at=(key,h=0)=>arc?v(a,p[key],h):[x+side*p[key],H+h,a];
+         return p
+      }
+      for(const side of S){
+         let prev=boundary(0,start,side,false);
+         for(let i=1;i<=12;i++){
+            const t=i/12,q=boundary(phase(0,1,t),lerp(start,z,t),side,false);
+            draw(prev,q,false);
+            const p=q.at('isle');p[0]+=side*(q.ride-q.isle)*.5;
+            (side>0?rows.push(p):rows.unshift(p));prev=q
+         }
+         const a=section(x,z,0);
+         lantern(n,a,side*(A-.391),.054,-side);
+         grate(cell(x,z,2),a,side*(A-2.62));
+         if(cycle)bikeStamp(x+side*(R+L+C/2),z+1,side>0?PI:0,H+.029)
+      }
+      const points=[],N=44;
+      let prev=boundary(1,0,0,true);
+      for(let i=0;i<=N;i++){
+         const a=i*PI/N,q=boundary(1,a,0,true);
+         if(i)draw(prev,q,true);
+         points.push(v(a,R+.5*L));
+         if(i%4===0)strip2(n,plan(v(a,R+.064)),plan(v(a,R+.324)),.152,H+.028,white);
+         if(i%3===0){
+            const p=v(a,R-.5);
+            plant(p[0],p[2],.59+.12*cos(a*7),i%6,H+.142)
+         }
+         prev=q
+      }
+      // Short directional chevrons stay inside the single circulation lane.
+      for(const i of [7,22,37]){
+         const a=i*PI/N,ev=(f,u)=>v(a+f/(R+L*.5),R+L*.5+u,.023);
+         for(const k of S)strip2(n,plan(ev(-.22,k*.435)),plan(ev(.38,0)),.124,H+.023,white)
+      }
+      // Inside the tapered divider, obstacles follow the real width.
+      for(let i=0;i<9;i++){
+         const t=(i+.5)/9,r=R*phase(0,1,t);
+         if(r>.31){
+            const u=lerp(start,z,t);
+            bodyAt(x,u,2*r-.36,(start-z)/9,H,H+.391,'planter');
+            for(const s of S)plant(x+s*(r-.34),u,.487+.13*sin(i),i%5,H+.14)
+         }
+      }
+      for(let i=0;i<6;i++){
+         const a=(i+.5)/6;
+         bodyAt(x,z-a*R,2*R*sqrt(1-a*a)-.24,R/6,H,H+.421,'planter')
+      }
+      tree(x,z+.439,cycle?7.3:8.11,H+.157);
+      bench(x,z-A-.22,PI,title,H+.054);
+      const i=rows.length/2,path=rows.slice(i).concat(rows.slice(0,i));
+      path.splice(i-1,2,...points);
+      const off=cycle?1.6685:1.8415;
+      path.unshift([x+off,H,start]);path.push([x-off,H,start]);
+      routes.push({name:title,kind:'loop',verges,width:L,points:path.map(([x,y,z])=>[x,z,y])})
+   }
+   bay(1198,-398.4,-408.44,true,'汀兰 · 看潮');
+   bay(1310,-397.5,-408,false,'晴川 · 北湾');
+ }
+
  function canalStreets(){
    const ways=[[859.74,5.33,'榕荫里东巷'],[945,11.846,'榕荫东路'],[1198,14.16,'汀兰大道'],[1310,11.866,'晴川东街']];
    const left=i=>ways[i][0]-ways[i][1]/2,right=i=>ways[i][0]+ways[i][1]/2;
@@ -942,13 +1331,14 @@ const Canal10=(()=>{
    // ground-level branches break its west kerb and its two cycle strips.
    for(let [x,w,name] of ways){
      const west=x===859.74,ting=x===1198;
-     const sections=[[x===1310?-401:-413,-388.95],[-375.05,-312.706],[-295.294,-165.696],
-       [-158.304,west?-94:x===945?-111:x===1310?-143:-60]];
+     const sections=[[x===1310?-397.5:ting?-398.4:-413,-388.95],[-375.05,-312.706],[-295.294,-165.696],
+       [-158.304,west?-94:x===945?-111:x===1310?-143:-72]];
      if(ting){
        sections.splice(1,2,[-375.05,-362.462],[-356.138,-251.862],[-245.538,-165.696]);
        for(let z of [-359.3,-248.7])seam(1198,z,w,6.324)
      }
-     for(const [u,v] of sections)boulevard(x,u,x,v,w,{high:road+.004,name,stop:true,wide:west?.673:2.25})
+     for(const [u,v] of sections)boulevard(x,u,x,v,w,{high:road+.004,name,stop:true,wide:west?.673:2.25,
+        startLink:(ting||x===1310)&&u===sections[0][0],endLink:v===sections.at(-1)[1]})
    }
    twinRibs();sail();lightSpan();
    return {main,north,south}
@@ -1294,7 +1684,7 @@ const Canal10=(()=>{
    path([[1011,-328],[1029,-327],link(0,-326)],2.842,1.725);
    path([[950.89,-222],[978,-222],link(0,-228)],3.588,1.743);
    path([[950.89,-121],link(0,-119)],2.613,1.729);
-   path([[946.93,-109.553],[951,-89],last.start],2.631,1.735);
+   path([[950.906,-109.553],[952.41,-88.9],[948.69,-76.2],last.start],2.631,1.735);
    path([[1110,-210],link(1,-211)],3.042,1.733);
    path([[1037,-100],link(1,-104)],3.201,1.728);
  }
@@ -1634,7 +2024,7 @@ const Canal10=(()=>{
  }
 
 
- const links=canalStreets();banks();roadside();parklands();marina();windArt();
+ const links=canalStreets();banks();roadside();parklands();marina();windArt();shoreLinks();
  function finish(){
    for(const q of geoCells.values())q.end();
    for(const g of tubes.values())g.dispose();tubes.clear();

@@ -419,12 +419,54 @@ const PassRoad10=(()=>{
       }
       const halfStop=k>0?-.836:.836;
       band(f,road(k*8.32,.025*k),road(k*8.45,.025*k),road(k*8.45,halfStop),road(k*8.32,halfStop),ivory,plain,.026);
-      // Bypass the old centre paint inside the junction, using short
-      // guide dashes to indicate the two straight-through lanes.
+      // Four movements using the surfaced bridge, two towards the pass
+      // and two away. The nearer pair turns from the outside lane; the
+      // longer crossing pair uses the innermost lane beside the median.
+      // x increases along the trunk, w out onto the spur. Project through
+      // the same graded fan which closes the survey stations above.
+      function direction(t,R,off,side){
+         const a=t*PI*.5,sg=off<0?-1:1;
+         return [side*(2.912+sg*R*(1-sin(a))),off+R*(1-cos(a))]
+      }
+      for(const [R,off]of [[8.68,18.875],[12.72,-2.625]]){
+         const pt=(t,l=0)=>{
+            const [x,w]=direction(t,R,off,k);
+            const a=t*PI*.5;
+            return raised(fan(x+k*(off<0?-1:1)*l*sin(a),w+l*cos(a)-H),.021)
+         };
+         const stripe=(u,v,h)=>f.face(pt(u,-h),pt(v,-h),pt(v,h),pt(u,h),ivory);
+         // The leading point always faces the destination. On the same
+         // throat the other half is a distinct reversed movement.
+         const n=off>0?6:9;
+         for(let i=0;i<n;i++){
+            const t=k>0?n-1-i:i;
+            if(t===n-3||t===n-2)continue;
+            stripe((i+.231)/n,(i+.756)/n,.069)
+         }
+         const arrow=(t,l=0)=>pt(k>0?1-t:t,l);
+         const tip=arrow((n-1.315)/n);
+         const a=(n-1.77)/n,b=(n-2.862)/n;
+         for(let j=0;j<5;j++){
+            const u=L(b,a,j/5),v=L(b,a,(j+1)/5);
+            f.face(arrow(u,-.127),arrow(v,-.127),arrow(v,.127),arrow(u,.127),ivory)
+         }
+         f.face(arrow(a,-.596),arrow(a,.596),tip,tip,ivory)
+      }
+      for(const d of [10.826,13.691,16.558]){
+         const a=road(k*(2.912-.069)/station,d/24),b=road(k*(2.912+.069)/station,d/24);
+         const c=road(k*(2.912+.069)/station,(d+1.483)/24),e=road(k*(2.912-.069)/station,(d+1.483)/24);
+         band(f,a,b,c,e,ivory,plain,.019)
+      }
+      // Short through-lane dashes remain where they do not obscure a
+      // turning arrow. The median stays fully flush across both zebras.
       for(let line=1;line<6;line++){
          const t=(1+line*3.25)/24;
-         for(let j=-5;j<=5;j+=2)band(f,road(j,k*(t-.0027)),road(j+.69,k*(t-.0027)),
-            road(j+.69,k*(t+.0027)),road(j,k*(t+.0027)),0xeee9d6,plain,.014)
+         for(let j=-5;j<=5;j+=2){
+            const x=(j+.345)*station;
+            if(k>0&&abs(x)<5.01)continue;
+            band(f,road(j,k*(t-.0027)),road(j+.69,k*(t-.0027)),
+               road(j+.69,k*(t+.0027)),road(j,k*(t+.0027)),0xeee9d6,plain,.014)
+         }
       }
       const paint=(a,b,l,r,c=ivory)=>band(f,branch(a,l),branch(b,l),branch(b,r),branch(a,r),c,plain,.031);
       for(let j=0;j<7;j++){

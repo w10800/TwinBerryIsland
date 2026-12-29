@@ -13,7 +13,18 @@
     let tris=0,peak=-1,foot=1,span=0;
     for(const {m,g} of model.detail){
        const p=g.attributes.position;
-       check(m?.isMeshPhongMaterial||m?.isMeshBasicMaterial,key,'material');
+       if(key==='coffee'||key==='juice'){
+          check(m?.isMeshStandardMaterial&&m.userData.pour103&&m.vertexColors&&m.side===T.FrontSide,key,'PBR material');
+          check(m.normalMap&&m.normalMap.colorSpace===T.NoColorSpace&&m.roughnessMap&&m.roughnessMap.colorSpace===T.NoColorSpace,key,'linear finish maps');
+          check(m.roughness>.05&&m.roughness<.98&&m.metalness>=0&&m.metalness<=1&&!m.emissive.getHex(),key,'surface factors');
+          const {uv,normal,tangent,drinkSlot}=g.attributes;
+          check(uv?.count===p.count&&normal?.count===p.count&&tangent?.count===p.count&&drinkSlot?.count===p.count,key,'exported surface data');
+          if(uv&&normal&&tangent&&drinkSlot)for(let i=0;i<p.count;i++){
+             a.fromBufferAttribute(normal,i);b.fromBufferAttribute(tangent,i);
+             check(Math.abs(a.length()-1)<.012&&Math.abs(b.length()-1)<.012&&Math.abs(a.dot(b))<.021&&Math.abs(tangent.getW(i))===1,key,'invalid tangent frame',i);
+             check(uv.getX(i)>=0&&uv.getX(i)<=1&&uv.getY(i)>=0&&uv.getY(i)<=1&&drinkSlot.getY(i)>12,key,'UV or surface slot',i)
+          }
+       }else check(m?.isMeshPhongMaterial||m?.isMeshBasicMaterial,key,'material');
        check(!m.map||g.attributes.uv?.count===p.count,key,'surface UV missing');
        check(g.index.array.every(i=>i<p.count),key,'index');
        for(const att of Object.values(g.attributes))check(att.array.every(Number.isFinite),key,'invalid data');
@@ -40,9 +51,40 @@
  const metal=camera.find(o=>o.m.name.includes('切边')),rubber=camera.find(o=>o.m.name.includes('橡胶'));
  check(metal&&rubber&&metal.m.shininess>rubber.m.shininess*3,'material separation');
  const fluid=data.coffee.detail.find(o=>o.m.name.includes('液面')),ceramic=data.coffee.detail.find(o=>o.m.name.includes('瓷'));
- check(fluid&&ceramic&&fluid.m!==ceramic.m&&fluid.m.shininess>ceramic.m.shininess,'liquid material');
+ const spoon=data.coffee.detail.find(o=>o.m.userData.pour103==='spoon');
+ check(fluid&&ceramic&&fluid.m!==ceramic.m&&fluid.m.roughness<ceramic.m.roughness&&fluid.m.map?.colorSpace===T.SRGBColorSpace,'liquid material');
+ check(spoon&&spoon.m.metalness>.75&&spoon.m.roughness<ceramic.m.roughness&&data.coffee.detail.every(o=>!o.m.transparent&&o.m.depthWrite),'spoon and glaze');
+ const soda=data.juice.detail.find(o=>o.m.userData.pour103==='fruit');
+ check(soda&&soda.m.depthWrite&&!soda.m.transparent&&data.juice.detail.filter(o=>o.m.transparent).length===1,'drink layer count');
+ for(const key of ['coffee','juice']){
+    const model=data[key],fine=model.display(null,true),middle=model.display(null,false);
+    const [height,radius,limit,batches]=inches[key];
+    const collect=units=>new Set(units.flatMap(o=>Array.from(o.g.attributes.drinkSlot.array).filter((_,i)=>i%3===0)));
+    const ids=collect(fine);
+    const expected=key==='coffee'?[1,2,3,4,5,6,7,8,9,21]:[10,11,12,13,14,15,16,17,18,20];
+    check(expected.every(id=>ids.has(id)),key,'missing part',Array.from(ids));
+    check(fine===model.detail&&fine!==middle&&middle.length===batches,key,'detail selection');
+    let faces=0,low=1,high=0,span=0;
+    for(const {m,g} of middle){
+       faces+=g.index.count/3;
+       const p=g.attributes.position;
+       check(g.index.array.every(i=>i<p.count)&&fine.some(o=>o.m===m)&&g.attributes.tangent.count===p.count,key,'mid geometry');
+       for(const att of Object.values(g.attributes))check(att.array.every(Number.isFinite),key,'mid invalid data');
+       for(let i=0;i<p.count;i++){
+          dot.fromBufferAttribute(p,i);low=Math.min(dot.y,low);high=Math.max(dot.y,high);span=Math.max(span,Math.hypot(dot.x,dot.z))
+       }
+       for(let j=0;j<g.index.count;j+=3){
+          a.fromBufferAttribute(p,g.index.getX(j));b.fromBufferAttribute(p,g.index.getX(j+1));c.fromBufferAttribute(p,g.index.getX(j+2));
+          check(b.sub(a).cross(c.sub(a)).lengthSq()>=1e-24,key,'mid zero area')
+       }
+    }
+    check(faces<limit*.43&&Math.abs(high-height)<.00001&&Math.abs(low)<.00001&&span<=radius,key,'mid bounds or cost',faces,low,high,span);
+    summary.stock[key].midFaces=faces
+ }
+ check(civicSpec.items.coffee.price===21&&civicSpec.items.juice.price===26,'drink prices');
  const tumbler=data.juice.detail.find(o=>o.m.transparent);
  check(tumbler&&!tumbler.m.depthWrite&&tumbler.m.side===T.FrontSide,'juice glass');
+ check(tumbler&&soda&&tumbler.m.roughness<soda.m.roughness&&tumbler.m.roughness<.13,'polished glass');
  const ray=new T.Raycaster(),pieces=data.juice.detail.map(o=>new T.Mesh(o.g,o.m));
  let clean=0;
  for(let k=0;k<64;k++)for(let h=1;h<=16;h++){
@@ -54,6 +96,14 @@
    if(n===1)clean++
  }
  summary.cleanSightlines=clean;check(clean===1024,'glass layering',clean);
+ const midPieces=data.juice.display(null,false).map(o=>new T.Mesh(o.g,o.m));
+ let midClean=0;
+ for(let k=0;k<64;k++)for(let h=1;h<=16;h++){
+   const t=2*Math.PI*(k+.37)/64,dir=new T.Vector3(Math.sin(t),0,Math.cos(t)),origin=dir.clone().multiplyScalar(.5);
+   origin.y=.021+h*.015;ray.set(origin,dir.negate());
+   if(ray.intersectObjects(midPieces).findIndex(i=>!i.object.material.transparent)===1)midClean++
+ }
+ summary.midSightlines=midClean;check(midClean===1024,'mid glass layering',midClean);
  const uv=camera.find(o=>o.m.map)?.g.attributes.uv;
  check(uv?.array.some(i=>i>0),'engraving');
  const angles=[0,30,60],centre=new T.Vector3(v.x,v.y+.064,v.z),s=v.scale;

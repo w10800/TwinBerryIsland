@@ -10,9 +10,9 @@ const Portrait103=(()=>{
  const physiques={red:'regular',blue:'regular',guide:'slim',ranger:'regular',host:'soft',coach:'athletic'};
  // Hip width, shoulder width, chest depth and head width. Keep the legs,
  // pelvis height and neck pivot at the dimensions used by vehicle anchors.
- const frames={regular:[.931,.92,.942,1.002],slim:[.874,.849,.897,1],
-    athletic:[.918,.934,.963,1.024],soft:[1.045,.989,1.077,1.022]};
- const irises={coffee:0x64333c,hazel:0x985a2a,moss:0x387464,slate:0x355878};
+ const frames={regular:[.929,.867,.916,1.002],slim:[.874,.802,.869,1],
+    athletic:[.876,.896,.918,1.024],soft:[1.033,.977,1.061,1.022]};
+ const irises={coffee:0x654039,hazel:0x93572e,moss:0x3c6250,slate:0x485777};
  const tones={neutral:[1,.96,.94],ivory:[1.123,1.11,1.108],honey:[.884,.749,.633],
       bronze:[.647,.465,.361],umber:[.383,.248,.193]};
  const locks={ponytail01:0x966b4e,bob02:0x6c4933,short01:0xcfaf94,short04:0xc2a38a,braid01:0xffe7ce};
@@ -74,12 +74,12 @@ const Portrait103=(()=>{
  function fit({person,bones,eyes,expressions,type,asset,skin,hair,brow,root,iris,rouge,shade,player,phase}){
    const [hip,chest,neck,head]=bones,baseSkin=skin.color.clone();
    const byName=person.morphTargetDictionary;
-   let seed=frac(phase*.317),restSmile=.295,frame=frames.regular,browRaise=0;
+   let seed=frac(phase*.317),restSmile=.218,frame=frames.regular,browRaise=0;
    const comb=Atelier103.locks(hair,asset,root,phase);
    let originalHair=asset.hair;
    let dressed=false;
    let headGoal=0,eyeGoal=0,lastAim=-1e6;
-   const pupilPitch={red:.053,blue:.103,guide:.063,host:.058,ranger:.153,coach:.147}[type];
+   const pupilPitch={red:-.023,blue:-.010,guide:-.015,host:-.018,ranger:.077,coach:.07}[type];
    function fitBody(){
      // Counter reach and the grill tongs were calibrated to the work
      // uniform. Return a recycled staff slot to its visitor dimensions
@@ -90,6 +90,43 @@ const Portrait103=(()=>{
      chest.scale.set(dressed?1:width/hips,1,dressed?1:depth);
      neck.scale.set(dressed?1:1/width,1,dressed?1:1/depth);
      head.scale.set(size*1.031,1.02,1.026)
+   }
+   function restArms(t,weight,stride,run,hand,attention){
+     const free=dressed?0:weight;
+     const girl=type==='red'||type==='guide'||type==='host';
+     // A shallow bend relaxes the shoulder while keeping the wrist near
+     // the trouser seam. Leave room for a skirt or a cross-body satchel.
+     const hem=!!root.userData.skirt103||(girl&&!player);
+     const room=clamp(frame[0]/frame[1]-1,-.057,.146);
+     const air=sin(t*1.377+seed*18);
+     for(let i=0;i<2;i++){
+        const side=i?-1:1,j=4+6*i;
+        const shoulder=bones[j],elbow=bones[j+1],wrist=bones[j+2];
+        const live=free*(i?1-hand:1-attention);
+        const rest=live*(1-stride);
+        const bag=i&&(type==='ranger'||type==='guide')?.079:0;
+        const opening=(girl?.274:.218)+room*.273+bag+(hem?.013:0);
+        const swing=sin(t*.56+seed*24+i*.87);
+        const twist=sin(t*.487+seed*15+i*1.82);
+        shoulder.rotation.z+=(side*(opening+.008*swing)-shoulder.rotation.z)*rest;
+        shoulder.rotation.x+=(.17+.025*swing+.019*side-.014*air-shoulder.rotation.x)*rest;
+        elbow.rotation.z+=(-side*(.031+.01*twist)-elbow.rotation.z)*rest;
+        elbow.rotation.x+=(-.352-.034*twist-.016*side-elbow.rotation.x)*rest;
+        // A slight inward turn brings the thumb alongside the first
+        // finger, with less wrist flexion when walking on the beach.
+        wrist.rotation.y+=(side*(.185+.039*twist)-wrist.rotation.y)*live;
+        wrist.rotation.z+=(-side*(.054+.016*swing)-wrist.rotation.z)*rest;
+        wrist.rotation.x+=(-.041-.016*twist-wrist.rotation.x)*live;
+     }
+     // Release the fingers fully for the wave. Drivers, held items,
+     // seated activities and vehicle IK keep their own contact shapes.
+     const slot=byName.relaxHands;
+     if(slot!==undefined){
+        const resting=root.userData.staffRole==='visitor'?0:free*(1-hand);
+        const morph=person.morphTargetInfluences;
+        morph[slot]=resting*(.946+.021*air);
+        morph[3]*=1-resting*(.912-.488*run)
+     }
    }
    const change=(v={})=>{
      const face=v.face||heads[type];
@@ -105,9 +142,10 @@ const Portrait103=(()=>{
      const k=tones[v.tone||'neutral'];
      skin.color.copy(baseSkin);
      skin.color.r*=k[0];skin.color.g*=k[1];skin.color.b*=k[2];
+     root.userData.yokeTone103?.copy(skin.color);
      rouge.value=v.detail==='sun'?1:v.detail==='rose'?2:0;
      iris.value.set(irises[v.eyes||(type==='blue'?'slate':'coffee')]);
-     const advanced=player?(!v.hat||v.hat==='bare')&&comb.select(v.hair,v.tint):comb.select(type+'Groom',v.tint);
+     const advanced=player?(!v.hat||v.hat==='bare')&&comb.select(v.hair==='bob'?'hostGroom':v.hair,v.tint):comb.select(type+'Groom',v.tint);
      if(player){
        const from=hairstyles[v.hair]||type;
        const hat=v.hat&&v.hat!=='classic'?v.hat:type==='red'?'straw':'cap';
@@ -161,9 +199,12 @@ const Portrait103=(()=>{
      head.rotation.set((swim?-.72:0)+lift*.674-.56*chest.rotation.x,yaw*.61-chest.rotation.y*.78,
                          .012*target.head-.048*hand-.45*chest.rotation.z);
      const smile=restSmile+(.18+.056*breath)*attention+.213*hand+.023*target.tilt;
+     // Keep the upper lid in contact with the iris at rest. Looking
+     // down brings the lid with it, while a blink ends at the same pose.
+     const lid=.044+.009*target.rise*free+.041*smile;
      for(const o of expressions){
        const w=o.morphTargetInfluences;
-       w[0]=.013+.761*closed+.035*smile;w[1]=smile;w[2]=voice*.388
+       w[0]=lid+(.789-lid)*closed;w[1]=smile;w[2]=voice*.388
      }
      brow.position.y=-asset.joints[3][1]+browRaise+.00123*voice+.00105*hand-.0012*closed;
      const ex=(target.eye*.131-target.head*.087)*free-.011*step*stride+clamp(eyeGoal-headGoal,-.208,.208);
@@ -172,7 +213,7 @@ const Portrait103=(()=>{
      for(let i=0;i<2;i++)eyes[i].rotation.set(ey+pupilPitch,ex+(i?converge:-converge),0)
    }
    change();
-   return {change,identify,animate,get seed(){return seed},get clearance(){return frame[0]/frame[1]}}
+   return {change,identify,animate,restArms,get seed(){return seed},get clearance(){return frame[0]/frame[1]}}
  }
  return {fit,blink,fixation,frames,serial:0}
 })();

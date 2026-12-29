@@ -1,0 +1,25 @@
+{
+ "version": "4.5.18 LTS",
+ "controlCages": 8,
+ "editMM": 14.000416053729614,
+ "master": "263a897f9629495aaa648614379f6b45b3aa5137397b73b554dbea39c949cfae",
+ "checked": {
+  "CoveBack_LOW": 832,
+  "CoveSeat_LOW": 518,
+  "DuneBack_LOW": 1022,
+  "DuneSeat_LOW": 1038,
+  "LeafBack_LOW": 928,
+  "LeafSeat_LOW": 518,
+  "ShoreBack_LOW": 1118,
+  "ShoreSeat_LOW": 1038,
+  "CoveBack_NEAR": 2170,
+  "CoveSeat_NEAR": 1324,
+  "DuneBack_NEAR": 2674,
+  "DuneSeat_NEAR": 2648,
+  "LeafBack_NEAR": 2422,
+  "LeafSeat_NEAR": 1324,
+  "ShoreBack_NEAR": 2926,
+  "ShoreSeat_NEAR": 2648
+ },
+ "glb": "924c019c71c61ed8a0b3de66b539d6d3834623b5c39c1c700fdfc884c63149d0"
+}

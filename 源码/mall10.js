@@ -797,6 +797,7 @@ const Mall10=(()=>{
        if(a.g.visible&&a.g.userData.fitOut){
           a.g.userData.fitOut();delete a.g.userData.fitOut
        }
+       a.g.userData.perle103?.(p,q,a.g.visible)
      }
    });
    game.tick(t=>{
@@ -1538,7 +1539,7 @@ const Mall10=(()=>{
    ledge(m,0,.025,5.8,3.4,.471,trim,stone)
  }
  function brassColor(index){return index%2?gold:silver}
- function shopRooms(m,seat,index,key){
+ function shopRooms(m,seat,index,key,counter=m){
    const [col,paper]=identities[index],fabric=key==='wear',coffee=index===4;
    // Split the display islands into two browsable bays. Merchandise can
    // still be reached from both shopping sides of the outer vitrine.
@@ -1571,11 +1572,11 @@ const Mall10=(()=>{
    // Back counter and POS are behind the occupied cashier line. Nothing
    // on the customer side rises above a price card except live inventory.
    const c=coffee||index===11?0x455c60:col;
-   pad(m,0,0,-3.812,4.461,.921,1.183,.21,c,wood,3);
-   m.panel(0,.969,-3.812,4.53,.096,1.236,pearl,stone);
+   pad(counter,0,0,-3.812,4.461,.921,1.183,.21,c,wood,3);
+   counter.panel(0,.969,-3.812,4.53,.096,1.236,pearl,stone);
    seat(0,-3.812,4.534,1.242,1.028);
-   for(let s of sides)m.panel(s*1.783,.489,-3.201,.012,.716,.017,bronze,metal);
-   for(let j=-2;j<=2;j++)m.panel(j*.718,.764,-3.197,.328,.028,.04,gold,metal);
+   for(let s of sides)counter.panel(s*1.783,.489,-3.201,.012,.716,.017,bronze,metal);
+   for(let j=-2;j<=2;j++)counter.panel(j*.718,.764,-3.197,.328,.028,.04,gold,metal);
    ledge(m,0,.011,-1.84,4.572,2.699,0x968576,cloth);
    // Distinct ceiling coves and an illuminated work plane follow each
    // shop's plan. No fixture crosses the portal or display eye lines.
@@ -1760,7 +1761,8 @@ const Mall10=(()=>{
       Trips.begin(s)
    }
  }
- function pourDemo(g,x,base,z){
+ function pourDemo(g,x,base,z,perle=false){
+    if(perle&&typeof Drip103!=='undefined')return Drip103.install(g,x,base,z,material);
     const pot=group('手冲 · 细口壶',g,x,base,z),m=model(pot,false);
     // The pivot is the tip of the swan neck. As the base swings up the
     // outlet stays vertically above the filter.
@@ -1772,10 +1774,12 @@ const Mall10=(()=>{
     const stream=group('手冲 · 水柱',g,x,base+.686,z),p=model(stream,false);
     p.disc(0,.174,0,.009,.348,linenBlue,glass,7);p.end();stream.visible=false;
     const carafe=group('手冲 · 萃取',g,x,base+.086,z),c=model(carafe,false);
-    c.disc(0,.104,0,.114,.208,0x62371e,flat,16);c.end();carafe.scale.y=.031;
+    const level=perle?Barista103.liquid(carafe):null;
+    if(level)level(0);
+    else{c.disc(0,.104,0,.114,.208,0x62371e,flat,16);c.end();carafe.scale.y=.031}
     const drip=group('手冲 · 滤液',g,x,base+.086,z),d=model(drip,false);
     d.disc(0,.201,0,.006,.402,umber,flat,6);d.end();drip.visible=false;
-    const reset=()=>{pot.visible=stream.visible=drip.visible=false;carafe.scale.y=.031};
+    const reset=()=>{pot.visible=stream.visible=drip.visible=false;if(level)level(0);else carafe.scale.y=.031};
     g.userData.testPiece=()=>{
        const look=(u,h,v)=>g.localToWorld(new V(u,h,v));
        const eye=look(x-.321,base+.971,z+1.404),target=look(x+.151,base+.534,z);
@@ -1791,7 +1795,12 @@ const Mall10=(()=>{
           pot.position.set(x+.058*cos(a),base+1.034,z+.058*sin(a));
           stream.visible=tilt>.881;stream.position.set(pot.position.x,base+.686,pot.position.z);
           drip.visible=start>=0&&u>.002&&u<1;
-          amount=start<0?0:u*u*(3-2*u);carafe.scale.y=max(.031,amount);
+          amount=start<0?0:u*u*(3-2*u);
+          if(level){
+             level(amount);
+             const y=.095+.155*amount;
+             drip.position.y=base+y;drip.scale.y=(.474-y)/.402
+          }else carafe.scale.y=max(.031,amount);
           Trips.status('手冲示范   ·   '+Math.round(185*amount)+' ml',amount>.99?'萃取完成   空格再冲一杯':'空格绕圈注水   Q 重置   E 离开')
        };
        s.lens=()=>Trips.gaze(eye,target,52);s.free=reset;
@@ -1801,7 +1810,7 @@ const Mall10=(()=>{
 
  // Each work wall is laid out for one trade. Shared tools use the same
  // physical dimensions as the bar and kitchen on the upper floors.
- function tradeWall(g,q,id){
+ function tradeWall(g,q,id,proxy=null){
     const [c,paper]=identities[id],base=1.017,z=-3.821;
     const plank=(x,h,w,d=.43)=>{q.panel(x,h,-4.703+d/2,w,.058,d,reed,wood);plane(q,x,h-.031,-4.695+d,w,.017,champ,light)};
     const tube=(a,b,r=.019,C=steel)=>q.pole(a,b,r,C,metal,r>.107?20:8);
@@ -1881,6 +1890,9 @@ const Mall10=(()=>{
          for(let j=0;j<6;j++)q.hoop(1.114+.018*j,2.611,-4.481+j*.038,.613,.027,j%2?apricot:pearl,cloth,'z',21)
        }
        q.panel(0,base+.089,z,1.736,.156,.376,pearl,cloth)
+    }else if(id===4&&proxy){
+       g.userData.perle103=Barista103.fit(g,material,proxy);
+       pourDemo(g,1.404,base,z,true)
     }else if(id===4||id===14||id===22){
        lounge();
        if(id===4){
@@ -2405,7 +2417,11 @@ const Mall10=(()=>{
      m.panel(side*2.278,2.439,-4.824,.024,4.734,.052,bronze,metal);
      m.panel(side*1.804,2.595,-4.829,.149,3.82,.038,0x705440,wood)
    }
-   shopRooms(m,seat,index,key);
+   // The original silhouette stays in the far shell. Both near counters
+   // are baked together in Blender and have the same seats and anchors.
+   const proxy=index===4&&typeof Barista103!=='undefined'?group('中庭咖啡 · 远柜',g):null;
+   const counter=proxy?model(proxy,false):m;
+   shopRooms(m,seat,index,key,counter);
    storefront(m,seat,index,n,x,s,k);
    for(let u of sides){
      let v=4.71*u;
@@ -2474,7 +2490,7 @@ const Mall10=(()=>{
      }
      m.panel(u*2.011,1.873,5.918,.091,3.746,.109,oak,wood)
    }
-   saleDesk(m,index);
+   saleDesk(counter,index);if(proxy)counter.end();
    seat(0,0,4.226,1.184,1.067);
    clerk(x+s*1.253,y,z,a);
    m.panel(0,4.271,5.697,15.62,1.197,.572,c,flat);
@@ -2488,7 +2504,7 @@ const Mall10=(()=>{
    label(d,0,recess?.599:.526,recess?.446:precisionTrade(t)||t==='surf'||t==='trek'?.502:foodTrade(t)?.576:.589,recess?1.521:1.677,0,name,eng);
    d.add(fitted(index));m.end();
    d.userData.fitOut=()=>{
-      const craft=model(d,false);tradeWall(d,craft,index);windowDisplay(d,craft,index);craft.end()
+      const craft=model(d,false);tradeWall(d,craft,index,proxy);windowDisplay(d,craft,index);craft.end()
    };
    g.userData.shop=true;d.userData.trade=trades[index];d.userData.edition=programme[index];
    stockSpace(n,s,k,key,name);

@@ -39,6 +39,10 @@ function coastalLinks100(){
        coords.push([p.x,p.z])
     }
     const survey=j=>{
+       if(key==='east'&&j<19){
+          const [x,z]=coords[j],t=clamp((x-856)/36,0,1);
+          return [x,-614+(z+614)*t*t*(3-2*t)]
+       }
        if(key!=='west'||j<581||j>=n)return coords[j];
        // Smooth the last S at the valley portal. Both mountain-road
        // station indices and the original harbour ties stay unchanged.
@@ -62,7 +66,7 @@ function coastalLinks100(){
        let [x,z,dx,dz]=P;
        if(!runway){
           const dir=spline.getTangentAt(t);dx=dir.x;dz=dir.z;
-          if(key==='west'&&j>581){
+          if(key==='west'&&j>581||key==='east'&&j>0&&j<19){
              const u=survey(j-1),v=survey(Math.min(n,j+1)),l=Math.hypot(v[0]-u[0],v[1]-u[1]);
              dx=(v[0]-u[0])/l;dz=(v[1]-u[1])/l
           }
@@ -82,7 +86,36 @@ function coastalLinks100(){
         }
       }
     }
-    return {key,name,start,end,rows,points,n,length:len,width:48,lanes:12,laneWidth:3.25,median:2}
+    // Keep the surveyed 48 m right of way intact. A station on the final
+    // approach may have fewer live lanes, cycle tracks and wider terraces.
+    const first=key==='east'||key==='airport',landing=key==='east'?rows[3].d:0;
+    const toEnd=d=>first?d:len-d;
+    const profile=station=>{
+       const a=key==='east'?14:key==='west'?14:key==='airport'?16:12;
+       const b=key==='east'?190:key==='west'?182:key==='airport'?149:157;
+       const t=clamp((station-a)/(b-a),0,1),f=t*t*(3-2*t);
+       const endWidth=key==='east'?4.17:key==='west'?6.24:key==='reef'?6:5.78;
+       const w=endWidth+(20.5-endWidth)*f;
+       const verge=w+.216,cycle=verge+1.145;
+       const travel=key==='airport'?4+14.875*f:key==='reef'?4.12+14.755*f:w-1.625;
+       return {station,f,w,verge,cycle,walk:cycle+1.063,travel,lanes:Math.max(1,Math.round((w-1)/3.25))}
+    };
+    // Sample one of the original mainline traces on the live road. Work
+    // inwards from the outer edge so each disappearing lane merges onto
+    // the next open lane. The outside walkway bends with the cycle track.
+    const lateral=(d,w)=>{
+       const p=profile(toEnd(d)),a=Math.abs(w),side=Math.sign(w);
+       if(p.f>=1||!side)return w;
+       if(a>=20.5)return side*(p.w+a-20.5);
+       const neck=key==='airport'?4:key==='reef'?4.12:key==='west'?3.65:2.51;
+       const inside=Math.min(a,neck);
+       // A lateral station cannot fall inside the opposing carriageway.
+       // The bus trace has a larger minimum turn radius than a car.
+       if(Math.abs(a-18.875)<.001&&(key==='airport'||key==='reef'))return side*p.travel;
+       return side*Math.max(inside,a+p.w-20.5)
+    };
+    const entry=profile(0),full=key==='east'?190:key==='west'?182:key==='airport'?149:157;
+    return {key,name,start,end,rows,points,n,length:len,width:48,lanes:12,laneWidth:3.25,median:2,first,toEnd,profile,entry,full,landing,lateral,startRow:key==='east'?3:0}
   });
   // Signed side of a surveyed median boundary. Its two ends use
   // different normals on a bend, just like the inlaid strip itself.
@@ -126,78 +159,235 @@ function coastalLinks100(){
      return chosen
   }
   // One surveyed socket, shared with the public quarter before grading.
-  const east=routes.find(r=>r.key==='east').rows[0];
-  const valleyCut=12, lakeGate={x:east.x,z:east.z,half:east.w,curb:20.5,cycleIn:20.716,cycleOut:21.861,draw:banyanSocket103};
+  const link=routes.find(r=>r.key==='east'),east=link.rows[0];
+  const valleyCut=12, lakeGate={x:east.x,z:east.z,half:east.w,curb:link.entry.w,
+     cycleIn:link.entry.verge,cycleOut:link.entry.cycle,lip:4.43+link.landing,origin:link.landing,cx:838,cz:-614,
+     west:17.72,ring:9.96,bed:4.26,apron:5.03,track:7.42,draw:banyanSocket103};
   return coastalLinks100.cache={routes,lakeGate,valleyCut,check,reserved:(x,z,r=0)=>!!check(x,z,r)}
 }
 // The 48 m lake boulevard meets a narrow, established neighbourhood.
 // The quarter owns the whole flat turning apron, up to the first station.
-// Keep the centre of the north/south street clear even by the outer lanes.
-function banyanSocket103(surface,x,z,y,X,W,road){
- const {plain,asphalt,travertine}=R8,tar=0x556377,sand=0xe2cead,white=0xf6ebcc,green=0x3e827d;
- const {half,curb,cycleIn,cycleOut}=road;
- for(const k of [-1,1]){
-   const p=(a,b)=>[x+a,y,z+b*k];
-   const fill=(a,b,c,d,col,mat=plain)=>surface.face(a,b,c,d,col,mat);
-   const rect=(a,b,u,v,col,mat)=>fill(p(a,u),p(b,u),p(b,v),p(a,v),col,mat);
-   const D=.667*X,inset=.691*X,outer=.814*X,center=4.147;
-   // The bicycle crossing continues to the right-hand shoulder on a
-   // swept quarter turn. Neither six-lane direction loses a travel lane.
-   rect(-X,X,0,D,tar,asphalt);
-   rect(-X,W,D,inset,tar,asphalt);
-   rect(-X,-W,inset,outer,green);
-   const pitch=2*W/5;
-   for(let i=0;i<5;i++){
-      const a=-W+i*pitch,b=a+.757*pitch;
-      rect(a,b,inset,outer,green);
-      rect(a,b,outer,outer+.093,white);
-      rect(b,a+pitch,inset,outer+.093,tar,asphalt)
-   }
-   const R=center-inset,r=center-outer;
-   const turn=(j,r)=>p(W+r*Math.sin(j*PI/16),center-r*Math.cos(j*PI/16));
-   const tri=(a,b,c,col,mat)=>fill(a,b,c,c,col,mat);
-   tri(p(W,D),p(X,D),turn(0,R),tar,asphalt);
+// The old cross street now bends around a protected central garden.
+// Four tangent branches share one flat circular carriageway. The two
+// northern and southern footways used to run into a 49-bar crossing.
+function banyanSocket103(m,x,z,y,X,W,road){
+ const {plain,asphalt,travertine,brushed,luminous,smooth,hash}=R8;
+ const tau=2*PI,R=road.ring,grain=0x556377,sand=0xd5c7ae,white=0xf8edd1;
+ const green=0x348784,trim=0xbeb7a1,amber=0xe8b654,bronze=0xb78349,iron=0x324848;
+ const bed=road.bed,walk=2.91,skin=Skins10.create(0,0,0,.086);
+ const p=(a,r,h=0)=>[x+r*cos(a),y+h,z+r*sin(a)];
+ const shift=(pt,d)=>[pt[0],pt[1]+d,pt[2]];
+ const area=(a,b,c)=>(b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2]);
+ function top(a,b,c,d,tint,mat=plain,support=false){
+    if(abs(area(a,b,c))<1e-7){
+       if(abs(area(a,c,d))<1e-7)return;
+       [a,b,c,d]=[a,c,d,d]
+    }
+    if(area(a,b,c)>0)[a,b,c,d]=[c,b,a,d];
+    m.face(a,b,c,d,tint,mat);
+    // Wheel and shoe contacts share one level foundation. The tactile
+    // ribs, 17 mm paint ridges and the truck apron are not overhead slabs.
+    if(support)skin(...[a,b,c,d].map(t=>[t[0],y,t[2]]))
+ }
+ function strip(a,b,w,tint,h=.013,mat=plain){
+    const u=b[0]-a[0],v=b[2]-a[2],l=hypot(u,v);
+    if(l<.0005)return;
+    const pt=(a,k)=>[a[0]+k*v/l*w*.5,a[1]+h,a[2]-k*u/l*w*.5];
+    top(pt(a,1),pt(b,1),pt(b,-1),pt(a,-1),tint,mat)
+ }
+ const near=m.parent&&R8.visibility&&typeof landscapeGroup==='function';
+ const signs=near?R8.model(R8.visibility(R8.group('榕荫 · 回旋指引',m.parent),x,y,z,284),false):m;
+ const lamp=R8.luminous||plain;
+ const arms=road.arms=[],sides=[-1,1];
+ // u runs away from the island. v is to the right of outbound traffic.
+ for(let i=0;i<4;i++){
+    const a=i*PI/2,c=cos(a),s=sin(a),w=i===0?road.curb:i===2?2.95481:W;
+    const end=i===0?road.lip:i===2?road.west:road.half;
+    const radius=i===0?3.84:3.62,centre=w+radius;
+    const cut=Math.asin(centre/(R+radius)),run=(R+radius)*cos(cut);
+    const pt=(u,v,t=0)=>[x+u*c-v*s,y+t,z+u*s+v*c];
+    const arc=(t,e,d)=>pt(run-(radius-d)*sin(t),e*(centre-(radius-d)*cos(t)));
+    const straight=(u,e,d)=>pt(u,e*(w+d));
+    arms.push({a,pt,w,cut,run,arc,end,straight,walk:i===0?15.23:15.36});
+ }
+ function kerb(at,bt,da=walk,db=da,ia=.216,ib=ia,ca=1.361,cb=ca){
+    const cut=(a,b,c,d,col,mat,h)=>{
+       const A=shift(at(a),h),B=shift(bt(c),h),C=shift(bt(d),h),D=shift(at(b),h);
+       top(A,B,C,D,col,mat,true)
+    };
+    cut(0,ia,0,ib,white,plain,.015);
+    if(ca>ia||cb>ib)cut(ia,ca,ib,cb,green,plain,.017);
+    if(da>ca||db>cb)cut(ca,da,cb,db,sand,travertine,.031);
+    m.face(at(0),bt(0),shift(bt(0),.015),shift(at(0),.015),trim);
+    m.face(shift(at(da),.031),shift(bt(db),.031),shift(bt(db),-.15),shift(at(da),-.15),trim)
+ }
+ function radial(a,b,inner,outer,col,mat=plain,h=0,k=h,support=false){
+    top(p(a,inner,h),p(b,inner,h),p(b,outer,k),p(a,outer,k),col,mat,support)
+ }
+ // Divide the annulus at every tangent, including the zero-angle seam.
+ const sectors=[];
+ for(let i=0;i<4;i++){
+    const arm=arms[i],next=arms[(i+1)%4];
+    const a=arm.a,b=a+arm.cut,d=a+.5*PI-next.cut,f=a+.5*PI;
+    for(const [u,v,type] of [[a,b,1],[b,d,0],[d,f,-1]]){
+       for(let j=0;j<10;j++){
+          const l=u+(v-u)*j/10,r=u+(v-u)*(j+1)/10;
+          sectors.push([l,r]);
+          radial(l,r,road.apron,R,grain,asphalt,0,0,true);
+          // Paved truck apron rests against a segmented, non-mountable planter.
+          radial(l,r,bed,road.apron-.103,j%3?0xc99365:0xd2a77e,travertine,.059,.004,true);
+          radial(l,r,road.apron-.103,road.apron,white,plain,.004,0,true);
+          if(type===0){
+             kerb(d=>p(l,R+d),d=>p(r,R+d));
+          }else{
+             const origin=type===1?arm:next;
+             top(p(l,R),p(r,R),origin.pt(origin.run,0),origin.pt(origin.run,0),grain,asphalt,true)
+          }
+       }
+    }
+ }
+ const arrow=(a,r)=>{
+   const at=(u,v,h=.019)=>p(a-u/r,r+v,h);
    for(let j=0;j<8;j++){
-      tri(p(W,center),turn(j,r),turn(j+1,r),tar,asphalt);
-      fill(turn(j,r),turn(j,R),turn(j+1,R),turn(j+1,r),green);
-      tri(p(X,D),turn(j,R),turn(j+1,R),tar,asphalt)
+      const u=-1.67+j*.287;
+      top(at(u,-.137),at(u+.287,-.137),at(u+.287,.137),at(u,.137),white)
    }
-   tri(p(X,D),p(X,center),turn(8,R),tar,asphalt);
-   rect(-W,W,outer+.093,center,tar,asphalt);
-   // One tangent kerb joins the west walk to the two local approaches.
-   const lip=outer+1.52,corner=p(-X,lip),hub=p(-W,outer);
-   const fillet=(i,t)=>p(-X+(X-W-t)*Math.sin(i*PI/16),lip-(1.52-t)*Math.cos(i*PI/16));
-   for(let j=0;j<8;j++){
-      const a=fillet(j,0),b=fillet(j+1,0),c=fillet(j+1,.12),d=fillet(j,.12);
-      tri(hub,a,b,tar,asphalt);fill(a,b,c,d,white);tri(corner,c,d,sand,travertine)
+   top(at(.608,-.62),at(1.783,-.005),at(1.783,.005),at(.608,.62),white)
+ };
+ for(let i=0;i<4;i++){
+   const {a,pt,w,cut,run,arc,end,straight}=arms[i];
+   arrow(a+PI*.25,road.track);
+   for(const e of sides){
+      const U=pt(run,0);
+      for(let j=0;j<15;j++){
+         const l=(PI*.5-cut)*j/15,r=(PI*.5-cut)*(j+1)/15;
+         top(U,arc(l,e,0),arc(r,e,0),U,grain,asphalt,true);
+         kerb(d=>arc(l,e,d),d=>arc(r,e,d))
+      }
+      const END=i===0?walk:X-w,t=i===0?0:i===2?1:2;
+      const start=t===2?18.39:run;
+      if(start>run)kerb(d=>straight(run,e,d),d=>straight(start,e,d));
+      const gap=t===1?.691*X-w:t===2?.12:.216;
+      const cap=t===1?.814*X-w:t===2?.12:1.361;
+      kerb(d=>straight(start,e,d),d=>straight(end,e,d),walk,END,.216,gap,1.361,cap);
+      strip(pt(run,e*(w-.266)),pt(end,e*(w-.266)),.096,white);
    }
-   rect(-X,-W-.12,lip,half,sand,travertine);rect(-W-.12,-W,lip,half,white);
-   rect(-W,W,center,half,tar,asphalt);
-   // Ribbed crossing guide in individual inlays, not paint floating
-   // above other stripes. Flare the final strip to full urban gauge.
-   const u=W+r,v=W+R,a=X-(cycleOut-curb),b=X-(cycleIn-curb);
-   const step=(curb-center)/14;
-   for(let i=0;i<14;i++){
-      const t=center+i*step,end=t+step;
-      const part=(l,h,col)=>{
-        const edge=(v,w,d)=>v+(w-v)*R8.smooth(curb-4.7,curb,d);
-        const l0=edge(u,a,l),r0=edge(v,b,l),l1=edge(u,a,h),r1=edge(v,b,h);
-        fill(p(W,l),p(l0,l),p(l1,h),p(W,h),tar,asphalt);
-        fill(p(l0,l),p(r0,l),p(r1,h),p(l1,h),col,col===tar?asphalt:plain);
-        fill(p(r0,l),p(X,l),p(X,h),p(r1,h),tar,asphalt)
-      };
-      if(i===0||i===13)part(t,end,green);
-      else{part(t,t+step*.728,green);part(t+step*.728,end,tar)}
+   top(pt(run,-w),pt(end,-w),pt(end,w),pt(run,w),grain,asphalt,true);
+   // Yield teeth on the approach, including the small outer half of
+   // the curve. All four entries require the same anticlockwise motion.
+   const teeth=i===0?7:5;
+   for(let k=0;k<teeth;k++){
+      const v=-(i===0?.83:.32)-(w-(i===0?.77:.11))*(.5+k)/teeth;
+      const u=run-.641;
+      top(pt(u,v-.18,.02),pt(u,v+.18,.02),pt(u+.511,v+.011,.02),pt(u+.511,v-.011,.02),white)
    }
-   const curl=(j,d)=>p(X-d*Math.cos(j*PI/16),curb+d*Math.sin(j*PI/16));
-   const lo=cycleIn-curb,hi=cycleOut-curb;
-   tri(p(W,half),p(W,curb),curl(0,hi),sand,travertine);
-   for(let j=0;j<8;j++){
-      tri(p(X,curb),curl(j,lo),curl(j+1,lo),white);
-      fill(curl(j,lo),curl(j,hi),curl(j+1,hi),curl(j+1,lo),green);
-      tri(p(W,half),curl(j,hi),curl(j+1,hi),sand,travertine)
+   if(i!==0){
+      const d=arms[i].walk,cycle=d-1.809;
+      const zstep=(2*w-.32)/8;
+      for(let j=0;j<8;j++){
+         const v=-w+.16+zstep*(j+.245);
+         top(pt(d-1,v,.016),pt(d+1,v,.016),pt(d+1,v+.51*zstep,.016),pt(d-1,v+.51*zstep,.016),white);
+         top(pt(cycle-.408,v-.122,.017),pt(cycle+.408,v-.122,.017),
+             pt(cycle+.408,v+.532*zstep,.017),pt(cycle-.408,v+.532*zstep,.017),green)
+      }
+      if(end-d>1.08)for(const s of sides)strip(pt(d+1.084,s*.078),pt(end,s*.078),.062,amber);
+      strip(pt(d+1.39,-w+.22),pt(d+1.39,-.166),.18,white);
+      for(const e of sides)for(let j=-3;j<=3;j++)
+        strip(pt(d+.241*j,e*(w+1.359)),pt(d+.241*j,e*(w+1.788)),.114,amber,.046)
    }
-   tri(p(W,half),curl(8,hi),p(X,half),sand,travertine)
+   // A narrow refugial nose leaves the cut-through and tyre path clear.
+   const tip=i===0?run+.065:run+.017,endU=i===0?end:13.003;
+   const nose=i===0?.757:.226;
+   for(let k=0;k<6;k++){
+      const point=(t,s,h)=>pt(tip+t*(endU-tip),s*nose*sqrt(t),h);
+      let l=k/6,r=(k+1)/6;
+      top(point(l,-1,.046),point(r,-1,.046),point(r,1,.046),point(l,1,.046),amber,plain,true);
+      for(let e of sides)
+         m.face(point(l,e,0),point(l,e,.05),point(r,e,.05),point(r,e,0),white)
+   }
+   // Reflective porcelain buttons on the outside rim and a chevron
+   // facing traffic, both wholly inside the island border.
+
+   for(let j=-1;j<=1;j++){
+      const angle=a+.25*j;
+      const center=p(angle,bed-.097,.563);
+      const frame=(s,t,off=0)=>[center[0]-s*sin(angle)+off*cos(angle),center[1]+t,center[2]+s*cos(angle)+off*sin(angle)];
+      signs.pole(frame(0,-.32),frame(0,.188),.026,iron,plain,6);
+      signs.face(frame(-.368,-.157),frame(.368,-.157),frame(.368,.203),frame(-.368,.203),0x254958);
+      for(let q of [-1,1]){
+         const n=j*.022+q*.254;
+         signs.face(frame(n-.08,.146,.008),frame(n+.049,.146,.008),frame(n-.112,.014,.008),frame(n-.241,.014,.008),0xffebae,lamp);
+         signs.face(frame(n-.241,.014,.008),frame(n-.112,.014,.008),frame(n+.049,-.117,.008),frame(n-.08,-.117,.008),0xffebae,lamp)
+      }
+   }
+ }
+ // The planter is a circle in plan, with a separate support for the
+ // sculptural pair of hammered bronze sails. Never put a post on a lane.
+ const count=24,halfStep=PI/count;
+ for(let j=0;j<count/2;j++){
+    const a=j*2*halfStep;
+    bodyAt(x,z,2*bed*sin(halfStep),2*bed*cos(halfStep),y-.042,y+.82,'planter',a/rad)
+ }
+ bodyAt(x,z,3.02,3.02,y,y+4.82,'post');
+ const rings=[[bed,.07],[bed,.227],[bed-.078,.285],[bed-.23,.285],[bed-.23,.203],[1.88,.203],[1.8,.279],[1.681,.279]];
+ const colours=[0x9b8262,0xdac199,0xffe2b4,0xb4a184,0x477543,0xd3bc97,0x987149];
+ for(let j=0;j<sectors.length;j++){
+    const [l,r]=sectors[j];
+    for(let k=0;k<rings.length-1;k++){
+       const [a,h]=rings[k],[b,g]=rings[k+1];
+       m.face(p(l,a,h),p(r,a,h),p(r,b,g),p(l,b,g),colours[k],
+           k===1&&j%3!==0?lamp:k===4?plain:travertine)
+    }
+ }
+ m.disc(x,y+.163,z,1.71,.239,0x4a6266,plain,60);
+ m.disc(x,y+.344,z,1.311,.153,0xe6d2ae,travertine,48);
+ m.disc(x,y+.462,z,1.127,.093,bronze,brushed,48);
+ for(let i=0;i<2;i++){
+    const point=(t,s)=>{
+       const a=.81+i*PI+1.76*t-.193*s*sin(t*PI);
+       const r=(.774+.373*sin(t*3.44))*(1-.519*t)+s*.391*(1-t);
+       return [x+r*cos(a),y+.502+(i?3.469:4.221)*t,z+r*sin(a)]
+    };
+    for(let j=0;j<28;j++){
+      const l=j/28,r=(j+1)/28;
+      for(let s of [-1,1])m.face(point(l,s),point(r,s),point(r,0),point(l,0),i?0x43878b:0xdbaf69,brushed);
+      for(let s of [-1,0,1])m.pole(point(l,s),point(r,s),s?.031:.019,s?0xf4d494:0xfee7a9,s?brushed:lamp,6)
+    }
+ }
+ for(let j=0;j<79;j++){
+    const a=tau*(j+.196)/79,h=.265+.147*hash(j,6);
+    const [X,H,Z]=p(a,2.325+.222*sin(6*a),.268);
+    m.bulb(X,H,Z,.416,h,.368,[0x2e593d,0x406e42,0x496e39,0x507d54][j%4],plain);
+    for(let k=0;k<4;k++){
+       const t=a+.048*k,s=3.18+.47*sin(6*t+k*.836);
+       const [u,v,w]=p(t,s,.265+.054*hash(j,k));
+       signs.bulb(u,v,w,.157,.11,.159,[0xb05031,0xef9353,0xf9ce89,0x7a9a5c][(j+k)%4],plain)
+    }
+ }
+ if(signs!==m)signs.end();
+ // Tangent paths for navigation, survey and low-speed arrivals. From and
+ // to count clockwise from east. Traffic circulates counterclockwise.
+ road.turn=(from,to)=>{
+   if(!Number.isInteger(from)||!Number.isInteger(to)||!arms[from]||!arms[to])throw Error('港口方向无效');
+   const points=[],arc=road.track;
+   function approach(index,sign){
+     const t=arms[index],off=index===0?2.51:t.w*.5;
+     const r=4.8,v=off+r,delta=Math.asin(v/(arc+r)),join=(r+arc)*Math.cos(delta);
+     const list=[];
+     for(let j=0;j<26;j++)list.push(t.pt(t.end+(join-t.end)*j/26,sign*off));
+     for(let j=0;j<=24;j++){
+       const a=(PI*.5-delta)*j/24;
+       list.push(t.pt(join-r*Math.sin(a),sign*(v-r*Math.cos(a))))
+     }
+     return {delta,list}
+   }
+   const A=approach(from,-1),B=approach(to,1);
+   points.push(...A.list);
+   const start=arms[from].a-A.delta,distance=((from-to+4)%4||4)*PI/2-B.delta-A.delta;
+   const N=Math.ceil(arc*distance/.241);
+   for(let j=1;j<N;j++)points.push(p(start-distance*j/N,arc));
+   points.push(...B.list.reverse());
+   return points.map(([x,y,z])=>({x,y,z}))
  }
 }
 function gradeCoast100(route,ground,cliff){
@@ -259,6 +449,14 @@ function gradeCoast100(route,ground,cliff){
       if(d<39)rows[i].h=Math.max(end+.007,Math.min(rows[i].h,end+.042+.121*Math.max(0,d-8.17)))
     }
  }
+ if(key==='east'){
+    // A level ring shared by the district and the end of the feeder.
+    // Past its east tangent, tie the crest back to the existing profile.
+    for(const p of rows){
+       const d=Math.max(0,p.d-route.landing);
+       p.h=d<1e-6?start:Math.min(p.h,start+.1255*(d-Math.min(1.1,d*.22)))
+    }
+ }
  for(let i=0;i<=n;i++)route.points[i][2]=rows[i].h
 }
 
@@ -272,6 +470,162 @@ const CoastLink100=(()=>{
  const surface=R8.asphalt;
  const coaches=Boulevard10.finishAsphalt();
  const piers=[],lights=[],slopes=[];
+ const meadow103=phong('海岸 · 分流花园草坪',0xffffff,5,0x0a1511,{vertexColors:true});
+ meadow103.customProgramCacheKey=()=> 'roadside103-1';
+ meadow103.onBeforeCompile=shader=>{
+   shader.uniforms.roadNoise103={value:lut};
+   shader.vertexShader='varying vec3 garden103;\n'+shader.vertexShader
+      .replace('#include <project_vertex>',`#include <project_vertex>
+         garden103=(modelMatrix*vec4(transformed,1.)).xyz;`);
+   shader.fragmentShader='varying vec3 garden103;uniform sampler2D roadNoise103;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        vec2 root103=garden103.xz;
+        float cut103=dot(texture2D(roadNoise103,root103*.026).rgb,vec3(.47,.31,.22));
+        float moss103=texture2D(roadNoise103,root103*.0052).g;
+        diffuseColor.rgb*=vec3(.845,.937,.72)*(.484+.748*cut103+.32*moss103);
+        diffuseColor.rgb+=vec3(.068,.053,.006)*smoothstep(.36,.7,moss103)*cut103;
+      `)
+ };
+ const vergeGarden=typeof landscapeGroup==='function'?landscapeGroup('分流岛 · 滨路林荫'):null;
+ function border103(r){
+    if(!vergeGarden)return;
+    const garden=r.key==='east'||r.key==='airport';
+    const at=(d,w)=>{
+       const i=r.first?d:r.length-d;
+       let j=Math.min(r.n-1,Math.floor(i*r.n/r.length));
+       while(j>0&&i<r.rows[j].d)j--;
+       while(j<r.n-1&&i>r.rows[j+1].d)j++;
+       const a=r.rows[j],b=r.rows[j+1],t=clamp((i-a.d)/a.length,0,1);
+       const x=R8.lerp(a.x+a.u*w,b.x+b.u*w,t),z=R8.lerp(a.z+a.v*w,b.z+b.v*w,t);
+       return [x,road.check(x,z,.06,1e4)+.037,z]
+    };
+    const start=r.landing+1.4,mid=at(r.full*.44,0);
+    const far=model(R8.visibility(group('慢行外街 · '+r.name,root),...mid,582),false);
+    const g=model(R8.visibility(group('沿路绿篱 · '+r.name,root),...mid,274),false);
+    const wall=(a,b,d,h,col,mat=plain)=>{
+       const l=hypot(a[0]-b[0],a[2]-b[2],a[1]-b[1]);
+       if(l<.09)return;
+       const c=a.map((x,k)=>(x+b[k])*.5),A=Math.atan2(b[0]-a[0],b[2]-a[2]);
+       far.panel(c[0],c[1]+h*.5-.019,c[2],d,h,l+.025,col,mat,0,[-Math.asin((b[1]-a[1])/l),A,0])
+    };
+    const sapling=(point,h,t,palm=false)=>{
+       const [x,y,z]=point;
+       const R=h*(.242+.075*t);
+       Canopy10.plant(vergeGarden.add,Canopy10.frame,x,y-.083,z,h,R,.86+.22*t,t*TAU,
+          color('#cbe8a3',.58+.44*t),color('#dbc598',.84+t*.31),Math.floor(t*4)%4,29,91,456);
+       bodyAt(x,z,.068*h,.068*h,y-.105,y+h*.726,'trunk');
+       canopyAt(x,z,R,y+h*.532,y+h*1.04)
+    };
+    const hedge=(point,scale,k)=>{
+       const [x,y,z]=point;
+       const mat=new T.Matrix4().makeRotationY(k*TAU).scale(new V(scale,scale*(.68+k*.35),scale)).setPosition(x,y-.063,z);
+       vergeGarden.add(archipelagoPlants.shrubs[k>.81?2:k>.38?1:0],archipelagoPlants.shrub,mat,color('#e4f2c0',1.+k*.17),0,61,false);
+    };
+    const lamp=(a,L)=>{
+       const [x,y,z]=a;
+       far.disc(x,y+.376,z,.085,.75,0x314847,plain,8);
+       far.disc(x,y+.681,z,.096,.118,0xffe6b2,glow,8);
+       if(L)bodyAt(x,z,.192,.192,y-.044,y+.76,'post')
+    };
+    // At the lake, the two walking ribbons curl into the local pavements.
+    // This end sits on the shared flat approach, before the first incline.
+    if(r.key==='east'){
+       const cx=road.lakeGate.cx+r.landing+4.43,cy=road.lakeGate.cz;
+       const H=r.start,outer=7.08,middle=(outer+24)*.5;
+       for(const sign of [-1,1]){
+          const boundary=(j,k)=>{
+             const t=PI*j/40;
+             const x=cx-(6.405-1.934*k)*sin(t);
+             const z=middle+.299*k-(24-middle-1.981*k)*cos(t);
+             return [x,H+.033,cy+sign*z]
+          };
+          const fan=[cx,H+.033,cy+sign*(middle+.299)];
+          for(let j=0;j<40;j++){
+             const p=boundary(j,0),a=boundary(j,1),b=boundary(j+1,1),q=boundary(j+1,0);
+             const lip=boundary(j,.94),tip=boundary(j+1,.94);
+             const orient=(A,B,C,D,col,mat)=>sign>0?far.face(A,B,C,D,col,mat):far.face(D,C,B,A,col,mat);
+             orient(p,lip,tip,q,0xd9cdb7,R8.travertine);
+             orient(lip,a,b,tip,0x928672,plain);
+             if(sign>0)far.face(a,fan,b,b,0x607b48,meadow103);
+             else far.face(b,fan,a,a,0x607b48,meadow103);
+             far.face(q,p,[p[0],H-.061,p[2]],[q[0],H-.061,q[2]],0xb6a98e)
+          }
+          // Tangent connection from the arm crosswalk into the garden.
+          for(let j=18;j<22;j++){
+             const a=boundary(j,0),b=boundary(j+1,0);
+             far.face(a,b,[843.76,H+.033,b[2]],[843.76,H+.033,a[2]],0xdbcdb8,R8.travertine)
+          }
+          sapling([cx-1.999,H+.031,cy+sign*15.67],6.632,.431+sign*.319);
+          for(let i=0;i<12;i++){
+              const a=TAU*i/12;
+              hedge([cx-1.961+1.39*cos(a),H+.034,cy+sign*15.67+3.716*sin(a)],.908+.426*hash(i,73),hash(i,19))
+          }
+          for(const a of [7,31])lamp(boundary(a,1.18),true)
+       }
+    }
+    // Use two continuous terraces, set back from the 2.14 m footpath.
+    for(const sign of [-1,1]){
+       const end=r.full*.69;
+       for(let j=0;j<34;j++){
+          const d=start+(end-start)*j/34,t=start+(end-start)*(j+1)/34;
+          const A=r.profile(d),B=r.profile(t);
+          const u=A.w+4.06,v=B.w+4.06;
+          if(max(u,v)>20)break;
+          if(j%13===7||j%13===8)continue;
+          wall(at(d,sign*u),at(t,sign*v),.163,.179,0xdbc9a6,R8.travertine);
+          if(garden)wall(at(d,sign*21.464),at(t,sign*21.464),.17,.141,0xb19a7a,R8.travertine);
+          for(let k=0;k<3;k++){
+             const f=(k+.47)/3;
+             const M=R8.lerp(u,v,f),a=R8.lerp(d,t,f),b=hash(k+j*4,sign+17);
+             if(garden)hedge(at(a,sign*(M+.69+.39*b)),.84+.69*b,b);
+             else if(j%4!==0)hedge(at(a,sign*(M+.59+.14*b)),.89+.47*b,b)
+          }
+       }
+       // Two interlaced rows in the reclaimed strip. Curve the planted
+       // edge as each of the old inward lanes merges into its neighbour.
+       for(let i=0;i<13;i++){
+          const d=start+4.9+i*9.36+(sign>0?0:3.042),w=r.profile(d).w+4.46;
+          if(w>=18.62||d>end+2.6)break;
+          const t=hash(i+341,sign+5);
+          let n=0;
+          for(let off of [10.75,14.,17.25,20.375]){
+             if(w+1.02>off||off>20.9||!garden&&(off<13.8||off>18))continue;
+             if(garden&&t>.4&&off===14)continue;
+             const l=d+1.61*sin(off*.413+i*.98);
+             const u=at(l,sign*off);
+             if(garden){
+                if(i%3!==1||off===17.25)sapling(u,4.37+2.74*t,hash(i+931,off));
+                for(let k=0;k<4;k++){
+                   const a=hash(k+i*17,off);
+                   hedge(at(l-.91+.62*k,(off+.788*sin(a*TAU))*sign),1.14+.61*a,a)
+                }
+                for(let j=0;j<3;j++){
+                   const b=at(l+.629*(j-1),sign*(off-.83));
+                   g.bulb(b[0],b[1]+.21,b[2],.369,.269,.388,j%2?0xd9956b:0xd7b56a,plain)
+                }
+             }else if(n===0&&i%2===0){
+                // The two marine bridges keep clear seats facing the water.
+                const L=at(l-.942,sign*off),H=at(l+.942,sign*off);
+                const a=Math.atan2(H[0]-L[0],H[2]-L[2]);
+                const [x,y,z]=u;
+                for(let j=-2;j<=2;j++){
+                   const r=off+.121*j,b=at(l,sign*r);
+                   g.panel(b[0],y+.522,b[2],.111,.063,1.86,0x997353,R8.ipe,.012,[0,a,0])
+                }
+                for(let j of [-1,1]){
+                   const v=at(l+.633*j,sign*off);
+                   g.panel(v[0],y+.214,v[2],.568,.63,.137,0x53666a,plain,.022,[0,a,0])
+                }
+                bodyAt(x,z,.61,1.86,y-.109,y+.566,'seat',a/rad)
+             }
+             n++
+          }
+          if(w<16.76&&i%2===0)lamp(at(d,sign*20.374),true)
+       }
+    }
+    far.end();g.end()
+ }
+
  const span=(r,u,y=0,d=0)=>[r.x+u*r.u+d*r.dx,r.h+y,r.z+u*r.v+d*r.dz];
  const V3=(r,u,y,d=0)=>new V(...span(r,u,y,d));
  // A 48 m throat needs the western road's straight approach, beyond the
@@ -317,7 +671,7 @@ const CoastLink100=(()=>{
     const west=mouthBand(a,1),south=mouthBand(b,-1),north=v=>span(n,v);
     const outline=[];
     function corner(start,finish,k,s,u,v,fence){
-       const A=start(k*(start===north?20.5:5)),B=finish(s*(finish===north?20.5:5));
+       const A=start(k*(start===north?path.entry.w:5)),B=finish(s*(finish===north?path.entry.w:5));
        const C=start(k*(start===north?24:8),start===north?.034:.048);
        const D=finish(s*(finish===north?24:8),finish===north?.034:.048);
        const inner=t=>{
@@ -329,8 +683,8 @@ const CoastLink100=(()=>{
          const p=inner(t),q=mix(C,D,t);
          const r=.133+.083*(start===north?1-t:finish===north?t:0);
          const w=hypot(q[0]-p[0],q[2]-p[2]);
-         const edge=t===0?start(k*(start===north?20.716:5.133)):
-          t===1?finish(s*(finish===north?20.716:5.133)):mix(p,q,min(.55,r/w));
+         const edge=t===0?start(k*(start===north?path.entry.verge:5.133)):
+          t===1?finish(s*(finish===north?path.entry.verge:5.133)):mix(p,q,min(.55,r/w));
          edge[1]=p[1];
          return {p,q,edge}
        };
@@ -370,8 +724,8 @@ const CoastLink100=(()=>{
        }
     }
     corner(west,south,1,1,[-199.5,-520],[-191.85,-518]);
-    corner(south,north,-1,1,[-181.64,-518.4],[-164.5,-519.81],true);
-    corner(north,west,-1,-1,[-205.5,-518.38],[-215.95,-530]);
+    corner(south,north,-1,1,[-181.64,-518.4],[-178.76,-520.2],true);
+    corner(north,west,-1,-1,[-191.24,-517.76],[-215.95,-530]);
     // The entrance is concave, so triangulate the open asphalt instead of
     // projecting a hub fan through a kerb or underneath the incoming road.
     const tris=T.ShapeUtils.triangulateShape(outline.map(p=>new T.Vector2(p[0],p[2])),[]);
@@ -388,9 +742,7 @@ const CoastLink100=(()=>{
  // The 48 m bank can be strongly skewed. Clip in XZ to the very diagonal
  // used by check(), then recover each triangle's own supporting height.
  const cross=(p,q)=>p[0]*q[1]-p[1]*q[0],tar=0x556377;
- const stripes=[1.11,1.13,4.21,4.24,5.42,5.79,6.1,9.82,10.74,11.12,11.214,11.276,11.364,11.49,11.72,14.07];
- for(let j=0;j<7;j++)stripes.push(1.37+j*.419,1.443+j*.419);
- stripes.sort((a,b)=>a-b);
+
  function inlay(m,r,j,begin,mouth,marks,stations,joins){
    const a=r.rows[j-1],b=r.rows[j],length=r.length;
    const P=span(a,-24),Q=span(b,-24),R=span(b,24),S=span(a,24);
@@ -399,7 +751,8 @@ const CoastLink100=(()=>{
    const low=begin?a.d:length-b.d,high=begin?b.d:length-a.d;
    const d0=joins?.medianRise?.(j-1)??1,d1=joins?.medianRise?.(j)??1;
    const open=mouth||d0===0&&d1===0;
-   const landing=low<5.79,noLines=open||landing;
+   const taper=low<r.full;
+   const landing=low<5.79,noLines=open||landing||taper;
    const sign=begin?1:-1,dy=b.h-a.h;
    const split=(Math.abs(dy)>.000001||d0!==d1)&&Math.abs(D-E)>.000001;
    const unit=(t,v)=>{
@@ -413,13 +766,19 @@ const CoastLink100=(()=>{
        const t=!split?p[2]:side>0?(cross(p,c)+cross(q,p))/D:cross(p,s)/E;
        return [P[0]+p[0],a.h+dy*t+(offset?offset(p,t):0),P[2]+p[1]]
      });
+     // Painted bands replace the asphalt, so keep them in its measured
+     // road mesh as well. A finite material code carries the exact dye,
+     // not a second coplanar surface that disappears under an oblique ray.
+     const dye=offset||mat!==plain?-2:
+          col===ivory?-4:col===amber?-5:col===0x348784?-6:col===0x929580?-7:
+          col===0xb8ae95?-8:col===0x819372?-9:col===0xe8b654?-5:-2;
      const quad=(i,k,l,n)=>{
-       m.face(xyz[i],xyz[k],xyz[l],xyz[n],col,mat);
-       if(mat!==coaches)return;
+       m.face(xyz[i],xyz[k],xyz[l],xyz[n],col,dye< -2?coaches:mat);
+       if(mat!==coaches&&dye===-2)return;
        for(const d of [i,k,l,n]){
           const p=points[d],t=a.d+(b.d-a.d)*p[2];
           marks.push(p[3],t);
-          stations.push(-2,noLines?-1:t,noLines?-1:length-t)
+          stations.push(dye,noLines?-1:t,noLines?-1:length-t)
        }
      };
      const area=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
@@ -489,7 +848,15 @@ const CoastLink100=(()=>{
    if(joins&&planted)a.island10=[d0,d1-d0];
    const fine=low<14.071,queue=fine?[]:null,knots=fine?new Map():null;
    const breaks=[low];
-   if(low<14.071)for(const d of stripes)if(d>low+.00001&&d<high-.00001)breaks.push(d);
+   if(taper){
+     for(let d of [.23,1.01,1.13,4.21,5.42,5.79,6.1,8.02,13.01,18,23.2]){
+        d+=r.landing;
+        if(d>low+.00001&&d<high-.00001)breaks.push(d)
+     }
+     for(let d=Math.floor(low/3+1)*3;d<high-.00001;d+=3)if(d>low+.00001)breaks.push(d);
+     breaks.sort((a,b)=>a-b);
+     for(let i=breaks.length-1;i>0;i--)if(breaks[i]-breaks[i-1]<.002)breaks.splice(i,1)
+   }
    breaks.push(high);
    for(let i=1;i<breaks.length;i++){
      const l=breaks[i-1],h=breaks[i],mid=(l+h)/2;
@@ -501,67 +868,109 @@ const CoastLink100=(()=>{
        knots.get(l).add(u).add(v);knots.get(h).add(U).add(V);
        queue.push({l,h,u,v,U,V,col,mat,y})
      };
-     if(mid>1.13&&mid<4.21){
-       let x=-20.5;
-       for(let k=-24;k<=24;k++){
-         const u=k*.836-.224,v=k*.836+.224;
-         band(x,u);band(u,v,ivory);x=v
-       }
-       band(x,20.5)
-     }else if(mid>5.42&&mid<5.79){
-       band(-20.5,1.14);band(1.14,20.26,ivory);band(20.26,20.5)
-     }else{
-       if(planted)band(-.716,.716,j%3?0x497143:0x5c7847,plain,turf);
-       else if(mid>6.1&&!open)band(-1,1,0x52744d);
-       else band(-1,1);
-       for(const dir of [-1,1]){
-         const lane=(u,v,col,mat,y)=>band(dir<0?-v:u,dir<0?-u:v,col,mat,y);
-         if(planted)lane(.716,1,0xaaa797,plain,stone);
-         if(mid>6.1&&!open){
-           lane(1,1.054);lane(1.054,1.18,amber)
-         }else lane(1,1.18);
-         if(dir>0&&mid>9.82&&mid<14.07){
-           // Piecewise trapezoids give each arrow one boundary, even
-           // where a shaft and its arrowhead share a station.
-           let a=1.18,b=1.18;
-           for(const [k,w] of Boulevard10.lanes.entries()){
-             const turn=socket?(k===0?0:k<3?-1:1):r.key==='west'?(k<3?0:1):k<2?0:-1;
-             const x=w-turn*.47;
-             function ink(L,H,U=L,V=H){
-               band(a,L,tar,coaches,null,b,U);band(L,H,ivory,plain,null,U,V);a=H;b=V
+     if(taper){
+       // Taper the live carriageway against the same metric curve as the
+       // coach. The parking apron, cycle track and pavement consume the freed
+       // width; none of the former six arrows points at a promenade.
+       const A=r.profile(l),B=r.profile(h);
+       const on=mid-r.landing;
+       const crossing=on>1.13&&on<4.21,cyclePass=socket&&on>.23&&on<1.01;
+       const hold=on>5.42&&on<5.79;
+       const throat=socket||r.key==='reef';
+       const central=t=>throat?.757+.243*R8.smooth(5,24,t):
+          .134+.866*R8.smooth(4,24,t);
+       const M=central(l-r.landing),N=central(h-r.landing);
+       if(planted){
+           band(-1,-.716,0xaaa797,plain,stone);
+           band(-.716,.716,j%3?0x497143:0x5c7847,plain,turf);
+           band(.716,1,0xaaa797,plain,stone)
+       }else if(crossing){
+           band(-M,M,tar,coaches,null,-N,N)
+       }else if(on<5.42){
+           band(-M,M,throat?0xb8ae95:0xe8b654,plain,null,-N,N)
+       }else band(-M,M,0x819372,plain,null,-N,N);
+       for(const k of [-1,1]){
+          const side=(a,b,c,d,col=tar,mat=col===tar?coaches:plain,y=null)=>{
+             if(k<0)band(-b,-a,col,mat,y,-d,-c);
+             else band(a,b,col,mat,y,c,d)
+          };
+          const L=A.w,H=B.w;
+          if(cyclePass){
+             for(let i=0;i<5;i++){
+                const edge=(q,U,v)=>q+(U-q)*(i+v)/5;
+                side(edge(M,L,0),edge(M,L,.789),edge(N,H,0),edge(N,H,.789),0x348784);
+                side(edge(M,L,.789),edge(M,L,1),edge(N,H,.789),edge(N,H,1))
              }
-             if(!turn){
-               const size=d=>mid<11.49?.017+.502*(d-9.82)/1.67:.132;
-               ink(x-size(l),x+size(l),x-size(h),x+size(h))
-             }else{
-               const head=mid>10.74&&mid<11.72,elbow=mid>=11.12&&mid<=11.364,stem=mid>11.364;
-               const tip=d=>.682+.939*Math.min(1,(d-10.74)/.474,(11.72-d)/.444);
-               if(turn>0&&stem)ink(x-.132,x+.132);
-               if(head){
-                 const root=elbow?-.132:.682;
-                 if(turn>0)ink(x+root,x+tip(l),x+root,x+tip(h));
-                 else ink(x-tip(l),x-root,x-tip(h),x-root)
-               }
-               if(turn<0&&stem)ink(x-.132,x+.132)
+          }else if(crossing){
+             const n=r.key==='airport'?9:r.key==='east'?4:7;
+             for(let i=0;i<n;i++){
+                const at=(m,w,v)=>m+(w-m)*(i+v)/n;
+                side(at(M,L,0),at(M,L,.236),at(N,H,0),at(N,H,.236));
+                side(at(M,L,.236),at(M,L,.744),at(N,H,.236),at(N,H,.744),ivory);
+                side(at(M,L,.744),at(M,L,1),at(N,H,.744),at(N,H,1))
              }
-           }
-           band(a,20.204,tar,coaches,null,b,20.204)
-         }else lane(1.18,20.204);
-         lane(20.204,20.352,mouth&&sign*dir<0?tar:ivory);lane(20.352,20.5)
+          }else if(hold&&k>0){
+             side(M,M+.1,N,N+.1);
+             side(M+.1,L-.21,N+.1,H-.21,ivory);
+             side(L-.21,L,H-.21,H)
+          }else{
+             const amberWidth=on<4.28?0:.133;
+             let lower=M+amberWidth,upper=N+amberWidth;
+             if(amberWidth)side(M,lower,N,upper,amber);
+             const split=(a,b,col=tar)=>{
+                const c=max(lower,a),d=max(upper,b);
+                side(lower,c,upper,d,col);lower=c;upper=d
+             };
+             // Keep full-size lanes at the outside of every turn. Inner
+             // lanes merge one at a time. No pinched lane over the zebra.
+             for(let i=5;i>=1;i--){
+                const inA=L-3.25*i,inB=H-3.25*i;
+                const rem=.5*(inA+inB-M-N);
+                if(rem<.29||on<8)continue;
+                const closed=rem<2.02;
+                if(closed){
+                   const f=((Math.floor(mid/.99)+1)%2);
+                   split(inA-.089,inB-.089,f?0x929580:tar)
+                }else split(inA-.089,inB-.089);
+                split(inA+.076,inB+.076,closed||on<20||Math.floor(mid/3)%2===0?ivory:tar)
+             }
+             split(L-.225,H-.225);
+             split(L-.113,H-.113,ivory);
+             split(L,H)
+          }
+          const paper=0xd9cdb7;
+          side(L,A.verge,H,B.verge,ivory,plain,walk);
+          side(A.verge,A.cycle,B.verge,B.cycle,0x3e827d,plain,walk);
+          const wide=t=>min(24,t.cycle+2.139);
+          const tint=crossing?0xd7b06e:paper;
+          side(A.cycle,wide(A),B.cycle,wide(B),tint,R8.travertine,walk);
+          const wa=wide(A),wb=wide(B),halfA=min(24,wa+.19),halfB=min(24,wb+.19);
+          // Deck shoulders become scenic walks. On land retain a broad
+          // planted buffer between crossing traffic and the outer lamps.
+          const garden=socket||r.key==='airport';
+          const finish=garden?0x607b48:0xb9ad9c;
+          if(wa<23.99999||wb<23.99999){
+             side(wa,halfA,wb,halfB,0x9c987f,plain,walk);
+             const end=t=>max(t,21.72);
+             side(halfA,end(halfA),halfB,end(halfB),finish,garden?meadow103:R8.travertine,walk);
+             side(end(halfA),24,end(halfB),24,paper,R8.travertine,walk)
+          }
        }
+       continue
      }
-     for(const k of [-1,1]){
-       if(mouth&&sign*k<0)continue;
-       const strip=(u,v,c,mat=plain)=>band(k<0?-v:u,k<0?-u:v,c,mat,walk);
-       strip(20.5,20.716,ivory);strip(20.716,21.861,0x3e827d);
-       const paving=0xd9cdb7;
-       if(mid>1.11&&mid<4.24){
-         // Keep yellow tactile ribs on the stone walk, off the bicycle lane.
-         const ridged=mid>=1.37&&mid<4.0&&(mid-1.37)%.419<.073;
-         strip(21.861,22.024,paving,R8.travertine);
-         strip(22.024,22.794,ridged?0x8d6c47:0xe9b563);
-         strip(22.794,24,paving,R8.travertine)
-       }else strip(21.861,24,paving,R8.travertine)
+     // Away from a terminal the highway remains at its full width.
+     if(planted)band(-.716,.716,j%3?0x497143:0x5c7847,plain,turf);
+     else band(-1,1,open?tar:0x52744d);
+     for(const dir of [-1,1]){
+       const lane=(u,v,col,mat,y)=>band(dir<0?-v:u,dir<0?-u:v,col,mat,y);
+       if(planted)lane(.716,1,0xaaa797,plain,stone);
+       if(!open){lane(1,1.054);lane(1.054,1.18,amber)}
+       else lane(1,1.18);
+       lane(1.18,20.204);
+       lane(20.204,20.352,mouth&&sign*dir<0?tar:ivory);lane(20.352,20.5);
+       if(mouth&&sign*dir<0)continue;
+       lane(20.5,20.716,ivory,plain,walk);lane(20.716,21.861,0x3e827d,plain,walk);
+       lane(21.861,24,0xd9cdb7,R8.travertine,walk)
      }
    }
    if(fine){
@@ -574,7 +983,8 @@ const CoastLink100=(()=>{
    }
    for(const k of [-1,1]){
       if(!mouth||sign*k>0){
-        riser(k*20.5,null,walk,0xc9cdca);riser(k*24,null,walk,0xa49f90)
+        if(!taper)riser(k*20.5,null,walk,0xc9cdca);
+        riser(k*24,null,walk,0xa49f90)
       }
       if(!planted)continue;
       riser(k*.716,stone,turf,0x8d9284);riser(k,null,stone,0x899093)
@@ -616,12 +1026,9 @@ const CoastLink100=(()=>{
        const strip=(g,l,r,t,c,mix=plain,repeat=1)=>g.face(span(a,l*a.w,t),span(b,l*b.w,t),span(b,r*b.w,t),span(a,r*a.w,t),c,mix);
        const mouth=joins&&joins.openJunction(j-1);
        const stop=joins&&min(abs(j-.5-joins.west.i),abs(j-.5-joins.east.i));
+       if(j<=path.startRow)continue;
        inlay(m,path,j,begin,mouth,marks,stations,joins);
-       if(key==='reef'&&j===n)for(let k of [-1,1]){
-          // ReefGate10 begins with a flush 12 m centre between the two
-          // stone apron edges. Close their 34 mm toes outside that centre.
-          m.face(span(b,k*6),span(b,k*20.5),span(b,k*20.5,.034),span(b,k*6,.034),0xbab3a7)
-       }
+       // The terminal's full 12 m live width meets ReefGate10 flush.
        for(let k of [-1,1]){
           const e=k*a.w,v=k*b.w,p0=span(a,e),p1=span(b,v);
           const d=deck?.888:max(.411,h-min(a.low,b.low)+.27);
@@ -676,12 +1083,23 @@ const CoastLink100=(()=>{
        if(j>=endpoint){
           const cluster=m.end();
           const g=cluster.children.find(o=>o.material===coaches).geometry;
+          // R8.face emits two index triples even for a clipped triangle.
+          // Drop that repeated last corner, and any sub-pixel sliver which
+          // rounded to an edge at the Float32 world-coordinate precision.
+          const ix=g.index.array,pt=g.attributes.position,faces=[];
+          for(let k=0;k<ix.length;k+=3){
+             const l=ix[k],b=ix[k+1],c=ix[k+2],x=pt.getX(l),z=pt.getZ(l);
+             const area=(pt.getX(b)-x)*(pt.getZ(c)-z)-(pt.getX(c)-x)*(pt.getZ(b)-z);
+             if(abs(area)>1e-8)faces.push(l,b,c)
+          }
+          if(faces.length!==ix.length)g.setIndex(faces);
           if(g.attributes.position.count*2!==marks.length)throw Error('海岸大道断面 '+key);
           g.setAttribute('uv',new T.Float32BufferAttribute(marks,2));
           g.setAttribute('zone100',new T.Float32BufferAttribute(stations,3));
           f.end();m=f=null
        }
     }
+    border103(path);
     // The long, pier-free section over the ferry channel is hung from
     // curved steel ribs with vertical stainless-steel hangers.
     if(id===2){
@@ -708,6 +1126,7 @@ const CoastLink100=(()=>{
        }
     }
  }
+ vergeGarden?.finish();
  const surfaceAt100=(x,z,y)=>road.check(x,z,.039,y??1e5);
  game.surface((x,z,y)=>road.check(x,z,.039,y??1e5,true));
  detailCallbacks.push(()=>{glow.emissiveIntensity=.13+nightMix.value*1.789});

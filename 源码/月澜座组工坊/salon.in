@@ -1,0 +1,90 @@
+// 月澜湾 · 回湾软座。Four closed shells, each with independent seat pads.
+// Original Blender 4.5 meshes, glTF +Y up, front +Z. UVs tile in metres.
+// Bypass R8.model so it cannot discard the MikkTSpace frame at a seam.
+const LagunaSalon45=(()=>{
+ const patterns=/*DATA45*/null;
+ const cache=new Map(),materials=new Map();
+ const tone=(c,finish)=>{
+  if(materials.has(c))return materials.get(c);
+  const m=Upholstery103.material(finish(R8.plain,'回湾布样'));
+  m.name='月澜 · 双股亚麻扶手';m.color.setHex(c);
+  const old=m.onBeforeCompile,key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+'/cove45';
+  m.onBeforeCompile=function(sh,...args){
+   old.call(this,sh,...args);
+   sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',[
+     '#include <color_fragment>',
+     '#ifdef USE_NORMALMAP',
+     'if(vNormalMapUv.y>16.){',
+     ' vec3 coveBinding=mix(vec3(.807,.713,.567),vec3(.15,.202,.219),smoothstep(.26,.547,diffuseColor.g));',
+     ' diffuseColor.rgb=mix(diffuseColor.rgb,coveBinding,.693);',
+     '}',
+     '#endif'
+   ].join('\n'))
+  };
+  materials.set(c,m);return m
+ };
+ function piece(k,tier){
+  const tag=2*k+tier;
+  if(cache.has(tag))return cache.get(tag);
+  const [origin,span,n,ic,data]=patterns[k][tier+1],b=islandBytes(data),
+   u=new Uint8Array(b),r=new DataView(b),pos=new Float32Array(n*3),col=new Uint8Array(n*3),
+   uv=new Float32Array(n*2),nor=new Int16Array(n*3),tan=new Int16Array(n*4),ix=new Uint16Array(ic);
+  let at=0;
+  function oct(i,out,l){
+   let x=u[i]/127.5-1,y=u[i+1]/127.5-1,z=1-Math.abs(x)-Math.abs(y);
+   if(z<0){const q=x;x=(1-Math.abs(y))*(x<0?-1:1);y=(1-Math.abs(q))*(y<0?-1:1)}
+   const h=32767/Math.sqrt(x*x+y*y+z*z);
+   out[l]=Math.round(x*h);out[l+1]=Math.round(y*h);out[l+2]=Math.round(z*h)
+  }
+  for(let i=0;i<n;i++,at+=15){
+   const a=i*3,c=i*4,region=u[at+14]>>1;
+   for(let j=0;j<3;j++)pos[a+j]=origin[j]+span[j]*r.getUint16(at+2*j,true)/65535;
+   // Integer repeat offsets distinguish the piping without a second material.
+   uv[i*2]=r.getInt16(at+6,true)/512;
+   uv[i*2+1]=r.getInt16(at+8,true)/512+(region===1?29:-11);
+   oct(at+10,nor,a);oct(at+12,tan,c);
+   const dot=(nor[a]*tan[c]+nor[a+1]*tan[c+1]+nor[a+2]*tan[c+2])/(nor[a]**2+nor[a+1]**2+nor[a+2]**2);
+   const x=tan[c]-dot*nor[a],y=tan[c+1]-dot*nor[a+1],z=tan[c+2]-dot*nor[a+2],l=32767/Math.sqrt(x*x+y*y+z*z);
+   tan[c]=Math.round(x*l);tan[c+1]=Math.round(y*l);tan[c+2]=Math.round(z*l);tan[c+3]=u[at+14]&1?-32767:32767;
+   const h=pos[a+1],d=pos[a+2],crease=Math.exp(-Math.abs(h-.304)*17);
+   const occlusion=1-.177*crease-.103*Math.exp(-Math.abs(h-.425)*14-Math.abs(d+.25)*12);
+   const hem=region===2?1-.108*Math.max(0,Math.min(1,(.591-h)/.295)):1;
+   col.fill(Math.round(255*hem*occlusion),a,a+3)
+  }
+  for(let i=0,last=0;i<ic;i++){
+   let j=0,val=0,byte;
+   do{byte=u[at++];val|=(byte&127)<<j;j+=7}while(byte&128);
+   last+=(val>>>1)^-(val&1);ix[i]=last
+  }
+  const g=new T.BufferGeometry();g.name='回湾座 '+k+' / '+tier;
+  for(const [name,arr,size,normalized] of [['position',pos,3,false],['normal',nor,3,true],['tangent',tan,4,true],['color',col,3,true],['uv',uv,2,false]])
+   g.setAttribute(name,new T.BufferAttribute(arr,size,normalized));
+  g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingSphere();g.computeBoundingBox();
+  patterns[k][tier+1]=null;cache.set(tag,g);return g
+ }
+ function add(parent,settings,tint,finish){
+  const [x,z,w,a]=settings,k=w<1.663?0:w<2.363?1:w<3.322?2:3;
+  const o=R8.draw(parent,piece(k,0),tone(tint,finish),'月澜 · 连续软座 '+k,false);
+  o.position.set(x,.033,z);o.scale.x=w/patterns[k][0];o.rotation.y=a;
+  return {o,x,z,k,tier:0}
+ }
+ function update(r,x,h,z,q){
+  if(!r||!r.near.visible)return;
+  const light=q===0||(typeof liteDevice!=='undefined'&&liteDevice);
+  for(let item of r.upholstery45){
+   const dist=(item.x-x)**2+(item.z-z)**2+(h-r.y-.69)**2;
+   const tier=+( !light && dist<((q===1?3.337:6.282)+(item.tier?.491:0))**2 );
+   if(tier!==item.tier){item.o.geometry=piece(item.k,tier);item.tier=tier}
+  }
+ }
+ function usage(){
+  let bytes=0;
+  for(const g of cache.values()){
+   for(const a of Object.values(g.attributes))bytes+=a.array.byteLength;
+   bytes+=g.index.array.byteLength
+  }
+  return {geometries:cache.size,bytes}
+ }
+ return {add,update,usage}
+})();

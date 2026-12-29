@@ -1,0 +1,142 @@
+// Two offline shop prototypes from TideGoods36.blend. Install after
+// shopfront10.js. Geometry is instantiated by the existing stock manager.
+const CounterGoods36=(()=>{
+ 'use strict';
+ const sources=/*MESHES*/null;
+ const surface=/*SURFACES*/null;
+ const entries=new Map();
+ const albedo=modelMap('潮汐 · 织纹与盐晶',surface.Albedo);
+ const relief=modelMap('潮汐 · 材质切线法线',surface.Normal,true);
+ const orm=modelMap('潮汐 · 粗糙度与金属度',surface.ORM,true);
+ surface.Albedo=surface.Normal=surface.ORM=null;
+ let opaque,shell;
+ // A local, direction-dependent sky and window return on the shop samples.
+ // No capture, scene traverse, cloned room, independent timer or extra lamp.
+ function finish(glass){
+   if(glass?shell:opaque)return glass?shell:opaque;
+   const m=glass?new T.MeshPhongMaterial({color:0xbce2d3,transparent:true,depthWrite:false,side:T.FrontSide,
+            opacity:.14,shininess:112,specular:0x65716d}):
+      new T.MeshStandardMaterial({map:albedo,normalMap:relief,normalScale:new T.Vector2(.86,.86),
+         metalnessMap:orm,metalness:1,roughnessMap:orm,roughness:1,vertexColors:true,side:T.DoubleSide});
+   m.name=glass?'海雾 · 棱面香氛试样':'风帆 · 海盐与织物';
+   m.customProgramCacheKey=()=>glass?'pos36/bottle1':'pos36/canvas1';
+   m.onBeforeCompile=shader=>{
+      shader.uniforms.coveDay36={value:islandTextures.skyDay};
+      shader.uniforms.coveDusk36=nightMix;
+      shader.fragmentShader='uniform sampler2D coveDay36; uniform float coveDusk36;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       vec3 view36=normalize(vViewPosition);
+       vec3 ray36=inverseTransformDirection(reflect(-view36,normal),viewMatrix);
+       float edge36=1.-clamp(abs(dot(normal,view36)),0.,1.);
+       vec2 env36=vec2(.17615+atan(ray36.z,ray36.x+.000001)*.15915494,.517+.29603*asin(clamp(ray36.y,0.,.99999)));
+       vec3 sky36=mix(texture2D(coveDay36,env36).rgb,vec3(.037,.047,.09),coveDusk36);
+       vec3 shelf36=mix(vec3(.156,.136,.108),vec3(.109,.071,.056),coveDusk36);
+       float slat36=1.-smoothstep(.019,.072,abs(ray36.y+.083*ray36.x-.418));
+       vec3 lamp36=mix(vec3(1.,.95,.817),vec3(1.,.69,.394),coveDusk36);
+       vec3 envLight36=mix(shelf36,sky36,smoothstep(-.24,.46,ray36.y))+lamp36*slat36;
+       ${glass?`
+       float f36=.039+.961*pow(edge36,5.);
+       outgoingLight=outgoingLight*.146+envLight36*vec3(.653,.804,.771)*(.534+f36);
+       diffuseColor.a=clamp(.086+f36*.684+slat36*.187,.1,.72);
+       `:`
+       vec3 tint36=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);
+       float gloss36=1.-.82*roughnessFactor;
+       vec3 fill36=diffuseColor.rgb*mix(vec3(.143,.167,.181),vec3(.198,.131,.089),coveDusk36);
+       outgoingLight+=fill36+envLight36*(tint36+.126*edge36*edge36)*gloss36*gloss36;
+       `}
+       #include <opaque_fragment>`)
+   };
+   if(glass)shell=m;else opaque=m;
+   return m
+ }
+ function decode(rec,p){
+    const raw=key=>islandBytes(p[key]),s=rec.size,b=rec.origin;
+    const quant=new Uint16Array(raw('p')),positions=new Float32Array(quant.length),ao=new Uint8Array(raw('a'));
+    const paint=new Uint8Array(ao.length*3);
+    for(let i=0;i<quant.length;i++){
+       const k=i%3;positions[i]=b[k]+s[k]*(quant[i]/65535);
+       paint[i]=ao[Math.floor(i/3)]
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.BufferAttribute(positions,3));
+    g.setAttribute('normal',new T.BufferAttribute(new Int8Array(raw('n')),3,true));
+    g.setAttribute('tangent',new T.BufferAttribute(new Int8Array(raw('t')),4,true));
+    g.setAttribute('uv',new T.BufferAttribute(new Uint16Array(raw('uv')),2,true));
+    g.setAttribute('color',new T.BufferAttribute(paint,3,true));
+    g.setIndex(new T.BufferAttribute(new Uint16Array(raw('ix')),1));
+    g.computeBoundingBox();g.computeBoundingSphere();
+    return g
+ }
+ function geometry(key,i){
+    const rec=sources[key],e=entries.get(key);
+    if(!e.levels[i]){
+       e.levels[i]=rec.lods[i].map(p=>({g:decode(rec,p),m:finish(p.kind==='crystal')}));
+       rec.lods[i]=null
+    }
+    return e.levels[i]
+ }
+ function make(q,key){
+    if(!q.parent?.isObject3D||!Object.hasOwn(sources,key))return 0;
+    if(!entries.has(key))entries.set(key,{levels:[],near:false});
+    for(const part of geometry(key,1)){
+       const o=new T.Mesh(part.g,part.m);o.receiveShadow=true;o.name=part.m.name;
+       q.parent.add(o)
+    }
+    return sources[key].size[1]
+ }
+ // Small single-material proxies at the existing cull distance. Handles,
+ // bars and the sampler rest on the same shelf plane as the detailed mesh.
+ function outline(q,key){
+   if(key==='kit'){
+      const ink=0x164b53,teal=0x287875,ecru=0xe2c598;
+      q.panel(0,.154,-.02,.446,.308,.169,ink);
+      q.panel(0,.124,.089,.394,.191,.075,teal);
+      for(const s of [-1,1]){
+         q.panel(.137*s,.149,.126,.037,.201,.011,ecru);
+         q.panel(.111*s,.348,-.038,.031,.099,.038,ink)
+      }
+      q.panel(0,.386,-.038,.224,.031,.036,ink);
+      q.panel(0,.135,.131,.149,.082,.008,ecru);
+      return true
+   }
+   if(key==='soap'){
+      q.panel(0,.021,0,.45,.042,.28,0xab733e);
+      q.panel(-.078,.08,0,.242,.076,.187,0x72ac9d);
+      q.panel(-.076,.156,0,.234,.076,.177,0xe3cc9a);
+      q.panel(-.078,.123,.094,.133,.072,.009,0xf7e4bc);
+      q.disc(.126,.121,0,.069,.158,0xb46832,R8.plain,8);
+      q.disc(.126,.224,0,.031,.048,0xd9aa63,R8.plain,7);
+      q.disc(.126,.269,0,.039,.046,0x1f4541,R8.plain,7);
+      return true
+   }
+   return false
+ }
+ // Shopfront10 already decides which items are present, including the price
+ // signs and animated lift. Switch the geometry of its active batch only.
+ // Never cache instance matrices or change the order used by the picker.
+ function update(camera,quality=1){
+    if(!entries.size||!Shopfront10.root.visible)return;
+    const eye=camera.position;
+    for(const [key,entry] of entries){
+       const obj=Shopfront10.stock.get(key),first=obj?.detail[0]?.mesh;
+       if(!first?.visible||!first.count)continue;
+       const picked=Shopfront10.selection?.key===key;
+       let near=picked;
+       if(!picked&&first.count<=4){
+          const radius=(quality===0?1.21:quality===1?1.87:2.58)+(entry.near?.264:0);
+          const a=first.instanceMatrix.array;
+          for(let i=0;i<first.count*16;i+=16){
+             const dx=a[i+12]-eye.x,dy=a[i+13]+obj.height*.5-eye.y,dz=a[i+14]-eye.z;
+             if(dx*dx+dy*dy+dz*dz<radius*radius){near=true;break}
+          }
+       }
+       entry.near=near;
+       const set=geometry(key,near?0:1);
+       for(let i=0;i<set.length;i++){
+          const b=obj.detail[i],g=set[i].g;
+          if(b.mesh.geometry!==g){b.g=g;b.mesh.geometry=g;b.mesh.boundingSphere=null;b.mesh.boundingBox=null}
+       }
+    }
+ }
+ detailCallbacks.push(update);
+ return {make,outline,update}
+})();

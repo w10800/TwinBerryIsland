@@ -60,45 +60,109 @@ def smooth(a, b, x):
 def bell(x, w):
     return np.exp(-((x / w) ** 2))
 
-# lip seam height, forward plane, eye width, eye height, canthal tilt,
-# lower face taper. Pivots intentionally follow the original skinning.
+# Height of closed lips, mouth depth, socket width/height, outer eyelid
+# rake and chin height. Measure from an eye pivot, not the model's origin.
 LANDMARKS = {
-    "red":    (1.5469, .1215, 1.207, 1.293, .038, 1),
-    "guide":  (1.5451, .1217, 1.166, 1.229, .015, .74),
-    "host":   (1.5479, .1220, 1.182, 1.202, .055, .83),
-    "blue":   (1.5373, .1495, 1.164, 1.279, .029, .9),
-    "ranger": (1.5404, .1476, 1.141, 1.161, .032, .57),
-    "coach":  (1.5512, .1426, 1.105, 1.141, .043, .65)
+    "red":    (1.5517, .1215, 1.151, 1.174, -.006, .1005),
+    "guide":  (1.5502, .1217, 1.167, 1.201, .012, .098),
+    "host":   (1.5500, .1220, 1.149, 1.174, .035, .105),
+    "blue":   (1.5449, .1495, 1.131, 1.188, -.046, .104),
+    "ranger": (1.5463, .1476, 1.102, 1.205, -.024, .109),
+    "coach":  (1.5543, .1426, 1.109, 1.149, -.013, .105)
 }
+# The control cage is mirrored at the philtrum. Cubic interpolation runs
+# from the submental plane over the cheekbone to the skull behind the hair.
+# Horizontal cheek, jaw, chin and bridge controls are individual sculpts.
+FACE_CAGES = {
+    # half-breadths at chin, jaw corner, cheek and temple, then tip
+    # projection, bridge lift, lip width, and width of the neck root.
+    "red":   (.977, .946, .971, .992, -.004, .0013, .882, .762),
+    "guide": (1.031, .979, 1.019, 1., -.0034, .0004, .932, .846),
+    "host":  (.98, .936, .961, .984, -.0022, .0023, .914, .873),
+    "blue":  (1.072, 1.006, .976, .991, .0007, .0031, .956, .802),
+    "ranger":(1.061, 1.018, .992, .977, .0001, .0024, .991, .935),
+    "coach": (1.009, .992, .975, .995, -.001, .002, .915, .926)
+}
+SOURCE_MOUTH = dict(zip(CAST,(1.5469,1.5373,1.5451,1.5479,1.5404,1.5512)))
+SOURCE_CHIN = dict(zip(CAST,(.1094,.1181,.1098,.11,.1192,.114)))
+
+def cubic_field(x, stations, values):
+    # C1 Hermite interpolation avoids a corner at every sculpting plane.
+    t=np.asarray(stations);a=np.asarray(values)
+    d=np.gradient(a,t)
+    k=np.clip(np.searchsorted(t,x)-1,0,len(t)-2)
+    h=t[k+1]-t[k]
+    f=np.clip((x-t[k])/h,0,1)
+    return a[k]+(a[k+1]-a[k])*f*f*(3-2*f)+h*f*(1-f)*(d[k]*(1-f)-d[k+1]*f)
 
 def form(points, key, asset):
-    """Plane masks based on anatomical landmarks, kept off the UV seam."""
-    x, y, z = points.T
-    lip, _, sx, sy, tilt, power = LANDMARKS[key]
-    girl = key in FEMALE
-    ex, ey, ez = asset["eyes"][0]
-    ax, sign = abs(x), np.sign(x)
-    u, v, w = ax - ex, y - ey, z - ez
-    front = smooth(-.041, .008, w)
-    eye = smooth(-.009, .005, w) * (1 - smooth(.013, .027, abs(u))) * (1 - smooth(.006, .024, abs(v)))
-    mouth = bell(y - lip, .018) * bell(ax, .033) * front
-    nose = bell(v + .035, .016) * bell(ax, .019) * smooth(.013, .024, w)
-    bridge = bell(v + .012, .027) * bell(ax, .008) * front
-    jaw = bell(v + .078, .05) * smooth(.014, .05, ax) * smooth(-.156, -.053, w)
-    chin = bell(v + .104, .023) * smooth(-.031, .012, w)
-    neck = smooth(1.368, 1.474, y) * (1 - smooth(1.485, 1.54, y)) * smooth(-.208, -.127, w)
-    near = smooth(1.363, 1.408, y)
-    # Increase definition at the orbital rim and break the straight nasal
-    # profile. The lip seam and the lower jaw keep independent controls.
-    dx = eye * sign * u * (sx - 1) - power * (
-        x * ((.153 if girl else .107) * mouth + .178 * nose + .093 * neck) +
-        sign * (.0048 if girl else .0022) * jaw)
-    dy = eye * ((sy - 1) * v + tilt * u + (.00036 if girl else .0015))
-    dy -= power * ((y - lip) * .097 * mouth + (.0005 if girl else -.0034) * chin)
-    dy += .00134 * mouth * smooth(.013, .025, ax)
-    dz = power * (.0037 * bridge - .001 * nose - .0027 * mouth + .0021 * chin) - .0017 * jaw
-    dz += .0015 * bell(u, .021) * bell(v + .027, .017) * front
-    return points + np.column_stack((dx, dy, dz)) * near[:, None]
+    """Fit the head cage, then redraw the orbital and perioral loops.
+    Deform expression endpoints through the same field as the rest cage.
+    """
+    x,y,z = points.T
+    ex,ey,ez=asset["eyes"][0]
+    lip,_,sx,sy,tilt,chin=LANDMARKS[key]
+    tip,jaw,cheek,temple,project,ridge,bow,neck_width=FACE_CAGES[key]
+    v=y-ey;w=z-ez;ax=abs(x);u=ax-ex
+    girl=key in FEMALE
+    level=SOURCE_MOUTH[key]-ey
+    front=smooth(-.059,.004,w)
+    orbit=smooth(-.009,.005,w)*(1-smooth(.013,.028,abs(u)))*(1-smooth(.006,.025,abs(v)))
+    mouth=bell(v-level,.0175)*bell(ax,.032)*front
+    cheek_zone=smooth(-.119,-.059,w)*(1-smooth(.064,.083,ax))
+    shell=1+(cubic_field(v,[-.15,-.109,-.074,-.034,.005,.053],[1.,tip,jaw,cheek,temple,1.])-1)*cheek_zone
+    neck=(1-smooth(-.143,-.084,v))*smooth(-.229,-.156,v)*(1-smooth(.061,.087,ax))
+    width=shell+neck*(neck_width-1)
+    # Profile registration from glabella through the nose, the upper and
+    # lower vermilion, the labiomental crease, and the projecting chin.
+    nose=bell(v+.037,.016)*bell(x,.015)*smooth(.013,.025,w)
+    bridge=bell(v+.013,.028)*bell(x,.008)*front
+    lower=smooth(-.099,-.023,w)
+    plane=cubic_field(v,[-.155,-SOURCE_CHIN[key],level-.018,level,-.043,-.018,.016],
+                      [0.,SOURCE_CHIN[key]-chin,lip-SOURCE_MOUTH[key]+.001,lip-SOURCE_MOUTH[key],
+                       -.0014 if girl else .0014,0.,0.])
+    lip_fold=mouth*smooth(.009,.024,ax)
+    # Inset the masseter and curve the jaw inward smoothly on each side.
+    angle=bell(v+.077,.039)*smooth(-.093,-.038,w)*smooth(.017,.059,ax)
+    side_nose=bell(ax-.012,.0055)*bell(v+.040,.011)*front
+    dx=x*(width-1)+np.sign(x)*u*(sx-1)*orbit
+    dx+=x*((bow-1)*mouth-.10*nose)-np.sign(x)*(.0021 if girl else .0011)*angle
+    dy=lower*plane+orbit*((sy-1)*v+tilt*u+(.00051 if girl else .00172))
+    # Shape the arc of the upper lid and the medial canthus without
+    # shifting the tear duct when the blink target closes over the eye.
+    dy+=orbit*(.00062*bell(u,.0074)-.00031*bell(u-.011,.004))
+    dy+=.00116*lip_fold-.0015*nose
+    # Narrow nasal wings but maintain a soft, connected bridge in profile.
+    dz=ridge*bridge+project*nose-.0016*side_nose
+    dz-=.0035*mouth+.0017*angle
+    dz+=.0021*bell(v+.024,.023)*bell(u-.009,.021)*front
+    dz+=.0032*bell(v+.101,.017)*bell(x,.023)*front
+    # Ease the transition from the gonial angle underneath the chin.
+    dz+=.002*bell(v+.094,.011)*bell(x,.032)*front
+    dz-=.071*neck*(w+.062)
+    # Reduce the ridge of the lower lid while retaining the true sclera
+    # opening. The outer corner sweeps into the temple without a hard step.
+    lid_seat=bell(u,.015)*smooth(.007,.014,w)
+    lower_lid=bell(v+.007,.0047)*lid_seat
+    dz-=.00104*lower_lid
+    # Give the lower lid a shallow bowl. Raise the lateral canthus,
+    # allowing the central lid to meet the iris without a flat cutoff.
+    canthus=bell(u-.0104,.0056)*bell(v+.0046,.0044)*lid_seat
+    dy+=.00168*canthus-.00074*lower_lid*bell(u,.0083)
+    dy-=.00118*bell(u+.009,.004)*bell(v-.0003,.0028)*lid_seat
+    dy+=.00026*bell(u+.006,.008)*bell(v-.001,.003)*lid_seat
+    # Soften the angle below the ear and return some of the malar plane
+    # at three-quarter view. Keep the neck and shoulder binding intact.
+    dx+=np.sign(x)*bell(v+.046,.023)*smooth(.033,.064,ax)*smooth(-.085,-.032,w)*.00179
+    dz+=.00215*bell(v+.054,.024)*bell(ax-.041,.017)*front
+    # The neck is an open loop under the shirt. Tuck its outermost
+    # trapezius points into the collar where the head can turn.
+    taper=smooth(1.414,1.444,y)*(1.-smooth(1.479,1.494,y))
+    collar_limit=.043 if girl else .048
+    dx-=np.sign(x)*np.maximum(0.,abs(x+dx)-collar_limit)*taper*(1-smooth(.074,.097,ax))
+    weight=smooth(1.365,1.423,y)
+    return points+np.column_stack((dx,dy,dz))*weight[:,None]
+
 
 def variants(points, key, asset):
     """Corrective face keys share the topology of the fitted neutral mesh."""
@@ -130,15 +194,15 @@ def makeup_uv(points, key, asset):
     x, y, z = points.T
     cx, cy, iris, mouth, nose, lower = ((444, 383, 114, 625, 544, 765)
                                        if girl else (1333, 367, 117, 622, 541, 767))
-    eye_y = ey + (.00036 if girl else .0015)
-    # Piecewise alignment keeps the two inner canthi, nostrils and
-    # vermilion on their real landmarks after fitting different casts.
-    center = np.array([eye_y-.114 if girl else eye_y-.117, lip-.016, lip,
-                       lip+.009, eye_y-(.042 if girl else .046), eye_y-.016,
-                       eye_y, eye_y+.0165, eye_y+.055, eye_y+.103])
-    Y = np.interp(y, center, [lower+24, mouth+59, mouth, mouth-29, nose,
-                              cy+59, cy, cy-62, cy-191, cy-370])
-    X = abs(x) * (iris / ex)
-    X += (abs(x)*(.049 if girl else -.04)*3600) * bell(y-lip,.018)
-    X += abs(x)*280*bell(y-ey+.04,.015)*bell(x,.018)
-    return np.clip(np.column_stack(((cx+X*np.sign(x))/1774, 1.-Y/887)), 0., 1.)
+    # Align real lip and lid seams to the painted surfaces. Project
+    # outwards from the midline so each face has independent proportions.
+    eye_y=ey-(.00029 if girl else .00024)
+    slope=iris/ex
+    X=abs(x)*slope
+    lip_x=smooth(.0,.023,abs(x))
+    X*=1+(.055 if girl else -.024)*bell(y-lip,.017)
+    X+=abs(x)*263*bell(y-ey+.043,.012)*bell(x,.019)
+    center=[ey-LANDMARKS[key][-1]-.011,lip-.013,lip,lip+.009,ey-(.043 if girl else .045),ey-.017,eye_y,ey+.016,ey+.052,ey+.098]
+    Y=cubic_field(y,center,[lower+31,mouth+46,mouth,mouth-31,nose,cy+64,cy,cy-60,cy-191,cy-368])
+    Y+=5.5*lip_x*bell(y-lip,.01)
+    return np.clip(np.column_stack(((cx+X*np.sign(x))/1774,1-Y/887)),0.,1.)

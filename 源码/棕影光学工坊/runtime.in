@@ -1,0 +1,465 @@
+// Palm 45 • purpose-built Y-up, metre-scale exhibition pieces. A single
+// offline package, shared geometry and one physical finish for the rigs.
+const FilmHarbor45=(()=>{
+ 'use strict';
+ const pack=/*palm45*/null;
+ const {group,model,canvasTexture,printOn,luminous:lit}=R8;
+ const {walnut,stone,bronze,linen,lowE,round,spin,plain}=Finish10;
+ const oxide=0x793734,cedar=0x96573d,glassBlue=0x356b78,black=0x141f29,copper=0xc8945c,gold=0xe4b876,ivory=0xf3ebd8,
+    cream=0xf1dfbe,jade=0x346461,deep=0x193139,rose=0xd28366,sun=0xffdea0,kelp=0x52846d,night=0x132632,iron=0x40545a;
+ const both=[-1,1],cache=new Map(),TAU45=2*PI;
+ function surfaces(){
+   // Linear data, not sRGB. The velvet naps are crossed sinusoidal
+   // derivatives; coarse ring spacing and hide grain use separate channels.
+   const a=new Uint8Array(128*128*4);
+   for(let j=0;j<128;j++)for(let i=0;i<128;i++){
+      const k=(j*128+i)*4,u=i*TAU45/128,v=j*TAU45/128;
+      a[k]=128+Math.round(74*cos(16*u)*(.6+.36*sin(v*8))+16*sin(29*v+11*u));
+      a[k+1]=128+Math.round(72*sin(16*v)*(.59+.37*cos(u*8))+17*cos(25*u-23*v));
+      let t=7*v+sin(v*3+.45*cos(u*3))+.241*cos(u-v*2);
+      a[k+2]=128+Math.round(68*sin(t)+29*cos(3*t)+19*sin(49*v-u*4));
+      a[k+3]=128+Math.round(53*sin(21*u-37*v)+47*cos(46*u+19*v)+16*sin(9*u-8*v))
+   }
+   const tex=new T.DataTexture(a,128,128);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.generateMipmaps=true;
+   tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;tex.name='棕影 · 织绒与木纤维';
+   const mat=new T.MeshStandardMaterial({name:'棕影 · 光学镀膜与织物',vertexColors:true,normalMap:tex,roughness:1,metalness:1,side:T.DoubleSide});
+   mat.customProgramCacheKey=()=> 'palm45/v1';
+   mat.onBeforeCompile=sh=>{
+      sh.uniforms.noct45=nightMix;
+      sh.vertexShader='attribute vec4 finish45; varying vec4 film45;\n'+sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n film45=finish45;');
+      sh.fragmentShader='varying vec4 film45;uniform float noct45;\n'+sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=film45.x;')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=film45.y;')
+        .replace('#include <normal_fragment_maps>',`
+            float fm45=film45.z*255.;
+            float velvet45=1.-step(.4,abs(fm45-1.));
+            float ash45=1.-step(.4,abs(fm45-2.));
+            float hide45=1.-step(.4,abs(fm45-3.));
+            float lens45=1.-step(.4,abs(fm45-4.));
+            #ifdef USE_NORMALMAP_TANGENTSPACE
+              vec4 detail45=texture2D(normalMap,vNormalMapUv*mix(vec2(19.),vec2(.67,8.),ash45));
+              vec2 slope45=(detail45.rg-.5)*(.006+velvet45*.51+hide45*.292);
+              slope45.y+=ash45*(detail45.b-.5)*.153;
+              normal=normalize(tbn*vec3(slope45,1.));
+              diffuseColor.rgb*=1.+.235*(detail45.a-.5)*(velvet45+hide45)+.381*(detail45.b-.5)*ash45;
+            #endif
+            float edge45=1.-abs(dot(normal,normalize(vViewPosition)));
+            totalEmissiveRadiance+=diffuseColor.rgb*step(4.55,fm45)*(.39+noct45*.38);
+            totalEmissiveRadiance+=velvet45*diffuseColor.rgb*(.064+.223*edge45*edge45);
+        `)
+        .replace('#include <lights_fragment_end>',`
+          #include <lights_fragment_end>
+          reflectedLight.indirectDiffuse*=film45.w;
+          vec3 reflect45=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+          float soft45=smoothstep(.668,.938,abs(reflect45.x)*.61+reflect45.y*.785);
+          reflectedLight.indirectSpecular+=film45.y*(.33+soft45)*mix(vec3(.119,.154,.177),vec3(.084,.072,.054),noct45)*film45.w;
+          reflectedLight.indirectSpecular+=lens45*(.069+.549*soft45+.224*edge45)*mix(vec3(.057,.349,.427),vec3(.527,.281,.375),.5+.5*reflect45.x);
+        `);
+   };
+   return mat
+ }
+ const finish=surfaces();
+ function geometry(key){
+    if(cache.has(key))return cache.get(key);
+    const [n,blob]=pack[key],src=atob(blob),u=k=>src.charCodeAt(k),b=k=>(u(k)<<24)>>24,s=k=>(u(k)+u(k+1)*256<<16)>>16;
+    const pos=new Float32Array(n*3),norm=new Int16Array(n*3),tan=new Int16Array(n*4),uv=new Float32Array(n*2),color=new Float32Array(n*3),gear=new Uint8Array(n*4);
+    function oct(k,o,j){
+       const a=b(k)/127,d=b(k+1)/127,z=1-abs(a)-abs(d);
+       const x=z<0?Math.sign(a||1)*(1-abs(d)):a,y=z<0?Math.sign(d||1)*(1-abs(a)):d;
+       const scale=32767/sqrt(x*x+y*y+z*z);
+       o[j]=Math.round(x*scale);o[j+1]=Math.round(y*scale);o[j+2]=Math.round(z*scale)
+    }
+    for(let i=0;i<n;i++){
+       const k=i*16,h=i*4,t=i*3,c=pack.colors[u(k+14)&127];
+       for(let l=0;l<3;l++){pos[t+l]=s(k+l*2)/22400;color[t+l]=c[l]}
+       oct(k+6,norm,t);oct(k+8,tan,h);tan[h+3]=(u(k+14)&128)?-32767:32767;
+       uv[i*2]=s(k+10)/4096;uv[i*2+1]=s(k+12)/4096;
+       gear[h]=Math.round(255*c[3]);gear[h+1]=Math.round(255*c[4]);gear[h+2]=c[5];gear[h+3]=u(k+15)
+    }
+    const ix=new Uint16Array((src.length-n*16)/2);for(let k=0;k<ix.length;k++)ix[k]=s(n*16+k*2);
+    const g=new T.BufferGeometry();g.name='Palm45 · '+key;
+    for(let [k,a,w,f] of [['position',pos,3],['normal',norm,3,true],['tangent',tan,4,true],['color',color,3],['uv',uv,2],['finish45',gear,4,true]])
+       g.setAttribute(k,new T.BufferAttribute(a,w,!!f));
+    g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingBox();g.computeBoundingSphere();cache.set(key,g);return g
+ }
+ function item(parent,key,x,y,z,angle=0,scale=1){
+    const m=R8.draw(parent,geometry(key),finish,'棕影 · '+key,false);
+    m.position.set(x,y,z);m.rotation.y=angle;m.scale.setScalar(scale);m.userData.keepFloats=true;return m
+ }
+ function copies(parent,key,matrices,suffix=''){
+    const m=new T.InstancedMesh(geometry(key),finish,matrices.length);
+    m.name='棕影 · '+key+' '+suffix;m.receiveShadow=true;m.userData.keepFloats=true;
+    matrices.forEach((m4,k)=>m.setMatrixAt(k,m4));m.computeBoundingSphere();parent.add(m);return m
+ }
+ function plaque(q,x,y,z,w,h,name,sub,ry=0,bg='#203844',fg='#f9dfb1'){
+    const map=canvasTexture(512,148,(c,W,H)=>{
+       c.fillStyle=bg;c.fillRect(0,0,W,H);c.fillStyle=fg;c.textAlign='center';
+       c.font='600 59px "PingFang SC",sans-serif';c.fillText(name,W/2,76,472);
+       c.font='500 29px sans-serif';c.fillText(sub,W/2,119,469)
+    },'棕影 · '+name);
+    q.panel(x,y,z,w+.046,h+.046,.041,copper,bronze,0,[0,ry,0]);
+    return printOn(q.parent,map,x+.023*sin(ry),y,z+.023*cos(ry),w,h,ry,false)
+ }
+ function create({body,spot,detail,animate,F,coastPrint}){
+   const rows=[],spools=[];
+   function sync(p,q){
+      const close=q>0&&abs(p.z+338.42)<6.129;
+      for(let key of ['Prime','Camera','Lantern','Beacon']){
+         const g=cache.get(key);if(!g)continue;
+         const local=key==='Lantern'?abs(p.y-3.57)<3.99||abs(p.y-17.8)<3.02:abs(p.x+69.37)<5.67&&abs(p.y-22.2)<2.71;
+         g.setDrawRange(0,close&&local?g.index.count:pack[key][2])
+      }
+      for(const row of rows){
+         if(!row.home.visible){row.high.visible=false;row.mid.visible=false;continue}
+         const r=(q===0?2.846:q===1?4.8:6.11)+(row.high.visible?.42:0);
+         const near=(p.x-row.x)**2+(p.z-row.z)**2<r*r;
+         row.high.visible=near;row.mid.visible=!near
+      }
+   }
+   function chairs(b,q,y,x,v,az,bank,idx){
+      const points=bank?[-2.981,-2.035,-1.089,1.089,2.035,2.981]:[-.954,0,.954];
+      const moves=points.map(dx=>new T.Matrix4().makeRotationY(az).setPosition(x+dx*cos(az),y,v-dx*sin(az)));
+      const high=copies(q.parent,'Seat',moves,idx),mid=copies(q.parent,'SeatM',moves,idx);
+      high.visible=false;rows.push({high,mid,home:q.parent,x:b.x+x,z:b.z+v});
+      const shadow=HarborStudio103.grounding(q.parent);
+      for(let dx of points)shadow(x+dx*cos(az),y+.0695,v-dx*sin(az),1.038,1.113);
+      shadow.end();
+      // Number strips belong on the rear frames, facing the approaching aisle.
+      const tex=canvasTexture(768,96,(p,W,H)=>{
+         for(let j=0;j<points.length;j++){
+            const u=128*j;
+            p.fillStyle='#222633';p.fillRect(u,0,128,H);p.fillStyle='#f6d191';p.textAlign='center';
+            p.font='bold 49px system-ui';p.fillText(idx+' '+(j+1),u+64,66,106)
+         }
+      },'座位牌 · '+idx);
+      const geo=new T.BufferGeometry(),pos=[],uv=[],ix=[];
+      points.forEach((t,j)=>{
+         for(let [u,w] of [[0,0],[1,0],[1,1],[0,1]]){
+            const a=t+.182*(u-.5);
+            pos.push(x+cos(az)*a+sin(az)*.4515,y+.863+.069*(w-.5),v-sin(az)*a+cos(az)*.4515);
+            uv.push((j+u*.993+.0035)/6,w)
+         }
+         const k=4*j;ix.push(k,k+1,k+2,k,k+2,k+3)
+      });
+      geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);
+      R8.draw(q.parent,geo,new T.MeshBasicMaterial({map:tex}),'座次 '+idx,false)
+   }
+   function project(b,q,i,x,y,z){
+      const h=i?2.976:4.361,az=i?PI:PI/2,top=i?3.984:5.096;
+      const anchor=group('棕影 · 吊装光路',q.parent,x,y+h,z,az);
+      const housing=item(anchor,'Lantern',0,0,0);
+      housing.rotation.x=i?.218:.146;
+      q.disc(x,y+top-.026,z,.204,.052,black,bronze,16);
+      q.disc(x,y+(top+h+.23)/2,z,.046,top-h-.23,copper,bronze,10);
+      for(let s of both)q.pole([x+s*.149,y+top,z],[x+s*.074,y+h+.148,z],.009,iron,bronze,5);
+      body(b,x,z,.876,.881,y+h-.254,y+top,'projector45');
+      // A short feathered cone, cut off well before the screen and eyes.
+      const geom=new T.BufferGeometry(),pos=[],alpha=[],ids=[];
+      for(let s=0;s<=6;s++){
+         let t=s/6;
+         for(let k=0;k<16;k++){
+            let a=k*PI/8,r=.071+t*.31;
+            pos.push(r*cos(a),r*.704*sin(a),.407+t*1.236);alpha.push((1-t)*(1-t)*.078);
+            const j=s*16+k,p=s*16+(k+1)%16;
+            if(s<6)ids.push(j,p,p+16,j,p+16,j+16)
+         }
+      }
+      geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('luma45',new T.Float32BufferAttribute(alpha,1));geom.setIndex(ids);
+      const haze=new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
+         vertexShader:'attribute float luma45; varying float fade45; void main(){fade45=luma45;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+         fragmentShader:'varying float fade45; void main(){gl_FragColor=vec4(.79,.71,.54,fade45);}'});
+      haze.forceSinglePass=true;R8.draw(housing,geom,haze,'棕影 · 镜口辉光',false)
+   }
+   function archive(q,x,y,z){
+      const p=group('棕影 · 胶片放映机',q.parent,x,y,z);
+      item(p,'Archive',0,0,0);
+      for(let s of both)spools.push({s,disc:item(p,'Spool',s*.404,.947,.105)});
+      plaque(q,x-.2,y+.581,z+.213,.273,.072,'棕影','16 mm')
+   }
+   function spinFrame(t){
+      for(let o of spools)if(o.disc.parent.parent.visible)o.disc.rotation.z=-t*(o.s<0?2.61:2.073)
+   }
+   function session(s,b,up,row){
+      // Aisle seats on the unoccupied side of each existing crowd row.
+      const X=7.432+2.447*row,Y=[1.618,1.472,1.414][row],Z=row===0?1.089:-1.089;
+      const bearing=Math.atan2(17.452-X,Z),elevation=Math.atan2(2.652-Y,hypot(17.452-X,Z));
+      let mechanism=false,centre=false;
+      const prior=s.lens;
+      s.buttons.splice(3,0,['KeyF',()=>mechanism?'回到银幕':'看放映机',()=>{mechanism=!mechanism;s.pan=s.tilt=0}]);
+      if(!up)s.buttons.splice(4,0,['KeyR',()=>centre?'回到座位':'正中构图',()=>{centre=!centre;mechanism=false;s.pan=s.tilt=0}]);
+      s.lens=()=>{
+         if(mechanism){
+            const h=up?3:0;
+            Trips.camera(b.x+(up?-16.586:-14.214),F+b.levels[h]+1.645,b.z+(up?2.947:-2.114),-.371+s.pan,-.128+s.tilt,49)
+         }else if(up){
+            Trips.camera(b.x-11.924,F+b.levels[3]+1.339,b.z+2.793,.075+clamp(s.pan,-.53,.53),.1+clamp(s.tilt,-.27,.29),innerWidth<innerHeight?62:25)
+         }else if(!centre){
+            const frame=[27.5,36.2,54.8][row],aspect=innerWidth/innerHeight;
+            const vfov=2*Math.atan(Math.tan(frame*PI/360)*(16/9)/Math.min(aspect,16/9))*180/PI;
+            Trips.camera(b.x+X,F+Y,b.z+Z,bearing+clamp(s.pan,-.63,.63),elevation+clamp(s.tilt,-.26,.38),Math.min(84,vfov))
+         }else prior()
+      }
+   }
+   function theatre(b,q){
+      project(b,q,0,5.804,0,0);
+      for(let j=0;j<3;j++)chairs(b,q,0,7.378+j*2.447,0,-PI/2,true,'CBA'[j]);
+      // The floor edge follows the existing supports; the luminous runners
+      // are flush and never change the continuous central route.
+      for(let s of both){
+         for(let k=0;k<2;k++)q.panel(10.932,.021,s*(.518+.044*k),12.314,.004,.014,k?gold:oxide,linen);
+         for(let j=0;j<3;j++){
+            let t=7.378+j*2.447;
+            q.panel(t,.036,s*2.066,1.383,.022,2.988,black,stone);
+            q.panel(t,.061,s*.577,1.384,.013,.018,cream,lit)
+         }
+         q.panel(17.395,2.656,s*3.863,.167,4.171,.132,black,linen);
+         for(let n=0;n<9;n++){
+            let z=s*(3.872+.042*n);
+            q.panel(17.305+.082*sin(n*1.3),2.496,z,.105,4.759,.061,n%2?oxide:0x50232b,linen)
+         }
+         body(b,17.37,s*3.981,.403,.529,0,4.904,'mask45')
+      }
+      for(let s of both)q.panel(17.432,2.652+1.872*s,0,.067,.072,7.396,black,linen);
+      body(b,17.419,0,.123,7.472,.727,4.605,'projection45')
+   }
+   function dusk(b,q,u,y,map){
+      const x=u-.548,Z=-2.132,B=q.panel,D=q.disc;
+      // The original 3.064 x 1.532 moving image sits in a tensioned matte.
+      // Every seam, wing, speaker and header is outside its film aperture.
+      B(x,y+1.763,-2.492,4.075,3.526,.442,black,linen);
+      B(x,y+1.834,Z-.113,3.27,1.74,.191,0x0b141a,linen);
+      const film=printOn(q.parent,map,x,y+1.834,Z,3.064,1.532,0,true);
+      film.material.transparent=false;film.material.depthWrite=true;
+      body(b,x,-2.419,4.076,.643,y,y+3.544,'mask45');
+      for(let s of both){
+         B(x,y+1.834+s*.825,Z-.023,3.322,.071,.114,iron,bronze);
+         B(x,y+1.834+s*.873,Z-.01,3.333,.017,.052,gold,bronze);
+         B(x+s*1.588,y+1.834,Z-.006,.069,1.677,.089,black,linen);
+         B(x+s*1.642,y+1.834,Z,.019,1.703,.047,copper,bronze);
+         const X=x+s*1.832;
+         round(q,X,y+.156,-2.097,.324,.363,2.501,.056,0x112027,stone,3);
+         body(b,X,-2.061,.343,.412,y+.137,y+2.69,'speaker45');
+         for(let [h,r] of [[.638,.113],[1.149,.113],[1.838,.068],[2.283,.102]]){
+            q.pole([X,y+h,-1.929],[X,y+h,-1.911],r+.012,iron,bronze,22);
+            q.pole([X,y+h,-1.913],[X,y+h,-1.903],r,black,linen,22);
+            q.pole([X,y+h,-1.906],[X,y+h,-1.879],r*.423,iron,bronze,14);
+            q.pole([X,y+h,-1.879],[X,y+h,-1.876],r*.236,copper,bronze,12)
+         }
+      }
+      // Low stage and the illuminated slat grille below the movie.
+      round(q,x,y,-2.08,4.011,.904,.149,.173,black,bronze,4);
+      round(q,x,y+.149,-2.08,4.037,.929,.053,.177,cedar,walnut,4);
+      body(b,x,-2.08,4.037,.932,y,y+.212,'stage45');
+      B(x,y+.201,-1.681,3.632,.016,.034,sun,lit);
+      for(let n=-19;n<=19;n++)B(x+n*.081,y+.579,-2.118,.038,.733,.159,n%4?cedar:copper,walnut);
+      body(b,x,-2.131,3.209,.206,y+.196,y+.961,'slats45');
+      B(x,y+2.865,-2.157,4.063,.276,.177,oxide,linen);
+      B(x,y+3.052,-2.119,4.133,.088,.359,cedar,walnut);
+      plaque(q,x,y+2.905,-2.037,1.426,.326,'暮色放映室','DUSK    /    04',0,'#452329');
+      for(let n=-13;n<=13;n++)if(abs(n)>5)D(x+n*.142,y+2.882,-2.046,.033,.119,gold,bronze,8);
+      // A fluted blackout lining closes the daylight leaking around the
+      // original velvet returns. Folded edges meet a continuous dark wall.
+      B(x,y+1.928,-3.436,10.965,3.856,.216,night,linen);
+      body(b,x,-3.436,10.966,.221,y,y+3.874,'drape45');
+      for(let s of both){
+         const X=x+s*3.431;
+         for(let j=0;j<23;j++){
+            const v=k=>[x+s*(2.018+k*.143),-2.909+.127*cos(k*1.278)];
+            const [u,z]=v(j),[r,t]=v(j+1);
+            const a=[u,y+.048,z],e=[r,y+.048,t];
+            q.face(a,e,[r,y+3.736,t],[u,y+3.736,z],j%3?0x49232e:0x652939,linen)
+         }
+         B(X,y+3.689,-2.926,3.481,.251,.431,0x42282b,walnut);
+         B(X,y+3.541,-2.779,3.466,.027,.034,sun,lit);
+         body(b,x+s*3.679,-3.083,3.32,.69,y,y+3.83,'velvet45');
+         const tx=x+s*2.658;
+         for(let k=0;k<3;k++){
+            const a=tx+s*k*.584;
+            B(a,y+1.671,-2.599,.497,2.634,.137,k%2?0x2d474c:0x385158,linen);
+            for(let d of both)B(a+d*.238,y+1.674,-2.499,.018,2.636,.039,copper,bronze)
+         }
+         B(tx+s*.593,y+.252,-2.509,1.78,.276,.332,cedar,walnut);
+         body(b,tx+s*.593,-2.566,1.836,.445,y,y+3.074,'acoustic45');
+         // Side wall lanterns and side baffles leave the centre path open.
+         for(let k=-1;k<=1;k++){
+            const xx=tx+s*(.574+k*.093),height=.547+.314*(k===0);
+            D(xx,y+1.919,-2.454,.034,height,sun,lit,9);
+            for(let h of both)D(xx,y+1.919+h*height*.5,-2.454,.037,.061,gold,bronze,9)
+         }
+      }
+      // Above the lens line, a removable coffer prevents stray top light.
+      for(let k=-4;k<=4;k++){
+         const X=x+k*.558;
+         B(X,y+3.891,.348,.546,.121,6.648,0x333138,linen);
+         B(X-.267,y+3.808,.348,.019,.043,6.619,copper,bronze)
+      }
+      body(b,x,.348,5.046,6.675,y+3.77,y+3.971,'coffer45');
+      B(x,y+.003,.235,5.37,.005,6.669,0x502634,linen);
+      for(let s of both)B(x+s*2.516,y+.014,.237,.028,.005,6.524,0xb69165,linen);
+      // Three individually numbered seats occupy the one previous sofa bay.
+      const cx=x-.373;
+      round(q,cx,y+.013,2.946,3.005,.984,.052,.127,iron,stone,3);
+      chairs(b,q,y,cx,2.946,0,false,'D');
+      body(b,cx,2.946,3.009,.988,y,y+1.269,'seat');
+      project(b,q,3,x,y,2.395)
+   }
+   function glassRig(b,q,i,u,y){
+      const x=u-5.013,z=-2.475,B=q.panel,D=q.disc;
+      const root=group('棕影 · 取景台',q.parent,x,y,0);
+      const layer=model(root,false),shade=HarborStudio103.grounding(q.parent);
+      // A curved infinity sweep replaces the flat poster. It is open to the
+      // actual camera from the aisle; the Sloop and Beacon have full depth.
+      round(q,x,y,z,3.614,1.938,.127,.266,black,bronze,5);
+      round(q,x,y+.127,z,3.537,1.886,.558,.216,0x325357,walnut,4);
+      round(q,x,y+.685,z,3.636,1.971,.072,.213,ivory,stone,5);
+      body(b,x,z,3.641,1.978,y,y+.758,'optics45');
+      shade(x,y+.011,z,4.972,2.694);
+      for(let j=-2;j<=2;j++){
+         const X=x+j*.648;
+         B(X,y+.397,-1.523,.628,.504,.049,deep,walnut);
+         B(X,y+.565,-1.485,.213,.022,.043,copper,bronze)
+      }
+      plaque(q,x,y+.392,-1.47,1.809,.39,'焦段与构图','71°      /      45°      /      24°');
+      const sweep=[];
+      for(let j=0;j<=14;j++){
+         const t=j*PI/28;
+         sweep.push([.757+.552*(1-cos(t)),-2.941-.552*sin(t)])
+      }
+      sweep.push([3.152,-3.493]);
+      for(let j=0;j<sweep.length-1;j++){
+         const uv=(s,n)=>[x+s*1.631,y+sweep[n][0],sweep[n][1]];
+         q.face(uv(-1,j),uv(1,j),uv(1,j+1),uv(-1,j+1),j<14?0x82aab0:0x90b1b4,linen)
+      }
+      B(x,y+1.979,-3.559,3.349,2.509,.103,black,bronze);
+      body(b,x,-3.465,3.487,.322,y+.743,y+3.218,'sweep45');
+      for(let t of both){
+         const X=x+t*1.694;
+         D(X,y+2.001,-3.391,.038,2.491,iron,bronze,12);
+         B(X,y+2.227,-3.349,.081,.217,.199,copper,bronze);
+         for(let k=0;k<=11;k++)B(X,y+1.231+k*.16,-3.345,.054,.056,.036,k%2?ivory:black,plain);
+         body(b,X,-3.4,.14,.277,y+.744,y+3.249,'stand45')
+      }
+      q.pole([x-1.746,y+3.117,-3.496],[x+1.746,y+3.117,-3.496],.074,ivory,linen,15);
+      // Studio barn doors, a diffusion face and jointed support booms.
+      for(let t of both){
+         const X=x+t*1.594;
+         D(X,y+1.563,-2.063,.029,1.614,iron,bronze,10);
+         D(X,y+.796,-2.063,.099,.079,black,bronze,12);
+         // Bake both studio boxes into the same local batch as the rail.
+         const az=-t*1.927,R=new T.Quaternion().setFromEuler(new T.Euler(.386,az,0,'YXZ'));
+         const point=(u,h,v)=>{
+            const p=new T.Vector3(u,h,v).applyQuaternion(R);
+            return [p.x+t*1.494,p.y+2.284,p.z-2.076]
+         };
+         layer.panel(...point(0,0,-.134),.319,.424,.197,black,bronze,0,R);
+         for(let s of both){
+           layer.face(point(s*.283,-.42,.096),point(s*.283,.42,.096),point(s*.146,.193,-.107),point(s*.146,-.193,-.107),black,linen);
+           layer.face(point(-.283,s*.42,.096),point(.283,s*.42,.096),point(.146,s*.193,-.107),point(-.146,s*.193,-.107),iron,linen);
+           layer.panel(...point(s*.272,0,.148),.018,.832,.138,black,bronze,0,R);
+         }
+         layer.panel(...point(0,0,.101),.549,.814,.011,t<0?0xffe1ad:0xc5e0f5,lit,0,R);
+         body(b,X-t*.079,-2.096,.753,.817,y+.746,y+2.84,'light45')
+      }
+      const deck=group('棕影 · 模型转台',root,0,1.045,z),table=model(deck,false);
+      layer.disc(0,.784,z,.749,.052,black,bronze,42);
+      layer.disc(0,.894,z,.666,.177,jade,bronze,36);
+      layer.disc(0,.986,z,.679,.014,gold,bronze,36);
+      layer.disc(0,1.011,z,.639,.051,black,bronze,36);
+      for(let n=0;n<28;n++){
+         const a=(n/27-.5)*PI;
+         layer.panel(.664*sin(a),.893,z+.664*cos(a),n%3?.014:.024,n%3?.052:.107,.008,ivory,linen,0,[0,a,0])
+      }
+      table.disc(0,.025,0,.731,.063,cedar,walnut,48);
+      table.disc(0,.063,0,.731,.027,copper,bronze,48);
+      table.disc(0,.092,0,.718,.037,0x437a8a,stone,48);
+      for(let k=0;k<26;k++){
+         const t=k*TAU45/26;
+         table.panel(.704*sin(t),.112,.704*cos(t),.013,.004,k%2?.014:.022,cream,bronze,0,[0,t,0])
+      }
+      for(let k=0;k<12;k++){
+         const t=k*TAU45/12,U=-.204+.237*cos(t),V=-.166+.241*sin(t);
+         table.disc(U,.142,V,.083+.044*(k%3),.071+.019*(k%5),k%3?0x475960:0x817e69,stone,6)
+      }
+      table.disc(-.197,.204,-.166,.263,.187,0x776958,stone,12);
+      item(deck,'Beacon',-.197,.297,-.166,.287,.9);
+      item(deck,'Sloop',.208,.108,.209,-.439,1.126);
+      for(let j=0;j<14;j++){
+         const t=.211+j*1.618,U=.62*sin(t),V=.62*cos(t);
+         for(let k=-1;k<=1;k++){
+            const a=t+k*.043;
+            table.panel(U+k*.031*cos(a),.114,V-k*.031*sin(a),.032,.007,.009,j%2?0xa2c7c8:0xdde2d1,plain,0,[0,a,0])
+         }
+      }
+      for(let n=0;n<5;n++){
+         const U=.1+n*.071;
+         table.panel(U,.182,-.282,.067,.025,.131,cedar,walnut);
+         for(let k of both)table.disc(U,.16,-.282+k*.061,.01,.11,iron,bronze,5)
+      }
+      table.end();body(b,x,z,1.517,1.521,y+.756,y+2.306,'carousel45');
+      // The viewing rail is in front of the turntable. Three different
+      // camera assemblies sit on captive shoes, with one lit selection.
+      const track=group('对焦导轨 · 镜组',root),cams=[];
+      for(let t of both)layer.pole([-1.379,.824,-1.629+t*.041],[1.379,.824,-1.629+t*.041],.018,iron,bronze,9);
+      for(let j=-2;j<=2;j++)layer.panel(j*.601,.791,-1.632,.084,.068,.154,black,bronze);
+      for(let k=0;k<3;k++){
+         const u=(k-1)*1.032,s=1.48;
+         layer.panel(u,.856,-1.627,.417,.044,.21,black,bronze);
+         const raise=k===1?-.059:0;
+         layer.disc(u,.909+raise/2,-1.631,.043,.084+raise,iron,bronze,12);
+         layer.panel(u,.964+raise,-1.631,.223,.038,.123,copper,bronze);
+         const head=group('棕影 · '+['广角','标准','长焦'][k],track,u,.983+raise,-1.631,[-.21,0,.24][k]);
+
+         const tube=group('棕影 · 调焦筒',head,.008*s,.062*s,.045*s);
+         if(k===2)item(tube,'Converter',0,0,0,0,s);
+         const front=new T.Matrix4().makeScale(k===0?s*1.24:s,k===0?s*1.24:s,k===0?s*.72:s);
+         front.setPosition(0,0,k===2?.15*s:0);
+         const led=group('棕影 · 在用镜头',track,u,.877,-1.519),ledModel=model(led,false);
+         ledModel.panel(0,0,0,.293,.019,.024,0xffcd72,lit);ledModel.end();
+         plaque(layer,u,.703,-1.449,.577,.145,['广角','标准','长焦'][k],['71°','45°','24°'][k]);
+         cams.push({head,tube,led,front});
+         body(b,x+u,k===2?-1.475:-1.532,.592,k===2?.729:.512,y+.618,y+1.221,'shoe45')
+      }
+      body(b,x,-1.63,2.829,.172,y+.757,y+.854,'rail45');
+      // Cabinet front is proud of the countertop by 25mm.
+      body(b,x,-1.476,3.274,.119,y+.127,y+.756,'optics45');
+      layer.end();shade.end();
+      const identity=cams.map(()=>new T.Matrix4()),scale=new T.Matrix4().makeScale(1.48,1.48,1.48);
+      const bodies=copies(track,'Camera',identity,'镜身'),lenses=copies(track,'Prime',identity,'物镜');
+      const wm=new T.Matrix4();
+      function choose(k){
+         cams.forEach(({tube,led,head,front},idx)=>{
+            led.visible=k===idx;tube.rotation.z=k===idx?.641:0;
+            head.rotation.y=k===idx?0:[-.21,0,.24][idx];
+            head.position.z=k===idx?-1.585:-1.631;
+            head.updateMatrix();tube.updateMatrix();
+            bodies.setMatrixAt(idx,wm.copy(head.matrix).multiply(scale));
+            lenses.setMatrixAt(idx,wm.copy(head.matrix).multiply(tube.matrix).multiply(front))
+         });
+         bodies.instanceMatrix.needsUpdate=lenses.instanceMatrix.needsUpdate=true;
+         bodies.computeBoundingSphere();lenses.computeBoundingSphere()
+      }
+      choose(0);
+      spot(b,i,x,-.873,'光学工作室 · 试镜',()=>{
+         const names=['广角','标准','长焦'],angles=[71,45,24];let k=0,angle=0,target=0,close=false,outside=false;
+         const phase={kind:'rest9',title:'取景练习 · 海岸画册',buttons:[
+            ['KeyQ','换焦段',()=>{k=(k+1)%3;choose(k)}],
+            ['KeyC','转台 45°',()=>{target+=PI/4;close=outside=false;phase.pan=phase.tilt=0}],
+            ['KeyF',()=>close?'拍摄模型':'看镜组',()=>{close=!close;outside=false;phase.pan=phase.tilt=0}],
+            ['KeyR',()=>outside?'回摄影台':'港口远摄',()=>{outside=!outside;close=false;phase.pan=phase.tilt=0}],
+            ['Space','保存取景',()=>Trips.snapshot('棕影 · '+names[k])],
+            ['KeyE','离开',()=>Trips.leave(true),'main']
+         ]};
+         phase.tick=dt=>{
+            angle+=clamp(target-angle,0,dt*1.18);
+            deck.rotation.y=angle;
+            Trips.status(names[k]+' · '+angles[k]+'°　/　'+(outside?'实景远摄':'转台 '+Math.round(angle*180/PI)%360+'°'),outside?'北窗机位 · 拖动构图 · Q 换焦段 · 空格保存':close?'换镜后观察镜筒与焦距刻度':'拖动构图 · C 转动模型 · 空格保存')
+         };
+         // North-facing live view between the actual mullions. The camera
+         // moves to the window; the player stays at the original trial point.
+         phase.lens=()=>outside?
+            Trips.camera(b.x-8.68,F+y+1.663,b.z-3.314,.267+clamp(phase.pan,-.62,.53),-.079+clamp(phase.tilt,-.34,.412),angles[k]):close?
+            Trips.camera(b.x+x+(k-1)*1.032+.217,F+y+1.256,b.z-.758,-.279+phase.pan,-.244+phase.tilt,36):
+            Trips.camera(b.x+x,F+y+2.025,b.z+1.154,phase.pan,-.094+phase.tilt,angles[k]);
+         phase.free=()=>{choose(0);deck.rotation.y=0};Trips.begin(phase)
+      },1.375,.686)
+   }

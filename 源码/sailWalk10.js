@@ -4,6 +4,12 @@
 const SailPromenade10=(()=>{
  'use strict';
  const {abs,min,max,hypot,sin,cos,PI,ceil,floor}=Math;
+ const turnRadius=2.54;
+ // Both the axle contacts and the two mesh levels follow this profile.
+ function crown45(t,a,b){
+    const d=max(a-t,t-b),u=max(0,min(1,(d+14.2)/3.2,(8-d)/1.9));
+    return .009+.047*u*u*(3-2*u)
+ }
  const id='sailWalk10',title='珊瑚航海城 · 归帆步行街';
  let site=null;
  // Called by the actual traffic builder and by its lightweight planner.
@@ -32,8 +38,11 @@ const SailPromenade10=(()=>{
     split(service);replace(pair,service,6.86);
     // The short return uses only the previously surveyed local street.
     // Both ends turn back before the through road and the south loop.
-    const a=parallel.cross+17.316,b=edge.cross-15.6;
-    const stem=survey(city,[cross,{...edge,cross:b},cross,{...parallel,cross:a}],821,true);
+    // Stay beyond the full-width boulevard, zebra and stop bar.
+    const a=parallel.cross+parallel.width*.5+12.4,b=edge.cross-15.6;
+    const stem=survey(city,[cross,{...edge,cross:b},cross,{...parallel,cross:a}],821,true,false,turnRadius);
+    // The wheel origin is already five millimetres above the survey.
+    stem.deck45={orientation:false,graded:true,grade:t=>cross.grade(t)+crown45(t,a,b)-.005};
     split(stem);if(sim)for(let k=5;k<stem.table.length;k+=6)stem.table[k]=min(5.16,stem.table[k]);
     const old=pair.flatMap(l=>l.legs.filter(e=>e.road!==walk)
        .map(e=>({road:e.road,a:min(e.a,e.b),b:max(e.a,e.b)})));
@@ -54,12 +63,12 @@ const SailPromenade10=(()=>{
     const r=q.streets.find(t=>!t.orientation&&!t.j);
     return site={q,r,id,title,segments:[],crossings:[],seats:[],art:[],plants:[],lights:[],awnings:[],actions:[],lanes:[],paint:[],waypoints:[]}
  }
- function flag(kit,p,y,c,n=0){
+ function flag(kit,p,y,c,n=0,style=-1){
     // A small inlay or pavement loft, clockwise in plan. Skip no physical
     // surface: the entire street slab still comes from the town survey.
     const [a,b,d,e]=p.map(([x,z])=>[x,typeof y==='function'?y(z):y,z]);
-    if((b[2]-a[2])*(d[0]-a[0])>(b[0]-a[0])*(d[2]-a[2]))kit.face(a,b,d,e,c,-1,1,1,n);
-    else kit.face(a,e,d,b,c,-1,1,1,n)
+    if((b[2]-a[2])*(d[0]-a[0])>(b[0]-a[0])*(d[2]-a[2]))kit.face(a,b,d,e,c,style,1,1,n);
+    else kit.face(a,e,d,b,c,style,1,1,n)
  }
  function rosette(m,x,y,z,r){
     const pt=(i,k)=>[x+r*k*cos(i),z+r*k*sin(i)];
@@ -149,20 +158,45 @@ const SailPromenade10=(()=>{
        }
     }
  }
- // Keep the minibus headland inside the existing 14.6 m service street.
- // The taper occupies just the first and last metres of the short route.
+ // Keep the two through sidewalks outside the swept corners of the
+ // shuttle, with the approach edge and the turn tangent at each join.
  function turnBay(q,v,kit,past){
-    for(let [dir,d]of [[-1,v.a],[1,v.b]]){
-       const x=v.x,z=d,path=t=>v.cross.grade(t)+.029,paint=t=>v.cross.grade(t)+.043;
-       for(let j=0;j<12;j++){
-          const a=PI*j/12,b=a+PI/12;
-          const p=(t,k)=>[x+k*cos(t),z+dir*k*sin(t)];
-          for(let g of [kit,past])flag(g,[p(a,.001),p(b,.001),p(b,5.22),p(a,5.22)],path,0x616e6d);
-          if(j%3!==2)flag(kit,[p(a,3.04),p(b,3.04),p(b,3.228),p(a,3.228)],paint,0xefe6d6)
+    const x=v.x,h=offset=>t=>v.cross.grade(t)+offset;
+    const ease=t=>{t=max(0,min(1,t));return t*t*(3-2*t)};
+    for(const [dir,z] of [[-1,v.a],[1,v.b]]){
+       const p=(u,t)=>[x+u,z+dir*t],width=t=>3.98+.78*ease(t<0?(t+11)/9:(6.1-t)/5);
+       const fill=(u,w,a,b,lo,hi,y,c,kind=-1)=>{
+          const corners=[p(a,u),p(b,u),p(hi,w),p(lo,w)];
+          for(const target of [kit,past])flag(target,corners,h(y),c,0,kind)
+       };
+       // The crown covers the straight curb under both flares. Carry
+       // the original stone cap around each bay and back to the street.
+       const deck=t=>v.cross.grade(t)+crown45(t,v.a,v.b);
+       for(const [first,last,count] of [[-14.2,-11,10],[6.1,8,6]]){
+          for(let j=0;j<count;j++){
+             const u=first+(last-first)*j/count,w=first+(last-first)*(j+1)/count;
+             const points=[p(-3.93,u),p(3.93,u),p(3.93,w),p(-3.93,w)];
+             for(const target of [kit,past])flag(target,points,deck,0x616e6d,0,-2)
+          }
        }
-       for(let e of sides){
-          const a=[x+3.883*e,z-dir*8.28],b=[x+5.22*e,z],c=[x+3.31*e,z],d=[x+3.31*e,z-dir*8.28];
-          for(let t of [kit,past])flag(t,[a,b,c,d],path,0x616e6d)
+       const steps=27;
+       for(let j=0;j<steps;j++){
+          const u=-11+17.1*j/steps,w=-11+17.1*(j+1)/steps;
+          const a=width(u),b=width(w);
+          fill(u,w,-a,a,-b,b,crown45(z,v.a,v.b),0x616e6d,-2);
+          for(const e of sides)fill(u,w,(a-.049)*e,(a+.049)*e,(b-.049)*e,(b+.049)*e,.067,0xb4b5a3)
+       }
+       const ink=pts=>flag(kit,pts,h(.071),0xefe6d6,1);
+       const arc=(t,r)=>p(r*cos(t),r*sin(t));
+       for(let j=0;j<24;j++){
+          const a=PI*j/24,b=PI*(j+1)/24;
+          if(j%6<4)ink([arc(a,turnRadius-.088),arc(b,turnRadius-.088),
+             arc(b,turnRadius+.088),arc(a,turnRadius+.088)])
+       }
+       const at=t=>2.055+(turnRadius-2.055)*ease(1+t/9.76);
+       for(const e of sides)for(let i=0;i<3;i++){
+          const u=-9.56+i*3.06,w=u+1.97;
+          ink([p(e*at(u)-.082,u),p(e*at(u)+.082,u),p(e*at(w)+.082,w),p(e*at(w)-.082,w)])
        }
     }
  }

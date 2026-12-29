@@ -11,7 +11,10 @@ def extract_skin(o):
     k=o['model']
     g=o.data
     basis=coord_array(g.shape_keys.key_blocks[0].data)
-    ids=np.flatnonzero(basis[:,1]>1.363)
+    # Export the sculpted forearms as well as the face. Never reindex
+    # the original hands, knees or the expression vertex groups.
+    arms=(basis[:,1]>.861)&(basis[:,1]<1.267)&(np.abs(basis[:,0])>.117)
+    ids=np.flatnonzero((basis[:,1]>1.363)|arms)
     assert len(basis)==o['source_vertices']
     uv=np.zeros((len(basis),2))
     for loop,coord in zip(g.loops,g.uv_layers['Makeup'].data):
@@ -33,6 +36,9 @@ def sample(out):
     assert set(heads)==set(CAST)
     from lod import bake
     packet={'heads':heads,'cuts':{},'distant':bake(objects)}
+    from hair_cards import pack
+    fibres=pack()
+    if fibres:packet['fibres']=fibres
     groups={}
     for obj in objects:
         if 'cut' in obj:
@@ -50,8 +56,8 @@ def sample(out):
                         changed.append((cv,'resolution_u',cv.resolution_u))
                         is_hero=obj.get('cut') in ('ribbon','wind','hostGroom')
                         priority=any(k in obj.name for k in ('刘海','偏分','发际','面侧','马尾','花瓣','海风鬓角'))
-                        level=(6 if priority else 4) if is_hero else (3 if priority else 2)
-                        cv.resolution_u=min(cv.resolution_u,level if obj.get('profile_size')==8 else (3 if is_hero else 2))
+                        level=(5 if priority else 3) if is_hero else (3 if priority else 2)
+                        cv.resolution_u=min(cv.resolution_u,level if obj.get('profile_size')==8 else 2)
                     for mod in obj.modifiers:
                         if mod.type=='SOLIDIFY' and mod.show_viewport:
                             changed.append((mod,'show_viewport',True));mod.show_viewport=False

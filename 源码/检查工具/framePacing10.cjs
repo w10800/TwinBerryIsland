@@ -29,7 +29,7 @@ function describe(records){
  s.entryCPU=entry.length?r(mx(entry.map(f=>f.cpu))):null;
  s.entryDelta=entry.length?r(mx(entry.map(f=>f.dt))):null;
  s.fps=r(rows.length*1000/(stamps.reduce((a,b)=>a+b,0)||1));
- for(const k of ['calls','triM','cpu','tick','clock','hud','motion','details','gl','q','pix']){
+ for(const k of ['calls','triM','mainCalls','mainK','geos','maps','programs','heapMiB','cpu','tick','clock','hud','motion','details','gl','q','pix']){
    let a=rows.map(r=>r[k]||0);s[k]=[r(p(a,.5)),r(p(a,.95)),r(mx(a))]
  }
  return s
@@ -52,6 +52,7 @@ function describe(records){
    const chosen=process.argv.length>2?process.argv.slice(2):scenes.slice();
    scenes.push('flyover','foyer','galleryN','ridge5E','atWest','arcade-mastHall','arcade-siltTen','east-E2Hall','east-E3Gallery','tideMall-foyer','tideMall-camera','laguna-entry','lagoon-twinDesk','dining-Pgate','waterclub-juicePrep','study-leafHall','market-nightStreet','riverstores-skyorder','bridges-moon');
    scenes.push('galleria','galleryBridge','galleryCourt');
+   scenes.push(...["banyan45","egret45","terminal45","south45","ibis45","return45","hotelTea45","bayMirror45","baySleep45","laguna45","sailClub45","paperTerrace45","cargo45","seaRoom45","cafe45","shelf45","airDining45"]);
    for(let s of chosen){
       if(!scenes.includes(s))throw Error('Unknown scene '+s);
       let records=await p.evaluate(async ([k,mode,t])=>window.profile10(k,mode,t),[s,tag,T]);
@@ -65,6 +66,8 @@ function describe(records){
             throw Error('Incomplete flyover '+JSON.stringify(v))
          }
       }
+      if(records.some(f=>f.mainCalls<0||f.mainCalls>f.calls||f.mainTriangles<0||f.mainTriangles>f.triM*1e6+.01))
+         throw Error('主相机和整帧计数不符 '+s);
       summary[s]=v;console.log(s,JSON.stringify(v));
       fs.writeFileSync(path.resolve(out,s+'.json'),JSON.stringify(records));
       fs.writeFileSync(path.resolve(out,'result.json'),JSON.stringify(summary,null,2));

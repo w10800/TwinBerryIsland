@@ -636,7 +636,7 @@ const Crowd10=(()=>{
    let x=l.x+(l.u-l.x)*u,z=l.z+(l.v-l.z)*u,yaw=Math.atan2(l.dx,l.dz);
    if(l.road?.bend){
      const r=l.road,d=r.orientation?x:z;
-     const bend=u=>r.bend(u)+(l.sidewalk?l.sidewalk.sign*(SlowStreets10.pavement(l.sidewalk.q,r,u)-7.31):0);
+     const bend=u=>r.bend(u)+(l.sidewalk?l.sidewalk.sign*((r.jadeFlare40?.walk(u)??SlowStreets10.pavement(l.sidewalk.q,r,u))-7.31):0);
      const k=bend(d),tilt=Math.atan2(bend(d+.1)-bend(d-.1),.2);
      if(r.orientation){z+=k;yaw-=tilt}else{x+=k;yaw+=tilt}
    }
@@ -946,6 +946,13 @@ const Crowd10=(()=>{
       // scale differs. The point where the jaws close is 1.14 m above deck.
       const g=s.tongs||(s.tongs={base:new V(),dir:new V(),q:new T.Quaternion(),tip:new V(.036,-.371,.315)});
       const {base,dir,q,tip}=g;
+      // Swivel the free elbow away from the apron about the shoulder-to-
+      // wrist axis. Undo that twist at the wrist, keeping the hand fixed.
+      const turnOut=.2;
+      dir.copy(b[6].position).applyQuaternion(b[5].quaternion).add(b[5].position).normalize();
+      b[4].quaternion.multiply(q.setFromAxisAngle(dir,turnOut));
+      dir.applyQuaternion(q.copy(b[5].quaternion).invert());
+      b[6].quaternion.premultiply(q.setFromAxisAngle(dir,-turnOut));
       base.copy(b[0].position);q.copy(b[0].quaternion);
       for(let j=1;j<=12;j=j===1?10:j+1){
          base.add(dir.copy(b[j].position).applyQuaternion(q));
@@ -1031,7 +1038,8 @@ const Crowd10=(()=>{
  function assign103(a,key){
     if(!a.work103)return;
     const l=a.work103.l;
-    const kit=CounterWear103.all[kioskOrders103[key]||deskOrders103[key]||1];
+    const kit=key==='POST OFFICE'?CounterWear103.postal:
+          CounterWear103.all[kioskOrders103[key]||deskOrders103[key]||1];
     if(l.wear103===kit)return;
     l.wear103=kit;a.root.userData.serviceSet103(kit)
  }

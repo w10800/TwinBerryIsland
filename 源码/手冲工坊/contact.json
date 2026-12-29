@@ -1,0 +1,27 @@
+{
+  "食指": {
+    "closest_mm": -0.2,
+    "pads": 18,
+    "vertices": 325
+  },
+  "中指": {
+    "closest_mm": -0.2,
+    "pads": 13,
+    "vertices": 313
+  },
+  "无名指": {
+    "closest_mm": -0.2,
+    "pads": 8,
+    "vertices": 298
+  },
+  "小指": {
+    "closest_mm": -0.2,
+    "pads": 17,
+    "vertices": 314
+  },
+  "拇指": {
+    "closest_mm": -0.2,
+    "pads": 10,
+    "vertices": 173
+  }
+}

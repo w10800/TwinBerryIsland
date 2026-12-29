@@ -139,6 +139,7 @@ const Lookout=(()=>{
    const target=query.get('visit'),place=query.get('place');
    if(!NET&&query.has('bay')&&BayDirectory103.openLink(query.get('bay')))return;
    if(NET)return;
+   if(query.has('road')&&RoadViews103.open(query.get('road')))return;
    // Offline atlas links refer only to the same public landmarks offered
    // by the map. Normal floor, occupancy and hotel access rules apply.
    if(place&&atlasOrder.includes(place)&&bySpot(place)){

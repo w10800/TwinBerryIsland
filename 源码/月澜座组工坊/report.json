@@ -1,0 +1,232 @@
+{
+ "meshes": {
+  "CoveBack_LOW": {
+   "count": 547,
+   "tri": 832,
+   "minArea": 0.00050637034765784,
+   "minUV": 0.08548903438938282,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00010399694499163559
+  },
+  "CoveSeat_LOW": {
+   "count": 350,
+   "tri": 518,
+   "minArea": 0.00020924133746344823,
+   "minUV": 0.01835164253725452,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00011304057363270559
+  },
+  "DuneBack_LOW": {
+   "count": 671,
+   "tri": 1022,
+   "minArea": 0.0007292598241887771,
+   "minUV": 0.09136257574900242,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00011328232274809835
+  },
+  "DuneSeat_LOW": {
+   "count": 702,
+   "tri": 1038,
+   "minArea": 0.0002514236053803984,
+   "minUV": 0.019083758602391754,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00011069076618608342
+  },
+  "LeafBack_LOW": {
+   "count": 609,
+   "tri": 928,
+   "minArea": 0.0002397573847615994,
+   "minUV": 0.07111217081546783,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.0001125292860626459
+  },
+  "LeafSeat_LOW": {
+   "count": 348,
+   "tri": 518,
+   "minArea": 0.0003890322635256519,
+   "minUV": 0.019930160859985335,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00010735205354461819
+  },
+  "ShoreBack_LOW": {
+   "count": 734,
+   "tri": 1118,
+   "minArea": 0.0006540807891219974,
+   "minUV": 0.08479001448222334,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00010282973513664473
+  },
+  "ShoreSeat_LOW": {
+   "count": 694,
+   "tri": 1038,
+   "minArea": 0.00037596615868205647,
+   "minUV": 0.019964939830742878,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.0001212800482406351
+  },
+  "CoveBack_NEAR": {
+   "count": 1316,
+   "tri": 2170,
+   "minArea": 0.00019118158355428046,
+   "minUV": 0.03079953616236253,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00010779791963066998
+  },
+  "CoveSeat_NEAR": {
+   "count": 847,
+   "tri": 1324,
+   "minArea": 0.0000643347162949895,
+   "minUV": 0.004191273589242428,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00011969714708987
+  },
+  "DuneBack_NEAR": {
+   "count": 1616,
+   "tri": 2674,
+   "minArea": 0.00021622541660301764,
+   "minUV": 0.0015706760468674474,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.0001085417983870407
+  },
+  "DuneSeat_NEAR": {
+   "count": 1698,
+   "tri": 2648,
+   "minArea": 0.00006113257258322061,
+   "minUV": 0.01618282010713301,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00011644948983335901
+  },
+  "LeafBack_NEAR": {
+   "count": 1453,
+   "tri": 2422,
+   "minArea": 0.00019144223200462734,
+   "minUV": 0.03512894689515633,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.0001211333409472104
+  },
+  "LeafSeat_NEAR": {
+   "count": 847,
+   "tri": 1324,
+   "minArea": 0.0001076920018594996,
+   "minUV": 0.025596369076993142,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00010813755536354108
+  },
+  "ShoreBack_NEAR": {
+   "count": 1760,
+   "tri": 2926,
+   "minArea": 0.0001997528196787658,
+   "minUV": 0.03512637678795727,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00012290632161165993
+  },
+  "ShoreSeat_NEAR": {
+   "count": 1681,
+   "tri": 2648,
+   "minArea": 0.0001110787291798596,
+   "minUV": 0.02573069900245173,
+   "flipped": 0,
+   "uvFlip": 0,
+   "tiny": 0,
+   "zeroUV": 0,
+   "along": 0.00011064167812491199
+  }
+ },
+ "tiers": {
+  "Cove_LOW": {
+   "width": 1.366,
+   "vertices": 897,
+   "triangles": 1350,
+   "bytes": 17529
+  },
+  "Cove_NEAR": {
+   "width": 1.366,
+   "vertices": 2163,
+   "triangles": 3494,
+   "bytes": 47800
+  },
+  "Leaf_LOW": {
+   "width": 1.981,
+   "vertices": 957,
+   "triangles": 1446,
+   "bytes": 18723
+  },
+  "Leaf_NEAR": {
+   "width": 1.981,
+   "vertices": 2300,
+   "triangles": 3746,
+   "bytes": 50757
+  },
+  "Dune_LOW": {
+   "width": 2.776,
+   "vertices": 1373,
+   "triangles": 2060,
+   "bytes": 26818
+  },
+  "Dune_NEAR": {
+   "width": 2.776,
+   "vertices": 3314,
+   "triangles": 5322,
+   "bytes": 72885
+  },
+  "Shore_LOW": {
+   "width": 3.621,
+   "vertices": 1428,
+   "triangles": 2156,
+   "bytes": 27941
+  },
+  "Shore_NEAR": {
+   "width": 3.621,
+   "vertices": 3441,
+   "triangles": 5574,
+   "bytes": 76002
+  }
+ },
+ "glb": 951968,
+ "jsBytes": 456679
+}

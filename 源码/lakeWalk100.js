@@ -8,7 +8,7 @@ const LakeWalk100=(()=>{
        wood=0xaa794c,ash=0x735039,rock=0x8e9687,moss=0x648060,jade=0x207973,
        salt=0xf3eddc,red=0xe06645,amber=0xffe3a7,light=0xc1e6dd;
  const lantern=R8.phong('湖岸 · 暖光罩',0xffffff,24,0x5c4c34,{vertexColors:true,emissive:0xffd9ac,emissiveIntensity:.321});
- const lensGlass=R8.phong('望星镜 · 镀膜',0xffffff,141,0xe2faff,{vertexColors:true,emissive:0x021d26});
+ const fields=[43,23,11.2,6.13];
  const plans=[
   {name:'望星湖',start:'starTrail100',end:'starLens100',x:3858.375,z:-2794.047,a:Math.atan2(.23524182,-.97193687),
     way:[[-10,-153],[-14,-138],[-9,-126],[8,-115],[12,-98],[1,-86],[-19,-72],[-28,-65],
@@ -234,31 +234,21 @@ const LakeWalk100=(()=>{
           blockAt(pt[0],pt[2],.593,2.497,min(p[1],u[1])-.206,max(p[1],u[1])+.093,'roof',mid)
        }
      }
-     // Counterweighted refractor, moving with the selected bearing.
+     // Fixed pier and rotating fork share the original survey centre.
      const tz=Z+5.186,level=Y+1.641;
      station=at(0,tz-1.47,Y);
      shore.disc(0,Y+.063,tz,.694,.126,graphite,metal,24);
-     shore.disc(0,Y+.687,tz,.184,1.214,blue,metal,16);
-     shore.disc(0,Y+1.261,tz,.291,.261,brass,metal,20);
+     shore.disc(0,Y+.427,tz,.184,.672,blue,metal,32);
+     shore.disc(0,Y+.693,tz,.301,.055,brass,metal,32);
      blockAt(0,tz,1.277,1.236,Y,level+.42,'exhibit');
      for(let e of both){
-       beam([e*.21,level,tz],[e*.163,Y+1.211,tz],.057,brass,metal);
-       beam([e*.636,Y+.043,tz-.176],[0,Y+.89,tz],.05,cream,metal)
+       beam([e*.577,Y+.122,tz-.176],[e*.147,Y+.563,tz-.046],.05,cream,metal)
      }
      const sight=group('望星湖 · 寻星镜',site,0,level,tz);
      R8.visibility(sight,station.x,station.y,station.z,122);
-     const opticsTube=model(sight,false);
-     for(let [a,b,r,col,mat]of [[-.731,-.557,.062,graphite,metal],[-.561,-.227,.109,brass,metal],
-         [-.226,1.199,.192,cream,plain],[1.173,1.423,.223,blue,metal],
-         [1.421,1.488,.211,brass,metal],[1.482,1.491,.179,0x154867,lensGlass]])
-       opticsTube.pole([0,0,a],[0,0,b],r,col,mat,22);
-     for(let z of [-.14,.359,.882])opticsTube.hoop(0,0,z,.194,.024,brass,metal,'z',18);
-     opticsTube.pole([.066,.227,.247],[.066,.237,.664],.041,graphite,metal,9);
-     opticsTube.pole([0,-.063,.097],[0,-.377,.086],.041,brass,metal,9);
-     opticsTube.pole([0,-.297,.097],[0,-.43,.086],.127,blue,metal,10);
-     opticsTube.end();sight.rotation.x=-.429;
      const origin=at(0,tz,level);
-     launch=()=>watch(origin,sight,yaw);
+     const instrument=lakeInstrument42(site,sight,origin,station,fields);
+     launch=()=>watch(origin,instrument,yaw);
      interaction='转动湖畔望远镜'
    }else{
      // A stone descent, a shaded belvedere at the ridge, and a low
@@ -367,9 +357,8 @@ const LakeWalk100=(()=>{
    s.lens=()=>Trips.camera(p.x,p.y+1.341,p.z,yaw+s.pan,-.163+s.tilt,s.zoom?31:66);
    return Trips.begin(s)
  }
- function watch(origin,sight,yaw){
+ function watch(origin,instrument,yaw){
    const s={kind:'lakeLens100',title:'望星湖 · 寻星镜',focus:0,target:0};
-   const fields=[43,23,11.2,6.13];
    const names=['湖心长轴','高空寻星','追踪月轮'];
    const moonHere=()=>lunar9.value.y>.06&&midnight9.value>.047;
    const aiming=()=>{
@@ -379,7 +368,7 @@ const LakeWalk100=(()=>{
       return [bearing+s.pan,clamp(pitch+s.tilt,-.31,1.412)]
    };
    s.buttons=[
-     ['KeyC',()=>fields[s.focus].toFixed(0)+'° 换焦',()=>{s.focus=(s.focus+1)%fields.length;optics.reset()}],
+     ['KeyC',()=>fields[s.focus].toFixed(0)+'° 换焦',()=>{s.focus=(s.focus+1)%fields.length;instrument.calibrate(s.focus);optics.reset()}],
      ['KeyQ','换目标',()=>{
         s.target=(s.target+1)%(moonHere()?3:2);
         s.pan=s.tilt=0;optics.reset()
@@ -391,15 +380,17 @@ const LakeWalk100=(()=>{
      if(s.target===2&&!moonHere()){s.target=1;s.pan=s.tilt=0}
      s.pan=clamp(s.pan+j.h*dt*.917,-2.7,2.7);s.tilt=clamp(s.tilt+j.v*dt*.651,-1.123,1.082);
      const [u,v]=aiming();
-     sight.rotation.set(-v,yaw-u,0,'YXZ');
+     instrument.aim(yaw-u,v);
      Trips.status(names[s.target]+'　·　仰角 '+Math.round(v/rad)+'°',
        midnight9.value>.126?'拖动校准 · Q 切换观测方向 · 空格留影':'白天可看湖岸，天黑后可见星光')
    };
+   s.enter=()=>instrument.aim(0,.041);
    s.lens=()=>{
      const [a,p]=aiming(),d=1.683;
+     instrument.aim(yaw-a,p);
      Trips.camera(origin.x+d*sin(a)*cos(p),origin.y+d*sin(p),origin.z-d*cos(a)*cos(p),a,p,fields[s.focus])
    };
-   s.free=()=>sight.rotation.set(-.429,0,0);
+   s.free=instrument.reset;
    return Trips.begin(s)
  }
  let playSet=null,best=0;

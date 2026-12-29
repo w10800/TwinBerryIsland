@@ -162,7 +162,7 @@ const PocketVale10=(()=>{
  const shore=(x,z)=>noise(x*.188+21,z*.15+71);
  const layers=[-1,-.824,-.572,-.205,0,.317,.667,.922,1],margins=[[],[]];
  const posW=[],attrs=[],idx=[],depths=[];
- const rushBanks=[[],[]],rushRocks=[],rushBlooms=[];
+ const rushBanks=[[],[]],rushRocks=[],rushBlooms=[],siltRoots=[];
  // A small, local, linear field. Its channels hold crown coverage, wet
  // rock contact, sky occlusion and lantern throw for the river reflection.
  const widthF=256,heightF=384,spanF=152/widthF,localRaw=new Uint8Array(widthF*heightF*4);
@@ -179,14 +179,15 @@ const PocketVale10=(()=>{
     }
  }
  const riverMat=R8.phong('一叶溪 · 天光与河床',0xffffff,77,0x495e58,{vertexColors:true});
- riverMat.customProgramCacheKey=()=>'vale/reflect-stone';
+ riverMat.customProgramCacheKey=()=>'vale/reflect-stone-103';
  riverMat.onBeforeCompile=sh=>{
    Object.assign(sh.uniforms,{runTime:Tw,runSky:solar9,runDark:midnight9,runEvening:nightMix,runFlow:{value:seaTiles},
       runMirror:fx.reflection,runVP:fx.matrix,runMix:fx.bounce,runPlane:fx.waterline,
       runNoise:{value:lut},runBed:{value:islandTextures.sandfall},runRock:{value:islandTextures.stone},runPool:{value:hint}});
-   sh.vertexShader='attribute vec3 ripple;varying vec3 vBrook;varying vec3 vBend;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-     '#include <begin_vertex>\n vBrook=ripple;vBend=position;');
-   sh.fragmentShader=`varying vec3 vBrook,vBend;
+   sh.vertexShader='attribute float bankMetres;varying float bank103;attribute vec3 ripple;varying vec3 vBrook;varying vec3 vBend;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\n bank103=bankMetres;vBrook=ripple;vBend=position;');
+   sh.fragmentShader=`varying vec3 vBrook,vBend;varying float bank103;
+     ${Bank103.cap}
      uniform sampler2D runMirror;
      uniform mat4 runVP;
      uniform float runMix,runPlane;
@@ -258,28 +259,14 @@ const PocketVale10=(()=>{
      float lampB=valeField(flashB).a;
      float streakB=smoothstep(.36,.91,.55*rippleB.r+.35*rippleC.b+.44*wetB.b);
      litB+=vec3(1.,.504,.139)*runEvening*(lampB*(.034+.374*streakB)+.038*coverB.a);
-     outgoingLight=litB;
+     // The two edge colours agree at zero. Keep the main current, foam and mirror.
+     vec3 marginGrit=texture2D(runNoise,shoreB*.813).rgb;
+     vec3 marginClay=texture2D(runBed,shoreB*.822).rgb;
+     outgoingLight=brim103(litB,vBend,bank103,marginClay,marginGrit,sunB,runEvening,runDark);
      #include <opaque_fragment>`)
  };
- // Blotches of wet gravel feather into the same grass grain as the
- // adjoining lawn. The perimeter falls below the terrain at its edge.
- const shingle=R8.phong('溪畔 · 湿砂和腐殖土',0xffffff,14,0x151713,{vertexColors:true});
- shingle.customProgramCacheKey=()=>'vale/moist';
- shingle.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{vTurf:{value:islandTextures.grass},vShale:{value:islandTextures.sandfall},vN:{value:lut}});
-    sh.vertexShader='varying vec2 vSlope;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSlope=position.xz;');
-    sh.fragmentShader='varying vec2 vSlope;uniform sampler2D vTurf,vShale,vN;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec3 maskM=texture2D(vN,vSlope*.081).rgb;
-      vec3 clayM=texture2D(vShale,vSlope*.336+.023*maskM.gb).rgb;
-      vec3 leafM=texture2D(vTurf,vSlope*.247-.068*maskM.gr).rgb;
-      vec3 siltM=texture2D(vN,vSlope*.571+.071*maskM.gr).rgb;
-      float bloomM=smoothstep(.133,.427,diffuseColor.g+.69*(maskM.r-.478)+.534*(maskM.g-.5)+.338*(siltM.y-.5));
-      vec3 sandM=mix(clayM*vec3(.541,.578,.516),vec3(.128,.094,.064),.328);
-      vec3 grassM=leafM*vec3(.726,1.094,.917)*(.493+.752*maskM.r);
-      diffuseColor.rgb=mix(sandM,grassM,bloomM)*(.66+.679*maskM.b);`)
- };
-
+ // Both banks use an indexed strip from this exact survey. The batch is
+ // completed below, once the rock and reed footprints are available.
  for(let i=0;i<run.length;i++){
     const q=run[i],D=q.l;
     const pool=S(length-35,length-13,D);
@@ -309,7 +296,6 @@ const PocketVale10=(()=>{
        const last=margins[k>0?1:0];margins[k>0?1:0]=shoreBand;
        if(i>0)for(let j=0;j<4;j++){
           const a=last[j],b=shoreBand[j],c=shoreBand[j+1],d=last[j+1];
-          far.face(a,b,c,d,shade([0x54371d,0x876a53,0x86a445,0x96d785][j],.618+.684*noise(i*.356,k+j)),shingle);
           hill(a,b,c,d)
        }
     }
@@ -865,6 +851,7 @@ const PocketVale10=(()=>{
           // and meadow petals in the existing local flower distance band.
           flora.add(kinds[id][1],mat,t,tint,range,id===1?191:id===2?113:68,false);
           if(id===3)flowers.push({x,y:h,z,id:5});
+          siltRoots.push({x,z,i,side,lane,t:along,f:across,id,n:m});
           occupied.push([x,z]);placed++
        }
     }
@@ -884,7 +871,9 @@ const PocketVale10=(()=>{
        flowers.push({x,y:u,z,id});
        occupied.push([x,z])
     }
-    rushBanks.length=rushRocks.length=rushBlooms.length=0
+    Bank103.place({parent:far.parent,run,layers,waterGeo,banks:rushBanks,rocks:rushRocks,roots:siltRoots,
+       near,flora,input,sink});
+    rushBanks.length=rushRocks.length=rushBlooms.length=siltRoots.length=0
  })();
  // Ferns in the shade of the access route, with the centre kept open.
  let next=9;

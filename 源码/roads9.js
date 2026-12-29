@@ -87,7 +87,8 @@ const Roads9=(()=>{
    if(id==='west')h=L(h,1.986,S(6.05,0,d));
    if(id==='east')h=L(h,1.68,S(8,0,len-d));
    if(id==='hotel')h=L(h,1.68,S(8,0,len-d));
-   return h+(abs(offset)>5.055?footY-roadY:0)
+   const cut=(id==='east'||id==='hotel')?S(0,5.6,len-d):1;
+   return h+(abs(offset)>5.055?(footY-roadY)*cut:0)
  }
  function distance(x,z){
    let list=grid.get(key(Math.floor(x/blockSize),Math.floor(z/blockSize)));
@@ -143,7 +144,9 @@ const Roads9=(()=>{
       line.clip.push([max(0,d-side),min(line.length,d+side)]);
       for(let k of [-1,1]){
          const at=d+k*(side+3.37);
-         if(at>2&&at<line.length-2)line.crossings.push(at)
+         if(at>2&&at<line.length-2){
+            line.crossings.push(at);(line.approaches??=new Map()).set(at,{q,side:-k})
+         }
       }
     }
  }
@@ -164,6 +167,160 @@ const Roads9=(()=>{
  cross(east,556,-170);cross(west,-207,-233);
  cross(west,-185,-469);cross(west,-188,-271);
  beach.clip.push([54,70]);villas.clip.push([villas.length-8,villas.length]);
+ // Use the last straight of each actual cul-de-sac for a low-speed
+ // turning head. Both entrances to 榕荫里 stay through roads. All bus
+ // stops are outside the turn, including the short stem at 岚谷山门.
+ const heads=[];
+ function turnhead(line,side,theme){
+    // Finish the flare before the tactile boarding strip.
+    const compact=line===west;
+    const extent=compact?(side===1?min(9.816,gate9?.[0]??9.816):10.46):line===hub&&side===1?11.8:14.24;
+    const radius=compact?5.49:5.85,centre=compact?7.76:8.68;
+    const d=v=>side===1?v:line.length-v;
+    const end={id:line.id,side,theme,centre,radius,extent,d,axis:line.at(d(centre))};
+    heads.push(end);(line.heads??=[]).push(end)
+ }
+ turnhead(hub,1,teal);turnhead(hub,-1,teal);
+ turnhead(west,1,rail);turnhead(west,-1,rail);
+ turnhead(factory,1,0x596e41);turnhead(factory,-1,0xa76448);
+ turnhead(house,1,0x536765);turnhead(harbor,1,teal);
+ turnhead(hotel,1,0x3b626f);turnhead(shop,1,0x9b5343);
+ const onHead=(line,d,pad=0)=>line.heads?.some(h=>h.side===1?d<h.extent+pad:d>line.length-h.extent-pad);
+ // A 48 mm walk steps down to the two flush entrances in Quarters9.
+ const district=(line,d)=>(line===east||line===hotel)&&line.length-d<=5.6;
+ const pavementRise=(line,d)=>(footY-roadY)*(district(line,d)?S(0,5.6,line.length-d):1);
+ // Right-hand, single-lane mini-roundabouts. The incoming reverse
+ // curve, circulating lane and departure are tangent at both joints.
+ const angle=35*rad,circulation=4.6,offset=2.14;
+ const entryR=(circulation-offset)/(1-cos(angle))-circulation;
+ const reach=(entryR+circulation)*sin(angle);
+ const circles=junctions.filter(q=>q.arms.length===4);
+ for(const q of circles)q.circle={reach,circulation,bed:1.967};
+ function orbit(q,ux,uz,vx,vz){
+   const points=[],turn=ux*vz-uz*vx;
+   const at=(x,z)=>points.push(new V(q.x+x,roadY+.008,q.z+z));
+   const bend=(a,b,l,f)=>{
+      const n=Math.ceil(l/.526);
+      for(let i=points.length?1:0;i<=n;i++)f(L(a,b,i/n))
+   };
+   if(turn>.5){
+      const r=reach-offset;
+      bend(0,PI/2,r*PI/2,a=>at(ux*(-reach+r*sin(a))+vx*(reach-r*cos(a)),
+           uz*(-reach+r*sin(a))+vz*(reach-r*cos(a))))
+   }else{
+      const leg=(tx,tz,k,a)=>{
+         const f=k*(reach-entryR*sin(a)),u=offset+entryR*(1-cos(a));
+         at(tx*f-tz*u,tz*f+tx*u)
+      };
+      bend(0,angle,entryR*angle,a=>leg(ux,uz,-1,a));
+      const start=Math.atan2(uz,ux)+PI/2+angle,arc=angle*2-turn*PI/2;
+      bend(start,start-arc,circulation*arc,a=>at(circulation*cos(a),circulation*sin(a)));
+      bend(angle,0,entryR*angle,a=>leg(vx,vz,1,a))
+   }
+   return points
+ }
+ const planting=landscapeGroup('双莓环岛 · 海岸低灌木',139);
+ function roundabout(q,g,skin){
+   const {x,z,circle:{bed,cap=2.913}}=q;
+   const m=model(g),apron=Skins10.create(0,0,0,.12);
+   const at=(a,r,h)=>[x+cos(a)*r,roadY+h,z+sin(a)*r];
+   const panel=(a,b,c,d,ink,material=6,ride=false)=>{
+      skin.face(a,b,c,d,material,ink,[a[0],b[0],c[0],d[0]],[a[2],b[2],c[2],d[2]]);
+      if(ride)apron(a,b,c,d)
+   };
+   const pale=q.ns==='hub',tone=pale?teal:0x346886;
+   for(let j=0;j<48;j++){
+      const a=j*PI/24,b=(j+1)*PI/24;
+      const ring=(r,s,h,w,t,k=5,ride=true)=>panel(at(a,r,h),at(b,r,h),at(b,s,w),at(a,s,w),t,k,ride);
+      ring(bed,bed+.113,.095,.074,0xc4b6a1);
+      ring(bed+.113,cap-.116,.074,.021,j%2?0xc89f78:0xc5ae97,1);
+      ring(cap-.116,cap,.021,.007,ivory,6);
+      ring(bed,bed,.091,.368,tone,5,false);
+      ring(bed,bed-.181,.368,.382,0xe8d7b9,5,false);
+      ring(bed-.181,bed-.181,.382,.276,rail,5,false);
+      ring(bed-.181,0,.276,.306,0x526348,1,false);
+      if(j%3===0){
+         ring(bed+.002,bed+.002,.225,.276,0xffd38a,6,false);
+         lights.push(...at(a,bed+.021,.26))
+      }
+      if(j%2===0){
+         const c=j*PI/24+PI/24,p=at(c,bed-.155,0);
+         bodyAt(p[0],p[2],.347,.521,roadY-.041,roadY+.49,'planter',-c/rad)
+      }
+   }
+   bodyAt(x,z,2.54,2.54,roadY-.041,roadY+.646,'planter');
+   for(let i=0;i<23;i++){
+      const a=i*2.4,r=1.445*sqrt(i/22),s=.528+.139*cos(i*2.58);
+      const transform=new T.Matrix4().makeRotationY(a).scale(new V(s,.52*s,s)).setPosition(...at(a,r,.262));
+      planting.add(archipelagoPlants.shrubs[(i%2)+(pale?0:2)],archipelagoPlants.shrub,
+        transform,i%3?0xe6ebc1:0xc7df9c,0,106,false)
+   }
+   for(let k=0;k<4;k++){
+      const a=k*PI/2+PI/4;
+      for(let j=0;j<6;j++){
+         const t=a+.304-j*.067;
+         panel(at(t,4.437,.014),at(t,4.676,.014),at(t-.067,4.676,.014),at(t-.067,4.437,.014),ivory)
+      }
+      panel(at(a-.098,4.018,.014),at(a-.098,5.07,.014),at(a-.35,4.57,.014),at(a-.35,4.534,.014),ivory);
+      // Keep the eye line across the junction open. An illuminated
+      // chevron stands on the inward edge of each planted quadrant.
+      const b=k*PI/2,atSign=(v,h,r=1.78)=>{
+         const p=at(b,r,h);p[0]-=sin(b)*v;p[2]+=cos(b)*v;return p
+      };
+      for(let s of [-1,1])m.pole(atSign(s*.48,.331),atSign(s*.48,.974),.032,rail,brushed,7);
+      const plot=(x,y,u,v,r,c)=>m.face(atSign(x,y,r),atSign(u,y,r),atSign(u,v,r),atSign(x,v,r),c,plain);
+      plot(-.628,.625,.628,1.068,1.785,ivory);
+      plot(-.609,.64,.609,1.05,1.79,tone);
+      for(let t of [-.281,.099,.479]){
+         const f=(v,h)=>atSign(v,h,1.796);
+         for(let s of [-1,1])m.face(f(t-.242,.845),f(t-.128,.845),
+            f(t+.035,.845+s*.144),f(t-.079,.845+s*.144),ivory,lines)
+      }
+   }
+   m.end()
+ }
+ // The tram terminus and the market promenade have the same rounded
+ // edge construction. Neither belongs to Transit9's path catalogue.
+ const returns=[];
+ function returnBay({label,parent,x,z,tx,tz,y,half,radius,centre,extent,lane,theme}){
+    const line={at:d=>({x:x+tx*d,y,z:z+tz*d,tx,tz,d,half})};
+    const h={id:label,side:1,radius,centre,extent,lane,half,theme,flat:true,
+       d:v=>v,axis:line.at(centre)};
+    const skin=paving(),mark=paving();
+    returns.push(h);landing(line,h,skin,mark,null);
+    skin.end(parent,label+' · 回车与步行广场');mark.end(parent,label+' · 回转导向')
+ }
+ // CoastLink100.mouthBand drops the walk by 48 mm over the last
+ // 3.38 m of each approach. Project in its own tangent frame: a tyre
+ // can be on the 133 mm kerb, or up to one wheelbase offset beyond.
+ const valleyLips=gate9?gate9.map(d=>west.at(d)):[];
+ function valleyTyre(x,z,y){
+    if(y<roadY-.001||y>footY+.001)return false;
+    return valleyLips.some((p,i)=>{
+       const dx=x-p.x,dz=z-p.z,along=(i?-1:1)*(dx*p.tx+dz*p.tz);
+       const u=abs(dz*p.tx-dx*p.tz);
+       return along>=-.166&&along<=3.38+.166&&u>=5-.166&&u<=5.133+.515+.166
+    })
+ }
+ // Only re-test reachable apron heights, never an overhead obstruction.
+ function tyre(x,z,y){
+    if(y<1.55||y>2.09||x< -265||x>880||z< -1142||z> -218)return false;
+    const inside=junctions.some(q=>abs(x-q.x)<=q.dx+.166&&abs(z-q.z)<=q.dz+.166)||
+       [...heads,...returns].some(h=>{
+          const p=h.axis,f=(x-p.x)*p.tx+(z-p.z)*p.tz;
+          return abs((z-p.z)*p.tx-(x-p.x)*p.tz)<8.17&&f*h.side>=-h.centre-.17&&f*h.side<=h.extent-h.centre+.17
+       })||abs(x-660)<=8.17&&abs(z+229.2)<=2.97||abs(z+500)<=8.17&&abs(x-477.2)<=2.97;
+    if(!inside&&!valleyTyre(x,z,y))return false;
+    const limit=inside?y+.104:min(y+.049,footY+.001);
+    const top=Skins10.support(x,z,limit,.166,y);
+    if(top<=y||top>limit)return false;
+    const obstacle=solidAtFoot(x,z,top,.166,1.22);
+    if(!obstacle)return true;
+    // Across a joint the same wheel can touch the approach slab too.
+    // Keep the original grade and re-test the full fork at its top.
+    return !inside&&obstacle.kind==='slab'&&obstacle.bottom<y+.012&&obstacle.top<=limit&&
+       !solidAtFoot(x,z,obstacle.top,.166,1.22)
+ }
  // Common coordinates for both faces of the mesh and every collider.
  const pos=(p,w,h=0)=>[p.x-p.tz*w,p.y+h,p.z+p.tx*w];
  const point=(p,w)=>[p.x-p.tz*w,p.z+p.tx*w];
@@ -276,6 +433,144 @@ const Roads9=(()=>{
  const lines=phong('桥上引导灯',0xf5d7a5,44,0x8e634d,{emissive:0xfbb565,emissiveIntensity:.168});
  lines.userData.islandLight=true;
  const lights=[],pools=[];
+ // Positive local U is the driver's right, in either direction. At a
+ // crosswalk on an arm only its incoming lane receives the stop bar and
+ // arrow. A stem facing a closed arm has two turning tips and no shaft
+ // pointing at the opposite footway.
+ function direction(mark,line,crossing,side,approach){
+    if(approach&&side!==approach.side)return;
+    const stop=crossing-side*2.299;
+    if(approach?.q.circle){
+       // Give way before the zebra. Teeth on the inbound half only.
+       for(let j=0;j<6;j++){
+          const u=side*(.532+j*.731),a=line.at(stop+.28*side),b=line.at(stop-.337*side);
+          mark.strip(a,b,u-.253,u+.253,ivory,6,.017,.017,u-.016,u+.016)
+       }
+       return
+    }
+    if(stop>.4&&stop<line.length-.4&&!clipped(line,stop,.067)){
+       mark.strip(line.at(stop-.118),line.at(stop+.118),side>0?.117:-4.53,side>0?4.53:-.117,ivory,6,.017)
+    }
+    const d=crossing-side*10.11;
+    if(d<3.72||d>line.length-3.72||clipped(line,d,3.63)||near(line,d,5.723)||onHead(line,d,2.38))return;
+    let straight=true,left=false,right=false;
+    if(approach){
+       const p=line.at(d),compass='NESW',axis=abs(p.tx)>abs(p.tz)?(p.tx*side>0?1:3):(p.tz*side>0?2:0);
+       const open=n=>approach.q.arms.includes(compass[(axis+n)%4]);
+       straight=open(0);left=open(3);right=open(1)
+    }
+    const at=(f,u)=>pos(line.at(d+f*side),side*(2.41+u),.019);
+    const band=(a,b,c,e)=>mark.face(at(...a),at(...b),at(...c),at(...e),6,ivory,[0,1,1,0],[0,0,1,1]);
+    const tip=straight?.594:.742;
+    band([-1.931,-.143],[-1.931,.143],[tip,.143],[tip,-.143]);
+    if(straight)band([tip,-.643],[tip,.643],[2.106,.018],[2.106,-.018]);
+    if(!straight||left!==right)for(const k of [-1,1]){
+       if(k>0?!right:!left)continue;
+       const f=straight?-.233:.601;
+       band([f-.141,.143*k],[f-.141,.914*k],[f+.141,.914*k],[f+.141,.143*k]);
+       band([f-.603,.914*k],[f-.017,1.894*k],[f+.017,1.894*k],[f+.603,.914*k])
+    }
+ }
+ // A semi-circular kerb and a flared neck replace the rectangular last
+ // bay. There is no strip of asphalt below the pedestrian forecourt.
+ // Use the very same points and diagonal for walking and tyre contacts.
+ function landing(line,h,skin,mark,posts){
+    const {centre:C,radius:R,extent,d,side,theme,half:W=8,lane=5}=h;
+    const H=h.flat?0:.048,edge=W-.37;
+    const support=Skins10.create(0,0,0,line===hub&&side<0?.271:.173);
+    const axis=(v,u,y=0)=>pos(line.at(d(v)),side*u,y);
+    const ring=(a,r,y=0)=>axis(C-r*cos(a),r*sin(a),y);
+    const face=(a,b,c,e,color,k,solid=true)=>{
+       skin.face(a,b,c,e,k,color,[a[0],b[0],c[0],e[0]],[a[2],b[2],c[2],e[2]]);
+       if(solid)support(a,b,c,e)
+    };
+    const paint=(a,b,c,e,tint=ivory)=>mark.face(a,b,c,e,6,tint,[0,1,1,0],[0,0,1,1]);
+    const front=C-R-.133,lip=v=>H*v/front;
+    const wall=(v,u,f,w,dy=H,dz=H)=>{
+       face(axis(v,u,dy),axis(f,w,dz),axis(f,w,-.203),axis(v,u,-.203),0x918b79,5,false)
+    };
+    wall(0,-W,0,W,0,0);
+    for(let k of [-1,1]){
+       // Along the far edge the surfacing meets the level of the jetty,
+       // footbridge or lane. Leave the entire middle landing accessible.
+       const entry=(v,u)=>axis(v,u*k,lip(v));
+       wall(0,k*W,front,k*W,0);wall(front,k*W,C,k*W);wall(C,k*W,extent,k*W);
+       for(const [u,v,tint,mat] of [[0,2.87,sand,1],[2.87,3.13,0xc59662,4],
+          [3.13,edge,sand,1],[edge,W,0xb5a282,5]]){
+          face(entry(0,u),entry(front,u),entry(front,v),entry(0,v),tint,mat)
+       }
+       const forward=(i,r,y)=>ring(k*i*PI/28,r,y);
+       for(let i=0;i<14;i++){
+          const arc=(r,t,g,m,y=0,z=y)=>face(forward(i,r,y),forward(i+1,r,y),forward(i+1,t,z),forward(i,t,z),g,m);
+          arc(0,3.58,0x71787b,0);
+          arc(3.58,R-.313,0x71787b,0);
+          arc(R-.313,R-.217,0xffdea3,6);
+          arc(R-.217,R,0x71787b,0);
+          arc(R,R+.133,ivory,5,0,H);
+          const a=forward(i,R+.133,H),b=forward(i+1,R+.133,H);
+          const walk=(j,u)=>axis(C-(R+.133)*cos(j*PI/28),k*u,H);
+          face(a,b,walk(i+1,edge),walk(i,edge),sand,1);
+          face(walk(i,edge),walk(i+1,edge),walk(i+1,W),walk(i,W),0xb5a282,5)
+       }
+       const neck=i=>L(C,extent,i/6),road=v=>L(R,lane,S(C,extent,v));
+       for(let i=0;i<6;i++){
+          const a=neck(i),b=neck(i+1);
+          const band=(u,v,g,m,y=0,z=y)=>{
+             const p=(d,f,h)=>axis(d,k*(typeof f==='function'?f(d):road(d)+f),h);
+             face(p(a,u,y),p(b,u,y),p(b,v,z),p(a,v,z),g,m)
+          };
+          band(()=>0,-.313,0x71787b,0);
+          band(-.313,-.217,0xffdea3,6);
+          band(-.217,0,0x71787b,0);
+          band(0,.133,ivory,5,0,H);
+          band(.133,()=>edge,sand,1,H);
+          band(()=>edge,()=>W,0xb5a282,5,H)
+       }
+       // The ascent crosses this forecourt northwards at x=-235.
+       // Recess the lighting in its two paving edges. Follow the actual
+       // sloping face between the entry joints, leaving no vertical post.
+       if(posts&&line===west&&side===1&&k<0){
+          const light=(t,u)=>{
+             const a=entry(0,u),b=entry(front,u);
+             return [L(a[0],b[0],t),L(a[1],b[1],t)+.006,L(a[2],b[2],t)]
+          };
+          for(const t of [.077,.923])for(let j=0;j<5;j++){
+             const u=3.48+j*.857;
+             posts.face(light(t-.023,u),light(t+.023,u),light(t+.023,u+.311),
+                light(t-.023,u+.311),ivory,lines)
+          }
+       }else if(posts){
+          const v=front*.52,[x,y,z]=axis(v,k*4.084,H*.52);
+          posts.disc(x,y+.088,z,.167,.176,rail,brushed,10);
+          posts.disc(x,y+.444,z,.112,.652,ink,brushed,10);
+          posts.disc(x,y+.687,z,.118,.105,ivory,lines,10);
+          posts.disc(x,y+.787,z,.124,.058,brass,brushed,10);
+          bodyAt(x,z,.295,.295,y-.072,y+.818,'post');lights.push(x,y+.696,z);
+       }
+       // Two tangent arrows read as one continuous right-hand return.
+       const a=k*.877,tip=a+.397;
+       for(let j=0;j<5;j++){
+          const l=a-.452+j*.105,b=l+.105;
+          paint(ring(l,3.216,.017),ring(l,3.458,.017),ring(b,3.458,.017),ring(b,3.216,.017))
+       }
+       paint(ring(a+.073,2.81,.017),ring(a+.073,3.877,.017),ring(tip,3.35,.017),ring(tip,3.313,.017))
+    }
+    // Flush amber surround, a shallow overrun apron, and a stone centre.
+    // Long vehicles can overrun it. It is a separate contact layer because
+    // the low centre sits above the continuous road in the mouth of the bay.
+    const low=Skins10.create(0,0,0,.062);
+    for(let i=0;i<28;i++){
+       const arc=(r,t,g,m,y,z)=>{
+          const a=i*PI/14,b=(i+1)*PI/14;
+          const p=ring(a,r,y),q=ring(b,r,y),u=ring(b,t,z),v=ring(a,t,z);
+          face(p,q,u,v,g,m,false);low(p,q,u,v)
+       };
+       arc(0,.76,theme,1,.042,.042);
+       arc(.76,.879,0xe2b464,6,.042,.039);
+       arc(.879,1.223,i%2?0xd7c9ad:0xb8b4a8,1,.039,.014);
+       arc(1.223,1.346,ivory,6,.014,.009)
+    }
+ }
  function span(line,l,r){
    const mid=line.at((l+r)*.5),skin=paving(),mark=paving();
    const parent=group(line.name+' · 路床',root);
@@ -284,9 +579,15 @@ const Roads9=(()=>{
    const fence=modelAt('护栏 · 缆索与立柱',mid.x,mid.z,328,false);
    const lamps=modelAt('路灯 · 灯杆和挑臂',mid.x,mid.z,436,true);
    const close=modelAt('路灯 · 黄铜节点和检修盖',mid.x,mid.z,112,false);
+   const linkSkin=(line===east||line===hotel)&&r>line.length-5.6?Skins10.create(0,0,0,.174):null;
    const input=[l,r],insert=x=>{if(x>l+.001&&x<r-.001)input.push(x)};
    for(let x of line.dist)insert(x);
    if(line.valleyGate)insert(line.valleyGate[0]);
+   for(const h of line.heads||[]){
+      insert(h.d(h.extent));
+      if(h.side===1?l===0:r>=line.length-.001)landing(line,h,skin,mark,lamps)
+   }
+   if(line===east||line===hotel)for(let j=0;j<=7;j++)insert(line.length-5.6*j/7);
    if(line.id==='west'&&l===0)for(let d=.32;d<6.7;d+=.32)insert(d);
    if(line.id==='board'&&l===0)insert(4.102);
    for(let [x,z] of line.clip){insert(x);insert(z)}
@@ -300,11 +601,27 @@ const Roads9=(()=>{
    if(chain[chain.length-1]<r)chain[chain.length-1]=r;
    for(let i=1;i<chain.length;i++){
      let j=chain[i-1],k=chain[i],t=(j+k)*.5;
+     if(onHead(line,t)){
+       if(line===hub&&section(line,t).wet)bridgePieces(line,section(line,j),section(line,k),section(line,t),support,fence,false);
+       continue
+     }
      if(clipped(line,t)||line.valleyGate&&t>gate9[0]&&t<gate9[1])continue;
      const a=section(line,j),b=section(line,k),p=section(line,t);
      const width=(a.half+b.half),mix=footY-roadY;
      const crossing=near(line,t,1.663),curbCut=near(line,t,4.713)||isStop(line,t,8.37);
-     if(road){
+     if(road&&district(line,t)){
+       const contact=linkSkin;
+       const edge=(u,v,tint,mat,c=1,e=c)=>{
+          const p=pos(a,u,pavementRise(line,j)*c),q=pos(a,v,pavementRise(line,j)*e);
+          const r=pos(b,v,pavementRise(line,k)*e),s=pos(b,u,pavementRise(line,k)*c);
+          skin.face(p,q,r,s,mat,tint,[u,v,v,u],[j,j,k,k]);contact(p,q,r,s)
+       };
+       edge(-5,5,0x71787b,0,0);
+       for(let dir of [-1,1]){
+          edge(5*dir,5.133*dir,ivory,5,0,1);edge(5.133*dir,8*dir,sand,1);
+          skin.strip(a,b,dir*4.748-.037,dir*4.748+.037,ivory,6,.008)
+       }
+     }else if(road){
        skin.strip(a,b,-5,5,0x71787b,0);
        slab(a,b,10.019,0,0,p.wet?.271:.17);
        for(let side of [-1,1]){
@@ -346,7 +663,7 @@ const Roads9=(()=>{
      // A painted arrow is a handful of polygons. Its shaft runs from the
      // approach toward the junction, and stays in the correct driving lane.
      for(let t=3;t<line.length-2;t+=6){
-       if(t<l||t>=r||near(line,t,4.87)||clipped(line,t,3.116)||line.id==='west'&&t<6)continue;
+       if(t<l||t>=r||onHead(line,t,1.36)||near(line,t,4.87)||clipped(line,t,3.116)||line.id==='west'&&t<6)continue;
        if(line.valleyGate&&t>gate9[0]-1.15&&t<gate9[1]+1.15)continue;
        mark.strip(line.at(t-1.144),line.at(t+1.144),-.068,.068,ivory,6,.016)
      }
@@ -354,18 +671,7 @@ const Roads9=(()=>{
        if(t<l||t>=r)continue;
        const a=line.at(t-1.36),b=line.at(t+1.36);
        for(let j=-5;j<=5;j++)mark.strip(a,b,j*.821-.221,j*.821+.221,ivory,6,.017);
-       for(let side of [-1,1]){
-          const behind=t-side*2.299;
-          if(behind>.4&&behind<line.length-.4&&!clipped(line,behind,.067)){
-             mark.strip(line.at(behind-.118),line.at(behind+.118),side>0?.117:-4.53,side>0?4.53:-.117,ivory,6,.017)
-          }
-          let d=t-side*10.11;
-          if(d<3.72||d>line.length-3.72||clipped(line,d,3.63)||near(line,d,5.723))continue;
-          const u=side*2.41;
-          let before=line.at(d-side*1.889),after=line.at(d+side*.539),tip=line.at(d+side*2.125);
-          mark.strip(before,after,u-.147,u+.147,ivory,6,.019);
-          mark.strip(after,tip,u-.837,u+.837,ivory,6,.019,.019,u-.023,u+.023)
-       }
+       for(let side of [-1,1])direction(mark,line,t,side,line.approaches?.get(t))
      }
    }
    // Stagger poles rather than repeating them on the same elevations.
@@ -470,34 +776,63 @@ const Roads9=(()=>{
       }
     }
  }
- function junction({x,z,dx,dz,arms}){
+ function junction(q){
+   const {x,z,dx,dz,arms,ew}=q;
    const strips=paving(),outer=group('路口 · 缓坡缘石',root),H=footY-roadY;
-   const corner=(X,Z)=>({x:X,y:roadY,z:Z,tx:1,tz:0,d:X});
-   const a=corner(x-dx,z),b=corner(x+dx,z);
-   strips.strip(a,b,-dz,dz,0x71787b,0);
-   floorBoard(x,z,dx*2+.018,dz*2+.018,roadY,.183);
-   // T-junctions have a continuous accessible walk across the closed side.
-   for(let [id,I,K] of [['N',0,-1],['S',0,1],['E',1,0],['W',-1,0]]){
-      if(arms.includes(id))continue;
-      const width=(I?dx:dz)-5.07;
-      const u=x+I*(dx-width*.5),v=z+K*(dz-width*.5);
-      const w=I?width:2*dx,d=I?2*dz:width;
-      const p=corner(u-w*.5,v),q=corner(u+w*.5,v);
-      strips.strip(p,q,-d*.5,d*.5,sand,1,H);
-      floorBoard(u,v,w,d,footY,.182)
+   const skin=Skins10.create(0,0,0,.183);
+   // Draw each arm once. The eastern edge of 岚湾桥 joins a sloping
+   // approach, so use the surveyed height at the abutment, too.
+   const road=byId[ew],edge=i=>road.at(road.closest(x+i*dx,z)).y-roadY;
+   const left=edge(-1),right=edge(1);
+   const at=(u,v,h=0)=>[x+u,roadY+h+(u<0?left:right)*S(5,dx,abs(u)),z+v];
+   function face(a,b,c,d,tint,m,contact=true){
+      strips.face(a,b,c,d,m,tint,[a[0],b[0],c[0],d[0]],[a[2],b[2],c[2],d[2]]);
+      if(contact)skin(a,b,c,d)
    }
-   // Radius corners leave the middle available to a turning shuttle.
-   for(let i of [-1,1])for(let j of [-1,1]){
-     if(!arms.includes(i>0?'E':'W')||!arms.includes(j>0?'S':'N'))continue;
-     let C=x+dx*i,D=z+dz*j,rx=dx-5.08,rz=dz-5.08;
-     const at=(a,f=1,h=footY)=>[C-i*rx*cos(a)*f,h,D-j*rz*sin(a)*f];
-     for(let k=0;k<9;k++){
-       let a=k*PI/18,b=(k+1)*PI/18;
-       strips.face(at(a,.001),at(a),at(b),at(b,.001),1,sand,[0,1,1,0],[a,a,b,b]);
-       strips.face(at(a),at(a,1.036,roadY),at(b,1.036,roadY),at(b),5,ivory,[0,1,1,0],[a,a,b,b])
-     }
-     floorBoard(C-i*rx*.35,D-j*rz*.35,1.39*rx,1.39*rz,footY,.18)
+   const fill=(p,a,b,c,d,t,m,h=0,k=h)=>face(p(a,c,h),p(b,c,h),p(b,d,k),p(a,d,k),t,m);
+   fill(at,-5,5,-5,5,0x71787b,0);
+   for(const k of [-1,1]){
+      const north=k<0?'N':'S',east=k<0?'W':'E';
+      for(const long of [true,false]){
+         const p=(u,v,h)=>long?at(u,v*k,h):at(v*k,u,h),limit=long?dz:dx;
+         if(arms.includes(long?north:east)){
+            fill(p,-5,5,5,limit,0x71787b,0);
+            continue
+         }
+         fill(p,-5,5,5,5.133,ivory,5,0,H);
+         fill(p,-5,5,5.133,limit,sand,1,H);
+         // Follow the footway along the closed side. Only a short double
+         // yellow edge faces the incoming driver, never a straight arrow.
+         const atLip=(u,v)=>p(u,v,.013);
+         for(let v of [4.624,4.807])face(atLip(-4.83,v),atLip(4.83,v),
+            atLip(4.83,v+.083),atLip(-4.83,v+.083),amber,6,false);
+         for(let u of [-1,1])for(let i=0;i<3;i++){
+            const w=u*(.46+1.239*i),ink=(a,b)=>atLip(w+a*u,3.861+b);
+            face(ink(-.218,-.52),ink(.004,-.52),ink(.501,0),ink(.279,0),ivory,6,false);
+            face(ink(.279,0),ink(.501,0),ink(.004,.52),ink(-.218,.52),ivory,6,false)
+         }
+      }
+      for(let i of [-1,1]){
+         const vertical=arms.includes(north),horizontal=arms.includes(i<0?'W':'E');
+         if(!vertical||!horizontal){
+            const p=(u,v,h)=>vertical?at(i*v,k*u,h):at(i*u,k*v,h);
+            const l=vertical?dz:dx,w=vertical?dx:dz;
+            fill(p,5,l,5,5.133,ivory,5,0,H);fill(p,5,l,5.133,w,sand,1,H);
+            continue
+         }
+         const curve=(j,w=0,h=0)=>at(i*(dx-(dx-5-w)*cos(j*PI/20)),k*(dz-(dz-5-w)*sin(j*PI/20)),h);
+         const pavement=at(i*dx,k*dz,H),inner=at(i*5,k*5);
+         for(let j=0;j<10;j++){
+            const a=curve(j),b=curve(j+1),c=curve(j+1,.133,H),d=curve(j,.133,H);
+            face(inner,a,b,inner,0x71787b,0);
+            face(a,b,c,d,ivory,5);
+            face(d,c,pavement,pavement,sand,1);
+            if(j%2===0)face(curve(j,-.29,.012),curve(j+1,-.29,.012),
+               curve(j+1,-.205,.012),curve(j,-.205,.012),amber,6,false)
+         }
+      }
    }
+   if(q.circle)roundabout(q,outer,strips);
    strips.end(outer,'道路交叉口')
  }
  // Connect the curb ramps to the existing plaza pavements without
@@ -518,17 +853,6 @@ const Roads9=(()=>{
     }
     slabAt(355,-508.578,9.727,1.228);
     slabAt(-255,-256.124,6.672,.317);
-    // A short setback at each bridge end separates the vehicle lane from
-    // the waiting hall or pedestrian portal. Preserve the original floors.
-    for(let [line,d] of [[hub,1.811],[hub,hub.length-2.299],[harbor,1.842],
-       [west,west.length-2.061],[factory,factory.length-1.921],[house,1.799],[hotel,1.68],[shop,1.817]]){
-       const a=line.at(d-1.64),b=line.at(d+1.64);
-       t.strip(a,b,-4.963,4.963,0xb9a98d,1,.016);
-       for(let u of [-.779,.779]){
-          const q=line.at(d+u-.067),r=line.at(d+u+.067);
-          t.strip(q,r,-4.871,4.871,0xe7decb,6,.033)
-       }
-    }
     t.end(root,'人行横道 · 无障碍接驳')
  }
  // Basket-handle ribs curve inward above the footways. The slender hangers
@@ -733,6 +1057,21 @@ const Roads9=(()=>{
    curb.strip(s0,s1,axis-.077,axis+.077,0xac8053,5,base+.006);
    const stripe=side*5.261;
    curb.strip(s0,s1,stripe-.128,stripe+.128,0xf5b855,4,base+.009);
+   // Opposite-direction waiting strip. The valley stop is partly in a
+   // dropped crossing; use that actual grade instead of raising a panel
+   // through the coach approach or placing a second shelter at the kerb.
+   const opposite=-side,edge=d=>{
+      const p=road.at(d);
+      if(road.valleyGate&&d>gate9[0]&&d<gate9[1])p.y-=.048*clamp((d-gate9[0])/3.38,0,1);
+      return p
+   };
+   for(let j=0;j<12;j++){
+      const d=stop.d-3.816+j*.636,p=edge(d),q=edge(d+.636);
+      const back=opposite*5.335;
+      curb.strip(p,q,back-.126,back+.126,0xf5b855,4,base+.009);
+      if(j%2===0&&(!road.valleyGate||d+.636<gate9[0]||d>gate9[1]))
+          curb.strip(p,q,opposite*4.817-.061,opposite*4.817+.061,0xedb559,6,.015)
+   }
    // A short dotted amber bay line keeps the painted centre and cycle
    // crossing clear. Its geometry stays below the vehicle's lowest tread.
    for(let j=0;j<9;j++){
@@ -801,6 +1140,7 @@ const Roads9=(()=>{
     for(let i=0;i<n;i++)span(route,route.length*i/n,route.length*(i+1)/n)
  }
  for(let q of junctions)junction(q);
+ planting.finish();
  thresholds();
  arch(-173.041,-144.463,7.146,'岚湾桥','MIST CHANNEL');
  arch(147.183,224.482,15.633,'海镜桥','SEA GLASS BRIDGE');
@@ -815,6 +1155,6 @@ const Roads9=(()=>{
  signage(factory,factory.closest(425,-1026),-1,'双莓工坊','ISLAND WORKS');
  radiance();
  frame.copy(saved);
- return {root,routes,byId,distance,junctions,stops,platform,platforms}
+ return {root,routes,byId,distance,junctions,stops,platform,platforms,heads,circles,orbit,tyre,returnBay,returns}
 })();
 partial9.roads=Roads9;

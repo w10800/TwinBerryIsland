@@ -1,0 +1,741 @@
+// 双莓果酱厨房 · 保藏工房. Blender 4.5 LTS, Y up. Geometry planes are
+// decoded only on the first approach. The kitchen clock belongs to Trips.
+const Jam42=(()=>{
+ 'use strict';
+ const {PI,sin,cos,abs,max,min,hypot,sqrt,exp,pow}=Math,TAU=2*PI;
+ const {hash,smooth:S,lerp:L,group,draw,phong}=R8;
+ const palette=/*MATERIAL42*/;
+ const assets=/*DATA42*/;
+ // The original vessel/flow coordinate system remains intact. The whole
+ // set has a common physical mount; a 31 cm display lid now fits a palm.
+ const table=1.1415,stove=.1535,rim=.369,liner=.038,capRest=-.453,capSeat=rim-liner;
+ const rear=-.413;
+ /*OPERATOR45*/
+ const jarX=[1.078,1.454,1.83],jarZ=[-.08,-.151,-.25],floor=.018,bore=.139,top=.5035,well=.512;
+ // Volume of the half-ellipsoidal bowl. The portion leaving the pot is
+ // applied at pickup. The jar catches the same amount after free fall.
+ const portion=2*PI*.227*.176*.185/3,drop=portion/(PI*well*well),fill=portion/(PI*bore*bore);
+ const poured=.424,tail=.701,back=.967,spin=1.134,sealed=1.382;
+ // Three thread sectors span 1.735 rad and climb 15 mm. Lugs enter via
+ // the clear slots and follow the same pitch down to the liner seat.
+ const advance=.015*(1.10-.33),turnAngle=1.735*(1.10-.33);
+ const fallTime=h=>(sqrt(.46*.46+19.62*h)-.46)/9.81;
+ // Give the free hand enough room to lift off the preceding jar. Preserve
+ // first contact and the last drop by matching the two release velocities.
+ const reference=.651,spoutY=.802,land=poured+fallTime(reference-floor),stop=tail+fallTime(reference-floor-fill);
+ const fall=(t,duration)=>t*(.46+(spoutY-reference)/duration+4.905*t);
+ function load(key){
+   const [n,count,code]=assets[key],src=new Uint8Array(islandBytes(code));
+   const raw=new Uint8Array(16*n+2*count);
+   let j=0;
+   for(let i=0;i<src.length;){
+     const k=src[i++];
+     if(k<128){raw.set(src.subarray(i,i+k+1),j);i+=k+1;j+=k+1}
+     else{
+       const d=src[i++]|(src[i++]<<8);
+       if(!d||d>j)throw Error('果酱厨房 · 串码异常');
+       for(let r=(k&127)+4;r;r--,j++)raw[j]=raw[j-d]
+     }
+   }
+   if(j!==raw.length)throw Error('果酱厨房 · 数据长度异常');
+   const p=new Float32Array(3*n),norm=new Int8Array(3*n),tan=new Int8Array(4*n),uv=new Float32Array(2*n);
+   const color=new Float32Array(n*3),finish=new Uint8Array(n*4),ix=new Uint16Array(count);
+   function unpack(k,buf,m){
+     let x=(raw[k]<<24>>24)/127,y=(raw[k+n]<<24>>24)/127,z=1-abs(x)-abs(y);
+     if(z<0)[x,y]=[(1-abs(y))*Math.sign(x),(1-abs(x))*Math.sign(y)];
+     const a=127/hypot(x,y,z);
+     buf[m]=Math.round(x*a);buf[m+1]=Math.round(y*a);buf[m+2]=Math.round(z*a)
+   }
+   for(let i=0;i<n;i++){
+     const tag=raw[14*n+i],m=palette[tag&127];
+     for(let k=0;k<3;k++){
+       const at=2*n*k+i;
+       p[3*i+k]=((raw[at]|(raw[at+n]<<8))<<16>>16)/38000;
+       color[3*i+k]=m[k];
+       if(k<2)uv[2*i+k]=(raw[at+6*n]+256*raw[at+7*n])*1.15/65535-.075
+     }
+     unpack(10*n+i,norm,3*i);unpack(12*n+i,tan,4*i);tan[4*i+3]=tag>127?-127:127;
+     finish[4*i]=m[5];finish[4*i+1]=Math.round(m[3]*255);finish[4*i+2]=Math.round(m[4]*255);finish[4*i+3]=raw[15*n+i]
+   }
+   for(let i=0,k=16*n;i<count;i++)ix[i]=(ix[i-1]||0)+raw[k+i]+256*raw[k+i+count];
+   const g=new T.BufferGeometry();
+   for(const [name,a,size,unit] of [['position',p,3],['normal',norm,3,true],['tangent',tan,4,true],
+     ['uv',uv,2],['color',color,3],['finish42',finish,4]])g.setAttribute(name,new T.BufferAttribute(a,size,!!unit));
+   g.setIndex(new T.BufferAttribute(ix,1));g.name=key;g.computeBoundingSphere();return g
+ }
+ // Reflections are a soft approximation of the open garden, light worktop,
+ // timber rafters and tall kitchen windows. No per-vessel environment maps.
+ const reflection=`
+   uniform float jamDusk42;
+   vec3 orchard42(vec3 d,float rough){
+     float a=atan(d.z,d.x+.00001);
+     float ceiling=smoothstep(.11,.29,d.y);
+     float light=pow(max(0.,.5+.5*cos(6.*a+.61)),mix(10.,2.,rough));
+     float roof=(.5+.5*cos(9.*a+4.*d.y))*(1.-rough);
+     vec3 sky=mix(vec3(.71,.917,1.24),vec3(.17,.235,.36),jamDusk42);
+     vec3 oak=vec3(.235,.129,.057)*(.36+.64*roof);
+     vec3 garden=mix(vec3(.085,.159,.089),sky,smoothstep(-.16,.37,d.y));
+     vec3 room=mix(vec3(.61,.482,.34)*(1.-jamDusk42*.75),garden,smoothstep(-.42,-.21,d.y));
+     room=mix(room,oak,ceiling);
+     room+=vec3(1.,.803,.518)*light*smoothstep(-.28,.13,d.y)*(1.67-.83*rough);
+     room+=sky*(1.-smoothstep(.013,.038+.14*rough,abs(d.y-.024)))*.714;
+     return room;
+   }`;
+ function hardware(){
+   const m=phong('铜胎、枫木与果印搪瓷',0xffffff,43,0x453625,{vertexColors:true});
+   m.userData.islandLight=true;m.customProgramCacheKey=()=>'preserves/metal45';
+   const palm=m.userData.palm45={value:new T.Vector4(0,0,0,0)};
+   const cap=m.userData.cap45={value:new T.Vector4(0,0,0,0)};
+   m.onBeforeCompile=sh=>{
+     sh.uniforms.grain42={value:lut};sh.uniforms.jamDusk42=nightMix;
+     sh.uniforms.palm45=palm;sh.uniforms.cap45=cap;
+     const vary='varying vec2 tuv42; varying vec4 craft42,axis42;\n';
+     sh.vertexShader=vary+`
+       uniform vec4 palm45,cap45;
+       attribute vec4 finish42;
+       #ifndef USE_TANGENT
+       attribute vec4 tangent;
+       #endif
+     `+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+       tuv42=uv;craft42=finish42/vec4(1.,255.,255.,255.);
+       vec3 tool45=(modelMatrix*vec4(position,1.)).xyz;
+       craft42.w*=1.-.356*palm45.w*(1.-smoothstep(.031,.078,distance(tool45,palm45.xyz)));
+       craft42.w*=1.-.299*cap45.w*(1.-smoothstep(.047,.114,distance(tool45,cap45.xyz)));
+       axis42=vec4(normalize(normalMatrix*tangent.xyz),tangent.w);`);
+     sh.fragmentShader=vary+reflection+'\nuniform sampler2D grain42;\n'+sh.fragmentShader
+       .replace('#include <color_fragment>',`#include <color_fragment>
+          float wood42=1.-step(.25,abs(craft42.x-1.));
+          float hammered42=1.-step(.25,abs(craft42.x-2.));
+          float rough42=craft42.y,metal42=craft42.z;
+          vec2 dust42=texture2D(grain42,tuv42*vec2(2.1,.62)).rg-.5;
+          float close42=1.-smoothstep(2.7,6.4,length(vViewPosition));
+          float grainLine42=sin(181.*tuv42.x+sin(tuv42.y*19.)*1.79+3.4*dust42.r);
+          float brush42=cos(279.*tuv42.y+.6*dust42.y);
+          diffuseColor.rgb*=craft42.w*(1.+close42*(.128*wood42*grainLine42+.041*metal42*brush42+.11*dust42.x));`)
+       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+          vec3 tx42=axis42.xyz-normal*dot(normal,axis42.xyz);
+          tx42*=inversesqrt(max(.0001,dot(tx42,tx42)));
+          vec3 ty42=cross(normal,tx42)*axis42.w;
+          vec2 stamp42=tuv42*vec2(83.,39.);
+          stamp42.x+=.5*mod(floor(stamp42.y),2.);
+          stamp42=fract(stamp42)-.5;
+          stamp42*=.147*hammered42*(1.-smoothstep(.29,.51,length(stamp42)));
+          normal=normalize(normal+close42*(tx42*(.032*grainLine42*wood42+.042*dust42.x+stamp42.x)
+             +ty42*(.022*brush42*metal42+.045*dust42.y+stamp42.y)));`)
+       .replace('#include <opaque_fragment>',`
+          vec3 eye42=normalize(vViewPosition);
+          vec3 env42=orchard42(inverseTransformDirection(reflect(-eye42,normal),viewMatrix),rough42);
+          float f42=pow(1.-clamp(dot(normal,eye42),0.,1.),4.);
+          vec3 reflect42=mix(vec3(.047),diffuseColor.rgb,metal42);
+          outgoingLight=outgoingLight*vec3(.87,.85,.81)+diffuseColor.rgb*(.203+.19*jamDusk42);
+          outgoingLight+=mix(reflect42,vec3(1.),f42)*env42*(.846-.444*rough42)*craft42.w;
+          #include <opaque_fragment>`)
+   };return m
+ }
+ function flint(){
+   const m=phong('玻璃 · 透青瓶肩与密封唇',0xcceee6,74,0x968d88,{transparent:true,depthWrite:false,side:T.FrontSide});
+   m.userData.islandLight=true;m.customProgramCacheKey=()=>'preserves/glass42';
+   m.onBeforeCompile=sh=>{
+     sh.uniforms.jamDusk42=nightMix;
+     const vary='varying vec3 jar42;\n';
+     sh.vertexShader=vary+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+       jar42=position;`);
+     sh.fragmentShader=reflection+vary+sh.fragmentShader.replace('#include <opaque_fragment>',`
+       vec3 v42=normalize(vViewPosition);
+       vec3 n42=inverseTransformDirection(normal,viewMatrix);
+       vec3 d42=inverseTransformDirection(reflect(-v42,normal),viewMatrix);
+       float edge42=pow(1.-clamp(dot(v42,normal),0.,1.),2.52);
+       float band42=1.-smoothstep(.015,.041,jar42.y)+smoothstep(.309,.364,jar42.y);
+       float pane42=pow(max(0.,.5+.5*cos(6.*atan(n42.z,n42.x+.00001)+.33)),26.);
+       vec3 lit42=orchard42(d42,.115);
+       float gleam42=pane42*(1.-smoothstep(.63,.943,abs(n42.y)));
+       vec3 tint42=vec3(.095,.276,.249)*(.67+.33*abs(n42.y));
+       outgoingLight=tint42+.57*lit42+vec3(.77,.975,1.)*gleam42;
+       diffuseColor.a=clamp(.069+edge42*.57+gleam42*.22+.214*band42,.057,.77);
+       #include <opaque_fragment>`)
+   };return m
+ }
+ function preserve(clock,hot){
+   const m=phong('果胶 · 亮泽和果肉',0xffffff,65,0x67443d,{vertexColors:true});
+   m.userData.islandLight=true;m.customProgramCacheKey=()=>'preserves/pulp42';
+   m.onBeforeCompile=sh=>{
+     Object.assign(sh.uniforms,{grain42:{value:lut},jamClock42:clock,heat42:hot,jamDusk42:nightMix});
+     const vary='varying vec3 fruit42;\n';
+     sh.vertexShader=vary+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+       fruit42=position;`);
+     sh.fragmentShader=reflection+vary+'uniform float jamClock42,heat42;uniform sampler2D grain42;\n'+sh.fragmentShader
+       .replace('#include <color_fragment>',`#include <color_fragment>
+          vec2 fp42=fruit42.xz+fruit42.y*vec2(.527,.29);
+          float u42=length(fp42),a42=atan(fp42.y,fp42.x+.0001);
+          float spin42=jamClock42*.23;
+          vec2 slice42=fp42*vec2(1.12,.991)+.036*vec2(sin(6.11*u42+spin42),cos(a42+spin42));
+          vec3 pore42=texture2D(grain42,slice42*1.415).rgb;
+          float ribbon42=sin(u42*66.+3.*a42+4.1*pore42.r+spin42*1.35);
+          diffuseColor.rgb*=vec3(.881,.77,.84)+pore42*.337+vec3(.128,.193,.096)*ribbon42;
+          // Immersed seeds just inside the clear shoulder. Locked to
+          // the jar rather than spinning at the saucepan's stir rate.
+          float bottle42=step(.038,fruit42.y)*(1.-step(.279,fruit42.y))*
+              step(.135,length(fruit42.xz))*(1.-step(.14,length(fruit42.xz)));
+          vec2 glassUV42=vec2(atan(fruit42.x,fruit42.z+.00001)*4.45634,fruit42.y*33.);
+          vec3 pit42=texture2D(grain42,floor(glassUV42)*.03125).rgb;
+          vec2 d42=fract(glassUV42)-.5-(pit42.rg-.5)*.49;
+          d42.x-=.66*d42.y;
+          float seed42=1.-smoothstep(.068,.157,length(d42*vec2(1.41,.87)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.944,.433,.153),seed42*bottle42*step(.721,pit42.b));
+       `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+          normal=normalize(normal+.061*(pore42-.5));`)
+       .replace('#include <opaque_fragment>',`
+          vec3 v42=normalize(vViewPosition);
+          float edge42=pow(1.-clamp(dot(v42,normal),0.,1.),3.4);
+          vec3 refl42=inverseTransformDirection(reflect(-v42,normal),viewMatrix);
+          vec3 glass42=orchard42(refl42,.226);
+          float hot42=heat42*heat42;
+          float spot42=pow(max(0.,dot(refl42,normalize(vec3(-.41,.834,.414)))),46.);
+          vec3 pulp42=diffuseColor.rgb*vec3(.563+hot42*.177,.391,.54);
+          outgoingLight=outgoingLight*.79+pulp42+glass42*(.042+.161*edge42)+vec3(1.,.82,.63)*spot42*.522;
+          #include <opaque_fragment>`)
+   };return m
+ }
+
+
+ // Rings have no duplicate seam vertices. Local coordinates keep the syrup
+ // and the glass aligned even at the orchard's large world translation.
+ function bands(parent,name,mat,m,n,shade,reverse=false){
+   const g=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(3*(1+n*m)),3);
+   const rgb=new T.BufferAttribute(new Float32Array(p.array.length),3),ix=[];
+   p.setUsage(T.DynamicDrawUsage);
+   for(let k=0;k<=m;k++){
+     const col=new T.Color(shade(k/m));
+     if(!k){rgb.setXYZ(0,col.r,col.g,col.b);continue}
+     for(let i=0;i<n;i++){
+       const a=1+(k-1)*n+i,b=1+(k-1)*n+(i+1)%n;
+       rgb.setXYZ(a,col.r,col.g,col.b);
+       if(k===1)ix.push(0,a,b);
+       else ix.push(a-n,a,b,a-n,b,b-n)
+     }
+   }
+   if(reverse)ix.reverse();
+   g.setAttribute('position',p);g.setAttribute('color',rgb);g.setIndex(ix);
+   const mesh=draw(parent,g,mat,name,false);
+   mesh.frustumCulled=false;mesh.userData.keepFloats=true;
+   const X=new Float32Array(n),Z=new Float32Array(n);
+   for(let i=0;i<n;i++){X[i]=cos(TAU*i/n);Z[i]=-sin(TAU*i/n)}
+   function update(fn){
+     fn(0,0,0,0,0,p);
+     for(let k=1,t=1;k<=m;k++)for(let i=0;i<n;i++,t++)fn(t,X[i],Z[i],k,k/m,p);
+     p.needsUpdate=true;g.computeVertexNormals()
+   }
+   return {mesh,p,update}
+ }
+ function liquidJar(parent,mat){
+   const surf=bands(parent,'瓶中果胶 · 贴壁弯月面',mat,10,44,f=>f<.25?0x80172e:f<.5?0x9b1831:0xb2243c,true);
+   let old=-1,still=false;
+   function height(h,t){
+     const settle=S(.0,.116,t)*(1.-S(.14,.47,t));
+     if(h===old&&still&&t>.56)return;
+     old=h;still=t>.56;
+     const level=max(h,floor+.001);
+     const radius=.115+(bore-.00016-.115)*S(floor,.036,level);
+     const rise=level-floor;
+     surf.update((i,x,z,k,f,p)=>{
+       let r,y;
+       if(k===0){p.setXYZ(0,0,floor,0);return}
+       if(k===1){r=.115;y=floor}
+       if(k===2){r=min(.128,radius);y=floor+min(.002,rise*.117)}
+       if(k===3){r=min(.135,radius);y=floor+min(.009,rise*.27)}
+       if(k===4){r=radius;y=floor+min(.019,rise*.56)}
+       if(k===5){r=radius;y=level+.0023}
+       if(k>5){
+          const q=(10-k)/5;r=max(.00027,radius*q);
+          y=level+settle*(.009*sin(q*9.4-t*26.)+.013*(1.-q))+.0017*q*z
+       }
+       p.setXYZ(i,x*r,y,z*r)
+     })
+   }
+   return {surf,height,reset(){old=-1;height(floor,0)}}
+ }
+ // The same small indexed strip serves the thread leaving the pot and the
+ // stream into a jar. Its moving ends, neck and tear follow the spoon lip.
+ function ribbon(root,mat){
+   const mesh=bands(root,'拉丝 · 果胶回牵与断流',mat,18,10,t=>t<.68?0xaf1533:0xcf3542);
+   const obj=mesh.mesh;obj.visible=false;
+   function wind(ax,ay,az,bx,by,bz,r,neck,seed,torn){
+     obj.visible=ay-by>.0015&&r>.00045;
+     if(!obj.visible)return;
+     mesh.update((i,x,z,k,f,p)=>{
+       if(!k){p.setXYZ(i,ax,ay,az);return}
+       const t=(k-1)/17,sw=sin(PI*t);
+       const q=neck?1.-.74*sw:.995-.28*t+.125*cos(4.3*t+seed);
+       const knot=torn?.12+.88*S(0,.37,t):1.;
+       const thickness=r*q*knot*(1.+.074*sin(seed-12*t+3*x));
+       const foot=1.+.261*S(.76,1,t);
+       p.setXYZ(i,L(ax,bx,t)+x*thickness*foot+.009*sw*sin(seed-5*t),
+                L(ay,by,t),L(az,bz,t)+z*thickness*.872*foot+.007*sw*cos(seed*.78-6*t))
+     })
+   }
+   return {obj,wind}
+ }
+ function loadSurface(parent,mat){
+   const bed=bands(parent,'木匙 · 随倾角退去的果酱',mat,7,26,t=>t<.64?0xab1d35:0xc42739);
+   bed.mesh.visible=false;
+   function update(k){
+     bed.mesh.visible=k<.986;
+     if(!bed.mesh.visible)return;
+     // Horizontal free surface intersecting a rotated ellipsoidal scoop.
+     // Side-pour over the rolled right cheek. Intersect the free surface
+     // with the ellipsoid in the same wrist-roll frame as the spoon.
+     const d=sqrt(max(0,1.-k*k)),rx=.227*d,rz=.176*d*d;
+     bed.update((i,x,z,j,r,p)=>{
+       const q=z*r,u=rx*x*r;
+       const lip=.023*pow(max(0,x*r*d),9);
+       p.setXYZ(i,u+lip,-.185*k*d*(1.+q)+.011*(1.-r*r)*d+.0029,-.176+rz*(1.+q))
+     })
+   }
+   return {mesh:bed.mesh,update}
+ }
+ function makings(parent,mat){
+   const shapes=[new T.SphereGeometry(1,5,3),new T.SphereGeometry(1,7,4)];
+   for(const shape of shapes){
+     const v=shape.attributes.position,ink=new Float32Array(v.count*3);ink.fill(1);
+     for(let i=0;i<v.count;i++){
+       const x=v.getX(i),y=v.getY(i),z=v.getZ(i);
+       const a=1+.131*sin(3.46*x+4*y)*cos(3.19*z-y);
+       v.setXYZ(i,x*a,y*(.94+.07*sin(x*4.21)),z*a)
+     }
+     shape.setAttribute('color',new T.BufferAttribute(ink,3));shape.computeVertexNormals()
+   }
+   const obj=new T.InstancedMesh(shapes[1],mat,175);
+   obj.name='煮软的莓果、果籽与气泡';obj.count=0;obj.frustumCulled=false;obj.userData.keepFloats=true;
+   obj.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   const m=new T.Matrix4(),sc=new V(),col=new T.Color();
+   function add(x,y,z,w,h,d,a,c){
+     const j=obj.count++;
+     if(j>=obj.instanceMatrix.count)throw Error('果浆实例超量');
+     m.makeRotationY(a).scale(sc.set(w,h,d)).setPosition(x,y,z);obj.setMatrixAt(j,m);
+     obj.setColorAt(j,col.set(c))
+   }
+   parent.add(obj);
+   return {obj,shapes,add,begin(){obj.count=0},end(){
+     obj.instanceMatrix.needsUpdate=true;obj.instanceColor.needsUpdate=true;
+     obj.instanceColor.setUsage(T.DynamicDrawUsage);obj.visible=obj.count>0
+   }}
+ }
+ function kettle(root,mat,fine){
+   const layer=bands(root,'双莓慢熬 · 锅内自由液面',mat,fine?20:10,fine?60:32,t=>t<.86?0xad2038:t<.98?0xa31a33:0x9a1b29);
+   let wave=0,H=top,press=0,xx=0,zz=0,tailX=0,tailZ=0,dx=0,dz=0,pull=0;
+   function height(x,z){
+     const r2=x*x+z*z;
+     const u=x-xx,v=z-zz,r=(x-tailX)**2+(z-tailZ)**2;
+     const gate=1.-S(.191,.263,r2),ahead=dx*u+dz*v;
+     const seam=exp(-32.*(u*u+v*v));
+     const ridges=.0037*sin(23*x+wave*1.71+2*sin(z*8.2))+.0031*cos(19*z+11*x-wave*1.32)
+        +.0019*sin(31*z-24*x+wave*2.58);
+     const wake=press*(.171*ahead*seam-.024*exp(-39*r)+.009*exp(-147*(sqrt(r)-.177)**2));
+     return H+.0067*S(.213,.26,r2)+gate*(ridges+wake+.027*pull*seam)
+   }
+   function update(now,h,contact,x,z,angle,tension){
+     wave=now;H=h;press=contact;xx=x;zz=z;
+     dx=-sin(angle);dz=-cos(angle);tailX=x-.116*dx;tailZ=z-.116*dz;
+     pull=tension;
+     layer.update((i,x,z,k,r,p)=>{
+       const X=well*x*r,Z=well*z*r;
+       p.setXYZ(i,X,height(X,Z),Z)
+     })
+   }
+   return {layer,height,update}
+ }
+ function toppings(t,mode,heat,wrong,bowl,pulp,pieces,wet){
+   const add=pieces.add;
+   for(let i=0;i<(mode?58:33);i++){
+     const k=hash(i,51),s=hash(i,86),r=i<6?.073+.084*s:.117+.343*sqrt(s);
+     const a=2.399963*i+t*(.327+.51*(1.-r/.51)+.156*k);
+     let x=cos(a)*r,z=-sin(a)*r;
+     const dx=x-bowl.x,dz=z-bowl.z,q=hypot(dx,dz);
+     if(wet>.035&&q<.289){
+       const kick=wet*(.29-q)*.725/max(.01,q);
+       x+=kick*dx;z+=kick*dz;
+       const radius=hypot(x,z);
+       if(radius>.45){x*=.45/radius;z*=.45/radius}
+     }
+     const thick=pulp.height(x,z),isSeed=i%4===3,blue=i%5===0;
+     const rad=isSeed?.0081:blue?.032+.012*k:.019+.029*k;
+     const lift=isSeed?.001:(-.203+.14*cos(t*2.8+4.5*i))*rad;
+     const c=isSeed?0xfbb770:blue?0x481937:i%3===0?0x761731:0xdb3c45;
+     add(x,thick+lift,z,rad,rad*(isSeed?.687:blue?.851:.734),rad*(isSeed?.488:.78),a+.56*sin(i),c);
+     if(blue&&mode)add(x,thick+lift+rad*.732,z,rad*.436,rad*.142,rad*.323,a,0x36122d)
+   }
+   const bubbles=mode?24:12;
+   for(let i=0;i<bubbles;i++){
+     const a=i*2.399963+t*.37,s=hash(i,125),u=(t*(.36+s*.31)+s*5.49)%1;
+     const r=.281+.186*hash(i,171);
+     const size=(.011+.019*heat+.005*wrong)*sqrt(max(0,sin(u*PI)))*(.69+.31*s);
+     if(size<.00025)continue;
+     const x=r*cos(a),z=r*sin(a);
+     add(x,pulp.height(x,z),z,size,size*(.41+.295*u),size,a,i%4?0xcc4050:0xe9856d)
+   }
+ }
+
+
+ // Take the ripe skin and blossom detail from the actual picking station.
+ // Only front fruit receives the full seed pits. All other skins are sampled
+ // on a smaller latitude grid. The original picking nodes are never reparented.
+ function harvestBox(parent,crop,borrow){
+   const full=group('果箱 · 近景萼片与果粉',parent);
+   const coarse=[],M=new T.Matrix4(),scale=new V(),euler=new T.Euler();
+   const liner=R8.model(parent,false);
+   for(const [kind,k,cols,rows,step] of [['straw',-1,96,62,8],['berry',1,44,27,4]]){
+     const proto=crop.find(a=>a.type===kind&&a.ripe)?.node;
+     if(!proto)throw Error('缺少采摘园母件 '+kind);
+     const skin=proto.children[0],data=skin.geometry.attributes;
+     const geo=new T.BufferGeometry(),p=[],c=[],norm=[],ix=[];
+     const nx=cols/step,ny=k<0?8:6,xyz=new V();
+     for(let j=0;j<=ny;j++)for(let i=0;i<nx;i++){
+       const a=Math.round(rows*j/ny)*cols+i*step;
+       for(const [key,to] of [['position',p],['color',c],['normal',norm]])
+         to.push(...xyz.fromBufferAttribute(data[key],a).toArray());
+       if(j){const l=j*nx+i,r=j*nx+(i+1)%nx;ix.push(l-nx,r-nx,r,l-nx,r,l)}
+     }
+     for(const [key,a] of [['position',p],['color',c],['normal',norm]])geo.setAttribute(key,new T.Float32BufferAttribute(a,3));
+     geo.setIndex(ix);geo.computeBoundingSphere();
+     const low=new T.InstancedMesh(geo,k<0?berryCover45(skin.material):skin.material,15);parent.add(low);coarse.push(low);
+     low.name=kind==='straw'?'果箱 · 草莓':'果箱 · 蓝莓';low.receiveShadow=true;
+     const row=[],extra=[],neighbours=[];
+     liner.panel(-1.821,.117,k*.414,.92,.048,.626,0x70422d,R8.ipe);
+     for(let j=-1;j<=1;j++)for(let i=-2;i<=2;i++){
+       const x=-1.821+i*.177+.007*sin(j+4*i),z=k*.414+.192*j+.006*sin(11*i-j);
+       const size=k<0?.514+.039*hash(i,j+24):.446+.05*hash(3*i+4,13*j+21);
+       const detailed=k<0?j===1&&i===1:j===0&&(i===0||i===2);
+       const ax=(k<0?.19:.598)+.199*cos(2.881*i-j),ay=hash(21*i,j+9)*TAU;
+       M.makeRotationFromEuler(euler.set(ax,ay,.267*sin(i+j*5),'XYZ')).scale(scale.setScalar(size));
+       let foot=0;
+       for(let t=0;t<p.length;t+=3)foot=min(foot,xyz.fromArray(p,t).applyMatrix4(M).y);
+       const y=.141-foot;
+       M.setPosition(x,y,z);
+       (detailed?extra:k<0&&j===1?neighbours:row).push(M.clone());
+       // A compact three-leaf crown on the coarser strawberries.
+       if(!detailed&&k<0)for(let h=0;h<4;h++){
+         const a=ay+h*PI*.5,Q=(u,w,v)=>[x+u*cos(a)+w*sin(a),y+v,z+u*sin(a)-w*cos(a)+.019];
+         liner.face(Q(0,0,.092),Q(.021,.019,.101),Q(.062,0,.072),Q(.019,-.018,.098),h%2?0x669132:0x89ae45)
+       }
+     }
+     row.push(...neighbours,...extra);
+     row.forEach((m,i)=>low.setMatrixAt(i,m));low.computeBoundingSphere();
+     low.userData.lodCount=15-extra.length-neighbours.length;
+     if(k<0)berryRow45(full,skin,neighbours);
+     for(const o of proto.children){
+       borrow.add(o.geometry);
+       const matrices=k<0&&o.name.includes('花萼')?extra.concat(neighbours):extra;
+       const inst=new T.InstancedMesh(o.geometry,o.material,matrices.length);
+       inst.name=o.name;inst.receiveShadow=true;
+       matrices.forEach((m,i)=>inst.setMatrixAt(i,m));inst.computeBoundingSphere();full.add(inst)
+     }
+   }
+   liner.end();
+   return flag=>{
+     full.visible=flag;
+     for(const o of coarse)o.count=flag?o.userData.lodCount:15
+   }
+ }
+ // A quiet ground contact under glass feet and the lifting lids. These
+ // shadows do not compensate for the mesh measurements at the worktop.
+ function contacts(root){
+   const shader=new T.ShaderMaterial({transparent:true,depthWrite:false,
+     vertexShader:`varying vec2 coord;varying float gain;
+       void main(){coord=uv*2.-1.;gain=instanceColor.x;
+       gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+     fragmentShader:`varying vec2 coord;varying float gain;
+       void main(){float r=length(coord);
+       float contact=1.-smoothstep(.414,1.,r);
+       float ring=1.-smoothstep(.0,.164,abs(r-.626));
+       gl_FragColor=vec4(.147,.073,.052,gain*(contact*.57+ring*.277));}`});
+   const shadow=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI*.5),shader,15);
+   shadow.renderOrder=-1;shadow.frustumCulled=false;root.add(shadow);
+   shadow.name='台面 · 玻璃圈足与盖底接触';
+   const matrix=new T.Matrix4(),color=new T.Color();
+   function lay(i,x,y,z,w,d,gain){
+     shadow.setMatrixAt(i,matrix.makeScale(w,1,d).setPosition(x,y,z));shadow.setColorAt(i,color.setScalar(gain))
+   }
+   lay(0,0,.0024,0,1.575,1.575,.696);
+   for(let i=0;i<3;i++)lay(i+1,jarX[i],.0026,jarZ[i],.416,.416,.517);
+   for(let k of [-1,1])lay(k<0?4:5,-1.821,.0028,k*.414,1.55,.964,.581);
+   // Top of the induction plate.
+   lay(6,0,.1264,0,1.229,1.229,.874);
+   function update(caps,staff,spoon){
+     caps.forEach((cap,i)=>{
+       const {x,y,z}=cap.position;
+       lay(i+7,x,.0025,z,.482+y*.5,.47+y*.5,.628*(1-S(.014,.298,y)))
+     });
+     shadow.count=staff?15:10;
+     if(staff){
+       const k=1/workingScale;
+       staff.feet.forEach((f,i)=>lay(10+i,f.x*k,(platform-table+.0013)*k,(f.z-rear+.037)*k,.274*k,.447*k,.631));
+       const a=staff.arms[1].target,h=a.y*k;
+       lay(12,a.x*k,.0021,(a.z-rear)*k,.57,.517,.289*(1-S(.07,.475,h)));
+       lay(13,spoon.x,.0023,spoon.z,.674,.748,.32*S(.46,.921,spoon.x));
+       const wrist=staff.arms[0].wrist;
+       lay(14,wrist.x*k,.0017,(wrist.z-rear)*k,.749,.883,.123)
+     }
+     shadow.instanceMatrix.needsUpdate=true;shadow.instanceColor.needsUpdate=true
+   }
+   update.material=shader;return update
+ }
+ function prepare(parent,crop,high){
+   const root=group('保藏工房 · 试吃工作台',parent,0,0,rear);
+   root.scale.setScalar(workingScale);
+   let cook=null,previousPose=null;
+   const metal=hardware(),glass=flint(),tick={value:0},heat={value:0},jam=preserve(tick,heat);
+   const borrow=new Set(),fruit=harvestBox(root,crop,borrow);
+   const shade=contacts(root);
+   let detail=high,active=false;
+   const cache=new Map();
+   function geo(name,fine){
+     const id=name+(fine?'_high':'_low');
+     if(!cache.has(id))cache.set(id,load(id));
+     return cache.get(id)
+   }
+   const piece=(key,mat,name)=>draw(root,geo(key,detail),mat,name,false);
+   const pot=piece('Saucepan',metal,'果丘 · 内搪锡铜锅');pot.position.y=stove;
+   const paddle=piece('Scoop',metal,'木匙');
+   const flasks=new T.InstancedMesh(geo('Flint',detail),glass,3);
+   flasks.name='玻璃瓶 · 开口、螺纹与底足';flasks.renderOrder=4;root.add(flasks);
+   const ladle=loadSurface(paddle,jam);
+   const pieces=makings(root,jam),stream=ribbon(root,jam);
+   const pulps=[kettle(root,jam,false),kettle(root,jam,true)];
+   const jars=[],caps=[],insides=[];
+   const aHome=[1.22,1.36,1.27],started=[-100,-100,-100],poses=[];
+   const sideGrip=new T.Quaternion().setFromAxisAngle(new V(0,1,0),-PI/2);
+   const contact=new V(),lip=new V(0,.002,-.186),emit=new V(),rest={},idle={};
+   const temp=new V();
+   for(let i=0;i<3;i++){
+     flasks.setMatrixAt(i,new T.Matrix4().makeTranslation(jarX[i],0,jarZ[i]));
+     const jar=group('试吃罐',root,jarX[i],0,jarZ[i]);
+     jar.visible=false;jars.push(jar);
+     insides.push(liquidJar(jar,jam));
+     const lid=piece('Seal',metal,'果印旋盖 '+(i+1));
+     caps.push(lid)
+   }
+   flasks.computeBoundingSphere();
+   // The exporter solved the intersection of resting spoon and lip
+   // triangles after quantization. Both levels have their own contact.
+   function cradle(){
+     const place=(p,ang,y)=>Object.assign(p,{x:-.218*cos(ang),y,z:.218*sin(ang),yaw:ang+PI/2,tilt:0});
+     place(idle,-.541,assets[paddle.geometry.name][3]);
+     place(rest,-1.161,tailoring.seat[detail?'high':'low'])
+   }
+   cradle();
+   function setPose(p){
+     previousPose=p;
+     paddle.position.set(p.x,p.y,p.z);paddle.rotation.set(0,p.yaw,p.tilt,'YXZ');
+     paddle.quaternion.multiply(sideGrip);paddle.updateMatrix();
+     emit.copy(lip).applyMatrix4(paddle.matrix)
+   }
+   function stirPose(angle,H){
+     return {x:.193*cos(angle),y:H+.031+.007*cos(angle*2),z:-.117*sin(angle),
+       yaw:.387+.132*sin(angle),tilt:-.083+.041*cos(angle)}
+   }
+   function between(a,b,f,arch=0){
+     const p={};
+     for(const k of ['x','y','z','yaw','tilt'])p[k]=L(a[k],b[k],f);
+     p.y+=4*arch*f*(1-f);
+     return p
+   }
+   function turn(i,age){
+     const k=.997*S(poured,tail,age);
+     // Angle chosen so the free liquid surface always meets the inner lip.
+     const tilt=-Math.atan2(.185*k,.176*sqrt(1-k*k));
+     const c=cos(tilt),s=sin(tilt),yaw=.462+.587*k+.089*i;
+     const axis=-c*lip.z-s*lip.y;
+     return {x:jarX[i]-axis*cos(yaw),y:spoutY-(-s*lip.z+c*lip.y),z:jarZ[i]+axis*sin(yaw),yaw,tilt,k}
+   }
+   function route(i,age,next,level){
+     const from=poses[i];
+     const sink={x:from.x*.79+.032,y:level-.016,z:from.z*.446,yaw:from.yaw*.92,tilt:-.141};
+     const lifted={x:.283,y:.869,z:sink.z*.44,yaw:.449,tilt:0};
+     if(age<.071)return between(from,sink,S(0,.071,age));
+     if(age<poured){
+       const endpoint=turn(i,poured);
+       const carry=between(sink,endpoint,S(.071,poured,age));
+       const rise=S(.071,.204,age);
+       carry.y=L(sink.y,lifted.y,rise)-(.869-spoutY)*S(.264,poured,age);
+       carry.tilt=sink.tilt*(1.-rise);
+       carry.z=L(sink.z,endpoint.z,S(.109,poured,age))+.122*sin(PI*S(.087,poured,age));
+       carry.x=age<.201?L(sink.x,lifted.x,pow((age-.071)/.13,1.64)):
+          L(lifted.x,endpoint.x,1.-pow((poured-age)/(poured-.201),1.454));
+       return carry
+     }
+     if(age<tail)return turn(i,age);
+     const tipped=turn(i,tail),f=S(tail,back,age);
+     const p=between(tipped,next,f);p.z+=.213*sin(PI*f);
+     p.y=L(tipped.y,.882,S(tail,.804,age))-(.882-next.y)*S(.899,back,age);
+     p.tilt=L(tipped.tilt,next.tilt,S(tail,.886,age));
+     return p
+   }
+   function capPose(i,age){
+     const cap=caps[i],rise=S(.769,.947,age),travel=S(.947,1.071,age);
+     const down=S(1.071,spin,age),twist=S(spin,sealed,age);
+     const y=.483*rise-(.483-capSeat-advance)*down-advance*twist;
+     cap.position.set(jarX[i]+.022*sin(PI*travel),y,jarZ[i]+capRest*(1.-travel));
+     cap.rotation.set(.119*sin(PI*rise)-.067*sin(PI*travel),
+        L(aHome[i],turnAngle,travel)-turnAngle*twist,.157*sin(PI*travel),'YXZ')
+   }
+   function glassFill(i,age,amount){
+     const jar=jars[i],liquid=insides[i];
+     jar.visible=amount>.000002;
+     if(!jar.visible)return;
+     const h=floor+amount*fill;
+     liquid.height(h,age-land);
+     if(h>.063)for(let j=0;j<6;j++){
+       const a=TAU*j/6+i+1.-amount,r=.069+.031*hash(i,j);
+       pieces.add(jarX[i]+r*cos(a),h-.003,jarZ[i]+r*sin(a),.016,.011,.012,-a,j%3?0xc13e48:0x5a1a39)
+     }
+   }
+   let failed=-100,failedHot=false,lastTime=0,done=false,frozen=false;
+   const sample={};
+   function frame(now,phase,count,finished){
+     lastTime=now;done=finished;
+     if(done&&frozen){if(active)cook.update(now,paddle,caps,started,count);return}
+     heat.value=.5-.5*cos(phase);
+     tick.value=now;
+     const h=heat.value,i=count-1,age=i<0?99:now-started[i];
+     const fault=1-S(0,.674,now-failed);
+     const a=phase*1.952;
+     const lifted=i<0?0:S(.092,.211,age);
+     const H=top-drop*(i<0?0:i+lifted);
+     const immersed=1.-S(.077,.221,age)+S(.901,back,age);
+     const tension=i>=0?S(.128,.186,age)*(1.-S(.198,.294,age)):0;
+     const waiting=active?(done?rest:stirPose(a,H)):idle;
+     const pose=i>=0&&age<back?route(i,age,waiting,top-i*drop):waiting;
+     setPose(pose);
+     pieces.begin();
+     const hot=failedHot?min(1,h+.4*fault):h;
+     const potLiquid=pulps[+detail];
+     potLiquid.update(now,H,active?immersed:0,paddle.position.x,paddle.position.z,a,tension);
+     toppings(now,detail,hot,fault,paddle.position,potLiquid,pieces,immersed);
+     ladle.mesh.visible=stream.obj.visible=false;
+     let onSpoon=0;
+     if(i>=0&&age>=.082&&age<tail){
+       const k=pose.k||0;
+       ladle.update(k);onSpoon=1-1.5*k+.5*k*k*k;
+       const d=sqrt(1.-k*k);
+       for(let j=0;j<9&&k<.87;j++){
+         const theta=2.4*j,r=.25+.44*hash(j,44);
+         const v=r*cos(theta);
+         temp.set(.227*d*r*sin(theta),-.185*k*d*(1-v)+.011*(1-r*r)*d,-.176+.176*d*d*(1.-v)).applyMatrix4(paddle.matrix);
+         const e=.023*sqrt(onSpoon);
+         pieces.add(temp.x,temp.y,temp.z,e,e*.72,e*.679,theta,j%3?0xd9484a:0x741836)
+       }
+       if(age<.30){
+         contact.set(0,-.199,0).applyMatrix4(paddle.matrix);
+         const r=.044*(1.-S(.155,.299,age));
+         stream.wind(contact.x,contact.y,contact.z,.112,H-.004,pose.z*.73,r,true,age*13,false)
+       }
+     }
+     for(let j=0;j<3;j++){
+       const dt=j<=i?now-started[j]:-1,amount=j<=i?S(land,stop,dt):0;
+       capPose(j,dt);glassFill(j,dt,amount);
+       if(j===i&&dt>=poured&&dt<stop){
+         const upper=spoutY-fall(max(0,dt-tail),stop-tail),lower=max(floor+amount*fill,spoutY-fall(dt-poured,land-poured));
+         const rate=S(poured,poured+.046,dt)*(1-S(tail+.083,stop,dt));
+         const r=(.012+.055*rate)*(1.-.347*S(tail-.066,tail+.054,dt));
+         stream.wind(jarX[j],upper,jarZ[j],jarX[j],lower,jarZ[j],r,false,dt*26,dt>tail);
+         if(dt<land)pieces.add(jarX[j],lower,jarZ[j],r*.86,min(r*.933,(lower-floor)*.85),r*.754,0,0xbf233b)
+       }
+     }
+     if(active)cook.update(now,paddle,caps,started,count);
+     if(active){
+       const [grip,sealHand]=cook.arms;
+       temp.set(-.2148,.1703,0).applyQuaternion(grip.rotation).add(grip.target).add(parent.position);
+       metal.userData.palm45.value.set(temp.x,temp.y,temp.z,1);
+       temp.set(0,.027,0).applyQuaternion(sealHand.rotation).add(sealHand.target).add(parent.position);
+       metal.userData.cap45.value.set(temp.x,temp.y,temp.z,sealHand.press)
+     }else metal.userData.palm45.value.w=metal.userData.cap45.value.w=0;
+     // Use the authored crimp where the pads meet the lid. Simplifying
+     // this single edge in contact can put the middle finger into a ridge.
+     const held=active?cook.arms[1].which:-1;
+     for(let j=0;j<3;j++){
+       const fine=detail||j===held;
+       if(caps[j].geometry.name!==(fine?'Seal_high':'Seal_low'))caps[j].geometry=geo('Seal',fine)
+     }
+     shade(caps,active?cook:null,paddle.position);pieces.end();
+     Object.assign(sample,{time:now,age,count,H,onSpoon,angle:a,amount:i<0?0:S(land,stop,age),phase,
+          stage:i<0?'stir':age<.23?'lift':age<poured?'carry':age<land?'pour':age<stop?'fill':age<spin?'cover':age<sealed?'twist':'sealed'});
+     if(done&&age>sealed+.42)frozen=true
+   }
+   function enter(){
+     if(!cook)cook=operator45(parent);
+     cook.show();cook.quality(detail);
+     active=true;failed=-100;failedHot=false;frozen=false;started.fill(-100);poses.length=0;
+     for(const q of insides)q.reset();
+     frame(0,0,0,false)
+   }
+   function scoop(index,t){
+     started[index]=t;failed=-100;
+     poses[index]={...previousPose}
+   }
+   function miss(t,hot){failed=t;failedHot=hot}
+   function reset(){
+     cook?.hide();active=false;failed=-100;failedHot=false;frozen=false;started.fill(-100);poses.length=0;
+     frame(0,0,0,false);
+     for(const q of insides)q.reset();
+     for(const jar of jars)jar.visible=false
+   }
+   function quality(fine){
+     if(fine!==detail){
+       detail=fine;frozen=false;
+       cook?.quality(detail);
+       pot.geometry=geo('Saucepan',fine);
+       paddle.geometry=geo('Scoop',fine);
+       flasks.geometry=geo('Flint',fine);flasks.computeBoundingSphere();
+       for(const cap of caps)cap.geometry=geo('Seal',fine);
+       cradle();
+       if(sample.count!=null)frame(lastTime,sample.phase,sample.count,done)
+     }
+     pieces.obj.geometry=pieces.shapes[+detail];
+     fruit(detail);
+     pulps[0].layer.mesh.visible=!detail;pulps[1].layer.mesh.visible=detail
+   }
+   function destroy(){
+     cook?.clear();cook=null;
+     const geos=new Set([...cache.values(),...pieces.shapes]),mats=new Set([metal,glass,jam,shade.material]);
+     root.traverse(o=>{
+       if(o.geometry&&!borrow.has(o.geometry))geos.add(o.geometry);
+       if(o.material?.userData?.jamFruit45)mats.add(o.material);
+       if(o.isInstancedMesh)o.dispose()
+     });
+     root.removeFromParent();
+     for(const g of geos)g.dispose();
+     for(const m of mats)m.dispose()
+   }
+   reset();quality(high);
+   return {root,pot,paddle,jars,caps,flasks,insides,stream,ladle,pulps,emit,started,sample,pieces,enter,scoop,miss,
+     frame,quality,reset,destroy,get cook(){return cook},get high(){return detail}}
+ }
+
+
+ function station(parent,x,y,z,crop){
+   const anchor=group('果酱厨房 · 工作台原点',parent,x,y+table,z);
+   let rig=null,active=false,near=false;
+   function ensure(){
+     if(!rig)rig=prepare(anchor,crop,near);
+     return rig
+   }
+   function update(cam,q){
+     const p=cam.position,d=(p.x-x)**2+(p.y-y-1.6)**2+(p.z-z)**2;
+     if(!active&&d>79**2){
+       if(rig){rig.destroy();rig=null}return
+     }
+     if(!active&&!parent.visible)return;
+     const edge=q===0?0:q===1?5.2:8.45;
+     near=q>0&&(active||d<(edge+(near?.84:0))**2);
+     ensure().quality(near)
+   }
+   detailCallbacks.push(update);
+   return {y,anchor,update,get rig(){return rig},get paddle(){return rig?.paddle},get jars(){return rig?.jars},
+     enter(){active=true;ensure().enter()},
+     scoop(i,t){rig.scoop(i,t)},miss(t,hot){rig.miss(t,hot)},
+     tick(s){rig.frame(s.t,s.phase,s.count,s.done)},
+     leave(){active=false;rig?.reset()}
+   }
+ }
+ return {station,workingScale,platform,rear,table,stove,rim,liner,capRest,capSeat,jarX,jarZ,floor,bore,well,top,portion,drop,fill,poured,tail,back,land,stop,spin,sealed,advance,turnAngle}
+})();

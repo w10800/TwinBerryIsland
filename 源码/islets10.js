@@ -943,16 +943,17 @@ const Islets10=(()=>{
    const o=moving(label,x,t+y,Zt+z,build,73);
    return o
   }
-  const jewel=unit('三贝纪念光环',0,.014,0,m=>{
+  const jewel=unit('三贝纪念光环',0,n===6?.0165:.014,0,m=>{
+   const rx=n===6?1.856:1.76,rz=n===6?1.265:1.171;
    for(let i=0;i<36;i++){
     let a=i*TAU/36;
-    m.panel(1.76*cos(a),0,1.171*sin(a),.088,.033,.082,amber,lit,0,[0,-a,0])
+    m.panel(rx*cos(a),0,rz*sin(a),.088,.033,.082,amber,lit,0,[0,-a,0])
    }
   });
   jewel.children[0].visible=false;
   const adjust=(o,on)=>{for(let v of o.children)v.visible=on};
   const signs=['蓝','金','红'],tones=[blue,brass,coral];
-  let pieces=[],needle,boat,fruit=[],pots=[],sprays=[],marks=[];
+  let pieces=[],needle,boat,fruit=[],citrus,pots=[],sprays=[],marks=[];
   function lensRing(r,m,x,y,z,c,w=.024){m.hoop(x,y,z,r,w,c,metal,'z',28)}
   function bird(m,x,y,z,sz,k){
    const p=(i,j,l)=>[x+i*sz,y+j*sz,z+l*sz];
@@ -1041,17 +1042,9 @@ const Islets10=(()=>{
     }
    }))
   }else if(n===6){
-   for(let i=0;i<3;i++){
-    let u=.976*(i-1);
-    pottery(room,u,t,Zt,[[.272,0],[.332,.188],[.363,.272],[.327,.286],[.21,.154],[0,.124]],sand,oak,17);
-    for(let k=0;k<7;k++){
-     let a=k*TAU/6,x=k===6?0:.223*cos(a),z=k===6?0:.216*sin(a);
-     room.bulb(u+x,t+.286+(k===6?.116:0),Zt+z,.116,.11,.116,[0xf29c29,0x88a93b,0xf2ce66][i],plain)
-    }
-    fruit.push(unit('果篮选环',u,.027,0,m=>m.hoop(0,0,0,.402,.031,amber,lit,'y',22)));
-    pieces.push(unit('分层果饮',0,.066+.091*i,.742,m=>m.disc(0,0,0,.163,.086,0xffba41,plain,17)))
-   }
-   pottery(room,0,t,Zt+.742,[[.178,0],[.198,.417],[.18,.427],[.169,.057]],snow,glass)
+   citrus=PourCraft103.citrus(room.parent,t,Zt,world);
+   for(let i=0;i<3;i++)fruit.push(unit('果篮选环',PourCraft103.basketX[i],.028,0,
+      m=>m.hoop(0,0,0,.402,.028,amber,lit,'y',40)));
   }else if(n===7){
    oval(room,0,t+.127,Zt,.936,.931,.132,wood,oak);
    const curves=[
@@ -1082,7 +1075,7 @@ const Islets10=(()=>{
   function prime(){
    if(n===5)marks.forEach((o,i)=>{adjust(o,true);o.position.x=[-.502,.328,-.233,.721][i];o.position.z=Zt+.138-i*.278});
    if(n===2)pieces.forEach(o=>adjust(o,false));
-   if(n===6){fruit.forEach((o,i)=>adjust(o,i===0));for(let o of pieces)adjust(o,false)}
+   if(n===6){fruit.forEach((o,i)=>adjust(o,i===0));citrus.clear()}
    if(n===7)pots.forEach((o,i)=>{adjust(o,i===2);o.children[0].material.color.set(hue)});
    if(n===8)sprays.forEach((o,i)=>o.scale.y=.43+.38*(i%2));
   }
@@ -1097,8 +1090,8 @@ const Islets10=(()=>{
    const a={kind:'cay10',title:name+' · '+play,buttons,done:false,
     lens(){let p=world(...eye),d=world(...target).sub(p);Trips.camera(p.x,p.y,p.z,Math.atan2(d.x,-d.z)+this.pan,Math.atan2(d.y,hypot(d.x,d.z))+this.tilt,n===5?52:54)},
     enter(){prime();reset();refresh()},
-    tick(dt){if(!a.done){update(dt);refresh()}},
-    free(){if(!a.done)prime();if(n===2)adjust(needle,true)}
+    tick(dt){if(!a.done){update(dt);refresh()}if(n===6)citrus.update(dt)},
+    free(){if(!a.done)prime();else if(n===6)citrus.settle();if(n===2)adjust(needle,true)}
    };
    function finish(msg){
     a.done=true;s.completed=true;chime();
@@ -1141,7 +1134,7 @@ const Islets10=(()=>{
       if(++round===4){prime();marks.forEach(o=>adjust(o,true));finish('穿过 '+score+' / 4 道浮标门')}
      }
     }else if(n===6){
-     fruit.forEach((o,i)=>adjust(o,i===sel));
+     fruit.forEach((o,i)=>adjust(o,i===sel));citrus.select(sel);
     }else if(n===7){
      pots.forEach((o,i)=>{adjust(o,i===sel);o.rotation.y=time*1.78;o.children[0].material.color.set(mode?[0x689b92,0xe3ac57,0xbb6655][phase]:0xd4b599)})
     }else if(n===8){
@@ -1189,7 +1182,7 @@ const Islets10=(()=>{
       if(n===6)shown='按配方再试';
       else{round=mode=time=0;shown='再看一遍'}return
      }
-     if(n===6){let o=pieces[round];for(let mesh of o.children){if(!mesh.userData.independent){mesh.material=mesh.material.clone();mesh.userData.independent=true}mesh.material.color.set([0xffad46,0xa1d343,0xfadb8c][sel])}adjust(o,true)}
+     if(n===6){shown='';citrus.add(sel)}
      tone(470+round*80,.147,.05);round++;
      if(round===(n===8?4:3)){if(n===8)sprays.forEach(o=>o.scale.y=1.632);finish(n===8?'四拍全中 · 喷泉齐放':'三层鲜榨果饮完成')}
     })

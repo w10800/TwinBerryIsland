@@ -611,14 +611,14 @@ const Orchard9=(()=>{
    m.pole(p(0,1),p(n,1),.062,wood,ipe,8);
    for(let s of [-1,1])m.pole([x+s*w*.466,y-1.196,z],[x+s*w*.466,y-.612,z+d],.043,pine,plain,7)
  }
- function crate(m,x,y,z,k){
+ function crate(m,x,y,z,k,liveFruit=false){
    const c=[0xbd2445,0x364e9c,0xef8a24,0x91b438,0xf1b13b][k];
    m.panel(x,y+.048,z,1.017,.093,.714,cedar,ipe);
    for(let s of [-1,1]){
      m.panel(x+.482*s,y+.183,z,.042,.279,.722,honey,oak);
      for(let j=0;j<2;j++)m.panel(x,y+.105+j*.12,z+.34*s,1.032,.093,.039,wood,ipe)
    }
-   for(let j=-1;j<2;j++)for(let i=-2;i<3;i++){
+   if(!liveFruit)for(let j=-1;j<2;j++)for(let i=-2;i<3;i++){
      const u=x+i*.177+.022*sin(j+4*i),v=z+.191*j,b=y+.241+.057*cos(3*i+j);
      m.primitive(bud,u,b,v,.106,.113,.11,c);
      if((j+i)%3!==0)leaflet(m,u,b+.089,v,i+j,.13,.042,0x4b8235,.413)
@@ -1233,54 +1233,77 @@ const Orchard9=(()=>{
    n.panel(x,y+.509,z,4.968,1.027,1.642,pine,ipe,.055);
    n.panel(x,y+1.072,z,5.103,.139,1.8,cream,travertine,.048);
    bodyAt(x,z,5.12,1.824,y,y+1.181,'workbench');
-   n.disc(x,y+1.209,z,.647,.132,coal,plain,20);
-   n.hoop(x,y+1.293,z,.43,.043,0xff7625,luminous,'y',28);
-   n.disc(x,y+1.487,z,.571,.406,0xc37643,brushed,32);
-   n.disc(x,y+1.697,z,.551,.022,berry,brushed,32);
-   n.hoop(x,y+1.691,z,.555,.037,gold,brushed,'y',32);
-   for(let k of [-1,1]){
-     n.hoop(x+k*.608,y+1.573,z,.159,.038,coal,brushed,'y',14);
-     crate(n,x-1.821,y+1.143,z+k*.414,k>0?1:0)
+   // The upper face of the 139 mm slab is the common datum for lids,
+   // glass heels, fruit crates and the cast-iron burner.
+   const counter=y+Jam42.table;
+   const setting=group('厨房 · 后沿操作区',n.parent,x,counter,z+Jam42.rear);
+   setting.scale.setScalar(Jam42.workingScale);
+   const hotplate=model(setting);
+   hotplate.disc(0,.063,0,.647,.126,coal,plain,40);
+   hotplate.hoop(0,.084,0,.646,.006,0xab7952,brushed,'y',44);
+   hotplate.hoop(0,.128,0,.528,.008,0xf79f46,luminous,'y',40);
+   hotplate.hoop(0,Jam42.stove-.01375,0,.416,.01375,0x35312e,brushed,'y',44);
+   for(const k of [-1,1])crate(hotplate,-1.821,-.0015,k*.414,k>0?1:0,true);
+   hotplate.end();
+   // A low anti-slip duckboard supports the short-reach prep position.
+   // Include it in the walkable floor even when the kitchen is idle.
+   const matX=x+.285,matZ=z-1.35,stepY=y+Jam42.platform;
+   n.panel(matX,y+.048,matZ,1.536,.096,.849,cedar,ipe);
+   for(let j=-5;j<=5;j++){
+     const u=matX+.139*j;
+     n.panel(u,stepY-.0205,matZ,.136,.041,.852,j%2?0xb3784d:0xb98053,oak);
+     for(let side of [-1,1])n.disc(u,stepY-.0011,matZ+.376*side,.008,.002,gold,brushed,7)
    }
-   const paddle=group('木匙',n.parent,x,y+1.712,z),b=model(paddle,false);
-   b.bulb(.316,0,0,.131,.049,.092,honey,oak);
-   b.pole([.309,.021,0],[.719,.739,0],.038,wood,ipe,8);b.end();
-   const jars=[];
-   for(let i=0;i<3;i++){
-     let u=x+1.269+i*.433;
-     n.disc(u,y+1.363,z,.174,.428,0xcadbd4,R8.softGlass,18);
-     n.hoop(u,y+1.579,z,.158,.018,0x789a8c,brushed,'y',18);
-     n.disc(u,y+1.188,z+.454,.179,.063,gold,brushed,16);
-     const jar=group('试吃罐',n.parent,u,y+1.173,z),a=model(jar,false);
-     a.disc(0,.197,0,.156,.388,berry,brushed,16);a.end();jar.visible=false;jars.push(jar)
-   }
-   m.end();n.end();paddle.rotation.y=3.28;record.jam={paddle,jars,y};
+   R8.floor(matX,matZ,1.536,.852,stepY,Jam42.platform);
+   m.end();n.end();record.jam=Jam42.station(n.parent,x,y,z,crop);
    point('Kitchen','双莓果酱厨房',x,y,z+4.817,0,-.117,'试拌果酱，记住自家工厂需要的鲜果和玻璃数量。',4.752,'果酱厨房 · 配方和试做',recipe);
    R8.action(x,y,z+1.664,2.74,'试做双莓果酱',stir)
  }
  function stir(){
-   const {paddle,jars,y}=record.jam;
+   const kit=record.jam,{y}=kit;
    const s={kind:'orchardKitchen',title:'果酱厨房 · 三罐试吃装',exit:'orchardKitchen',count:0,phase:0,done:false,until:0};
    const heat=()=>.5-.5*cos(s.phase);
    const pour=()=>{
     if(s.done)return;
-    if(heat()<.57||heat()>.81){s.until=s.t+.872;s.tip=heat()<.57?'还稀，再拌一下。':'火候过了，稍等它回落。';tone(192,.12);return}
-    jars[s.count++].visible=true;s.phase=0;s.until=0;tone(587+s.count*122,.198);
+    if(heat()<.57||heat()>.81){
+      s.until=s.t+.872;s.tip=heat()<.57?'还稀，再拌一下。':'火候过了，稍等它回落。';
+      kit.miss(s.t,heat()>.81);tone(192,.12);status();return
+    }
+    // A hit commits immediately. Animation never owns or delays input.
+    kit.scoop(s.count,s.t);s.count++;s.phase=0;s.until=0;tone(587+s.count*122,.198);
     if(s.count===3){
       s.done=true;chime();
       Trips.panel([['KeyQ','查看工厂配方',()=>{Trips.leave(true);recipe()}],['KeyE','回到厨房',()=>Trips.leave(),'main']])
     }
+    kit.tick(s);status()
    };
-   s.enter=()=>{for(let j of jars)j.visible=false};
+   s.enter=()=>{kit.enter();status()};
    s.buttons=[['KeyE','舀一罐',pour,'main']];s.tap=pour;
+   function status(){
+     const h=heat(),stage=kit.rig.sample.stage;
+     const prompt=stage==='lift'||stage==='carry'?'舀起果酱':stage==='pour'||stage==='fill'?'装瓶中':
+       stage==='cover'||stage==='twist'?'旋盖中':'';
+     const ready=h>=.57&&h<=.81;
+     const line=s.done?(prompt?'第三罐 · '+prompt:'三罐试吃装已做好'):
+       '火候 '+Math.round(h*100)+'%　装瓶 '+s.count+' / 3';
+     const hint=s.done?'回到自己的工厂，用 2 份鲜果和 1 份回收玻璃制作商品。':
+       ready?'现在装瓶！':s.t<s.until?s.tip:prompt?prompt+' · 下一罐仍在 57% 至 81% 时按 E。':'火候在 57% 至 81% 时点击装瓶或按 E。';
+     Trips.status(line,hint,s.done?1:h)
+   }
    s.tick=dt=>{
-    if(!s.done){s.phase+=dt*(1.293+s.count*.22);paddle.rotation.y=s.phase*1.952}
-    const h=heat();
-    Trips.status(s.done?'三罐试吃装已做好':'火候 '+Math.round(h*100)+'%　装瓶 '+s.count+' / 3',
-      s.done?'回到自己的工厂，用 2 份鲜果和 1 份回收玻璃制作商品。':s.t<s.until?s.tip:h>=.57&&h<=.81?'现在装瓶！':'火候在 57% 至 81% 时点击装瓶或按 E。',s.done?1:h)
+     if(!s.done)s.phase+=dt*(1.293+s.count*.22);
+     kit.tick(s);status()
    };
-   s.free=()=>{for(let j of jars)j.visible=false;paddle.rotation.y=3.28};
-   s.lens=()=>Trips.gaze(new V(447,y+3.25,-1260+max(2.32,1.652*innerHeight/innerWidth)),new V(447.33,y+1.4,-1260),57);
+   s.free=()=>kit.leave();
+   s.lens=()=>{
+     // Trips.camera limits portrait FOV to 89 degrees. Step back inside
+     // the kitchen instead of cutting off the third jar or changing aim.
+     const aspect=innerWidth/innerHeight,d=max(clamp(3.92/aspect,2.32,3.93),min(5.39,2.36/aspect));
+     const eye=min(4.435,3.25+.739*(d-2.32)),angle=max(57,2*Math.atan(2.478/(aspect*hypot(d,eye-1.5)))/rad);
+     const work=Jam42.workingScale,base=y+Jam42.table,station=-1260+Jam42.rear;
+     Trips.gaze(new V(447,base+(eye-Jam42.table)*work,station+d*work),
+        new V(447+.28*work*S(1.24,1.74,aspect),base+.824*work,station),angle)
+   };
    return Trips.begin(s)
  }
  // A low circular orchard train stops at the same boarding gate after one lap.
@@ -1674,6 +1697,6 @@ const Orchard9=(()=>{
  for(let i=canopyStart;i<architecture.crowns.length;i++){
    const [x,z,r,b,h]=architecture.crowns[i];protect(x,z,r,h)
  }
- return {root,height,mask,clear,contains:inside,places,harvest,marketMenu,recipe}
+ return {root,height,mask,clear,contains:inside,places,harvest,marketMenu,recipe,get jam42(){return record.jam}}
 })();
 partial9.orchard=Orchard9;

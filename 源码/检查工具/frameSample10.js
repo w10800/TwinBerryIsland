@@ -1,6 +1,23 @@
 // Profiling only. The game build does not include these globals.
 let sample10={},active10=null,profileOwner103=null;
 const nearCameras103={
+ 'banyan45':[851.512,-607.62,-1.12966,-.095,1.71965],
+ 'egret45':[1199.65,-55.8,1.45685,-.095,1.762],
+ 'terminal45':[2848.39,118.338,-.4951,-.096,1.739],
+ 'south45':[2462.15,748.92,-.79062,.018,16.734],
+ 'ibis45':[-1942.15,1477.92,.79062,.018,20.734],
+ 'return45':[-3811.95,706.11,-1.818,-.096,25.734],
+ 'hotelTea45':[373.48,-572.8,-.17305,-.35297,1.9],
+ 'bayMirror45':[-51.954,-78.796,3.14,-.036,23.7],
+ 'baySleep45':[-45.58,-71.19,-1.00562,-.0301,23.7],
+ 'laguna45':[-54.905,127.157,.6975,-.0808,21.44],
+ 'sailClub45':[-321.397,-118.576,.70657,-.10198,39.34],
+ 'paperTerrace45':[-264.213,-110.611,.664816,.03783,78.04],
+ 'cargo45':[-105.17,-196.741,1.20768,-.04386,113.74],
+ 'seaRoom45':[226.6559,96.6229,-.18239,-.02961,6.18],
+ 'cafe45':[43.815,-309.404,-1.5708,-.13076,7.4],
+ 'shelf45':[68,-443.37986,0,-.09,1.9],
+ 'airDining45':[2630.883,-42.233,0,-.134,9.444],
  'foyer':[-46.3,-62.98,0.1871,0.1047,2],
  'galleryN':[-33,-82.28,-2.2363,0.053,8.8],
  'ridge5E':[-32.6,-69.73,0.2212,-0.0128,23.7],
@@ -20,8 +37,33 @@ const nearCameras103={
  'riverstores-skyorder':[1263.47,-273.7,1.5708,-0.021,17.79],
  'bridges-moon':[1145,-451,-2.6162,-0.0222,7.95]
 };
+// Full frame and main view, with the sun depth pass in the former only.
+{
+ const render45=ren.render,shadow45=ren.shadowMap.render;
+ let main45=false;
+ ren.shadowMap.render=function(...a){
+    if(!main45)return shadow45.apply(this,a);
+    const c=ren.info.render.calls,t=ren.info.render.triangles;
+    try{return shadow45.apply(this,a)}
+    finally{
+       sample10.mainCalls-=ren.info.render.calls-c;
+       sample10.mainTriangles-=ren.info.render.triangles-t
+    }
+ };
+ ren.render=function(world,eye){
+    if(!active10||world!==scene||eye!==cam)return render45.apply(this,arguments);
+    const c=ren.info.render.calls,t=ren.info.render.triangles;
+    main45=true;
+    try{return render45.apply(this,arguments)}
+    finally{
+       sample10.mainCalls+=ren.info.render.calls-c;
+       sample10.mainTriangles+=ren.info.render.triangles-t;
+       main45=false
+    }
+ }
+}
 function frameStart10(ts){
-  sample10={age:0,dt:0,shadow:0,mirror:0,tick:0,hud:0,motion:0};
+  sample10={age:0,dt:0,shadow:0,mirror:0,tick:0,hud:0,motion:0,mainCalls:0,mainTriangles:0};
   if(!active10)return;
   const a=active10;
   if(!a.start)a.start=a.last=ts;
@@ -57,6 +99,10 @@ function record10(ts,cost){
  if(!active10)return;
  const a=active10,s=sample10;
  s.calls=ren.info.render.calls;s.triM=ren.info.render.triangles/1e6;
+ s.mainK=s.mainTriangles/1000;
+ s.maps=ren.info.memory.textures;s.geos=ren.info.memory.geometries;
+ s.programs=ren.info.programs.length;
+ s.heapMiB=(performance.memory?.usedJSHeapSize||0)/1048576;
  s.cpu=cost;s.gl=cost-s.hud-s.clock-s.tick-s.motion-s.details;
  s.q=optics.quality();s.pix=resFactor;s.x=Math.round(P.x);s.z=Math.round(P.z);s.y=Math.round(P.y);
  a.rows.push(s);
@@ -72,10 +118,10 @@ window.profile10=(k,mode,t)=>new Promise(resolve=>{
     Object.defineProperty(Citizen,'profile',profileOwner103);profileOwner103=null
  }
  if(nearCameras103[k]){
-    if(k==='ridge5E'||k==='atWest'){
+    if(['ridge5E','atWest','baySleep45','bayMirror45','laguna45'].includes(k)){
        const current=Citizen.profile;
        profileOwner103=Object.getOwnPropertyDescriptor(Citizen,'profile');
-       Object.defineProperty(Citizen,'profile',{configurable:true,get:()=>({...current,hotel:{id:'crescent',room:'3',until:Citizen.now()+180}})})
+       Object.defineProperty(Citizen,'profile',{configurable:true,get:()=>({...current,hotel:{id:k==='laguna45'?'laguna':'crescent',room:k==='laguna45'?'4':'3',until:Citizen.now()+180}})})
     }
     if(k==='market-nightStreet')IslandClock.send({minutes:1323,rate:0},false,true);
     place(...nearCameras103[k]);

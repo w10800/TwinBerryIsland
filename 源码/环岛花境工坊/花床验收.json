@@ -1,0 +1,24 @@
+{
+  "towns": 27,
+  "trials": 81,
+  "signal": 3,
+  "instances": 133112,
+  "vertices": 9944698,
+  "chevronPanels": 1620,
+  "baselineGuides": 26892,
+  "solids": 729,
+  "stockMeshes": 21,
+  "rootDepth": 0.0054,
+  "clearToPedestal": 0.01148,
+  "clearToSigns": 0.31544,
+  "crownHeight": 0.85325,
+  "maxTriangles": {
+    "detail": 113263,
+    "portrait": 74515,
+    "medium": 38694,
+    "far": 12492
+  },
+  "maxCalls": 6,
+  "maxPoolUse": 216,
+  "distinct": 27
+}

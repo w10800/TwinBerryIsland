@@ -5,6 +5,7 @@
 *.webp binary
 *.pdf binary
 *.mp4 binary
+*.blend binary
 *.min.js -diff linguist-vendored
 源码/textures.js -diff linguist-generated
 源码/finishes.js -diff linguist-generated
@@ -16,5 +17,9 @@
 源码/lightfield.js -diff linguist-generated
 源码/lodging10.js -diff linguist-generated
 源码/人物素材/islanders103.js -diff linguist-generated
+源码/甜点素材/*.js -diff linguist-generated
+源码/陈设素材/*.js -diff linguist-generated
+源码/windowLight10.js -diff linguist-generated
+源码/courtfield10.js -diff linguist-generated
 
 *.cmd -text whitespace=cr-at-eol

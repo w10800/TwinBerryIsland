@@ -69,6 +69,7 @@ const packScene9=(()=>{
       dirty=false;o.count=n;o.visible=n>0;
       if(!n||!changed)return;
       for(const a of [o.instanceMatrix,o.instanceColor]){
+         if(!a)continue;
          a.clearUpdateRanges?.();
          a.addUpdateRange?.(0,n*a.itemSize);
          a.needsUpdate=true

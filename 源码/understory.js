@@ -451,8 +451,22 @@
  for(const a of architecture.ramps){
   links.push({width:2*a.r,segments:[a,{x:a.x+a.s*a.l,z:a.z+a.c*a.l}]})
  }
+ // A sampled street surface rejects roots directly on the road. Also
+ // keep the wind-blown tips off flush paving. Index only the edges at
+ // ground level, so grass remains below elevated spans and on the verge.
+ if(typeof Canal10!=='undefined')for(const street of Canal10.streets||[]){
+  for(const segments of street.verges||[])links.push({segments,roadEdge:true});
+  if(street.kind==='shore')for(const side of [-1,1]){
+    let edge=[];
+    for(const p of street.sections){
+      if(p.y>2.24){edge=[];continue}
+      edge.push({x:p.x+side*p.half*cos(p.a),z:p.z-side*p.half*sin(p.a)});
+      if(edge.length===2)links.push({segments:edge,roadEdge:true})
+    }
+  }
+ }
  for(const p of links){
-  const r=.5*p.width+.47;
+  const r=p.roadEdge?.021:.5*p.width+.47;
   for(let i=1;i<p.segments.length;i++){
    const a=p.segments[i-1],b=p.segments[i],u=b.x-a.x,v=b.z-a.z;
    const e={x:a.x,z:a.z,u,v,k:1/max(.00001,u*u+v*v),r};

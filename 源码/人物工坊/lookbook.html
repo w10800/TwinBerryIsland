@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>双莓岛 · 夏日试镜</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fffdf8;--ink:#143e42;--quiet:#537175;--rule:#17414622;--coral:#ad4044}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto}
+header,footer,.tools,nav,section,aside{display:flex;align-items:center}
+header,footer{padding:14px clamp(14px,3vw,48px);gap:14px;justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule)}
+footer{border-top:1px solid var(--rule)}
+h1{display:flex;align-items:center;gap:11px;font-size:18px;letter-spacing:.08em;margin:0;white-space:nowrap;font-weight:650}
+mark{background:var(--coral);border-radius:50%;width:14px;height:14px;box-shadow:11px 1px 0 #446d98;margin-right:12px}
+nav,section,aside{gap:3px;flex-wrap:wrap}
+button,select{font:inherit;color:inherit;padding:8px 13px;border:none;background:none;border-radius:22px;cursor:pointer;min-height:38px;font-weight:500;white-space:nowrap}
+button:hover,select:hover{background:#1741460d}
+button[aria-pressed=true]{color:white;background:var(--ink)}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #bf654b;outline-offset:-3px}
+button:disabled{opacity:.35;cursor:default}
+#openRef,#change,select{border:1px solid var(--rule)}
+#openRef{color:var(--coral)}
+#stage{min-height:0;position:relative;background:radial-gradient(ellipse at 50% 32%,#e8f8f2 0,#d1efeb 48%,#bce1df 100%);overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}
+canvas:active{cursor:grabbing}
+#state{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);text-align:center;max-width:90%;background:var(--paper);border-radius:15px;padding:10px 20px}
+#hint{position:absolute;right:2vw;bottom:2vh;pointer-events:none;color:var(--quiet);font-size:13px;letter-spacing:.05em}
+#angle{font-variant-numeric:tabular-nums;display:inline-block;min-width:36px}
+#adjust{max-width:97vw;border:1px solid var(--rule);box-shadow:0 6px 24px #22424412;background:#fffdf8ee;border-radius:17px;padding:12px;position:absolute;bottom:9px;right:12px}
+#adjust label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+#adjust select{padding:4px 9px;max-width:145px;font-size:13px}
+#adjust section{justify-content:space-between;margin-top:7px}
+#adjust small{color:var(--quiet)}
+#adjust button{padding:4px 8px}
+@media(max-width:720px){
+ #adjust{position:static;max-width:100%;border:0;border-radius:0;text-align:center;padding:5px}
+ #adjust label{display:inline-flex;gap:4px}#adjust section{display:inline-flex;margin:0}
+ #adjust small{display:none}#adjust select{max-width:118px}
+ #stage{display:flex;flex-direction:column}#stage canvas{flex:1 1 0;min-height:0}
+}
+dialog{max-width:96vw;max-height:95vh;overflow:auto;border:0;padding:10px;background:var(--paper);color:var(--ink);border-radius:16px}
+dialog::backdrop{background:#0d343c73}
+dialog img{display:block;max-width:84vw;max-height:73vh;border-radius:9px}
+dialog form{display:flex;align-items:center;justify-content:space-between;gap:32px;padding:8px 4px 0}
+@media(max-width:930px){
+ header,footer{justify-content:center;gap:6px 16px;padding:8px 10px}
+ nav{order:2;justify-content:center;width:100%}
+ #hint{display:none}
+ button,select{font-size:13px;padding:6px 10px;min-height:34px}
+ h1{font-size:16px}
+}
+@media(max-width:460px){
+ header,footer{padding:6px 3px;gap:5px 8px}
+ button,select{padding:5px 8px}
+ nav,section,aside{gap:0}
+ #controls{width:100%;justify-content:center;gap:7px}
+}
+@media(max-height:490px){
+ header,footer{padding:3px 5px;gap:5px} h1,#hint{display:none}
+ nav{order:0;width:auto}
+ button,select{min-height:31px;padding:4px 7px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1><mark></mark>双莓岛 · 夏日试镜</h1>
+<nav id="cast" aria-label="人物">
+<button data-id="pair" aria-pressed="true">双人</button>
+<button data-id="red">草莓</button><button data-id="blue">蓝莓</button>
+<button data-id="guide">小满</button><button data-id="host">葵</button>
+<button data-id="ranger">阿杉</button><button data-id="coach">阿浪</button>
+<button data-id="guest">游客</button>
+</nav>
+<!--openRef-->
+</header>
+<main id="stage">
+<canvas aria-label="人物模型，可用指针拖动或按左右方向键旋转" tabindex="0"></canvas>
+<div id="hint">拖动旋转　<span id="angle">0°</span></div>
+<div id="adjust" hidden>
+<label>角色<select id="subject"><option value="red">草莓</option><option value="blue">蓝莓</option></select></label>
+<label>部位<select id="feature">
+<optgroup label="人物"><option value="face">脸型</option><option value="body">身形</option><option value="tone">肤色</option><option value="eyes">瞳色</option><option value="detail">妆面</option></optgroup>
+<optgroup label="发饰"><option value="hair">发型</option><option value="tint">发色</option><option value="hat">帽子</option><option value="glasses">眼镜</option></optgroup>
+<optgroup label="衣装"><option value="top">上装</option><option value="fabric">上装颜色</option><option value="bottom">下装</option><option value="denim">下装颜色</option><option value="shoes">鞋履</option></optgroup>
+</select></label>
+<label>款式<select id="option"></select></label>
+<section><small>只在本页试穿</small><button id="undo">还原</button><button id="done">收起</button></section>
+</div>
+<div id="state" role="status">正在载入人物模型…</div>
+</main>
+<footer>
+<section id="lens" aria-label="景别">
+<button data-id="full" aria-pressed="true">全身</button><button data-id="half">半身</button><button data-id="head">面容</button>
+</section>
+<section id="view" aria-label="拍摄角度">
+<button data-id="0">正面</button><button data-id="40">斜侧</button><button data-id="90">侧面</button><button data-id="180">背面</button>
+</section>
+<aside id="controls">
+<button id="custom" aria-pressed="false">捏脸换装</button>
+<button id="change">换一套</button>
+<select id="motion" aria-label="动作">
+<option value="idle">站立</option><option value="walk">散步</option><option value="wave">招手</option><option value="talk">说话</option><option value="sit">落座</option><option value="drink">喝水</option>
+</select>
+<button id="play" aria-pressed="false">播放动作</button>
+</aside>
+</footer>
+<dialog id="reference"><!--reference--><form method="dialog"><b>造型参考图</b><button>返回试镜 ×</button></form></dialog>
+<script>
+function showError(e){
+ const el=document.getElementById('state');el.hidden=false;
+ el.textContent='试镜加载失败，请用支持 WebGL 2 的浏览器打开。'+(e.message||'');
+ console.error(e)
+}
+</script>
+<script>/*library*/</script>
+<script>/*program*/</script>
+</body></html>

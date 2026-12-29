@@ -202,7 +202,7 @@ const StillFinish10=(()=>{
     };
     cache.set(id,mat);return mat
  }
- return {get}
+ return {get,room}
 })();
 // Offline print workshop. Shared 1024 x 512 sheet, no per-shop canvases.
 // Geometry and lighting are in the same local space as the counter samples.

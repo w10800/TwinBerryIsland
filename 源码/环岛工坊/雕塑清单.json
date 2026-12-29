@@ -1,0 +1,526 @@
+{
+  "totals": [
+    8481,
+    2135
+  ],
+  "budget": [
+    8640,
+    2160
+  ],
+  "cities": {
+    "step": {
+      "name": "晴川东岸",
+      "title": "两岸初阳",
+      "near": {
+        "parts": 3,
+        "seated": 2,
+        "joined": 2,
+        "faces": 307,
+        "triangles": 612
+      },
+      "skyline": {
+        "parts": 3,
+        "seated": 2,
+        "joined": 2,
+        "faces": 79,
+        "triangles": 156
+      },
+      "bytes": 4748
+    },
+    "bay": {
+      "name": "蓝港会展城",
+      "title": "展帆",
+      "near": {
+        "parts": 8,
+        "seated": 1,
+        "joined": 12,
+        "faces": 280,
+        "triangles": 546
+      },
+      "skyline": {
+        "parts": 5,
+        "seated": 1,
+        "joined": 5,
+        "faces": 72,
+        "triangles": 140
+      },
+      "bytes": 4404
+    },
+    "aero": {
+      "name": "云帆科创港",
+      "title": "燕返",
+      "near": {
+        "parts": 5,
+        "seated": 4,
+        "joined": 6,
+        "faces": 182,
+        "triangles": 352
+      },
+      "skyline": {
+        "parts": 3,
+        "seated": 2,
+        "joined": 2,
+        "faces": 46,
+        "triangles": 92
+      },
+      "bytes": 2860
+    },
+    "work": {
+      "name": "空港工场",
+      "title": "迎风匣",
+      "near": {
+        "parts": 10,
+        "seated": 1,
+        "joined": 16,
+        "faces": 411,
+        "triangles": 820
+      },
+      "skyline": {
+        "parts": 8,
+        "seated": 1,
+        "joined": 11,
+        "faces": 98,
+        "triangles": 194
+      },
+      "bytes": 6364
+    },
+    "river": {
+      "name": "百川商务区",
+      "title": "百川汇",
+      "near": {
+        "parts": 2,
+        "seated": 1,
+        "joined": 1,
+        "faces": 360,
+        "triangles": 720
+      },
+      "skyline": {
+        "parts": 2,
+        "seated": 1,
+        "joined": 1,
+        "faces": 105,
+        "triangles": 210
+      },
+      "bytes": 5628
+    },
+    "east": {
+      "name": "碧海湾",
+      "title": "浪里白",
+      "near": {
+        "parts": 3,
+        "seated": 2,
+        "joined": 2,
+        "faces": 197,
+        "triangles": 392
+      },
+      "skyline": {
+        "parts": 2,
+        "seated": 2,
+        "joined": 1,
+        "faces": 48,
+        "triangles": 96
+      },
+      "bytes": 3044
+    },
+    "south": {
+      "name": "南屿大学城",
+      "title": "序页",
+      "near": {
+        "parts": 17,
+        "seated": 1,
+        "joined": 46,
+        "faces": 369,
+        "triangles": 732
+      },
+      "skyline": {
+        "parts": 8,
+        "seated": 1,
+        "joined": 13,
+        "faces": 78,
+        "triangles": 152
+      },
+      "bytes": 5728
+    },
+    "pier": {
+      "name": "春潮港",
+      "title": "探潮",
+      "near": {
+        "parts": 7,
+        "seated": 5,
+        "joined": 6,
+        "faces": 225,
+        "triangles": 448
+      },
+      "skyline": {
+        "parts": 3,
+        "seated": 1,
+        "joined": 2,
+        "faces": 47,
+        "triangles": 92
+      },
+      "bytes": 3436
+    },
+    "arts": {
+      "name": "澄湾设计区",
+      "title": "取景",
+      "near": {
+        "parts": 6,
+        "seated": 2,
+        "joined": 6,
+        "faces": 154,
+        "triangles": 308
+      },
+      "skyline": {
+        "parts": 4,
+        "seated": 2,
+        "joined": 4,
+        "faces": 62,
+        "triangles": 124
+      },
+      "bytes": 2732
+    },
+    "reef": {
+      "name": "白沙湾",
+      "title": "珠贝",
+      "near": {
+        "parts": 4,
+        "seated": 1,
+        "joined": 4,
+        "faces": 233,
+        "triangles": 454
+      },
+      "skyline": {
+        "parts": 4,
+        "seated": 1,
+        "joined": 4,
+        "faces": 87,
+        "triangles": 164
+      },
+      "bytes": 3932
+    },
+    "grove": {
+      "name": "青藤园",
+      "title": "清荫",
+      "near": {
+        "parts": 11,
+        "seated": 1,
+        "joined": 15,
+        "faces": 342,
+        "triangles": 644
+      },
+      "skyline": {
+        "parts": 6,
+        "seated": 1,
+        "joined": 5,
+        "faces": 68,
+        "triangles": 136
+      },
+      "bytes": 5088
+    },
+    "lake": {
+      "name": "星环湖畔",
+      "title": "仰星",
+      "near": {
+        "parts": 6,
+        "seated": 1,
+        "joined": 5,
+        "faces": 289,
+        "triangles": 560
+      },
+      "skyline": {
+        "parts": 6,
+        "seated": 1,
+        "joined": 5,
+        "faces": 125,
+        "triangles": 236
+      },
+      "bytes": 5044
+    },
+    "jade": {
+      "name": "流晶温泉镇",
+      "title": "泉脉",
+      "near": {
+        "parts": 7,
+        "seated": 7,
+        "joined": 9,
+        "faces": 216,
+        "triangles": 432
+      },
+      "skyline": {
+        "parts": 4,
+        "seated": 4,
+        "joined": 2,
+        "faces": 40,
+        "triangles": 80
+      },
+      "bytes": 3268
+    },
+    "head": {
+      "name": "远岬灯港",
+      "title": "归港灯",
+      "near": {
+        "parts": 12,
+        "seated": 1,
+        "joined": 35,
+        "faces": 390,
+        "triangles": 768
+      },
+      "skyline": {
+        "parts": 3,
+        "seated": 1,
+        "joined": 2,
+        "faces": 60,
+        "triangles": 120
+      },
+      "bytes": 5628
+    },
+    "north": {
+      "name": "风谷牧场",
+      "title": "牧野风标",
+      "near": {
+        "parts": 18,
+        "seated": 1,
+        "joined": 28,
+        "faces": 347,
+        "triangles": 692
+      },
+      "skyline": {
+        "parts": 10,
+        "seated": 1,
+        "joined": 10,
+        "faces": 63,
+        "triangles": 124
+      },
+      "bytes": 5332
+    },
+    "fruit": {
+      "name": "蓝谷花市",
+      "title": "谷中铃",
+      "near": {
+        "parts": 11,
+        "seated": 5,
+        "joined": 12,
+        "faces": 336,
+        "triangles": 632
+      },
+      "skyline": {
+        "parts": 8,
+        "seated": 5,
+        "joined": 6,
+        "faces": 116,
+        "triangles": 210
+      },
+      "bytes": 5560
+    },
+    "woods": {
+      "name": "红杉谷",
+      "title": "红杉隙",
+      "near": {
+        "parts": 8,
+        "seated": 5,
+        "joined": 10,
+        "faces": 366,
+        "triangles": 726
+      },
+      "skyline": {
+        "parts": 6,
+        "seated": 3,
+        "joined": 6,
+        "faces": 117,
+        "triangles": 228
+      },
+      "bytes": 6000
+    },
+    "riverbend": {
+      "name": "月溪里",
+      "title": "溪上月",
+      "near": {
+        "parts": 5,
+        "seated": 2,
+        "joined": 5,
+        "faces": 328,
+        "triangles": 656
+      },
+      "skyline": {
+        "parts": 3,
+        "seated": 2,
+        "joined": 3,
+        "faces": 54,
+        "triangles": 108
+      },
+      "bytes": 4740
+    },
+    "falls": {
+      "name": "山海剧场街",
+      "title": "听潮",
+      "near": {
+        "parts": 15,
+        "seated": 1,
+        "joined": 30,
+        "faces": 295,
+        "triangles": 568
+      },
+      "skyline": {
+        "parts": 7,
+        "seated": 1,
+        "joined": 12,
+        "faces": 58,
+        "triangles": 108
+      },
+      "bytes": 4496
+    },
+    "garden": {
+      "name": "丹霞南园",
+      "title": "霞关",
+      "near": {
+        "parts": 2,
+        "seated": 2,
+        "joined": 1,
+        "faces": 244,
+        "triangles": 486
+      },
+      "skyline": {
+        "parts": 1,
+        "seated": 1,
+        "joined": 0,
+        "faces": 34,
+        "triangles": 68
+      },
+      "bytes": 3412
+    },
+    "resort": {
+      "name": "朱鹭湾",
+      "title": "朱鹭",
+      "near": {
+        "parts": 13,
+        "seated": 4,
+        "joined": 12,
+        "faces": 408,
+        "triangles": 780
+      },
+      "skyline": {
+        "parts": 8,
+        "seated": 2,
+        "joined": 8,
+        "faces": 109,
+        "triangles": 200
+      },
+      "bytes": 6408
+    },
+    "quiet": {
+      "name": "云杉研修镇",
+      "title": "云杉种子",
+      "near": {
+        "parts": 36,
+        "seated": 1,
+        "joined": 81,
+        "faces": 455,
+        "triangles": 860
+      },
+      "skyline": {
+        "parts": 6,
+        "seated": 1,
+        "joined": 6,
+        "faces": 107,
+        "triangles": 212
+      },
+      "bytes": 7208
+    },
+    "hearth": {
+      "name": "镜湖镇",
+      "title": "水镜",
+      "near": {
+        "parts": 4,
+        "seated": 1,
+        "joined": 4,
+        "faces": 286,
+        "triangles": 572
+      },
+      "skyline": {
+        "parts": 3,
+        "seated": 1,
+        "joined": 3,
+        "faces": 62,
+        "triangles": 124
+      },
+      "bytes": 4308
+    },
+    "seaside": {
+      "name": "赤礁港",
+      "title": "礁锚",
+      "near": {
+        "parts": 9,
+        "seated": 1,
+        "joined": 13,
+        "faces": 463,
+        "triangles": 884
+      },
+      "skyline": {
+        "parts": 8,
+        "seated": 1,
+        "joined": 10,
+        "faces": 85,
+        "triangles": 168
+      },
+      "bytes": 6708
+    },
+    "forest": {
+      "name": "羊齿谷",
+      "title": "初蕨",
+      "near": {
+        "parts": 8,
+        "seated": 2,
+        "joined": 7,
+        "faces": 388,
+        "triangles": 728
+      },
+      "skyline": {
+        "parts": 5,
+        "seated": 1,
+        "joined": 4,
+        "faces": 90,
+        "triangles": 180
+      },
+      "bytes": 5812
+    },
+    "red": {
+      "name": "栖光艺村",
+      "title": "织光",
+      "near": {
+        "parts": 8,
+        "seated": 3,
+        "joined": 10,
+        "faces": 352,
+        "triangles": 704
+      },
+      "skyline": {
+        "parts": 8,
+        "seated": 3,
+        "joined": 12,
+        "faces": 152,
+        "triangles": 304
+      },
+      "bytes": 6304
+    },
+    "lodge": {
+      "name": "赤岭山庄",
+      "title": "雪线",
+      "near": {
+        "parts": 5,
+        "seated": 3,
+        "joined": 7,
+        "faces": 258,
+        "triangles": 480
+      },
+      "skyline": {
+        "parts": 4,
+        "seated": 3,
+        "joined": 3,
+        "faces": 73,
+        "triangles": 140
+      },
+      "bytes": 4032
+    }
+  },
+  "errors": []
+}

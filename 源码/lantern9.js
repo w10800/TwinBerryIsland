@@ -138,6 +138,24 @@ const Lantern9=(()=>{
   ['双莓',0xff536b,0x6d99ff,0x9bffb3],['珍珠白',0xe8feff,0x8de6ff,0xffead3]
  ];
  const dayBright={value:0},midnight={value:0};
+ // Counter shifts wrap at midnight. The assistants have a separate,
+ // shorter shift in HouseTeams103. Neither one gates a transaction.
+ const shifts36=anchors.map(([id,title,x,z,angle,service],i)=>({
+   id,title,x,z,angle,service,open:388+8*i,close:25+2*i
+ }));
+ const onShift36=(i,m)=>m>=shifts36[i].open||m<shifts36[i].close;
+ const work36={north36:{value:new V(1,1,1)},south36:{value:new V(1,1,1)}};
+ const lighting36=`
+   uniform vec3 north36,south36;
+   float taskLight36(vec3 p){
+     vec3 column=abs(p.x-vec3(938.,970.,1002.));
+     vec3 row=p.z< -500.?north36:south36;
+     float depth=abs(p.z+500.);
+     return 1.-dot(1.-row,1.-smoothstep(vec3(7.5),vec3(9.),column))*
+       smoothstep(6.84,8.03,depth)*(1.-smoothstep(19.,20.8,depth));
+   }`;
+ const coals36=luminous.clone();
+ coals36.name='炭火小馆 · 炉床';
  let marketTraffic=0;
  let pendants,silkNear,silkFar;
  function paintLanterns(){
@@ -159,8 +177,8 @@ const Lantern9=(()=>{
    g.setAttribute('cloth',new T.Float32BufferAttribute(ink,3));g.setIndex(ix);g.computeVertexNormals();
    const mat=new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{solar:fx.dir,clock:waveTime,lit:dayBright,dark:midnight,fibre:{value:islandTextures.fabric},chosen:{value:new T.Color(0xf77552)},tiePattern:{value:0},sampleLit:{value:-1},wake:{value:new T.Vector2(0,-100)}},
-    vertexShader:`attribute vec3 cloth;attribute vec2 hueFlag;
+    uniforms:{...work36,solar:fx.dir,clock:waveTime,lit:dayBright,dark:midnight,fibre:{value:islandTextures.fabric},chosen:{value:new T.Color(0xf77552)},tiePattern:{value:0},sampleLit:{value:-1},wake:{value:new T.Vector2(0,-100)}},
+    vertexShader:lighting36+`attribute vec3 cloth;attribute vec2 hueFlag;
      uniform float clock,tiePattern;
      uniform vec3 chosen;uniform vec2 wake;
      varying vec3 lightInk,normalA,seedA;
@@ -176,6 +194,7 @@ const Lantern9=(()=>{
        float run=abs(abs(bolt.x-wake.x)+.375*abs(bolt.z+500.)-wake.y);
        float wash=(1.-smoothstep(1.,11.,run))*(1.-hueFlag.y);
        lightInk=mix(instanceColor,chosen,hueFlag.y+.81*wash)+vec3(.48,.235,.065)*wash;
+       lightInk*=mix(taskLight36(bolt),1.,hueFlag.y);
        normalA=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
        seedA=cloth;customA=vec2(hueFlag.y,tiePattern);
        gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(p,1.);
@@ -243,13 +262,14 @@ const Lantern9=(()=>{
    geo.setAttribute('power',new T.Float32BufferAttribute(sizes,2));
    geo.setAttribute('lightInk',new T.Float32BufferAttribute(c,3));
    const glow=new T.Points(geo,new T.ShaderMaterial({
-    uniforms:{lit:dayBright,pixels:{value:719}},
+    uniforms:{...work36,lit:dayBright,pixels:{value:719}},
     depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-    vertexShader:`attribute vec2 power;attribute vec3 lightInk;uniform float lit,pixels;
+    vertexShader:lighting36+`attribute vec2 power;attribute vec3 lightInk;uniform float lit,pixels;
      varying vec3 tint;
      void main(){
        vec4 pt=modelViewMatrix*vec4(position,1.);
        tint=lightInk*power.y*lit*smoothstep(.62,1.92,-pt.z)*(1.-smoothstep(36.,81.,-pt.z));
+       tint*=taskLight36(position);
        pt.z+=min(.55,power.x*.159);
        gl_Position=projectionMatrix*pt;
        gl_PointSize=clamp(pixels*power.x/max(1.,-pt.z),1.,218.);
@@ -335,12 +355,12 @@ const Lantern9=(()=>{
    // Work in world coordinates for the long paving pattern.
    district.area.position.set(0,0,0);setFrame();
    const {m,n}=district,z=centre;
-   deckAt(m,868,z,22,10,road,R8.asphalt,0x676e71);
+   // Carry the quarter's 10 m carriageway into a return before the
+   // lantern posts. Keep the full 16 m frontage pedestrian at x=879.
+   Roads9.returnBay({label:'汐光集西门',parent:district.area,x:879,z,tx:-1,tz:0,
+      y:road,half:8,lane:5,centre:9.874,radius:5.82,extent:22,theme:coral});
    for(let k of [-1,1]){
-    deckAt(m,868,z+k*6.5,22,3,road-.009,travertine,0xe2cead);
-    n.panel(868,road+.006,z+k*4.772,22,.011,.07,0xf1d69d);
-    n.panel(868,road+.003,z+k*5.067,22,.014,.167,chalk);
-    for(let i=0;i<13;i++)n.panel(857.98+1.65*i,road-.003,z+6.5*k,.021,.012,2.86,teak);
+    for(let i=0;i<5;i++)n.panel(857.98+1.65*i,road+.003,z+6.895*k,.021,.009,1.78,teak);
     for(let i=0;i<5;i++){
      const x=880.374,v=z+k*(2.51+i*1.3);
      n.disc(x,2.233,v,.127,1.054,slate,brushed,10);
@@ -350,8 +370,13 @@ const Lantern9=(()=>{
      halo(x,2.781,v,1.761,.71);stain(x,base,v,1.27,1.261)
     }
    }
-   for(let i=0;i<4;i++)n.panel(858.72+5.14*i,road+.007,z,2.341,.011,.116,chalk);
-   for(let j=-5;j<=5;j++)n.panel(875.953,road+.018,z+j*.821,3.027,.017,.445,chalk);
+   n.panel(861.71,road+.007,z,2.341,.011,.116,chalk);
+   // A bronze threshold in the pedestrian apron replaces the zebra
+   // that previously lay between vehicle lanes and the shopfronts.
+   for(let s of [-1,1])for(let n0=0;n0<8;n0++){
+      const p=876.544+s*.226;
+      n.panel(p,road+.009,z+(n0-3.5)*1.834,.142,.013,1.79,brass,brushed)
+   }
    deckAt(m,967.5,z,177,16,base,travertine,0xe4cfad,.112);
    for(let k of [-1,1]){
     deckAt(m,969.5,z+15*k,103,14,base,travertine,0xceb48f,.112);
@@ -620,11 +645,17 @@ const Lantern9=(()=>{
      shelf(n,4.057*k,-5.284,3.067,.735,4.631,.096,ash,oak);
      shelf(n,5.626*k,-4.782,.084,1.268,2.907,1.893,teak,ipe,'partition');
      for(let j=-1;j<=1;j++)inst(box,pearl,4.057*k+j*1.44,4.144,-5.644,.041,1.876,.116,brass);
-     // Glazed bottles stay on the high shelf as part of the room dressing.
+     // Different pantry runs for fish, soap, grill, coffee, lights and dye.
+     // Consume the same random stream so the fittings and lamps keep their phases.
+     const order=anchors.indexOf(a);
      for(let j=0;j<4;j++){
-       const u=k*(2.963+j*.704);
-       if(service!=='farmers'&&service!=='mall')bottle(u,2.913,-4.824,.76+random()*.294,j%2?tint:chalk);
-       bottle(u,3.881,-5.281,.654+random()*.143,j%2?0x965432:0x658a6d)
+       const u=k*(2.963+j*.704+.082*sin(j*2.3+order+k));
+       if(service!=='farmers'&&service!=='mall'){
+         const scale=.76+random()*.294;
+         if(j!==((order+k+4)%4))bottle(u,2.907,-4.783+.046*sin(j+order),scale,j%2?tint:chalk)
+       }
+       const r=.654+random()*.143;
+       if(j<1+(order+2+k)%3)bottle(u,3.881,-5.274,r*(j%2?.918:1.13),j%2?tint:0x658a6d)
      }
      tie(4.203*k,5.511,-3.523,.381,honey);
      drop(4.203*k,5.511,-3.523,7.218)
@@ -691,7 +722,7 @@ const Lantern9=(()=>{
      // Keep the hot grill, extractor and rising embers on the preparation
      // bench. The serving counter in front remains clear for boxed meals.
      n.panel(0,3.015,-4.589,4.812,.216,1.158,grill,plain,.046);
-     n.panel(0,3.131,-4.589,4.609,.034,1.064,0xff8535,luminous);
+     n.panel(0,3.131,-4.589,4.609,.034,1.064,0xff8535,coals36);
      for(let j=-17;j<=17;j++){
        const u=j*.132;
        inst(box,pearl,u,3.184,-4.589,.042,.052,1.09,grill);
@@ -785,7 +816,11 @@ const Lantern9=(()=>{
       void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(mix(vec3(.97,.93,.87),vec3(1.,.689,.48),lit),alpha*(1.-smoothstep(.013,.493,d)));}`
    }));
    R8.visibility(vapour,970,4,-509,84);root.add(vapour);
-   detailCallbacks.push(()=>vapour.material.uniforms.pixels.value=canv.height*.76)
+   detailCallbacks.push(()=>{
+     vapour.material.uniforms.pixels.value=canv.height*.76;
+     vapour.visible=vapour.visible&&onShift36(2,IslandClock.visual);
+     coals36.color.setScalar(onShift36(2,IslandClock.visual)?1:.025)
+   })
  }
  steam();
  // Open-air tables and woven fan chairs, with crockery and hand-cut shade sails.
@@ -1066,12 +1101,69 @@ const Lantern9=(()=>{
  // trunk curve and crown bounds are added to the collision index.
  function planting(){
    const batch=landscapeGroup('汐光集 · 沙滩花园'),trees=[];
+   // Use the same sampled kerbs as the T4 wearing course and its single
+   // inner footway. Test the foliage envelope, not just the root point.
+   const loop=typeof Canal10==='undefined'?null:Canal10.streets?.find(e=>e.kind==='transfer');
+   const edges=loop?.verges,span=[],settled=[],shifts=[];
+   let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity;
+   if(edges){
+     const mid=edges[0].map((a,i)=>{
+       const b=edges[1][i];
+       west=min(west,a.x,b.x);east=max(east,a.x,b.x);
+       north=min(north,a.z,b.z);south=max(south,a.z,b.z);
+       return {x:(a.x+b.x)*.5,z:(a.z+b.z)*.5,w:.5*hypot(a.x-b.x,a.z-b.z)}
+     });
+     for(let j=1;j<mid.length;j++){
+        const a=mid[j-1],b=mid[j],u=b.x-a.x,v=b.z-a.z,l=hypot(u,v);
+        if(l>.001)span.push({x:a.x,z:a.z,w:max(a.w,b.w),u:u/l,v:v/l,l})
+     }
+   }
+   function pavement(x,z,r){
+     if(x<west-r-.04||x>east+r+.04||z<north-r-.04||z>south+r+.04)return null;
+     let best=Infinity,side=null;
+     for(const e of span){
+       const f=max(0,min(e.l,(x-e.x)*e.u+(z-e.z)*e.v));
+       const a=e.x+e.u*f,b=e.z+e.v*f,d=(x-a)**2+(z-b)**2;
+       // 4 cm covers the chord sagitta and Float32 quantisation.
+       if(d>=best||d>(e.w+r+.04)**2)continue;
+       best=d;side={x:a,z:b,u:e.u,v:e.v,w:e.w}
+     }
+     return side
+   }
+   const close=(x,z)=>x>west-5&&x<east+5&&z>north-5&&z<south+5;
+   // These bounds include the greatest displacement in botany.js wind().
+   // Move a plant across the nearest edge onto free soil. Never advance
+   // the generator while trying locations: the next palm and every
+   // subsequent collision box must stay in their original positions.
+   const reach=[1.04,1.15,1.14,.91,1.12,.93];
+   function resite(x,z,r,p){
+     const sign=(x-p.x)*p.v-(z-p.z)*p.u<0?-1:1;
+     for(const s of [sign,-sign])for(const along of [0,-1.768,1.768,-3.34,3.34]){
+        const offset=s*(p.w+r+.211+.389*(1+cos(2.13*x+z)));
+        const a=p.x+offset*p.v+along*p.u,b=p.z-offset*p.u+along*p.v;
+        if(pavement(a,b,r+.096)||coastalLinks100().reserved(a,b,r)||
+           typeof eastGarden10==='function'&&eastGarden10(a,b,r+.081))continue;
+        if(settled.some(t=>(t.x-a)**2+(t.z-b)**2<(.74*(r+t.r))**2))continue;
+        const y=groundY(a,b);
+        if(y<1.47||abs(y-groundY(x,z))>.169)continue;
+        return {x:a,z:b,y,r}
+     }
+   }
+   function addShrub(tr,tint,h,style){
+     batch.add(archipelagoPlants.shrubs[style%6],archipelagoPlants.shrub,tr,tint,0,h>.931?83:44,h>1.27)
+   }
    function shrub(x,z,h,style){
     let y=groundY(x,z);
     if(y<.36)return;
     if(typeof eastGarden10==="function"&&eastGarden10(x,z,1.0)||coastalLinks100().reserved(x,z,1.13)){random();random();random();return}
     let tr=new T.Matrix4().makeRotationY(rnd(0,TAU)).scale(new V(h,h*rnd(.77,1.31),h)).setPosition(x,y-.056,z);
-    batch.add(archipelagoPlants.shrubs[style%6],archipelagoPlants.shrub,tr,color(0xf1f9d6,rnd(.75,1.14)),0,h>.931?83:44,h>1.27)
+    const tint=color(0xf1f9d6,rnd(.75,1.14));
+    if(close(x,z)){
+      const r=h*reach[style%6],p=pavement(x,z,r);
+      if(p){shifts.push({x,z,r,p,h,style,tr,tint});return}
+      settled.push({x,z,r})
+    }
+    addShrub(tr,tint,h,style)
    }
    function palm(x,z,h,a){
     if(!inLagoon(x,z)||coast(x,z)>-3.6||trees.some(([u,v])=>(x-u)**2+(z-v)**2<21))return;
@@ -1079,6 +1171,7 @@ const Lantern9=(()=>{
     trees.push([x,z]);
     const tint=color(0xeaf6e1,rnd(.812,1.06));
     if(!coastalLinks100().reserved(x,z,3.68)&&(typeof eastGarden10!=="function"||!eastGarden10(x,z,2.65))){
+    if(close(x,z))settled.push({x,z,r:.046*h});
     batch.add(palms[j],leaf,tr,tint,24,436,true);
     batch.add(pinnate[j],archipelagoPlants.solidLeaf,tr,tint,0,24,true);
     const {lean,h:height,sw}=palms[j].userData.trunk;
@@ -1112,6 +1205,16 @@ const Lantern9=(()=>{
        else shrub(x,z,rnd(.316,1.683),i%6)
      }
    }
+   // Wait until the existing trunks and ground cover have all been
+   // recorded before choosing gaps between them. Keep the original tint,
+   // yaw, scale, visibility limits and draw batch.
+   for(const {x,z,r,p,h,style,tr,tint} of shifts){
+     const spot=resite(x,z,r,p);
+     if(!spot)continue;
+     settled.push(spot);
+     tr.setPosition(spot.x,spot.y-.056,spot.z);
+     addShrub(tr,tint,h,style)
+   }
    batch.finish()
  }
  planting();
@@ -1130,7 +1233,7 @@ const Lantern9=(()=>{
     for(const c of counters){
       const d=hypot(P.x-c.x,P.z-c.z);
       const m=IslandClock.visual;
-      const serving=m>=388+c.order*8||m<25+c.order*2;
+      const serving=onShift36(c.order,m);
       if(!serving&&!(state.modal&&staff.some(s=>s.c===c)))continue;
       if(state.peer&&abs(state.peer.y-deck)<1.75&&hypot(state.peer.x-c.x,state.peer.z-c.z)<.727)continue;
       if(d<(marketTraffic>.67?38:32))shortlist.push({c,d})
@@ -1318,10 +1421,10 @@ const Lantern9=(()=>{
    const map=new T.DataTexture(data,2*W,H*D,T.RGBAFormat,T.UnsignedByteType);
    map.name='汐光集 · 灯位与檐下漫射';map.minFilter=map.magFilter=T.LinearFilter;
    map.generateMipmaps=false;map.needsUpdate=true;
-   const uniforms={marketMap10:{value:map},marketDye10:pendants.material.uniforms.chosen,
+   const uniforms={...work36,marketMap10:{value:map},marketDye10:pendants.material.uniforms.chosen,
      marketHour10:dayBright,marketDark10:midnight};
    const vary='varying vec3 marketPoint10;\n';
-   const header=vary+`uniform sampler2D marketMap10;
+   const header=vary+lighting36+`uniform sampler2D marketMap10;
      uniform float marketHour10,marketDark10;
      uniform vec3 marketDye10;
      vec3 marketFlux10(vec3 pos, vec3 wn, vec3 viewDir, out float mask){
@@ -1347,7 +1450,7 @@ const Lantern9=(()=>{
        float nl=clamp(dot(wn,ray),-1.,1.);
        float envelope=.29+.91*max(0.,nl)+.14*nl;
        vec3 bounce=vec3(1.,.727,.493)*(.23-.126*wn.y)*moment.w;
-       return level*(flux*envelope+bounce);
+       return level*(flux*envelope+bounce)*taskLight36(pos);
      }
    `;
    const bound=new WeakSet();
@@ -1924,6 +2027,7 @@ const Lantern9=(()=>{
    perform(p.cues,false,p)
  };
  frame.copy(save);
- return {root,lighting,points,showMenu,dye,edit,perform,plan,arrangement,pair,sequence,phase,layouts,tones,motions,duration,count};
+ return {root,lighting,points,showMenu,dye,edit,perform,plan,arrangement,pair,sequence,phase,layouts,tones,motions,duration,count,
+   counter36:{shifts:shifts36,onShift:onShift36,lights:work36,glsl:lighting36,extras}};
 })();
 partial9.lantern=Lantern9;

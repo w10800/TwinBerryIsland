@@ -104,11 +104,12 @@ function makeActor(type,costume=null,role=''){
  }
  root.updateMatrixWorld(true);
  const skeleton=new T.Skeleton(bones),[hip,chest,neck,head]=bones;
- const skin=new T.MeshPhongMaterial({map:makeup[asset.skin],color:coach?0xfff6e9:ranger?0xd8c1b2:host?0xfff9fa:0xfff2ee,shininess:34,specular:0x231e1c});
+ const skin=new T.MeshPhongMaterial({map:makeup[asset.skin],color:coach?0xfff6e9:ranger?0xd8c1b2:host?0xfff9fa:0xfff8f8,shininess:32,specular:0x231e1c});
  skin.defines={PORTRAIT_9:1};
- skin.name='Peach fuzz';skin.customProgramCacheKey=()=>'human-skin';
+ skin.name='Peach fuzz';skin.customProgramCacheKey=()=>'island-portrait-2';
  skin.onBeforeCompile=s=>{
 
+  FaceArt103.neckline(s,type,false);
   Object.assign(s.uniforms,{grainBody:{value:lut},hatBody:shade,counterLight103,toneBody:{value:coach?1.45:1.},clockBody:nightMix,beardTone:{value:ranger?.617:coach?.39:0}});
   s.uniforms.rouge103=rouge;s.uniforms.paint103={value:makeup.studio};
   s.uniforms.lips103={value:FaceArt103.settings[type][0]};
@@ -121,20 +122,23 @@ function makeActor(type,costume=null,role=''){
    vec3 grain=texture2D(grainBody,vMapUv*11.).rgb;
    float face=smoothstep(1.48,1.566,restBody.y);
    float zFace=restBody.z-shape103.y;
-   float front=smoothstep(-.033,.016,zFace);
+   float front=smoothstep(-.045,.006,zFace);
    float browY=restBody.y-eyeLine103;
    vec2 p103=vec2(abs(restBody.x),browY);
    vec2 blush103=(p103-vec2(.043,-.027))*vec2(42.,49.);
    float cheek=exp(-dot(blush103,blush103))*front;
-   float shadeUnder=.688+.312*smoothstep(1.444,1.54,restBody.y);
+   float shadeUnder=.788+.212*smoothstep(1.444,1.54,restBody.y);
    float shadeAbove=1.-hatBody*.146*smoothstep(1.565,1.673,restBody.y);
    vec3 base103=foundation103*diffuse;
-   float value103=(.25*diffuseColor.r+.55*diffuseColor.g+.2*diffuseColor.b)/max(.01,dot(base103,vec3(.25,.55,.2)));
-   vec3 smoothSkin=base103*clamp(.848+.22*value103,.838,1.092);
+   float luma103=(.25*diffuseColor.r+.55*diffuseColor.g+.2*diffuseColor.b)/max(.01,dot(base103,vec3(.25,.55,.2)));
+   vec3 smoothSkin=base103*clamp(.848+.22*luma103,.838,1.092);
    diffuseColor.rgb=mix(diffuseColor.rgb*toneBody,smoothSkin,.49+.147*face);
    diffuseColor.rgb*=mix(1.,shadeUnder,smoothstep(1.32,1.434,restBody.y))*shadeAbove;
    diffuseColor.rgb*=vec3(1.037,1.008,1.039)*(.991+.018*grain.b);
-   diffuseColor.rgb*=1.+cheek*vec3(.095,-.156,-.109)*(rouge103>1.5?1.59:.89);
+   diffuseColor.rgb*=1.+cheek*vec3(.061,-.082,-.065)*(rouge103>1.5?1.22:.75);
+   float hairline103=1.-smoothstep(.036,.070,abs(restBody.x));
+   float fringe103=smoothstep(.02,.055,browY+.35*abs(restBody.x));
+   diffuseColor.rgb*=1.-vec3(.214,.241,.214)*front*fringe103*(1.-.32*hairline103);
    float eyeX=p103.x-shape103.x;
    float makeupY=browY-.109*eyeX;
    vec2 shadowBand=vec2(eyeX*47.,(makeupY-.004)*113.);
@@ -163,7 +167,7 @@ function makeActor(type,costume=null,role=''){
    diffuseColor.rgb*=1.-vec3(.43,.365,.28)*stubble*(.81+grain.g*.61);
    float bow=abs(restBody.x)/mix(.0202,.0198,shape103.z);
    float line=restBody.y-lips103-.0033*pow(min(1.,bow),2.);
-   float lipHeight=mix(.0063,.0051,step(0.,line))*(1.-.72*pow(min(1.,bow),1.64));
+   float lipHeight=mix(.0057,.0046,step(0.,line))*(1.-.72*pow(min(1.,bow),1.64));
    lipHeight+=.00133*exp(-120.*(bow-.327)*(bow-.327))*step(0.,line);
    float lip=(1.-smoothstep(.77,1.087,bow))*(1.-smoothstep(.47,1.42,abs(line)/max(.0003,lipHeight)))*front;
    vec3 lipstick=mix(vec3(.69,.347,.321),vec3(.846,.216,.278),shape103.z);
@@ -172,31 +176,59 @@ function makeActor(type,costume=null,role=''){
    float gloss=lip*exp(-pow(abs(line+.0029)*881.,2.))*(1.-smoothstep(.11,.69,bow));
    diffuseColor.rgb*=1.-.296*lip*(1.-smoothstep(.00036,.00136,abs(line)));
    diffuseColor.rgb+=gloss*vec3(.059,.035,.032);
-   // Blender's second UV set stops at the mobile lid margins. Keep
-   // pupils and lash lines on their own geometry even at full closure.
-   if(browY>-.124 && browY<.076 && front>.0){
-      vec3 plate=texture2D(paint103,plateUV103).rgb;
-      float amount=front*smoothstep(-.112,-.084,browY)*(1.-smoothstep(.041,.063,browY));
-      amount*=1.-smoothstep(.044,.064,p103.x);
-      vec2 lake=vec2(eyeX/.0193,(browY-.093*eyeX)/.0078);
-      float sockets=smoothstep(.874,1.273,length(lake));
-      float browGap=1.-.169*smoothstep(.005,.008,browY)*(1.-smoothstep(.019,.032,browY));
-      float weight=mix(.856,.219,step(.01,beardTone))*sockets*browGap;
-      weight*=1.-.38*smoothstep(.038,.055,p103.x);
-      vec3 makeup=plate*diffuse*vec3(1.24,1.31,1.31);
-      makeup*=1.+cheek*vec3(.042,-.108,-.074)*(rouge103>1.5?1.42:.59);
-      diffuseColor.rgb=mix(diffuseColor.rgb,makeup,amount*weight*(rouge103==1.?.692:1.));
+   // The UV plate contributes only skin detail. Elliptical coordinates
+   // fade out the iris in the texture, leaving a real moving cornea.
+   if(browY>-.126 && browY<.076 && front>.0){
+      vec2 makeup103=plateUV103;
+      // Raise the inner brow and soften the high outer arch in the
+      // relaxed pose. The eyelid opening itself is independently rigged.
+      float arch103=smoothstep(.003,.012,browY)*(1.-smoothstep(.027,.045,browY));
+      float bridge103=1.-smoothstep(.011,.049,p103.x);
+      makeup103.y-=arch103*(bridge103-.355)*mix(.024,.009,shape103.z);
+      vec3 plate=texture2D(paint103,makeup103).rgb;
+      float amount=front*smoothstep(-.125,-.083,browY)*(1.-smoothstep(.034,.066,browY));
+      float jawline103=1.-smoothstep(.036,.076,-browY);
+      // The portrait is a front view. Fade off before the far cheek
+      // projects onto an ear, hair or the background of the atlas.
+      float edgePaint=mix(.038,.059,jawline103);
+      amount*=1.-smoothstep(edgePaint-.014,edgePaint+.003,p103.x);
+      amount*=smoothstep(-.012,.008,zFace);
+      float lidV=browY-.025*eyeX;
+      vec2 socket=vec2(eyeX/.0165,lidV/.00691);
+      float sockets=smoothstep(.911,1.313,length(socket));
+      float cosmetics=mix(.993,.215,step(.01,beardTone));
+      float lidMask=mix(.41,.92,smoothstep(-.009,-.002,browY));
+      float weight=cosmetics*sockets*mix(lidMask,1.,smoothstep(.012,.023,abs(browY)));
+      // Preserve the luminosity of deep skin. On the cheek the art layer
+      // is lightly tinted, and rolls continuously into the temple.
+      vec3 foundation=plate*diffuse*vec3(1.17,1.31,1.355);
+      foundation*=1.+cheek*vec3(.031,-.049,-.032)*(rouge103>1.5?1.14:.57);
+      diffuseColor.rgb=mix(diffuseColor.rgb,foundation,amount*weight*(rouge103==1.?.742:1.));
+      // Upper crease, lower wet line and fine shadow beneath the lid.
+      float tEye=clamp((eyeX+.0157)/.033,0.,1.);
+      float widthEye=sin(3.141593*tEye);
+      float socketUp=mix(.0044,.00575,shape103.z)*widthEye;
+      float socketLow=-.00312-.00394*widthEye+.0039*tEye*tEye;
+      float edgeUp=smoothstep(.0,.0034,lidV)*exp(-pow(abs((lidV-socketUp-.0029)*1020.),2.));
+      float edgeDown=exp(-pow(abs((lidV-socketLow)*870.),2.));
+      float trough=exp(-pow(abs((lidV-socketLow+.0022)*362.),2.));
+      float lineMask=front*smoothstep(.0,.43,widthEye);
+      diffuseColor.rgb*=1.-lineMask*(vec3(.124,.203,.21)*edgeUp+vec3(.252,.407,.385)*edgeDown+vec3(.044,.084,.091)*trough);
+      diffuseColor.rgb+=lineMask*vec3(.009,.008,.006)*exp(-pow(abs((lidV-socketLow+.00135)*1880.),2.));
    }
+   float clavicle103=(1.-smoothstep(1.48,1.508,restBody.y))*(1.-smoothstep(.108,.13,abs(restBody.x)))*smoothstep(1.341,1.387,restBody.y);
+   diffuseColor.rgb=mix(diffuseColor.rgb,neckline103(foundation103*diffuse,restBody),clavicle103);
   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    normal=normalize(normal+(.021+.012*face)*(grain-.5));
-   specularStrength=.34+.18*grain.r+.93*gloss;
+   specularStrength=mix(.34+.18*grain.r+.93*gloss,.026,clavicle103);
   `).replace('#include <opaque_fragment>',`
-   float rim=pow(clamp(1.-dot(normal,normalize(vViewPosition)),0.,1.),2.35);
+   vec3 direct103=outgoingLight;
+   float rim=pow(clamp(1.-dot(normal,normalize(vViewPosition)),0.,1.),3.17);
    // The thin seam at each corner turns inward as the lips move.
    // Keep its grazing highlight soft even against bright beach light.
    float corner103=exp(-pow(abs(abs(restBody.x)-.019)*194.,2.)-pow(abs(restBody.y-lips103-.002)*273.,2.))*front;
    rim*=1.-.941*corner103;
-   outgoingLight*=1.-.138*corner103;
+   outgoingLight*=1.-.21*corner103;
    vec3 tintSkin=diffuseColor.rgb*vec3(1.066,.967,.958);
    vec3 softSkin=tintSkin*(.91-.53*clockBody);
    float lowerFace=smoothstep(1.51,1.566,restBody.y)*(1.-smoothstep(1.57,1.625,restBody.y));
@@ -205,7 +237,11 @@ function makeActor(type,costume=null,role=''){
    vec3 silkLight=tintSkin*mix(vec3(.51,.407,.51),vec3(1.115,1.064,1.),smoothstep(.371,.89,wrap));
    outgoingLight=mix(outgoingLight,silkLight*(1.-.629*clockBody),.22*face);
    outgoingLight*=1.-.021*lowerFace;
-   outgoingLight+=.014*grain.r*face*vec3(1.,.68,.39);
+   outgoingLight+=.008*grain.r*face*vec3(1.,.68,.39);
+   // Soft tissue and occlusion where the two vermilion edges meet.
+   float cleft103=exp(-pow(abs(restBody.y-lips103-.0018)*611.,2.))*front*smoothstep(.013,.019,p103.x)*(1.-smoothstep(.022,.026,p103.x));
+   outgoingLight=mix(outgoingLight,min(outgoingLight,vec3(.198,.054,.046)*diffuse),cleft103*.787);
+
    // Broad counter-top bounce. Measure incident light first, so sunlit
    // faces retain their highlights. Feed a warm direction in world space,
    // not view space, and leave the original skin tone and texture intact.
@@ -221,6 +257,7 @@ function makeActor(type,costume=null,role=''){
    }
 
    outgoingLight+=rim*(.18*tintSkin+vec3(.021,.009,.005))*(1.-.63*clockBody);
+   outgoingLight=mix(outgoingLight,direct103,clavicle103);
    #include <opaque_fragment>`)
  };
  function dress(g,m,label){
@@ -290,32 +327,38 @@ function makeActor(type,costume=null,role=''){
  eyeMat.onBeforeCompile=s=>{
 
   s.uniforms.eyeNight=nightMix;s.uniforms.iris103=iris;
+  s.uniforms.eyeCenter103={value:new T.Vector3(...asset.eyes[0])};
+  s.vertexShader='uniform vec3 eyeCenter103; varying vec2 opening103;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    opening103=vec2(abs(position.x)-eyeCenter103.x,position.y-eyeCenter103.y);
+  `);
   s.uniforms.pupil103={value:FaceArt103.settings[type][3]/FaceArt103.settings[type][2]};
-  s.fragmentShader='uniform vec3 iris103;uniform float pupil103;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.fragmentShader='varying vec2 opening103;uniform vec3 iris103;uniform float pupil103;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    // Two UV islands share the atlas. Preserve radial fibres and the
    // natural shading of the sclera without the source map's red cast.
    vec2 locus=vMapUv-(vMapUv.x<.5?vec2(.289,.29):vec2(.706,.701));
    locus.y*=pupil103;
    float radius=length(locus);
-   float sclerotic=smoothstep(.109,.122,radius);
-   float pupil=smoothstep(.043,.055,radius);
+   float sclerotic=smoothstep(.102,.114,radius);
+   float pupil=smoothstep(.034,.046,radius);
    float angle=atan(locus.y,locus.x);
-   float fibre=.87+.101*sin(36.*angle+radius*19.)+.087*cos(57.*angle-radius*64.);
-   float crystal=smoothstep(-.014,.083,-locus.y);
-   vec3 pigment=iris103*fibre*(.42+crystal*2.54)*(1.-.879*smoothstep(.083,.113,radius));
-   pigment+=vec3(.036,.03,.021)*crystal*smoothstep(.047,.093,radius);
-   vec3 white=vec3(.589,.559,.568)*clamp(.64+diffuseColor.g*.704,.69,1.);
-   white*=.716+.284*(1.-smoothstep(-.03,.043,locus.y));
-   diffuseColor.rgb=mix(mix(vec3(.005,.003,.011),pigment,pupil),white,sclerotic);
-   float glass=1.-smoothstep(.011,.021,length(locus-vec2(-.045,.031)));
-   glass+=.69*(1.-smoothstep(.004,.009,length(locus-vec2(-.018,.044))));
-   glass+=.43*(1.-smoothstep(.004,.013,length(locus-vec2(.047,-.056))));
+   float fine=1.-smoothstep(.136,.7,fwidth(angle));
+   float fibre=.863+fine*(.127*sin(53.*angle+radius*29.)+.102*cos(73.*angle-radius*117.));
+   float crystal=smoothstep(-.006,.063,-locus.y);
+   vec3 pigment=iris103*fibre*(.647+crystal*1.972)*(1.-.821*smoothstep(.086,.103,radius));
+   pigment+=vec3(.032,.026,.021)*crystal*smoothstep(.049,.078,radius);
+   vec3 white=mix(vec3(.21,.125,.129),vec3(.554,.535,.557),1.-smoothstep(.0031,.0147,abs(opening103.x)));
+   float topShade=1.-.55*smoothstep(-.0047,.0034,opening103.y-.053*opening103.x);
+   float edgeShade=1.-.36*smoothstep(.003,.006,-opening103.y);
+   diffuseColor.rgb=mix(mix(vec3(.006,.004,.009),pigment,pupil),white,sclerotic)*topShade*edgeShade;
+   float glass=1.-smoothstep(.007,.018,length(locus-vec2(-.031,.023)));
+   glass+=.433*(1.-smoothstep(.004,.007,length(locus-vec2(.002,.031))));
+   glass+=.19*(1.-smoothstep(.004,.014,length(locus-vec2(.045,-.053))));
   `);
   s.fragmentShader='uniform float eyeNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 lightInEye=reflect(-normalize(vViewPosition),normal);
    float point=max(0.,dot(lightInEye,normalize(vec3(-.36,.47,.807))));
    float rim=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-   float glint=pow(point,144.)*.391+pow(point,24.)*.069+glass*.857;
+   float glint=pow(point,148.)*.39+pow(point,31.)*.069+glass*1.21;
    outgoingLight+=diffuseColor.rgb*(.133+.068*rim)+vec3(glint)*(1.-eyeNight*.62);
    #include <opaque_fragment>`)
  };
@@ -332,9 +375,9 @@ function makeActor(type,costume=null,role=''){
     color:hair?tintHair:0x896956,specular:hair?0x222019:0x080604,shininess:hair?29:14,
     transparent:!hair,opacity:hair?1:key==='lash'?(female?.573:.469):blue?.759:.856,alphaTest:hair?.263:.016,depthWrite:hair});
    if(key==='browMesh'){
-     m.map=null;m.vertexColors=true;m.opacity=coach||ranger?.798:.457;m.alphaTest=.003;
+     m.map=null;m.vertexColors=true;m.opacity=coach||ranger?.761:.114;m.alphaTest=.003;
    }
-   if(key==='lash'){m.opacity=.985;m.map=null;m.vertexColors=true;m.color.set(0x251422)}
+   if(key==='lash'){m.opacity=female?.915:.677;m.map=null;m.vertexColors=true;m.color.set(0x251422)}
    if(hair){
     m.customProgramCacheKey=()=>'islander-hair';
     m.onBeforeCompile=s=>{
@@ -418,6 +461,7 @@ function makeActor(type,costume=null,role=''){
      wrist.rotation.x-=m*.24;wrist.rotation.y-=m*s*.87
    }
   }
+  portrait.restArms(t,idle?0:1,stride,run,hand,attention);
   if(drive){
     hip.position.y=.41;chest.rotation.set(.051+.018*breath,.013*shift,.013*breath);
     for(let i=0;i<2;i++){

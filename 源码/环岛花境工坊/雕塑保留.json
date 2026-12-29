@@ -1,0 +1,34 @@
+{
+  "counts": {
+    "towns": 27,
+    "signal": "sail",
+    "radiusTrials": 81,
+    "streetMeshes": 162,
+    "near": 8481,
+    "skyline": 2135,
+    "compareBaseline": true,
+    "solidPairs": 729,
+    "fixedGardenFaces": 66096,
+    "soilCourseFaces": 5184,
+    "matchedArtFaces": 31848,
+    "nearLit": 1843,
+    "oldNear": 8481,
+    "oldSkyline": 2135
+  },
+  "testResult": {
+    "minEnvelopeMargin": 0.01163,
+    "minFootInset": 0.03451,
+    "minBaseEngagement": 0.00643,
+    "minWidth": 0.4081,
+    "minLodIoU": 0.76368,
+    "maxPairIoU": 0.80101,
+    "minLodView": [
+      "resort",
+      0
+    ],
+    "closestPair": [
+      "reef",
+      "south"
+    ]
+  }
+}

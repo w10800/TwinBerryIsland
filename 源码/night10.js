@@ -252,10 +252,10 @@ const Night10=(()=>{
      b.primitive(g,x,y,z,1,1,1,c,mat);g.dispose()
    }
    function tray(x,y,z,w,d,c){
-     box(x,y+.019,z,w,.038,d,c);
+     box(x,y+.019,z,w-.004,.038,d-.004,c);
      for(let k of [-1,1]){
-       box(x,y+.049,z+k*(d*.5-.013),w,.041,.026,wheat);
-       box(x+k*(w*.5-.013),y+.05,z,.026,.059,d-.054,wood)
+       box(x,y+.054,z+k*(d*.5-.013),w,.032,.026,wheat);
+       box(x+k*(w*.5-.013),y+.059,z,.026,.042,d-.052,wood)
      }
    }
    function jar(x,y,z,h,r,c,band){
@@ -576,7 +576,10 @@ const Night10=(()=>{
    const [name,x,z,tint,work,sample,subtitle]=trades[index],a=z>mid?PI:0;
    const bay=visibility(group(name+' · 两侧开窗',shops,x,0,z,a),x,3.2,z,84);
    const m=model(bay,false),v=7.153,label=tradePrint(index,tint);
-   serviceDetail(index,m);
+   const grill=index===2?group('炭火小馆 · 当班烤串',bay):null;
+   if(grill){
+     const cook=model(grill,false);serviceDetail(index,cook);cook.end()
+   }else serviceDetail(index,m);
    for(let k of [-1,1]){
      const X=v*k;
      const banner=R8.printOn(bay,label,k*5.913,4.609,-1.743,1.274,.826);
@@ -618,22 +621,25 @@ const Night10=(()=>{
      // Warm task strips concealed behind the existing oak shelf nosings.
      m.panel(k*4.057,4.611,-4.991,2.973,.044,.059,0xffdc94,porcelain);
      m.panel(k*4.057,3.762,-4.991,2.973,.044,.059,0xffdc94,porcelain);
-     for(let j=0;j<4;j++){
+     if(partial9.fair36)partial9.fair36.shelfStock(m,index,k,tint,joinery);
+     else for(let j=0;j<4;j++){
        let u=k*(3.015+j*.68);
        m.disc(u,4.888,-5.242,.145,.322,j%2?tint:ivory,joinery,11);
        m.disc(u,5.059,-5.242,.156,.036,gold,joinery,11);
        m.disc(u,4.885,-5.242,.147,.107,j%2?ivory:tint,joinery,11)
      }
    }
+   const bracket=partial9.fair36?.menuFrame(m,joinery,index);
    m.end();
    const area=visibility(group(name+' · 工作台',bay),x,3.15,z,28);
    // Delay construction of the 12 small inventories until a first visit.
    // A single lazy build is shared by the main view and the reflection.
    area.visible=false;
-   displayBays.push({area,index,x,z})
+   displayBays.push({area,index,x,z,grill,bracket})
  }
  const displayBays=[];
  for(let j=0;j<trades.length;j++)shop(j);
+ const fair=partial9.fair36?.install({displayBays,trades,recipes,tools,shops,porcelain});
  function stockAt(p){
    for(const b of displayBays){
      if(b.loaded){
@@ -725,7 +731,8 @@ const Night10=(()=>{
    const reach=q===0?83:q===1?109:145;
    structure.visible=d2<reach*reach&&p.y> -1.63;
    shops.visible=d2<95**2&&p.y> -1.63;
-   stockAt(p);
+   if(fair)fair.update(p,q);
+   else stockAt(p);
    porcelain.color.setRGB(.721+.279*U.lit.value,.667+.283*U.lit.value,.583+.219*U.lit.value);
    const s=Trips.active;
    if(!structure.visible){root.visible=false;U.intensity.value=0;U.wake.value.y=-100;return}
@@ -796,5 +803,5 @@ const Night10=(()=>{
  Trips.point(id,title,u,y,v,PI/2,.262,'每天 18:30 至 23:45，沿街看竹弓鱼灯。按 E 赏灯，用空格让绢灯沿街点亮，海台可另行编排无人机。',3.31);
  const actions=stations.map(([x,y,z])=>R8.action(x,y,z,3.24,'汐光花廊 · 赏灯与合影',watch,
    ()=>abs(P.x-x)<3.25&&abs(P.y-y)<.71&&level()>.002,-.318));
- return {root,level,phase,bloom,stations,actions,period,id,layers,structure,shops}
+ return {root,level,phase,bloom,stations,actions,period,id,layers,structure,shops,fair}
 })();

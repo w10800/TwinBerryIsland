@@ -1,0 +1,162 @@
+ // South piers, hand-faired sections, sail cuts and upholstered furniture.
+ // Repack with 南口双埠工坊/export.py and pack.py. These meshes use their
+ // own UVs; the architectural model batch intentionally has no UV stream.
+ const boatshop45=(()=>{
+    const bundle=/*harbour-geometry*/{},shared=new Map();
+    let mat;
+    function geometry(name){
+       if(shared.has(name))return shared.get(name);
+       const [n,raw]=bundle.mesh[name],bytes=atob(raw),byte=i=>bytes.charCodeAt(i);
+       const word=i=>((byte(i)|(byte(i+1)<<8))<<16)>>16;
+       const p=new Float32Array(3*n),N=new Int16Array(3*n),uv=new Float32Array(2*n),rgb=new Uint8Array(3*n),finish=new Uint8Array(4*n);
+       for(let j=0;j<n;j++){
+          const o=j*14,k=j*3,layer=bundle.mat[byte(o+12)];
+          let x=(byte(o+6)<<24>>24)/127,y=(byte(o+7)<<24>>24)/127,z=1-abs(x)-abs(y);
+          if(z<0){const u=x;x=(1-abs(y))*(u<0?-1:1);y=(1-abs(u))*(y<0?-1:1)}
+          const r=32767/hypot(x,y,z);
+          N[k]=Math.round(x*r);N[k+1]=Math.round(y*r);N[k+2]=Math.round(z*r);
+          for(let h=0;h<3;h++){p[k+h]=word(o+2*h)/18000;rgb[k+h]=layer[h]}
+          uv[j*2]=word(o+8)/4096;uv[j*2+1]=word(o+10)/4096;
+          finish[j*4]=layer[3];finish[j*4+1]=layer[4];finish[j*4+2]=layer[5];finish[j*4+3]=byte(o+13)
+       }
+       const idx=[];
+       for(let t=n*14,v=0;t<bytes.length;){
+          let d=0,k=0,a;
+          do{a=byte(t++);d|=(a&127)<<k;k+=7}while(a&128);
+          v+=(d>>>1)^-(d&1);idx.push(v)
+       }
+       const g=new T.BufferGeometry();
+       g.name='双埠 · '+name;g.userData.boatshop45=true;g.setIndex(idx);
+       for(const [label,values,width,norm] of [['position',p,3],['normal',N,3,1],['uv',uv,2],['color',rgb,3,1],['coat45',finish,4,1]])
+         g.setAttribute(label,new T.BufferAttribute(values,width,!!norm));
+       g.computeBoundingBox();g.computeBoundingSphere();shared.set(name,g);
+       return g
+    }
+    function material(){
+       // Straight and cross-cut yarns. UV distances follow the section rolls.
+       const m=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:1,metalness:1});
+       m.name='双埠 · 织物与船漆';m.customProgramCacheKey=()=>'wharf45.craft.3';
+       m.onBeforeCompile=sh=>{
+          Object.assign(sh.uniforms,{cloth45:{value:islandTextures.fabric},oak45:{value:islandTextures.wood},dusk45:nightMix});
+          const defs='varying vec2 yardUV45; varying vec4 finish45;\n';
+          sh.vertexShader=defs+'attribute vec4 coat45;\n'+sh.vertexShader.replace('#include <color_vertex>',`
+             #include <color_vertex>
+             yardUV45=uv; finish45=coat45;
+             #ifdef USE_INSTANCING_COLOR
+                vColor.xyz=coat45.z>.0098?instanceColor.xyz:color.xyz;
+             #endif`);
+          sh.fragmentShader=defs+'uniform sampler2D cloth45, oak45; uniform float dusk45;\n'+sh.fragmentShader
+          .replace('#include <roughnessmap_fragment>','float roughnessFactor=finish45.x;')
+          .replace('#include <metalnessmap_fragment>','float metalnessFactor=finish45.y;')
+          .replace('#include <normal_fragment_maps>',`
+             #include <normal_fragment_maps>
+             float code45=finish45.z*255.;
+             float w45=1.-step(.44,abs(code45-2.));
+             float f45=step(.5,code45)-w45;
+             vec3 board45=texture2D(oak45,yardUV45*vec2(1.23,2.73)).rgb;
+             float grain45=dot(board45,vec3(.31,.54,.15));
+             float nap45=texture2D(cloth45,yardUV45*.93).g;
+             float bump45=w45*.167*grain45+f45*.203*nap45;
+             normal=normalize(normal+vec3(dFdx(bump45),dFdy(bump45),0.));
+             diffuseColor.rgb*=mix(1.,clamp(.87+.61*nap45,.82,1.28),f45)*mix(1.,clamp(.714+1.16*grain45,.743,1.42),w45);
+          `)
+          .replace('#include <lights_fragment_end>',`
+             #include <lights_fragment_end>
+             reflectedLight.indirectDiffuse*=finish45.w;
+             reflectedLight.directDiffuse*=.68+.32*finish45.w;
+             vec3 ray45=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+             float shine45=smoothstep(.57,.948,ray45.y*.601+.763*abs(ray45.x));
+             float gloss45=(.036+finish45.y)*(1.-finish45.x)*shine45*finish45.w;
+             reflectedLight.indirectSpecular+=mix(vec3(.218,.255,.298),vec3(.17,.129,.079),dusk45)*gloss45;
+          `)
+       };
+       return m
+    }
+    function add(host,key,x,y,z,yaw=0,w=1,h=1,d=1,tone=0xffffff,pitch=0,roll=0){
+       const set=host.userData.fit45??={};
+       const item=new T.Object3D();
+       item.position.set(x,y,z);item.rotation.set(pitch,yaw,roll,'YXZ');
+       item.scale.set(w,h,d);item.updateMatrix();
+       (set[key]??=[]).push({matrix:item.matrix,tone})
+    }
+    function bind(host){
+       const data=host.userData;
+       if(!data.fit45)return;
+       const list=data.boats45=[];
+       for(const [id,items] of Object.entries(data.fit45)){
+          const g=geometry(id+'L'),mesh=new T.InstancedMesh(g,mat??=material(),items.length);
+          mesh.name='船作 · '+id;mesh.receiveShadow=true;host.add(mesh);
+          items.forEach(({matrix,tone},j)=>{mesh.setMatrixAt(j,matrix);mesh.setColorAt(j,new T.Color(tone))});
+          mesh.computeBoundingSphere();
+          list.push({mesh,id,near:false,items})
+       }
+       delete data.fit45
+    }
+    // Keep a contiguous index prefix per material for a view through glass.
+    // Defer only entire, small opaque fittings. A ship hull or a curved
+    // jamb never loses isolated triangles to this optimisation.
+    function workshop(primary){
+       const late=[],count=new Map(),host=primary.parent;
+       function route(op,args,material,indices){
+          const mat=material||R8.plain;
+          if(!indices||mat.transparent){primary[op](...args);return}
+          late.push([op,args]);count.set(mat,(count.get(mat)||0)+indices)
+       }
+       const fitted={...primary,
+          panel(...a){
+             const w=a[3],h=a[4],d=a[5];
+             route('panel',a,a[7],min(w,h,d)>0&&max(w,h,d)<.548?(a[8]?900:36):0)
+          },
+          pole(...a){
+             const [p,q]=a,r=hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);
+             route('pole',a,a[4],r<.623&&r>=1e-6?12*(a[5]??12):0)
+          },
+          disc(...a){
+             route('disc',a,a[6],a[3]>0&&a[3]<.216&&a[4]>.00001&&a[4]<.511?12*(a[7]??40):0)
+          },
+          bulb(...a){
+             const r=max(a[3],a[4],a[5]);
+             route('bulb',a,a[7],r<.199&&min(a[3],a[4],a[5])>0?(r<.124?324:1188):0)
+          },
+          end(){
+             for(const [op,args] of late)primary[op](...args);
+             const first=host.children.length;
+             primary.end();
+             const ranges=host.userData.close45=[];
+             for(let j=first;j<host.children.length;j++){
+                const m=host.children[j],g=m.geometry,n=count.get(m.material);
+                if(!n||!g?.index)continue;
+                const ix=g.index.array,lim=ix.length-n;
+                if(lim<0||lim%3!==0)continue;
+                // Fail open if the shared primitive topology ever changes.
+                let last=-1,next=1e8;
+                for(let k=0;k<lim;k++)last=max(last,ix[k]);
+                for(let k=lim;k<ix.length;k++)next=min(next,ix[k]);
+                if(last+1===next)ranges.push([g,lim])
+             }
+             return host
+          }
+       };
+       fitted.box=fitted.panel;return fitted
+    }
+    function sync(group,b,i,p,q){
+       const data=group.userData;
+       const threshold=(q===0?21:q===1?24:27)+(data.full45?1.4:0);
+       const full=b.eyeRange2<threshold*threshold;
+       if(full!==data.full45){
+          for(const [geom,cut] of data.close45||[])geom.setDrawRange(0,full?Infinity:cut);
+          data.full45=full
+       }
+       const ms=data.boats45;if(!ms)return;
+       const dx=(p.x-b.x)*b.s,dz=(p.z-b.z)*b.s,dy=p.y-b.levels[i];
+       for(const item of ms){
+          const {id,mesh,near}=item;
+          const maxD=(q===0?4.4:q===1?7.8:10.75)+(near?.72:0);
+          const live=item.items.some(({matrix:{elements:e}})=>(dx-e[12])**2+(dy-e[13])**2+(dz-e[14])**2<maxD*maxD);
+          if(live===near)continue;
+          item.near=live;mesh.geometry=geometry(id+(live?'':'L'));
+          mesh.boundingBox=null;mesh.boundingSphere=null;mesh.computeBoundingSphere()
+       }
+    }
+    return {add,bind,sync,workshop}
+ })();

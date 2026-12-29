@@ -134,7 +134,7 @@ const Traffic10=(()=>{
 
  // Sample bent streets once on their true longitudinal world coordinates.
  // The resulting arclength table drives movement, occupancy and wheel travel.
- function survey(city,sides,seed,folded=false,core=false){
+ function survey(city,sides,seed,folded=false,core=false,returnRadius=3.17){
    const {q}=city,loop={folded,seed:seed+q.index*901,q,cars:[],legs:[],gates:[],knots:[],length:0};
    // At a right turn even a shuttle's outer front corner must remain
    // inside its own block: R + lane > hypot(R + halfWidth, halfLength).
@@ -156,9 +156,18 @@ const Traffic10=(()=>{
      const road=sides[i],h=road.orientation,s=i<2?1:-1,line=rows[i];
      const a=folded?cut(sides[i?1:3]):[west,north,east,south][i]+s*R;
      const b=folded?cut(sides[i?3:1]):[east,south,west,north][i]-s*R;
-     const turn=shifted?2.856:road.j?3.17:3.82,sign=h?1:-1;
+     const turn=shifted?2.856:road.j?returnRadius:2.66,sign=h?1:-1;
      const lane=folded?road.cross+sign*s*(shifted?2.146:nearStreet(road)):line;
+     // A local return follows the inside circular track through 180°.
+     // Preserve nominal block limits for the network and signal survey.
+     const centre=road.rotary40,home=h?q.x:q.z;
+     const inbound=folded&&centre&&abs(b-home)<.01;
+     const outbound=folded&&centre&&abs(a-home)<.01;
      function across(d){
+       if((inbound||outbound)&&abs(d-home)<11.2){
+          const p=Boulevard10.atRotary(road,d,lane-road.cross);
+          return h?p.z:p.x
+       }
        const offset=road.bend?road.bend(d):0;
        const edge=min(abs(d-a),abs(b-d)),f=min(1,edge/4);
        const flare=folded?max(0,1-edge/9.76):0;
@@ -185,9 +194,10 @@ const Traffic10=(()=>{
        loop.gates.push(signal)
      }
      if(folded){
+       const rad=inbound?centre.first:turn;
        for(let k=1;k<=36;k++){
          const u=k/36*PI;
-         const d=b+s*turn*sin(u),v=road.cross+sign*s*turn*cos(u);
+         const d=b+s*rad*sin(u),v=road.cross+sign*s*rad*cos(u);
          point(h?d:v,h?v:d)
        }
        continue
@@ -245,8 +255,8 @@ const Traffic10=(()=>{
       // coordinate. At a turn the two roads share a level landing.
       const half=p.spec?p.spec.side-.077:.834,span=p.spec?.axle||1.224;
       const along=k*l.step;
-      let r;
-      for(let j=0;j<l.legs.length;j++){
+      let r=l.deck45;
+      for(let j=0;!r&&j<l.legs.length;j++){
          const leg=l.legs[j];if(along>=leg.d&&along<=leg.end){r=leg.road;break}
       }
       let fr,fl,rr,rl;
@@ -267,7 +277,13 @@ const Traffic10=(()=>{
    }
    return p
  }
- const phase=(g,t)=>mod(t+g.shift,24);
+ // The 48 m central box needs a longer clearance interval. Normalise
+ // its twelve-second green and two-second amber to the shared lamps.
+ function phase(g,t){
+   if(!g.centre40)return mod(t+g.shift,24);
+   const u=mod(t+g.shift+(g.h?0:8),40);
+   return u<12?u*.75:u<14?u-3:11+(u-14)*.5
+ }
  function initialSpeed(c,t){
    const g=c.loop.gates.findIndex(g=>g.d>c.d+c.spec.hl+.5);
    c.gate=g<0?0:g;
@@ -376,8 +392,8 @@ const Traffic10=(()=>{
  }
  function highwayLoop(road,lane){
    const r=max(2,lane),offset=1+(r-.5)*road.laneWidth;
-   const from=18.25,to=road.length-from;
-   const path=[];
+   const from=road.turnback||18.25,to=road.length-18.25;
+   const path=[],runs=[];
    let length=0;
    // The median lane uses a larger radius in the return pocket. It is
    // only paired with services outside lane two on these corridors.
@@ -392,6 +408,7 @@ const Traffic10=(()=>{
       path.push({x:p.x,y:y??p.y,z:p.z,d:length,turn})
    }
    function leg(dir){
+      const first=path.length;
       const at=d=>{
          const t=clip((min(d-from,to-d)-13)/56,0,1);
          const side=offset-(lane===1?road.laneWidth*t*t*(3-2*t):0);
@@ -403,10 +420,12 @@ const Traffic10=(()=>{
       for(let j=dir>0?0:row.length-1;j>=0&&j<row.length;j+=dir){
          const d=clip(row[j].d,from,to);
          if((d-prev)*dir<.013)continue;
-         const n=ceil(abs(d-prev)/3.8);
+         const fine=road.rotary&&abs((d+prev)*.5-road.centre)<27;
+         const n=ceil(abs(d-prev)/(fine?.32:3.8));
          for(let i=1;i<=n;i++)at(prev+(d-prev)*i/n);
          prev=d
       }
+      runs.push([first,path.length-1]);
       const steps=ceil(PI*offset/.89),gate=dir>0?to:from;
       for(let i=1;i<=steps;i++){
          const a=PI*i/steps;
@@ -434,7 +453,7 @@ const Traffic10=(()=>{
       const p=path[i];
       table.set([p.d,p.x,p.y,p.z,p.tx,p.tz,p.pitch,p.k,p.limit],9*i)
    }
-   return {road,lane,table,length,n,highway:true,cars:[],gates:[]}
+   return {road,lane,table,length,n,highway:true,cars:[],gates:[],runs}
  }
  function highwayPose(l,d,p){
    const g=l.table;
@@ -453,6 +472,31 @@ const Traffic10=(()=>{
  // Dedicated through traffic on the two primary axes. The service loops
  // and coaches turning at the kerb have their own lanes. Cars below use
  // the local intersection clock and the same queues as side-street cars.
+ // Recover true arclength at a surveyed signal station. A half lap
+ // includes the return arc AND the extra distance around the island.
+ function gateDistance(l,h,dir,t){
+    const a=l.table,k=h?1:3;
+    let [i,j]=l.runs[dir===1?0:1];
+    if(dir*(a[j*9+k]-t)<.125)return null;
+    if(dir*(t-a[i*9+k])<0){
+       // At short mainland terminals the stop lies in the last few
+       // metres of the return arc. Invert that actual sampled curve.
+       let end=i;
+       for(let s=0;s<ceil(l.n*.5);s++){
+          const back=mod(end-1,l.n),u=a[back*9+k],v=a[end*9+k];
+          if(dir*(v-u)<=0)return null;
+          if(dir*(t-u)>=0)return a[back*9]+(t-u)/(v-u)*((end?a[end*9]:l.length)-a[back*9]);
+          end=back
+       }
+       return null
+    }
+    while(j-i>1){
+       const m=(i+j)>>1;
+       if(dir*(a[m*9+k]-t)>0)j=m;else i=m
+    }
+    const u=(t-a[i*9+k])/(a[j*9+k]-a[i*9+k]);
+    return a[i*9]+u*(a[j*9]-a[i*9])
+ }
  function avenueService(){
    const zones=[];
    let serial=78000;
@@ -461,24 +505,23 @@ const Traffic10=(()=>{
       if(!q.avenue||!q.slow10)continue;
       for(const r of q.streets.filter(s=>!s.j)){
          const h=r.orientation,len=r.b-r.a;
-         const road={length:len,laneWidth:3.25,urban:true,
+         const road={length:len,laneWidth:3.25,urban:true,turnback:r.jadeFlare40?.turn,rotary:r.rotary40,centre:(h?q.x:q.z)-r.a,
             row:Array.from({length:ceil(len/7.3)+1},(_,i)=>({d:min(i*7.3,len)})),
-            at:(d,v)=>({x:h?r.a+d:r.cross+v,y:q.G,z:h?r.cross-v:r.a+d})};
+            at:(d,v)=>r.rotary40&&abs(r.a+d-(h?q.x:q.z))<24?Boulevard10.atRotary(r,r.a+d,h?-v:v):
+               {x:h?r.a+d:r.cross+v,y:q.G,z:h?r.cross-v:r.a+d}};
          for(const lane of (q.dense?[2,3,5]:[2,4])){
             const l=highwayLoop(road,lane);
             l.avenue=r;zone.loops.push(l);
             // A guide uses the actual signal's stop coordinate in both
             // directions. The semicircles remain outside the last head.
-            const radius=Boulevard10.lanes[lane-1];
-            const arc=PI*radius,leg=l.length*.5-arc;
             for(const a of q.slow10.junctions.get(r)){
                const n=a.node;
                if(!n.edges.some(s=>s.road!==r&&s.motor))continue;
                for(const dir of [-1,1]){
                   const t=a.d-dir*(a.half+3.978);
-                  const d=(dir===1?t-r.a:r.b-t)-18.25;
-                  if(d<4||d>leg-1)continue;
-                  l.gates.push({d:d+(dir<0?l.length/2:0),x:n.x,z:n.z,h,s:dir,turn:false,
+                  const d=gateDistance(l,h,dir,t);
+                  if(d==null)continue;
+                  l.gates.push({d,x:n.x,z:n.z,h,s:dir,turn:false,
                      shift:24*hash(n.x|0,n.z|0)+(h?0:12)})
                }
             }
@@ -507,6 +550,187 @@ const Traffic10=(()=>{
    return zones
  }
  const boulevards=avenueService();
+ // A green aspect permits entry only after the previous stream has
+ // cleared. The interlock is shared by the block services and both
+ // through routes. Travel, including a delayed return, consumes real
+ // metres. A pedestrian stop therefore cannot release a conflict early.
+ const turns45=new Map();
+ // Sampling the timetable once per lane finds the swept coach body on
+ // the two distinct halves of its U-turn. Use the actual alignment and
+ // cabin length including mirrors. A queue must never form in this box.
+ function pocket45(q,l,g,sign){
+    if(!l.highway)return;
+    const liner=partial9.liner;
+    const stop=liner?.byTown.get(q.key)?.find(s=>(g.h?s.dx:s.dz)===sign*g.s);
+    const a=stop?.to;if(!a?.data||!liner.alignment)return;
+    const line=stop.line,track=sign*Boulevard10.lanes[l.lane-1];
+    const p={},dx=stop.dx,dz=stop.dz;
+    // Intersect the annulus swept by the full coach with the width of
+    // the largest car. Use its 2.55 m end reach and 1.20 m mirror reach.
+    const turn=Boulevard10.section.turn,R=Boulevard10.lanes[5],off=abs(track);
+    const near=turn-sqrt((hypot(R+1.2,2.55)+.24)**2-(off-1.055)**2);
+    const far=turn-sqrt((R-1.2-.24)**2-(off+1.055)**2);
+    let first=1e4,last=0;
+    for(let t=a.time-13;t<a.time;t+=.04){
+       liner.alignment(a,t,p);
+       const x=p.x-q.x,z=p.z-q.z,v=dx*z-dz*x;
+       const forward=abs(dx*p.s-dz*p.c),side=abs(dx*p.c+dz*p.s);
+       if(abs(v-track)>2.55*side+1.2*forward+1.055+.24)continue;
+       first=min(first,t);last=t
+    }
+    if(!last)return;
+    const box={line,near,far,first:first+a.start-.1,last:last+a.start+.12,
+       dx,dz,x:q.x,z:q.z,track,cars:l.cars};
+    if(!turns45.has(a))turns45.set(a,[]);
+    turns45.get(a).push(box);
+    return box
+ }
+ // A pedestrian can step out after admission. Only a vehicle actually
+ // stopped in the swept lane can detain an arriving coach. The coach
+ // stays short of that lane until the rear has physically cleared.
+ function coachGate45(p){
+    if(p.d<p.a.arc-18)return 1;
+    const bays=turns45.get(p.a);if(!bays)return 1;
+    let speed=1;
+    for(const box of bays){
+       const time=box.first-p.a.start-p.t;
+       if(time<0||time>2.22)continue;
+       for(const c of box.cars){
+          if(c.stopped<.1)continue;
+          const x=c.x-box.x,z=c.z-box.z,d=box.dx*x+box.dz*z;
+          if(abs(box.dx*z-box.dz*x-box.track)>.1)continue;
+          if(d+c.spec.hl<box.near||d-c.spec.hl>box.far)continue;
+          speed=min(speed,clip((time-.4)/1.82,0,1))
+       }
+    }
+    return speed
+ }
+ function sweep45(box,c,remaining,list){
+    if(!box||remaining<0||remaining>27)return 0;
+    // Check the landing before committing. A pedestrian on the far
+    // zebra can be outside the short braking horizon of a waiting car.
+    for(const a of list){
+       if(a.coach45||a.y-c.y>c.spec.height+.095||a.y+1.9<c.y)continue;
+       const x=a.x-box.x,z=a.z-box.z,d=box.dx*x+box.dz*z;
+       // A zebra on the approach side is covered by the pedestrian
+       // sweep. Stopping at the far side would block the very crossing
+       // that the driver is trying to leave clear.
+       if(box.track>0&&d+a.r+.43<box.near)continue;
+       const t=box.dx*z-box.dz*x-box.track,v=box.dx*a.vz-box.dz*a.vx;
+       const radius=c.spec.hw+a.r+.43,advance=2*c.spec.hl+3.8+a.r;
+       if(d<box.near-advance||d>box.far+advance)continue;
+       if(min(t,t+v*1.13)<radius&&max(t,t+v*1.13)>-radius)return 1;
+       // Beside an occupied crosswalk, even a waiting pedestrian can
+       // step out between two vehicles. Do not follow the first car
+       // until there is a full landing beyond the coach turn.
+       if(box.track<0&&t+box.track<0&&abs(d-Boulevard10.section.walk)<2+a.r&&
+          abs(t+box.track)<Boulevard10.section.half+a.r){
+          const gap=mod(c.lead.d-c.d,c.loop.length)-c.spec.hl-c.lead.spec.hl-1.85;
+          if(gap<remaining+box.far-box.near+2*c.spec.hl+.85)return 1
+       }
+    }
+    // Time for the back bumper to clear, allowing for a standing start.
+    const d=remaining+box.far-box.near+2*c.spec.hl+.85;
+    const need=.29+max(d/5.6,(sqrt(c.vel*c.vel+3.8*d)-c.vel)/1.9);
+    // A line outside the draw range rejoins the running timetable
+    // on first sight. Mirror that clock advance without moving any bus.
+    const line=box.line,elapsed=state.time-line.last;
+    const warm=line.last==null?Trips.clock?.()||0:elapsed>.36?elapsed:0;
+    const ride=Trips.active?.liner;
+    for(const bus of line.cars){
+       const left=mod(box.last-bus.age-warm,line.cycle);
+       // A guest following a partner's ride can catch up by 37.2%.
+       const rate=ride?.rider&&ride.vehicle===bus?1.372:1;
+       if(left<box.last-box.first+rate*need)return left
+    }
+    return 0
+ }
+ function meterCentre(city,through){
+    const {q}=city,lock={stream:0,count:0},sample={},cross=new Map();
+    if(!q.avenue?.centre40)return;
+    // Opposing approaches to the island do not cross one another.
+    // A right turn cuts across the outer lanes of its own approach
+    // only. Keep the axis locked until every rear bumper has cleared,
+    // and protect that crossing separately in each travel direction.
+    const turns=Array.from({length:4},()=>({count:0,turn:null,priority:-1}));
+    for(const n of q.slow10.nodes){
+       // A paired crossing may link two local streets away from the main
+       // axes. Both services must still start and clear under one lock.
+       if(n.h.j&&n.v.j&&!n.doubleWay||!n.h.j&&!n.v.j)continue;
+       if(!n.edges.some(s=>s.road.j&&s.motor))continue;
+       cross.set(n.x+'/'+n.z,{stream:0,count:0,n})
+    }
+    for(const zone of [city,through])for(const l of zone.loops){
+       let changed=false;
+       for(const g of l.gates){
+          if(g.x===q.x&&g.z===q.z){
+             // Track the rear through the entire motor carriageway.
+             // At the outer edge no perpendicular lane can meet it.
+             let exit=31;
+             while(exit<105){
+                const p=pose(l,g.d+exit,sample);
+                if(max(abs(p.x-q.x),abs(p.z-q.z))>=Boulevard10.section.curb)break;
+                exit+=.25
+             }
+             g.centre40=q.avenue.centre40;
+             const inbound=pocket45(q,l,g,-1),outbound=pocket45(q,l,g,1);
+             if(inbound){
+                g.approach45=inbound;
+                g.buffer45=max(0,inbound.far-27.978)
+             }
+             const side=turns[(g.h?0:2)+(g.s>0?1:0)];
+             g.meter40={lock,stream:g.h?1:2,exit,side,turn:g.turn&&!l.folded,outbound};
+             // The protected right turn stays on the approach side
+             // of the centre. Once a through car's rear clears the
+             // centreline it cannot obstruct a following right turn.
+             if(l.highway&&g.centre40.right){
+                const u=g.h?q.x:q.z;
+                g.meter40.after=exit-mod(gateDistance(l,g.h,g.s,u+g.s)-g.d,l.length)
+             }
+             if(outbound){
+                const edge=pose(l,g.d+exit,sample);
+                const gap=outbound.near-abs(g.h?edge.x-q.x:edge.z-q.z);
+                g.meter40.entry45=gap;
+                g.meter40.extent45=gap+outbound.far-outbound.near
+             }
+          }else{
+             const arm=cross.get(g.x+'/'+g.z);
+             if(!arm)continue;
+             const X=arm.n.v.width*.5,Z=arm.n.h.width*.5;
+             let exit=1,entered=false;
+             while(exit<84){
+                const p=pose(l,g.d+exit,sample);
+                const inside=abs(p.x-g.x)<X+.34&&abs(p.z-g.z)<Z+.34;
+                if(inside)entered=true;
+                else if(entered)break;
+                exit+=.25
+             }
+             if(!entered||exit>=84)continue;
+             // Drivers in the inner through lane can move on the same
+             // green as the rest of the boulevard. Right turns across
+             // those lanes and side entries still own separate streams.
+             const straight=!g.turn&&!(g.h?arm.n.h:arm.n.v).j;
+             g.meter40={lock:arm,stream:l.highway||straight?1:g.h?2:3,exit}
+          }
+          const exit=g.meter40.exit+(g.meter40.extent45||0);
+          // Start each service upstream of the box. Preserve ordering
+          // and spacing for the following cars in a short approach.
+          const ahead=c=>mod(c.d-g.d+l.length*.5,l.length)-l.length*.5;
+          let limit=-.84-(g.buffer45||0),placed=false;
+          for(const c of l.cars.slice().sort((a,b)=>ahead(b)-ahead(a))){
+             const t=ahead(c),h=c.spec.hl;
+             if(t-h>exit)continue;
+             if(t+h<=limit)break;
+             c.d=mod(g.d+limit-h,l.length);
+             limit-=2*h+2.33;
+             pose(l,c.d,c);c.vel=initialSpeed(c,zone.clock);
+             c.vel=min(c.vel,placed?0:2.15);placed=changed=true
+          }
+       }
+       if(changed)orderLane(l)
+    }
+ }
+ for(const zone of boulevards)meterCentre(zone.parent,zone);
  const activeZones=cities.concat(typeof BankTraffic10==='undefined'?[]:BankTraffic10.attach(types,palette),highways,boulevards);
  // Vehicles use the same oriented footprint for collision and braking.
  function touches(c,p,x,z,r){
@@ -546,7 +770,7 @@ const Traffic10=(()=>{
      if(dt>0&&dt<.35&&hypot(a.x-p.x,a.z-p.z)<11*dt){
        a.vx=.45*a.vx+.55*(p.x-a.x)/dt;a.vz=.45*a.vz+.55*(p.z-a.z)/dt
      }else if(dt!==0)a.vx=a.vz=0;
-     a.x=p.x;a.z=p.z;a.y=p.y;a.t=t;a.r=r;
+     a.x=p.x;a.z=p.z;a.y=p.y;a.t=t;a.r=r;a.walker45=key==='player'&&r===.405;
      walkers.push(a)
    }
    add(P,'player',state.travel==='scooter'?.91:.405);
@@ -559,7 +783,7 @@ const Traffic10=(()=>{
          const p=c.p;if(p?.a!==t.to||p.d<p.a.arc-18)continue;
          if(p.d>p.a.arc+PI*18.875+3)continue;
          for(let j of [-2.04,0,2.04]){
-            walkers.push({x:p.x+j*p.s,y:p.y,z:p.z-j*p.c,r:1.218,vx:p.s*p.speed,vz:-p.c*p.speed})
+            walkers.push({x:p.x+j*p.s,y:p.y,z:p.z-j*p.c,r:1.218,coach45:true,vx:p.s*p.speed*(c.turnPace45??1),vz:-p.c*p.speed*(c.turnPace45??1)})
          }
       }
    }
@@ -582,6 +806,18 @@ const Traffic10=(()=>{
      const side=abs(dx*c.tz-dz*c.tx),s=dx*c.tx+dz*c.tz;
      if(s< -c.spec.hl-a.r-.45||side>range+3.6)continue;
      if(c.loop.bank10&&BankTraffic10.beside(c,a,s,side,testPose,touches))continue;
+     // The player may be waiting beside a car that is already across
+     // the zebra. Test the full remaining side and tail sweep, as on
+     // the riverside lanes, before allowing it to finish passing.
+     if(c.loop.avenue&&c.meter40&&a.walker45&&s<c.spec.hl&&
+        side>c.spec.hw+bodyRadius+.02&&a.vx*a.vx+a.vz*a.vz<.04){
+        let clear=true;
+        for(let d=.04;d<c.spec.hl+s+.85;d+=.08){
+           const p=pose(c.loop,c.d+d,testPose);
+           if(touches(c,p,a.x,a.z,bodyRadius+.02)){clear=false;break}
+        }
+        if(clear)continue
+     }
      if(touches(c,c,a.x,a.z,a.r+.055))return 0;
      if(s<-.35&&side>c.spec.hw+a.r+1)continue;
      // A 0.55m advance is smaller than the bumper's swept guard width.
@@ -595,6 +831,24 @@ const Traffic10=(()=>{
    }
    return free
  }
+ // Keep space for the last car to leave before admitting a platoon.
+ // Compact blocks have only four or five spaces between stop lines.
+ // Count the real body lengths and following gaps down to the next
+ // stop, even while that queue is still rolling towards a red light.
+ function exitFull(c,g){
+    const l=c.loop;
+    if(!l.highway)return false;
+    const next=l.gates[(c.gate+1)%l.gates.length];
+    const span=mod(next.d-g.d,l.length);
+    let free=span-g.meter40.exit-(g.meter40.extent45||0)-(next.buffer45||0)-2*c.spec.hl-2;
+    if(free<3||free>75)return false;
+    for(let a=c.lead;a!==c;a=a.lead){
+       if(mod(next.d-a.d,l.length)>span+4+(g.buffer45||0))break;
+       free-=2*a.spec.hl+2.14;
+       if(free<0)return true
+    }
+    return false
+ }
  function step(city,list,dt){
    city.clock+=dt;
    for(const c of city.cars){
@@ -603,19 +857,51 @@ const Traffic10=(()=>{
      let safe=max(0,follow),goal=min(c.limit,c.cruise),why='';
      const front=max(0,sqrt(next.vel*next.vel+6.9*safe+6.25)-2.5);
      if(front<goal){goal=front;why='queue'}
-     const gate=l.gates[c.gate],remaining=gate?mod(gate.d-c.d-hl-.48,l.length):Infinity;
+     const gate=l.gates[c.gate],offset=gate?.buffer45||0;
+     const remaining=gate?mod(gate.d-c.d-hl-.48-offset,l.length):Infinity;
      const signal=gate?phase(gate,city.clock):0;
      // Nine seconds green, two amber and an all-red interlock. Commit
      // through amber only when a comfortable stop is no longer possible.
-     if(signal<9||signal>=11||c.vel<.38)c.commit=null;
+     // Leave time for the extra arclength of a return over a through
+     // crossing. Drivers inside their braking distance still proceed.
+     const extra=gate?.centre40&&l.folded?(gate.meter40.exit-2*Boulevard10.section.half)/c.cruise:0;
+     const caution=signal>=9-.75*extra;
+     if(!caution||signal>=11||c.vel<.38)c.commit=null;
      else if(signal<11&&remaining<c.vel*c.vel/7+.15*c.vel&&c.vel>.41)c.commit=gate;
-     if(signal>=9&&c.commit!==gate){
+     const meter=gate?.meter40;
+     // A queue stops upstream of a coach sweep. Admit a car only
+     // while there is time to reach the painted line before red.
+     const late=offset&&signal<11&&(signal<9?14-signal/.75:11-signal)<
+          .2+max((offset+.6)/5.6,(sqrt(c.vel*c.vel+3.8*(offset+.6))-c.vel)/1.9);
+     const side=meter?.side,full=meter&&remaining<45&&exitFull(c,gate);
+     // A queue still waiting after an entire red period gets first
+     // opportunity next green. A driver yielding to a pedestrian cannot
+     // reserve an empty crossing indefinitely.
+     if(side&&signal>=11&&side.turn!==meter.turn&&!full&&remaining<.4&&c.stopped>26)
+        side.priority=city.clock+1.18;
+     const wait=meter&&(late||full||meter.lock.count&&meter.lock.stream!==meter.stream||
+          side&&(side.count?side.turn!==meter.turn:side.priority>city.clock&&side.turn===meter.turn)||
+          sweep45(gate.approach45,c,remaining,list));
+     if(wait||caution&&c.commit!==gate){
        // Keep the bumper strictly before the control point, even on
        // an emergency stop. A zero remainder must not wrap to a full lap.
        const available=max(0,remaining-.06);
        safe=min(safe,available);
        const v=max(0,sqrt(6.61*available+.64)-.8);
-       if(v<goal){goal=v;why='signal'}
+       if(v<goal){goal=v;why=wait?'yield':'signal'}
+     }
+     if(c.meter40?.outbound){
+        // Pace the exit to arrive behind the coach, keeping the
+        // through lanes moving instead of braking inside the island.
+        const box=c.meter40;
+        const d=c.release40-2*hl-1+box.entry45;
+        const wait=sweep45(box.outbound,c,d,list);
+        if(wait){
+           const space=max(0,d-.06);
+           safe=min(safe,space);
+           const v=min(space/wait,max(0,sqrt(6.61*space+.64)-.8));
+           if(v<goal){goal=v;why='yield'}
+        }
      }
      if(list.length){
        const space=clearAhead(c,list);
@@ -634,7 +920,22 @@ const Traffic10=(()=>{
      if(gate?.turn&&remaining<14)c.blinkMetres=l.folded?28:21;
      c.indicator=l.highway?(abs(c.k)>.046?-1:0):c.blinkMetres>0?(l.folded?-1:1):0;
      c.blinkMetres=max(0,c.blinkMetres-c.move);
-     if(c.move>0&&c.move>=remaining-1e-7&&!(signal>=9&&c.commit!==gate)){
+     if(c.meter40){
+       c.release40-=c.move;
+       if(c.cross45&&c.release40<=(c.meter40.after||0)){
+          c.meter40.side.count--;c.cross45=false
+       }
+       if(c.release40<=-max(0,c.meter40.entry45||0)){
+          c.meter40.lock.count--;
+          c.meter40=null
+       }
+     }
+     if(c.move>0&&c.move>=remaining-1e-7&&!wait&&!(caution&&c.commit!==gate)){
+       if(meter){
+          meter.lock.count++;meter.lock.stream=meter.stream;
+          if(side){side.count++;side.turn=meter.turn;side.priority=-1;c.cross45=true}
+          c.meter40=meter;c.release40=meter.exit+2*hl+.5+offset+remaining-c.move
+       }
        c.gate=(c.gate+1)%l.gates.length;c.commit=null
      }
    }
@@ -1116,7 +1417,7 @@ const Traffic10=(()=>{
  }
  game.tick(tick);
  detailCallbacks.push(refresh);
- return {contact,ceiling,root,cities,highways,boulevards,fleet,pose,phase,tick,refresh,batches,types,nearby,
+ return {contact,ceiling,coachGate45,root,cities,highways,boulevards,fleet,pose,phase,tick,refresh,batches,types,nearby,
    get close(){return close},get distant(){return distant}}
 })();
 partial9.traffic=Traffic10;

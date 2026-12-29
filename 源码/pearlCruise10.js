@@ -220,6 +220,494 @@ const PearlCruise10=(()=>{
    for(let j of [-1,0,1])strip(m,[j*1.381,1.38,-11.285],[j*1.381,2.329,-11.285],.037,alloy,brushed);
    for(let i=0;i<3;i++)m.panel(0,1.267-i*.159,-11.612-.129*i,3.866,.15,.39,teak,ipe,.053)
  }
+ // A cut bracket follows each surveyed mullion. The two staves meet the
+ // SAME six-sided sections used by R8.pole, including the longitudinal rake.
+ const bridge45=(()=>{
+   const H=3.397,X=2.164,reach=5.811,back=-.022-reach/2,front=back+reach;
+   const goldFace=0xc89c5d,heel=0x626358,seal=0x253b40,steel=0xbfc7bb;
+   const brackets=[],panels=[],ships=[],sides=[-1,1],span=.542;
+   const deckTop=2.411+.104/2,midY=2.620,midZ=3.376,lean=.236,C=cos(lean),S=sin(lean);
+   const width=.452,height=.236,faceDepth=.0275;
+   // Extrude successive contours. No hidden faces between adjacent rings.
+   function join(m,A,B,tint,mat,loop=true){
+      for(let j=0;j<A.length-(loop?0:1);j++){
+         const k=(j+1)%A.length;
+         m.face(A[j],B[j],B[k],A[k],tint,mat)
+      }
+   }
+   function cap(m,row,tint,mat){
+      const p=row[0];
+      for(let j=2;j<row.length;j++)m.face(p,row[j-1],row[j],p,tint,mat)
+   }
+   // Form the clip in three legs around the unchanged luminous insert.
+   // The inboard slots and screw heads are outside the emitting face.
+   function seat(m,k,z){
+      const mid=2.164,h=.026,half=.0365,l=mid-half,r=mid+half;
+      const section=[[l+.014,h],[r,h],[r,-h],[l,-h],[l,-.018],[l-.004,-.018],[l-.004,-.028],
+        [l+.003,-.033],[r+.003,-.033],[2.209,-.027],[2.209,.027],[r+.003,.033],[l+.014,.033]];
+      const ring=dn=>section.map(([u,h])=>[k*u,H+h,z+dn]);
+      const a=ring(-.032),b=ring(.032);
+      // The flat contact surfaces are already provided by the light.
+      for(let i=4;i<section.length;i++){
+         const j=(i+1)%section.length;
+         m.face(a[i],b[i],b[j],a[j],i===9?heel:i===7?pewter45:goldFace,brass)
+      }
+      for(const t of [a,b]){
+         m.face(t[0],t[1],t[11],t[12],goldFace,brass);
+         m.face(t[1],t[2],t[9],t[10],heel,brass);
+         m.face(t[3],t[7],t[8],t[2],goldFace,brass);
+         m.face(t[2],t[8],t[9],t[2],goldFace,brass);
+         m.face(t[1],t[10],t[11],t[1],goldFace,brass);
+         m.face(t[3],t[4],t[5],t[6],goldFace,brass);
+         m.face(t[3],t[6],t[7],t[3],goldFace,brass)
+      }
+      const u=k*2.163;
+      m.disc(u,H-.0349,z,.0092,.0038,steel,brass,10);
+      m.panel(u,H-.037,z,.012,.0005,.0021,seal,brass,0,[0,.42*k,0])
+   }
+   // A low chamfered cross-section, defined in its two bearing planes.
+   function arm(centre,U,D,w,h){
+      const [x,y,z]=centre;
+      return [[-1,-.65],[-.73,-1],[.73,-1],[1,-.65],[1,.65],[.73,1],[-.73,1],[-1,.65]].map(([a,b])=>
+         [x+U.x*a*w+D.x*b*h,y+U.y*a*w+D.y*b*h,z+U.z*a*w+D.z*b*h])
+   }
+   function bracket(m,k,index,start,end){
+      const a=new V(...start),d=new V(...end).sub(a).normalize();
+      const centre=a.clone().addScaledVector(d,(H-a.y)/d.y);
+      const twist=new T.Quaternion().setFromUnitVectors(new V(0,1,0),d);
+      const axis=new V(1,0,0).applyQuaternion(twist),cross=new V(0,0,1).applyQuaternion(twist);
+      const profile=(radius,offset)=>Array.from({length:4},(_,j)=>{
+         const t=(k>0?PI:0)+j*PI/3;
+         // Trim the two end facets on the post, short of the glazing.
+         const inset=j===0?.146:j===3?-.146:0;
+         const corner=t+Math.sign(inset)*PI/3;
+         const x=L(sin(t),sin(corner),abs(inset)),z=L(cos(t),cos(corner),abs(inset));
+         return centre.clone().addScaledVector(d,offset).addScaledVector(axis,x*radius).addScaledVector(cross,z*radius).toArray()
+      });
+      const rings=[[.051,-.048],[.055,-.048],[.059,-.043],[.059,.043],[.055,.048],[.051,.048]].map(v=>profile(...v));
+      for(let j=1;j<rings.length;j++)join(m,rings[j-1],rings[j],j===3?goldFace:j===1||j===5?seal:steel,brass,false);
+      for(const j of [0,3])for(let i=1;i<=3;i++)m.face(rings[0][j],rings[i][j],rings[i+1][j],rings[0][j],heel,brass);
+      for(const j of [0,3])m.face(rings[0][j],rings[4][j],rings[5][j],rings[0][j],heel,brass);
+      const origin=centre.clone().addScaledVector(axis,-k*.059*Math.cos(PI/6));
+      const z=Math.max(back+.039,Math.min(front-.039,centre.z));
+      const startPlane=arm(origin.toArray(),cross,d,index===0 ? .006 : .021,index===0 ? .018 : .024);
+      const endPlane=arm([2.209*k,H,z],new V(0,0,1),new V(0,1,0),.021,.018);
+      if(index===0){
+        // At the aft turn the glass corner is 357 mm beyond the strip.
+        // A dog-leg return strap runs in the gap along the glazing.
+        const up=new V(0,1,0),r=(abs(origin.x)-2.209)*.5;
+        let prev=startPlane;
+        for(let bend=0;bend<2;bend++)for(let j=0;j<=5;j++){
+           if(!bend&&!j)continue;
+           const a=PI*.5*(bend?1-j/5:j/5),U=new V(k*sin(a),0,cos(a));
+           const x=bend?2.209+r*sin(a):abs(origin.x)-r*sin(a);
+           const v=bend?z-r*(1-cos(a)):origin.z+r*(1-cos(a));
+           const next=arm([k*x,H,v],U,up,.006,.018);
+           join(m,prev,next,j===3||j===4?goldFace:steel,brass);
+           prev=next
+        }
+      }else{
+        const mid=arm([k*2.222,H,centre.z],new V(0,0,1),new V(0,1,0),.014,.014);
+        join(m,startPlane,mid,steel,brass);
+        join(m,mid,endPlane,goldFace,brass)
+      }
+      seat(m,k,z);
+      brackets.push({k,index,start,end,centre:centre.toArray(),postFace:centre.clone().addScaledVector(axis,-k*.051*cos(PI/6)).toArray(),
+         arm:origin.toArray(),socket:[k*2.209,H,z],bearing:[k*2.2005,H,z]})
+   }
+   // +u is screen right as seen from the cockpit (the ship's -X).
+   // +v is up along the rake, +w points into the saloon.
+   const project=(i,u,v,w)=>[(2-i)*span-u,midY+C*v+S*w,midZ+S*v-C*w];
+   function facia(m,i){
+      const outline=(w,h,r,depth)=>{
+        const pts=[];
+        for(let n=0;n<4;n++)for(let j=0;j<=3;j++){
+          const a=(n+j/3)*PI/2;
+          const u=(n===0||n===3?1:-1)*(w*.5-r)+r*cos(a);
+          const v=(n<2?1:-1)*(h*.5-r)+r*sin(a);
+          pts.push(project(i,u,v,depth))
+        }
+        return pts
+      };
+      const sections=[
+        [.438,.233,.018,-.026,ink],[.479,.267,.018,-.013,seal],
+        [.491,.279,.018,-.003,ink],[.491,.279,.018,.022,seal],
+        [.487,.275,.017,.028,steel],[.479,.267,.015,.031,ink],
+        [.454,.238,.007,.031,ink],[.452,.236,.005,.027,0x36525a],
+        [.451,.235,.005,.025,0x0d222b]
+      ];
+      const outlines=sections.map(p=>outline(...p));
+      for(let j=1;j<outlines.length;j++)join(m,outlines[j-1],outlines[j],sections[j][4],j===4?brass:paint);
+      cap(m,outlines[0],ink,paint);cap(m,outlines.at(-1),0x122c34,paint);
+      const x=(2-i)*span;
+      // A bolted shoe and two inclined supports tie the lower case
+      // directly into the 104 mm-thick teak helm top.
+      const minY=midY-C*.1395-S*.003;
+      const z=midZ-S*.1395;
+      m.panel(x,deckTop+.006,z,.393,.012,.146,ink,paint);
+      for(let side of sides){
+        const u=x+side*.139;
+        const bot=deckTop+.012;
+        const p=(l,w)=>[u+l*.024,midY-C*.1395+S*w,z-C*w];
+        const b=(l,w)=>[u+l*.031,bot,z-C*w*1.47];
+        const path=[[-1,-.003],[1,-.003],[1,.022],[-1,.022]];
+        join(m,path.map(v=>b(...v)),path.map(v=>p(...v)),pewter45,brass);
+        m.disc(x+side*.171,bot+.0018,z+.043,.008,.0036,steel,brass,8);
+        const key=(h,w)=>project(i,.232,h,w);
+        m.pole(key(side*.087,.0306),key(side*.087,.0331),.0036,steel,brass,6)
+      }
+      panels.push({x,z,minY,i,foot:deckTop})
+   }
+   const pewter45=0x899d9d;
+   function caps(m,k){
+      for(const s of sides){
+        const z=s<0?back:front;
+        const rim=(w,h,d)=>{
+           const r=.004;
+           return [[-w+r,-h],[w-r,-h],[w,-h+r],[w,h-r],[w-r,h],[-w+r,h],[-w,h-r],[-w,-h+r]]
+              .map(([u,y])=>[k*(X+u),H+y,z+s*d])
+        };
+        const a=rim(.039,.028,0),b=rim(.039,.028,.005),c=rim(.036,.025,.008);
+        join(m,a,b,heel,brass);join(m,b,c,goldFace,brass);
+        cap(m,c,pewter45,brass);
+        // Back shoulder abuts the end of the extrusion.
+        cap(m,a,heel,brass)
+      }
+   }
+   function fittings(m){
+     for(let i=0;i<5;i++)facia(m,i);
+     // Bearing and shouldered hub around the original six-spoke wheel.
+     const p=(x,y,z)=>[-.507+x,2.252+y,z];
+     const collar=(z,d,r,c)=>m.pole(p(0,0,z),p(0,0,z+d),r,c,brass,18);
+     collar(2.863,.061,.106,blue);collar(2.839,.024,.084,goldFace);
+     collar(2.713,.094,.069,pewter45);collar(2.7,.013,.072,bronze);
+     collar(2.694,.006,.057,ink);collar(2.686,.008,.025,goldFace);
+     for(let i=0;i<6;i++){
+        const a=i*PI/3,f=(r,z=2.764)=>p(r*cos(a),r*sin(a),z);
+        m.pole(f(.237),f(.292),.023,goldFace,brass,9);
+        m.pole(f(.046,2.695),f(.046,2.691),.0057,steel,brass,7)
+     }
+   }
+   // One immutable 1024 x 512 sheet, shared between the sailing launch
+   // and all three moored copies. Text, coast and dial faces are painted
+   // once. Changing numbers, needles and markers are small UV quads.
+   const AW=1024,AH=512,W=192,D=100;
+   const paper='#f3efdc',cool='#74d4cc',slate='#90afbc',warm='#ffbc62',signal='#ffd68c',
+         ocean='#092631',land='#315556',dim='#396372';
+   const tile=i=>[4+200*(i%5),4+108*Math.floor(i/5),W,D];
+   const sprites={},charts=[];
+   let material=null,atlas=null,chart=null;
+   const tag=i=>String(i+1).padStart(2,'0'),name=i=>stops[i].name.replace(/码头$/,'');
+   const dirDeg=a=>((a*180/PI)%360+360)%360;
+   const course=angle=>Math.round(dirDeg(angle))%360;
+   const maxSpeed=80;
+   const dialTurn=v=>(-124+248*clamp(v/maxSpeed,0,1))*PI/180;
+   function paintSheet(g){
+     const txt=(word,x,y,size,color,align='left',weight=600)=>{
+       g.font=weight+' '+size+'px "Arial","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+       g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(word,x,y)
+     };
+     function line(list,color,w=1.5,fill=false){
+       g.beginPath();
+       for(let j=0;j<list.length;j++){
+         const p=list[j];if(j)g.lineTo(p[0],p[1]);else g.moveTo(p[0],p[1])
+       }
+       if(fill){g.closePath();g.fillStyle=color;g.fill()}
+       else{g.strokeStyle=color;g.lineWidth=w;g.stroke()}
+     }
+     const circle=(x,y,r,c,w=0)=>{
+       g.beginPath();g.arc(x,y,r,0,PI*2);
+       if(w){g.lineWidth=w;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}
+     };
+     const polar=(x,y,a,r)=>[x+r*sin(a),y-r*cos(a)];
+     function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+     function region([x,y,w,h],draw){
+       g.save();g.translate(x,y);g.beginPath();g.rect(0,0,w,h);g.clip();
+       draw();g.restore()
+     }
+     function instrument(i,draw){
+       const xy=tile(i),[x,y]=xy;
+       rect(x-3,y-3,W+6,D+6,ocean);
+       region(xy,()=>{
+         const gradient=g.createLinearGradient(0,0,0,D);
+         gradient.addColorStop(0,'#163c48');gradient.addColorStop(1,'#06212e');
+         g.fillStyle=gradient;g.fillRect(0,0,W,D);
+         rect(0,0,W,2,'#51868b');rect(4,4,W-8,1,'#264e59');
+         draw()
+       })
+     }
+     g.clearRect(0,0,AW,AH);
+     instrument(0,()=>{
+       circle(47,51,42,dim);circle(47,51,40,ocean);
+       for(let i=0;i<36;i++){
+         const a=PI*i/18;
+         line([polar(47,51,a,39),polar(47,51,a,i%3?35:32)],i?cool:warm,i%3?1.3:2.6)
+       }
+       for(let j=0;j<4;j++){
+         const p=polar(47,51,j*PI*.5,25);
+         txt('NESW'[j],p[0],p[1]+1,11.5,j?slate:signal,'center',700)
+       }
+       txt('航向',100,21,15,cool);
+       txt('HDG',179,21,13,slate,'right');
+       rect(99,75,80,1,dim);
+       for(let i=0;i<9;i++)rect(100+9.6*i,81,1.9,i===4?9:4,i===4?warm:slate)
+     });
+     instrument(1,()=>{
+       const x=47,y=54;
+       circle(x,y,41,'#0a212a');
+       for(let i=0;i<=32;i++){
+         const a=dialTurn(i*maxSpeed/32);
+         line([polar(x,y,a,39),polar(x,y,a,i%4?35:30)],i>27?signal:i%4?slate:cool,i%4?1.25:2.9);
+         if(i%8===0){
+           const p=polar(x,y,a,24);txt(String(i*maxSpeed/32),p[0],p[1],10,paper,'center')
+         }
+       }
+       txt('航速',100,21,15,cool);txt('SOG',180,21,13,slate,'right');
+       txt('km/h',140,84,16,slate,'center',600);
+       line([[37,81],[47,76],[57,81]],warm,2.7)
+     });
+     instrument(2,()=>{
+       circle(47,51,42,dim);circle(47,51,39,'#092630');
+       txt('横摇',99,19,14,cool);txt('ROLL',181,19,12,slate,'right');
+       rect(98,58,84,1,dim);
+       txt('纵倾',99,73,12,cool);txt('PITCH',179,73,11,slate,'right');
+       // The pitch scale and clamped horizon are overlaid at run time.
+     });
+     for(const d of stops){
+       const i=d.n,j=legs[i].to;
+       instrument(3+i,()=>{
+          txt(tag(i),10,18,18,paper);
+          line([[37,17],[56,17]],slate,2);line([[50,12],[57,17],[50,22]],slate,2);
+          txt(tag(j),65,18,18,signal);
+          txt(name(j),10,52,23,paper);
+          txt('下一站',11,72,11.5,slate);txt('m',182,60,13,slate,'right');
+          rect(11,84,170,5,dim)
+       });
+       instrument(6+i,()=>{
+          txt('泊位  '+tag(i),11,19,16,slate);txt(name(i),11,55,27,paper);
+          txt('靠泊',176,55,18,signal,'right');rect(11,84,170,4,dim);
+          rect(11+77*i,84,16,4,signal)
+       })
+     }
+     // Survey once against the same signed shore field as the cruise.
+     // All four charts use the same metric scale, north up. No made-up
+     // islands, radar contacts or synthetic depth/speed histories.
+     let xmin=Infinity,zmin=Infinity,xmax=-Infinity,zmax=-Infinity;
+     for(const leg of legs){
+       const path=[];
+       for(let i=0;i<=96;i++){
+         const p=leg.at(i*leg.length/96);
+         xmin=min(xmin,p.x);xmax=max(xmax,p.x);zmin=min(zmin,p.z);zmax=max(zmax,p.z);
+         path.push([p.x,p.z])
+       }
+       charts.push(path)
+     }
+     const scale=min(159/(xmax-xmin),76/(zmax-zmin)),cx=(xmin+xmax)*.5,cz=(zmin+zmax)*.5;
+     chart={scale,cx,cz};
+     const bank=[];
+     for(let row=0;row<50;row++){
+       let start=-1;
+       for(let col=0;col<=96;col++){
+         const dry=col<96&&coast(cx+(2*col+1-W/2)/scale,cz+(2*row+1-D/2)/scale)<=0;
+         if(dry&&start<0)start=col;
+         if(!dry&&start>=0){bank.push([start*2,row*2,(col-start)*2]);start=-1}
+       }
+     }
+     for(let i=0;i<4;i++)instrument(9+i,()=>{
+        rect(0,0,W,D,'#072b3b');
+        for(const [x,y,w]of bank)rect(x,y,w,2,land);
+        for(let j=0;j<4;j++)rect(1+48*j,0,1,D,'rgba(113,177,180,.16)');
+        for(let j=0;j<3;j++)rect(0,25+25*j,W,1,'rgba(113,177,180,.16)');
+        const trace=j=>charts[j].map(([x,z])=>[96+(x-cx)*scale,50+(z-cz)*scale]);
+        for(let j=0;j<3;j++)line(trace(j),'#68a9af',2.5);
+        if(i!==3)line(trace(i),'#6ef1d9',4);
+        for(const d of stops){
+           const x=96+(d.berth.x-cx)*scale,y=50+(d.berth.z-cz)*scale;
+           circle(x,y,5.5,ocean);circle(x,y,3.1,d.n===legs[i]?.to?signal:paper);
+           const ex=d.n?x-8:x+1,ey=d.n===0?y+12:d.n===1?y+12:y-12;
+           txt(tag(d.n),ex,ey,11.5,paper,'center')
+        }
+        line([[181,5],[176,18],[181,15],[186,18]],paper,0,true);
+        txt('N',181,25,10,paper,'center');
+        rect(5,91,100*scale,2,paper);txt('100 m',6,84,9,paper);
+        // A dark edge prevents colour bleeding at the atlas boundary.
+        g.strokeStyle=dim;g.lineWidth=2;g.strokeRect(1,1,W-2,D-2)
+     });
+     function symbol(key,x,y,w,h,fn){
+       sprites[key]=[x,y,w,h];region(sprites[key],fn)
+     }
+     // Isolated UV cells. The three coloured shapes for an active boat
+     // are sprites in the atlas, never separate transparent scene nodes.
+     symbol('hdg',612,225,82,82,()=>{
+       line([[41,3],[33,43],[41,38],[49,43]],warm,0,true);
+       line([[41,74],[35,43],[41,47],[47,43]],slate,0,true);
+       circle(41,41,5.6,paper);circle(41,41,2.1,ocean)
+     });
+     symbol('kph',706,225,82,82,()=>{
+       line([[41,3],[45,52],[37,52]],warm,0,true);circle(41,41,6.2,paper);circle(41,41,2.8,'#0d2635')
+     });
+     symbol('attitude',806,225,82,82,()=>{
+       g.beginPath();g.arc(41,41,37,0,PI*2);g.clip();
+       rect(0,0,82,41,'#317c94');rect(0,41,82,41,'#a4784a');
+       rect(0,40,82,2,'#fff2cd');
+       for(let i of [-2,-1,1,2])rect(i%2?34:29,41+i*9,i%2?14:24,1.6,paper)
+     });
+     symbol('reference',903,225,82,82,()=>{
+       circle(41,41,38,'#082532',7);circle(41,41,35,slate,1.5);
+       line([[9,41],[27,41],[33,47]],ocean,6);line([[49,47],[55,41],[73,41]],ocean,6);
+       line([[9,41],[27,41],[33,47]],signal,3.7);line([[49,47],[55,41],[73,41]],signal,3.7);
+       circle(41,41,3.8,signal);line([[41,9],[37,16],[45,16]],paper,0,true)
+     });
+     const alphabet='0123456789.+−°';
+     for(let j=0;j<alphabet.length;j++)symbol(alphabet[j],6+70*j,329,61,76,()=>{
+       const letter=alphabet[j];
+       txt(letter,30.5,39,71,paper,'center',700)
+     });
+     symbol('vessel',8,423,64,64,()=>{
+        circle(32,32,24,'rgba(6,28,39,.86)');
+        line([[32,2],[12,52],[32,44],[52,52]],signal,0,true);
+        line([[32,0],[12,52],[32,44],[52,52],[32,0]],'#fff1db',2)
+     });
+     for(const [j,stateName]of ['航行','停船','靠泊'].entries())symbol(stateName,92+124*j,429,109,55,()=>{
+       rect(1,2,107,51,j?'#654524':'#165958');txt(stateName,55,29,34,j?signal:'#a0f4df','center')
+     });
+     symbol('bar',476,430,40,22,()=>rect(0,0,40,22,cool));
+     symbol('end',538,430,40,22,()=>rect(0,0,40,22,signal));
+   }
+   // Calculated directly from route().pose. +X east, -Z north, +Z is
+   // the local bow. Positive X rotation therefore means bow down.
+   function reading(p){
+     const at=p.docked>=0?p.docked:-1;
+     return {at,from:p.from,to:p.to,speed:p.speed*3.6,course:course(p.yaw),yaw:p.yaw,
+       roll:p.roll*180/PI,pitch:-p.tilt*180/PI,x:p.x,z:p.z,
+       state:at>=0?'靠泊':p.speed<.014?'停船':'航行',
+       left:Math.round(p.remaining),progress:clamp(p.d/legs[p.from].length,0,1)}
+   }
+   function sheet(){
+     if(!material){
+       atlas=R8.canvasTexture(AW,AH,paintSheet,'栖光 · 舵台五联仪表');
+       atlas.anisotropy=1;atlas.minFilter=T.LinearMipmapLinearFilter;
+       material=new T.MeshBasicMaterial({name:'栖光 · 防眩仪表玻璃',map:atlas,
+         transparent:true,depthWrite:false,fog:false,toneMapped:false});
+     }
+     return material
+   }
+   function screen(parent){
+     // Sub-pixel glyphs and needles blend on top of a fully opaque atlas
+     // cell within this draw. The real bezel and back panel write depth.
+     const g=new T.BufferGeometry(),capacity=46;
+     const pos=new T.Float32BufferAttribute(new Float32Array(capacity*12),3);
+     const uv=new T.Float32BufferAttribute(new Float32Array(capacity*8),2);
+     for(const a of [pos,uv])a.setUsage(T.DynamicDrawUsage);
+     g.setAttribute('position',pos);g.setAttribute('uv',uv);
+     const indices=[];
+     for(let i=0;i<capacity;i++){const a=i*4;indices.push(a,a+3,a+2,a,a+2,a+1)}
+     g.setIndex(indices);g.setDrawRange(0,0);
+     g.boundingSphere=new T.Sphere(new V(0,midY,midZ),1.353);
+     const mesh=R8.draw(parent,g,sheet(),'栖光 · 实时航仪',false);
+     mesh.receiveShadow=false;mesh.renderOrder=1;
+     let n=0;
+     function quad(index,src,x,y,w,h,turn=0){
+       const [u,v,W0,H0]=src,ca=cos(turn),sa=sin(turn),start=n++*4;
+       for(let j=0;j<4;j++){
+          const right=j===1||j===2,bottom=j>1;
+          const dx=(right?.5:-.5)*w,dy=(bottom?.5:-.5)*h;
+          const U=(x+dx*ca-dy*sa-W*.5)*width/W,V0=(D*.5-y-dx*sa-dy*ca)*height/D;
+          pos.setXYZ(start+j,(2-index)*span-U,midY+C*V0+S*faceDepth,midZ+S*V0-C*faceDepth);
+          uv.setXY(start+j,(u+(right?W0-.42:.42))/AW,1-(v+(bottom?H0-.42:.42))/AH)
+       }
+     }
+     function value(i,x,y,text,h){
+       const step=c=>h*(c==='.'?.283:c==='°'?.435:.591);
+       let left=x;
+       for(const c of text)left-=step(c)/2;
+       for(const c of text){
+          const delta=step(c);
+          quad(i,sprites[c],left+delta/2,y,h*.809,h);
+          left+=delta
+       }
+     }
+     const fixed=x=>(Math.round(Math.abs(x)*10)/10).toFixed(1);
+     function change(data){
+       n=0;
+       const {at,from,speed,roll,pitch,state:label}=data,parked=at>=0;
+       const cells=[0,parked?6+at:3+from,parked?12:9+from,1,2];
+       for(let i=0;i<5;i++)quad(i,tile(cells[i]),96,50,W,D);
+       quad(0,sprites.hdg,47,51,82,82,data.yaw);
+       value(0,140,50,String(data.course).padStart(3,'0')+'°',38);
+       if(!parked){
+         value(1,132,51,String(data.left),36);
+         quad(1,sprites[label],157,18,49,24);
+         if(data.progress>0)quad(1,sprites.bar,11+85*data.progress,86.5,170*data.progress,5);
+         quad(1,sprites.end,11+170*data.progress,86.5,4.3,10)
+       }
+       const cx=96+(data.x-chart.cx)*chart.scale,cy=50+(data.z-chart.cz)*chart.scale;
+       quad(2,sprites.vessel,cx,cy,18,18,data.yaw);
+       quad(3,sprites.kph,47,54,82,82,dialTurn(speed));
+       value(3,140,50,fixed(speed),39);
+       quad(4,sprites.attitude,47,51+clamp(pitch*1.8,-2.75,2.75),82,82,-roll*PI/180);
+       quad(4,sprites.reference,47,51,82,82);
+       value(4,140,41,(roll<-.05?'−':'+')+fixed(roll)+'°',30);
+       value(4,140,88,(pitch<-.05?'−':'+')+fixed(pitch)+'°',18);
+       g.setDrawRange(0,6*n);
+       for(const attr of [pos,uv]){
+         attr.clearUpdateRanges();attr.addUpdateRange(0,n*4*attr.itemSize);
+         attr.needsUpdate=true
+       }
+       return n
+     }
+     return {mesh,change}
+   }
+   const local=new V(),inverse=new T.Quaternion();
+   function update(camera,quality,force=false){
+     if(!root.visible)return;
+     const time=state.time;
+     for(const slot of ships){
+       const {node,fine,d}=slot;
+       if(!node.visible||!fine.visible){slot.dormant=true;continue}
+       const eye=local.copy(camera.position).sub(node.position).applyQuaternion(inverse.copy(node.quaternion).invert());
+       const y=eye.y-midY,z=eye.z-midZ,distSq=eye.x*eye.x+y*y+z*z;
+       const range=quality===0?19:27;
+       if(distSq>range*range||S*y-C*z<.041){
+         if(slot.panel)slot.panel.mesh.visible=false;
+         slot.dormant=true;continue
+       }
+       const p=d?slot.dock:shown;
+       if(!p)continue;
+       if(d){p.roll=node.rotation.z;p.tilt=node.rotation.x}
+       const at=p.docked,stamp=at>=0?at+4:p.speed<.014?-1:p.from;
+       const interval=d?.5:quality===0?.25:quality===1?.166:.1;
+       const previous=slot.data;
+       const jumped=previous&&abs(p.x-previous.x)+abs(p.z-previous.z)>max(4,p.speed*interval*2.7);
+       if(!slot.dormant&&stamp===slot.stamp&&!jumped&&!force&&time>=slot.last&&time-slot.last<interval)continue;
+       slot.last=time;slot.dormant=false;slot.stamp=stamp;
+       const data=reading(p);
+       if(!slot.panel)slot.panel=screen(fine);
+       slot.panel.mesh.visible=true;
+       // Do not collapse two different needle angles merely because
+       // the rounded labels happen to have the same decimal reading.
+       if(!previous||previous.at!==at||previous.from!==data.from||previous.yaw!==data.yaw||
+          previous.roll!==data.roll||previous.pitch!==data.pitch||previous.speed!==data.speed||
+          previous.x!==data.x||previous.z!==data.z||previous.progress!==data.progress){
+         slot.data=data;
+         slot.quads=slot.panel.change(data);
+         slot.changes++
+       }
+     }
+     if(material)material.color.setScalar(.989-.451*nightMix.value)
+   }
+   function install(vessel,fine,fleet){
+     for(const entry of [{node:vessel,fine},...fleet]){
+       const d=entry.d;
+       const dock=d?{...d.berth,from:d.n,to:d.n,docked:d.n,d:0,speed:0,tilt:0,roll:0,remaining:0}:null;
+       ships.push({node:entry.node,fine:entry.fine,d,dock,dormant:true,last:-Infinity,changes:0,data:null,panel:null})
+     }
+     detailCallbacks.push(update)
+   }
+   function audit(){return {brackets,panels,ships,H,X,reach,front,back,deckTop,width,height,faceDepth,project,reading,update,chart,atlas,material,charts}}
+   return {bracket,caps,fittings,install,audit}
+ })();
+
  // Elliptic forward and aft glazing wraps around the saloon. Mullions
  // follow the side rake, leaving an open doorway at both ends.
  function cabin(m){
@@ -247,11 +735,16 @@ const PearlCruise10=(()=>{
        for(let [u,v,c,mat] of [[0,.438,ivory,paint],[.438,2.257,glass,lens],[2.257,2.295,gold,amber],[2.295,2.56,blue,paint]]){
          m.face(p(u,z-.5875),p(u,z+.5875),p(v,z+.5875),p(v,z-.5875),c,mat)
        }
-       strip(m,p(-.031,z-.5875),p(2.542,z-.5875),.051,ivory,paint);
-       if(j===2)strip(m,p(-.031,z+.5875),p(2.542,z+.5875),.051,ivory,paint)
+       for(const index of j===2?[4,5]:[j+2]){
+          const station=(index-2.5)*1.175;
+          const start=p(-.031,station),end=p(2.542,station);
+          strip(m,start,end,.051,ivory,paint);
+          bridge45.bracket(m,k,index,start,end)
+       }
      }
      m.panel(k*2.119,1.801,-.04,.178,.127,5.844,teak,ipe,.043);
      m.panel(k*2.164,3.397,-.022,.073,.052,5.811,gold,amber);
+     bridge45.caps(m,k);
      strip(m,[k*2.083,3.861,-4.016],[k*2.797,1.327,-6.83],.131,ivory,paint);
      strip(m,[k*2.131,3.861,3.866],[k*2.822,1.334,6.272],.118,ivory,paint)
    }
@@ -302,6 +795,7 @@ const PearlCruise10=(()=>{
  }
  const cushion=R8.finish('栖光 · 亚麻软包',islandTextures.fabric,[2.18,2.02,2.18],2.747,.129,24,0x2c2923,.7);
  function settee(m,x,y,z,w,clr,dir=1){
+   VesselTea42.settee(m,x,y,z,w);
    m.panel(x,y+.166,z,w,.302,.778,blue,paint,.098);
    m.panel(x,y+.283,z,w+.046,.059,.821,bronze,brass,.029);
    const n=Math.ceil(w/.966),span=w/n;
@@ -316,28 +810,12 @@ const PearlCruise10=(()=>{
      const u=x+k*(w*.5-.068);
      m.panel(u,y+.527,z,.159,.283,.844,nut,ipe,.063);
      m.panel(u,y+.684,z,.178,.049,.836,honeyWood,ipe,.023);
-     m.panel(x+k*(w*.5-.321),y+.705,z-.092*dir,.395,.411,.164,k>0?0xe2a75b:0x92c5b8,cushion,.078,[-dir*.22,0,k*.209])
+     VesselTea42.pillow(m,x,y,z,w,k,dir,cushion)
    }
  }
  const honeyWood=0xcc8f51;
  function teaTable(m,x,y,z,r){
-   m.disc(x,y+.027,z,r*.52,.05,blue,paint,16);
-   m.disc(x,y+.329,z,.059,.613,bronze,brass,10);
-   m.disc(x,y+.64,z,r,.077,nut,ipe,26);
-   m.disc(x,y+.679,z,r-.009,.027,gold,brass,24);
-   m.disc(x,y+.704,z,r-.035,.042,ivory,travertine,24);
-   for(let k of pairs){
-     const u=x+k*.204;
-     m.disc(u,y+.743,z,.133,.021,jade,plain,16);m.disc(u,y+.807,z,.079,.116,ivory,paint,14);
-     m.disc(u,y+.866,z,.071,.005,0x643a23,plain,14);
-     m.hoop(u+k*.084,y+.823,z,.037,.01,gold,brass,'z',12)
-   }
-   m.disc(x,y+.814,z+.23,.072,.183,blue,paint,12);
-   for(let j=0;j<7;j++){
-     const p=[x+.086*cos(j*2.4),y+.991+.063*sin(j*3.743),z+.221+.094*sin(j*2.4)];
-     strip(m,[x,y+.837,z+.23],p,.006,0x628040,plain);
-     m.bulb(...p,.046,.052,.043,j%2?orange:silk,cushion)
-   }
+   VesselTea42.base(m,x,y,z,r,paint,brass)
  }
  function safetyRing(m,x,y,z){
    m.hoop(x,y,z,.273,.066,orange,plain,'z',26);
@@ -378,11 +856,7 @@ const PearlCruise10=(()=>{
    // Curved bridge console, recessed instrument wells and chart displays.
    m.panel(0,1.892,3.348,3.347,1.074,.916,blue,paint,.141);
    m.panel(0,2.411,3.313,3.33,.104,.952,teak,ipe,.043);
-   for(let i=-2;i<=2;i++){
-     m.panel(.542*i,2.551,3.436,.477,.29,.053,ink,plain,.024,[.312,0,0]);
-     m.panel(.542*i,2.559,3.414,.423,.246,.009,0x31636d,paint,0,[.312,0,0]);
-     for(let j=0;j<4;j++)m.panel(.542*i-.132+j*.091,2.55+.034*sin(i+j),3.382,.061,.018,.013,j===2?gold:glass,luminous)
-   }
+   bridge45.fittings(m);
    m.hoop(-.507,2.252,2.764,.316,.034,nut,ipe,'z',28);
    for(let i=0;i<6;i++)strip(m,[-.507,2.252,2.764],[-.507+.329*cos(i*PI/3),2.252+.329*sin(i*PI/3),2.764],.017,bronze,brass);
    strip(m,[-.507,2.252,2.718],[-.507,2.252,3.004],.069,bronze,brass);
@@ -558,10 +1032,12 @@ const PearlCruise10=(()=>{
    fleet.push({d,node:clone,fine:clone.children[0]})
  }
  frame.copy(save);vessel.visible=false;
+ VesselTea42.install(vessel,fine,fleet);
  for(let q of lamps)if(typeof Skyline9!=='undefined')Skyline9.lamp(...q,.341,.093,.669);
  // Activity simulation. One passenger owns the voyage clock, each owns a
  // camera. There is no new socket or persistence channel.
  let active=null,shown=null;
+ bridge45.install(vessel,fine,fleet);
  const rates=[.58,1,1.72],views=['迎风船首','弧窗茶座','露天上层','外景跟拍','同伴合影'];
  const landmarks=[
    {name:'海洋馆',x:4435,y:19.42,z:-1045,range:409},
@@ -884,7 +1360,7 @@ const PearlCruise10=(()=>{
    }
  }
  Trips.handlers.push(update);
- return {root,vessel,stops,docks:stops,legs,route,connect,board,choose,contact,ceiling,reserved,tyre,landmarks,
+ return {root,vessel,bridge45,stops,docks:stops,legs,route,connect,board,choose,contact,ceiling,reserved,tyre,landmarks,
    get active(){return active},get shown(){return shown}}
 })();
 partial9.pearlCruise=PearlCruise10;

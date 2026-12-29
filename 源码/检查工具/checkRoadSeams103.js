@@ -11,82 +11,105 @@
  const east=CoastLink100.routes.find(r=>r.key==='east'),gate=east.rows[0];
  const wide=east.width===48&&gate.w===24;
  check(wide&&east.lanes===12&&east.median===2&&east.laneWidth===3.25,'east section',east.width,gate.w);
- const colours={asphalt:'556377',stripe:'f6ebcc',cycle:'3e827d'};
- const ink=new T.Color();
- function sample(x,z){
+ // The old lake socket had 49 stripes and six arrows straight into the
+ // neighbourhood. Verify the new rotary at the actual tire contact, rather
+ // than probing a diameter that is now occupied by a raised garden.
+ const ring=CoastLink100.lakeGate,ink=new T.Color();
+ const swept={turns:0,returns:0,wheels:0,marked:0,blocked:0};
+ const cast=(x,z,point=false)=>{
    samples++;ray.ray.origin.set(x,5,z);
    const hits=ray.intersectObjects(groups,true);
-   check(hits.length>0,'gap',x,z);if(!hits.length)return '';
-   const m=hits[0],geometry=m.object.geometry;
-   const y=surfaceAt(x,z,2.74);
-   check(Math.abs(m.point.y-y)<.001,'height',x,z,m.point.y,y);
-   const key=ink.fromBufferAttribute(geometry.attributes.color,m.face.a).getHexString();
-   const is=c=>Math.max(...[0,2,4].map(i=>Math.abs(parseInt(key.slice(i,i+2),16)-parseInt(c.slice(i,i+2),16))))<4;
-   if(is(colours.asphalt)){
-     if(x>gate.x&&wide){
-       const {uv,zone100}=geometry.attributes;
-       check(m.object.material===Boulevard10.finishAsphalt()&&uv?.count===geometry.attributes.position.count&&zone100?.count===uv?.count,'missing boulevard surface',x,z)
+   if(!hits.length){check(false,'hole',x,z);return ''}
+   const m=hits[0],g=m.object.geometry,py=surfaceAt(x,z,2.74);
+   const hex=ink.fromBufferAttribute(g.attributes.color,m.face.a).getHexString();
+   const match=c=>Math.max(...[0,2,4].map(i=>Math.abs(parseInt(hex.slice(i,i+2),16)-parseInt(c.slice(i,i+2),16))))<4;
+   const tar=match('556377')||match('6a7476'),line=match('f6ebcc')||match('f8edd1'),bike=match('3e827d')||match('348784');
+   const raw=hits.find(t=>{
+      const c=t.object.geometry.attributes.color;
+      if(!c)return false;
+      const c1=ink.fromBufferAttribute(c,t.face.a).getHexString();
+      return Math.max(...[0,2,4].map(i=>Math.abs(parseInt(c1.slice(i,i+2),16)-parseInt('556377'.slice(i,i+2),16))))<4
+   });
+   const dy=m.point.y-py;
+   if(tar||point)check(Math.abs(dy)<.001,'support',x,z,dy,hex);
+   else check(Math.abs(dy)<.042,'paver/stripe relief',x,z,dy,hex);
+   if(raw&&x>gate.x+east.landing+.003){
+      const {uv,zone100,position}=raw.object.geometry.attributes;
+      check(raw.object.material===Boulevard10.finishAsphalt()&&uv?.count===position.count&&zone100?.count===position.count,'boulevard surface',x,z)
+   }
+   if(line){white++;return 'stripe'}
+   if(bike){cycles++;return 'cycle'}
+   if(tar){paint++;return 'asphalt'}
+   return hex
+ };
+ check(ring?.arms?.length===4&&ring.ring>=9.5&&ring.bed>4,'four arms',ring?.ring);
+ const as=(arm,u,v)=>(([u1,,v1])=>cast(u1,v1))(arm.pt(u,v));
+ for(let f=0;f<4;f++){
+   const arm=ring.arms[f];
+   for(let t=0;t<4;t++){
+     const points=ring.turn(f,t);swept.turns++;
+     if(f===t)swept.returns++;
+     for(let i=0;i<points.length;i++){
+        const b=points[i],dx=b.x-ring.cx,dz=b.z-ring.cz,d=Math.hypot(dx,dz);
+        const p=points[i-1];
+        if(p){
+           const x0=p.x-ring.cx,z0=p.z-ring.cz;
+           check(Math.hypot(p.x-b.x,p.z-b.z)<.58,'turn discontinuity',f,t,i);
+           check(x0*dz-z0*dx<.006,'wrong direction',f,t,i)
+        }
+        check(d>ring.bed+2.78&&Math.abs(b.y-1.657)<.001,'garden passage',f,t,i,d);
+        const block=solidAtFoot(b.x,b.z,b.y,1.068,2.9,false);
+        check(!block,'rotary clearance',f,t,i,block?.kind);swept.wheels++;
+        if(i%3===1||i===points.length-1){
+           const c=cast(b.x,b.z);
+           check(c==='asphalt'||c==='stripe'||c==='cycle','path material',f,t,i,c);
+           if(c==='stripe')swept.marked++
+        }
      }
-     paint++;return 'asphalt'
    }
-   if(is(colours.stripe)){white++;return 'stripe'}
-   if(is(colours.cycle)){cycles++;return 'cycle'}
-   return key
- }
- // Retain all 137 original stations per direction. Also inspect the
- // longer stop approach up to the midpoint of the directional arrows.
- for(let i=0;i<177;i++){
-   const x=829.871+i*.1287;
-   for(const off of [-1.531,1.531]){
-     const shade=sample(x,-614+off);
-     check(shade==='asphalt'||shade==='stripe','through lane',x,off,shade)
+   for(const side of [-1,1]){
+      for(let i=0;i<16;i++){
+         const t=(Math.PI*.5-arm.cut)*(i+.36)/16;
+         const [x,,z]=arm.arc(t,side,.64);
+         check(cast(x,z)==='cycle','cycle kerb',f,side,i);
+         const [a,,b]=arm.arc(t,side,2.11);
+         check(!solidAtFoot(a,b,1.69,.345,1.83,false),'walk',f,i,side);passages++
+      }
    }
- }
- for(const k of [-1,1]){
-   for(let i=0;i<5;i++){
-     const x=838-2.85+(i+.346)*5.7/5;
-     check(sample(x,-614+k*3.321)==='cycle','cycle crossing',x,k)
-   }
-   // At the outside of the cross street the same physical strip turns
-   // to reach the new 20.716..21.861 m lane, rather than riding through
-   // incoming traffic at the old 3.312 m offset.
-   const strip=21.2885;
-   for(const [x,v] of [[831.12,3.312],[834.42,3.312],[841.47,3.62],
-         [842.429,strip],[842.431,strip],[844.23,strip],[847.113,strip]])
-      check(sample(x,gate.z+k*v)==='cycle','cycle approach',x,v,k);
-   for(const x of [831.133,840.192,842.429,842.431,845.011]){
-     const z=-614+k*4.021;
-     check(!solidAtFoot(x,z,surfaceAt(x,z,2.3),.266,1.822,false),'footway obstruction',x,z);
-     passages++
+   if(f!==0)for(let j=0;j<8;j++){
+      const gap=(2*arm.w-.32)/8,offset=k=>-arm.w+.16+gap*(j+k);
+      check(as(arm,15.36,offset(.5))==='stripe','local zebra',f,j);
+      check(as(arm,15.36,offset(.03))==='asphalt','local zebra gap',f,j);
+      check(as(arm,13.551,offset(.46))==='cycle','local cycle',f,j)
    }
  }
- const initialCycles=cycles;
- for(let k of [-1,1]){
-    for(let j=0;j<14;j++){
-      const z=4.147+(j+.34)*(20.5-4.147)/14;
-      const u=clamp((z-15.8)/4.7,0,1);
-      const x=838+3.663875-.022375*u*u*(3-2*u);
-      check(sample(x,gate.z+k*z)==='cycle','bend',x,z,k)
-    }
-    for(const x of [842.429,842.431,844.1,847.08]){
-       const z=gate.z+k*22.15;
-       check(!solidAtFoot(x,z,surfaceAt(x,z,2.3),.351,1.862,false),'wide walk',x,z);
-       passages++
-    }
+ for(let i=0;i<48;i++){
+     const a=2*Math.PI*i/48,x=ring.cx+Math.cos(a)*3.98,z=ring.cz+Math.sin(a)*3.98;
+     check(!!solidAtFoot(x,z,1.657,.266,1.83,false),'unprotected planter',i);swept.blocked++
  }
- // Cross-street bars must repeat at the actual 0.836 m pitch. Sample all
- // 49 separate bars, the 48 intervening dark bays, and the stop line.
  function station(d,w){
     const a=east.rows.find(p=>p.next&&p.d<=d&&p.next.d>=d),b=a.next,t=(d-a.d)/(b.d-a.d);
-    return sample((a.x+w*a.u)*(1-t)+(b.x+w*b.u)*t,(a.z+w*a.v)*(1-t)+(b.z+w*b.v)*t)
+    return cast((a.x+w*a.u)*(1-t)+(b.x+w*b.u)*t,(a.z+w*a.v)*(1-t)+(b.z+w*b.v)*t)
  }
- for(let j=-24;j<=24;j++){
-    check(station(2.66,j*.836)==='stripe','zebra',j);
-    if(j<24)check(station(2.66,(j+.5)*.836)==='asphalt','zebra gap',j)
+ for(const s of [-1,1]){
+    const d=east.landing;
+    for(let j=0;j<4;j++){
+       const at=t=>.757+(4.17-.757)*(j+t)/4;
+       check(station(d+2.161,s*at(.49))==='stripe','east zebra',s,j);
+       check(station(d+2.161,s*at(.046))==='asphalt','east zebra gap',s,j)
+    }
+    check(station(d+5.58,s*2.51)===(s===1?'stripe':'asphalt'),'yield',s);
+    for(let k=0;k<16;k++){
+       const v=d+.079+.5625*k;
+       check(station(v,s*(east.profile(v).w+.692))==='cycle','east bicycle',v,s)
+    }
  }
- for(const w of Boulevard10.lanes){
-   check(station(5.60,w)==='stripe','stop',w);
-   check(station(5.60,-w)==='asphalt','free lane',-w)
+ for(let k=0;k<240;k++){
+   const d=east.landing+.023+1.102*k,mark=east.profile(d);
+   for(const s of [-1,1])for(let w of Boulevard10.lanes){
+     const t=east.lateral(d,s*w)*s;
+     check(t>1.24&&t<mark.w-1.128,'lane runout',s,w,d,t,mark.w)
+   }
  }
  const towns=new Map(Boroughs10.towns.map(q=>[q.key,q]));
  for(const route of Arteries10.routes){
@@ -102,6 +125,8 @@
    check(Math.abs(n.h.grade(n.x)-n.v.grade(n.z))<.032,'cross grade',q.key,n.x,n.z);
    joins++
  }
- check(white>5&&initialCycles===24&&cycles===52&&paint>200&&aligned===62&&joins>800&&samples>=298,'coverage',white,cycles,paint,aligned,joins);
- return {ok:failed.length===0,failed,samples,cycles,paint,white,aligned,joins,passages}
+ check(swept.turns===16&&swept.returns===4&&swept.wheels>1728&&swept.blocked===48,'swept counts',swept);
+ check(white>=32&&cycles>=174&&paint>402&&aligned===62&&joins>800&&samples>=650&&passages===128,
+    'road coverage',white,cycles,paint,aligned,joins,samples,passages);
+ return {ok:failed.length===0,failed,samples,cycles,paint,white,aligned,joins,passages,swept}
 })()

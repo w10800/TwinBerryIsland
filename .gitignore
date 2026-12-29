@@ -18,6 +18,8 @@ __pycache__/
 /双莓岛_一起度假.html
 /实机预览/
 /源码/光照工具/work/
+/源码/**/work/
+*.blend[0-9]*
 /dist/
 *.zip
 

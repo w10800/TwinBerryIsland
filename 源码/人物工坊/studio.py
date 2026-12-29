@@ -236,9 +236,46 @@ def head_material(key, plate, body):
     nodes['Material Output'].location=(410,265)
     return m
 
+def relax_contours(p, neutral, ix, cast):
+    """Relax the jawline on welded sculpt topology. Keep all UV copies
+    paired, and pin orbital rims, nostrils, lip seam and ear roots.
+    """
+    _,ey,ez=cast['eyes'][0]
+    ids=np.flatnonzero((p[:,1]>1.415)&(p[:,1]<1.68))
+    original,first,inverse=np.unique(p[ids],return_index=True,return_inverse=True,axis=0)
+    welded=neutral[ids[first]].copy()
+    lookup=np.full(len(p),-1,dtype=np.int32)
+    lookup[ids]=inverse
+    triangles=lookup[ix]
+    triangles=triangles[(triangles>=0).all(axis=1)]
+    edges=np.vstack((triangles[:,[0,1]],triangles[:,[1,2]],triangles[:,[2,0]]))
+    edges=np.unique(np.sort(edges,axis=1),axis=0)
+    a,b=np.vstack((edges,edges[:,::-1])).T
+    x,y,z=welded.T
+    y=y-ey;z=z-ez
+    # Keep the chin pad, taper, and the line of the jaw running back
+    # to the ear. Preserve the fold between the neck and the mandible.
+    band=smooth(.013,.043,abs(x))*(1-smooth(.066,.082,abs(x)))
+    band*=smooth(-.157,-.115,y)*(1-smooth(-.03,-.011,y))
+    band*=smooth(-.117,-.043,z)
+    band+=.116*smooth(-.143,-.108,y)*(1-smooth(-.097,-.082,y))
+    factor=.64*np.minimum(1.,band)
+    # Paired positive and negative passes remove high-frequency dents
+    # without collapsing the volume as a global smoothing pass would.
+    inv=1./np.maximum(.00012,np.linalg.norm(welded[a]-welded[b],axis=1))
+    mass=np.maximum(np.bincount(a,inv,minlength=len(welded)),.01)
+    for sign in (1.,-.54,1.,-.54,1.,-.54,1.,-.54,1.,-.48,1.):
+        ref=np.column_stack([np.bincount(a,welded[b,k]*inv,minlength=len(welded)) for k in range(3)])
+        welded+=sign*factor[:,None]*(ref/mass[:,None]-welded)
+    result=neutral.copy()
+    result[ids]=welded[inverse]
+    return result
+
 def skin_object(col, key, cast, arm, plate, image):
     p,ix,uv,skin,targets=raw_mesh(cast['human'])
-    neutral=form(p,key,cast)
+    raw_fit=form(p,key,cast)
+    from body_form import arm_contours
+    neutral=arm_contours(relax_contours(p,raw_fit,ix,cast),key,cast,skin)
     o=from_data(col,LABELS[key]+' · 面部与四肢',neutral,ix,head_material(key,plate,image))
     o['part']='human'
     o['model']=key
@@ -261,18 +298,20 @@ def skin_object(col, key, cast, arm, plate, image):
     mesh_attr(o,'paintMix',mask)
     shape(o,'Basis',neutral)
     for name,point in targets.items():
-        pose=form(point,key,cast)
+        pose=neutral+(form(point,key,cast)-raw_fit)
         if name=='smile':
             # Encourage an asymmetric lift of the lip corners and the
             # lower lid. Preserve contact at the centre of the mouth.
             lips=LANDMARKS[key][0]
             corner=bell(abs(X)-.019,.011)*bell(Y-lips,.014)*smooth(-.011,.011,Z-ez)
-            pose[:,1]+=.0051*corner*(1.+.072*np.sign(X))
-            pose[:,0]+=.00178*np.sign(X)*corner
+            pose[:,1]+=.0032*corner*(1.+.072*np.sign(X))
+            pose[:,0]+=.00149*np.sign(X)*corner
             pose[:,2]+=.00184*bell(abs(X)-.043,.022)*bell(Y-ey+.028,.018)*smooth(.002,.008,Z-ez)
         shape(o,name,pose)
     for name,coords in variants(neutral,key,cast).items():
         shape(o,name,coords)
+    from body_form import relaxed_hands
+    shape(o,'relaxHands',relaxed_hands(neutral,key,cast,skin))
     bind(o,arm,*skin)
     # A non-destructive high-resolution editing and turntable surface.
     # The offline game uses the cage with the same animation keys.
@@ -386,6 +425,16 @@ def studio_pose(arm):
         q=Quaternion((1,0,0),ax) @ Quaternion((0,0,1),ay) @ Quaternion((0,-1,0),az)
         rel=b.bone.matrix_local.to_quaternion()
         b.rotation_quaternion=rel.inverted()@q@rel
+    # Non-destructive display pose, matching the game's default looks.
+    # Local Y follows each spine bone, and local Z is the chest depth.
+    hips,chest,depth,size={
+        'red':(.874,.802,.869,1.),'blue':(.876,.896,.918,1.024),
+        'guide':(.874,.802,.869,1.),'host':(1.033,.977,1.061,1.022),
+        'ranger':(.929,.867,.916,1.002),'coach':(.876,.896,.918,1.024)
+    }[k]
+    for j,scale in enumerate(((hips,1,1),(chest/hips,1,depth),(1/chest,1,1/depth),
+                              (size*1.031,1.02,1.026))):
+        arm.pose.bones[JOINTS[j]].scale=scale
     rotate(1,(.014,-.044 if red else .048,.019 if red else -.009))
     rotate(3,(.004,.081 if red else -.088,.023 if red else -.015))
     for idx,s in ((4,1),(10,-1)):
@@ -397,5 +446,13 @@ def studio_pose(arm):
         rotate(idx+5,(-.031,0,0))
     for o in arm.children:
         if o.get('part')=='human':
-            o.data.shape_keys.key_blocks['smile'].value=.313
+            keys=o.data.shape_keys.key_blocks
+            cheek,jaw,profile={'red':(.138,-.508,-.111),'guide':(.433,.026,-.329),
+                'host':(-.109,-.127,.513),'blue':(-.109,-.127,.513)}.get(k,(.041,.409,.34))
+            keys['fullCheek'].value=cheek
+            keys['jawLine'].value=.8*jaw
+            keys['profile'].value=profile
+            keys['blink'].value=.051
+            keys['smile'].value=.245
+            keys['relaxHands'].value=.93
         if o.hide_render:o.hide_set(True)
