@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>双岛生活手册 · 双莓岛 10.4</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#faf7ed;--deep:#143f3e;--green:#21685f;--grey:#566963;--sun:#fcda98;--rule:#d7d9c9;--serif:"Songti SC",STSong,"SimSun",serif}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--deep);font:15px/1.66 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:inherit;text-underline-offset:4px}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;padding:0}
+button:disabled{opacity:.5;cursor:default}
+a,button,input,select{touch-action:manipulation}
+:focus-visible{outline:3px solid #e69b42;outline-offset:3px}
+[hidden]{display:none!important}
+.inner{width:min(1330px,92%);margin:auto}
+header{border-bottom:1px solid var(--rule)}
+header .inner,.brand,nav,.line,.spread,.strip,.tools,footer .inner{display:flex;align-items:center}
+header .inner,.line,footer .inner{justify-content:space-between;gap:18px}
+header .inner{min-height:82px}
+.brand{gap:12px;font-family:var(--serif);font-weight:700;font-size:23px;line-height:1.1;letter-spacing:.08em}
+.brand small{display:block;font:600 9px/1.7 system-ui;letter-spacing:.22em;margin-top:3px}
+nav{gap:22px;font-size:14px}
+nav a{text-decoration:none}
+nav a:hover,button.text:hover{color:#a4432c}
+.pill{border-radius:100px;background:var(--deep);color:#fff8e9;display:inline-flex;justify-content:center;align-items:center;padding:10px 21px;font:650 14px/1.55 system-ui;text-decoration:none;gap:16px;min-height:44px}
+.pill:hover{color:#fff;background:var(--green)}
+.eyebrow{letter-spacing:.2em;text-transform:uppercase;font-size:11px;color:#a44f35;font-weight:750;margin:0 0 6px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.24}
+h1{font-size:clamp(34px,4.1vw,55px);letter-spacing:.08em}
+h2{font-size:clamp(26px,2.8vw,40px)}
+.lead{margin:35px 0 21px;align-items:end;flex-wrap:wrap}
+.lead .intro{max-width:490px;font-size:15px;color:var(--grey)}
+.spread{align-items:stretch;border-radius:22px;overflow:hidden;background:var(--deep);color:#fff7e5}
+#large{position:relative;flex:1 1 auto;min-width:0;display:block;overflow:hidden;background:#082c32}
+#large img{display:block;width:100%;height:100%;object-fit:contain}
+#large .zoom{position:absolute;right:16px;top:16px;border-radius:50%;color:#fff;border:1px solid #fff9;width:37px;height:37px;display:grid;place-items:center;background:#102c2e88;font-size:19px}
+#notes{flex:0 0 30%;min-width:285px;padding:clamp(22px,2.5vw,38px);display:flex;flex-flow:column}
+#notes .line{color:#b7d9ce;font-size:13px;letter-spacing:.08em}
+#notes .line b{font-size:15px;color:var(--sun)}
+#notes h2{font-size:clamp(25px,2.08vw,33px);margin:clamp(14px,1.6vw,26px) 0 13px}
+#notes p{color:#e1ebe5;margin-bottom:14px;line-height:1.88}
+#where{display:flex;gap:6px;color:#b7d9ce;font-size:13px;margin:0 0 21px}
+#where:before{content:"";display:block;border-radius:100%;width:7px;height:7px;flex-shrink:0;background:var(--sun);margin-top:7px}
+.step{display:flex;align-items:center;gap:7px;margin-top:auto}
+.step button{font-size:18px;border:1px solid #b0cbc485;background:#194b48;border-radius:50%;width:42px;height:42px}
+.step button:hover{background:var(--green)}
+.step .pill{background:var(--sun);color:#183f3a;margin-right:auto;padding:10px 16px}
+.strip{overflow-x:auto;padding:5px 2px;gap:7px;margin:18px 0 8px;scrollbar-width:thin}
+.strip button{white-space:nowrap;border:1px solid var(--rule);padding:7px 15px;border-radius:999px;font-weight:540}
+.strip button[aria-pressed=true]{background:#e1ecdf;border-color:#749e90}
+#rail{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 11px;scrollbar-color:#90aa9d transparent;scrollbar-width:thin}
+#rail button{position:relative;flex:none;width:clamp(127px,13.4vw,179px);text-align:left}
+#rail img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;border-radius:9px;border:3px solid transparent}
+#rail [aria-current=true] img{border-color:#147468}
+#rail [aria-current=true]{font-weight:750;color:#195951}
+#rail button:hover{color:#9c3b27}
+#rail span{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:13px;padding:3px 2px}
+.text{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+#addresses{margin:36px 0 52px;padding-top:28px;border-top:1px solid var(--rule)}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,20%) minmax(165px,25%) auto;gap:8px;margin:21px 0 9px}
+.tools :is(input,select,button){min-width:0;min-height:46px;border-radius:9px;border:1px solid #bdc9bb;padding:9px 14px;background:#fffef7}
+.tools input{font-size:16px}
+#matches{font-size:13px;color:var(--grey);margin-bottom:12px}
+#result{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.entry{border:1px solid var(--rule);background:#fffef8;border-radius:13px;padding:18px;min-width:0}
+.entry p{font-size:14px;color:var(--grey);margin:5px 0 13px}
+.entry b{font-size:12px;color:var(--green);letter-spacing:.06em}
+.entry h3{font-weight:700;font-size:21px;margin-top:3px;line-height:1.5}
+.entry a{display:inline-block;text-decoration:none;border-radius:8px;padding:7px 10px;margin:3px 4px 3px 0;background:#eaf1e8;color:var(--green);font-size:14px;font-weight:580}
+.entry a:hover{background:#dce9d5}
+.entry details{margin-top:8px;border-top:1px solid #dfe6d9}
+.entry summary{cursor:pointer;font-size:14px;padding-top:9px}
+.entry details div{margin-top:7px}
+.entry small{display:block;color:var(--grey);padding-bottom:5px}
+#pager{justify-content:center;margin-top:21px}
+#pager button{min-width:70px;border:1px solid var(--rule);padding:7px 13px;border-radius:8px}
+footer{border-top:1px solid var(--rule);padding:21px 0 36px;color:var(--grey);font-size:13px}
+footer .inner{flex-wrap:wrap}
+footer a{white-space:nowrap}
+dialog{padding:0;border:none;max-width:97vw;max-height:94vh;border-radius:12px;background:#0e3433;overflow:hidden;color:white}
+dialog::backdrop{background:#092427e8}
+dialog img,video{display:block;max-width:96vw;max-height:91vh}
+dialog button{position:absolute;top:13px;right:13px;border-radius:22px;background:#092427ef;color:white;border:1px solid #ffffffaa;padding:7px 16px;z-index:3}
+@media(max-width:980px){
+ .spread{flex-direction:column}
+ #large img{aspect-ratio:16/9}
+ #notes{padding:19px 25px 22px}
+ #notes h2{margin:10px 0}
+ #notes p{margin-bottom:9px}
+ #where{margin-bottom:11px}
+ .lead{margin-top:26px}
+ .lead .intro{max-width:100%}
+ .tools{grid-template-columns:minmax(0,1fr) minmax(120px,.6fr)}
+ .tools input{grid-column:1/-1}
+ .tools button{grid-column:1/-1;min-height:40px;padding:5px}
+}
+@media(max-width:660px){
+ header .inner{min-height:69px;gap:9px}
+ .brand{font-size:18px;gap:7px}
+ .brand svg{width:34px}
+ .brand small{font-size:7px}
+ nav{gap:11px;font-size:13px}
+ nav .pill{padding:7px 13px;min-height:39px;font-size:13px}
+ nav .text{font-size:13px}
+ #result{grid-template-columns:1fr}
+ #notes{padding:15px 17px 18px}
+ .lead{gap:8px}
+ .lead .intro,#notes p{font-size:14px}
+ .entry{padding:15px}
+ .entry h3{font-size:19px}
+ .strip{margin-top:11px}
+ .strip button{font-size:14px}
+ footer .inner{gap:11px}
+ #addresses{margin-top:19px}
+}
+@media(max-width:420px){.brand small,nav .pill span{display:none}.brand{font-size:17px}header .inner{flex-wrap:wrap;padding-block:9px}.inner{width:93%}nav{gap:8px}.pill{gap:5px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head>
+<body>
+<header><div class="inner">
+<div class="brand"><svg width="47" height="46" viewBox="0 0 50 50" aria-hidden="true">
+<circle fill="#194d47" cx="25" cy="25" r="24"/>
+<path fill="#ffd596" d="M10 29a15 15 0 0130 0z"/>
+<path fill="#194d47" d="M13 31v-7h5v-7h5v14zm13 0V11h5v14h5v6z"/>
+<path fill="none" stroke="#fff3d9" stroke-width="2.3" stroke-linecap="round" d="M7 29q5-3 10 0t10 0t10 0t6 0M13 35q5-3 10 0t10 0t5 0"/></svg>
+<div>双莓岛<small>TWIN BERRY ISLAND</small></div></div>
+<nav><button id="movie" class="text">实机短片</button><a href="#addresses">地址簿</a><a class="pill" href="../双莓岛_一起度假.html"><span>进入</span>游戏 ↗</a></nav></div></header>
+<main class="inner">
+<div class="lead line"><div><p class="eyebrow">Island Journal　/　10.4</p><h1>双岛生活手册</h1></div>
+<p class="intro">从照片出发，或在地址簿里找一间房。单人游戏可以直接到访，双人房里按 <b>O</b> 打开城市导览。</p></div>
+<section class="spread" aria-label="实机图册">
+<button id="large" title="打开大图"><img id="picture" alt=""><span class="zoom">⤢</span></button>
+<div id="notes" aria-live="polite">
+<div class="line"><b id="chapter"></b><span id="counter"></span></div>
+<h2 id="title"></h2><p id="description"></p><span id="where"></span>
+<div class="step"><a id="go" class="pill">到这里 <span>↗</span></a>
+<button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button></div>
+</div>
+</section>
+<div id="groups" class="strip" role="group" aria-label="按章节浏览"></div>
+<div id="rail" aria-label="选择照片"></div>
+<section id="addresses">
+<div class="line"><div><p class="eyebrow">The address book</p><h2>按门牌去逛逛</h2></div><button class="text" id="toTop">回到图册 ↑</button></div>
+<div class="tools">
+<input type="search" autocomplete="off" placeholder="地点、企业、工作内容或房间" id="find" aria-label="搜索地址">
+<select id="type" aria-label="选择类别"></select><select id="district" aria-label="选择地区"></select><button id="clear">清空筛选</button>
+</div>
+<p id="matches" aria-live="polite"></p><div id="result"></div>
+<div class="line" id="pager"><button id="pagePrev">上一页</button><span id="current"></span><button id="pageNext">下一页</button></div>
+</section></main>
+<footer><div class="inner"><span>图册用游戏内机位拍摄。请保留解压后的目录，照片和地址链接会在新标签页打开单机游戏。</span><a href="00_10.3_旅行指南.html">去月牙湾　↗</a></div></footer>
+<dialog id="overlay"><button id="dismiss" aria-label="关闭预览">关闭</button><img id="poster" alt=""><video src="双莓岛_双岛一日.mp4" controls playsinline preload="none" aria-label="双岛一日，无声实机短片"></video></dialog>
+<script>
+'use strict';
+const pictures=/*PHOTO_DATA*/,book=/*PLACES*/;
+const $=id=>document.getElementById(id);
+const entries=new Map(book.map(r=>[r[0],r]));
+const categories=['全部类别','上学就医','银行','交通','社区与住宅','办公','连廊与餐厅','地下河','山头'];
+const url=(id,n)=>'../双莓岛_一起度假.html#city='+encodeURIComponent(id)+(n?'&floor='+n:'');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const region=[...new Set(book.map(r=>r[3]))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
+const groups=[...new Set(pictures.map(p=>p[4]))];
+let index=0;
+function openPage(i,scroll=true){
+   index=(i+pictures.length)%pictures.length;
+   const [src,id,n,title,chapter,desc,scene]=pictures[index];
+   for(const [key,value] of Object.entries({chapter,title,description:desc,counter:String(index+1).padStart(2,'0')+' / '+pictures.length,where:entries.get(id)[3]+'　·　'+scene+(n?'　·　'+n+'F':'')}))$(key).textContent=value;
+   $('go').href=url(id,n);$('go').target='_blank';$('go').rel='noopener';
+   $('picture').src=src;$('picture').alt=title;
+   if($('overlay').open&&!$('poster').hidden){$('poster').src=src;$('poster').alt=title}
+   for(const e of $('rail').children)e.setAttribute('aria-current',e===$('rail').children[index]?'true':'false');
+   for(const e of $('groups').children)e.setAttribute('aria-pressed',String(e.textContent===chapter));
+   if(scroll){
+      for(const e of [$('groups').children[groups.indexOf(chapter)],$('rail').children[index]]){
+         e.parentElement.scrollLeft=e.offsetLeft-e.parentElement.offsetLeft-(e.parentElement.clientWidth-e.offsetWidth)/2
+      }
+   }
+}
+for(const c of groups){
+ const b=document.createElement('button');b.textContent=c;b.onclick=()=>openPage(pictures.findIndex(p=>p[4]===c));$('groups').append(b)
+}
+for(const [i,p] of pictures.entries()){
+ const b=document.createElement('button'),photo=new Image(),caption=document.createElement('span');
+ photo.alt=p[3];photo.src=p[0];photo.loading='lazy';caption.textContent=p[6];
+ b.append(photo,caption);b.onclick=()=>openPage(i);$('rail').append(b)
+}
+$('next').onclick=()=>openPage(index+1);$('prev').onclick=()=>openPage(index-1);
+const dialog=$('overlay'),film=dialog.querySelector('video');
+function show(video){
+  film.hidden=!video;$('poster').hidden=video;
+  if(!video){$('poster').src=pictures[index][0];$('poster').alt=pictures[index][3]}
+  dialog.showModal();if(video)film.play().catch(()=>{})
+}
+dialog.onclose=()=>film.pause();$('dismiss').onclick=()=>{film.pause();dialog.close()};
+$('large').onclick=()=>show(false);$('movie').onclick=()=>show(true);
+addEventListener('keydown',e=>{
+ if(e.target.matches('input,select,video')||dialog.open&&film.hidden===false)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){openPage(index+(e.key==='ArrowLeft'?-1:1));e.preventDefault()}
+});
+$('toTop').onclick=()=>window.scrollTo(0,0);
+function fillSelect(s,rows){for(const [value,title] of rows)s.add(new Option(title,value))}
+fillSelect($('type'),categories.map((t,i)=>[i,t]).filter(([k])=>!k||book.some(r=>r[1]===k)));
+fillSelect($('district'),[['','所有地区'],...region.map(q=>[q,q])]);
+let page=0;
+const fold=x=>String(x||'').toLowerCase().replace(/[\s·　]/g,'').replace(/(\d+)(?:层|楼)/g,'$1f');
+const tags=book.map(([id,g,name,district,desc,layers,extra])=>fold([name,categories[g],district,desc,extra,...layers.map(l=>l[0]+'F'+l[1]+l[2])].join(' ')));
+const jump=(id,n,caption)=>`<a href="${esc(url(id,n))}" target="_blank" rel="noopener">${esc(caption)}　↗</a>`;
+function directory(p){
+  const words=$('find').value.trim().split(/\s+/).map(fold).filter(Boolean),d=$('district').value,g=+$('type').value;
+  const found=book.filter((r,i)=>(!g||g===r[1])&&(!d||r[3]===d)&&words.every(w=>tags[i].includes(w)));
+  const pages=Math.max(1,Math.ceil(found.length/8));page=Math.min(pages-1,Math.max(0,p));
+  $('matches').textContent='共 '+found.length+' 处　·　点地址前往，展开楼层可以直接到候梯厅。';
+  $('result').innerHTML=found.slice(page*8,page*8+8).map(([id,group,name,area,desc,levels])=>{
+    const detail=levels.length<2?'':`<details><summary>查看 ${levels.length} 层</summary><div>${levels.map(([n,l,v])=>jump(id,n,n+'F '+l)+(v&&v!==l?'<small>'+esc(v)+'</small>':'')).join('')}</div></details>`;
+    return `<article class="entry"><b>${esc(area)}　 /　${categories[group]}</b><h3>${esc(name)}</h3><p>${esc(desc)}</p>${jump(id,0,group===3?'前往车站':'前往此处')}${detail}</article>`
+  }).join('')||'<p>没有找到。试试地名、行业或更短的关键词。</p>';
+  $('pager').hidden=pages<2;$('pagePrev').disabled=page===0;$('pageNext').disabled=page===pages-1;$('current').textContent=(page+1)+' / '+pages
+}
+for(const id of ['type','district','find'])$(id).oninput=()=>directory(0);
+$('clear').onclick=()=>{$('type').value='0';$('find').value=$('district').value='';directory(0)};
+for(const [id,k] of [['pagePrev',-1],['pageNext',1]])$(id).onclick=()=>{directory(page+k);$('addresses').scrollIntoView({block:'start'})};
+openPage(0,false);directory(0);
+</script>
+</body></html>

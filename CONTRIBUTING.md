@@ -123,3 +123,20 @@ git push --atomic origin main v10.3.1
 在完整版根目录执行 `node 源码/检查工具/album103.cjs`。默认通过四种视口检查旅行指南、三本实拍册、短片和四幅地图，再从桌面和模拟触屏分别前往双帆环岛、鹭湾弧桥。设置 `BOOK_ONLY=1` 可以跳过启动游戏。设置 `OUT` 可以另存截图。若浏览器缺少 H.264 解码器，用 `CHROME_BIN` 指向本地可播放视频的浏览器。往期图鉴与短片另用 `node 源码/检查工具/album10.cjs` 检查。
 
 10.3 的游戏包与完整版都包含四张导览图。图鉴用相对路径访问地图和游戏页，解压后应保留目录结构。将第十版图鉴链接到别的版本前，应再次检查全部地标和房间入口。
+
+## 10.4 的检查入口
+
+按 [协作说明](agent.md) 确定任务范围、技术支持与复核分工。生成游戏后，在仓库根目录进行所涉模块的验证。
+
+```sh
+node 源码/检查工具/districts.cjs controls104 travel104 city104 jobs104 public104 homes104
+ONLY=city104 node 源码/检查工具/pair.cjs
+node 源码/检查工具/residenceRights104.cjs
+node 源码/检查工具/player104.cjs
+node 源码/检查工具/wealth104_browser.cjs
+python3 -B 源码/检查工具/wealth104_test.py
+```
+
+在项目根目录执行 `python3 tools/city_album104.py`，从 `docs/城居104` 的游戏实拍和地址数据重建离线手册。完整包包含 `实机预览/双莓岛_双岛一日.mp4`。运行 `node 源码/检查工具/album104.cjs` 检查触屏、楼层跳转链接、插图解码和影片播放。没有影片的源码目录可以先设置 `SKIP_VIDEO=1` 只测手册。
+
+`本机素材` 目录、个人资料和生成的游戏页不入库。打包应从标签重新导出并检查，不要把开发机的单机页面当作公开版直接上传。
