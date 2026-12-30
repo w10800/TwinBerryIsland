@@ -210,3 +210,29 @@ body[data-activity="moonDate103"] #tripTitle{max-width:calc(100vw - 90px);font-s
   #content .bayVisits .bayFind input{padding:7px}
   .bayStops{max-height:max(155px,43dvh)}
 }
+
+/* Keep the street directory in the existing travel journal. */
+#content .bayLinks103{grid-template-columns:repeat(3,minmax(0,1fr))}
+#content #roadsLink103{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 9px;width:100%;background:#294760;color:#fff6dc;border:1px solid #547387;margin:2px auto 12px;border-radius:12px}
+#content #roadsLink103 span{color:#c9e6f5;font-size:.83em;font-weight:400}
+#content #roadsLink103:hover{background:#345e81}
+#content .roadCount103{font-size:13px;line-height:1.5;color:#465f58;margin:4px 0 12px}
+#content .roadStops103{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-height:52dvh;gap:15px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 3px 6px 1px}
+#content .roadStops103 button{box-sizing:border-box;padding:0 0 10px;overflow:hidden;min-width:0;background:#f4efe3;border:1px solid #c9cfbe;color:#1d433e;border-radius:12px;text-align:left;display:block;white-space:normal}
+#content .roadStops103 button:hover,#content .roadStops103 button:focus-visible{background:#e4efdf;border-color:#457465}
+#content .roadStops103 img{display:block;width:100%;height:auto;aspect-ratio:344/176;background:#dddfce}
+#content .roadStops103 :is(b,small){display:block;padding:0 11px;white-space:normal}
+#content .roadStops103 b{font-size:14px;line-height:1.46;margin:8px 0 2px}
+#content .roadStops103 small{font-size:12px;color:#476459}
+@media(max-width:620px){
+ #content .bayLinks103 button:is(#moonDatesLink,#roadsLink103,#visitBayLink){font-size:14px;display:flex;flex-direction:column;gap:3px;margin:0 0 10px;padding:8px 1px;letter-spacing:0;white-space:nowrap;line-height:1.36}
+ #content .roadStops103{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #content .roadStops103 :is(b,small){padding:0 8px}
+ #content .roadStops103 b{font-size:13px}
+}
+@media(max-height:490px){
+ #content .roadStops103{grid-template-columns:repeat(4,minmax(0,1fr));max-height:45dvh;gap:9px}
+ #content .roadStops103 img{height:clamp(50px,19dvh,88px);object-fit:cover}
+ #content .roadIndex103 .baySections{margin:6px 0}
+ #content .roadIndex103 .roadCount103{margin:3px 0 6px}
+}

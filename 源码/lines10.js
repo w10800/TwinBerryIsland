@@ -18,6 +18,22 @@ const IslandLines10=(()=>{
     for(let i=0;i<=n;i++)pts.push(xy(at(len*(i/n))));
     return pts
  };
+ // The town vertex is the guide, whereas a coach trip starts and ends
+ // at a curb. Reuse the very same walk that board() will play, including
+ // the assigned seat and the approach from a different line's platform.
+ function curbPath(terminal,origin,seat){
+    const a=Liner100.access(terminal,{x:origin.x,z:origin.z,yaw:origin.yaw??0},seat);
+    const points=a.path.map(p=>({x:p.x,y:terminal.q.G,z:p.z}));
+    points.push(a.dest);
+    return {points,metres:a.length,seconds:a.duration}
+ }
+ // Map the actual outbound carriageway, the approaches inside both
+ // districts and the full turnaround, in travel order for each direction.
+ function coachTrace(a){
+    const row=a.data,points=[];
+    for(let i=0;i<row.length;i+=9)points.push([row[i+2],row[i+4]]);
+    return points
+ }
  let graph=null;
  function survey(){
     if(graph)return graph;
@@ -118,11 +134,9 @@ const IslandLines10=(()=>{
           // Timetables start at the curb. Include the actual walk from
           // the town's information point, across the widened junction, in
           // the journey estimate and when comparing routes with a transfer.
-          const access=Liner100.access(a,{x:from.x,z:from.z,yaw:0},0);
-          const edge=link(from,to,line,a.length,a.time+access.duration,()=>Liner100.board(a.index),()=>{
-             const pts=l.road.points.map(q=>[q[0],q[1]]);
-             return a===l.a?pts:pts.reverse()
-          },{town:a,arrival:b,via:a.dir+'口'});
+          const boarding=curbPath(a,from,0);
+          const edge=link(from,to,line,a.length,a.time+boarding.seconds,()=>Liner100.board(a.index),
+             ()=>coachTrace(a),{town:a,arrival:b,via:a.dir+'口',boarding});
           if(a===l.a)traces.push(edge)
        }
     }
@@ -663,6 +677,34 @@ const IslandLines10=(()=>{
     if(id==='pin'&&customSpot)return {...customSpot,y:customSpot.level};
     return station(id)
  }
+ // Graph costs are canonical. Individual journeys can start at a curb,
+ // or go straight from one platform to the next. Never mutate a shared edge.
+ function coachTransfers(legs,start,seat){
+    const out=[];
+    for(let j=0;j<legs.length;j++){
+       const e=legs[j];
+       if(!e.town){out.push(e);continue}
+       const previous=out.at(-1);
+       let origin=e.from;
+       if(previous?.town)origin=Liner100.curb(previous.arrival,seat);
+       else if(!j||j===1&&previous?.heading){
+          const near=p=>abs(start.y-p.y)<1.12&&gap(start,p)<3.92;
+          if(abs(start.y-e.from.y)<1.17&&gap(start,e.from)<4.11||Liner100.byTown.get(e.town.q.key).some(near)){
+             if(previous?.heading)out.pop();
+             origin=start
+          }
+       }
+       const boarding=curbPath(e.town,origin,seat);
+       out.push({...e,boarding,seconds:e.town.time+boarding.seconds});
+       if(legs[j+1]?.town)continue;
+       // Walk back along the signed approaches from the actual alighting
+       // curb. This also covers a subsequent meadow path or on-foot transfer.
+       const exit=curbPath(e.arrival,e.to,seat),points=exit.points.reverse();
+       if(exit.metres>.18)out.push({from:points[0],to:e.to,metres:exit.metres,seconds:exit.metres/3.84,
+          points,curbExit:true,label:'沿人行道到街区导览',curve:()=>points.map(xy)})
+    }
+    return out
+ }
  function find(id,origin=P){
     const dest=objective(id);
     if(!dest)return null;
@@ -706,18 +748,20 @@ const IslandLines10=(()=>{
     if(direct)legs=[travel];
     else legs=legs.filter(e=>!e.heading||e.metres>2.49);
     if(!legs.length)legs=[travel];
+    if(legs.some(e=>e.town))legs=coachTransfers(legs,start,state.seat);
     const lastLeg=legs.at(-1);
-    if(lastLeg.line&&lastLeg.arrival&&gap(lastLeg.arrival,dest)>3.12){
+    if(lastLeg.line&&!lastLeg.town&&lastLeg.arrival&&gap(lastLeg.arrival,dest)>3.12){
        // The physical alighting kerb can face away from the guide post.
        // Keep the final crosswalk visible after leaving the bus.
        const a=lastLeg.to,len=gap(lastLeg.arrival,dest);
        legs.push({from:a,to:dest,metres:len,seconds:len/3.84,points:[a],
-          label:lastLeg.town?'沿人行道到街区导览':'沿斑马线到目的站台',
+          label:'沿斑马线到目的站台',
           curve:()=>[xy(lastLeg.arrival),xy(dest)]})
     }
     let fare=0,metres=0,seconds=0,walk=0;
     for(const e of legs){
        metres+=e.metres;seconds+=e.seconds;
+       if(e.boarding){walk+=e.boarding.metres;metres+=e.boarding.metres}
        if(e.line)fare+=e.line.fare;
        else walk+=e.metres
     }

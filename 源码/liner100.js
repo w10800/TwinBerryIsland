@@ -616,13 +616,13 @@ const Liner100=(()=>{
    if(!routes?.length)return false;
    const items=routes.map(a=>{
      const b=a.to,km=(a.length/1000).toFixed(1),minutes=Math.ceil((a.time-dwell)/60);
-     return [b.q.name+'　'+a.line.code,a.dir+'口 · '+km+' 公里 · 约 '+minutes+' 分钟 · '+(a===at?'本站上车':'步行至站台'),()=>board(a.index),a===at]
+     return [b.q.name+'　'+a.line.code,a.dir+'口 · '+km+' 公里 · 车程约 '+minutes+' 分钟 · '+(a===at?'本站上车':'步行至站台'),()=>board(a.index),a===at]
    });
    if(Trips.peer()?.kind==='townLiner'&&Trips.canJoin())items.unshift(['与同伴同乘','加入同一辆观光车',()=>Trips.join(),true]);
    Trips.pick(q.name+' · 城际观光','免费双向接驳。选邻镇后自动步行至站台，约每 20 秒一班。下车后在站牌换乘。',items);
    return true
  }
  Trips.receivers.townLiner=p=>board(p.from,p);
- return {root,lines,stops,byTown,menu,board,tick,contact,ceiling,alignment:sample,curb,landing,access,next,seat,batches,pool}
+ return {root,lines,stops,byTown,menu,board,tick,contact,ceiling,alignment:sample,curb,landing,access,next,seat,batches,pool,dwell}
 })();
 partial9.liner=Liner100;

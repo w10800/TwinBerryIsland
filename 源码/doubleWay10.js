@@ -224,7 +224,9 @@ const DoubleWay10=(()=>{
    const stone=0xb5aaa0,black=0x3d5258;
    const info={x,z,y:Y,X,Z,W,D,arms:[]};v.junctions.push(info);
    for(const target of [kit,past]){
-     target.horizontal(x,Y+.012,z,2*X,2*Z,black,-2);
+     // The Sail return crosses this box on the same 9 mm wearing
+     // course as the two straight approaches and the vehicle survey.
+     target.horizontal(x,Y+(v.walk?.009:.012),z,2*X,2*Z,black,-2);
      for(let k of [-1,1])for(let j of [-1,1]){
         const centre=[k*(W+corner),j*(D+corner)];
         const p=(a,r,raise)=>[x+centre[0]-k*r*cos(a),Y+raise,z+centre[1]-j*r*sin(a)];

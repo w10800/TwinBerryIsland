@@ -1,21 +1,21 @@
 {
  "meshes": {
   "CoveBack_LOW": {
-   "count": 547,
-   "tri": 832,
-   "minArea": 0.00050637034765784,
-   "minUV": 0.08548903438938282,
+   "count": 671,
+   "tri": 1012,
+   "minArea": 0.00001064522301241766,
+   "minUV": 0.0023101815222617006,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.00010399694499163559
+   "along": 0.00010660645397647661
   },
   "CoveSeat_LOW": {
-   "count": 350,
-   "tri": 518,
-   "minArea": 0.00020924133746344823,
-   "minUV": 0.01835164253725452,
+   "count": 422,
+   "tri": 632,
+   "minArea": 0.0001997358084799782,
+   "minUV": 0.06730127334594727,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
@@ -23,21 +23,21 @@
    "along": 0.00011304057363270559
   },
   "DuneBack_LOW": {
-   "count": 671,
-   "tri": 1022,
-   "minArea": 0.0007292598241887771,
-   "minUV": 0.09136257574900242,
+   "count": 815,
+   "tri": 1244,
+   "minArea": 0.000011568298180719694,
+   "minUV": 0.002510591620193736,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.00011328232274809835
+   "along": 0.00012628647539525417
   },
   "DuneSeat_LOW": {
-   "count": 702,
-   "tri": 1038,
-   "minArea": 0.0002514236053803984,
-   "minUV": 0.019083758602391754,
+   "count": 844,
+   "tri": 1264,
+   "minArea": 0.00022119616349637578,
+   "minUV": 0.07607007026672363,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
@@ -45,21 +45,21 @@
    "along": 0.00011069076618608342
   },
   "LeafBack_LOW": {
-   "count": 609,
-   "tri": 928,
-   "minArea": 0.0002397573847615994,
-   "minUV": 0.07111217081546783,
+   "count": 744,
+   "tri": 1128,
+   "minArea": 0.00004213215092003738,
+   "minUV": 0.010357582592405379,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.0001125292860626459
+   "along": 0.00011098373204720957
   },
   "LeafSeat_LOW": {
-   "count": 348,
-   "tri": 518,
-   "minArea": 0.0003890322635256519,
-   "minUV": 0.019930160859985335,
+   "count": 422,
+   "tri": 632,
+   "minArea": 0.00026540100832084696,
+   "minUV": 0.09232568740844727,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
@@ -67,10 +67,10 @@
    "along": 0.00010735205354461819
   },
   "ShoreBack_LOW": {
-   "count": 734,
-   "tri": 1118,
-   "minArea": 0.0006540807891219974,
-   "minUV": 0.08479001448222334,
+   "count": 888,
+   "tri": 1360,
+   "minArea": 0.00001126445709331847,
+   "minUV": 0.0024446250918117585,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
@@ -78,10 +78,10 @@
    "along": 0.00010282973513664473
   },
   "ShoreSeat_LOW": {
-   "count": 694,
-   "tri": 1038,
-   "minArea": 0.00037596615868205647,
-   "minUV": 0.019964939830742878,
+   "count": 844,
+   "tri": 1264,
+   "minArea": 0.0002680764284040899,
+   "minUV": 0.09326171875,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
@@ -89,20 +89,20 @@
    "along": 0.0001212800482406351
   },
   "CoveBack_NEAR": {
-   "count": 1316,
-   "tri": 2170,
-   "minArea": 0.00019118158355428046,
-   "minUV": 0.03079953616236253,
+   "count": 1687,
+   "tri": 2732,
+   "minArea": 0.00003761395922224727,
+   "minUV": 0.0002887883304083516,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.00010779791963066998
+   "along": 0.00011767818061692026
   },
   "CoveSeat_NEAR": {
-   "count": 847,
-   "tri": 1324,
-   "minArea": 0.0000643347162949895,
+   "count": 1114,
+   "tri": 1766,
+   "minArea": 0.000055408944676855725,
    "minUV": 0.004191273589242428,
    "flipped": 0,
    "uvFlip": 0,
@@ -111,54 +111,54 @@
    "along": 0.00011969714708987
   },
   "DuneBack_NEAR": {
-   "count": 1616,
-   "tri": 2674,
-   "minArea": 0.00021622541660301764,
-   "minUV": 0.0015706760468674474,
+   "count": 2044,
+   "tri": 3364,
+   "minArea": 0.00004232694541793425,
+   "minUV": 0.0003407175445317989,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.0001085417983870407
+   "along": 0.00011275908709573734
   },
   "DuneSeat_NEAR": {
-   "count": 1698,
-   "tri": 2648,
+   "count": 2232,
+   "tri": 3532,
    "minArea": 0.00006113257258322061,
    "minUV": 0.01618282010713301,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.00011644948983335901
+   "along": 0.00012451083431042065
   },
   "LeafBack_NEAR": {
-   "count": 1453,
-   "tri": 2422,
-   "minArea": 0.00019144223200462734,
-   "minUV": 0.03512894689515633,
+   "count": 1856,
+   "tri": 3048,
+   "minArea": 0.00003216508015456837,
+   "minUV": 0.00026773276204039576,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.0001211333409472104
+   "along": 0.0001118933350658935
   },
   "LeafSeat_NEAR": {
-   "count": 847,
-   "tri": 1324,
-   "minArea": 0.0001076920018594996,
-   "minUV": 0.025596369076993142,
+   "count": 1113,
+   "tri": 1766,
+   "minArea": 0.00007983448628689703,
+   "minUV": 0.023081421852111816,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.00010813755536354108
+   "along": 0.00010568636042124235
   },
   "ShoreBack_NEAR": {
-   "count": 1760,
-   "tri": 2926,
-   "minArea": 0.0001997528196787658,
-   "minUV": 0.03512637678795727,
+   "count": 2234,
+   "tri": 3682,
+   "minArea": 0.00003937076067165295,
+   "minUV": 0.00030084724949119845,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
@@ -166,67 +166,232 @@
    "along": 0.00012290632161165993
   },
   "ShoreSeat_NEAR": {
-   "count": 1681,
-   "tri": 2648,
-   "minArea": 0.0001110787291798596,
-   "minUV": 0.02573069900245173,
+   "count": 2226,
+   "tri": 3532,
+   "minArea": 0.00008078325336506752,
+   "minUV": 0.010744235295533144,
    "flipped": 0,
    "uvFlip": 0,
    "tiny": 0,
    "zeroUV": 0,
-   "along": 0.00011064167812491199
+   "along": 0.0001227558345220925
   }
  },
  "tiers": {
   "Cove_LOW": {
    "width": 1.366,
-   "vertices": 897,
-   "triangles": 1350,
-   "bytes": 17529
+   "vertices": 1093,
+   "triangles": 1644,
+   "bytes": 21349
   },
   "Cove_NEAR": {
    "width": 1.366,
-   "vertices": 2163,
-   "triangles": 3494,
-   "bytes": 47800
+   "vertices": 2801,
+   "triangles": 4498,
+   "bytes": 63256
   },
   "Leaf_LOW": {
    "width": 1.981,
-   "vertices": 957,
-   "triangles": 1446,
-   "bytes": 18723
+   "vertices": 1166,
+   "triangles": 1760,
+   "bytes": 22794
   },
   "Leaf_NEAR": {
    "width": 1.981,
-   "vertices": 2300,
-   "triangles": 3746,
-   "bytes": 50757
+   "vertices": 2969,
+   "triangles": 4814,
+   "bytes": 67140
   },
   "Dune_LOW": {
    "width": 2.776,
-   "vertices": 1373,
-   "triangles": 2060,
-   "bytes": 26818
+   "vertices": 1659,
+   "triangles": 2508,
+   "bytes": 32448
   },
   "Dune_NEAR": {
    "width": 2.776,
-   "vertices": 3314,
-   "triangles": 5322,
-   "bytes": 72885
+   "vertices": 4276,
+   "triangles": 6896,
+   "bytes": 96857
   },
   "Shore_LOW": {
    "width": 3.621,
-   "vertices": 1428,
-   "triangles": 2156,
-   "bytes": 27941
+   "vertices": 1732,
+   "triangles": 2624,
+   "bytes": 33884
   },
   "Shore_NEAR": {
    "width": 3.621,
-   "vertices": 3441,
-   "triangles": 5574,
-   "bytes": 76002
+   "vertices": 4460,
+   "triangles": 7214,
+   "bytes": 101213
   }
  },
- "glb": 951968,
- "jsBytes": 456679
+ "glb": 1198488,
+ "jsBytes": 590662,
+ "master": "4d94931352a7ad99b0157ffe268e39b7579227bd4182c09aca2ef61e37f8e1ba",
+ "glbSHA256": "76ade3d7ea300ca78b63d265da2efa6465e06a417179e0674d64a64ff6a941b9",
+ "moduleSHA256": "d065282f227a2d4356be8e708a96443a1b3b6de133e4022347400ef2d2b5e2db",
+ "protected": {
+  "CoveBack_LOW": {
+   "fixed": 140,
+   "lost": 0,
+   "before": 70,
+   "after": 70,
+   "materialLost": 0,
+   "triangles": 1012,
+   "minArea": 0.00001064522257365752,
+   "ratio": 0.764
+  },
+  "CoveSeat_LOW": {
+   "fixed": 128,
+   "lost": 0,
+   "before": 64,
+   "after": 64,
+   "materialLost": 0,
+   "triangles": 632,
+   "minArea": 0.00019973581947851926,
+   "ratio": 0.764
+  },
+  "DuneBack_LOW": {
+   "fixed": 172,
+   "lost": 0,
+   "before": 86,
+   "after": 86,
+   "materialLost": 0,
+   "triangles": 1244,
+   "minArea": 0.000011568297850317322,
+   "ratio": 0.764
+  },
+  "DuneSeat_LOW": {
+   "fixed": 256,
+   "lost": 0,
+   "before": 128,
+   "after": 128,
+   "materialLost": 0,
+   "triangles": 1264,
+   "minArea": 0.00022119618370197713,
+   "ratio": 0.764
+  },
+  "LeafBack_LOW": {
+   "fixed": 156,
+   "lost": 0,
+   "before": 78,
+   "after": 78,
+   "materialLost": 0,
+   "triangles": 1128,
+   "minArea": 0.00004213215288473293,
+   "ratio": 0.764
+  },
+  "LeafSeat_LOW": {
+   "fixed": 128,
+   "lost": 0,
+   "before": 64,
+   "after": 64,
+   "materialLost": 0,
+   "triangles": 632,
+   "minArea": 0.00026540100225247443,
+   "ratio": 0.764
+  },
+  "ShoreBack_LOW": {
+   "fixed": 188,
+   "lost": 0,
+   "before": 94,
+   "after": 94,
+   "materialLost": 0,
+   "triangles": 1360,
+   "minArea": 0.000011264456588833127,
+   "ratio": 0.764
+  },
+  "ShoreSeat_LOW": {
+   "fixed": 256,
+   "lost": 0,
+   "before": 128,
+   "after": 128,
+   "materialLost": 0,
+   "triangles": 1264,
+   "minArea": 0.0002680764300748706,
+   "ratio": 0.764
+  },
+  "CoveBack_NEAR": {
+   "fixed": 347,
+   "lost": 0,
+   "before": 207,
+   "after": 207,
+   "materialLost": 0,
+   "triangles": 2732,
+   "minArea": 0.00003761385232792236,
+   "ratio": 0.521
+  },
+  "CoveSeat_NEAR": {
+   "fixed": 320,
+   "lost": 0,
+   "before": 192,
+   "after": 192,
+   "materialLost": 0,
+   "triangles": 1766,
+   "minArea": 0.00005540894198929891,
+   "ratio": 0.552
+  },
+  "DuneBack_NEAR": {
+   "fixed": 427,
+   "lost": 0,
+   "before": 255,
+   "after": 255,
+   "materialLost": 0,
+   "triangles": 3364,
+   "minArea": 0.00004232694482197985,
+   "ratio": 0.521
+  },
+  "DuneSeat_NEAR": {
+   "fixed": 640,
+   "lost": 0,
+   "before": 384,
+   "after": 384,
+   "materialLost": 0,
+   "triangles": 3532,
+   "minArea": 0.00006113258132245392,
+   "ratio": 0.552
+  },
+  "LeafBack_NEAR": {
+   "fixed": 387,
+   "lost": 0,
+   "before": 231,
+   "after": 231,
+   "materialLost": 0,
+   "triangles": 3048,
+   "minArea": 0.00003216508048353717,
+   "ratio": 0.521
+  },
+  "LeafSeat_NEAR": {
+   "fixed": 320,
+   "lost": 0,
+   "before": 192,
+   "after": 192,
+   "materialLost": 0,
+   "triangles": 1766,
+   "minArea": 0.00007983448449522257,
+   "ratio": 0.552
+  },
+  "ShoreBack_NEAR": {
+   "fixed": 467,
+   "lost": 0,
+   "before": 279,
+   "after": 279,
+   "materialLost": 0,
+   "triangles": 3682,
+   "minArea": 0.000039370759623125196,
+   "ratio": 0.521
+  },
+  "ShoreSeat_NEAR": {
+   "fixed": 640,
+   "lost": 0,
+   "before": 384,
+   "after": 384,
+   "materialLost": 0,
+   "triangles": 3532,
+   "minArea": 0.00008078325481619686,
+   "ratio": 0.552
+  }
+ }
 }

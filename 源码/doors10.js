@@ -144,8 +144,11 @@ const Doors10=(()=>{
  }
 
  for(const m of Galleria10.malls){
-   add('arcadeEntry_'+m.q.key,'galleria',m.gate.x,m.G,m.gate.t+.34,PI,8.42,3.878,
-      {name:m.title,track:-.224,tint:m.style.stone})
+   const gate=add('arcadeEntry_'+m.q.key,'galleria',m.gate.x,m.G,m.gate.t+.34,PI,8.42,3.878,
+      {name:m.title,track:-.224,tint:m.style.stone});
+   // The forecourt sidewalk is 5.41–6.02 m from the first track. Begin
+   // opening on the curb approach, before a walker reaches that path.
+   gate.playerLead=7
  }
  // Every state is bounded by the swept width of the actual leaves. The
  // inner leaf moves fastest; outer leaves park on separate parallel rails.
@@ -234,7 +237,11 @@ const Doors10=(()=>{
      const cushion=visual?.39:passenger?.97:1.16;
      const clearance=visual?.19:passenger?.66:.85;
      const urgent=ease((lead-dist)/max(.1,lead-cushion));
-     floorOpen=max(floorOpen,urgent*min(1,(u+clearance)/(half+.076)));
+     // The mall bookmark lands just inside a four-leaf gate. Size the
+     // opening by the remaining run-up as well as the person's width,
+     // so a rider can leave without a last-substep jump to full travel.
+     const wideApproach=r.kind==='galleria'&&!passenger&&!visual;
+     floorOpen=max(floorOpen,wideApproach?urgent:urgent*min(1,(u+clearance)/(half+.076)));
      if(dist<cushion)floorOpen=1
    }
    sense(P,false,false);sense(state.peer,false,false);
@@ -575,7 +582,11 @@ const Doors10=(()=>{
  // Only query a door when a substep is within one reach of its track.
  // The sensor still gets the previous foot pose if the display missed a frame.
  const sweepCells=new Map(),strideCell=12,stepKey=(x,z)=>Math.floor(x/strideCell)*16384+Math.floor(z/strideCell);
- for(const r of all)if(r.kind==='kite'){
+ // Public moving panes only. Keep private room locks, the keyed salon
+ // sliders and the open food colonnade on their own existing rules.
+ const indexed=r=>r.kind==='kite'||r.kind==='galleria'||r.kind==='mall'||
+    r.kind==='arcade'||r.kind==='port'||r.id==='crescent'||r.id==='crescentNorth';
+ for(const r of all)if(indexed(r)){
     const w=r.half+1.4;
     for(let u=Math.floor((r.x-w)/strideCell);u<=Math.floor((r.x+w)/strideCell);u++)
      for(let v=Math.floor((r.z-w)/strideCell);v<=Math.floor((r.z+w)/strideCell);v++){

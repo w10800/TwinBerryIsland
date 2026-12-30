@@ -265,18 +265,41 @@ const Retreat10=(()=>{
  function act(x,y,z,title,fn,range=2.2,ok=null){
   actions.push(R8.action(X+x,y,Z+z,range,title,fn,()=>abs(P.y-y)<1.32&&(!ok||ok()),.571))
  }
- function sit(title,x,eyeY,z,yaw,pitch=-.1,fov=64,suite=null){
+ function sit(title,x,eyeY,z,yaw,pitch=-.1,fov=64,suite=null,teaDeck=false){
   const s={kind:'rest9',title,pad:true,exit:{...P},buttons:[['KeyE','起身',()=>Trips.leave(true),'main'],['Space','拍照',()=>Trips.snapshot(title)]]};
-  let reverse=false;
+  let reverse=false,lookingDown=false,readingCard=false;
+  if(teaDeck){
+   const centre=()=>{s.pan=s.tilt=0;optics.reset()};
+   s.buttons.splice(1,0,['KeyQ',()=>lookingDown&&!readingCard?'回望海面':'近看茶席',()=>{
+      lookingDown=readingCard||!lookingDown;readingCard=false;centre()
+   }],['KeyR',()=>readingCard?'放下小笺':'读小笺',()=>{
+      readingCard=!readingCard;centre()
+   }]);
+  }
   if(suite)s.buttons.splice(1,0,['KeyQ',()=>reverse?'换回窗边':'换到对席',()=>{
    if(!stays(suite)){Trips.leave(true);return}
    reverse=!reverse;s.pan=s.tilt=0;optics.reset()
   }]);
   s.tick=(dt,j)=>{
    s.pan+=dt*j.h;s.tilt=clamp(s.tilt+dt*j.v,-1.07,1.04);
-   Trips.status(title,suite?'Q 换座 · 拖动环顾 · 空格拍照 · E 起身':'拖动环顾 · 空格拍照 · E 起身')
+   const text=teaDeck?(x<0?'西座':'东座')+' · '+(readingCard?'等月来信':lookingDown?'星盘茶席':'看海'):title;
+   Trips.status(text,teaDeck?(touchMode?'拖动环顾，轻点下方按钮换取景':'Q 换取景 · R 读笺 · 空格留影 · E 起身'):
+     suite?'Q 换座 · 拖动环顾 · 空格拍照 · E 起身':'拖动环顾 · 空格拍照 · E 起身')
   };
   s.lens=t=>{
+   if(teaDeck){
+      // A narrow portrait crop of the sea-facing view loses the opposite
+      // cup. Frame the two handles and the note from the same seated eye.
+      const aspect=innerWidth/innerHeight,portrait=aspect<1;
+      const wide=R8.smooth(1.02,1.72,aspect);
+      const seaAngle=PI+(yaw-PI)*(.027+.973*wide);
+      const angle=lookingDown||readingCard?PI:seaAngle;
+      const dip=readingCard?-.531:lookingDown?-.451:L(-.326,pitch,wide);
+      const fit=(v,minV)=>max(minV,min(89,2*Math.atan(v/aspect)*180/PI))-(portrait?11:0);
+      const lens=readingCard?fit(.126,9.7):lookingDown?fit(.324,31.6):fov;
+      Trips.camera(X+x,eyeY+.004*sin(t*1.9),Z+z,angle+s.pan,dip+s.tilt,lens);
+      return
+   }
    const a=reverse&&suite.salon.opposite;
    if(a)Trips.camera(X+a.x,eyeY+.004*sin(t*1.9),Z+a.z,a.yaw+s.pan,a.pitch+s.tilt,62);
    else Trips.camera(X+x,eyeY+.004*sin(1.9*t),Z+z,yaw+s.pan,pitch+s.tilt,fov)
@@ -2121,8 +2144,6 @@ const Retreat10=(()=>{
     p.font='14px Georgia';p.fillText('S   •   1 8 0 °',264,231)
    },PI,-1.31,448);
    solid(x,y,z,1.19,1.088,.746);
-   pot(d,k*5.713,y+.479,4.486,0x528294);
-   patisserie(d,k*5.713+.072,y+.479,5.107,k>0?1:0)
   }
  }
 
@@ -4514,12 +4535,11 @@ const Retreat10=(()=>{
    }
   }
   sail(m,72);sail(distance,24,true);
+  MoonDeck46.install({roof,layer,finish,cushion,turned});
   for(let k of sides){
    const x=k*5.713;
-   bench(detail,x,y,3.126,3.819,sky);
-   tea(detail,x,y,4.811,.717);
    solid(x,y,3.126,3.816,1.017,1.073);solid(x,y,4.811,1.392,.512,1.401);
-   act(k*3.257,y,3.685,'望月台 · 倚海小坐',()=>sit('望月台 · 海风',x,y+1.31,3.213,PI+k*.431,-.185),1.891);
+   act(k*3.257,y,3.685,'望月台 · 倚海小坐',()=>sit('望月台 · 海风',x,y+1.31,3.213,PI+k*.431,-.185,64,null,true),1.891);
    oval(m,10.793*k,y,-1.605,1.882,.67,5.921,.921,pearl,stone,6);
    solid(10.793*k,y,-1.605,1.843,1.08,5.943);
    for(let j=0;j<7;j++)frond(detail,10.793*k,y+.656,-3.551+.677*j,1.08+.6*hash(j,6),14,j,true);

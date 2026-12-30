@@ -549,8 +549,11 @@ const Boulevard10=(()=>{
     block(x,z,.8*R,.8*R,0,y+.85,y+1.28+H,'monument')
  }
  function circleGuides(q,n,kit,past){
-    const a=n.centre40,{x,z,y,radius:R,first}=a;
     centreGarden(q,n,kit,past);
+    rotaryLines(n.centre40,kit)
+ }
+ function rotaryLines(a,kit){
+    const {x,z,y,radius:R,first}=a;
     const p=(t,r,h=.029)=>[x+r*cos(t),y+h,z+r*sin(t)];
     for(let k=0;k<4;k++){
        const u=k*PI/2;
@@ -573,7 +576,13 @@ const Boulevard10=(()=>{
        // A dedicated slip lane rounds each corner, clear of the inner ring.
        const sx=cos(u)+sin(u),sz=cos(u)-sin(u);
        const arc=t=>[x+sx*(22.33-5.147*cos(t)),y+.03,z+sz*(22.33-5.147*sin(t))];
-       for(let i=0;i<4;i++)paint(kit,arc(.334+i*.276),arc(.49+i*.276),.138,ivory,1);
+       // Mirror the gaps, not just the dash count. Even the outside
+       // corner of the final stripe must stop before either crossing.
+       const margin=.37,sweep=.156,pitch=(PI*.5-2*margin-sweep)/3;
+       for(let i=0;i<4;i++){
+          const t=margin+i*pitch;
+          paint(kit,arc(t),arc(t+sweep),.138,ivory,1)
+       }
        const at=(d,v,h=.033)=>[x+cos(u)*d+sin(u)*v,y+h,z+sin(u)*d-cos(u)*v];
        for(let i=0;i<5;i++){
           const w=1+3.25*i;
@@ -595,12 +604,19 @@ const Boulevard10=(()=>{
        }
        // Facing chevrons in the kerb, readable from all four entries.
        for(let i=-2;i<=2;i++){
-          const t=u+i*.185;
-          const at=(d,v)=>p(t+d/R,R-.102,v);
-          kit.face(at(-.39,.291),at(-.39,.89),at(.364,.89),at(.364,.291),ink);
-          for(let h of [-1,1]){
-             const v=[at(.225,.602),at(-.066,.602+h*.221),at(-.28,.602+h*.221),at(.026,.602)];
-             kit.face(...(h>0?v.reverse():v),0xffdd8b,-1,1,1,1)
+          // Keep the enamel flush on a planar face. Positive d follows
+          // increasing polar angle; both through lanes run towards -d.
+          const t=u+i*.185,c=cos(t),s=sin(t),r=R-.102;
+          const at=(d,v,h=0)=>[x+c*(r+h)-d*s,y+v,z+s*(r+h)+d*c];
+          // Seat the return in the sloped stone coping, below its top.
+          const A=at(-.39,.26),B=at(-.39,.89),C=at(.364,.89),D=at(.364,.26);
+          const E=at(-.39,.26,-.032),F=at(-.39,.89,-.032),G=at(.364,.89,-.032),H=at(.364,.26,-.032);
+          kit.face(A,B,C,D,ink);kit.face(H,G,F,E,ink);
+          kit.face(E,F,B,A,ink);kit.face(D,C,G,H,ink);kit.face(B,F,G,C,zinc);
+          for(const h of sides){
+             const v=[at(-.251,.602,.006),at(.04,.602+h*.221,.006),
+                at(.254,.602+h*.221,.006),at(-.052,.602,.006)];
+             kit.face(...(h<0?v.reverse():v),0xffdd8b,-1,1,1,1)
           }
        }
     }
@@ -1127,7 +1143,55 @@ const Boulevard10=(()=>{
     const heights=[0.309,0.352,0.193,0.388,0.452,0.482,0.361];
     // END planting stock 45
     const tau=PI*2;
+    // Under the two sails, a low, level bed. Two drifts bend out in
+    // opposite directions and leave the central foot and all signs clear.
+    // This uses the same decoded cultivars as the avenues, not their slope.
+    function sailBorder(a){
+       const {inner,outer,level}=a,plots=Array.from({length:7},()=>[]);
+       let seed=70517;
+       const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+       const pick=cs=>cs[floor(rand()*cs.length)];
+       const greens=[[0x4a795b,0x628849,0x3f735d],[0x72954f,0x859e55,0x5e8548],[0x456f44,0x658941,0x537754]];
+       const plant=(k,t,r,w,h,col)=>{
+          const spread=min(w,(r-inner-.036)/spans[k],(outer-.078-r)/spans[k]);
+          const height=min(h,(.776-level)/heights[k]);
+          plots[k].push({k,x:r*cos(t),y:level+.002,z:r*sin(t),w:spread,h:height,
+             yaw:rand()*tau,c:col,light:.898+.224*rand()})
+       };
+       // Infill in irregular rosettes. Keep the low runners next to the
+       // copper coping, and the spiky leaves behind the cream flowers.
+       const count=272,start=inner+.21,end=outer-.193;
+       for(let i=0;i<count;i++){
+          const f=(i+.15+.68*rand())/count,t=.418+i*2.39996323+(rand()-.5)*.063;
+          const r=sqrt(start*start+(end*end-start*start)*f);
+          const swirl=sin(t*2-.41-3.5*f)+.25*sin(t*11+4.1*f);
+          const k=f>.82||f>.54&&swirl<-.59?2:swirl>.243||f<.24?0:1;
+          plant(k,t,r,1.011+.483*rand(),(.962+.365*rand())*(1-.244*f),pick(greens[k]))
+       }
+       const gold=[0xffc465,0xffe497,0xffa15e],cream=[0xfff3cc,0xffebc4,0xf8f4e4],
+          coral=[0xe76451,0xff9267,0xd94b46],blue=[0x638ee9,0x839ae9,0x9274cd];
+       // Angle, radial centre, drift spread, depth, count, cultivar, hue.
+       for(const [t,r,len,d,n,k,col] of [
+          [.09,2.57,.514,.25,9,4,blue],[.38,3.13,.741,.38,17,6,cream],
+          [.88,3.47,.532,.229,10,6,gold],[1.406,3.387,.783,.339,14,6,coral],
+          [1.621,2.64,.58,.268,9,4,blue],[2.002,3.227,.846,.28,15,6,cream],
+          [2.635,2.83,.611,.308,9,6,gold],[3.004,2.418,.496,.26,7,4,blue],
+          [3.501,3.123,.86,.34,14,6,coral],[3.889,3.449,.598,.281,11,6,cream],
+          [4.419,3.419,.652,.266,13,6,gold],[4.805,2.635,.578,.232,9,4,blue],
+          [5.098,3.178,.697,.303,16,6,cream],[5.793,2.827,.706,.338,13,6,coral]
+       ]){
+          const phase=rand()*tau;
+          for(let j=0;j<n;j++){
+             const u=j*2.39996323+phase,l=sqrt((j+.25+rand()*.45)/n);
+             const a1=t+len*l*cos(u)/r,rr=r+d*l*sin(u)+.125*sin((a1-t)*6);
+             const h=(k===4?1.053:1.114)+.31*rand()-.15*l;
+             plant(k,a1,rr,.927+.423*rand(),h,rand()<.081&&k===6?pick(cream):pick(col))
+          }
+       }
+       return plots
+    }
     function design(a){
+       if(a.flat)return sailBorder(a);
        const {radius:R,key}=a,[hero,accent,habit,plan,n,density,floral,small,foliage]=recipes[key];
        const pigments=s=>s.split(' ').map(hex=>parseInt(hex,16));
        const hues=[pigments(floral),pigments(small),pigments(foliage)];
@@ -1287,9 +1351,10 @@ const Boulevard10=(()=>{
 
     // A dark, shallow layer follows the existing cone. Contact underneath
     // the foliage is baked into the soil vertices. No transparent discs.
-    function mulch(R,plots){
+    function mulch(site,plots){
+       const {radius:R,flat}=site;
        const steps=128,bands=14,total=steps*(bands+1);
-       const A=.374*R-.031,B=R-.561,d=(B-A)/bands;
+       const A=flat?site.inner+.002:.374*R-.031,B=flat?site.outer-.009:R-.561,d=(B-A)/bands;
        const depth=new Float32Array(total);
        for(const plants of plots)for(const p of plants){
           const cx=Math.round(Math.atan2(p.z,p.x)*steps/tau)+steps,cy=Math.round((hypot(p.x,p.z)-A)/d);
@@ -1308,7 +1373,7 @@ const Boulevard10=(()=>{
        for(let j=0;j<=bands;j++){
           for(let i=0;i<steps;i++){
              const t=i*tau/steps,r=A+j*d,u=i+j*steps,v=(i+1)%steps+j*steps;
-             const y=.243+.326*(R-.56-r)/(B+.001-.32*R)+.009;
+             const y=flat?site.level+.006:.243+.326*(R-.56-r)/(B+.001-.32*R)+.009;
              xyz.push(r*cos(t),y+.003*rand(),r*sin(t));
              const s=(.677+.498*rand())*(j===0?.263:j===bands?.54:1)*max(.154,1-.733*depth[u]);
              tint.push(.266*s,.157*s,.086*s);
@@ -1323,7 +1388,7 @@ const Boulevard10=(()=>{
           const v=cos(a),u=sin(a);
           for(const [s,l,h] of [[-1,.6,.001],[.63,1,.008],[1,-.41,.009],[-.65,-1,.003]]){
              const x=r*cos(t)+v*b*s-u*w*l,z=r*sin(t)+u*b*s+v*w*l;
-             xyz.push(x,.258+h+.326*(R-.56-hypot(x,z))/(R-.56-.32*R),z);
+             xyz.push(x,flat?site.level+.009+h:.258+h+.326*(R-.56-hypot(x,z))/(R-.56-.32*R),z);
              tint.push(shade*1.368,.781*shade,.313*shade)
           }
           indices.push(k,k+1,k+2,k,k+2,k+3)
@@ -1344,6 +1409,11 @@ const Boulevard10=(()=>{
     function update(cam,quality){
        let next,best=211*211;
        const eye=cam.position;
+       const bay=typeof coastalLinks100==='function'&&coastalLinks100.cache?.lakeGate?.verge47;
+       if(bay){
+          const d=(eye.x-bay.x)**2+(eye.z-bay.z)**2+(eye.y-bay.y)**2;
+          if(d<best){next=bay;best=d}
+       }
        for(const a of centres40){
           if(!a.radius)continue;
           const d=(eye.x-a.x)**2+(eye.z-a.z)**2+(eye.y-a.y)**2;
@@ -1374,10 +1444,10 @@ const Boulevard10=(()=>{
           const plan=design(next);
           root.position.set(next.x,next.y,next.z);
           if(!soil){
-             soil=new T.Mesh(mulch(next.radius,plan),earth);
+             soil=new T.Mesh(mulch(next,plan),earth);
              soil.name='花下 · 覆盖层';soil.receiveShadow=true;root.add(soil)
           }else{
-             soil.geometry.dispose();soil.geometry=mulch(next.radius,plan)
+             soil.geometry.dispose();soil.geometry=mulch(next,plan)
           }
           const matrix=new T.Matrix4(),scale=new T.Vector3(),color=new T.Color();
           for(const [k,items] of plan.entries()){

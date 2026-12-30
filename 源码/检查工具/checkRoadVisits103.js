@@ -2,7 +2,7 @@
   // Every fixed, offline landmark. The street album does not accept
   // player coordinates, arbitrary URLs or custom destinations.
   const head=location.hash,saved={...P},moment=state.time,peer=state.peer;
-  const out={failed:[],links:0,steps:0,points:[]};
+  const out={failed:[],links:0,steps:0,points:[],companions:0,images:0};
   const assert=(ok,...a)=>{if(!ok)out.failed.push(a)};
   try{
     state.peer=null;
@@ -10,6 +10,10 @@
     for(const [key,{x,z}] of RoadViews103.views){
        if(!RoadViews103.site(key)){out.failed.push(['未找到安全地面',key]);continue}
        const sight=RoadViews103.site(key);
+       const target=RoadViews103.landing(key,1,sight);
+       const good=target&&abs(target.y-sight.y)<.52&&hypot(target.x-sight.x,target.z-sight.z)>1.21;
+       if(good)out.companions++;else out.failed.push(['同行落点',key,target]);
+       if(roadCards103[key]?.[2]?.startsWith('UklGR'))out.images++;else out.failed.push(['取景缩略图',key]);
        if(!cameraClear(sight.x,sight.y+1.607,sight.z,.095))out.failed.push(['镜头碰撞',key]);
        if(!Number.isFinite(sight.yaw+sight.pitch))out.failed.push(['无效视角',key]);
        history.replaceState(null,'','#road='+key);
@@ -44,6 +48,7 @@
          Lookout.show();assert(P.x===old.x&&P.z===old.z&&P.y===old.y,'异常入口',bad)
        }
     }
+    assert(out.companions===70&&out.images===70,'双席和街景照片',out.companions,out.images);
     assert(out.links===70&&out.steps===2940,'实走地点和步数',out.links,out.steps);
   }finally{
      clearKeys();stopMotion();state.peer=peer;state.time=moment;

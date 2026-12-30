@@ -8,6 +8,7 @@ const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.res
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=process.env.HTML?fs.readFileSync(path.resolve(process.env.HTML),'utf8'):read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
+ signs103:['checkRoundSigns103'],
  boulevards:['checkBoulevard10','checkGalleriaApron10'],
  apron103:['checkA3Yield103'],
  airport44:['checkAirportRotary44'],
@@ -28,7 +29,7 @@ const groups={
  tour103:['checkBayDirectory103','checkBayStudios103','checkDeskRoom103','checkTeaRoom103'],
  facade103:['checkFacade103','checkWharfStack103','checkSuiteArt103'],
  dates103:['checkWaterDate103','checkMoonDates103'],
- craft103:['checkTideRooms103','checkVillaKeys103','checkGardenVillas103'],
+ craft103:['checkTideRooms103','checkTideDepartments45','checkVillaKeys103','checkGardenVillas103'],
  shore103:['checkWaterStudio10','checkStudyActions10'],
  pass103:['checkKiteApproach103'],
  innExtra:['checkFieldBorders10','checkClearPanes10','checkInnCraft10'],
@@ -58,7 +59,7 @@ const groups={
  atlas:['landmarks10','checkWildMap10','checkStreetGuide10','checkDirectoryPixels10'],
  meadow:['checkFieldGuests10','checkMeadowShortcuts10','checkMeadowLines10','checkMeadowAccess10','checkMeadowSport10','checkMeadowBotany10','checkMeadowRide10','checkMeadowWorkshop10','checkMeadowPicnic10'],
  wild:['checkGardenWalks10','checkSongbirds10','checkAnchorPlants10','valeCheck10','checkSward10','checkAirfield10','checkAirportOverlook10'],
- mirrors:['reflection10','checkVisibleWorld10'],
+ mirrors:['reflection10','checkVisibleWorld10','checkPoolViews103'],
  connections:['itineraries10','network10'],
  riverbank:['checkQuayJunctions10','checkPearlBanks10','checkPearlParks10','checkPearlCruise10','checkVesselTea42','checkBridge45','checkPearlNetwork10'],
  riverfront:['checkPearlA10','checkPearlB10','checkPearlD10','checkPearlP10'],
@@ -110,9 +111,16 @@ const injected=tests.map(test=>JSON.stringify(test)+':()=>'+read(test+'.js')).jo
 assert.equal(source.split(end).length,2);
 // Expose the owners of deferred geometry only inside this disposable page.
 const auditSource=tests.includes('checkForms10')?source
- .replace('return {root,houses,pools:pools10,studios}', 'return {root,houses,pools:pools10,studios,fixtures}')
+ .replace('return {root,houses,pools:pools10,studios', 'return {root,houses,pools:pools10,studios,fixtures')
  .replace('return {root,sites,byIndex}', 'return {root,sites,byIndex,details}'):source;
-const edition=auditSource.replaceAll('requestAnimationFrame(run);','').replace('network();','')
+if(tests.includes('checkForms10')){
+   assert(auditSource.includes('return {root,houses,pools:pools10,studios,fixtures'),'Water10 fixtures unavailable');
+   assert(auditSource.includes('return {root,sites,byIndex,details}'),'Outlying10 details unavailable')
+}
+const testSource=tests.includes('checkRoundSigns103')?auditSource
+ .replace('return {atRotary,centres40,','return {rotaryLines,atRotary,centres40,')
+ .replace('return {root,stops,cars,length,parts,period,','return {present,root,stops,cars,length,parts,period,'):auditSource;
+const edition=testSource.replaceAll('requestAnimationFrame(run);','').replace('network();','')
  .replace('   update,contact,clear,','   probe:()=>routes.filter(r=>r.v.x===75).map(r=>[r.v.id,r.v.y,r.rank,usable(r)]),update,contact,clear,')
  .replace(end,()=>`
    ;sound.enabled=false;
@@ -141,6 +149,8 @@ function verify(key,out,city){
   assert.equal(city.original,1012);
   assert(city.lots>0&&city.market>5000&&city.civic===64);
   if(key==='checkGalleriaApron10')assert(out.towns===28&&out.cells===482&&out.gates===28&&out.doors===out.footways&&out.surfaces>=28000&&out.rests===out.benches&&out.shops>2200&&out.lobbies===city.lifts);
+  if(key==='checkRoundSigns103')assert(out.centres===27&&out.plates===540&&out.banyan===12&&
+     out.arrows===216&&out.dashes===432&&out.returns===20&&out.stripeGap>.215&&out.border>.06&&out.minDirection>.98);
   if(key==='checkBoulevard10')assert(out.towns===28&&out.roads===56&&out.lanes===672&&out.walks===112&&out.arteries===31&&out.feeders===4&&out.links===35&&out.linkLanes===420&&out.linkWalks===70&&out.samples>2200000);
   if(key==='checkGalleriaPassage10')assert(out.passages===12&&out.walks===24&&out.rides===48&&out.upper===24&&out.photos===24);
   if(key==='checkGalleria10')assert(out.towns===28&&out.blocks===482&&out.wings===171&&out.atriums>400&&out.bridges===city.links&&out.lifts===city.lifts&&out.landings>=2*city.lifts&&out.belts>=1500&&out.visits===city.market);
@@ -156,6 +166,8 @@ function verify(key,out,city){
        assert.equal(e.length,0,key+' '+item+' '+JSON.stringify(e.slice(0,3)).slice(0,1037))
     }else if(typeof e==='number')assert.equal(e,0,key+' '+item)
   }
+  if(key==='checkTideDepartments45')assert(out.pass&&out.issues.length===0&&out.shelves===35&&out.picks===50&&
+     out.walk>0&&out.articles>0&&out.articles===out.labels&&out.articles===out.unblocked,JSON.stringify(out.issues.slice(0,4)));
   if(key==='checkFilmHarbor45'){
      assert.deepEqual(out.issues,[]);
      assert(out.out.stops===22 && out.out.sessions===7 && out.out.rectangles===72 && out.out.views===2 && out.out.stills===4 && out.out.focus===3);
@@ -254,6 +266,7 @@ function verify(key,out,city){
   if(key==='wheelSky10')assert(out.poses===3840&&out.seconds===240&&out.held===1440&&out.clearance>7.8&&out.terrace===120);
   if(key==='podium10')assert(out.sites===4&&out.rides===160&&out.counters===144&&out.items===412&&out.skywalks===8&&out.gardens===4&&out.paid>0);
   if(key==='innCheck10')assert(out.rooms===8&&out.inns===2&&out.stairs>=48&&out.lifts>=18&&out.expired>=2);
+  if(key==='checkPoolViews103')assert(out.frames===13&&out.photo===4&&out.draws===8&&out.skipped===5&&out.sea>=4);
   if(key==='checkFootbridge10')assert(out.count===out.sites.length&&out.count>=8);
   if(key==='retail10')assert(out.models===32&&out.tenants===24&&out.visits===168&&out.shelfBays===48&&out.buys===3&&out.declines===1);
   if(key==='mall-walktest')assert(out.pass&&out.guestRoutes>=30);

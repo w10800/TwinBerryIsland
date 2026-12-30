@@ -47,9 +47,18 @@ const AnchorPlants10=(()=>{
    out.u=u;out.v=v;out.kind=kind
  }
 
+ // Red Ridge, east of the new bend. Keep the original survey
+ // keys, species and wind phase. Terrain and colliders use the new roots.
+ const lodgeVerge={
+    0:[-6738.220,-3930.824],14:[-6742.565,-3935.946],
+    17:[-6744.935,-3921.762],49:[-6745.725,-3948.160]
+ };
  // A complete terrain audit is done when establishing the stations.
  // Reject later geology, changed surfaces and newly reserved sites.
  function excluded(x,y,z,r){
+    // The outer streets also reserve their approach and planting strip,
+    // even beyond the last supported triangle. Match the native forest.
+    if(TownWays10.reserved(Math.fround(x),Math.fround(z),5.8))return true;
     if(partial9.pocketVale?.reserved(x,z,r)||partial9.meadowParks?.reserved(x,z,r))return true;
     if(Arteries10.distance(x,z)<Math.max(6.83,r+3.84)||coast(x,z)>-48||Airport10.paved(x,z)!=null||
        (partial9.lavaLedges?.height(x,z)??-180)>y-.16)return true;
@@ -139,7 +148,12 @@ const AnchorPlants10=(()=>{
        const flags=next(),n=flags&15,form=flags>>4;
        const g={id:++id,x,z,angle:a,direction,R,B,zone,form,first:used,count:0,
           wet:zone===2?.89:zone===0?.33:hash(seed,985)*.658,phase:TAU*hash(seed,497)};
-       const add=j=>{anchor(form,x,z,a,R,B,seed,j,p);grow(g,seed,j,p)};
+       const add=j=>{
+          anchor(form,x,z,a,R,B,seed,j,p);
+          const moved=seed===1070406460&&lodgeVerge[j];
+          if(moved){p.x=moved[0];p.z=moved[1]}
+          grow(g,seed,j,p)
+       };
        if(n===15){
           for(let j=0;j<12;j++){
              const b=next();for(let k=0;k<8;k++)if(b&(1<<k))add(8*j+k)

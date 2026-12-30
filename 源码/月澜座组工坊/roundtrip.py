@@ -42,6 +42,9 @@ for o in bpy.context.scene.objects:
     g.calc_loop_triangles()
     assert min(p.area for p in g.loop_triangles)>1.e-12
     data['checked'][o.name]=len(g.loop_triangles)
+    tag={m.name for m in g.materials}
+    assert any('沿绳' in n for n in tag),o.name
 assert len(data['checked'])==16 and sha(file)==stamp
-(D/'work'/'reimport.json').write_text(json.dumps(data,indent=1)+'\n')
+for path in (D/'work'/'reimport.json',D/'reimport.json'):
+    path.write_text(json.dumps(data,indent=1)+'\n')
 print(data)

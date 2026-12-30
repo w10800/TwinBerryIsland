@@ -60,7 +60,7 @@ function showMap(given){
    <div class="districts9">${departments.slice(1).map(([key,label])=>'<button data-zone="'+key+'">'+label+'</button>').join('')}</div>
    <div class="targets"></div>
   </aside>
- </div><p class="note">轻点区域放大，选择地名或点空白处落地。拖动平移，滚轮缩放。蓝色水道可通行，虚线标出渡船航线。</p>`);
+ </div><p class="note">点区域或放大镜展开，圆形编号对应列表。拖动平移，滚轮缩放，点空白处选落点。蓝色水道可通行，虚线标出渡船航线。</p>`);
  const atlas=$('atlas'),search=$('seek9'),targets=document.querySelector('#index9 .targets');
  const error=s=>{$('moveError').textContent=s;$('moveError').hidden=false};
  function updateGoal(){
@@ -129,6 +129,9 @@ function showMap(given){
  function touch(u,v){
    let entry=view.pins.find(pin=>abs(pin.u-u)<=pin.w&&abs(pin.v-v)<=pin.h);
    if(entry){
+     if(entry.group46){
+       focus(entry.x,entry.z,entry.span);draw(atlas,true);return
+     }
      if(entry.zone){
        zone(entry.zone);
        if(entry.zone==='north'){
@@ -185,7 +188,7 @@ function showPass(){
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.go));$('seeMap').onclick=showMap;$('friend').onclick=showRoom
 }
 function help(){
- sheet('help','一起度假','<p><b>10.2 · 澜江与山城</b>　按 <kbd>L</kbd> 打开岛上生活，选择账号、背包、钱包、建造或度假指南。按 <kbd>K</kbd> 调整时间。每 24 分钟为一个岛上日，入住、生产和商店结账按现实时间推进。</p><p><b>公交与换乘</b>　用 <kbd>M</kbd> 选目的地，点「路线」查步行与乘车顺序。到站按 <kbd>E</kbd>，下车后继续跟随指引。T4 从汐光集过银帆大桥，换快线到机场，再坐 A3 去蓝礁湾。想看展览，可以直接搜「西帆塔」。</p><p><b>探索与建造</b>　在地图搜澜心海洋馆、澜弓双帆、流晶西坡或潮汐商场、星湾湖或云瀑主峰。按 <kbd>B</kbd> 查看背包。到地块前按 E，选择一键建造、按房间组装或自由绘制。登录后可将地块授权给另一位岛民。按 <kbd>Y</kbd> 查看云瀑山的八处体验。点「前往」后靠近设施按 E，也可以直接点「开始玩」。活动中可用 Esc 退出。选择「实机取景」可以换机位看山海，「纪念册」里能找到星图和鱼类图鉴。</p><p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 启动喷射背包，可在室内起飞，遇到楼板、实墙、玻璃时会停住。空格上升，<kbd>Q</kbd> 下降，按住 <kbd>Shift + Q</kbd> 速降。松开方向悬停。按 <kbd>＋</kbd> / <kbd>−</kbd>、滚轮或屏幕按钮调速（3 至 140 米/秒）。按住 Shift 极速飞行，<kbd>X</kbd> 刹车。低速过门洞更方便。再按 F 原地降落，途中可按住 Q 速降，临近楼顶或地面会减速。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。冲浪同样能用加减键、滚轮或按钮调速（3 至 44 米/秒），Shift 提速，X 刹车。再按 R 收起。皮艇在湾口低平台。搜「潮汐帆亭」或「曙湾日轮」可沿两条水道穿过蓝莓岛。<br>想试试穿环飞行，在地图搜「潮风航线」。也能从晴川东街搭快线到机场，在航站楼一号门乘观光航班。各镇路口有城际接驳，码头有跨岛快艇。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>Shift + B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>/</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。对方开始山间体验后，按 Y 加入。住进山居后，按 E 打开邀请。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
+ sheet('help','一起度假','<p><b>10.3 · 月牙湾与海岸生活</b>　按 <kbd>L</kbd> 打开岛上生活，选择账号、背包、钱包、建造或度假指南。按 <kbd>K</kbd> 调整时间。每 24 分钟为一个岛上日，入住、生产和商店结账按现实时间推进。</p><p><b>公交与换乘</b>　用 <kbd>M</kbd> 选目的地，点「路线」查步行与乘车顺序。到站按 <kbd>E</kbd>，下车后继续跟随指引。T4 从汐光集过银帆大桥，换快线到机场，再坐 A3 去蓝礁湾。想看展览，可以直接搜「西帆塔」。</p><p><b>探索与建造</b>　在地图搜澜心海洋馆、澜弓双帆、流晶西坡或潮汐商场、星湾湖或云瀑主峰。按 <kbd>B</kbd> 查看背包。到地块前按 E，选择一键建造、按房间组装或自由绘制。登录后可将地块授权给另一位岛民。按 <kbd>Y</kbd> 去双莓约会、月牙湾导览或道路漫游，也可以查看云瀑山的八处体验。点「前往」后靠近设施按 E，也可以直接点「开始玩」。活动中可用 Esc 退出。选择「实机取景」可以换机位看山海，「纪念册」里能找到星图和鱼类图鉴。</p><p><b>移动与跳跃</b>　点击画面环顾，按 Esc 释放鼠标。也能拖动画面或用方向键转向。<br><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 加速　<kbd>空格</kbd> 跳跃<br><kbd>C</kbd> 切换视角　<kbd>E</kbd> 互动　<kbd>M</kbd> 地图与传送</p><p><b>交通</b>　按 <kbd>F</kbd> 启动喷射背包，可在室内起飞，遇到楼板、实墙、玻璃时会停住。空格上升，<kbd>Q</kbd> 下降，按住 <kbd>Shift + Q</kbd> 速降。松开方向悬停。按 <kbd>＋</kbd> / <kbd>−</kbd>、滚轮或屏幕按钮调速（3 至 140 米/秒）。按住 Shift 极速飞行，<kbd>X</kbd> 刹车。低速过门洞更方便。再按 F 原地降落，途中可按住 Q 速降，临近楼顶或地面会减速。<br><kbd>R</kbd> 在陆地骑滑板车，在海面用冲浪板。冲浪同样能用加减键、滚轮或按钮调速（3 至 44 米/秒），Shift 提速，X 刹车。再按 R 收起。皮艇在湾口低平台。搜「潮汐帆亭」或「曙湾日轮」可沿两条水道穿过蓝莓岛。<br>想试试穿环飞行，在地图搜「潮风航线」。也能从晴川东街搭快线到机场，在航站楼一号门乘观光航班。各镇路口有城际接驳，码头有跨岛快艇。</p><p><b>晚霞与拍照</b>　<kbd>N</kbd> 切换日落　<kbd>Shift + B</kbd> 换晚霞<br><kbd>V</kbd> 画质　<kbd>Z</kbd> 镜头倍率　<kbd>P</kbd> 保存照片<br><kbd>H</kbd> 隐藏或显示界面　<kbd>/</kbd> 指引</p><p><b>双人</b>　<kbd>I</kbd> 邀请　<kbd>G</kbd> 招手　<kbd>T</kbd> 短句<br>在地图里传送到同伴身边，可以一起飞行。对方开始山间体验后，按 Y 加入。住进山居后，按 E 打开邀请。</p><p><b>手机</b>　左手推摇杆，推到底加速。右手滑动环顾，点右下方的按钮跳跃或使用交通工具。飞行中可按住上升和下降。</p><div class="row"><button id="rescue">回到岸边起点</button><button class="principal" id="continue">继续玩</button></div>');
  $('rescue').onclick=()=>warpTo('start');$('continue').onclick=closeSheet
 }
 $('close').onclick=closeSheet;$('shade').onclick=e=>{if(e.target===$('shade'))closeSheet()};

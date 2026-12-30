@@ -4,6 +4,18 @@
 在源码目录运行 python3 build.py 即可把当前版本写回上一层的「双莓岛_一起度假.html」。脚本只用 Python 标准库。
 处理过的模型、贴图与静态光照都已随源码提供。正常游玩和重建网页无需安装建模软件或联网下载素材。
 
+【道路、建筑和近景模型】
+游戏内在 Y → 道路漫游选择 70 个地点之一，roadCards103.js 保存各点的实机缩图、位置分区和雕塑名称。roadViews103.js 在单机页接受经过登记的 #road= 地点短码。banyan 直达榕荫里，tinglan 直达汀兰大道。未知标识不会成为坐标。灯杆、中央岛和花床跟随实际路口。榕荫里使用环岛花境工坊中同一套母株、实例池和独立的平面种植方案。
+T3 的近、中、远三档车体、挡风玻璃、轮芯与轮胎从车体工坊母版输出。切换镜头只会刷新显示，车辆时钟、同乘和停车状态各走一次。城际车的自动进站与车程分开统计，地图用实际进出站轨迹。
+读取模型请使用 Blender 4.5 LTS 或匹配的 bpy。已手工修改的文件请优先走读取现有母版的复导命令。人物工程按人物工坊说明重建，角色身份、手指、关节和座高的迁移请同步核对衣橱与约会。含模板的材质请从模板复导，以免下一次导出覆盖手工修改。
+
+【旅行手记与离线图册】
+Y → 月牙湾导览将 32 栋建筑的楼层、屋顶和配套空间列为 250 个地点。酒店房卡和双人活动仍由游戏校验。Y → 双莓约会记录两位玩家的选择，插画合影在本机生成。Y → 道路漫游的道路短码只在单机入口生效，房间内可直接用手记选地点。
+带实机预览的发行包中，「实机预览/00_10.3_旅行指南.html」连接游戏、三本图册、四张分区地图与短片。完整仓库的 tools/preview_index.py 使用 docs 中的实景图及模板重建指南，tools/制图/build.cjs --check 可重画四张地图再和发布图片逐字节核对。源码包不依赖这些预览文件。
+
+【海岸工坊】
+打开「源码/海岸工坊/README.md」可按地点查找六份 Blender 源工程。岚湾里、月牙湾、汐光集、潮汐商场、月澜湾和蓝岬的模型均可单独复导。在装有 bpy 4.5.18 及相应 Node 依赖的环境下，从项目根目录运行 python -B 源码/海岸工坊/复导.py 可逐项与现版比对，不会改写现有文件。游戏网页仍从源码下的六个 JS 模块直接构建。
+
 【月牙湾导览与新场景】
 bayFloors103.js 保存楼层索引。进入游戏的站位由 bayDirectory103.js 和现有 safeSite 核验，并沿用房卡与两席间距检查。离线图鉴只传递固定编号，联机忽略外部链接。
 hotel103.js、gateway10.js 管理湾心大堂、展墙、侧厅与楼层。teaRoom103.js、deskRoom103.js 管理客房活动。marquetry103.js 生成海镜与岩木的浮雕并装配影像。art/collection.json 按文件名索引 WebP，构建时内嵌，不要求启动网络服务。
@@ -11,10 +23,15 @@ moonDate103.js 接受四个活动模块的登记，datePose103.js 读取当前�
 如需再做全岛验收，可从项目根目录运行以下命令，浏览器检查建议逐个执行。
 
 node 源码/检查工具/check.cjs
+node 源码/检查工具/districts.cjs signs103 airport44 landings103 connections townPlan
+node 源码/检查工具/districts.cjs lobby103 pass103 artdoors cinema103
+node 源码/环岛花境工坊/check_banyan.cjs
 node 源码/检查工具/districts.cjs tour103 books103 wharf103 facade103 suites103 dates103
 node 源码/检查工具/districts.cjs alcoves103 craft103 materials103 teams103 contact103 court103 shore103 pass103 site103
 node 源码/检查工具/districts.cjs galleria galleriaShops boulevards crossings underpass streaming
 node 源码/检查工具/bayGuide103.cjs
+node 源码/检查工具/moonSeats103.cjs
+node 源码/望月台工坊/check_service.cjs
 node 源码/检查工具/pair.cjs
 node 源码/检查工具/datePair103.cjs
 
@@ -103,13 +120,13 @@ textures.js、finishes.js、flowers.js、boulders.js、people.js 是打包后的
 
 【中心街区可选的间接光重算】
 如果调整了主要房屋、固定家具、崖壁或灯位，可使用「光照工具」刷新静态场景的间接光。仅改文字、角色衣物或镜头参数时，直接重建网页即可。
-工具会把场景投到局部体素网格，逐点估算天空遮挡、日光的一次反射和灯具的可见度，在普通区域保留 24 层采样，戏水楼和水院附近增加到 34 层，主宅与瀑布附近增加到 40 层，最后写成稀疏贴图。一个水平分片宽 8 米，每边 21 个采样点，共用边界。当前缓存覆盖 1,475 片，横向采样间距 40 厘米，图集 4095 × 4032。相邻分片的边缘在压缩前对齐。人物、摇动的树冠、海水与屏幕图像都不固化在贴图里。直接日光、人物影子、倒影与视角相关的接触阴影在游戏中计算。
+工具会把场景投到局部体素网格，逐点估算天空遮挡、日光的一次反射和灯具的可见度，在普通区域保留 24 层采样，戏水楼和水院附近增加到 34 层，主宅与瀑布附近增加到 40 层，最后写成稀疏贴图。一个水平分片宽 8 米，每边 21 个采样点，共用边界。当前主岛缓存覆盖 1,493 片，横向采样间距 40 厘米，图集 4095 × 4095。中间文件可以高于 GPU 上限。packLight.cjs 在平滑和边界处理后，仅共享所有高度逐字节相同的分片，再逐点回读核验。送往网页的两张图集在任一维度上均不能超过 4096 像素。相邻分片的边缘在压缩前对齐。人物、摇动的树冠、海水与屏幕图像都不固化在贴图里。直接日光、人物影子、倒影与视角相关的接触阴影在游戏中计算。
 
 开发环境使用 Node.js、Playwright 1.62.1、Sharp 0.35.5、Chrome 和 C++17 编译器。以下命令从「源码/光照工具」目录执行。Mac 默认使用 /Applications 下的 Google Chrome，其他位置可通过 CHROME_BIN 指定。已安装相应模块时可跳过第一行。
 
 npm install --no-save playwright@1.62.1 sharp@0.35.5
 node export.cjs
-clang++ -std=c++17 -O3 -ffast-math -mcpu=native irradiance.cpp -o work/irradiance
+clang++ -std=c++17 -O3 irradiance.cpp -o work/irradiance
 (cd work && ./irradiance)
 node packLight.cjs
 
@@ -138,11 +155,14 @@ work 目录是中间结果。发布游戏时不需要携带 work 和 node_module
 
 node 检查工具/check.cjs
 node 检查工具/districts.cjs
+node 检查工具/checkPoolFrustum103.cjs
+node 月澜座组工坊/check_seams.cjs
 node 检查工具/airport10.cjs
 node 检查工具/forecourt10.cjs
 node 检查工具/outlying10.cjs
 node 检查工具/酒店/render.cjs --no-draw --out=../dist/酒店测试
 
+checkPoolFrustum103.cjs 无需浏览器。它对照 13 个登记泳池的实际尺寸、方向和高度，检查视锥判定。真实反射的进出画、竖屏和拍照切换用 node 检查工具/districts.cjs mirrors 复测。月澜坐榻的滚边、材质和切线检查使用导出后的量化几何，具体复导方法见「月澜座组工坊/README.md」。
 travelCache10.cjs 依次通过 warpTo 走访街区、山居、机场、江心和港湾，回到起点再重复。轮与轮之间，脚本会让测试浏览器回收暂存数据。请把它和测帧率的脚本分开运行。它不需要读写正式存档。
 startup10.cjs 用互相隔离的空存档依次启动桌面、竖屏和横屏。它读取实际页面的进度，检查画面中心，并在桌面可用时通过 WEBGL_lose_context 模拟显卡重置。NO_RESTORE=1 可单独测冷启动。maxHeap 和 maxBuffers 是采样期间的浏览器计数，单位为 MiB，不能相加当作系统占用。
 districts.cjs 不带参数时检查全部分区，也可以加一个或多个分区名。atlas 检查单机图鉴链接与取景，cove 检查岚湾里和树干，villas、hotel、mall、studios、port 检查住处、商店及室内活动，lake 与 shore 检查星湾湖，links、south、region、archipelago 覆盖环岛交通、海上街区和湖径，delta 包含低台阶与飞行检查，lifts 和 centre 复测电梯、街区和门厅。每组使用独立页面。设置环境变量 OUT 可保存逐项报告。
@@ -150,6 +170,8 @@ districts.cjs 不带参数时检查全部分区，也可以加一个或多个分
 工具通过后，仍可在游戏内检查真实键盘、触控、画质、照片导出以及双人同步。碰撞体按角色活动范围近似，装饰物、薄布、柔软叶片和远景不逐片阻挡。
 
 检查工具还可单独验证实机界面。以下命令同样在源码目录执行。截图默认输出到系统临时目录，可用环境变量 OUT 指定单独的检查目录。
+
+完整发行包可以另跑 node 检查工具/album103.cjs 验证旅行指南、三册、两处道路跳转及无声短片。BOOK_ONLY=1 跳过两次游戏启动。请使用能解码 H.264 和 WebP 的浏览器。往期图鉴另用 node 检查工具/album10.cjs 验证。
 
 node 检查工具/screens.cjs desk phone wide
 node 检查工具/photos.cjs

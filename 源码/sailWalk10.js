@@ -162,6 +162,31 @@ const SailPromenade10=(()=>{
  // shuttle, with the approach edge and the turn tangent at each join.
  function turnBay(q,v,kit,past){
     const x=v.x,h=offset=>t=>v.cross.grade(t)+offset;
+    // The ground follows the same cross-sections as the wearing
+    // course. A second freestanding slab would stop an approaching
+    // scooter tyre before it can climb the shallow transition.
+    const deck=t=>v.cross.grade(t)+crown45(t,v.a,v.b),pads=[];
+    const half=.5*min(7.96,v.cross.width-5.76);
+    game.surface((u,t,ref)=>{
+       if(abs(u-x)>4.76||t<v.a-8||t>v.b+8)return null;
+       if(t>v.a+14.2&&t<v.b-14.2){
+          const y=deck(t);
+          return abs(u-x)<=half&&(ref==null||ref>=y-.46)?y:null
+       }
+       for(const p of pads){
+          if(t<p.lo||t>p.hi)continue;
+          const f=(t-p.z)*p.inv;
+          if(u<p.xl+f*p.dx||u>p.xr+f*p.dw)continue;
+          const y=p.y+f*p.dy;
+          if(ref==null||ref>=y-.46)return y
+       }
+       return null
+    });
+    function course(pts){
+       for(const target of [kit,past])flag(target,pts,deck,0x616e6d,0,-2);
+       const [[xl,z],[xr],[r,t],[l]]=pts;
+       pads.push({lo:min(z,t),hi:max(z,t),z,inv:1/(t-z),xl,xr,dx:l-xl,dw:r-xr,y:deck(z),dy:deck(t)-deck(z)})
+    }
     const ease=t=>{t=max(0,min(1,t));return t*t*(3-2*t)};
     for(const [dir,z] of [[-1,v.a],[1,v.b]]){
        const p=(u,t)=>[x+u,z+dir*t],width=t=>3.98+.78*ease(t<0?(t+11)/9:(6.1-t)/5);
@@ -171,19 +196,18 @@ const SailPromenade10=(()=>{
        };
        // The crown covers the straight curb under both flares. Carry
        // the original stone cap around each bay and back to the street.
-       const deck=t=>v.cross.grade(t)+crown45(t,v.a,v.b);
-       for(const [first,last,count] of [[-14.2,-11,10],[6.1,8,6]]){
+       for(const [first,last,count] of [[-14.2,-11,12],[6.1,8,10]]){
           for(let j=0;j<count;j++){
              const u=first+(last-first)*j/count,w=first+(last-first)*(j+1)/count;
              const points=[p(-3.93,u),p(3.93,u),p(3.93,w),p(-3.93,w)];
-             for(const target of [kit,past])flag(target,points,deck,0x616e6d,0,-2)
+             course(points)
           }
        }
        const steps=27;
        for(let j=0;j<steps;j++){
           const u=-11+17.1*j/steps,w=-11+17.1*(j+1)/steps;
           const a=width(u),b=width(w);
-          fill(u,w,-a,a,-b,b,crown45(z,v.a,v.b),0x616e6d,-2);
+          course([p(-a,u),p(a,u),p(b,w),p(-b,w)]);
           for(const e of sides)fill(u,w,(a-.049)*e,(a+.049)*e,(b-.049)*e,(b+.049)*e,.067,0xb4b5a3)
        }
        const ink=pts=>flag(kit,pts,h(.071),0xefe6d6,1);

@@ -95,9 +95,18 @@ for(const [index,row] of towns.entries()){
     assert.equal(fresh.solids.length,9);
     const count=art[a.key].near.faces;
     const guides=fresh.layers[0].slice(13*64+count);
-    assert.equal(guides.filter(f=>f[4]===0x29414a).length,20);
+    // Each plate is now a folded enamel channel. Count the outward
+    // support planes, then ensure both returns, backing and top exist.
+    const faces=guides.filter(f=>f[4]===0x29414a);
+    const panels=faces.filter(([A,B,C,D])=>hypot(A[0]-D[0],A[2]-D[2])>.74);
+    const front=panels.filter(([A,B,C,D])=>
+       (A[0]-a.x)*(D[2]-a.z)-(A[2]-a.z)*(D[0]-a.x)>0);
+    assert.equal(front.length,20);
+    assert.equal(panels.length,40);
+    assert.equal(faces.length-panels.length,40);
+    assert.equal(guides.filter(f=>f[4]===0x8b979a).length,20);
     assert.equal(guides.filter(f=>f[4]===0xffdd8b).length,40);
-    log.chevronPanels+=20;
+    log.chevronPanels+=front.length;
     if(baseline){
        const before=baseline.centre(row,index,r);
        const size=before.layers[0].length-(13*64+count+guides.length);

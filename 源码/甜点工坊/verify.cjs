@@ -35,6 +35,8 @@ function part(s,from,to){
 const mall=src('mall10.js');
 const layout=part(src('ridgekit.js'),'const hash=','const noise=')+
  part(mall,'const shelfLift=','const trades=')+
+ // Use the real, rotated counter frames and door positions after refit.
+ part(mall,'const bays45=','function turn45(m,at)')+
  part(mall,'const displays=[','function fitted(index)')+
  "stockSpace(1,-1,0,'cafe','中庭咖啡');stockSpace(1,-1,1,'bakery','麦屿');stockSpace(5,1,0,'cafe','浅湾甜品');";
 const fixture={...env,action(){},sides:[-1,1],X:75,Z:-318,Yf:n=>1.9+5.5*n};

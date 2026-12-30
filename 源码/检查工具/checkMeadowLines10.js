@@ -27,6 +27,48 @@
     summary.connections++;
     return plan
  };
+ // Calibrate the scheduled curb-to-curb service independently of the
+ // automatic approach. Door dwell is the first knot's time, not a walk.
+ Object.assign(summary,{timetables:0,curbWalks:0,driveSamples:0,seatPaths:0});
+ function service(t,a,b,e){
+    const id=t.line.code+' '+a.id;
+    if(!check(e&&e.from===a&&e.to===b&&e.town===t&&e.arrival===t.to&&typeof e.board==='function'&&e.line.fare===0&&
+       abs(e.metres-t.length)<.004,'原班次 '+id))return;
+    const {stop}=Boulevard10.section,lane=Boulevard10.lanes[5];
+    const data=t.data,start=t.at(stop,lane),end=t.to.at(stop,lane);
+    const trace=M.points(e);
+    check(abs(data[0]-Liner100.dwell)<.004&&abs(data[data.length-9]-t.time)<.004&&
+       abs(data[data.length-8]-t.length)<.004&&t.time>Liner100.dwell,'时刻表与里程 '+id);
+    check(trace.length===data.length/9&&trace.every(([x,z],j)=>hypot(x-data[j*9+2],z-data[j*9+4])<.004)&&
+       hypot(trace[0][0]-start.x,trace[0][1]-start.z)<.004&&
+       hypot(trace.at(-1)[0]-end.x,trace.at(-1)[1]-end.z)<.004,'车道与回转 '+id);
+    let d=-1;
+    for(let i=0;i<=32;i++){
+       const time=Liner100.dwell+(t.time-Liner100.dwell)*i/32,p=Liner100.alignment(t,time,{});
+       check(p.a===t&&Number.isFinite(p.x+p.y+p.z+p.d+p.speed)&&p.d>d&&p.speed>=0,
+         '实车进度 '+id,i,f(d),f(p.d),f(p.speed));
+       if(!i||i===32)check(gap(p,i?end:start)<.004&&abs(p.d-(i?t.length:0))<.004&&p.speed<.004,
+         '首末站 '+id,i,f(p.d),f(p.speed));
+       d=p.d;summary.driveSamples++
+    }
+    for(const seat of [0,1]){
+       const route=Liner100.access(t,{...a,yaw:0},seat),curb=Liner100.curb(t,seat);
+       const pts=route.path.map(p=>({x:p.x,z:p.z,y:t.q.G})).concat(route.dest);
+       const length=pts.slice(1).reduce((total,p,j)=>total+gap(p,pts[j]),0);
+       check(gap(pts[0],a)<.004&&gap(pts.at(-1),curb)<.004&&length>0&&
+         abs(length-route.length)<.004&&abs(route.duration-length/4.32)<.004,'自动步行 '+id,seat,f(length));
+       summary.seatPaths++;
+       if(seat===0){
+          const master=e.boarding;
+          check(master&&master.points.length===pts.length&&master.points.every((p,j)=>gap(p,pts[j])<.004)&&
+             abs(master.metres-length)<.004&&abs(master.seconds-route.duration)<.004,'导览到站台 '+id);
+          check(master&&abs(e.seconds-master.seconds-t.time)<.004&&abs(e.seconds-t.time-length/4.32)<.004,
+            '班次与接驳分时 '+id,f(t.time),f(route.duration),f(e.seconds));
+          summary.curbWalks++
+       }
+    }
+    summary.timetables++
+ }
  for(let [line,row]of B.groups){
     const road=line.road;
     check(Liner100.lines.includes(line)&&Arteries10.routes.includes(road),'道路来源 '+line.code);
@@ -35,8 +77,7 @@
        const a=place(t.q.id),b=place(t.to.q.id);
        if(!check(a&&b,'两端站点 '+line.code))continue;
        const e=a.edges.find(v=>v.to===b&&v.line?.code===line.code&&v.line.kind==='townLiner');
-       check(e&&e.town===t&&e.arrival===t.to&&typeof e.board==='function'&&e.line.fare===0&&
-          abs(e.metres-t.length)<.004&&abs(e.seconds-t.time)<.004,'原班次 '+line.code+' '+a.id);
+       service(t,a,b,e);
        summary.curbs++;
        town.add(a.id)
     }
@@ -150,6 +191,8 @@
  }
  check(summary.walkEdges===158&&summary.entries===25&&summary.curbs===28&&summary.directWalks===38&&summary.crossings===10,
     '验收覆盖',summary.walkEdges,summary.entries,summary.directWalks);
+ check(summary.timetables===28&&summary.curbWalks===28&&summary.seatPaths===56&&summary.driveSamples===924,
+    '班次和站台覆盖',summary.timetables,summary.curbWalks,summary.seatPaths,summary.driveSamples);
  summary.error=f(summary.error);summary.longApproach=f(summary.longApproach);
  return {summary,failed}
 })()

@@ -76,6 +76,129 @@ const Chart9=(()=>{
     ctx.putImageData(img,0,0)
  }
  regionalAtlas();
+ // Cache only chart coordinates. Trim the old square line caps at the
+ // surveyed tangent, without touching the streets used for routing.
+ const plans46=new WeakMap();
+ function streets46(q){
+    if(plans46.has(q))return plans46.get(q);
+    const turns=[],cuts=new Map(),lines=[],links=[],flare=[];
+    const key=(x,z)=>x+','+z;
+    for(const e of q.ways10?.ends||[]){
+       const {r,side,x,z,elbow40:b,turn40:t}=e;
+       if(r.jadeFlare40&&side<0){
+          const span=r.jadeFlare40.span,n=Math.ceil(span/.9);
+          cuts.set(key(x,z),{pt:[x+span,z],i:0,side});
+          for(const k of [-1,1])for(let j=0;j<=n;j++){
+             const d=x+span*(k<0?j:n-j)/n;
+             const p=SlowStreets10.at(r,d,k*Boulevard10.section.curb);
+             flare.push([p.x,p.z])
+          }
+          continue
+       }
+       if(!b&&(!t||t.intersects))continue;
+       const u=b?-b.L:t.centre,i=r.orientation?0:1;
+       const pt=[x,z];pt[i]+=u*side;
+       cuts.set(key(x,z),{pt,i,side});
+       if(t)turns.push({pt,r:t.radius,core:t.core,main:!r.j})
+    }
+    SlowStreets10.map(q,(points,w,col)=>{
+       const a=cuts.get(key(...points[0])),b=cuts.get(key(...points.at(-1)));
+       let pts=points;
+       if(a||b){
+          const keep=(p,k)=>!k||k.side*(p[k.i]-k.pt[k.i])<-.0001;
+          pts=points.filter(p=>keep(p,a)&&keep(p,b));
+          if(a){pts.unshift(a.pt);a.w=w}
+          if(b){pts.push(b.pt);b.w=w}
+       }
+       lines.push({pts,w,col,trim:!!(a||b)})
+    });
+    // The street frame is mirrored on the far bank. Share the two
+    // end stations with the straight deck and both clipped streets.
+    const bend=e=>{
+       const {r,side,x,z,elbow40:{L,R,theta,toward}}=e;
+       return Array.from({length:21},(_,j)=>{
+          const t=theta*j/20,u=-L+R*sin(t),v=toward*R*(1-cos(t));
+          return [x+side*(r.orientation?u:-v),z+side*(r.orientation?v:u)]
+       })
+    };
+    for(const l of q.ways10?.links||[]){
+       if(!l.a.elbow40||!l.b.elbow40){links.push(l);continue}
+       const mid=l.points.slice(l.a.elbow40.cut+1,-l.b.elbow40.cut-1);
+       const width=cuts.get(key(l.a.x,l.a.z))?.w??2*q.ways10.lane;
+       links.push({width,points:bend(l.a).concat(mid,bend(l.b).reverse())})
+    }
+    const plan={turns,lines,links,flare};plans46.set(q,plan);return plan
+ }
+ function approach46(q,ctx,px,pz){
+    const {flare}=streets46(q);if(!flare.length)return;
+    ctx.beginPath();
+    for(const [x,z]of flare)ctx.lineTo(px(x),pz(z));
+    ctx.closePath();ctx.fillStyle='#f6cf85';ctx.fill()
+ }
+ function quarter46(path){
+    const border=[],r=CoastLink100.lakeGate;
+    for(const [x,z,offset] of [[503.43,-761.57,PI],[833.57,-761.57,1.5*PI],[833.57,-257.43,0],[503.43,-257.43,PI*.5]]){
+       for(let i=0;i<=8;i++){
+          const a=offset+i*PI/16;
+          border.push([x+cos(a)*4.43,z+sin(a)*4.43])
+       }
+    }
+    border.push(border[0]);
+    path(border,7.8,'#f4eac9');
+    path([[660,-781.5],[660,-232]],14);path([[480,-500],[857,-500]],14);
+    for(const z of [-690,-614,-554,-431,-363,-298])
+       path([[499,z],[z===-431?660:838,z]],z===-614?8.86:7.8,z===-614?'#ffefcb':'#f4eac9');
+    path([[r.cx,r.cz],[r.cx+r.lip+.9,r.cz]],2*r.curb,'#ffefcb');
+    path([[857,-500],[1055,-500],[1114,-500]],7.6)
+ }
+ function reef46(ctx,px,pz){
+    const gate=partial9.reefGate;if(!gate)return;
+    const {X,Z,T,outer,inner,toe,width,bed}=gate;
+    function surface(first,w,r,col){
+       ctx.beginPath();
+       for(let j=0;j<=16;j++){
+          const z=first+(T-first)*j/16;ctx.lineTo(px(X-w(z)),pz(z))
+       }
+       for(let j=1;j<32;j++)ctx.lineTo(px(X-r*cos(j*PI/32)),pz(T+r*sin(j*PI/32)));
+       for(let j=16;j>=0;j--){
+          const z=first+(T-first)*j/16;ctx.lineTo(px(X+w(z)),pz(z))
+       }
+       ctx.closePath();ctx.fillStyle=col;ctx.fill()
+    }
+    surface(Z,z=>width(z)+.9,outer+.9,'#f0ddaf');
+    surface(toe,bed,inner,'#93a882')
+ }
+ function airportArms46(cx,line){
+    const r=Forecourt10.rotary;
+    for(const [i,[end,half,offset]] of r.arms.entries()){
+       const a=i*PI/2,pt=(u,v)=>[r.x-cx+u*cos(a)-v*sin(a),r.z+u*sin(a)+v*cos(a)];
+       line([pt(0,0),pt(10,0),pt(end,offset)],2*half)
+    }
+ }
+ // Both street-scale canvases use the same survey as the rendered roads.
+ // Draw the tapered reservation as a ribbon; a 48 m stroke with a round
+ // end used to swallow the last 24 m of a side street.
+ function ribbon103(r,ctx,px,pz,zoom,stroke){
+    if(!r.deckMap103){
+       const sides=[[],[]],median=[];
+       for(let i=r.startRow;i<r.rows.length;i++){
+          const p=r.rows[i],at=r.profile(r.toEnd(p.d));
+          const w=at.w+min(1.32,at.w*.15);
+          sides[0].push([p.x+p.u*w,p.z+p.v*w]);
+          sides[1].push([p.x-p.u*w,p.z-p.v*w]);
+          if(at.station>22)median.push([p.x,p.z])
+       }
+       r.deckMap103={edge:sides[0].concat(sides[1].reverse()),median}
+    }
+    const {edge,median}=r.deckMap103;
+    ctx.beginPath();
+    for(const a of edge)ctx.lineTo(px(a[0]),pz(a[1]));
+    ctx.closePath();
+    if(!zoom){ctx.strokeStyle='#163a475c';ctx.lineWidth=24;ctx.stroke()}
+    ctx.fillStyle='#f0ddaf';ctx.fill();
+    if(zoom){ctx.strokeStyle='#537e6588';ctx.lineWidth=max(1,zoom*.63);ctx.stroke()}
+    if(zoom>.483)stroke(median,max(.87,1.74*zoom),'#7a9c70')
+ }
  function overview10(){
     const board=document.createElement('canvas'),ctx=board.getContext('2d');
     const u=.15,w=2880,h=1920;
@@ -147,13 +270,29 @@ const Chart9=(()=>{
        ctx.fillStyle=place.aquarium?'#fcda8e':'#d5e6e0';ctx.fillRect(-w*.5,-d*.5,w,d);ctx.restore()
     }
     for(let route of [...Arteries10.routes,...CoastLink100.routes]){
+      if(route.profile){ribbon103(route,ctx,p=>p,p=>p,0);continue}
       const span=route.lanes===12?route.width:17;
       line(route.points,'#163a475c',span+24);
       line(route.points,'#fff0c5c7',span)
     }
     ctx.fillStyle='#ebd7b5';
     for(let [a,b,c,d] of Azure10.polygons)ctx.fillRect(a,c,b-a,d-c);
+    // Keep the harbour approaches connected when the relief atlas takes
+    // over. The overview is baked once, independently of the radar tile.
+    const trunk=(pts,w,c='#f0ddaf')=>line(pts,c,max(7.5,w));
+    reef46(ctx,p=>p,p=>p);
+    for(const r of partial9.jadeWest?.roads||[])trunk(r.pts.map(p=>[p.x,p.z]),2*r.w,'#e4d5b7');
+    trunk(PassRoad10.alignment.points.map(p=>[p.x,p.z]),16,'#c6dddf');
     for(let q of Boroughs10.areas){
+      if(!q.marine){
+         ctx.lineCap='butt';
+         for(const l of streets46(q).lines)if(l.w>32)trunk(l.pts,l.w);
+         ctx.lineCap='round';
+         approach46(q,ctx,p=>p,p=>p);
+         for(const t of streets46(q).turns)if(t.main){
+            ctx.beginPath();ctx.arc(...t.pt,t.r,0,TAU);ctx.fillStyle='#f0ddaf';ctx.fill()
+         }
+      }
       for(let b of q.buildings){
          ctx.fillStyle=b.h>37?'#dfe9dbce':'#efdabeab';
          ctx.fillRect(b.x-11,b.z-9,22,18)
@@ -169,6 +308,7 @@ const Chart9=(()=>{
     for(const x of port.stands)line([[port.x+x,-154],[port.x+x,-263]],'#f2eee2',10);
     for(const road of Forecourt10.roads)line(road.points,'#fff4d3',road.width+4);
     const ring=Forecourt10.rotary;
+    airportArms46(0,(p,w)=>trunk(p,w,'#fff4d3'));
     ctx.fillStyle='#fff4d3';ctx.beginPath();ctx.arc(ring.x,ring.z,ring.radius+2,0,TAU);ctx.fill();
     ctx.fillStyle='#679c76';ctx.beginPath();ctx.arc(ring.x,ring.z,ring.bed,0,TAU);ctx.fill()
     return board
@@ -425,10 +565,7 @@ const Chart9=(()=>{
    }
    disc(24.6935,103.39,7.339,slate);
    const ring=Forecourt10.rotary;
-   for(const [i,[end,half,offset]] of ring.arms.entries()){
-      const a=i*PI/2,pt=(u,v)=>[ring.x-cx+u*cos(a)-v*sin(a),ring.z+u*sin(a)+v*cos(a)];
-      line([pt(0,0),pt(10,0),pt(end,offset)],2*half,slate)
-   }
+   airportArms46(cx,(p,w)=>line(p,w,slate));
    disc(ring.x-cx,ring.z,ring.radius,slate);
    disc(ring.x-cx,ring.z,ring.apron,'#e5cc9b');
    disc(ring.x-cx,ring.z,ring.bed,'#66996f');
@@ -657,6 +794,146 @@ const Chart9=(()=>{
  // Vehicles, owned plots, active courses and markers are always live.
  const paper=document.createElement('canvas');
  const tile={x:0,z:0,zoom:0};
+ // Work in atlas pixels, independently of terrain LOD and search order.
+ // Index numbers belong to listed(). A place group has no index of its own.
+ function placeLabels46(canvas,ctx,items,radius,tiny,px,pz){
+    const W=canvas.width,H=canvas.height,panel=canvas.getBoundingClientRect();
+    const bars=[],labels=[],clusters=[],count=items.length;
+    const margin=tiny?10:6,size=tiny?35:24;
+    const range=radius*(count>115?5.55:count>48?4.55:3.28);
+    // Close views fan coincident entrances out into single selectable pins.
+    const collect=count>14&&view.width>155;
+    for(const item of items){
+       const {u,v}=item;
+       if(!collect||item.keep){labels.push(item);continue}
+       let group=null,best=range*range;
+       for(const g of clusters){
+          const score=(u-g.u)**2+(v-g.v)**2;
+          if(score>=best||max(g.r,u)-min(g.l,u)>W*.21||max(g.b,v)-min(g.t,v)>H*.22)continue;
+          best=score;group=g
+       }
+       if(!group){clusters.push({u,v,l:u,r:u,t:v,b:v,all:[item]});continue}
+       group.all.push(item);
+       group.u+=(u-group.u)/group.all.length;group.v+=(v-group.v)/group.all.length;
+       group.l=min(group.l,u);group.r=max(group.r,u);group.t=min(group.t,v);group.b=max(group.b,v)
+    }
+    for(const g of clusters){
+       g.u=(g.l+g.r)/2;g.v=(g.t+g.b)/2;
+       labels.push(g.all.length===1?g.all[0]:g)
+    }
+    const priority=g=>g.selected?2:g.target?1:0;
+    const edge=g=>min(g.u,g.v,W-g.u,H-g.v);
+    labels.sort((a,b)=>priority(b)-priority(a)||edge(a)-edge(b));
+    // Reserve the actual on-screen controls, player, compass and scale.
+    const reserve=(u,v,w,h)=>{
+       if(u+w<0||u-w>W||v+h<0||v-h>H)return;
+       let i=0,j=bars.length;
+       while(i<j){const k=(i+j)>>1;if(bars[k].a<u-w)i=k+1;else j=k}
+       bars.splice(i,0,{a:u-w,b:u+w,c:v-h,d:v+h})
+    };
+    if(panel.width&&panel.height)for(const id of ['chartButtons','overfly10']){
+       const el=$(id);if(!el||el.hidden)continue;
+       const a=el.getBoundingClientRect(),x=W/panel.width,z=H/panel.height;
+       reserve((a.left-panel.left+a.width*.5)*x,(a.top-panel.top+a.height*.5)*z,a.width*x*.5+5,a.height*z*.5+5)
+    }
+    reserve(W-48,30,29,27);
+    const scale=[10,20,50,100,200,500,1000,2000,5000].find(d=>d*W/view.width>100)||5000;
+    reserve(33+scale*W/view.width*.5,H-30,17+scale*W/view.width*.5,39);
+    reserve(px(P.x),pz(P.z),22,25);
+    if(state.peer)reserve(px(state.peer.x),pz(state.peer.z),18,18);
+    // Keep the centre of a junction, and the returning shoreline lanes,
+    // readable. Selected and navigated points still get first choice.
+    function crossroads(){
+       if(view.width>=4870)return;
+       const zoom=W/view.width;
+       const gap=(x,z,r)=>{
+          const d=clamp(r*zoom+3,10,64);
+          reserve(px(x),pz(z),d,d)
+       };
+       const g=CoastLink100.lakeGate,a=Forecourt10.rotary,t=partial9.reefGate;
+       gap(g.cx,g.cz,g.ring);gap(a.x,a.z,a.radius);gap(660,-781.5,8.08);
+       if(t)gap(t.X,t.T,t.outer);
+       for(const q of Boroughs10.towns)gap(q.x,q.z,20.5);
+       for(const q of Roads9.circles)gap(q.x,q.z,7.55);
+       for(const r of Canal10.streets){
+          if(r.kind==='shore')for(let j=0;j<r.points.length;j+=12){
+             const [x,z]=r.points[j];gap(x,z,r.width)
+          }
+          if(r.kind==='cable'){
+             const [x,z]=r.points[0],l=r.points.at(-1)[0];
+             reserve(px((x+l)/2),pz(z),abs(l-x)*zoom/2+3,clamp(r.width*zoom,9,44))
+          }
+       }
+    }
+    // The closest free point is either the anchor itself or on the edge
+    // of a blocked interval. Test those rows, scanning the open x ranges.
+    function seat(u,v,w,h){
+       const x=clamp(u,w,W-w),y=clamp(v,h,H-h);
+       if(bars.every(b=>x+w<=b.a||x-w>=b.b||y+h<=b.c||y-h>=b.d)){
+          reserve(x,y,w,h);return [x,y]
+       }
+       let best=Infinity,U=x,V=y;
+       function row(t){
+          if(t<h||t>H-h||(t-y)**2>=best)return;
+          let left=w;
+          const gap=right=>{
+             if(left>right)return;
+             const a=clamp(x,left,right),d=(x-a)**2+(y-t)**2;
+             if(d<best){best=d;U=a;V=t}
+          };
+          for(const r of bars){
+             if(t<=r.c-h||t>=r.d+h)continue;
+             gap(min(r.a-w,W-w));left=max(left,r.b+w);
+             if(left>W-w)return
+          }
+          gap(W-w)
+       }
+       row(y);
+       if(best>0)for(const r of bars){row(r.c-h);row(r.d+h)}
+       reserve(U,V,w,h);return [U,V]
+    }
+    ctx.save();
+    const font='700 '+size+'px "PingFang SC",system-ui,sans-serif';
+    ctx.font=font;
+    let streets=false;
+    for(const g of labels){
+       if(!streets&&!g.selected&&!g.target){crossroads();streets=true}
+       const text=g.all?g.all.length+'处':'';
+       const hw=g.all?Math.ceil(ctx.measureText(text).width*.5+size*1.09):radius;
+       const hh=g.all?size*.94:radius;
+       const w=hw+margin+(g.selected?8:0),h=hh+margin+(g.selected?8:0);
+       const [u,v]=seat(g.u,g.v,w+2,h+2);
+       Object.assign(g,{x:u,y:v,text,hw,hh});
+       if(g.all){
+          // Fit every member with a clear margin. Bounded group spans
+          // make each tap reduce the extent, even for stacked locations.
+          const ids=g.all.map(t=>t.id),s=view.width/W;
+          view.pins.push({u,v,w,h,group46:ids,x:view.x+((g.l+g.r-W)*.5)*s,z:view.z+((g.t+g.b-H)*.5)*s,
+             span:max(88,(g.r-g.l)*s*1.56,(g.b-g.t)*s*2.34)})
+       }else{
+          view.pins.push({u,v,w,h,id:g.id,wild:false});
+          if(hypot(u-g.u,v-g.v)>radius){
+             ctx.beginPath();ctx.moveTo(g.u,g.v);ctx.lineTo(u,v);ctx.strokeStyle='#17473cb5';ctx.lineWidth=2;ctx.stroke();
+             ctx.beginPath();ctx.arc(g.u,g.v,g.selected?5:3.2,0,TAU);ctx.fillStyle=g.selected?'#ffd276':'#17473c';ctx.fill()
+          }
+       }
+    }
+    // Draw strokes before any numbers. A group uses a blue lozenge, a
+    // magnifier and a count with a unit, distinct from the green indices.
+    for(const g of labels){
+       const {x,y,hw,hh}=g;
+       if(!g.all){g.badge(x,y);continue}
+       ctx.beginPath();ctx.roundRect(x-hw,y-hh,hw*2,hh*2,size*.67);
+       ctx.fillStyle='#173f5a';ctx.fill();ctx.strokeStyle='#fff9dc';ctx.lineWidth=2.6;ctx.stroke();
+       const a=x-hw+size*.84,b=y-size*.09,k=size*.371;
+       ctx.strokeStyle='#ffd77a';ctx.lineWidth=size*.114;
+       ctx.beginPath();ctx.arc(a,b,k,0,TAU);ctx.moveTo(a+.74*k,b+.74*k);ctx.lineTo(a+1.48*k,b+1.48*k);ctx.stroke();
+       ctx.lineWidth=size*.077;ctx.beginPath();ctx.moveTo(a-.48*k,b);ctx.lineTo(a+.48*k,b);
+       ctx.moveTo(a,b-.48*k);ctx.lineTo(a,b+.48*k);ctx.stroke();
+       ctx.font=font;ctx.fillStyle='#fffbee';ctx.fillText(g.text,x+size*.647,y+.5)
+    }
+    ctx.restore()
+ }
  function draw(canvas,big,bake=false){
    const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
    const zoom=big?w/view.width:state.travel==='wing'?clamp(1.44/(1+P.y*.0093),.39,1.1):state.travel||state.boat?1.58:2.404;
@@ -686,28 +963,6 @@ const Chart9=(()=>{
    };
    function path(pts,width,co='#fff2d2'){
     stroke(pts,max(1.29,width*zoom+1),'#537e6577');stroke(pts,max(.916,width*zoom),co)
-   }
-   // Both street-scale canvases use the same survey as the rendered roads.
-   // Draw the tapered reservation as a ribbon; a 48 m stroke with a round
-   // end used to swallow the last 24 m of a side street.
-   function ribbon103(r){
-      if(!r.deckMap103){
-         const sides=[[],[]],median=[];
-         for(let i=r.startRow;i<r.rows.length;i++){
-            const p=r.rows[i],at=r.profile(r.toEnd(p.d));
-            const w=at.w+min(1.32,at.w*.15);
-            sides[0].push([p.x+p.u*w,p.z+p.v*w]);
-            sides[1].push([p.x-p.u*w,p.z-p.v*w]);
-            if(at.station>22)median.push([p.x,p.z])
-         }
-         r.deckMap103={edge:sides[0].concat(sides[1].reverse()),median}
-      }
-      const {edge,median}=r.deckMap103;
-      ctx.beginPath();
-      for(const a of edge)ctx.lineTo(px(a[0]),pz(a[1]));
-      ctx.closePath();ctx.fillStyle='#f0ddaf';ctx.fill();
-      ctx.strokeStyle='#537e6588';ctx.lineWidth=max(1,zoom*.63);ctx.stroke();
-      if(zoom>.483)stroke(median,max(.87,1.74*zoom),'#7a9c70')
    }
    function circle103(x,z,outer,hole,co='#f8e7c6'){
       if(!inside(x,z,outer+3)||zoom*outer<1.94)return;
@@ -838,24 +1093,29 @@ const Chart9=(()=>{
            rect(b.x+b.s,b.z+b.c,w-5,d-5,'#e3d7bf')
         }
         if(q.marine)for(const r of q.streets)path(r.orientation?[[r.a,r.cross],[r.b,r.cross]]:[[r.cross,r.a],[r.cross,r.b]],r.width,'#e9ddbc');
-        else SlowStreets10.map(q,path);
+        else for(const l of streets46(q).lines){
+           if(l.trim)ctx.lineCap='butt';
+           path(l.pts,l.w,l.col);
+           if(l.trim)ctx.lineCap='round'
+        }
         if(q.circles10&&zoom>.289)Circles10.map(q,path);
-        if(!q.marine&&zoom>.188){
+        if(!q.marine){
+           approach46(q,ctx,px,pz);
+           if(zoom>.51)for(const e of q.ways10?.ends||[])if(e.bays40){
+              const h=e.r.orientation,v=e.r.width-5.8,u=1.003*e.side;
+              rect(e.x+(h?u:0),e.z+(h?0:u),h?5.55:v,h?v:5.55,'#94a599')
+           }
            const info=q.avenue?.centre40;
            if(info?.radius)circle103(q.x,q.z,20.45,info.radius,'#f6cf85');
            if(zoom>.51)for(const n of q.slow10?.nodes||[])
               if(n.island40)circle103(n.x,n.z,5.05,n.island40.radius,'#e5d4ac');
-           for(const e of q.ways10?.ends||[]){
-              if(e.r.j||['through','join','return'].includes(e.kind))continue;
-              const X=e.x-(e.r.orientation?18.25*e.side:0),Z=e.z-(e.r.orientation?0:18.25*e.side);
-              circle103(X,Z,q.dense?17.63:14.46,3.86,'#f6cf85')
-           }
-           if(zoom>.52)for(const s of q.slow10?.segments||[])if(s.head40){
-              const pos=SlowStreets10.at(s.road,s.prev?s.b+s.head40.centre:s.a-s.head40.centre);
-              circle103(pos.x,pos.z,s.head40.radius,max(0,s.head40.radius-3.31),'#e5d4ac')
+           for(const m of streets46(q).turns){
+              circle103(...m.pt,m.r,m.core,m.main?'#f6cf85':'#e5d4ac')
            }
         }
-        for(const link of q.ways10?.links||[])path(link.points,link.width,'#e9ddbc');
+        if(!q.marine)for(const link of streets46(q).links){
+           ctx.lineCap='butt';path(link.points,link.width,'#e9ddbc');ctx.lineCap='round'
+        }
         for(const link of q.express10?.links||[])path(link.points,link.width,'#92bac7');
         for(const walk of q.ways10?.walks||[])path(walk.points,walk.width,'#dbb785');
         if(zoom>.293){
@@ -899,42 +1159,33 @@ const Chart9=(()=>{
            r.extents=[(lo+hi)*.5,(a+b)*.5,max(hi-lo,b-a)*.5+15]
          }
          if(inside(...r.extents)){
-            if(r.profile&&zoom>.162)ribbon103(r);
+            if(r.profile)ribbon103(r,ctx,px,pz,zoom,stroke);
             else path(r.points,r.lanes===12?r.width:18,'#f0ddaf')
          }
       }
     }
+    if(!broad&&inside(2440,1937,27))reef46(ctx,px,pz);
     if(!broad&&inside(3350,-111,1360))airfield(ctx,px,pz,zoom);
     if(!broad&&inside(1119,-268,430)){
-      for(const r of Canal10.streets)path(r.points,r.width,'#e7debd');
-      for(const r of Canal10.strolls)path(r.points,r.width||3.3,'#d7c396')
+      // Tinglan runs under the Silver Sail viaduct. Keep the elevated
+      // deck above its ground-level crossing, including both ramps.
+      for(const r of Canal10.streets)if(r.kind!=='cable'&&r.kind!=='branch')path(r.points,r.width,'#e7debd');
+      for(const r of Canal10.strolls)path(r.points,r.width||3.3,'#d7c396');
+      for(const r of Canal10.streets)if(r.kind==='cable'||r.kind==='branch')path(r.points,r.width,'#f5e7c5')
     }
-    if(inside(495,-572,836)){
+    if(!broad&&inside(495,-572,836)){
      CivicQuarter10.planView(rect);
      for(const r of typeof Roads9==='undefined'?[]:Roads9.routes)path(r.pts,r.width,'#ffefcb');
-     path([[660,-781.5],[660,-232]],14);path([[480,-500],[857,-500]],14);
+     quarter46(path);
+     const r=CoastLink100.lakeGate;
+     circle103(r.cx,r.cz,r.ring,r.bed);
      if(zoom>.225){
-        const border=[];
-        for(const [x,z,offset] of [[503.43,-761.57,PI],[833.57,-761.57,1.5*PI],[833.57,-257.43,0],[503.43,-257.43,PI*.5]]){
-           for(let i=0;i<=8;i++){
-              const a=offset+i*PI/16;
-              border.push([x+cos(a)*4.43,z+sin(a)*4.43])
-           }
-        }
-        border.push(border[0]);
-        path(border,7.8,'#f4eac9');
-        for(const z of [-690,-614,-554,-431,-363,-298])
-           path([[499,z],[z===-431?660:838,z]],z===-614?8.86:7.8,z===-614?'#ffefcb':'#f4eac9');
-        const r=CoastLink100.lakeGate;
-        path([[r.cx,r.cz],[r.cx+r.lip+.9,r.cz]],2*r.curb,'#ffefcb');
-        circle103(r.cx,r.cz,r.ring,r.bed);
         circle103(660,-781.5,8.08,1.72);
         for(const j of Roads9.circles)circle103(j.x,j.z,7.55,j.circle.bed);
         for(const t of [...Roads9.returns,...Roads9.heads])circle103(t.axis.x,t.axis.z,t.radius,1.346);
         path([[485.48,-442.26],[485.48,-486.58],...[1,2,3,4,5,6,7,8].map(i=>
            [498.9-13.42*cos(i*PI/16),-486.58-13.42*sin(i*PI/16)])],9.96)
      }
-     path([[857,-500],[1055,-500],[1114,-500]],7.6);
      path([[556,-232],[556,-123]],5);
      for(const [x,z,b,d] of [[-61,-450,84,57],[84,-450,77,53],[-101,-316,45,33],[-46,-317,51,28],[75,-316,72,54],[355,-576,94,40],[-255,-306,74,32],[577,-632,53,68],[556,entries.beachClub[1]-6,46,24]]) {
         rect(x,z,b+6,d+6,'#edddba');rect(x,z,b,d,'#6c8c88');rect(x-.03*b,z-.06*d,b*.84,d*.76,'#99af9f')
@@ -1035,6 +1286,15 @@ const Chart9=(()=>{
       for(let r of Roads9.routes){
         stroke(r.pts,2.32,'#fdf3c674')
       }
+      // At whole-island scale a narrow lane is smaller than one atlas
+      // pixel. Like the old port roads, trace it after scaling the tile.
+      if(inside(918,-435,520)){
+         const fine=(p,w,c='#f7e6bd')=>stroke(p,max(1.56,w*zoom),c);
+         quarter46(fine);
+         for(const r of Canal10.streets)fine(r.points,r.width);
+         const g=CoastLink100.lakeGate;
+         circle103(g.cx,g.cz,g.ring,g.bed)
+      }
       for(let r of [...Massif.paths,Grotto10.path,...ForestWalk10.walks])if(r.map9)stroke(r.map9,1.93,'#f9f2cf92',[6,5]);
       if(entries.skyCrest){
          const endpoints=['skyCrest','skyCable'].map(k=>[entries[k][0],entries[k][1]]);
@@ -1101,7 +1361,11 @@ const Chart9=(()=>{
 
    Connections10.overlay(ctx,big,px,pz,stroke,view);
    const chosen=selID==='pin'?customSpot:bySpot(selID),list=big?listed():atlasOrder;
-   const positions=[],wildPins=[];
+   const positions=[],wildPins=[],labels46=[];
+   const airGuide=big&&!Connections10.preview&&view.width<1110&&
+      (view.zone==='airport'||airportStops.includes(selID))&&inside(2700,-66,362);
+   const localLabels=big&&!broad&&!Connections10.preview&&!airGuide&&
+      (view.search||!['wild','birds','airport'].includes(view.zone));
    const drawPin=(id,i,selected=false)=>{
       const p=id==='pin'?customSpot:bySpot(id);if(!p||!inside(p.x,p.z,2.64))return;
       if(p.indoor10&&!selected&&!view.search&&goal?.id!==id)return;
@@ -1114,6 +1378,12 @@ const Chart9=(()=>{
       }
       if(broad&&!wild&&!selected)return;
       if(broad&&!wild&&selected){dot(u,v,10.6,'#eb8f55','');return}
+      if(localLabels){
+         const keep=selected||id===goal?.id||WoodlandGardens10.byId.has(id)||
+            /^(valeWing|valeDrift|valeNest|airportOverlook10|meadowG\d\d)$/.test(id);
+         labels46.push({id,u,v,selected,keep,target:id===goal?.id,badge});
+         return
+      }
       const spacing=radius*(wild?2.39:2.17);
       for(let pt=0;pt<108;pt++){
        if(pt){const r=Math.ceil(pt/12)*spacing,a=.5236*(pt%12)+.31*Math.ceil(pt/12);u=u0+cos(a)*r;v=v0+sin(a)*r}
@@ -1125,9 +1395,9 @@ const Chart9=(()=>{
        ctx.beginPath();ctx.moveTo(u0,v0);ctx.lineTo(u,v);ctx.strokeStyle='#153d39b7';ctx.lineWidth=2.52;ctx.stroke()
       }
       if(wild&&hypot(u-u0,v-v0)>radius)dot(u0,v0,4.7,'#fff6d8','','#305744');
-      function badge(){
-         if(selected){ctx.beginPath();ctx.arc(u,v,radius+7,0,TAU);ctx.lineWidth=6;ctx.strokeStyle='#ffdc78';ctx.stroke()}
-         dot(u,v,radius,selected?'#ab4e31':wild?(view.zone==='birds'?'#275575':id.startsWith('vale')?'#754c29':'#124847'):village.includes(id)?'#b66937':state.seen.has(id)?'#347657':'#144f4b',id==='pin'?'★':String(i+1))
+      function badge(x=u,y=v){
+         if(selected){ctx.beginPath();ctx.arc(x,y,radius+7,0,TAU);ctx.lineWidth=6;ctx.strokeStyle='#ffdc78';ctx.stroke()}
+         dot(x,y,radius,selected?'#ab4e31':wild?(view.zone==='birds'?'#275575':id.startsWith('vale')?'#754c29':'#124847'):village.includes(id)?'#b66937':state.seen.has(id)?'#347657':'#144f4b',id==='pin'?'★':String(i+1))
       }
       if(wild)wildPins.push(badge);else badge();
       positions.push({u,v});
@@ -1136,10 +1406,10 @@ const Chart9=(()=>{
    if(broad&&goal)stroke([[P.x,P.z],[goal.x,goal.z]],3.3,'#fff2b9',[5,8]);
    if(big&&chosen&&(list.includes(selID)||selID==='pin'))drawPin(selID,list.indexOf(selID),true);
    for(let i=0;i<list.length;i++)if(!big||!Connections10.preview&&list[i]!==selID)drawPin(list[i],i);
+   if(labels46.length)placeLabels46(canvas,ctx,labels46,radius,isTiny,px,pz);
    // Keep the entire journey visible even when search lists only the gate.
    // Link each map label to the same selectable address as its numbered pin.
-   if(big&&!Connections10.preview&&view.width<1110&&
-      (view.zone==='airport'||airportStops.includes(selID))&&inside(2700,-66,362)){
+   if(airGuide){
       const size=isTiny?46:27,placed=[];
       ctx.save();ctx.font='600 '+size+'px "PingFang SC",system-ui,sans-serif';
       for(const [k,label,dx,z] of [

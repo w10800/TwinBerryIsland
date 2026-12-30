@@ -4396,7 +4396,7 @@ const Villa10=(()=>{
     // returns to a timber runner rather than a hanging seat under the oculus.
     for(let s of [-1,1]){
      const u=.527*s,z=-.786;
-     const T=turnRoom(x+u,z,-s*.121),m=T.batch(k),t=T.batch(q);
+     const bend=turnRoom(x+u,z,-s*.121),m=bend.batch(k),t=bend.batch(q);
      for(let a of [-1,1]){
       const rail=h=>P(u+a*.303,h,.094*(h-.19)+z);
       m.pipe([P(u+a*.351,.383,z+.301),P(u+a*.359,.103,z+.281),P(u+a*.314,.049,z),P(u+a*.366,.106,z-.325),P(u+a*.31,.43,z-.292)],.031,reed,wood,8,12);
@@ -4405,8 +4405,13 @@ const Villa10=(()=>{
      const P1=(i,v,off=0)=>{
       const th=(i-.5)*4.222,bulge=.912+.198*sin(v*PI)-.37*v*v;
       const span=(.507+.713*pow(max(0,cos(.682*th)),1.4));
-      return P(u+(.438*bulge+off)*sin(th)+v*.066*s,.352+span*v,z-(.388*bulge+off)*cos(th)-v*.067)
+      // Return the low twill around the fixed seat pan (ellipticity .966).
+      const X=.438*bulge*sin(th)+v*.066*s,Z=-.388*bulge*cos(th)-v*.067;
+      const R=hypot(X,Z/.966);
+      const fit=1+max(0,.4495/R-1)*clamp((.285-span*v)/.132,0,1);
+      return P(u+X*fit+off*sin(th),.352+span*v,z+Z*fit-off*cos(th))
      };
+     for(let a of [-1,1])m.pole(P1(a<0?0:1,0),P(u+a*.351,.383,z+.301),.018,reed,wood,7);
      for(let j=0;j<=18;j++){
       const pts=Array.from({length:5},(_,l)=>P1(j/18,l*.25));
       m.pipe(pts,j%6?.011:.019,j%6?reed:low,wood,5,5)
@@ -4417,7 +4422,38 @@ const Villa10=(()=>{
       else for(let i=0;i<18;i++)t.face(at(i,0),at(i,1),at(i+1,1),at(i+1,0),j%3?0xe6c484:0xc09768,wood)
      }
      lathe(m,x+u,y+.337,z,[[.292,0],[.419,.031],[.427,.083],[.402,.161],[.334,.193],[0,.186]],s<0?0xedcf8a:0xc5ce9f,cloth,26,1,.966);
-     m.panel(...P(u,.791,z-.277),.669,.519,.178,s>0?0x859454:0xe5bc6d,cloth,.086,[-.21,0,s*.074]);
+     // Form the upholstered back on the inside of this handed basket.
+     // Each height cuts a different rib span; keep the welt on the return.
+     const origin=P(u,0,z),pos=[],faces=[],welt=[],N=32,M=16;
+     for(let h=0;h<=M;h++){
+      const a=PI*h/M,r=sin(a),d=cos(a),L=pow(r*r*r+abs(d*d*d),1/3);
+      const H=d/L;
+      for(let i=0;i<(h===0||h===M?1:N);i++){
+       const b=TAU*i/N,X=cos(b),Y=sin(b);
+       const scale=r/L*pow(X**4+Y**4,-.25),v=scale*Y;
+       const angle=scale*X*(.895-.119*v),height=.79+.261*v;
+       const level=(height-.352)/(.507+.713*pow(cos(.682*angle),1.4));
+       const p=P1(.5+angle/4.222,level,-.0189-.009*(1+H));
+       p[2]+=.073*(1+H);
+       pos.push(p[0]-origin[0],p[1]-origin[1],p[2]-origin[2]);
+       if(h===M/2)welt.push([p[0],p[1]+.004*max(0,-v)**6,p[2]])
+      }
+     }
+     const last=pos.length/3-1;
+     for(let i=0;i<N;i++){
+      const p=i+1,n=(i+1)%N+1;
+      faces.push(0,p,n,last,n+(M-2)*N,p+(M-2)*N);
+      for(let l=0;l<M-2;l++){
+       const a=p+l*N,b=n+l*N;
+       faces.push(a,a+N,b+N,a,b+N,b)
+      }
+     }
+     const pad=new T.BufferGeometry();
+     pad.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+     pad.setIndex(faces);pad.computeVertexNormals();
+     m.primitive(pad,...origin,1,1,1,s>0?0x859454:0xe5bc6d,cloth);
+     pad.dispose();
+     t.pipe([...welt,welt[0]],.0035,s>0?0xb3c392:0xf0d28f,cloth,5,N*2);
      block(u,z-.033,.926,.914,.858,'seat',-.121*s);block(u,z-.373,.669,.194,1.516,'seat',-.121*s)
     }
     // Split-level potting trolley. A metal liner holds the tools on the

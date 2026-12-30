@@ -17,6 +17,12 @@ function attr(j){
  assert(stride&&read&&off+(a.count-1)*stride+n*size<=(v.byteOffset||0)+v.byteLength);
  return Array.from({length:a.count},(_,i)=>n===1?bin[read](off+stride*i):Array.from({length:n},(_,k)=>bin[read](off+stride*i+k*size)))
 }
+const hash=p=>require('node:crypto').createHash('sha256').update(p).digest('hex');
+const proof=JSON.parse(fs.readFileSync(dest('reimport.json'),'utf8'));
+const guard=JSON.parse(fs.readFileSync(dest('work/protection.json'),'utf8'));
+const master=hash(fs.readFileSync(dest('月澜_回湾扶手与坐榻.blend')));
+assert.equal(master,proof.master);assert.equal(guard.master,master);
+assert.equal(proof.glb,hash(glb));
 const rows={},result={meshes:{},tiers:{},glb:glb.length};
 for(let node of g.nodes){
  const {name,extras}=node;
@@ -80,6 +86,14 @@ function pack(names,label){
 const set=['Cove','Leaf','Dune','Shore'].map(k=>[rows[k+'Back_LOW'].w,...['LOW','NEAR'].map(l=>pack([k+'Back_'+l,k+'Seat_'+l],k+'_'+l))]);
 let js=fs.readFileSync(dest('salon.in'),'utf8').replace('/*DATA45*/null',()=>JSON.stringify(set));
 result.jsBytes=Buffer.byteLength(js);
+result.master=master;result.glbSHA256=proof.glb;result.moduleSHA256=hash(js);
+result.protected=guard.layers;
+for(let [name,r] of Object.entries(result.meshes)){
+ assert.equal(r.tri,proof.checked[name]);assert.equal(r.tri,guard.layers[name].triangles);
+ assert.equal(r.flipped+r.uvFlip+r.zeroUV+r.tiny,0,name+' invalid source orientation or UV');
+ assert(r.along<.001,name+' invalid tangent frame');
+ assert.equal(guard.layers[name].lost+guard.layers[name].materialLost,0,name+' binding altered');
+}
 console.log('bytes',result.jsBytes);
-fs.writeFileSync(dest('work/report.json'),JSON.stringify(result,null,1)+'\n');
+for(const path of ['report.json','work/report.json'])fs.writeFileSync(dest(path),JSON.stringify(result,null,1)+'\n');
 fs.writeFileSync(dest('../lagunaSalon45.js'),js);

@@ -1,0 +1,996 @@
+{
+  "revision": 1,
+  "version": "4.5.18 LTS",
+  "master": "709d54784af651199338440426933b11ca5147ae52e4b32e9f9f6fd7d439ce79",
+  "ao": {
+    "dish": [
+      79,
+      191.648,
+      255
+    ],
+    "shell": [
+      79,
+      175.527,
+      254
+    ],
+    "spout": [
+      81,
+      207.867,
+      255
+    ],
+    "lid": [
+      87,
+      211.738,
+      255
+    ],
+    "kettle": [
+      82,
+      215.637,
+      255
+    ],
+    "petal": [
+      79,
+      170.514,
+      255
+    ],
+    "stem": [
+      112,
+      212.412,
+      255
+    ],
+    "strawberry": [
+      79,
+      210.01,
+      255
+    ],
+    "section": [
+      79,
+      211.212,
+      255
+    ],
+    "seed": [
+      80,
+      207.581,
+      252
+    ],
+    "handle": [
+      111,
+      236.695,
+      255
+    ],
+    "tea": [
+      159,
+      216.086,
+      255
+    ],
+    "cup": [
+      80,
+      208.156,
+      255
+    ],
+    "grip": [
+      87,
+      234.874,
+      255
+    ],
+    "saucer": [
+      90,
+      184.773,
+      255
+    ],
+    "leaf": [
+      79,
+      188.307,
+      255
+    ],
+    "blueberry": [
+      114,
+      224.669,
+      255
+    ],
+    "jelly": [
+      79,
+      166.475,
+      245
+    ],
+    "swirl": [
+      99,
+      228.334,
+      255
+    ],
+    "custard": [
+      84,
+      134.942,
+      207
+    ]
+  },
+  "mid": {
+    "objects": 51,
+    "vertices": 15053,
+    "triangles": 21038,
+    "minMm2": 0.42291029,
+    "flipped": 0,
+    "degenerate": 0,
+    "groups": {
+      "dish": 1296,
+      "shell": 1296,
+      "spout": 744,
+      "lid": 1536,
+      "kettle": 2688,
+      "petal": 144,
+      "stem": 48,
+      "strawberry": 256,
+      "section": 352,
+      "handle": 342,
+      "tea": 1120,
+      "cup": 5120,
+      "grip": 576,
+      "saucer": 3024,
+      "leaf": 264,
+      "blueberry": 480,
+      "jelly": 240,
+      "swirl": 1320,
+      "custard": 192
+    },
+    "materials": {
+      "象牙白 · 硬瓷": [
+        0,
+        44,
+        0
+      ],
+      "窑金 · 口沿": [
+        4,
+        56,
+        231
+      ],
+      "浅金 · 点描": [
+        4,
+        68,
+        214
+      ],
+      "甜酥皮 · 杏仁粉": [
+        5,
+        171,
+        0
+      ],
+      "烤酥 · 焦糖棱": [
+        5,
+        156,
+        0
+      ],
+      "青碧 · 主壶釉": [
+        0,
+        44,
+        0
+      ],
+      "壶嘴 · 内壁": [
+        9,
+        102,
+        0
+      ],
+      "桂花 · 金粟": [
+        13,
+        88,
+        0
+      ],
+      "干红玫瑰 · 迎风瓣": [
+        13,
+        83,
+        0
+      ],
+      "深绿 · 果萼": [
+        6,
+        121,
+        0
+      ],
+      "红颜 · 带籽外皮": [
+        11,
+        67,
+        0
+      ],
+      "草莓 · 切面果肉": [
+        2,
+        63,
+        0
+      ],
+      "花梨木 · 壶提": [
+        7,
+        90,
+        0
+      ],
+      "洛神花 · 蜜茶": [
+        1,
+        21,
+        0
+      ],
+      "绯釉 · 草莓": [
+        0,
+        51,
+        0
+      ],
+      "蓝莓 · 自然果霜": [
+        10,
+        100,
+        0
+      ],
+      "蓝莓 · 花冠凹口": [
+        10,
+        117,
+        0
+      ],
+      "桑椹蓝莓 · 花果茶": [
+        1,
+        17,
+        0
+      ],
+      "钴釉 · 蓝莓": [
+        0,
+        48,
+        0
+      ],
+      "留兰香 · 折叶": [
+        6,
+        112,
+        0
+      ],
+      "覆盆子 · 透明果胶": [
+        2,
+        48,
+        0
+      ],
+      "香草籽 · 鲜奶油": [
+        3,
+        148,
+        0
+      ]
+    },
+    "byMat": {
+      "0": 11532,
+      "4": 3290,
+      "5": 1296,
+      "9": 252,
+      "13": 144,
+      "6": 312,
+      "11": 432,
+      "2": 416,
+      "7": 252,
+      "1": 1120,
+      "10": 480,
+      "3": 1512
+    },
+    "base64": 162960,
+    "contact": {
+      "cup0/saucer0": {
+        "gapMM": 0.0,
+        "overlap": 216,
+        "crossingHeightMM": [
+          11.797,
+          16.398
+        ],
+        "after50um": 0
+      },
+      "cup0/tea0": {
+        "gapMM": 0.06341,
+        "overlap": 0,
+        "crossingHeightMM": []
+      },
+      "grip0/tea0": {
+        "gapMM": 4.38613,
+        "overlap": 0,
+        "crossingHeightMM": []
+      },
+      "grip0/cup0": {
+        "gapMM": 0.09793,
+        "overlap": 52,
+        "crossingHeightMM": [
+          39.891,
+          119.438
+        ]
+      },
+      "cup1/saucer1": {
+        "gapMM": 0.0,
+        "overlap": 216,
+        "crossingHeightMM": [
+          11.797,
+          16.398
+        ],
+        "after50um": 0
+      },
+      "cup1/tea1": {
+        "gapMM": 0.06341,
+        "overlap": 0,
+        "crossingHeightMM": []
+      },
+      "grip1/tea1": {
+        "gapMM": 4.38613,
+        "overlap": 0,
+        "crossingHeightMM": []
+      },
+      "grip1/cup1": {
+        "gapMM": 0.09793,
+        "overlap": 52,
+        "crossingHeightMM": [
+          39.891,
+          119.438
+        ]
+      },
+      "spout0/kettle0": {
+        "gapMM": 0.4276,
+        "overlap": 85,
+        "crossingHeightMM": [
+          19.32,
+          87.328
+        ]
+      },
+      "handle0/kettle0": {
+        "gapMM": 0.59814,
+        "overlap": 54,
+        "crossingHeightMM": [
+          30.375,
+          144.531
+        ]
+      },
+      "lid0/kettle0": {
+        "gapMM": 0.0,
+        "overlap": 260,
+        "crossingHeightMM": [
+          156.297,
+          156.297
+        ],
+        "after50um": 0
+      },
+      "shell0/dish0": {
+        "gapMM": 0.0,
+        "overlap": 140,
+        "crossingHeightMM": [
+          14.0,
+          15.844
+        ],
+        "after50um": 0
+      },
+      "shell0/custard0": {
+        "gapMM": 0.07835,
+        "overlap": 432,
+        "crossingHeightMM": [
+          33.0,
+          59.133
+        ]
+      },
+      "jelly0/custard0": {
+        "gapMM": 0.60954,
+        "overlap": 66,
+        "crossingHeightMM": [
+          61.328,
+          64.68
+        ]
+      },
+      "section0/jelly0": {
+        "gapMM": 0.29145,
+        "overlap": 42,
+        "crossingHeightMM": [
+          70.797,
+          83.453
+        ]
+      },
+      "strawberry0/jelly0": {
+        "gapMM": 0.00683,
+        "overlap": 21,
+        "crossingHeightMM": [
+          71.703,
+          80.836
+        ]
+      },
+      "blueberry0/jelly0": {
+        "gapMM": 0.071,
+        "overlap": 14,
+        "crossingHeightMM": [
+          72.039,
+          80.641
+        ]
+      },
+      "blueberry1/jelly0": {
+        "gapMM": 0.39802,
+        "overlap": 24,
+        "crossingHeightMM": [
+          71.453,
+          82.281
+        ]
+      },
+      "blueberry2/jelly0": {
+        "gapMM": 0.14823,
+        "overlap": 20,
+        "crossingHeightMM": [
+          72.547,
+          81.992
+        ]
+      },
+      "swirl0/custard0": {
+        "gapMM": 0.01549,
+        "overlap": 37,
+        "crossingHeightMM": [
+          55.422,
+          64.938
+        ]
+      },
+      "swirl1/custard0": {
+        "gapMM": 0.27684,
+        "overlap": 32,
+        "crossingHeightMM": [
+          55.422,
+          65.867
+        ]
+      },
+      "swirl2/custard0": {
+        "gapMM": 0.02492,
+        "overlap": 37,
+        "crossingHeightMM": [
+          55.422,
+          66.125
+        ]
+      },
+      "swirl3/custard0": {
+        "gapMM": 0.10257,
+        "overlap": 34,
+        "crossingHeightMM": [
+          55.422,
+          65.352
+        ]
+      },
+      "swirl4/custard0": {
+        "gapMM": 0.33044,
+        "overlap": 40,
+        "crossingHeightMM": [
+          55.422,
+          64.883
+        ]
+      },
+      "swirl5/custard0": {
+        "gapMM": 0.57928,
+        "overlap": 36,
+        "crossingHeightMM": [
+          55.422,
+          65.359
+        ]
+      },
+      "swirl6/custard0": {
+        "gapMM": 0.30672,
+        "overlap": 34,
+        "crossingHeightMM": [
+          55.422,
+          65.961
+        ]
+      },
+      "swirl7/custard0": {
+        "gapMM": 0.04703,
+        "overlap": 43,
+        "crossingHeightMM": [
+          55.422,
+          65.859
+        ]
+      },
+      "swirl8/custard0": {
+        "gapMM": 0.3291,
+        "overlap": 36,
+        "crossingHeightMM": [
+          55.422,
+          65.227
+        ]
+      },
+      "swirl9/custard0": {
+        "gapMM": 0.01608,
+        "overlap": 41,
+        "crossingHeightMM": [
+          55.422,
+          64.938
+        ]
+      },
+      "swirl10/custard0": {
+        "gapMM": 0.00686,
+        "overlap": 37,
+        "crossingHeightMM": [
+          55.422,
+          65.492
+        ]
+      },
+      "petal0/tea0": {
+        "gapMM": 0.27344,
+        "overlap": 16,
+        "crossingHeightMM": [
+          102.359,
+          103.945
+        ]
+      },
+      "petal1/tea0": {
+        "gapMM": 0.23437,
+        "overlap": 18,
+        "crossingHeightMM": [
+          102.359,
+          103.977
+        ]
+      },
+      "petal2/tea0": {
+        "gapMM": 0.0625,
+        "overlap": 16,
+        "crossingHeightMM": [
+          102.359,
+          103.641
+        ]
+      },
+      "petal3/tea1": {
+        "gapMM": 0.0625,
+        "overlap": 18,
+        "crossingHeightMM": [
+          102.359,
+          103.641
+        ]
+      },
+      "petal4/tea1": {
+        "gapMM": 0.23437,
+        "overlap": 18,
+        "crossingHeightMM": [
+          102.359,
+          103.977
+        ]
+      },
+      "petal5/tea1": {
+        "gapMM": 0.27344,
+        "overlap": 16,
+        "crossingHeightMM": [
+          102.359,
+          103.945
+        ]
+      }
+    }
+  },
+  "near": {
+    "objects": 152,
+    "vertices": 50917,
+    "triangles": 79140,
+    "minMm2": 0.0207887,
+    "flipped": 0,
+    "degenerate": 0,
+    "groups": {
+      "dish": 4752,
+      "shell": 3456,
+      "spout": 2832,
+      "lid": 4608,
+      "kettle": 8832,
+      "petal": 672,
+      "stem": 128,
+      "strawberry": 832,
+      "section": 4752,
+      "seed": 4848,
+      "handle": 1260,
+      "tea": 3840,
+      "cup": 16640,
+      "grip": 1856,
+      "saucer": 9504,
+      "leaf": 1232,
+      "blueberry": 1560,
+      "jelly": 864,
+      "swirl": 5808,
+      "custard": 864
+    },
+    "materials": {
+      "象牙白 · 硬瓷": [
+        0,
+        44,
+        0
+      ],
+      "窑金 · 口沿": [
+        4,
+        56,
+        231
+      ],
+      "浅金 · 点描": [
+        4,
+        68,
+        214
+      ],
+      "甜酥皮 · 杏仁粉": [
+        5,
+        171,
+        0
+      ],
+      "烤酥 · 焦糖棱": [
+        5,
+        156,
+        0
+      ],
+      "青碧 · 主壶釉": [
+        0,
+        44,
+        0
+      ],
+      "壶嘴 · 内壁": [
+        9,
+        102,
+        0
+      ],
+      "桂花 · 金粟": [
+        13,
+        88,
+        0
+      ],
+      "干红玫瑰 · 迎风瓣": [
+        13,
+        83,
+        0
+      ],
+      "深绿 · 果萼": [
+        6,
+        121,
+        0
+      ],
+      "红颜 · 带籽外皮": [
+        11,
+        67,
+        0
+      ],
+      "草莓 · 切面果肉": [
+        2,
+        63,
+        0
+      ],
+      "红颜 · 籽窝": [
+        11,
+        76,
+        0
+      ],
+      "红颜 · 瘦果": [
+        12,
+        99,
+        0
+      ],
+      "花梨木 · 壶提": [
+        7,
+        90,
+        0
+      ],
+      "洛神花 · 蜜茶": [
+        1,
+        21,
+        0
+      ],
+      "绯釉 · 草莓": [
+        0,
+        51,
+        0
+      ],
+      "蓝莓 · 自然果霜": [
+        10,
+        100,
+        0
+      ],
+      "蓝莓 · 花冠凹口": [
+        10,
+        117,
+        0
+      ],
+      "桑椹蓝莓 · 花果茶": [
+        1,
+        17,
+        0
+      ],
+      "钴釉 · 蓝莓": [
+        0,
+        48,
+        0
+      ],
+      "留兰香 · 折叶": [
+        6,
+        112,
+        0
+      ],
+      "覆盆子 · 透明果胶": [
+        2,
+        48,
+        0
+      ],
+      "香草籽 · 鲜奶油": [
+        3,
+        148,
+        0
+      ]
+    },
+    "byMat": {
+      "0": 39192,
+      "4": 8860,
+      "5": 3456,
+      "9": 1224,
+      "13": 672,
+      "6": 1360,
+      "11": 5026,
+      "2": 3240,
+      "12": 3030,
+      "7": 1008,
+      "1": 3840,
+      "10": 1560,
+      "3": 6672
+    },
+    "base64": 509652,
+    "contact": {
+      "cup0/saucer0": {
+        "gapMM": 0.0,
+        "overlap": 437,
+        "crossingHeightMM": [
+          11.797,
+          12.703
+        ],
+        "after50um": 0
+      },
+      "cup0/tea0": {
+        "gapMM": 0.05606,
+        "overlap": 0,
+        "crossingHeightMM": []
+      },
+      "grip0/tea0": {
+        "gapMM": 4.38613,
+        "overlap": 0,
+        "crossingHeightMM": []
+      },
+      "grip0/cup0": {
+        "gapMM": 0.04113,
+        "overlap": 88,
+        "crossingHeightMM": [
+          39.891,
+          119.438
+        ]
+      },
+      "cup1/saucer1": {
+        "gapMM": 0.0,
+        "overlap": 437,
+        "crossingHeightMM": [
+          11.797,
+          12.703
+        ],
+        "after50um": 0
+      },
+      "cup1/tea1": {
+        "gapMM": 0.05606,
+        "overlap": 0,
+        "crossingHeightMM": []
+      },
+      "grip1/tea1": {
+        "gapMM": 4.38613,
+        "overlap": 0,
+        "crossingHeightMM": []
+      },
+      "grip1/cup1": {
+        "gapMM": 0.04114,
+        "overlap": 88,
+        "crossingHeightMM": [
+          39.891,
+          119.438
+        ]
+      },
+      "spout0/kettle0": {
+        "gapMM": 0.16452,
+        "overlap": 270,
+        "crossingHeightMM": [
+          16.594,
+          86.008
+        ]
+      },
+      "handle0/kettle0": {
+        "gapMM": 0.00499,
+        "overlap": 162,
+        "crossingHeightMM": [
+          29.484,
+          145.375
+        ]
+      },
+      "lid0/kettle0": {
+        "gapMM": 0.0,
+        "overlap": 743,
+        "crossingHeightMM": [
+          156.297,
+          157.211
+        ],
+        "after50um": 0
+      },
+      "shell0/dish0": {
+        "gapMM": 0.0,
+        "overlap": 352,
+        "crossingHeightMM": [
+          14.0,
+          15.844
+        ],
+        "after50um": 0
+      },
+      "shell0/custard0": {
+        "gapMM": 0.14304,
+        "overlap": 556,
+        "crossingHeightMM": [
+          43.211,
+          59.133
+        ]
+      },
+      "jelly0/custard0": {
+        "gapMM": 0.82561,
+        "overlap": 184,
+        "crossingHeightMM": [
+          61.328,
+          64.687
+        ]
+      },
+      "section0/jelly0": {
+        "gapMM": 0.00238,
+        "overlap": 209,
+        "crossingHeightMM": [
+          73.117,
+          76.5
+        ]
+      },
+      "strawberry0/jelly0": {
+        "gapMM": 0.01032,
+        "overlap": 80,
+        "crossingHeightMM": [
+          72.469,
+          77.281
+        ]
+      },
+      "blueberry0/jelly0": {
+        "gapMM": 0.0276,
+        "overlap": 39,
+        "crossingHeightMM": [
+          71.375,
+          78.906
+        ]
+      },
+      "blueberry1/jelly0": {
+        "gapMM": 0.05874,
+        "overlap": 55,
+        "crossingHeightMM": [
+          71.258,
+          77.75
+        ]
+      },
+      "blueberry2/jelly0": {
+        "gapMM": 0.11554,
+        "overlap": 48,
+        "crossingHeightMM": [
+          72.383,
+          78.031
+        ]
+      },
+      "swirl0/custard0": {
+        "gapMM": 0.00849,
+        "overlap": 87,
+        "crossingHeightMM": [
+          55.422,
+          64.938
+        ]
+      },
+      "swirl1/custard0": {
+        "gapMM": 0.01697,
+        "overlap": 85,
+        "crossingHeightMM": [
+          55.422,
+          65.867
+        ]
+      },
+      "swirl2/custard0": {
+        "gapMM": 0.02634,
+        "overlap": 83,
+        "crossingHeightMM": [
+          55.422,
+          66.125
+        ]
+      },
+      "swirl3/custard0": {
+        "gapMM": 0.06013,
+        "overlap": 83,
+        "crossingHeightMM": [
+          55.422,
+          65.352
+        ]
+      },
+      "swirl4/custard0": {
+        "gapMM": 0.05799,
+        "overlap": 83,
+        "crossingHeightMM": [
+          55.422,
+          64.883
+        ]
+      },
+      "swirl5/custard0": {
+        "gapMM": 0.00143,
+        "overlap": 81,
+        "crossingHeightMM": [
+          55.422,
+          65.359
+        ]
+      },
+      "swirl6/custard0": {
+        "gapMM": 0.04848,
+        "overlap": 85,
+        "crossingHeightMM": [
+          55.422,
+          65.961
+        ]
+      },
+      "swirl7/custard0": {
+        "gapMM": 0.12441,
+        "overlap": 91,
+        "crossingHeightMM": [
+          55.422,
+          65.859
+        ]
+      },
+      "swirl8/custard0": {
+        "gapMM": 0.00836,
+        "overlap": 83,
+        "crossingHeightMM": [
+          55.422,
+          65.227
+        ]
+      },
+      "swirl9/custard0": {
+        "gapMM": 0.01383,
+        "overlap": 81,
+        "crossingHeightMM": [
+          55.422,
+          64.938
+        ]
+      },
+      "swirl10/custard0": {
+        "gapMM": 0.04232,
+        "overlap": 83,
+        "crossingHeightMM": [
+          55.422,
+          65.492
+        ]
+      },
+      "petal0/tea0": {
+        "gapMM": 0.02619,
+        "overlap": 44,
+        "crossingHeightMM": [
+          102.203,
+          103.242
+        ]
+      },
+      "petal1/tea0": {
+        "gapMM": 0.05469,
+        "overlap": 42,
+        "crossingHeightMM": [
+          102.234,
+          103.289
+        ]
+      },
+      "petal2/tea0": {
+        "gapMM": 0.0625,
+        "overlap": 35,
+        "crossingHeightMM": [
+          102.352,
+          103.234
+        ]
+      },
+      "petal3/tea1": {
+        "gapMM": 0.05871,
+        "overlap": 34,
+        "crossingHeightMM": [
+          102.352,
+          103.234
+        ]
+      },
+      "petal4/tea1": {
+        "gapMM": 0.05469,
+        "overlap": 42,
+        "crossingHeightMM": [
+          102.234,
+          103.289
+        ]
+      },
+      "petal5/tea1": {
+        "gapMM": 0.01454,
+        "overlap": 45,
+        "crossingHeightMM": [
+          102.203,
+          103.242
+        ]
+      }
+    }
+  },
+  "payload": "47b3bf754617120294d7509082bc672eef331b786caab7cd9bd712d424af18d6"
+}

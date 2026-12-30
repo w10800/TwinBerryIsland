@@ -266,9 +266,14 @@
           }
           test(hypot(P.x-line.dest.x,P.z-line.dest.z)<.038,'platform arrival',who,entry.port,origin?.port)
        }
-       for(let dx of [-.846,.324]){
-          const at=entry.at(24+dx,7.15);
-          test(!solidAtFoot(at.x,at.z,at.y,.392,1.88,false),'stop',entry.port,r(at.x),r(at.z))
+       // Retain the old road clearance samples and also inspect the
+       // present boarding points, on the 22.15 m sidewalks.
+       for(const who of [0,1]){
+          const dx=who?.324:-.846,road=entry.at(24+dx,7.15);
+          test(!solidAtFoot(road.x,road.z,road.y,.392,1.88,false),'road',entry.port,r(road.x),r(road.z));
+          const at=Liner100.curb(entry,who),expected=entry.at(Boulevard10.section.stop+dx,Boulevard10.section.walk);
+          test(hypot(at.x-expected.x,at.z-expected.z)<.002&&abs(at.y-surfaceAt(at.x,at.z,at.y))<.116&&
+             !solidAtFoot(at.x,at.z,at.y,.392,1.88,false),'stop',entry.port,who,r(at.x),r(at.z))
        }
     }
     for(const o of nodes)for(const a of o.arms){

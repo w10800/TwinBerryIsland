@@ -1,6 +1,6 @@
 """Laguna made-to-measure upholstery. All lengths in metres; editing is
 on quad cages, the game gets independent smooth subdivision meshes."""
-import bpy,bmesh,sys,math,os
+import bpy,bmesh,sys,math,os,json,hashlib
 from pathlib import Path
 from math import sin,cos,pi,exp,hypot
 ROOT=Path(__file__).resolve().parent
@@ -171,7 +171,43 @@ def build():
     text.write("靠背、坐垫、包绳保留材质槽和实体厚度。底座与脚架在游戏中按实测宽度与地毯高度装配。\\n")
     bpy.ops.wm.save_as_mainfile(filepath=str(MASTER),compress=True)
 
+def protect(obj,layer,dg,ratio,rings=1):
+    """Evaluate the unmodified cage first. The weight group only lives
+    on this detached copy. Do not mix the subdivision weights across the
+    material border. The welt and one full neighbouring edge ring stay put."""
+    base=bpy.data.meshes.new_from_object(obj.evaluated_get(dg),depsgraph=dg)
+    tag=next(i for i,m in enumerate(base.materials) if '沿绳' in m.name)
+    faces=[f for f in base.polygons if f.material_index==tag]
+    band={v for f in faces for v in f.vertices}
+    assert band and len(band)<len(base.vertices),obj.name
+    fixed=band.copy()
+    for _ in range(rings):
+        fixed.update({v for e in base.edges if any(t in fixed for t in e.vertices) for v in e.vertices})
+    copy=bpy.data.objects.new('滚边保护 · 临时采样',base)
+    bpy.context.scene.collection.objects.link(copy)
+    permitted=copy.vertex_groups.new(name='非滚边 · 允许收边')
+    permitted.add([i for i in range(len(base.vertices)) if i not in fixed],1.,'REPLACE')
+    dec=copy.modifiers.new('控制区减面','DECIMATE')
+    dec.decimate_type='COLLAPSE';dec.ratio=ratio
+    dec.vertex_group=permitted.name;dec.vertex_group_factor=1000.
+    dec.use_collapse_triangulate=True
+    tri=copy.modifiers.new('导出端面三角化','TRIANGULATE');tri.min_vertices=5
+    bpy.context.view_layer.update()
+    result=bpy.data.meshes.new_from_object(copy.evaluated_get(dg),depsgraph=dg)
+    result.calc_loop_triangles()
+    protected={tuple(base.vertices[i].co) for i in fixed}
+    retained={tuple(v.co) for v in result.vertices}
+    tagged={tuple(result.vertices[i].co) for f in result.polygons if f.material_index==tag for i in f.vertices}
+    record=dict(fixed=len(protected),lost=len(protected-retained),before=len(band),after=len(tagged),
+                materialLost=len({tuple(base.vertices[i].co) for i in band}-tagged),triangles=len(result.loop_triangles),
+                minArea=min(t.area for t in result.loop_triangles),ratio=ratio)
+    bpy.data.objects.remove(copy,do_unlink=True)
+    bpy.data.meshes.remove(base)
+    return result,record
+
 def export():
+    stamp=hashlib.sha256(MASTER.read_bytes()).hexdigest()
+    audit={"master":stamp,"layers":{}}
     bpy.ops.wm.open_mainfile(filepath=str(MASTER),load_ui=False,use_scripts=False)
     threads()
     main=[o for o in bpy.data.objects if o.type=='MESH' and o.get('part45')]
@@ -181,15 +217,15 @@ def export():
         group=bpy.data.collections.new(layer);bpy.context.scene.collection.children.link(group)
         for obj in main:
             obj.modifiers[0].levels=int(layer=='NEAR')
-            dec=obj.modifiers.new('裁边减面','DECIMATE');dec.decimate_type='COLLAPSE'
-            dec.ratio=.414 if layer=='NEAR' else .628
-            dec.use_collapse_triangulate=True
-            tri=obj.modifiers.new('导出端面三角化','TRIANGULATE')
-            tri.min_vertices=5
             bpy.context.view_layer.update()
             dg=bpy.context.evaluated_depsgraph_get()
-            g=bpy.data.meshes.new_from_object(obj.evaluated_get(dg),depsgraph=dg)
-            obj.modifiers.remove(tri);obj.modifiers.remove(dec)
+            # The welt consumes part of the old budget. Keep a little
+            # more of the seating surface so it cannot flatten the lumbar
+            # contour or change the loaded height near the centre.
+            ratio=(.552 if obj['part45'].endswith('Seat') else .521) if layer=='NEAR' else .764
+            g,report=protect(obj,layer,dg,ratio)
+            assert not report['lost'] and not report['materialLost'],(obj.name,layer,report)
+            audit['layers'][obj['part45']+'_'+layer]=report
             vis=bpy.data.objects.new(obj['part45']+'_'+layer,g)
             group.objects.link(vis);vis['width45']=obj['width45'];vis['kind45']=obj['kind45']
             vis.select_set(True);copies.append(vis)
@@ -198,11 +234,12 @@ def export():
     bpy.ops.export_scene.gltf(filepath=str(OUT/'upholstery45.glb'),export_format='GLB',use_selection=True,
       export_normals=True,export_tangents=True,export_texcoords=True,export_yup=True,export_animations=False,
       export_image_format='NONE',export_materials='EXPORT',export_skins=False,export_morph=False,export_extras=True)
-    for obj in main:obj.hide_set(True)
-    for vis in copies:vis.location=(0,vis['kind45']*1.35,0)
-    bpy.data.collections['LOW'].hide_viewport=True
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'分档_月澜座组.blend'),compress=True)
+    assert stamp==hashlib.sha256(MASTER.read_bytes()).hexdigest()
+    (OUT/'protection.json').write_text(json.dumps(audit,indent=1)+'\n')
     print('Number of seats',len(copies))
 if __name__=='__main__':
-    if sys.argv[1]=='build':build()
+    if sys.argv[1:]==['build']:
+        if MASTER.exists():raise FileExistsError('Use export to read the saved master.')
+        build()
+    elif sys.argv[1:]!=['export']:raise SystemExit('Expected atelier.py export')
     export()

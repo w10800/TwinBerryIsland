@@ -150,6 +150,6 @@ del art['measure']
 art['seat']=held
 hands=(here/'operator.js.in').read_text().replace('/*PALM45*/',json.dumps(art,separators=(',',':')))
 assert module.count('/*OPERATOR45*/')==1
-module=module.replace('/*OPERATOR45*/',hands)
+module=module.replace('/*OPERATOR45*/',hands.rstrip()+'\n\n')
 (here.parent/'jam42.js').write_text(module)
 print('Module bytes',len(module.encode('utf8')))

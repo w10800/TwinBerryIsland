@@ -48,7 +48,7 @@ const Connections10=(()=>{
        cancel();toast('抵达 · '+name,3.38);return
     }
     if(e.line){route.path=null;return}
-    const pre=e.heading?[]:connection(e.from);
+    const pre=e.heading||e.curbExit?[]:connection(e.from);
     route.path=pre.concat(e.points);
     if(route.index===0&&e.heading&&route.plan.legs[1]?.line){
        // The T4/A3 departure may be on the parallel, equally usable kerb.
@@ -163,6 +163,10 @@ const Connections10=(()=>{
     ctx.save();
     const width=overview?(view.width>4720?3.3:4.6):big?8.34:6.2;
     for(const e of steps){
+       if(!overview&&e.boarding?.points.length>1){
+          const approach=e.boarding.points.map(p=>[p.x,p.z]);
+          stroke(approach,width+2.9,'#ffecc6de',[10,10]);stroke(approach,width,'#ad530c',[10,10])
+       }
        let pts=net.points(e);
        if(e===leg()&&trip?.path)pts=[[P.x,P.z],...trip.path.slice(trip.cursor).map(p=>[p.x,p.z])];
        if(pts.length<2)continue;
@@ -214,8 +218,10 @@ const Connections10=(()=>{
     button.onclick=()=>following?closeSheet():start(plan.dest.id);
     let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
     const idx=plan===current()?.plan?route.index:0;
-    for(const e of plan.legs.slice(idx))for(const [x,z] of net.points(e)){
-       x0=min(x,x0);x1=max(x,x1);z0=min(z,z0);z1=max(z,z1)
+    const include=(x,z)=>{x0=min(x,x0);x1=max(x,x1);z0=min(z,z0);z1=max(z,z1)};
+    for(const e of plan.legs.slice(idx)){
+       for(const [x,z] of net.points(e))include(x,z);
+       if(e.boarding)for(const p of e.boarding.points)include(p.x,p.z)
     }
     Chart9.focus((x0+x1)*.5,(z0+z1)*.5,max(131,(x1-x0)*1.35,(z1-z0)*2.12));
     Chart9.draw($('atlas'),true)
@@ -224,9 +230,10 @@ const Connections10=(()=>{
  function itinerary(plan,index=0){
     const steps=plan.legs.slice(index);
     const services=steps.filter(e=>e.line);
-    const ride=services.reduce((n,e)=>n+e.seconds,0);
+    const vehicleTime=e=>e.town?e.town.time-Liner100.dwell:e.seconds;
+    const ride=services.reduce((n,e)=>n+vehicleTime(e),0);
     const fee=services.reduce((n,e)=>n+e.line.fare,0);
-    const walk=steps.reduce((n,e)=>n+(e.line?0:e.metres),0);
+    const walk=steps.reduce((n,e)=>n+(e.line?(e.boarding?.metres||0):e.metres),0);
     let html='<div class="journeyHead10"><div><small>'+ (index?'余下行程':'从当前位置出发')+
        '</small><h3>'+text(plan.dest.name)+'</h3></div>';
     if(services.length)html+='<strong>'+(fee?fee+' 岛币 / 人':'全程免费')+'</strong>';
@@ -241,7 +248,8 @@ const Connections10=(()=>{
        let desc;
        if(e.line){
           const line=e.line;
-          desc=line.name+(e.via?' · '+(e.town?'':'经')+e.via:'')+' · 约 '+minutes(e.seconds);
+          desc=line.name+(e.via?' · '+(e.town?'':'经')+e.via:'')+' · 约 '+minutes(vehicleTime(e));
+          if(e.boarding?.metres>.5)desc+=' · 自动步行 '+meters(e.boarding.metres)+' 至站台';
           if(line.fare)desc+=' · 每人 '+line.fare+' 岛币';
        }else{
           desc=e.heading?'沿指引前往，按地形绕行':'沿步道前往';
@@ -255,6 +263,7 @@ const Connections10=(()=>{
     }
     html+='</ol><div class="lineNotes10">'+(plan.direct?'目的地附近没有更合适的换乘路线，可直接跟随方位指引。':
        '到站按 E 或轻点互动，换乘时跟随金色指引。时长不含候车。'+
+       (services.some(e=>e.town)?'城际车程从发车算到抵达，自动进站路程计入步行。':'')+
        (fee?'船票在码头选班次时单独付款。':'')+
        (steps.some(e=>e.heading)?'站外方位段按直线估算。':''))+'</div>';
     return html

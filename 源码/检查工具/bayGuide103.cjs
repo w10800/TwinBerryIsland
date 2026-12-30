@@ -55,7 +55,32 @@ const url=pathToFileURL(path.resolve(__dirname,'../../双莓岛_一起度假.htm
             await p.waitForFunction(()=>document.querySelector('#location').innerText.includes('山海书局'));
             await snap(label+'-roof');report.pages++;
             await ui();await click('#moonDatesLink');await snap(label+'-dates');
-            await click('#close')
+            await click('#close');
+            await ui();await click('#roadsLink103');
+            assert.equal(await p.locator('#roadAreas103 button').count(),5);
+            await click('#roadReset103');
+            assert.equal(await p.locator('#roadStops103 button').count(),70);
+            const photos=await p.evaluate(async()=>{
+               const entries=Array.from(document.querySelectorAll('#roadStops103 img'));
+               for(const e of entries){e.loading='eager';await e.decode()}
+               return entries.filter(e=>e.naturalWidth===344&&e.naturalHeight===176).length
+            });
+            assert.equal(photos,70);
+            await snap(label+'-streets');
+            await p.locator('#roadSearch103').fill('没有的街道');
+            assert.equal(await p.locator('#roadStops103 button').count(),0);
+            await p.locator('#roadSearch103').fill('鹭湾');await p.locator('#roadSearch103').blur();
+            assert.equal(await p.locator('#roadStops103 [data-road="tinglan"]').count(),1);
+            await click('#roadAreas103 button:last-child');
+            assert.equal(await p.locator('#roadStops103 button').count(),28);
+            await snap(label+'-statues');
+            assert(await p.locator('#sheet').evaluate(s=>s.scrollWidth<=s.clientWidth+1));
+            await click('#roadBack103');await click('#roadsLink103');
+            await click('#roadAreas103 button:first-child');
+            const id=touch?'tinglan':'banyan';
+            await click('[data-road="'+id+'"]');
+            await p.waitForFunction(()=>document.getElementById('shade').hidden);
+            await snap(label+'-'+id)
          }
          assert.deepEqual(report.failures,[])
       }catch(e){

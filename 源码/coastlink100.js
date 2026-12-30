@@ -170,8 +170,24 @@ function coastalLinks100(){
 // The old cross street now bends around a protected central garden.
 // Four tangent branches share one flat circular carriageway. The two
 // northern and southern footways used to run into a 49-bar crossing.
+// Inner island sign for the smaller double-sail roundabout. On this
+// flat plate both nested arrows fit with 62 mm end margins and a 32 mm gap.
+function banyanSign103(signs,center,angle,iron,plain,lamp){
+   const c=cos(angle),s=sin(angle);
+   const p=(u,v,d=0)=>[center[0]-u*s+d*c,center[1]+v,center[2]+u*c+d*s];
+   signs.pole(p(0,-.32,-.03),p(0,.188,-.03),.026,iron,plain,6);
+   const A=p(-.368,-.157),B=p(-.368,.203),C=p(.368,.203),D=p(.368,-.157);
+   const E=p(-.368,-.157,-.016),F=p(-.368,.203,-.016),G=p(.368,.203,-.016),H=p(.368,-.157,-.016);
+   signs.face(A,B,C,D,0x254958);signs.face(H,G,F,E,0x254958);
+   signs.face(E,F,B,A,iron);signs.face(D,C,G,H,iron);signs.face(B,F,G,C,iron);signs.face(D,H,E,A,iron);
+   for(const q of [-1,1]){
+      const n=.096+q*.161;
+      signs.face(p(n-.08,.146,.006),p(n+.049,.146,.006),p(n-.112,.014,.006),p(n-.241,.014,.006),0xffebae,lamp);
+      signs.face(p(n-.241,.014,.006),p(n-.112,.014,.006),p(n+.049,-.117,.006),p(n-.08,-.117,.006),0xffebae,lamp)
+   }
+}
 function banyanSocket103(m,x,z,y,X,W,road){
- const {plain,asphalt,travertine,brushed,luminous,smooth,hash}=R8;
+ const {plain,asphalt,travertine,brushed,luminous}=R8;
  const tau=2*PI,R=road.ring,grain=0x556377,sand=0xd5c7ae,white=0xf8edd1;
  const green=0x348784,trim=0xbeb7a1,amber=0xe8b654,bronze=0xb78349,iron=0x324848;
  const bed=road.bed,walk=2.91,skin=Skins10.create(0,0,0,.086);
@@ -310,15 +326,7 @@ function banyanSocket103(m,x,z,y,X,W,road){
 
    for(let j=-1;j<=1;j++){
       const angle=a+.25*j;
-      const center=p(angle,bed-.097,.563);
-      const frame=(s,t,off=0)=>[center[0]-s*sin(angle)+off*cos(angle),center[1]+t,center[2]+s*cos(angle)+off*sin(angle)];
-      signs.pole(frame(0,-.32),frame(0,.188),.026,iron,plain,6);
-      signs.face(frame(-.368,-.157),frame(.368,-.157),frame(.368,.203),frame(-.368,.203),0x254958);
-      for(let q of [-1,1]){
-         const n=j*.022+q*.254;
-         signs.face(frame(n-.08,.146,.008),frame(n+.049,.146,.008),frame(n-.112,.014,.008),frame(n-.241,.014,.008),0xffebae,lamp);
-         signs.face(frame(n-.241,.014,.008),frame(n-.112,.014,.008),frame(n+.049,-.117,.008),frame(n-.08,-.117,.008),0xffebae,lamp)
-      }
+      banyanSign103(signs,p(angle,bed-.097,.563),angle,iron,plain,lamp)
    }
  }
  // The planter is a circle in plan, with a separate support for the
@@ -354,16 +362,9 @@ function banyanSocket103(m,x,z,y,X,W,road){
       for(let s of [-1,0,1])m.pole(point(l,s),point(r,s),s?.031:.019,s?0xf4d494:0xfee7a9,s?brushed:lamp,6)
     }
  }
- for(let j=0;j<79;j++){
-    const a=tau*(j+.196)/79,h=.265+.147*hash(j,6);
-    const [X,H,Z]=p(a,2.325+.222*sin(6*a),.268);
-    m.bulb(X,H,Z,.416,h,.368,[0x2e593d,0x406e42,0x496e39,0x507d54][j%4],plain);
-    for(let k=0;k<4;k++){
-       const t=a+.048*k,s=3.18+.47*sin(6*t+k*.836);
-       const [u,v,w]=p(t,s,.265+.054*hash(j,k));
-       signs.bulb(u,v,w,.157,.11,.159,[0xb05031,0xef9353,0xf9ce89,0x7a9a5c][(j+k)%4],plain)
-    }
- }
+ // Draw the planting through the shared Blender stock, independently
+ // of the traffic network. Read the actual finished floor of this bed.
+ road.verge47={x,y,z,radius:bed,flat:true,inner:rings[5][0],outer:rings[4][0],level:rings[5][1]};
  if(signs!==m)signs.end();
  // Tangent paths for navigation, survey and low-speed arrivals. From and
  // to count clockwise from east. Traffic circulates counterclockwise.

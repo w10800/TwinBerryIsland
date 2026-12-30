@@ -51,6 +51,87 @@
    if(r.hand<0)mirrored++
  }
  summary.mirrored=mirrored;check(mirrored===Boroughs10.lots.filter(b=>b.hand<0).length,'镜像数量');
+ // The 32-venue directory covers nine buildings with public automatic
+ // leaves. Locked suites and the open food arcade use different systems.
+ function checkBayPanes(){
+   const targets=[
+     ['mall','mallSouth','mallWest'],['crescent','crescent','crescentNorth'],
+     ...['clay10','sail10','paper10'].map(k=>[k,'arcade-'+k]),
+     ['portFilm','portFilm_main'],['portPost','portPost_main'],
+     ['portMotion','portMotion_main','portMotion_side'],['portBloom','portBloom_main','portBloom_side']
+   ];
+   const metrics=summary.bay={buildings:0,gates:0,leaves:0,contacts:0,holds:0,closed:0,walks:0,steps:0};
+   const old={...P},flags={travel:state.travel,boat:state.boat,airborne:state.airborne,speed:state.speed,peer:state.peer};
+   try{
+     state.travel='';state.boat=false;state.peer=null;stopMotion();
+     for(const [key,...ids] of targets){
+       check(BayDirectory103.venues.has(key),'月牙湾建筑索引',key);
+       metrics.buildings++;
+       for(const id of ids){
+          const r=D.byId.get(id);
+          check(!!r,'活动门未登记',key,id);if(!r)continue;
+          const at=(u,v)=>D.coord(r,u,r.track+v),probe=p=>D.sweep(p.x,p.y,p.z,.266,1.822);
+          // Forward and reverse senses must work with the camera away.
+          // Drive the normal foot sweep, not the animation variables.
+          Object.assign(P,at(0,11));state.time+=1.24;
+          const centre=at(.324,0);
+          for(const k of [-1,1])for(let j=0;j<r.n;j++){
+             const p=D.coord(r,D.motion(r,k,j,0),D.depth(r,j));
+             const shut=probe(p)&&r.open<.005&&D.touches(r,p);
+             check(shut,'闭合玻璃没有实体',id,j,k);if(shut)metrics.leaves++
+          }
+          check(!probe({...centre,y:r.y+r.h+.07}),'上层误挡',id);
+          for(const side of [1,-1]){
+             state.peer=at(.231,side*3.67);
+             for(let i=0;i<13;i++){
+                state.time+=.05;probe(centre);
+                const edge=Math.abs(D.motion(r,1,0))-r.pitch/2;
+                for(const u of [0,edge+.14,-edge-.14]){
+                   if(abs(u)>r.half+.05)continue;
+                   const p=at(u,0);
+                   check(probe(p)===D.touches(r,p),'活动扇与物理查询不同步',id,side,i,u,r.open);
+                   metrics.contacts++
+                }
+             }
+             check(r.open>.999&&!probe(centre),'同伴靠近未开门',id,side);
+             state.peer=at(.23,0);
+             for(let j=0;j<12;j++){state.time+=.1;probe(centre)}
+             const held=r.open>.999&&!D.touches(r,state.peer,.378,1.99);
+             check(held,'同伴防夹',id,side);
+             state.peer=null;state.time+=.106;
+             const safe=!probe(centre)&&r.open>.99;
+             check(safe,'过早关门',id,side);if(held&&safe)metrics.holds++;
+             for(let j=0;j<40;j++){state.time+=.05;probe(centre)}
+             const shut=probe(centre)&&r.open<.005;
+             check(shut,'离开后未恢复实体',id,side);if(shut)metrics.closed++;
+             // Enter from a closed, unrendered state. Each substep crosses
+             // the real threshold, with the person's previous foot point.
+             const start=at(0,side*1.02),end=at(0,-side*1.02);
+             Object.assign(P,start,{y:supportAt(start.x,start.z,r.y),yaw:Math.atan2(end.x-start.x,start.z-end.z)});
+             stopMotion();
+             let ok=true;
+             for(let i=1;i<=28;i++){
+                const v=side*1.02*(1-2*i/28),p=at(0,v),dt=2.04/28/pace.walk;
+                state.time+=dt;const moved=traverseGround(p.x,p.z);riseAndFall(dt);
+                if(!moved||!grounded||hypot(P.x-p.x,P.z-p.z)>.006||abs(P.y-r.y)>.261){
+                   const o=solidAtFoot(p.x,p.z,supportAt(p.x,p.z,r.y),.266,1.822,false);
+                   check(false,'月牙湾双向过门受阻',id,side,i,fmt(v),fmt(P.y),o?.kind||o);
+                   ok=false;break
+                }
+                if(abs(v)<.43)check(r.open>.999&&!D.touches(r,P,.314),'近门夹住行人',id,side,i,fmt(r.open));
+                metrics.steps++
+             }
+             if(ok)metrics.walks++;
+             Object.assign(P,at(0,11));state.time+=1.24;
+             check(probe(centre)&&r.open<.005,'换向未从闭门开始',id,side)
+          }
+          metrics.gates++
+       }
+     }
+     check(metrics.buildings===9&&metrics.gates===13&&metrics.leaves===44&&metrics.holds===26&&
+        metrics.closed===26&&metrics.walks===26&&metrics.steps===728,'月牙湾活动门覆盖',metrics)
+   }finally{Object.assign(P,old);Object.assign(state,flags)}
+ }
  const old={x:P.x,y:P.y,z:P.z,t:state.time,peer:state.peer};
  const copy=D.all.map(r=>[r,r.open,r.slide,r.last,r.until]);
  const view=new T.PerspectiveCamera(62,1.7,.05,400);
@@ -86,6 +167,7 @@
      view.position.copy(at(.28,r.track,1.83));refresh(1.16);
      check(!D.touches(r,view.position,.116,.31)&&r.open>.999,'近摄穿门',r.id)
    }
+   checkBayPanes();
    summary.peaks={draws,triangles,scanned,scenes};
    check(draws<=16&&scanned<D.all.length/3&&triangles<75000,'近景预算',draws,scanned,triangles);
    check(D.group.children.every(o=>o.isInstancedMesh),'没有按实例合批')

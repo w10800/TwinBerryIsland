@@ -2182,6 +2182,7 @@ const Gateway10=(()=>{
     gl_FragColor=vec4(mix(vec3(.336,.426,.445),col*vec3(.873,.938,.953)+vec3(.025,.033,.037),shine10),1.);
    }`
  });
+ let warmVanity;
  function reflectBath(detail){
   const view=new T.PerspectiveCamera(),roomScene=new T.Scene(),copy=new T.Group();
   const ambient=new T.HemisphereLight(0xe6f5ff,0xb6a79a,1.7),beam=new T.DirectionalLight(0xffebce,1.12);
@@ -2197,6 +2198,33 @@ const Gateway10=(()=>{
   mirrorRoom.panel(0,soffit/2,-7.223,23.477,soffit,.205,0xd5cbbc,stone);
   mirrorRoom.panel(-11.49,soffit/2,-4.085,.13,soffit,6.111,0xdbd3c5,stone);
   mirrorRoom.end();
+  // No fog or sun shadow in this pass. The main island's shader keys
+  // therefore cannot warm the reflection, even with the same model.
+  warmVanity=()=>{
+     const reps=new T.Group(),seen=new Set();
+     reps.traverse=visit=>{
+        const sample=o=>{
+           if(!o.isMesh||!o.material||o.material===west.pane||o.material===vanity)return;
+           const g=o.geometry,m=o.material;
+           // Mesh groups with several materials must be compiled together.
+           if(!Array.isArray(m)){
+              const key=[m.id,+!!o.isSkinnedMesh,+!!o.isInstancedMesh,+!!o.instanceColor,
+                 g.attributes.color?.itemSize,g.morphAttributes.position?.length,+!!g.attributes.tangent].join('/');
+              if(seen.has(key))return;
+              seen.add(key)
+           }
+           visit(o)
+        };
+        casing.traverse(sample);
+        detail[2][0].traverse(sample);
+        for(const actor of partnerModels)actor.root.traverse(sample)
+     };
+     const previous=ren.getRenderTarget();
+     try{
+        ren.setRenderTarget(west.target);
+        ren.compile(reps,view,roomScene)
+     }finally{ren.setRenderTarget(previous)}
+  };
   detailCallbacks.push((camera,q,always)=>{
    const p=camera.position,r=roomHere(p.x,p.y-.931,p.z);
    vanity.uniforms.shine10.value=west.knob.value=0;
@@ -3649,5 +3677,5 @@ const Gateway10=(()=>{
  });
  booth.end();
  distanceModel();integrate();
- return {root,rooms,hotelRooms:rooms,roomHere,allowedAt,enterHotel,visit,lift,levels:levels10,actions,front,design}
+ return {root,rooms,hotelRooms:rooms,roomHere,allowedAt,enterHotel,visit,lift,levels:levels10,actions,front,design,warmVanity}
 })();

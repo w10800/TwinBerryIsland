@@ -8,7 +8,28 @@
  const beam=sim.batches.find(o=>o.name.startsWith('近光'));
  const light=sim.batches.find(o=>o.name.startsWith('行车灯'));
  const mat=new T.Matrix4(),point=new T.Vector3(),target=new T.Vector3(),tint=new T.Color();
- const rank=[2,3,5];
+ const rank=[2,3,5],fibres=new WeakMap();
+ stats.groomed=0;stats.grips=0;
+ // Current drivers use the same Blender strand material as other staff.
+ // Inspect the actual bound shader sampler and the per-vertex attributes.
+ // A one-pixel fallback or an untextured material must not pass.
+ function hasHairTexture(o){
+   if(!o?.isMesh)return false;
+   const {geometry:g,material:m}=o,attr=g.attributes;
+   if(!attr.finish103)return !!m.map?.isTexture&&m.map.image?.width>1;
+   if(!fibres.has(m)){
+     const s={uniforms:{},vertexShader:T.ShaderLib.phong.vertexShader,fragmentShader:T.ShaderLib.phong.fragmentShader};
+     m.onBeforeCompile(s,ren);
+     const image=s.uniforms.fibreMap103?.value?.image;
+     const valid=m.vertexColors&&image?.width===512&&image.height===192&&image.data.length===512*192*4&&
+       s.fragmentShader.includes('texture2D(fibreMap103')&&s.uniforms.comb103?.value?.isVector3;
+     fibres.set(m,valid)
+   }
+   const n=attr.position.count;
+   if(!fibres.get(m)||attr.fibreDir103?.count!==n||attr.finish103.count!==n||attr.color?.count!==n)return false;
+   stats.groomed++;
+   return true
+ }
  try{
    check(sim.batches.length<45&&wheel&&light&&beam,'车辆批次',sim.batches.length);
    for(const s of sim.types){
@@ -34,8 +55,11 @@
            if(o.name.endsWith(' · hairMesh'))hair=o;
            if(o.name.endsWith(' · uniform'))uniform=o
          });
-         check(skin?.isSkinnedMesh&&skin.material.map&&skin.morphTargetInfluences[3]>.9&&
-           hair?.material.map&&uniform?.isSkinnedMesh,'人物材质与握姿',actor.name);
+         check(skin?.isSkinnedMesh&&skin.material.map?.isTexture&&uniform?.isSkinnedMesh,'皮肤与制服',actor.name);
+         check(hasHairTexture(hair),'驾驶员发束与纹理',actor.name);
+         const grasp=skin?.morphTargetDictionary?.grasp;
+         check(grasp===3&&skin.morphTargetInfluences[grasp]>.9,'驾驶员握姿',actor.name,grasp,skin?.morphTargetInfluences?.[3]);
+         stats.grips++;
          for(let k of [-1,1]){
            const wrist=actor.getObjectByName(k===1?'wrist.L':'wrist.R');
            wrist.localToWorld(point.set(0,-.075,0));
@@ -62,6 +86,7 @@
        for(const b of sim.batches)check(b.count<=b.instanceMatrix.count,'批次溢出',b.name)
      }
    }
+   check(stats.groomed===stats.grips&&stats.grips>=15,'驾驶员与发束绑定',stats.grips,stats.groomed);
    check(Greenway10.cars.every(o=>o.stop?.name==='制动灯组'&&o.rim?.position.z>1.21),'T3 车头方向');
    const hull=Greenway10.cars[0].g;
    check(hull.getObjectByName('方向盘').position.x>0,'T3 左舵');

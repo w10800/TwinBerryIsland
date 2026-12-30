@@ -715,20 +715,22 @@ TownWays10.build=function(q,kit,past){
        // Carry its true pavement edge into the elbow, then meet the link
        // at zero crossfall, including the raised 41 mm bridge sidewalk.
        const startWidth=w-1.284;
-       const ease=t=>t*t*(3-2*t),spanAt=t=>startWidth+(span-startWidth)*ease(t/theta);
-       const course=t=>.081-.006*ease(t/theta);
-       const edgeY=t=>.082+.034*ease(t/theta);
-       const grade=.075,walk=.082;
+       // One flush landing around the tight part of the bend. Bring
+       // both walks to full width before lifting the kerb on the tangent.
+       const ease=t=>t*t*(3-2*t),grade=.075;
+       const spanAt=t=>startWidth+(span-startWidth)*ease(min(1,1.5*t/theta));
+       const edgeY=t=>grade+.041*ease(max(0,3*t/theta-2));
        const frame=(u,v,y)=>point(u,v*toward,y);
        const p=(t,v,y)=>{
           const a=frame(-L+(R+v)*sin(t),R-(R+v)*cos(t),y);
           a[1]+=(end.y-grade-a[1]+y)*ease(t/theta);
           return a
        };
-       // Liner's original centre and deck skin remain available at both
-       // lips. The open parts of the old square become pedestrian landings.
-       for(const m of q.verge40?[q.verge40]:[kit,past])paving(m,frame(-L,-w,.052),frame(-L,w,.052),
-          frame(0,w,.052),frame(0,-w,.052),0x78845f,-2);
+       // The former straight stub is now grass. Its own top supplies
+       // the foot contact, instead of a second, higher rectangular lid.
+       const verge=[frame(-L,-w,.052),frame(-L,w,.052),frame(0,w,.052),frame(0,-w,.052)];
+       for(const m of q.verge40?[q.verge40]:[kit,past])paving(m,...verge,0x78845f,-2);
+       sheet(.28)(...verge);
        const surface=(a,b,c,d,col,k=-2)=>{
           levels(a,b,c,d,col,k);contact(a,b,c,d)
        };
@@ -744,38 +746,34 @@ TownWays10.build=function(q,kit,past){
           q.verge40?.tuft(x,y,z,.524+.143*cos(j*2+code),code+j)
        }
        const section=(u,v,y)=>point(u,v*toward,y);
-       const seat=(u,v)=>section(u,v,u===-L?.081:.018);
+       const seat=(u,v)=>section(u,v,u===-L?grade:.009);
        surface(seat(-reach,-drive),seat(-L,-drive),seat(-L,drive),seat(-reach,drive),asphalt);
        for(const sign of [-1,1]){
-          const taper=(u,v)=>section(u,v*sign,u===-L?walk:.043);
-          levels(taper(-reach,drive),taper(-L,drive),taper(-L,startWidth),taper(-reach,startWidth),concrete,-2);
-          const line=(u,l)=>section(u,sign*l,u===-L?.094:.034);
+          const taper=(u,v)=>section(u,v*sign,u===-L?grade:.038);
+          surface(taper(-reach,drive),taper(-L,drive),taper(-L,startWidth),taper(-reach,startWidth),concrete);
+          const line=(u,l)=>section(u,sign*l,u===-L?grade+.013:.034);
           paving(kit,line(-reach,drive-.232),line(-L,drive-.232),line(-L,drive-.114),line(-reach,drive-.114),ivory)
        }
        const bend=(x,k,y)=>p(theta*x/N,k,y);
        for(let j=0;j<N;j++){
           const u=theta*j/N,v=theta*(j+1)/N;
           const A=spanAt(u),B=spanAt(v);
-          const a0=p(u,-A,grade),b0=p(v,-B,grade),c0=p(v,B,grade),d0=p(u,A,grade);
-          // An extra narrow skin is essential at the outside corner:
-          // the union of the two old rectangular slabs missed that arc.
-          contact(a0,b0,c0,d0);
-          const base=(t,k)=>p(t,k,course(t));
-          levels(base(u,-drive),base(v,-drive),base(v,drive),base(u,drive),asphalt,-2);
+          const base=(t,k)=>p(t,k,grade);
+          surface(base(u,-drive),base(v,-drive),base(v,drive),base(u,drive),asphalt);
           for(const sign of [-1,1]){
              const edge=(t,k,y)=>p(t,sign*k,y),ta=edge(u,drive,edgeY(u)),tb=edge(v,drive,edgeY(v));
              const a1=edge(u,A,edgeY(u)),b1=edge(v,B,edgeY(v)),a2=edge(u,A,-.414),b2=edge(v,B,-.414);
-             levels(ta,tb,b1,a1,concrete,-2);
+             surface(ta,tb,b1,a1,concrete);
              face(a1,b1,b2,a2,trim);face(a2,b2,b1,a1,trim);
              face(ta,tb,base(v,sign*drive),base(u,sign*drive),trim);
              face(base(u,sign*drive),base(v,sign*drive),tb,ta,trim);
              const curb=(lo,hi,y,c,l=0)=>paving(kit,edge(u,lo,y(u)),edge(u,hi,y(u)),edge(v,hi,y(v)),edge(v,lo,y(v)),c,-1,l);
-             curb(drive-.232,drive-.114,t=>course(t)+.013+.004*ease(t/theta),ivory);
+             curb(drive-.232,drive-.114,t=>grade+.013+.004*ease(t/theta),ivory);
              curb(drive,drive+.133,t=>edgeY(t)+.008,0xd6d5c9);
              if(j%4===1)curb(drive+.221,drive+.326,t=>edgeY(t)+.011,light,1)
           }
-          if(j%4<2||j===N-1)paving(kit,bend(j,-.088,course(u)+.017),bend(j,.088,course(u)+.017),
-              bend(j+1,.088,course(v)+.017),bend(j+1,-.088,course(v)+.017),gold,-1,1)
+          if(j%4<2||j===N-1)paving(kit,bend(j,-.088,grade+.017),bend(j,.088,grade+.017),
+              bend(j+1,.088,grade+.017),bend(j+1,-.088,grade+.017),gold,-1,1)
        }
        // Each arrow follows its own lane radius. In a mirrored elbow
        // the outer lane leads away from the bridge instead of onto it.
@@ -783,7 +781,7 @@ TownWays10.build=function(q,kit,past){
           const lateral=-toward*dir*drive*.5;
           const guide=(s,v)=>{
              const t=theta*.5+dir*s/(R+lateral);
-             return p(t,lateral+v,course(t)+.014)
+             return p(t,lateral+v,grade+.014)
           };
           for(let j=0;j<5;j++){
              const a=-1.34+.372*j,b=a+.372;
@@ -1017,34 +1015,26 @@ TownWays10.build=function(q,kit,past){
  }
  for(let link of links){
    const list=link.row,contact=sheet(.644),w=link.width*.5;
-   const outward=link.a.side*(link.a.r.orientation?list[0].nx:list[0].nz);
-   const way=outward>0?1:-1;
    for(let j=0;j+1<list.length;j++){
      const p=list[j],t=list[j+1];
-     const a=at(p,-w),b=at(t,-w),c=at(t,w),d=at(p,w);
-     // A curved approach overlays the two end decks. Preserve the
-     // original contact, but terminate all paint at the tangent.
-     const apron=j<link.a.elbow40.cut||list.length-2-j<link.b.elbow40.cut;
-     contact(a,b,c,d);
-     if(apron&&q.verge40){
-        // The last asphalt strip and the graded deck share an elevation.
-        // Recess only the grass underlay so it cannot flicker through.
-        const turf=p=>[p[0],p[1]-.023,p[2]];
-        q.verge40.face(turf(a),turf(b),turf(c),turf(d));continue
-     }
-     face(a,b,c,d,apron?0x78845f:asphalt,-2);
-     past.face(a,b,c,d,apron?0x78845f:0x808c89);
-     if(apron)continue;
-     const open=p.s<8.1||link.length-t.s<8.1;
-     if(!open)ribbon(p,t,-.088,.088,.017,gold);
+     // The tangent cuts belong to the elbow above. A straight deck
+     // through this square would leave contacts over the planted corners.
+     if(j<link.a.elbow40.cut||list.length-2-j<link.b.elbow40.cut)continue;
+     const deck=[at(p,-lane),at(t,-lane),at(t,lane),at(p,lane)];
+     contact(...deck);
+     face(...deck,asphalt,-2);
+     past.face(...deck,0x808c89);
+     ribbon(p,t,-.088,.088,.017,gold);
      for(let side of [-1,1]){
-        const s=side>0?p:t,e=side>0?t:p,edge=side*w;
-        if(!open||side===way){
-           const inner=min(edge,lane*side),outer=max(edge,lane*side);
-           ribbon(p,t,inner,outer,.041,concrete,-3);
-           past.face(at(p,inner,.041),at(t,inner,.041),at(t,outer,.041),at(p,outer,.041),concrete,-3);
-           ribbon(p,t,side*(lane-.173)-.06,side*(lane-.173)+.06,.017,paint)
+        const s=side>0?p:t,e=side>0?t:p,edge=side*w,v=lane*side;
+        const inner=min(edge,v),outer=max(edge,v);
+        const walk=[at(p,inner,.041),at(t,inner,.041),at(t,outer,.041),at(p,outer,.041)];
+        contact(...walk);
+        for(const target of [kit,past]){
+           target.face(...walk,concrete,-3);
+           target.face(at(s,v),at(e,v),at(e,v,.041),at(s,v,.041),trim)
         }
+        ribbon(p,t,side*(lane-.173)-.06,side*(lane-.173)+.06,.017,paint);
         face(at(s,edge,.041),at(e,edge,.041),at(e,edge,-.644),at(s,edge,-.644),trim);
         if(max(s.h,e.h)<.24)continue;
         const outside=side*(w-.068),inside=side*(w-.261);

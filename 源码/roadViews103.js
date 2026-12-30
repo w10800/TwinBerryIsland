@@ -73,18 +73,85 @@ const RoadViews103=(()=>{
     const q=CoastLink100.routes.find(r=>r.key==='west').rows[(i?pass.east:pass.west).i];
     add(i?'passEast':'passWest',i?'北岭公路 · 东口':'北岭公路 · 西口',eye.x,eye.z,eye.y+.092,q.x,q.z,-.073)
  }
- function site(key){
+ // A point in the in-game journal can be shared. The external address
+ // stays single-player. Neither accepts coordinates from a URL.
+ function landing(key,seat=state.seat,peer=state.peer){
     const row=views.get(key);
-    if(!row||NET||state.full)return null;
-    const {x,z,ref,tx,tz,pitch}=row;
-    const arrival=safeSite(x,z,ref,false,1.382);
-    if(!arrival||abs(arrival.y-ref)>.452)return null;
-    arrival.yaw=Math.atan2(tx-arrival.x,arrival.z-tz);arrival.pitch=pitch;
-    return arrival
+    if(!row||state.full)return null;
+    const {x,z,ref,tx,tz,pitch}=row,yaw=Math.atan2(tx-x,z-tz);
+    const offsets=seat?[1.35,-1.35,0]:[0,1.35,-1.35];
+    for(const f of offsets){
+       const p=safeSite(x+f*cos(yaw),z+f*sin(yaw),ref,false,f?.887:1.382,peer);
+       if(!p||abs(p.y-ref)>.452||!cameraClear(p.x,p.y+1.607,p.z,.095))continue;
+       p.yaw=Math.atan2(tx-p.x,p.z-tz);p.pitch=pitch;
+       return p
+    }
+    return null
+ }
+ function site(key){
+    return NET?null:landing(key,0,null)
  }
  function open(key){
     const p=site(key);
     return !!p&&arriveAt103(key,p,views.get(key).title)
  }
- return {views,site,open}
+ const sections=['海湾与街巷','老城街口','桥头与空港','街坊支路','城区中心'];
+ const tabs=[0,0,1,2,3,4];
+ let focus='banyan';
+ function visit(key){
+    const p=landing(key),r=views.get(key);
+    if(!p||!r)return false;
+    if(Trips.active)Trips.leave(true);
+    focus=key;
+    return arriveAt103('road-'+key,p,r.title)
+ }
+ function browse(){
+    const records=[...views.values()].map(r=>{
+       const [i,tag,picture]=roadCards103[r.key];
+       return {...r,area:tabs[i],tag,picture}
+    });
+    let current=records.find(s=>s.key===focus)?.area??0;
+    Trips.menu('道路漫游','<div class="bayVisits roadIndex103">'+
+       '<div class="bayFind"><input id="roadSearch103" type="search" aria-label="搜索道路或雕塑" placeholder="找街道、城镇或雕塑" autocomplete="off" maxlength="36">'+
+       '<button id="roadReset103">全部</button><button id="roadBack103">回手记</button></div>'+
+       '<nav class="baySections" id="roadAreas103" aria-label="按区域选路"></nav>'+
+       '<p class="roadCount103" id="roadNote103" role="status"></p>'+
+       '<div id="roadStops103" class="roadStops103"></div></div>',
+       {roadBack103:()=>Trips.show('wheel'),roadReset103:()=>{input.value='';current=-1;render()}});
+    $('sheet').classList.add('bayIndex103');$('sheet').scrollTop=0;
+    const input=$('roadSearch103'),list=$('roadStops103'),nav=$('roadAreas103'),note=$('roadNote103');
+    sections.forEach((label,i)=>{
+       const a=document.createElement('button');
+       a.textContent=label;a.type='button';
+       a.onclick=()=>{current=i;input.value='';render()};
+       nav.append(a)
+    });
+    function render(){
+       const q=input.value.trim().toLowerCase();
+       const visible=records.filter(r=>q?(r.title+' '+r.tag+' '+sections[r.area]).toLowerCase().includes(q):current<0||current===r.area);
+       for(const [i,b]of Array.from(nav.children).entries()){
+          const selected=!q&&current===i;
+          b.setAttribute('aria-pressed',String(selected));
+          if(selected&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=b.offsetLeft-(nav.clientWidth-b.offsetWidth)*.5
+       }
+       list.replaceChildren();
+       note.textContent=visible.length?visible.length+' 处　·　选一张照片，去路边走走。':'没有找到。试试「双帆」「鹭湾」或「晴川」。';
+       for(const r of visible){
+          const b=document.createElement('button'),photo=document.createElement('img');
+          const title=document.createElement('b'),caption=document.createElement('small');
+          b.type='button';b.dataset.road=r.key;
+          photo.alt='';photo.draggable=false;photo.width=344;photo.height=176;
+          photo.loading='lazy';photo.src='data:image/webp;base64,'+r.picture;
+          title.textContent=r.title;caption.textContent=r.tag;
+          b.append(photo,title,caption);
+          b.onclick=()=>{if(!visit(r.key))note.textContent='路边暂时没有合适的落点，请稍后再试。'};
+          list.append(b)
+       }
+       list.scrollTop=0
+    }
+    input.oninput=render;
+    input.onkeydown=e=>{if(e.key==='Enter'){input.blur();e.preventDefault()}};
+    render()
+ }
+ return {views,site,open,landing,visit,browse}
 })();

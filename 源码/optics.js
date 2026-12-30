@@ -501,18 +501,43 @@ const optics=(()=>{
     })
  }
 
+ // Only the registered pools use the 2.174 m mirror. Test the full
+ // rotated slab, including its vertical sides and a small rim allowance.
+ // A rectangle can cross the image even when all four corners are outside.
+ const poolClip=new T.Frustum(),poolVP=new T.Matrix4();
+ function poolInFrame(p,c,s){
+  const a=p[2]*.5+.18,b=p[3]*.5+.18;
+  for(const edge of poolClip.planes){
+   const n=edge.normal;
+   const d=n.x*p[0]+n.y*2.1525+n.z*p[1]+edge.constant;
+   const span=abs(n.x*c-n.z*s)*a+abs(n.x*s+n.z*c)*b+abs(n.y)*.085;
+   if(d+span<0)return false
+  }
+  return true
+ }
  function planeY(camera){
   if(partial9.pocketVale?.reflection(camera.position))return 1.942;
   if(hypot(camera.position.x-132,camera.position.z+41)<23)return 1.98;
   if(hypot(camera.position.x+145,camera.position.z+34.45)<24)return 1.84;
   // Prefer the adjacent pool while the player is looking down into it.
-  let result=0;
+  if(camera.position.y<=2.26)return 0;
+  // One mirror is shared. An off-screen basin can satisfy the original
+  // heading test while a different nearby pool crosses the bottom edge.
+  let clipped=false,enabled=false,visible=false;
   for(let p of recorded.pools){
     let x=p[0]-camera.position.x,z=p[1]-camera.position.z,c=cos(rad*p[4]),s=sin(rad*p[4]);
     let dx=max(0,abs(x*c-z*s)-p[2]/2),dz=max(0,abs(x*s+z*c)-p[3]/2);
-    if(dx*dx+dz*dz<1420&&(x*forward.x+z*forward.z)>-2.4&&cam.position.y>2.26){result=2.174;break}
+    if(dx*dx+dz*dz>=1420)continue;
+    if(x*forward.x+z*forward.z> -2.4)enabled=true;
+    if(!clipped){
+      // getWorldDirection has already updated the view for this frame.
+      poolClip.setFromProjectionMatrix(poolVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      clipped=true
+    }
+    if(!visible)visible=poolInFrame(p,c,s);
+    if(enabled&&visible)return 2.174
   }
-  return result
+  return 0
  }
  const omitted=[];
  function mirrorAt(camera,yNow,mirror,view,w){
@@ -784,6 +809,7 @@ const optics=(()=>{
    try{
       if(quality()>0)ren.setRenderTarget(target);
       ren.compile(set,cam,scene);
+      if(!startup10.quick&&quality()>0)Gateway10.warmVanity();
       // The shadow atlas has no scene fog. Its first caster can arrive
       // directly after the character pass (no lights) or the colour pass.
       // Both light lists and the fog flag are part of Three's program key.

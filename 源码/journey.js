@@ -103,7 +103,8 @@ const Trips=(()=>{
    const html=`<div class="journeyHead"><div><b>草莓岬 · 月牙湾 · 蓝莓岸</b><small>前往后按 E 互动，或选「开始玩」直接体验。</small></div><strong>${count()} / 8</strong></div>
    ${canJoin()?'<button class="principal" id="joinNow">加入'+peerNow()+' · '+label+'</button>':''}
    <div class="bayLinks103"><button id="moonDatesLink">双莓约会 <span>四处惊喜</span></button>
-   <button id="visitBayLink">月牙湾导览 <span>按楼层找</span></button></div>
+   <button id="visitBayLink">月牙湾导览 <span>按楼层找</span></button>
+   <button id="roadsLink103">道路漫游 <span>70 处</span></button></div>
    <div id="journeyCards">${list.map(([key,title,sub],i)=>'<button data-trip="'+key+'"><i>'+(book.done[key]?'✓':'0'+(i+1))+'</i><span><b>'+title+'</b><small>'+sub+'</small></span></button>').join('')}</div>
    <div id="journeyDetail"><div id="journeyText"></div><div class="row"><button id="tripWalk">指路</button><button id="tripWarp">前往</button><button class="principal" id="tripDo">开始玩　↗</button></div></div>
    <div class="journeyLinks"><button id="tripAlbum">纪念册 · ${book.photos.length}</button><button id="tripViews">实机取景</button><button id="tripRoutes">三条游线</button><button id="mountMap">全岛地图</button></div>`;
@@ -125,6 +126,7 @@ const Trips=(()=>{
    $('tripRoutes').onclick=routes;
    $('moonDatesLink').onclick=()=>MoonDate103.browse();
    $('visitBayLink').onclick=()=>BayDirectory103.browse();
+   $('roadsLink103').onclick=()=>RoadViews103.browse();
    $('tripViews').onclick=()=>Lookout.start();
    if($('joinNow'))$('joinNow').onclick=join;
    select(chosen)

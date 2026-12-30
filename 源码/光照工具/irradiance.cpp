@@ -104,7 +104,11 @@ void init(){
   startSlice.push_back(slices);sliceCount.push_back(n);slices+=n;
  }
  rows=(slices+cols-1)/cols;
- if(rows*span>4096||slices>=65535){fprintf(stderr,"Light atlas exceeded mobile limits (%zu tiles, %d layers, %d pixels).\n",list.size(),slices,rows*span);exit(3);}
+ // This is the uncompressed, intermediate ray table only. Equal stacks
+ // must be joined after filtering and cross-tile edge averaging. packLight
+ // verifies the mobile 4096 limit before writing either runtime texture.
+ if(slices>=65535){fprintf(stderr,"Probe table exceeds 16-bit indices (%d layers).\n",slices);exit(3);}
+ if(rows*span>4096)fprintf(stderr,"Packing required for %d raw rows before export.\n",rows);
 
  atlas.resize(rows*cols*span*span*3);fprintf(stderr,"%zu tiles, %zu facets, %d x %d\n",list.size(),tris.size(),cols*span,rows*span);
 }
