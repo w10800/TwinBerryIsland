@@ -778,10 +778,19 @@ function ring(coordinates,idx){
    return border<=0?y:y+(regionY(x,z)-y)*smooth(0,82,border)
  }
  let townTerrain=null;
+ // The west campus occupies a shallow corner of a hillside. Ease the
+ // excavation back into the original survey outside the school grounds.
+ function apron104(x,z,y){
+   // Keep the natural hillside for street and crossing selection. The
+   // earthworks pass rebuilds these tiles when the road survey is final.
+   if(!townTerrain||x< -2898||x> -2780||z< -1084||z> -981||y<=116.60)return y;
+   const edge=max(0,abs(x+2840)-39,abs(z+1032)-33);
+   return 116.60+(y-116.60)*smooth(0,15,edge)
+ }
  function groundY(x,z){
    let d=-coast(x,z);
    const h=d<0?max(-1.5,.17*d):d<8?d*.169:d<11?1.352+(d-8)*.09:1.622+riseAt(x,z);
-   return h+(townTerrain?townTerrain.delta(x,z):0)
+   return apron104(x,z,h+(townTerrain?townTerrain.delta(x,z):0))
  }
  const pack=new Uint8Array(W*(H+outer.h)*4);
  let water=0;
@@ -851,6 +860,7 @@ function ring(coordinates,idx){
        let p=i+j*stride,x=x0+s*i,z=z0+s*j,d=-coast(x,z);
        let y=d<0?max(-1.5,.17*d):d<8?d*.169:d<11?1.352+(d-8)*.09:1.622+riseAt(x,z);
        if(townTerrain)y+=townTerrain.delta(x,z);
+       y=apron104(x,z,y);
        pos.setXYZ(p,x,y,z);rgb.setXYZ(p,1,clamp((d-7.8)/13.4,0,1),1);
        lo=min(lo,y);hi=max(hi,y)
      }

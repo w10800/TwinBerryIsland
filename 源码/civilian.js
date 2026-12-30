@@ -130,15 +130,15 @@ const Life9=(()=>{
    return true
  }
  const tx=(key,p={},next=null,report=notice)=>transact(()=>Citizen.act(key,p),next,report);
- const saveAt=()=>{
-   if(state.ride||state.airborne||state.boat||state.travel||Trips.active||state.swim){notice('先在岸上停稳，再记录位置。',false);return}
-   return transact(()=>Citizen.save({x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch}))
+ const saveAt=(report=notice)=>{
+   if(state.ride||state.airborne||state.boat||state.travel||Trips.active||state.swim){report('先在岸上停稳，再记录位置。',false);return}
+   return transact(()=>Citizen.save({x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch}),null,report)
  };
- function resume(){
+ function resume(report=notice){
    const s=me().position;if(!s)return;
-   if(!permitted9(s.x,s.y,s.z)){notice('房卡或权限已变更，当前位置已保留。',false);return}
+   if(!permitted9(s.x,s.y,s.z)){report('房卡或权限已变更，当前位置已保留。',false);return}
    const pos=safeSite(s.x,s.z,s.y,false,4.8,state.peer)||Massif.restoredSite(s,state.peer);
-   if(!pos){notice('记录位置附近没有安全落点。',false);return}
+   if(!pos){report('记录位置附近没有安全落点。',false);return}
    if(Trips.active)Trips.leave(true);game.cancelRace?.();state.nav='';state.ride=null;
    place(pos.x,pos.z,s.yaw,s.pitch,pos.y);clearKeys();introDone();closeSheet();optics.reset();toast('已回到上次记录的位置。')
  }
@@ -206,9 +206,9 @@ const Life9=(()=>{
    }else html+=line('岛民号　'+p.id,'可将岛民号告诉同伴，用于申请共建。',button('退出账号',()=>transact(()=>Citizen.logout(),()=>{warpTo('start',{silent:true});open('profile')}),'','logout9'));
    if(!expired){
      html+=block('旅行记录');
-     html+=line(p.position?'已记录位置':'还没有记录位置',p.position?'东向 '+Math.round(p.position.x)+' m · 北向 '+Math.round(-p.position.z)+' m':'站在喜欢的房间或海岸保存，登录后可以回来。',button('记下这里',saveAt,'','savePos9')+(p.position?button('回到这里',resume,'main9','resume9'):''));
+     html+=line(p.position?'已记录位置':'还没有记录位置',p.position?'东向 '+Math.round(p.position.x)+' m · 北向 '+Math.round(-p.position.z)+' m':'站在喜欢的房间或海岸保存，登录后可以回来。',button('记下这里',()=>saveAt(),'','savePos9')+(p.position?button('回到这里',()=>resume(),'main9','resume9'):''));
    }
-   html+=line('邀请同伴','两台设备连接同一个可信 Wi-Fi。',button('双人房间',showRoom));
+   html+=line('邀请同伴','两台设备连接同一个可信 Wi-Fi。',button('双人房间',showRoom)+(typeof Player104==='undefined'?'':button('我的名片',()=>Player104.open(),'','myPass104')));
    html+=note(online?'房间使用局域网 HTTP。请只和信任的同伴游玩，使用游戏专用密码。账号跟随这台开房电脑。':'单机与双人房间各自存档。单机请在同一个浏览器、同一网页位置登录。清理网站数据可能清除存档。');
    if(!online&&!Citizen.persistent)html+=note('浏览器无法持久保存这份进度。请允许本机储存或开启双人房间。');
    return {title:'岛民档案',tab:'profile',html,onload:()=>{
@@ -292,8 +292,11 @@ const Life9=(()=>{
  page('money',()=>{
    let p=me(),entries=p.ledger||[];
    const card=`<div class="bankCard"><small>TWIN BERRY　 /　 海湾银行</small>
-      <div>钱包余额<strong>${fmt(p.cash)}</strong></div><div>银行存款<strong>${fmt(p.bank)}</strong></div></div>`;
-   let html=card+block('存取岛币','合计 '+fmt(p.bank+p.cash));
+      <div>钱包余额<strong>${fmt(p.cash)}</strong></div><div>银行活期<strong>${fmt(p.bank)}</strong></div></div>`;
+   const balance=Wealth104.summary(p);
+   let html=card+line('岛币总额 · '+fmt(balance.total),'含定存本金 '+fmt(balance.fixed),
+     button('财富管理',()=>Wealth104.open({id:'bank',service:'home',back:()=>open('money')}),'main9','wealthLink104'))+
+     block('存取岛币','可用 '+fmt(balance.available));
    html+=`<div class="bankForm">${counter('金额','bankAmount',100,1000000000)}
      ${button('存入',()=>tx('deposit',{amount:num('bankAmount')}),'','saveMoney')}
      ${button('取出',()=>tx('withdraw',{amount:num('bankAmount')}),'main9','takeMoney')}</div>`;
@@ -507,6 +510,20 @@ const Life9=(()=>{
  page('work',()=>{
    let p=me(),html=stats();
    if(delivery)html+=block('进行中的委托')+deliverLine()+row(button('放弃委托',()=>{delivery=null;rememberDelivery();back()}));
+   if(typeof partial9!=='undefined'&&partial9.cityGuide104){
+     html+=block('城市工作','在工位完成后自动计入钱包');
+     for(const [k,where,desk,n] of [
+       ['cityCounter','蓝港政府办公楼 2F · 办结三份预约','citybay_twin-A',2],
+       ['cityFerry','澜弓双帆 A6 · 编排渡轮','riverGate104-A',6],
+       ['cityLab','云翼商廊 A6 · 分配算力','citywork_podium_A',6],
+       ['cityTour','晴川东岸 30 号 2F · 规划导览','studio-step-30',2]
+     ]){
+       const j=jobs[k],until=p.cooldowns[k]||0;
+       if(!j)continue;
+       html+=line(j.name+' · +'+j.reward,where+'<br>完成 '+(p.quests[k]||0)+' 次 · '+energy({energy:-j.energy,hunger:-j.hunger})+
+         (countdown(until)?' · 领取间隔 '+live(until):''), button('到候梯厅',()=>partial9.cityGuide104.visit(desk,n-1),'pay9','','data-cityjob="'+k+'"'))
+     }
+   }
    html+=block('旅行服务','接单后可步行、乘车或传送');
    html+=note('选择委托会先到起点。到目的地后打开「岛上生活 → 接委托」确认交付。');
    for(let [k,[start,end,desc]] of Object.entries(jobDest)){
@@ -605,6 +622,6 @@ const Life9=(()=>{
    reconcile()
  });
  $('civil').onclick=()=>open();
- return {open,service,pay,award,tick,page,button,back,notice,tx,transact,preview,prepare,me,all,encode,fmt,coins,clock,countdown,live,energy,recipe,inventory,go,line,block,row,grid,note,badge,arrive,goto,runTo,counter,num,areas,hud,stats,roomName,
+ return {open,saveAt,resume,service,pay,award,tick,page,button,back,notice,tx,transact,preview,prepare,me,all,encode,fmt,coins,clock,countdown,live,energy,recipe,inventory,go,line,block,row,grid,note,badge,arrive,goto,runTo,counter,num,areas,hud,stats,roomName,
   parcel:id=>open('parcel',id),useLot:(...args)=>Commerce9.use(...args),get route(){return route},get pending(){return busy}}
 })();

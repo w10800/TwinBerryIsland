@@ -140,6 +140,18 @@ const Lookout=(()=>{
    if(!NET&&query.has('bay')&&BayDirectory103.openLink(query.get('bay')))return;
    if(NET)return;
    if(query.has('road')&&RoadViews103.open(query.get('road')))return;
+   // Public offline links only select a documented place or a floor. No
+   // purchase, financial action or registration can be initiated by a URL.
+   if(query.has('city')&&partial9.cityGuide104){
+      const cities=partial9.cityGuide104,k=query.get('city');
+      if(!k){cities.open();return}
+      const o=cities.get(k),n=query.get('floor');
+      if(o){
+         const i=n==null?-1:o.levels.findIndex(f=>String(f.n)===n);
+         if(n!=null&&i===-1){cities.open('',0,k);return}
+         if(cities.visit(k,i,o.art&&query.has('view')?'lens':''))return
+      }
+   }
    // Offline atlas links refer only to the same public landmarks offered
    // by the map. Normal floor, occupancy and hotel access rules apply.
    if(place&&atlasOrder.includes(place)&&bySpot(place)){

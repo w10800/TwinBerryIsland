@@ -1,0 +1,99 @@
+// Offline Blender exports. The common architecture batch discards UV and
+// tangent data, so the studio uses a small independent, lazy instance cache.
+const OfficeObjects104=(()=>{
+ 'use strict';
+ const source=/*STUDIO104*/null,cache=new Map();
+ let surface=null;
+ function shade(){
+    if(surface)return surface;
+    const a=new Uint8Array(128*128*4),step=Math.PI/64;
+    for(let i=0;i<128;i++)for(let j=0;j<128;j++){
+       const u=step*i,v=step*j,k=4*(j*128+i);
+       a[k]=128+Math.round(81*Math.sin(u*16)*(.632+.332*Math.cos(v*8)));
+       a[k+1]=128+Math.round(71*Math.sin(v*16)*(.632+.332*Math.cos(u*8)));
+       const vein=v*9+.38*Math.sin(2*u+v)+.55*Math.sin(3*v+Math.sin(u));
+       a[k+2]=128+Math.round(61*Math.sin(vein)+28*Math.cos(3*vein)+19*Math.sin(v*62+u));
+       a[k+3]=128+Math.round(46*Math.sin(u*32-19*v)+54*Math.cos(v*31+u*18))
+    }
+    const map=new T.DataTexture(a,128,128);map.wrapS=map.wrapT=T.RepeatWrapping;
+    map.name='潮间工作室 · 织物与白蜡木纹';map.generateMipmaps=true;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.needsUpdate=true;
+    const m=new T.MeshStandardMaterial({name:'工作室 · 原木、钢与编织物',vertexColors:true,side:T.DoubleSide,normalMap:map,roughness:1,metalness:1});
+    m.customProgramCacheKey=()=> 'office104/1';
+    m.userData.islandLight=true;
+    m.onBeforeCompile=(sh,renderer)=>{
+       // The host's light field has already been attached to plain. Late
+       // instances use the live hook without a second environment capture.
+       R8.plain.onBeforeCompile.call(m,sh,renderer);
+       sh.uniforms.dk104=nightMix;
+       sh.vertexShader='attribute vec4 finish104;varying vec4 fibre104;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n fibre104=finish104;');
+       sh.fragmentShader='varying vec4 fibre104;uniform float dk104;\n'+sh.fragmentShader
+         .replace('#include <roughnessmap_fragment>','float roughnessFactor=fibre104.r;')
+         .replace('#include <metalnessmap_fragment>','float metalnessFactor=fibre104.g;')
+         .replace('#include <normal_fragment_maps>',`
+            float material104=fibre104.b*255.;
+            float cloth104=1.-step(.4,abs(material104-1.));
+            float ash104=1.-step(.4,abs(material104-2.));
+            #ifdef USE_NORMALMAP_TANGENTSPACE
+              vec4 tx104=texture2D(normalMap,vNormalMapUv*mix(vec2(24.),vec2(.79,6.2),ash104));
+              vec2 sl104=(tx104.xy-.5)*(.009+.38*cloth104);
+              sl104.y+=(tx104.b-.5)*.128*ash104;
+              normal=normalize(tbn*vec3(sl104,1.));
+              diffuseColor.rgb*=1.+(tx104.a-.5)*.251*cloth104+(tx104.b-.5)*.369*ash104;
+            #endif
+            totalEmissiveRadiance+=diffuseColor.rgb*step(3.55,material104)*(.46+.38*dk104);
+            float edge104=1.-abs(dot(normalize(vViewPosition),normal));
+            totalEmissiveRadiance+=diffuseColor.rgb*cloth104*(.062+.277*edge104*edge104);
+         `).replace('#include <aomap_fragment>',`
+            #include <aomap_fragment>
+            reflectedLight.indirectDiffuse*=fibre104.a;
+            vec3 dir104=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+            float sky104=smoothstep(.61,.987,abs(dir104.z)*.88+dir104.y*.457);
+            reflectedLight.indirectSpecular+=mix(vec3(.121,.178,.216),vec3(.121,.094,.071),dk104)*(.358+sky104)*fibre104.g*fibre104.a;
+         `)
+    };
+    surface=m;return m
+ }
+ function obtain(key){
+    if(cache.has(key))return cache.get(key);
+    const [n,blob]=source[key],str=atob(blob);
+    const u=i=>str.charCodeAt(i),h=i=>(u(i)+256*u(i+1)<<16)>>16,b=i=>(u(i)<<24)>>24;
+    const p=new Float32Array(n*3),c=new Float32Array(n*3),a=new Int16Array(n*3),t=new Int16Array(n*4),uv=new Float32Array(n*2),f=new Uint8Array(n*4);
+    const oct=(k,buf,i)=>{
+       const A=b(k)/127,B=b(k+1)/127,z=1-Math.abs(A)-Math.abs(B),x=z<0?Math.sign(A||1)*(1-Math.abs(B)):A,y=z<0?Math.sign(B||1)*(1-Math.abs(A)):B;
+       const r=32767/Math.hypot(x,y,z);buf[i]=Math.round(x*r);buf[i+1]=Math.round(y*r);buf[i+2]=Math.round(z*r)
+    };
+    for(let i=0;i<n;i++){
+       let k=i*16,j=i*3,w=i*4,q=source.finish[u(k+14)&127];
+       for(let s=0;s<3;s++){p[j+s]=h(k+s*2)/22000;c[j+s]=q[s]}
+       oct(k+6,a,j);oct(k+8,t,w);t[w+3]=(u(k+14)&128)?-32767:32767;
+       uv[i*2]=h(k+10)/4096;uv[i*2+1]=h(k+12)/4096;
+       f[w]=Math.round(q[3]*255);f[w+1]=Math.round(q[4]*255);f[w+2]=q[5];f[w+3]=u(k+15)
+    }
+    const ix=new Uint16Array((str.length-n*16)/2);
+    for(let j=0;j<ix.length;j++)ix[j]=h(n*16+j*2);
+    const g=new T.BufferGeometry();g.name='潮间 · '+key;g.setIndex(new T.BufferAttribute(ix,1));
+    for(let [name,v,d,norm]of [['position',p,3],['normal',a,3,true],['uv',uv,2],['tangent',t,4,true],['color',c,3],['finish104',f,4,true]])g.setAttribute(name,new T.BufferAttribute(v,d,!!norm));
+    g.computeBoundingBox();g.computeBoundingSphere();g.userData.shared104=true;cache.set(key,g);return g
+ }
+ function attach(parent,list){
+   const meshes=[],by=new Map();
+   for(const [key,x,y,z,yaw=0]of list){
+      if(!by.has(key))by.set(key,[]);
+      by.get(key).push(new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z))
+   }
+   for(let [key,matrices] of by){
+      const low=key==='Desk'?'DeskLR':key==='Task'?'SeatLR':key;
+      const item=new T.InstancedMesh(obtain(low),shade(),matrices.length);
+      matrices.forEach((m,k)=>item.setMatrixAt(k,m));
+      item.name='潮间 · '+key;item.receiveShadow=true;item.userData.keepFloats=true;item.computeBoundingSphere();
+      parent.add(item);meshes.push({key,item,low})
+   }
+   return high=>{
+      for(let {key,item,low} of meshes){
+         const wanted=obtain(high?key:low);
+         if(item.geometry!==wanted){item.geometry=wanted;item.computeBoundingSphere()}
+      }
+   }
+ }
+ return {attach,get cached(){return cache.size}}
+})();

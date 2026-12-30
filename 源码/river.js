@@ -98,6 +98,7 @@ const River=(()=>{
  dock.panel(X+.8,3.711,Z-1.56,2.674,.753,.174,0x825834,ipe,.033);
  dock.panel(X+1.614,2.874,Z-1.577,.147,2.156,.151,0x7f5734,ipe);
  R8.plaque(quay,X+.8,3.71,Z-1.465,'瀑后洞河','LANTERN   /   RIVER',2.528);
+ Cave104.mooring(dock,-140.536,2,-28.793,1,.817);
  dock.end();
  function boat(parent,full=true){
    const frame=group('柚木船',parent),m=model(frame,false),trim=0xc98347;
@@ -158,6 +159,8 @@ const River=(()=>{
  const opening=d=>d>-.783&&d<8.48||d>57.6&&d<68.04;
  function chamber(){
    let world=new T.Scene();world.background=color(0xbedad1);world.fog=new T.FogExp2(0x425e5b,.03691);
+   const daySky=color(0xbedad1),nightSky=color(0x263947),dayFog=color(0x425e5b),nightFog=color(0x122126);
+   const fissures=[[2.17,1.42,.143],[19.81,1.79,-.06],[38.23,1.336,.249],[55.96,.91,-.114],[71.72,1.206,.066]];
    const cliff=Pocket.scatter(world),staticKit=model(group('灯龛与根系',world),false);
    const deep=0x372c24,light=0xe3ae54;
    const clock=waveTime;
@@ -176,6 +179,9 @@ const River=(()=>{
        vec3 bumps=texture2D(mineral,rock8.zy).rgb*ratio.x+texture2D(mineral,rock8.xz).rgb*ratio.y+texture2D(mineral,rock8.xy).rgb*ratio.z;
        float a=texture2D(moist,M.xz*.18+M.y*.206).g;
        float damp=smoothstep(.0,1.14,M.y-.34*a);
+       float fossil=M.y+.115*M.x+.084*M.z+.267*a+.172*slab.r;
+       float split=smoothstep(.77,.98,sin(4.9*fossil+.681*sin(M.z*.7)));
+       diffuseColor.rgb*=mix(vec3(.667,.649,.581),vec3(1.18,1.113,1.02),.5+.5*cos(2.133*fossil))*(1.-.317*split);
        diffuseColor.rgb*=clamp(.079+slab*2.981,.143,1.48)*(.681+a*.54)*mix(vec3(.369,.562,.391),vec3(1.),damp);
        diffuseColor.rgb+=vec3(.027,.118,.105)*(1.-damp)*(.633+.419*sin(M.z*3.12+M.x-M.y*7.+streamT*1.86+3.*a));
      `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -193,6 +199,10 @@ const River=(()=>{
         let f=1.+.191*(crease-.57)+.264*(spot-.5)+.128*(noise(d*4.76,theta*15.17)-.5);
         let height=6.26+1.04*sin(d*.245)+.78*sin(d*.653)-1.221*r,top=co**.831;
         let y=co>0?top*height*f:co*height,offset=si*width*f;
+        const notch=.193*Math.exp(-(((y-.394-.061*sin(d*2.31))/.326)**2));
+        const breakK=sin(.527*d+.516*y+1.92*r)*.163+.28*(spot-.5);
+        offset+=si*(notch+breakK+.141*sin(3.96*y-.48*d+.873*spot));
+        y+=max(0,co)*(.323*sin(theta*4.21+.267*d)+.157*sin(theta*12.17+1.4*d));
         if(abs(si)>.7&&y<2.85)offset=Math.sign(si)*max(abs(offset),3.416);
         let p=point(d,offset,y,r);
         xyz.push(...p.toArray());
@@ -203,7 +213,8 @@ const River=(()=>{
         if(!i||!j)continue;
         let gap=opening(d)&&((r===0&&j>m*.641&&d<52)||(d>57.6&&(r===1?j>m*.621:j<m*.363)));
         if(r===0&&d>49.88&&d<54.953&&j>m*.675||r===1&&d<54.89&&j<m*.323||d>72.73&&d<77.4&&(r?j<m*.304:j>m*.701))gap=true;
-        if(r===0&&d%18>.776&&d%18<3.7&&abs(theta-.169)<.254)gap=true;
+        if(r===0&&fissures.some(([u,w,q])=>abs(d-u)<w*1.2&&((d-u)/w)**2+
+            ((theta-q+.079*sin(d*1.87))/.251)**2<.847+noise(d*3.1,theta*13.71)*.39))gap=true;
         if(gap)continue;
         let k=i*(m+1)+j;
         indices.push(k-m-2,k-m-1,k,k-m-2,k,k-1)
@@ -213,6 +224,33 @@ const River=(()=>{
     geo.computeVertexNormals();draw(world,geo,rock,'覆水岩窟',false)
    }
    shell(-8,87,0);shell(49.988,77.213,1,3.704);
+   // Both arms occupy this same coordinate frame, as do the three medals
+   // and the retracting wall. Survey the outside bank of the bright arm and
+   // keep the dark branch's entire camera-to-window corridor empty.
+   const pieces=[];
+   for(const [d,side,r,id,sx,sy,sz,h]of [
+     [3.1,-1,0,'fall',.62,.32,.49,0],[6.4,-1,0,'cut',.526,.41,.72,0],
+     [10.4,1,0,'beds',.637,.393,.82,0],[15.9,-1,0,'fan',.516,.296,.752,0],
+     [17.8,1,0,'drip',.736,.64,.463,6.38],[22.9,-1,0,'cut',.83,.44,.921,0],
+     [27.9,-1,0,'beds',.67,.49,1.03,0],[31.6,-1,0,'veil',.84,.31,.54,4.78],
+     [34.7,1,0,'fall',.577,.303,.536,0],[39,1,0,'fan',.64,.43,.77,0],
+     [42.1,1,0,'drip',.688,.514,.619,6.81],[47,1,0,'cut',.651,.33,.682,0],
+     [51,-1,0,'beds',.557,.377,.627,0],[56.23,1,1,'fan',.484,.391,.771,0],
+     [59.79,-1,1,'cut',.652,.49,.669,0],[63.77,1,0,'veil',.68,.29,.618,5.54],
+     [67.4,-1,1,'rim',.486,.217,.674,0],[70.6,1,1,'fall',.39,.291,.421,0],
+     [74.9,-1,0,'cut',.616,.37,.79,0]
+   ]){
+     pieces.push({id,side,color:color(0xfff4df,.86),warp(p,x,y,z,u,v){
+       const along=d+sx*x;
+       const base=id==='drip'?2.36:id==='veil'?3.53:3.731;
+       const inward=base-sy*y;
+       const x0=3.012+.5*(inward-3.012+sqrt((inward-3.012)**2+.039));
+       const offset=id==='drip'?inward:x0;
+       const contact=id==='drip'?(1-S(.041,.3,v))*(1.96+.516*cos(along*.54)):0;
+       p.set(bend(along,r)+side*offset,z*sz+h+contact,-along)
+     }})
+   }
+   const ledges=Cave104.batch(world,'瀑后 · 支流岩唇与水蚀窝',rock,pieces);
    function frond(x,y,z,angle,s,dir=1){
     const path=[],hx=cos(angle),hz=sin(angle);
     for(let i=0;i<=12;i++){
@@ -235,7 +273,10 @@ const River=(()=>{
     let sc=rnd(.473,1.221),px=bend(d,r)+side*(3.117+sc*.66+rnd(-.014,.5)),y=rnd(-.31,5.51);
     if(d>55.04&&d<70.92&&side===(r?1:-1))continue;
     let h=sc*rnd(1.19,2.446);
-    cliff.stone(px,y,-d,sc,h,sc*rnd(.658,1.504),rnd(.71,1.21),rnd(-.65,.662),rnd(-.177,.138),rnd(-.156,.242),i%7<3?'bank0':'');
+    const wasRandom=i%7>=3;
+    const slot=opening(d)||d<10||i%5===0||i%3===1||i%5===3&&y>3.8;
+    const rockArgs=[px,y,-d,sc,h,sc*rnd(.658,1.504),rnd(.71,1.21),rnd(-.65,.662),rnd(-.177,.138),rnd(-.156,.242),wasRandom?'':'bank0'];
+    if(slot)cliff.stone(...rockArgs);else if(wasRandom)rnd();
     if(i%3===1||d<12&&i%2===0)for(let a=0;a<4;a++)frond(px-side*.683,y+h*.521,-d,(side>0?PI:0)+rnd(-1.3,1.3),rnd(.4,1.11),a%2?-1:1);
     if(i%5===0){
       let u=px-side*.76;
@@ -246,14 +287,33 @@ const River=(()=>{
       }
     }
    }
+   // Bedrock behind the side inlets must reach the mist. In the bright
+   // branch the reflecting camera also sees the shelf *below* the sill.
+   for(const sign of [-1,1]){
+     const positions=[],ix=[],tone=[];
+     for(let j=0;j<=15;j++)for(let i=0;i<=89;i++){
+       const d=-12+108*i/89,t=j/15;
+       const w=noise(d*.264,t*11),mass=noise(d*.096+13,t*5.2);
+       const x=sign*(14.36+6.61*S(39,55,d)+3.143*(w-.51)-3.28*mass-.2*t*t);
+       const y=-2.37+t*(15.66+5.47*noise(.1*d,53));
+       positions.push(x,y,-d);
+       const c=color(t>.53?0x557358:0x657563,.39+.91*mass+.237*w);tone.push(c.r,c.g,c.b);
+       const k=j*90+i;
+       if(i&&j)ix.push(k-91,k-90,k,k-91,k,k-1)
+     }
+     const g=new T.BufferGeometry();
+     g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('color',new T.Float32BufferAttribute(tone,3));
+     g.setIndex(ix);g.computeVertexNormals();draw(world,g,rock,'侧窗 · 背光崖岸',false)
+   }
    // Mossy aperture, backlit water falling past it and hazy forest beyond.
    for(let i=0;i<139;i++){
      const d=rnd(-6,91),sign=i%2?1:-1,fac=opening(d)&&sign===(d<9?1:sign),x=sign*((d>49&&d<77?7.47:0)+(fac?10.59:6.85)+rnd(-.22,2.14));
-     cliff.stone(x,2.963,-d,rnd(1.46,2.97),rnd(4.44,8.717),rnd(2.216,3.983),rnd(.49,.924),rnd(0,3.1),.1,.076,'wall0')
+     const row=[x,2.963,-d,rnd(1.46,2.97),rnd(4.44,8.717),rnd(2.216,3.983),rnd(.49,.924),rnd(0,3.1),.1,.076,'wall0'];
+     if(fac||d>42&&d<82||i%4===1)cliff.stone(...row)
    }
-   const sprayMat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{cTime:waveTime,rain8:{value:lut}},
+   const sprayMat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{night104:nightMix,cTime:waveTime,rain8:{value:lut}},
      vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-     fragmentShader:`varying vec2 v;uniform sampler2D rain8;uniform float cTime;
+     fragmentShader:`varying vec2 v;uniform sampler2D rain8;uniform float cTime,night104;
      void main(){
        vec2 a=vec2(v.x*1.63,(v.y+cTime*.984)*.64);
        vec3 d=texture2D(rain8,a*vec2(2.,.66)).rgb;
@@ -261,7 +321,8 @@ const River=(()=>{
        float n=texture2D(rain8,a*vec2(13.,8.)+d.r*.15).g;
        float m=smoothstep(.0,.126,min(v.x,1.-v.x));
        vec3 c=mix(vec3(.38,.594,.662),vec3(1.19,1.22,1.17),.33*d.g+.57*f.r+.53*n);
-       gl_FragColor=vec4(c,m*clamp(.1+.63*d.r+.364*n+.198*f.b,.0,.982));
+       float light=.694+.263*f.b-.621*night104;
+       gl_FragColor=vec4(c*light,m*clamp(.057+.58*d.r+.306*n+.154*f.b,.0,.941));
        #include <colorspace_fragment>
      }`});
    for(let [x,z,a,s] of [[8.59,-4.6,-PI/2,1],[-14.64,-63.62,PI/2,-1],[15.64,-62.35,-PI/2,1],[1.31,-90,0,1]]){
@@ -271,13 +332,19 @@ const River=(()=>{
      }
      for(let j=0;j<19;j++)cliff.stone(x+rnd(1.283,3.112)*s,rnd(.07,3.37),z+rnd(-7,7),rnd(1.82,2.88),rnd(1.86,6.51),rnd(.71,2.34),rnd(1,2.33),rnd(-1,1),.09,.03,'wall0')
    }
-   for(let d of [0,18,36,54,72]){
-    let x=bend(d+1.94);
-    glow(world,x+.821,5.384,-d-2.293,8.49,0xfff5ca,.61);
-    beam(world,[x+.79,6.85,-d-1.011],[x-2.44,-.704,-d-4.93],2.643,0xfff4b5,.332);
-    beam(world,[x+1.01,6.73,-d-1.073],[x-.741,-.54,-d-3.159],.624,0xfffbd9,.21);
+   const sunbeams=[];
+   for(let [u,w,axis] of fissures){
+    const d=u-1.94;
+    let x=bend(u)+axis*3.67-.64;
+    const haze=glow(world,x+.821,5.384,-d-2.293,8.49,0xfff5ca,.61);
+    const broad=beam(world,[x+.79,6.85,-d-1.011],[x-2.44,-.704,-d-4.93],2.643,0xfff4b5,.332);
+    const narrow=beam(world,[x+1.01,6.73,-d-1.073],[x-.741,-.54,-d-3.159],.624,0xfffbd9,.21);
+    for(const ray of [broad,narrow]){
+      const sun=ray.material.uniforms.rayCol.value;
+      sunbeams.push({haze,sun,base:sun.clone()})
+    }
     for(let i=0;i<9;i++)frond(x+rnd(-1.16,.26),5.06+rnd(-.236,1.188),-d-rnd(.25,4),rnd(0,TAU),rnd(.81,1.65),-1);
-    springs.push([new V(x+.38,4.328,-d-2.1),0xd6f9ea,35.42,11.06])
+    springs.push([new V(x+.38,4.328,-d-2.1),0xd6f9ea,35.42,11.06,true])
    }
    function lantern(d,side,r=0){
     let pos=point(d,side*2.919,2.14+sin(d)*.31,r),[x,y,z]=pos.toArray();
@@ -289,7 +356,7 @@ const River=(()=>{
     glow(world,x-side*.122,y,z,1.834,0xff9223,.791);
     springs.push([new V(x-side*.393,y-.022,z),0xff9135,12.761,6.81])
    }
-   for(let d=2;d<84;d+=6.379){
+   for(let d of [3.12,14.17,24.1,32.87,46.96,55.87,67.73,74.22]){
     lantern(d,d<12||d>56&&d<73&&d%3>2?-1:d%14<7?1:-1);
     if(d>53&&d<76)lantern(d,-1,1)
    }
@@ -327,14 +394,14 @@ const River=(()=>{
    const lo=liteDevice?416:711;
    const mirror=new T.WebGLRenderTarget(lo,lo,{depthBuffer:true}),magicEye=new T.PerspectiveCamera();
    const slab=new T.PlaneGeometry(48,123,8,12);slab.rotateX(-PI/2);slab.translate(0,0,-39);
-   const surfaceU={clock,skyhole:{value:mirror.texture},skyMat:{value:new T.Matrix4()},ocean8:{value:seaTiles},mossy:{value:boulders.paint.grit},lens:{value:new V()},gl: {value:new V()},ripples:{value:lut}};
+   const surfaceU={clock,night104:nightMix,skyhole:{value:mirror.texture},skyMat:{value:new T.Matrix4()},ocean8:{value:seaTiles},mossy:{value:boulders.paint.grit},lens:{value:new V()},gl: {value:new V()},ripples:{value:lut}};
    const surfaceMat=new T.ShaderMaterial({uniforms:surfaceU,side:T.DoubleSide,vertexShader:`
     varying vec3 pt;
     void main(){pt=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
     varying vec3 pt;
     uniform mat4 skyMat;uniform sampler2D skyhole,ocean8,mossy,ripples;
-    uniform float clock;uniform vec3 lens,gl;
+    uniform float clock,night104;uniform vec3 lens,gl;
     void main(){
      vec2 loc=pt.xz;
      vec2 wake=loc-lens.xz;
@@ -345,7 +412,7 @@ const River=(()=>{
      vec3 V=normalize(cameraPosition-pt),N=normalize(vec3((s.x+b.x-.998)*.418+rings*.22,1.,(s.y+b.y-1.)*.456+rings*.11));
      float f=pow(1.-max(.0,dot(N,V)),3.1);
      vec4 uv=skyMat*vec4(pt,1.);vec2 a=uv.xy/uv.w*.5+.5;
-     a+=(N.xz*vec2(.185,.279))*min(1.2,dist*.43+.51);
+     a+=(N.xz*vec2(.116,.182))*min(1.2,dist*.43+.51);
      vec3 reflection=texture2D(skyhole,clamp(a,.003,.997)).rgb;
      vec2 q=loc*.241+vec2(s.x+b.y,s.y+b.x)*.082;
      float caust=texture2D(ripples,q).r+texture2D(ripples,q.yx+clock*.018).g;
@@ -353,7 +420,7 @@ const River=(()=>{
      float cut=dot(N,V);
      under+=vec3(.045,.213,.173)*pow(max(.0,1.-abs(1.-caust)*3.4),4.)*max(.0,cut);
      float glow=max(.0,dot(normalize(gl-pt),reflect(-V,N)));
-     vec3 c=mix(under*vec3(.493,.81,.86),reflection*vec3(.632,.764,.772),clamp(.179+.928*f,.26,.86));
+     vec3 c=mix(under*vec3(.393,.71,.786)*(1.-.661*night104),reflection*vec3(.762,.826,.827),clamp(.246+.86*f,.31,.91));
      c+=vec3(1.,.47,.11)*pow(glow,33.)/(1.+dot(pt-gl,pt-gl));
      c*=.26+.74*smoothstep(.63,1.34,dist);
      gl_FragColor=vec4(mix(c,vec3(.061,.121,.122),smoothstep(15.,45.,distance(pt,cameraPosition))),1.);
@@ -362,16 +429,24 @@ const River=(()=>{
    const surface=draw(world,slab,surfaceMat,'浮光水面',false);
    let tPrev=-10;
    function render(always){
-    if(always||state.time-tPrev>.023){
+    ledges.select(always||optics.quality()>0);
+    const shine=1-.917*nightMix.value;
+    for(const {haze,sun,base}of sunbeams){
+       haze.material.opacity=.61*shine;sun.copy(base).multiplyScalar(shine)
+    }
+    world.background.copy(daySky).lerp(nightSky,nightMix.value);
+    world.fog.color.copy(dayFog).lerp(nightFog,nightMix.value);
+    if(always||state.time<tPrev||state.time-tPrev>.023){
      tPrev=state.time;magicEye.copy(cam,false);magicEye.position.y=-cam.position.y;
      magicEye.rotation.set(-cam.rotation.x,cam.rotation.y,-cam.rotation.z,'YXZ');magicEye.updateMatrixWorld();
      surfaceU.skyMat.value.multiplyMatrices(magicEye.projectionMatrix,magicEye.matrixWorldInverse);
-     let old=ren.getRenderTarget();surface.visible=false;ren.setRenderTarget(mirror);ren.clear();ren.render(world,magicEye);
-     surface.visible=true;ren.setRenderTarget(old)
+     const old=ren.getRenderTarget();surface.visible=false;
+     try{ren.setRenderTarget(mirror);ren.clear();ren.render(world,magicEye)}
+     finally{surface.visible=true;ren.setRenderTarget(old)}
     }
     Pocket.drawScene(world)
    }
-   return {world,boat:boat8,sky,rim,springs,shafts,lights,lamp,eye,surfaceU,render,medals,doors,mirror}
+   return {world,boat:boat8,sky,rim,springs,shafts,lights,lamp,eye,surfaceU,render,medals,doors,mirror,ledges}
  }
 
 
@@ -565,11 +640,12 @@ const River=(()=>{
     eye.intensity=41+s.charge*59;lamp.position.copy(eye.position);lamp.intensity=5.42+.57*sin(12.67*t);
     surfaceU.lens.value.copy(frame.position);surfaceU.gl.value.copy(lamp.position);
     shafts.position.y=.217*sin(t*.834);
-    let brightness=(opening(s.d)?1:.135)+.12*sin(.31*s.d);
-    sky.intensity=.599+.326*brightness;rim.intensity=.73+1.337*brightness;
+    let brightness=((opening(s.d)?1:.135)+.12*sin(.31*s.d))*(1-.934*nightMix.value);
+    sky.intensity=.499-.207*nightMix.value+.371*brightness;rim.intensity=.63-.293*nightMix.value+1.337*brightness;
     const requested=springs.slice().sort((a,b)=>a[0].distanceToSquared(frame.position)-b[0].distanceToSquared(frame.position));
     for(let [i,item] of lights.entries()){
-      let [at,col,power,reach]=requested[i];
+      let [at,col,power,reach,skylight]=requested[i];
+      if(skylight)power*=1-.897*nightMix.value;
       item.position.copy(at);item.color.set(col);item.intensity=power;item.distance=reach
     }
     for(let [i,{b,halo}] of medals.entries()){

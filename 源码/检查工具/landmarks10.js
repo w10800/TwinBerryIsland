@@ -13,7 +13,9 @@
    for(const id of ['coastAirport10','coastCampus10','coastReef10','riverMarket10','riverJade10','riverRail10','airportGate','airportRailCity','airportRailHall','starLens100','skipStone100'])
       check(all.has(id),'required place',id);
    const dates=[...all].filter(id=>/^dateBay[1-4]$/.test(id));
-   check(dates.length===4&&all.size-dates.length===682,'约会地图与原有地址',dates.length,all.size);
+   const terminals=['busHall104','busHall104Ticket','busHall104Check','busHall104Ops'];
+   check(terminals.every(id=>all.has(id)&&entries[id]&&Trips.shortcuts[id]),'汽车总站地址与服务',terminals);
+   check(dates.length===4&&all.size-dates.length-terminals.length===682,'约会地图与原有地址',dates.length,all.size);
    for(const id of dates){
       const v=MoonDate103.stations.get(+id.slice(7));
       check(v&&v.title===bySpot(id).name,'指引及场景名称',id)

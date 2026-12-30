@@ -53,7 +53,7 @@ function stepEdge10(x,z,startFoot,base,obstacle){
   P.y=prep;stepPrep10=prep;return true
  }
  P.x=x;P.z=z;P.y=top;accumulatedRise=0;
- if(!grounded){grounded=true;waterJump10=false;state.airborne=false;fall=0;grace=.109}
+ if(!grounded){grounded=true;waterJump10=false;state.airborne=false;fall=0;grace=.109;resetHop104()}
  return true
 }
 function traverseGround(x,z,startFoot=P.y){
@@ -101,6 +101,38 @@ function traverseGround(x,z,startFoot=P.y){
  if(y-base>.025&&grounded){grounded=false;fall=0}
  return true
 }
+// Only offer a short forward vault at a low, thin guardrail. Probe the
+// far pavement before take-off so a stationary double tap on a roof
+// does not push the player off an edge or through a locked doorway.
+function safeVault104(){
+ const nx=sin(P.yaw),nz=-cos(P.yaw),y=P.y;
+ for(const r of walls.get(locKey(P.x,P.z))||blank){
+   if(!/(?:rail|fence|parapet)$/i.test(r.kind)||r.top-y<.65||r.top-y>2.02||
+      min(r.w,r.d)>.205||!hit(r,P.x+nx*.215,P.z+nz*.215,bodyRadius))continue;
+   const align=r.w>r.d?abs(nx*r.s+nz*r.c):abs(nx*r.c-nz*r.s);
+   if(align<.745)continue;
+   const distance=(min(r.w,r.d)*2+bodyRadius*2+.46)/align;
+   const x=P.x+nx*distance,z=P.z+nz*distance,land=surfaceAt(x,z,y);
+   if(abs(land-y)>.27||!permitted9(x,land,z)||solidAtFoot(x,z,land,.326)||hit(r,x,z,.312))continue;
+   const height=r.top+.048;
+   for(let j=0;j<=8;j++){
+     const a=P.x+nx*distance*j/8,b=P.z+nz*distance*j/8;
+     if(headroom(a,b,y)<height||solidAtFoot(a,b,height,.273))return null
+   }
+   return {nx,nz,height,y,x,z}
+ }
+ return null
+}
+function requestJump104(){
+ if(state.ride||state.modal||state.boat||state.travel||dialogueNPC||Trips.active)return;
+ // A walking jump arms one kick. Walking off a roof or coming out of a
+ // vehicle never silently recharges it. Keep normal surface-swim input.
+ if(grounded||grace>0){
+  if(jumpQueue>0&&!state.swim)hop104.buffered=true;
+  else jumpQueue=.175
+ }else if(hop104.available&&!waterJump10)hop104.buffered=true;
+ else if(!state.airborne||waterJump10)jumpQueue=.175
+}
 function riseAndFall(dt){
  let support=walkSupport10(P.x,P.z,P.y,state.travel==='scooter'?.378:bodyRadius);
  // On a steep bank the outer edge of the foot disk can meet ground
@@ -119,17 +151,29 @@ function riseAndFall(dt){
  else grace=max(0,grace-dt);
  if(jumpQueue>0&&(grounded||grace>0)&&!state.travel&&!state.boat){
   waterJump10=state.swim;
+  hop104.available=!waterJump10;hop104.age=hop104.boost=0;
+  hop104.rail=!state.swim&&grounded?safeVault104():null;
   if(state.swim){fall=6.39}else fall=7.76;
   jumpQueue=0;grounded=false;grace=0;landingDip=0
  }
  jumpQueue=max(0,jumpQueue-dt);
+ if(grounded||state.boat||state.travel||waterJump10)resetHop104();
  if(!grounded){
+  hop104.age+=dt;hop104.boost=max(0,hop104.boost-dt);
+  // Give a fast double tap enough time to build lift. A kick replaces
+  // vertical velocity only. Collision, clearance and horizontal sweeps
+  // are unchanged, including the approach to a low rail at a standstill.
+  if(hop104.buffered&&hop104.available&&hop104.age>=.123){
+   hop104.buffered=hop104.available=false;
+   if(hop104.age>.42)hop104.rail=null;
+   hop104.takeoff=fall;fall=7.56;hop104.boost=.29;jumpQueue=0;landingDip=0
+  }
   const gravity=19.64,next=P.y+fall*dt-gravity*dt*dt*.5;
   fall=max(-32,fall-gravity*dt);
   const top=headroom(P.x,P.z);
   if(next>top){P.y=top;fall=min(fall,0)}
   else if(next<=support+.0001&&fall<=0){
-    waterJump10=false;P.y=support;grounded=true;accumulatedRise=0;
+    waterJump10=false;P.y=support;grounded=true;accumulatedRise=0;resetHop104();
     landingDip=clamp((-fall-2)*.014,0,.152);fall=0;grace=.109
   }else P.y=next
  }
@@ -137,8 +181,9 @@ function riseAndFall(dt){
  state.airborne=!grounded
 }
 function axes(dt){
- P.yaw+=(+keys.has('ArrowRight')-keys.has('ArrowLeft'))*dt*2.03;
- P.pitch=clamp(P.pitch+(+keys.has('ArrowUp')-keys.has('ArrowDown'))*dt*1.35,-1.42,1.42);
+ const angular=dt*(typeof Scope104==='undefined'?1:Scope104.gain());
+ P.yaw+=(+keys.has('ArrowRight')-keys.has('ArrowLeft'))*angular*2.03;
+ P.pitch=clamp(P.pitch+(+keys.has('ArrowUp')-keys.has('ArrowDown'))*angular*1.35,-1.42,1.42);
  const f=+keys.has('KeyW')-keys.has('KeyS')-stick.y,side=+keys.has('KeyD')-keys.has('KeyA')+stick.x,len=max(1,hypot(f,side));
  highSpeed=keys.has('ShiftLeft')||keys.has('ShiftRight')||hypot(stick.x,stick.y)>.918;
  return {x:(sin(P.yaw)*f+cos(P.yaw)*side)/len,z:(-cos(P.yaw)*f+sin(P.yaw)*side)/len,f:f/len,side:side/len}
@@ -176,8 +221,15 @@ function seek(dt){
   if(belt)belt.advance(time+step);
   const carry=belt&&grounded?belt.velocity*step:mall&&grounded?mall.vz*step:0;
   const across=mall&&grounded?mall.vx*step:0;
-  const x=P.x+velX*step+across,z=P.z+velZ*step+carry,y0=P.y;
-  if(!carry&&!across&&abs(velX)+abs(velZ)<.0001)continue;
+  const rail=hop104.rail;
+  let vault=0;
+  if(rail){
+    const remaining=(rail.x-P.x)*rail.nx+(rail.z-P.z)*rail.nz;
+    if(abs(input.f)+abs(input.side)>.16||remaining<=0||fall<0&&P.y<rail.height)hop104.rail=null;
+    else if(!hop104.available&&P.y>=rail.height)vault=min(remaining,5.65*step)
+  }
+  const x=P.x+velX*step+across+(vault?vault*rail.nx:0),z=P.z+velZ*step+carry+(vault?vault*rail.nz:0),y0=P.y;
+  if(!carry&&!across&&!vault&&abs(velX)+abs(velZ)<.0001)continue;
   const x0=P.x,z0=P.z;
   const moved=tryMove(x,z);
   if(onBoard&&!state.travel)break;

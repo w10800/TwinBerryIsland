@@ -1,5 +1,6 @@
 // From the coastal casuarina belt to the inland groves. Roadways, doors,
 // plots and the water park are reserved before placing any trunk or crown.
+SummitArt104.install();
 const Littoral9=(()=>{
  const saved=frame.clone();setFrame();
  const root=R8.group('双莓岛 · 海岸带与街树');
@@ -87,6 +88,7 @@ const Littoral9=(()=>{
    [853,-611,1137,-418],[144,-1416,766,-1137],[244,-243,352,-185],[-113,-1150,65,-687],
    [-280,-553,-216,-495],[-251,-51,-220,30],[-74,132,16,213],[342,-190,412,-167]];
  const vacant=(x,z,clearance)=>{
+   if(SummitArt104.reserved(x,z,clearance))return false;
    if(partial9.tideLandings?.reserved(x,z,clearance+1.43))return false;
    if(typeof karstReserve10==='function'&&karstReserve10(x,z,clearance))return false;
    if(coastalLinks100().reserved(x,z,clearance+1.43))return false;

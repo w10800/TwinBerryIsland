@@ -71,7 +71,7 @@ const Karst10=(()=>{
      37.416*hall+14.091*fern+12.859*twin+5.381*amberRoom+8.238*spire);
    return {w,h,hall,fern,twin,amberRoom,spire,opening}
  }
- const route={length,line,point,section,vault,scenes,gates};
+ const route={length,line,point,section,vault,scenes,gates,gallery};
 
  // Low landings take their height from each shore. The inner face of each
  // jetty remains open for the boat, but the boat has its own removable hull.
@@ -117,6 +117,7 @@ const Karst10=(()=>{
      for(let x of [-2.315,-.254,2.056,4.209])upright(x,4.215*s,1.819);
      upright(-2.315,s*1.247,1.793,.093);
      upright(4.204,1.526*s,1.805,.113);
+     Cave104.mooring(n,-2.545,H,2.16*s,s);
      for(let z of [1.343,3.691])n.hoop(-2.329,1.24,s*z,.133,.016,bronze,brushed,'x',20);
      for(let i=0;i<3;i++)n.hoop(-2.319,1.029+i*.024,1.248*s,.103,.014,linen10,wool,'y',16);
      // Tapered fieldstone abutments, long brass toe strips.
@@ -378,7 +379,7 @@ const Karst10=(()=>{
     }
     g.setAttribute('exposureK',new T.BufferAttribute(b,4,true))
  }
- const guideSpacing=19.769;
+ const guideSpacing=29.369;
  const vessel={value:new T.Vector4()},stern={value:new V()},shimmer={value:1};
  const textureRock=boulders.paint.crag,stoneAtmosphere={
    rock10:{value:textureRock},grain10:{value:lut},ripple10:{value:seaTiles},
@@ -390,13 +391,23 @@ const Karst10=(()=>{
  const mineral=new T.ShaderMaterial({
    uniforms:stoneAtmosphere,vertexColors:true,side:T.DoubleSide,
    vertexShader:`varying vec3 q,n,c;
+    #ifdef STRATA104
+      attribute vec2 deposit104;
+      varying vec4 crust104;
+    #endif
     void main(){
+      #ifdef STRATA104
+        crust104=vec4(deposit104,uv);
+      #endif
       q=position;n=normal;c=color;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
    fragmentShader:`uniform sampler2D rock10,grain10,ripple10;
     uniform vec3 launch10,stern10;uniform float clock10,night10,wick10;
     varying vec3 q,n,c;
+    #ifdef STRATA104
+      varying vec4 crust104;
+    #endif
     void main(){
       if(cameraPosition.y<-.43&&q.y<-.016)discard;
       vec3 v=normalize(cameraPosition-q);
@@ -411,10 +422,20 @@ const Karst10=(()=>{
       vec3 coarse=texture2D(grain10,q.xz*.114+q.y*vec2(.121,.045)+a.rg*.223).rgb;
       N=normalize(N+(coarse-.5)*.312+(a.brg-a.rrr)*.504);
       float facet=clamp(.29+dot(a,vec3(.76,1.92,.63)),.23,1.72);
-      float ripple=sin(q.y*5.03+q.x*.76+q.z*.47+5.7*b.r+1.4*a.r);
-      float seam=smoothstep(.86,.98,ripple)*smoothstep(.27,.73,b.b);
+      float level=q.y+.119*q.x+.074*q.z+.161*sin(q.x*.47+q.z*.261)+.332*b.r+.224*a.g;
+      float bed=level*2.63+.72*sin(level*1.31)+.821*sin(.633*level)+1.41*coarse.r;
+      float seam=smoothstep(.843,.99,cos(bed))*smoothstep(.369,.682,b.b);
+      float traceK=smoothstep(.89,.992,sin(level*17.11+coarse.b*4.7))*(.42+.58*a.g);
+      float glimmer=0.;
+      #ifdef STRATA104
+        float spar=crust104.x;
+        float flutes=sin(crust104.z*136.+5.3*coarse.g+.54*sin(7.*crust104.w));
+        facet=mix(facet,.727+.481*facet+.089*flutes,spar);
+        seam*=1.-.84*spar;
+        glimmer=crust104.y;
+      #endif
       float line=abs(q.y-.14+(a.b-.24)*.441);
-      float wet=1.-smoothstep(.08,3.94,q.y+1.55*(b.g-.4));
+      float wet=max(glimmer,1.-smoothstep(.08,2.81,q.y+1.42*(b.g-.4)));
       float rind=.50+.50*sin(q.y*.874+.237*q.x+.169*q.z+1.81*b.g+coarse.b*.76);
       float flicker=texture2D(ripple10,p.xz*.54+p.y*.36+vec2(clock10*.034,-clock10*.057)).g;
       // A damp face picks up the real positions of the moving lanterns.
@@ -433,8 +454,10 @@ const Karst10=(()=>{
          coveLight+=vec3(1.,.476,.154)*wick*wick10*hood*rangeK
                    *((.321+.777*facet)*lightK+wet*.87*spec);
       }
-      float direct=.69+.267*dot(N,normalize(vec3(.42,.84,-.52)));
-      vec3 tint=c*direct*(.733+.276*b.b)*facet*(1.-.287*seam);
+      vec3 sunK=normalize(vec3(.42,.84,-.52));
+      float direct=.448+.846*max(0.,dot(N,sunK))+.202*N.y;
+      direct+=.165*max(0.,-dot(N,normalize(vec3(.18,.219,-.773))));
+      vec3 tint=c*direct*(.733+.276*b.b)*facet*(1.-.461*seam+.119*traceK);
       tint*=mix(vec3(.711,.781,.824),vec3(1.175,1.086,.996),smoothstep(.089,.818,rind));
       tint*=.678+.391*coarse.g+.112*smoothstep(.769,.965,rind);
       // Submerged rock receives less sky and progressively loses red.
@@ -446,15 +469,32 @@ const Karst10=(()=>{
       glints+=vec3(.083,.112,.103)*bandK*smoothstep(.689,.959,flicker+.164*b.b);
       vec3 base=tint*mix(vec3(1.),vec3(.43,.641,.681),wet);
       base+=glints*exposureK*(.356+.577*facet);
-      vec3 col=base*(1.-night10*.523)+coveLight;
+      float reflected=pow(max(0.,dot(reflect(-sunK,N),v)),28.);
+      float waterFlash=smoothstep(.51,.91,flicker+.34*coarse.g)*smoothstep(-.4,.21,q.y)*(1.-smoothstep(.39,1.72,q.y));
+      base*=.742+.536*smoothstep(.247,.77,a.g*1.64+coarse.g*.27);
+      base+=vec3(.016,.073,.081)*waterFlash*(.17+.863*exposureK);
+      float fresnel=pow(1.-clamp(dot(N,v),0.,1.),3.);
+      base+=wet*exposureK*vec3(.51,.684,.678)*(.271*reflected+.107*fresnel);
+      #ifdef STRATA104
+        float gum=smoothstep(.673,.981,glimmer);
+        float lip=smoothstep(.12,.77,abs(N.y));
+        float curl=sin(11.17*q.y+2.3*sin(q.z*5.31+q.x*2.12)+clock10*4.58);
+        float glaze=.22+.71*smoothstep(.31,.84,flicker+.29*curl);
+        vec3 film=mix(vec3(.274,.338,.295)*glaze,vec3(.052,.141,.129)*(.68+.52*flicker)+.067*fresnel,lip);
+        base=mix(base,film*(.12+.99*exposureK)+base*.214,gum);
+      #endif
+      vec3 col=base*(1.-night10*.672)+coveLight;
       col*=.674+.369*smoothstep(.012,.632,line);
       col*=mix(vec3(1.),vec3(.172,.29,.302),bedK);
-      float haze=1.-exp(-.009*max(0.,distance(q,cameraPosition)-22.));
-      gl_FragColor=vec4(mix(col,vec3(.021,.047,.056),haze*haze),1.);
+      float haze=1.-exp(-.018*max(0.,distance(q,cameraPosition)-14.));
+      gl_FragColor=vec4(mix(col,vec3(.004,.017,.021),haze*haze),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
  });
+ const deposits104=new T.ShaderMaterial({name:'近岸 · 纹层与水膜',defines:{STRATA104:1},
+    uniforms:stoneAtmosphere,vertexColors:true,side:T.DoubleSide,
+    vertexShader:mineral.vertexShader,fragmentShader:mineral.fragmentShader});
  // A unit of v is flight time, not a uniform distance down the fall.
  // Project the lip, the accelerating sheet, airborne spume and its impact
  // onto the same curved channel and preserve that datum in the reflection.
@@ -760,14 +800,42 @@ const Karst10=(()=>{
  const basalt=R8.finish('海蚀岩 · 节理灰岩',textureRock,[.271,.312,.261],3.987,.18,34,0x625f4c,.78);
  const C=(tone,f=1)=>new T.Color(tone).multiplyScalar(f);
  const portals=[];
+ // The two 49-knot Blender rails share the same survey ordinates. The
+ // low-water notch remains in metres while higher beds follow room height.
+ function profile104(d,a,v){
+   const r=a*48/PI+24,k=clamp(Math.floor(r),0,47),t=clamp(r-k,0,1);
+   const {rails}=Cave104,side=a<0?-1:1;
+   const joint=.24+.59*N(d*.039+14,17.27+side)+.26*sin(d*.027+.58*side);
+   const blend=clamp(joint+.36*sigmoid(d,106,34)-.43*(v.hall+v.twin),0,1);
+   const at=(n,i)=>L(rails[0][n][i],rails[1][n][i],blend);
+   const x=L(at(k,0),at(k+1,0),t),z=L(at(k,1),at(k+1,1),t);
+   const high=S(2.1,9.97,z),shoulder=S(.6,3.8,z),mid=S(0,.34,abs(a));
+   const basal=sin(d*.071)+.34*cos(d*.36+1.1);
+   const bedding=.37*basal+.67*sin(d*.119+.137*v.w*x)+.537*(N(d*.28,5.3)-.5);
+   const cracks=N(.128*d+.034*z,11+side*.27+z*.062)-.5,
+     tilt=mid*(N(d*.047,side*5.6)-.5);
+   const erosion=(.18+.68*shoulder)*sin(.386*d+z*.67+side*1.71)
+      +.716*(N(.87*d,.91*z)-.5)+shoulder*(1.126*(N(.41*d,z*.76+side*11.47)-.5)+.335*sin(z*3.18+d*.26));
+   const y=z+(v.h-10)*high+bedding*(.089+.885*shoulder)
+      +mid*shoulder*(1.17*cracks+.77*tilt)
+      +high*(.946*sin(6.76*a+.37*d)+.634*sin(15.11*a+.251*d)+.414*sin(9.7*a-1.416*d)
+       +.094*v.h*(N(d*.1+31,2.37*a+7)-.48));
+   const lat=v.w*x*(.934+.123*tilt+.093*cracks)+mid*side*erosion+
+      high*(.13*v.w*sin(d*.083+1.63)+.62*sin(5.26*a+d*.176));
+   return [y<4.7?side*max(4.37,abs(lat)):lat,y]
+ }
  function gallery(d,a){
    const s=section(d),v=vault(d),b=d*.053;
+   const [lat,h]=profile104(d,a,v);
+   const f=S(24.8,61.1,min(d,length-d-28.64));
+   if(f>=1)return s.at(lat,h);
+   // Keep the surveyed swimmable opening and collision skins untouched.
    const ribs=.362*sin(8*a+b)+.231*sin(a*14-d*.139)+.177*sin(2.43*d+7.61*a);
    const u=v.w*sin(a)*(1+.054*cos(11*a+.124*d)+.049*sin(5*a+.282*d))
       +.144*ribs+v.opening*.389*sin(7*a+.114*d);
    const y=(v.h+1.48)*pow(max(.0001,cos(a)),.731)-1.48
      +(.833+v.opening*1.489)*ribs-.026*abs(u);
-   return s.at(u,y)
+   return s.at(L(u,lat,f),L(y,h,f))
  }
  function lightGuide(m,x,y,z,angle){
    const p=(u,v,h)=>[x+u*cos(angle)-v*sin(angle),y+h,z+u*sin(angle)+v*cos(angle)];
@@ -894,7 +962,7 @@ const Karst10=(()=>{
    }
    // Hanging bank vegetation is distributed by surface samples, preventing
    // roots in open space and leaving the navigable centre clear.
-   for(let i=0;i<112;i++){
+   for(let i=0;i<52;i++){
      const k=i%2?1:-1,u=.5+k*random(.14,.426),v=random(.43,.962),
        start=envelopeAt(u,v),len=random(.338,min(4.12,start.y*.461));
      if(start.y<1.59)continue;
@@ -908,6 +976,25 @@ const Karst10=(()=>{
        a=b
      }
    }
+   const green104=[];
+   for(const k of [-1,1])for(let j=0;j<8;j++){
+     const u=(24+k*(7+Math.floor(random(0,12))))/columns;
+     const p=envelopeAt(u,random(.43,.913));
+     if(p.y<2.96)continue;
+     const size=random(.626,1.24),v=min((p.y-1.7)/3.73,size);
+     green104.push({id:'fern',color:C(0xe3f7bb,random(.74,1.31)),side:-dir,warp(q,x,y,z){
+        q.set(p.x-size*(x*side.dz+y*dir*side.dx),p.y+z*v,p.z+size*(x*side.dx-y*dir*side.dz))
+     }})
+   }
+   for(const k of [-1,1])for(let j=0;j<6;j++){
+     const rank=6+j+(id?2:0),host=edges[24+k*rank];
+     const scale=random(.698,1.13),height=min(.994*scale,(host.y-3.98)/3.79);
+     if(height<.269)continue;
+     green104.push({id:'fern',color:C(0xe5f1b3,1.26),side:-dir,warp(q,x,y,z){
+       q.set(host.x-scale*(x*side.dz+y*dir*side.dx),host.y+.121+z*height,host.z+scale*(x*side.dx-y*dir*side.dz))
+     }})
+   }
+   const plants=Cave104.batch(flora.parent,'潮痕 · 倒挂蕨与垂根',plain,green104,false);
    // A scalloped inner arch and sister surface form the dark boat channel.
    const till=gate.d+dir*7.665;
    rock.grid(radialCount,27,(u,v)=>gallery(L(entrance,till,v),PI*(u-.5)),
@@ -938,34 +1025,203 @@ const Karst10=(()=>{
    fallSheet(shore,gate.d,10.231,7.661,1,true);
    veil(shore,entrance,till,dir);
    m.end();flora.end();
-   portals.push({gate,entrance,till,shore,rings})
+   portals.push({gate,entrance,till,shore,rings,plants})
  }
  gates.forEach(portal);
  const zone=(d)=>scenes.reduce((a,b)=>abs(a.d-d)<abs(b.d-d)?a:b);
  const panels=[];
- const spots10=[
-    [.085,-1,0xdca579,.67],[.132,1,0xf0c783,.68],[.175,-1,0x9bdaca,.39],
-    [.215,-1,0xb5e8d9,1.24],[.234,1,0x86c6c3,.782],[.282,1,0xf3c392,.77],
-    [.339,-1,0xf1bd81,1.09],[.37,1,0xd3b375,.737],[.417,-1,0x7ab7c0,.471],
-    [.463,1,0xa0cbce,1.01],[.488,-1,0xe2e4cc,1.68],[.519,1,0xa5d2d4,.89],
-    [.582,-1,0x6a979d,.41],[.638,1,0x9bb3cf,.567],[.714,1,0x9ab3ad,.51],
-    [.746,-1,0x9ce3dd,1.18],[.774,1,0x95cfd5,.86],[.814,-1,0xe5a877,.657],
-    [.866,1,0xf2bb7e,.979],[.913,-1,0xe2a56b,.58]
- ].map(([f,side,c,i])=>({d:f*length,side,c:C(c),i}));
+ // Long cool penumbras belong to the inlets and the actual shafts.
+ // Closed reaches receive reflected deck light and a weak mineral bounce.
  function tint(d,p,tone=0){
-   const s=section(d),b=-(p.x-s.x)*s.dz+(p.z-s.z)*s.dx,v=vault(d),
-     y=p.y,w=v.w,umbra=.79+.259*N(d*.497+y*.288,b*.361+y*.092);
-   const col=C(tone?0xa19d8c:0x777774,.093+.246*v.hall+.109*v.twin);
-   for(let a of spots10){
-     const delta=d-a.d;
-     if(abs(delta)>73)continue;
-     const d2=(delta*.071)**2+((b/w-.831*a.side)*1.23)**2+((y-v.h*.38)/max(8,.611*v.h))**2;
-     const gain=umbra*a.i*.566/(1+d2*d2);col.r+=a.c.r*gain;col.g+=a.c.g*gain;col.b+=a.c.b*gain
+   const s=section(d),x=(s.x-p.x)*s.dz+(p.z-s.z)*s.dx,v=vault(d),y=p.y;
+   const coast=1-S(-9,34,min(d-gates[0].d,gates[1].d-d));
+   const warp=N(.122*d+.126*y,x*.17+.81),silt=N(.039*d+x*.018,.177*y);
+   const col=C(0x9fa69e,(tone?.172:.116)*(.376+1.17*warp+.38*silt));
+   const sky=C(0xc8e7e0,coast*.71);
+   for(const [f,side,width,power]of wells){
+      const along=f*length-d;
+      if(abs(along)>68)continue;
+      const dy=y/max(1,v.h),delta=x/v.w+side*(.276-.54*dy);
+      const q=along/(width*1.657+3.376),w=delta*.956;
+      sky.add(C(0xd3ede8).multiplyScalar(power*(.82*exp(-q*q-w*w)+.103*exp(-.167*q*q-.75*w*w))))
    }
-   const from=min(d-gates[0].d,gates[1].d-d);
-   col.multiplyScalar((tone?1.127:.917)*(.813+.187*N(d*.544+y*.716,b*.137))*(.817+.183*S(0,5,from)));
-   if(y<1.37)col.multiplyScalar(.674+.312*S(-1,1.37,y));
+   const ember=sigmoid(d,822,24)+.58*sigmoid(d,319,28)+.53*sigmoid(d,117,19);
+   const c=clamp(Math.round((d-30)/guideSpacing),0,Math.floor((length-88)/guideSpacing));
+   const lane=(c%2?-1:1)*min(6.9,v.w*.753);
+   const diff=(d-30-c*guideSpacing)**2+(lane-x)**2+(y-1.13)**2;
+   const amber=.584/(1+.178*diff)+ember*.214*(.26+.916*warp);
+   col.add(sky.multiplyScalar(.53+.45*warp)).add(C(0xffbc71,amber));
+   const shadow=(.593+.517*N(d*.47+y*.736,x*.228))*
+      (.693+.419*sigmoid(y/v.h,.38,.33))*(.633+.464*S(.187,.593,silt));
+   col.multiplyScalar(shadow*(tone?1.22:1.)*(.763+.237*S(-1.3,1.63,y)));
    return col
+ }
+ // The field notes use east-origin chainage even when travelling west.
+ // [metres, bank, specimen, trace length factor, projection, rise, offset]
+ // Long areas of bare incision deliberately separate drip-fed colonies.
+ const benches104=[
+   [42,-1,'cut',.72,.53,.77],[57,1,'beds',1.24,.61,.89],
+   [74,1,'cut',1.14,.73,.97],[88,-1,'cut',1.11,.89,1.07],[97,-1,'beds',.88,1.41,1.34],
+   [105,1,'veil',1.18,.81,.82,5.8],[118,1,'cut',1.09,.91,1],[128,1,'beds',1.32,.87,1.5],
+   [153,-1,'beds',1.68,1.31,1.34],[164,-1,'fan',1.26,1.02,1.27],
+   [181,1,'beds',1.13,1.51,1.05],[193,1,'fan',1.14,1.54,1.73],[199,1,'rim',1.34,1.55,1.12],
+   [210,1,'cut',1.37,1.21,1.05],[224,-1,'beds',1.39,1.31,1.44],[236,-1,'rim',.9,1.24,.87],
+   [249,1,'fan',.79,1.24,1.02],[269,-1,'cut',1.11,1.11,.82],
+   [288,1,'beds',1.16,1.42,1.41],[292,1,'spire',1.02,1.38,1.61,1.71],
+   [304,-1,'fork',1.23,1.61,1.52],[308,-1,'fan',1.16,1.52,1.81],
+   [312,-1,'spire',1.02,1.29,1.17,3.56],[320,-1,'spire',1.47,1.36,2.31,1.66],
+   [324,-1,'beds',1.54,1.74,1.33],[335,1,'spire',1.26,1.52,.93,2.47],
+   [348,1,'fan',1.43,1.17,1.28],[356,1,'spire',.86,1.04,1.86,1.97],
+   [368,-1,'cut',.92,.97,.93],[384,-1,'beds',1.19,1.17,1.46],
+   [409,1,'veil',1.42,1.11,1.45,8.8],[417,1,'fan',1.07,1.18,1.41],
+   [438,-1,'beds',1.73,2.27,1.86],[446,-1,'spire',1.61,1.21,2.31,2.73],
+   [451,-1,'fan',1.76,2.11,2.36],[456,-1,'rim',1.63,2.22,1.53],
+   [466,-1,'beds',1.58,2.73,1.64],[473,-1,'fork',1.18,1.41,1.24],
+   [483,1,'fan',1.68,1.93,2.16],[488,1,'rim',1.62,1.59,1.11],[506,-1,'cut',1.36,1.39,.91],
+   [527,1,'cut',1.28,.97,.87],[544,-1,'beds',1.58,1.04,1.24],
+   [565,-1,'cut',1.06,1.14,1],[578,1,'beds',1.41,1.32,1.41],[586,1,'cut',1.16,1.01,.97],
+   [618,1,'beds',.96,.86,1.14],[626,-1,'cut',1.05,.94,.93],
+   [644,-1,'veil',1.25,1.06,.86,6.32],[659,1,'beds',1.44,1.34,1.33],
+   [678,-1,'beds',1.61,1.46,1.73],[691,1,'fan',1.01,1.43,1.44],
+   [697,-1,'cut',1.1,1.24,1.13],[709,-1,'fan',1.69,1.94,1.71],
+   [714,-1,'fork',1.37,1.47,1.16],[725,-1,'beds',1.35,1.77,1.73],
+   [743,1,'spire',1.31,1.19,1.46,1.21],[758,1,'cut',.93,.811,.95],
+   [777,-1,'beds',1.31,.89,1.033],[788,-1,'fan',.89,1.14,1.14],
+   [798,1,'veil',1.26,1.33,1.12,7.12],[808,1,'fan',1.26,1.45,1.57],
+   [816,1,'beds',1.12,1.22,1.26],[821,1,'veil',1.51,1.63,1.54,8.74],
+   [828,1,'veil',1.08,1.17,1.21,8.16],[834,1,'fan',1.24,1.54,1.27],
+   [846,-1,'fork',1.15,1.18,.96],[858,-1,'beds',.94,1.04,1.31],
+   [872,1,'cut',.92,.74,.83],[883,-1,'beds',.86,.611,.76]
+ ];
+ // Only grow colonies where a fissure actually meets the host mesh.
+ const fractures104=[
+   [67,-.58,.89],[91,.49,1.15],[114,-.74,.83],[136,-.51,1.26],[139,-.54,.87],
+   [176,.61,1.33],[225,-.47,1.73],[251,-.57,.89],[283,-.38,1.16],
+   [301,-.71,1.88],[313,-.61,1.54],[328,.52,1.82],[331,.58,1.19],[342,-.62,.91],
+   [355,.22,1.46],[398,-.47,.79],[421,.51,1.36],[509,-.32,1.21],
+   [533,.62,1.08],[554,.37,1.29],[561,.416,1.12],[582,-.58,.94],[611,.51,1.19],
+   [649,-.63,.85],[665,.43,1.22],[685,-.61,1.49],[734,.68,1.63],[758,-.51,1.33],
+   [794,.51,1.07],[815,.74,1.56],[826,.48,1.01],[849,-.53,.91],[864,.49,.87]
+ ];
+ // Intersect a lateral survey plane with the *rendered* 49-knot cross
+ // sections. Resolve overlaps toward open water. Never use a theoretical
+ // percentage of the vault as the last point of a mantle or a pendant.
+ function contact104(d,sign){
+   const i=clamp(Math.floor((d-panels[0].a)/(panels[0].b-panels[0].a)),0,panels.length-1);
+   const {a,b,steps,modelled}=panels[i],s=section(d),p=modelled.geometry.attributes.position;
+   const k=clamp(Math.floor(steps*(d-a)/(b-a)),0,steps-1);
+   const line=[];
+   for(let j=0;j<=24;j++){
+     let f=49*k+24+sign*j;
+     const at=h=>(p.getX(h)-s.x)*s.dx+(p.getZ(h)-s.z)*s.dz;
+     const lo=at(f),hi=at(f+49),u=clamp(-lo/max(.0001,hi-lo),0,1);
+     const x=L(p.getX(f),p.getX(f+49),u),z=L(p.getZ(f),p.getZ(f+49),u);
+     line.push([sign*((s.x-x)*s.dz+(z-s.z)*s.dx),L(p.getY(f),p.getY(f+49),u)])
+   }
+   return (value,roof=false)=>{
+     let nearest=Infinity;
+     const j=roof?0:1;
+     for(let i=1;i<line.length;i++){
+       const a=line[i-1],b=line[i],dh=b[j]-a[j];
+       if(!dh)continue;
+       const u=(value-a[j])/dh;
+       if(u>=0&&u<=1)nearest=min(nearest,L(a[1-j],b[1-j],u))
+     }
+     return Number.isFinite(nearest)?nearest:roof?line[0][1]:line[6][0]
+   }
+ }
+ // Confirm the root with a ray from the channel through the final vertex.
+ // Sample the adjacent triangles, including the actual diagonal, instead
+ // of extending every tip by an arbitrary fraction of room height.
+ const ray104=new T.Ray(),A104=new V(),B104=new V(),C104=new V(),hit104=new V();
+ function pin104(p,t){
+    const {steps,a,b}=panels[0],f=(t-a)*steps/(b-a),j=Math.floor(f),s=section(t);
+    ray104.origin.set(s.x,1.4,s.z);
+    const r=ray104.direction.copy(p).sub(ray104.origin).length();
+    ray104.direction.multiplyScalar(1/r);
+    for(let m=0;m<=4;m++){
+       const row=j+[0,-1,1,-2,2][m];
+       const lod=panels[Math.floor(row/steps)];
+       if(!lod)continue;
+       const buf=lod.modelled.geometry.attributes.position;
+       for(let k=(row%steps)*49,e=k+48;k<e;k++){
+          A104.fromBufferAttribute(buf,k);
+          B104.fromBufferAttribute(buf,k+1);
+          C104.fromBufferAttribute(buf,k+50);
+          if(!ray104.intersectTriangle(A104,B104,C104,false,hit104)){
+            B104.fromBufferAttribute(buf,k+49);
+            if(!ray104.intersectTriangle(A104,C104,B104,false,hit104))continue
+          }
+          if(hit104.distanceTo(ray104.origin)+.125>r)p.copy(hit104).addScaledVector(ray104.direction,.141);
+          return
+       }
+    }
+ }
+ function outcrop104(a,b,g){
+   const items=[];
+   function add(d,side,id,sx,sy,sz,offset=0,angle=0){
+     const v=vault(d),hanging=id==='drip'||id==='crest',hem=id==='veil',floor=id==='rim'||id==='fork'||id==='spire'||id==='fall';
+     const signal=hem?offset*.62:hanging?v.h*.61:floor?1.7:3.15;
+     const hue=tint(d,point(d,side*v.w*.76,signal),1);
+     const color=hue.multiplyScalar(id==='cut'||id==='beds'?2.38:id==='fall'||id==='crest'?1.66:1.88);
+     // Sample each bank at 25 cm, interpolating frames before placement.
+     const samples=[],n=Math.ceil(13*sx*4),start=d-6.5*sx,step=13*sx/n;
+     for(let i=0;i<=n;i++){
+       const t=start+i*step,s=section(t),w=vault(t),p=gallery(t,hanging?angle:side*1.302);
+       const u=side*((s.x-p.x)*s.dz+(p.z-s.z)*s.dx);
+       const head=hanging?p.y:hem?offset+.198*(t-d)+.733*sin(.69*t+.37*side)+.327*cos(1.692*t):0;
+       const face=hanging?u:floor?w.w*.815-offset:hem?u*.916:u*.942;
+       samples.push({s,face,head,contact:hem||hanging||id==='fan'?contact104(t,side):null})
+     }
+     const scale=hanging?min(sz,(min(...samples.map(s=>s.head))-4.88)/(id==='crest'?8.66:4.64)):sz;
+     if(hanging&&scale<.279)return;
+     items.push({id,color,side,tag:d,coarse:id==='fall'||id==='crest',warp(p,x,y,z,u0,v0){
+       const m=(x*sx+6.5*sx)/step,i=clamp(Math.floor(m),0,n-1),k=m-i;
+       const l=samples[i],r=samples[i+1],t=d+x*sx;
+       let h=L(l.head,r.head,k)+z*scale;
+       const depth=L(l.face,r.face,k);
+       // Behind the opening the mantle turns back into the shoulder.
+       let off=depth-y*sy;
+       if(hem||id==='fan'){
+          const wall=L(l.contact(h),r.contact(h),k);
+          const root=hem?S(.419,.014,v0):S(.61,.98,v0);
+          const swell=hem?.32*sin(x*2.31+d):.179*sin(x*2.11+z);
+          off=L(off+swell,wall+.819+.37*max(0,-y),root)
+       }
+       const minimum=hanging?.97:3.81-1.19*S(3.52,5.17,h);
+       const spare=off-minimum;
+       off=minimum+.5*(spare+sqrt(spare*spare+.34));
+       let u=reserveFlow(t,side*off);
+       if(hanging){
+          const roof=L(l.contact(abs(u),true),r.contact(abs(u),true),k);
+          const root=S(.471,.008,v0);
+          h=L(h,max(h,roof+.774),root)
+       }
+       p.set(L(l.s.x,r.s.x,k)-u*L(l.s.dz,r.s.dz,k),h,L(l.s.z,r.s.z,k)+u*L(l.s.dx,r.s.dx,k));
+       if(v0<.012&&(hanging||hem))pin104(p,t)
+     }})
+   }
+   for(const row of benches104)if(row[0]>=a&&row[0]<b)add(...row);
+   for(const [d,side,sx,sy,sz,offset]of [
+     [55,-1,.91,.51,.58,0],[80,-1,1.23,.67,.43,.14],[102,1,1.03,.54,.86,.18],
+     [135,-1,1.14,.64,.44,.12],[152,-1,1.2,.77,.87,.05],[173,1,.96,.83,.65,.27],
+     [192,-1,1.25,1.67,.71,1.04],[221,1,1.42,1.18,1.04,1.18],[230,-1,1.39,1.21,.61,.63],
+     [254,1,1.29,.64,.51,.26],[277,-1,.9,.91,.55,.13],[284,1,1.47,1.41,.87,.81],
+     [307,1,1.01,1.09,.66,1.06],[318,-1,1.16,1.28,.71,1.34],[341,1,1.36,.88,.57,.41],
+     [372,-1,1.44,.77,.79,.14],[401,1,1.19,1.16,1.01,.52],[433,-1,1.79,1.78,1.43,2.81],
+     [446,1,1.66,2.36,1.52,4.13],[464,-1,1.89,2.61,.94,2.24],[479,1,1.43,1.67,.92,1.77],
+     [489,-1,1.69,1.52,1.66,.89],[509,-1,1.27,1.49,.73,.49],[538,1,1.1,.81,.69,.05],
+     [577,-1,.86,.64,.83,.17],[615,1,1.37,1.06,.63,.2],[648,-1,1.21,.77,1.17,.52],
+     [673,-1,1.04,.82,1.31,1.18],[688,1,1.3,1.11,.68,1.06],[701,-1,1.71,1.41,.88,2.91],
+     [728,-1,1.02,1.53,.61,.87],[747,1,1.32,.78,.93,.62],[761,-1,1.31,.72,.82,.27],
+     [787,1,1.19,.66,.58,.61],[819,1,1.15,1.28,.78,.67],[833,-1,1.12,.941,.69,.18],
+     [849,1,1.21,1.05,.47,.33],[874,-1,.889,.54,.64,0]
+   ])if(d>=a&&d<b)add(d,side,'fall',sx,sy,sz,offset);
+   for(const [d,angle,z]of [[65,-.61,.56],[83,.763,.819],[122,-.89,1.21],[141,-.63,1.09],[156,.791,.74],[185,.56,1.75],[227,-.73,1.67],[258,.69,1.65],[279,-.594,1.22],[327,.61,1.76],[349,-.778,1.56],[380,-.45,.81],[405,.79,1.27],[432,.67,2.33],[470,-.699,2.66],[494,.791,2.59],[520,-.36,1.22],[574,-.59,1.27],[595,.721,.82],[629,-.912,.91],[661,.643,1.14],[692,-.581,1.98],[731,-.79,1.55],[762,.32,1.26],[802,.91,1.23],[822,.81,1.77],[857,-.617,.846]]){
+     if(d>=a&&d<b)add(d,Math.sign(angle),'crest',1+.27*sin(d),1.34,z,0,angle)
+   }
+   for(const [d,angle,sz]of fractures104)if(d>=a&&d<b)add(d,Math.sign(angle),'drip',.775+.22*sin(d),1.08,sz,0,angle);
+   return Cave104.batch(g,'河槽 · 层面、侵蚀与方解石',deposits104,items)
  }
 
  // Reflections are sampled from the mirrored underground scene. The bed
@@ -1104,7 +1360,7 @@ const Karst10=(()=>{
        float mu=clamp(dot(eye,waterN),0.,1.);
        float f=.033+.901*pow(1.-mu,5.114);
        vec2 tex=rim.xy/max(.001,rim.w)*.5+.5;
-       vec3 reflected=texture2D(mirror10,clamp(tex+warp*(.019+.023*mu),vec2(.002),vec2(.998))).rgb;
+       vec3 reflected=texture2D(mirror10,clamp(tex+warp*(.012+.016*mu),vec2(.002),vec2(.998))).rgb;
 
        // Split the surface radiance into absorbed skylight, the true
        // mirrored ceiling, shallow sills and warm lantern paths. No daylight
@@ -1119,7 +1375,8 @@ const Karst10=(()=>{
        tint+=mouth*vec3(.018,.152,.157)+shaft*vec3(.029,.117,.111)*(.584+.662*caustic);
        tint*=transmission*(1.-trough);
        tint+=bank*vec3(.0056,.011,.0118)*(.233+.827*day);
-       vec3 liquid=mix(tint,reflected*mix(vec3(.369,.72,.833),vec3(.778,.936,.97),day),.11+.859*f);
+       float sheen104=clamp(.179+.841*f+.067*bank-.044*drive,.11,.972);
+       vec3 liquid=mix(tint,reflected*mix(vec3(.709,.815,.862),vec3(.874,.958,.97),day),sheen104);
        float glitter=smoothstep(.689,.946,a.a*b.a+.224*b.b);
        liquid+=vec3(.067,.131,.141)*glitter*(.062+.428*day);
 
@@ -1164,7 +1421,7 @@ const Karst10=(()=>{
          (abs(x-c.i)===c.m||abs(first+z-c.j)===c.n)))return;
       return seamNormal(qAt(z/steps),PI*(x/radialCount-.5))
    };
-   body.grid(radialCount,steps,(u,v)=>gallery(qAt(v),PI*(u-.5)),colour,false,omit,seam);
+   body.grid(radialCount,steps,(u,v)=>gallery(qAt(v),PI*(u-.5)),colour,true,omit,seam);
    for(let c of cuts)c.owners.push(g);
    body.grid(14,steps,(u,v)=>{
      const d=qAt(v),p=point(d,(2*u-1)*vault(d).w*1.217,-1.241-2.786*sin(u*PI));
@@ -1178,73 +1435,8 @@ const Karst10=(()=>{
    }
    bakeLight(water);water.computeBoundingSphere();
    const sheet=draw(g,water,waterMaterial,'地下河 · 水下石床与倒影',false);sheet.renderOrder=1;
-   // Concretion lobes hang in clusters of varied ages. Their broad roots
-   // penetrate the roof or riverbed, while fins spiral along each shaft.
-   function horn(d,x,rootY,h,radius,lean,colour,n=8){
-     const s=section(d),f=r(0,tau),p=r(.719,1.811),top=h<0;
-     body.grid(n,7,(u,t)=>{
-       const A=u*tau+.31*t,V=sin(t*PI),R=radius*(.017+pow(1-t,p)*(.817+.172*cos(t*4*PI+f))+.24*pow(1-t,8));
-       const z=R*(1+.15*cos(5*A+f)+.141*sin(3*A-t*5.177))*sin(A);
-       return s.at(x+R*cos(A)+lean*t+.118*radius*sin(t*6.11),rootY+h*t,z+.119*radius*V)
-     },(u,v)=>colour.clone().multiplyScalar((top?.687+.491*v:1.172-.312*v)*(.923+.085*cos(tau*3*u+f))))
-   }
-   for(let j=0;j<(b-a)*.794;j++){
-      const d=r(a,b),v=vault(d),k=r()<.5?-1:1;
-      const t=k*r(.16,1.166),p=gallery(d,t),s=section(d),x=-(p.x-s.x)*s.dz+(p.z-s.z)*s.dx;
-      if(cuts.some(h=>abs(d-h.d)<h.width+3.08&&x*h.side>-.974))continue;
-      const count=2+Math.floor(4*r());
-      for(let i=0;i<count;i++){
-        const width=i?r(.066,.298):r(.304,1.247);
-        const xx=x+r(-.964,.964),tip=max(abs(xx)<4.327?5.641:2.711,p.y-r(.883,1+min(13,v.h*(i?.221:.492))));
-        if(tip>p.y-.411)continue;
-        horn(d+r(-.55,.55),xx,p.y+2.089,tip-p.y-2.089,width,r(-.18,.18),tint(d,p,1),i?6:10)
-      }
-   }
-   for(let d=a+.786;d<b;d+=r(1.113,2.389)){
-     const v=vault(d),k=r()<.5?-1:1,w=v.w,
-       x=reserveFlow(d,k*max(4.583,w*r(.561,.949))),y=r(.091,.567)*v.h;
-     const root=tint(d,point(d,x,2),1),radius=min(abs(x)-3.823,r(.291,2.09));
-     horn(d,x,-2.154,y+2.154,radius,k*radius*.265,root,10);
-     for(let j=0;j<2;j++)horn(d+r(-.665,.665),x+.337*k,-1.583,y*r(.155,.483)+1.643,radius*.477,r(-.129,.167),root,7)
-   }
-   // Flowstone curtains and eroded ledges follow the actual side wall.
-   for(let side of [-1,1]){
-     for(let d=a+1.1;d<b;d+=r(6.9,11.45)){
-       const v=vault(d),w=min(10,v.w*.672),stone=tint(d,point(d,v.w*side,v.h*.47),1);
-       const size=r(.33,1.086),f=r(0,5),high=r(.641,.894)*v.h;
-       body.grid(21,8,(u,t)=>{
-          const q=d+(u-.5)*w,s=vault(q);
-          const crest=.473*cos(31.416*u+f)+.218*sin(59.7*u-5*t);
-          const x=s.w*(1.046-.321*sin(u*PI)*(.887+.133*cos(5.7*t))+.044*crest+.262*pow(t,8)*sin(u*PI));
-          return point(q,reserveFlow(q,side*max(4.448,x)),-1.626+(high*(.711+.247*sin(PI*u))+.573*crest)*t+size*pow(t,3))
-       },(u,t)=>stone.clone().multiplyScalar(.781+.251*sin(8*u+f)+.24*t))
-     }
-   }
-   // Overlapping shelves lead from the columns into the water.
-   // Keep the boat lane, pier approaches and navigation lights unobstructed.
-   const rng=rnd(7919+Math.floor(a*53.19));
-   for(let side of [-1,1])for(let d=a+1.286;d<b-1.8;d+=rng(3.19,8.36)){
-      const {w,opening}=vault(d);
-      if(w<8.772||opening<.481)continue;
-      const centre=w*rng(.747,.859);
-      for(let j=0,count=2+Math.floor(rng(0,4));j<count;j++){
-         const mid=d+(j?rng(-1.91,1.91):0),s=section(mid);
-         const x=centre+(j?rng(-1.07,1.529):.268);
-         const radius=min(x-5.143,rng(1.32,3.193)*(j?rng(.32,.82):1));
-         if(radius<.303)continue;
-         const h=radius*rng(.329,.739),r=rng(.668,1.331),az=rng(0,tau);
-         const col=tint(mid,s.at(x*side,h*.716),1).multiplyScalar(rng(.537,.807));
-         body.grid(9,4,(u,t)=>{
-            const k=az+u*tau+t*.147;
-            const e=radius*(.868+.141*sin(3*k-2*t)+.079*cos(5*k+t))*(1-pow(t,4));
-            const level=-1.586+(1.586+h)*(.01+.99*(1-pow(1-t,2.1)));
-            return s.at(reserveFlow(mid,side*max(4.943,x+cos(k)*e)),
-               level+h*(.155*sin(k*3.+az)+.137*cos(2*k))*(1-t*t),r*e*sin(k))
-         },(u,t)=>col.clone().multiplyScalar(.628+.51*t+.117*cos(tau*u+az)))
-      }
-   }
    const modelled=body.mesh(g,mineral,'方解石与深色灰岩');
-   panels.push({g,a,b,sheet,modelled});return g
+   panels.push({g,a,b,sheet,modelled,steps});return g
  }
  function altar(world,k){
     const {d,sign,depth,span,height,bank,head,lip,wet}=k,w=span*.901;
@@ -1475,8 +1667,9 @@ const Karst10=(()=>{
          float f=pow(clamp(limbK,0.,1.),1.784);
          float open=smoothstep(.0,.256,t)*(1.-smoothstep(.907,1.,t));
          float veil=texture2D(grain10,vec2(.13*cos(6.283*p.x)+.047*t,.23*sin(6.283*p.x)-.004*clock10)).g;
-         float depth=(.271+.661*w+.42*veil)*(.51+.49*t);
-         gl_FragColor=vec4(rayColK,(1.-.827*night10)*.197*f*open*depth);
+         float slit=.46+.54*smoothstep(.16,.78,veil+.14*sin(p.x*31.416+.23*t));
+         float depth=(.271+.661*w+.42*veil)*(.51+.49*t)*slit;
+         gl_FragColor=vec4(rayColK,(1.-.827*night10)*.314*f*open*depth);
          #include <colorspace_fragment>
       }`
  });
@@ -1557,6 +1750,7 @@ const Karst10=(()=>{
     const d=o.gate.d,dir=o.gate.dir,s=section(terminal);
     const groupGate=group('潮雾洞口',world);
     fallSheet(groupGate,d,10.231,7.661,1,true);
+    if(o.plants)groupGate.add(o.plants.obj.clone());
     const jetty=stops[id].group.clone(true);
     jetty.visible=true;jetty.name='经洞口远望 · '+stops[id].title;groupGate.add(jetty);
     const horizon=draw(groupGate,new T.SphereGeometry(id?73:49,32,14,0,PI),gateSky,'湾外天光',false);
@@ -1596,6 +1790,26 @@ const Karst10=(()=>{
     },(u,t,p)=>tint(terminal,p,1).multiplyScalar(1.132+1.047*t));
     const arch=returnRock.mesh(groupGate,mineral,'潮洞石唇 · 外拱收口');
 
+    // The reflected view beyond the waterfall shares the real coastline
+    // and surveyed wharf slopes. Vegetation is confined to the photic lip.
+    const coast=batch(),terrain=stops[id],fronds=[],r=rnd(1511+id);
+    const beach=(u,v)=>{
+       const p=terrain.at(L(-23,terrain.end+16,u),0,L(-19,19,v));
+       p.y=ground(p.x,p.z)-.047;
+       return p
+    };
+    coast.grid(43,23,beach,(u,v,p)=>C(p.y>.94?0x7e925d:0xbfaa79,.671+.527*N(p.x*.71,p.z*.63)),true);
+    coast.mesh(groupGate,mineral,'埠岸 · 潮沟与林缘');
+    for(let i=0;i<47;i++){
+       const p=beach(r(.7,.966),r(.039,.948));
+       const center=terrain.at(terrain.end,0,0);
+       if(p.y<.842||p.y>9.8||hypot(p.x-center.x,p.z-center.z)<4.41)continue;
+       const size=r(.69,1.721),a=r(0,tau);
+       fronds.push({id:'fern',color:C(0xf1fbc9),side:1,warp(q,x,y,z){
+          q.set(p.x+size*(x*cos(a)-y*sin(a)),p.y+size*z,p.z-size*(x*sin(a)+y*cos(a)))
+       }})
+    }
+    Cave104.batch(groupGate,'口外 · 潮滩蕨',plain,fronds,false);
     const p=s.at(0,2.212,-dir*4.12);
     const halo=Pocket.glow(groupGate,p.x,p.y,p.z,13.97,0xd1dad1,.247);
     schedule.push({d,g:groupGate,halo,range:136,scale:1,coast:true});
@@ -1779,8 +1993,78 @@ const Karst10=(()=>{
     waves.add(spray);waves.visible=false;
     return {waves,crest,spray,arcs:arcs10}
  }
+ // A single pair of draws for all hanging colonies. The lowest point of
+ // each rendered cluster feeds free fall and a delayed expanding wave.
+ function seep104(world){
+    const sources=[],seed=[],ring=[],tex=[],index=[],rr=rnd(547543);
+    for(const {formation}of panels){
+       if(!formation)continue;
+       const g=formation.far,pos=g.attributes.position;
+       for(const [name,first,end]of g.userData.forms104){
+          if(name!=='drip')continue;
+          let k=first;
+          for(let j=k+1;j<end;j++)if(pos.getY(j)<pos.getY(k))k=j;
+          const x=pos.getX(k),y=pos.getY(k),z=pos.getZ(k),flight=sqrt(y/4.905);
+          const at=rr(0,6.1),period=flight+rr(1.77,5.11),b=tex.length/2;
+          sources.push(x,y,z);seed.push(at,period,flight);
+          for(const [u,v]of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+             ring.push(x+.49*u,.047,z+.49*v);tex.push(u,v)
+          }
+          index.push(b,b+2,b+1,b,b+3,b+2)
+       }
+    }
+    const uniform={clock104:poolClock,night104:depthNight};
+    const drops=new T.BufferGeometry(),pool=new T.BufferGeometry(),times=[];
+    for(let i=0;i<seed.length;i+=3)for(let j=0;j<4;j++)times.push(seed[i],seed[i+1],seed[i+2]);
+    drops.setAttribute('position',new T.Float32BufferAttribute(sources,3));
+    drops.setAttribute('phase104',new T.Float32BufferAttribute(seed,3));
+    pool.setAttribute('position',new T.Float32BufferAttribute(ring,3));
+    pool.setAttribute('phase104',new T.Float32BufferAttribute(times,3));
+    pool.setAttribute('uv',new T.Float32BufferAttribute(tex,2));pool.setIndex(index);
+    const prefix=`attribute vec3 phase104;uniform float clock104,night104;
+       varying float w104;varying float age104;
+       void main(){
+          float t=mod(clock104+phase104.x,phase104.y);
+          age104=t-phase104.z;
+          vec3 p=position;
+          float dist=distance(cameraPosition,p);
+          w104=(1.-smoothstep(11.,33.,dist))*(1.-night104*.561);`;
+    const drop=new T.Points(drops,new T.ShaderMaterial({
+       uniforms:uniform,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+       vertexShader:prefix+`
+          p.y-=4.905*t*t;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+          gl_PointSize=clamp(16./max(1.,dist),1.,3.1);
+       }`,
+       fragmentShader:`varying float w104,age104;
+       void main(){
+          if(age104>.0||w104<.01)discard;
+          float f=1.-smoothstep(.14,.5,length(gl_PointCoord-.5));
+          gl_FragColor=vec4(.481,.717,.692,.83*f*w104);
+          #include <colorspace_fragment>
+       }`
+    }));
+    drop.name='裂隙 · 渗水';world.add(drop);
+    const waves=draw(world,pool,new T.ShaderMaterial({
+       uniforms:uniform,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+       vertexShader:'varying vec2 band104;'+prefix+`
+          band104=uv;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+       }`,
+       fragmentShader:`varying vec2 band104;varying float age104,w104;
+       void main(){
+          if(age104<.0||age104>.971||w104<.01)discard;
+          float radius=length(band104),d=radius-sqrt(age104)*.919;
+          float crest=exp(-811.*d*d)+.44*exp(-752.*(d+.16)*(d+.16));
+          gl_FragColor=vec4(.212,.431,.456,crest*w104*.179*(1.-age104));
+          #include <colorspace_fragment>
+       }`
+    }),'点滴 · 水纹',false);
+    waves.renderOrder=3;drop.renderOrder=4;
+    return {drop,waves}
+ }
  function studio(){
-   const world=new T.Scene();world.name='云瀑地下河';world.background=C(0x0c242a);world.fog=new T.FogExp2(0x153137,.013);
+   const world=new T.Scene();world.name='云瀑地下河';world.background=C(0x0d2026);world.fog=new T.FogExp2(0x153137,.013);
    const ambient=new T.HemisphereLight(0xc6e8ef,0x739d98,1.154),
      fill=new T.DirectionalLight(0xffddb3,1.186),lamp=new T.PointLight(0xffbf78,1.883,8.16,1.26),
      aftLamp=new T.PointLight(0xffab63,.916,5.712,1.31);
@@ -1793,9 +2077,10 @@ const Karst10=(()=>{
    }
    for(let d=30;d<length-58;d+=guideSpacing){
       const side=Math.round(d/guideSpacing)%2?1:-1;
-      beacons.push({d,x:side*max(4.021,min(7.21,vault(d).w*.805))})
+      beacons.push({d,x:side*max(3.514,min(5.7,vault(d).w*.584))})
    }
    for(let i=0;i<count;i++)reach(L(start,end,i/count),L(start,end,(i+1)/count),world,holes,i*steps,steps);
+   for(const r of panels)r.formation=outcrop104(r.a,r.b,r.g);
    for(let c of holes)chamber(world,c);
    for(let k of sources)altar(world,k);
    for(const {d,x} of beacons){
@@ -1807,12 +2092,13 @@ const Karst10=(()=>{
       schedule.push({d,g,range:88})
    }
    // A scatter of tiny cool mineral reflections in the quietest gallery.
+   const condensation=seep104(world);
    const stars=group('星沙岩廊',world),mesh=new T.BufferGeometry(),pts=[],rand=rnd(74213);
-   for(let i=0;i<924;i++){
+   for(let i=0;i<217;i++){
      const d=length*.616+rand(-37,37),p=gallery(d,rand(-.92,.91));p.y-=rand(.102,1.326);pts.push(...p.toArray())
    }
    mesh.setAttribute('position',new T.Float32BufferAttribute(pts,3));
-   stars.add(new T.Points(mesh,new T.PointsMaterial({color:0x91ccd8,size:.098,map:Pocket.dotMap,transparent:true,depthWrite:false,opacity:.834,blending:T.AdditiveBlending})));
+   stars.add(new T.Points(mesh,new T.PointsMaterial({color:0x91ccd8,size:.071,map:Pocket.dotMap,transparent:true,depthWrite:false,opacity:.49,blending:T.AdditiveBlending})));
    schedule.push({g:stars,d:length*.614,range:122});
    const exterior=portals.map((p,i)=>coastView(p,i,world,i?end:start));
    const reflective=[...panels,...exterior];
@@ -1827,8 +2113,21 @@ const Karst10=(()=>{
      const high=always||optics.quality()===2;
      const width=high?728:424,h=Math.round(width*cam.aspect**-1);
      if(mirror.width!==width||mirror.height!==h)mirror.setSize(width,h);
-     const range10=high?138:optics.quality()===0?91:113;
-     for(let {a,b,g} of panels)g.visible=d>=a-range10&&d<=b+range10;
+     const range10=high?101:optics.quality()===0?69:84;
+     for(const strip of panels){
+       const {a,b,g,formation,sheet}=strip;
+       // Long, straight sightlines beyond the details still need a dark rock
+       // silhouette. Keep the host and river behind the last visible lamp.
+       g.visible=d>=a-222&&d<=b+222;
+       const near=d>=a-range10&&d<=b+range10;
+       if(formation)formation.obj.visible=near;
+       // Mirror work and authored lighting stop at the water horizon.
+       strip.waterVisible104=sheet.visible=d>=a-143&&d<=b+143;
+       if(g.visible){
+         const reach=high?29:optics.quality()===0?0:16;
+         formation?.select(reach>0&&d>=a-reach&&d<=b+reach)
+       }
+     }
      for(let {g,d:s,range,halo,glint,owners,scale,coast} of schedule){
        g.visible=owners?owners.some(strip=>strip.visible):abs(s-d)<range;
        if(g.visible&&glint){
@@ -1851,7 +2150,7 @@ const Karst10=(()=>{
        for(const v of reflective)v.sheet.visible=false;
        const old=ren.getRenderTarget();
        try{ren.setRenderTarget(mirror);ren.clear();ren.render(world,camera)}
-       finally{for(const v of reflective)v.sheet.visible=true;ren.setRenderTarget(old)}
+       finally{for(const v of reflective)v.sheet.visible=v.waterVisible104!==false;ren.setRenderTarget(old)}
      }
      if(blend>=.999){Pocket.drawScene(world);return}
      const w=min(canv.width,1440),y=Math.round(w/cam.aspect);
@@ -1863,7 +2162,7 @@ const Karst10=(()=>{
        ren.render(overlay,screen)
      }finally{ren.autoClear=clear;ren.setRenderTarget(null)}
    }
-   return {world,render,mirror,transition,count,panels,schedule,wellSkins,sources,drops10,pools,exterior,
+   return {world,render,mirror,transition,count,panels,schedule,condensation,wellSkins,sources,drops10,pools,exterior,
       wake,lamp,aftLamp,ambient,fill,wetLight,shafts,beacons}
  }
 

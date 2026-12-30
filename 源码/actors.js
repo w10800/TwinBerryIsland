@@ -68,6 +68,50 @@ function handPattern103(base,joints){
  mesh.morphAttributes.position=[...base.morphAttributes.position.slice(0,4),shape,...base.morphAttributes.position.slice(4)];
  workingHands103.set(base,mesh);return mesh
 }
+// Keyed in rig space. The first three rows are indexed by vertical speed.
+// A second press plays compression, extension and recovery in 290 ms,
+// starting from the pose before the velocity changed. The two ankles
+// counter-rotate the hip and leg so shoe pitch is measured in world space.
+const Leap104=(()=>{
+ // Pelvis Y, pelvis/chest X, each thigh/knee/sole X, upper arms, spread, elbows.
+ const first=[-.014,.045,.121, .148,.512,.408, -.514,.862,.207, -.706,.368,.348,-.773,-.538];
+ const apex=[-.022,.046,.092, .108,.705,.515, -.488,.892,.219, -.486,.245,.458,-.665,-.495];
+ const fall=[-.006,.018,.079, -.119,.291,.018, -.244,.37,.012, -.025,.138,.281,-.387,-.322];
+ const flex=[-.028,.055,.158, .083,.815,.603, -.435,.879,.272, -.415,.311,.383,-.957,-.733];
+ const drive=[-.005,.037,.093, .106,.379,.193, -.611,.955,.167, -.985,.595,.302,-.806,-.455];
+ const recover=[-.017,.05,.14, .194,.608,.504, -.567,1.042,.266, -.828,.405,.401,-.834,-.578];
+ const clamp01=x=>Math.max(0,Math.min(1,x));
+ const ground=new Float32Array(14),kick=new Float32Array(14);
+ function tween(out,a,b,u){
+   u=clamp01(u);u*=u*(3-2*u);
+   for(let i=0;i<out.length;i++)out[i]=a[i]+(b[i]-a[i])*u;
+   return out
+ }
+ const base=v=>v>0?tween(ground,apex,first,v/7.76):tween(ground,apex,fall,-v/7.58);
+ function frame(v,t,pre){
+    if(t<=0||t>.29)return base(v);
+    const dt=.29-t;
+    if(dt<.05)return tween(kick,base(pre),flex,dt/.05);
+    if(dt<.13)return tween(kick,flex,drive,(dt-.05)/.08);
+    if(dt<.208)return tween(kick,drive,recover,(dt-.13)/.078);
+    return tween(kick,recover,base(v),(dt-.208)/.082)
+ }
+ return function(b,h,v,t,pre,shift,breath){
+   const k=frame(v,t,pre);
+   b[0].position.y=h+k[0];b[0].rotation.set(k[1],.022*shift,0);
+   b[1].rotation.set(k[2],-.037,.017*breath);
+   b[3].rotation.x-=.6*(k[1]+k[2]);
+   for(let i=0;i<2;i++){
+     const j=4+i*6,s=i?-1:1,a=3+3*i;
+     b[j].rotation.set(k[9+i],-.055*s,s*k[11]);
+     b[j+1].rotation.set(k[12+i],.057*s,-.041*s);
+     b[j+2].rotation.set(-.046,.093*s,-.033*s);
+     b[j+3].rotation.set(k[a],.046*s,.069*s);
+     b[j+4].rotation.set(k[a+1],0,0);
+     b[j+5].rotation.set(k[a+2]-k[1]-k[a]-k[a+1],.018*s,0)
+   }
+ }
+})();
 function makeActor(type,costume=null,role=''){
  if(role==='driver'&&!costume){
    costume=type==='host'?['#e5e7db','#174752','#29394d',.968]:['#244c65','#d8c290','#243744',1.064]
@@ -399,7 +443,7 @@ function makeActor(type,costume=null,role=''){
  if(!pilot&&role)portrait.identify(++Portrait103.serial);
  root.scale.setScalar(scale);
  let gait=phase,last=-1,hand=0,interest=0,talking=0,attention=0;
- function pose(t,speed=0,wave=false,mode='',look=0,conversation=false,vertical=0,aim=0){
+ function pose(t,speed=0,wave=false,mode='',look=0,conversation=false,vertical=0,aim=0,boost=0,takeoff=0){
   if(role==='counterPool'||role==='attendant'){
     const v=counterLight103.value,yaw=root.rotation.y;
     if(root.userData.station103)v.set(.86*sin(yaw)-.264*cos(yaw),.438,.86*cos(yaw)+.264*sin(yaw),1);
@@ -479,23 +523,26 @@ function makeActor(type,costume=null,role=''){
    hip.rotation.x-=tuck;chest.rotation.x+=tuck;
    bones[7].rotation.x+=tuck;bones[13].rotation.x+=tuck
   }
-  if(sport){
-   const glide=clamp(speed/20,0,1),hang=clamp(.5-vertical/16,0,1);
-   const crouch=leap?.49+.26*sin(hang*PI):sail?.68:kick?.209:.334+.063*glide+.055*breath;
-   hip.position.y=joints[0].y-(sail?.041:leap?.031:surf?.117+.017*breath:.047);
+  if(leap){
+   Leap104(bones,joints[0].y,vertical,boost,takeoff,shift,breath);
+   person.morphTargetInfluences[3]=.156
+  }else if(sport){
+   const glide=clamp(speed/20,0,1);
+   const crouch=sail?.68:kick?.209:.334+.063*glide+.055*breath;
+   hip.position.y=joints[0].y-(sail?.041:surf?.117+.017*breath:.047);
    hip.rotation.set(sail?.071:kick?.012:surf?.026:.089,surf?-.176:.022*shift,0);
    chest.rotation.set(sail?.127:kick?.048+.129*glide:surf?.141:.18,surf?-.167:-.037,.017*breath);
    head.rotation.x-=.119;head.rotation.y-=surf?.32:0;
    for(let i=0;i<2;i++){
     let s=i?-1:1;
     const [arm,elbow,wrist,thigh,knee,foot]=bones.slice(4+6*i,10+6*i);
-    const f=leap?-.428+s*.434+.187*hang:sail?.112+.054*s+.104*glide:kick?-.139+s*.224:-.376+s*.229;
-    thigh.rotation.set(f,s*(surf?.216:kick?.051:.109),s*(surf?.195:leap?.096:.045));
-    knee.rotation.x=crouch*(leap?(i?1.194:.835):surf?1.72:1);
-    foot.rotation.x=leap||sail?.278:-f-knee.rotation.x;
-    if(leap||surf){
-      arm.rotation.set(leap?-.237-s*.53:-.227+s*.305,-.064*s,s*(leap?.76+.32*sin(hang*PI):1.16+.155*shift));
-      elbow.rotation.set(leap?-.614:-.215,s*.06,s*.036)
+    const f=sail?.112+.054*s+.104*glide:kick?-.139+s*.224:-.376+s*.229;
+    thigh.rotation.set(f,s*(surf?.216:kick?.051:.109),s*(surf?.195:.045));
+    knee.rotation.x=crouch*(surf?1.72:1);
+    foot.rotation.x=sail?.278:-f-knee.rotation.x;
+    if(surf){
+      arm.rotation.set(-.227+s*.305,-.064*s,s*(1.16+.155*shift));
+      elbow.rotation.set(-.215,s*.06,s*.036)
     }
    }
    person.morphTargetInfluences[3]=sail?0:kick?1:.156

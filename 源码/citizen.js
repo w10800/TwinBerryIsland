@@ -25,7 +25,7 @@ const Citizen=(()=>{
    }catch(_){}
    return key
  })();
- let offset=0;
+ let offset=0,seatKey='',companion=null;
  const now=()=>Date.now()/1000+offset;
  const syncTime=seconds=>{
    if(Number.isFinite(seconds)&&seconds>1000000000)offset=seconds-Date.now()/1000
@@ -38,13 +38,13 @@ const Citizen=(()=>{
  }
  function fresh(id,at){
    return {id,name:'游客',guest:true,wear:'',appearance:{},...copy(cfg.start),luggage:{},postcards:[],hotel:null,home:'',quests:{},cooldowns:{},
-     position:null,revision:1,_rested:at,_fed:at,_receipts:[],
+     position:null,revision:1,terms:[],interestCredit:0,_rested:at,_fed:at,_receipts:[],
      ledger:[{at,label:'初到双莓岛',delta:cfg.start.cash,bankDelta:cfg.start.bank,cash:cfg.start.cash,bank:cfg.start.bank}]}
  }
  function expose(obj){
    return Object.fromEntries(Object.entries(obj).filter(([k])=>!k.startsWith('_')))
  }
- let profile=freeze(expose(fresh(0,0))),plots=freeze([]),rooms=freeze([]);
+ let profile=freeze(expose(fresh(0,0))),plots=freeze([]),rooms=freeze([]),deeds=freeze({});
  let revision=0,ready=false,expired=false,persistent=true,queue=Promise.resolve(),pull=null,refreshAt=Infinity;
  let failures=0,localKey=null,volatileStore=null;
  function changed(){
@@ -192,6 +192,17 @@ const Citizen=(()=>{
    p.appearance=appearance(p.appearance);
    if(!p.luggage)p.luggage={};
    if(!p.postcards)p.postcards=[];
+   world.deeds??={};p.terms??=[];p.interestCredit??=0;
+   if(!p.guest){
+      for(const [key,d] of Object.entries(world.deeds)){
+         if(d.owner!==p.id||!own(d,'_wallet')||!own(cfg.apartments||{},key))continue;
+         if(Number.isSafeInteger(d._wallet)&&d._wallet>=0&&d._wallet<=d.price){
+            p._residencePaid??={};
+            if(!own(p._residencePaid,key))p._residencePaid[key]=d._wallet;
+            delete d._wallet
+         }
+      }
+   }
    for(const [k,last,step] of [['energy','_rested',75],['hunger','_fed',48]]){
     const elapsed=Math.max(0,at-p[last]);
     if(elapsed>=step){
@@ -213,18 +224,32 @@ const Citizen=(()=>{
     }
    }
  }
+ // As on the host, only actual NPC spending can fund interest.
+ const held=p=>p.terms.reduce((n,t)=>n+t.amount,0);
+ const bankRoom=p=>MAX-p.bank-p.terms.reduce((n,t)=>n+t.amount+t.interest,0);
+ function fundTerms(p,at,spent=0){
+   const unit=cfg.wealth.spendPerCoin;
+   p.interestCredit=Math.min(MAX*unit,p.interestCredit+spent);
+   for(const t of p.terms)if(t.opened<=at&&at<t.until){
+     const n=Math.min(t.ceiling-t.interest,Math.floor(p.interestCredit/unit),Math.max(0,bankRoom(p)));
+     t.interest+=n;p.interestCredit-=n*unit
+   }
+ }
  // Same rules and same catalogue as the Python room. Changes are made on
  // a detached working copy and committed in one storage write after validation.
  function transact(world,p,action,args,at,profiles){
    need(args&&typeof args==='object'&&!Array.isArray(args),'无效的参数。','INPUT');
    const {id,item}=args,items=cfg.items,limits=cfg.limits;
    let result='';
-   const prior=p.cash,priorBank=p.bank;
+   const prior=p.cash,priorBank=p.bank,priorFixed=held(p),policy=cfg.wealth;
+   if(['termOpen','termRedeem','transfer','buyResidence','returnResidence','lockResidence'].includes(action)||
+       (['deposit','withdraw'].includes(action)&&own(args,'revision')))
+     need(qty(args.revision,1,Number.MAX_SAFE_INTEGER)===p.revision,'账户已更新，请核对后再确认。','STALE');
    const number=()=>qty(args.qty===undefined?1:args.qty,1,limits.order);
    function money(cash,bank=0){
     need(p.cash+cash>=0,'钱包余额不足，可取款或先去完成委托。','CASH');
     need(p.bank+bank>=0,'存款不足。','BANK');
-    need(Math.max(p.cash+cash,p.bank+bank)<=MAX,'账户额度已满。','LIMIT');
+    need(p.cash+cash<=MAX&&bank<=bankRoom(p),'账户额度已满。','LIMIT');
     p.cash+=cash;p.bank+=bank
    }
    function bag(k,n){
@@ -254,10 +279,56 @@ const Citizen=(()=>{
     return v
    }
    switch(action==='service'&&id==='luggage'?'stash':action){
+    case 'buyResidence':case 'returnResidence':case 'lockResidence':{
+      need(!p.guest,'请先注册或登录岛民账户。','REGISTER');
+      const [price,title]=lookup(cfg.apartments,id),record=world.deeds[id];
+      if(action==='buyResidence'){
+        need(Object.keys(args).length===2,'购房价格由房源目录确定。','INPUT');
+        need(!record,'这套房已经售出，请重新选房。','OCCUPIED');
+        const paid=Math.min(p.cash,price);money(-paid,paid-price);
+        p._residencePaid??={};p._residencePaid[id]=paid;
+        world.deeds[id]={owner:p.id,price,at,private:false};
+        result='购房 · '+title
+      }else{
+        need(record&&record.owner===p.id,'只有住户可以操作这套房。','OWNER');
+        if(action==='returnResidence'){
+          need(Object.keys(args).length===2,'请先确认房源。','INPUT');
+          const paid=p._residencePaid?.[id];
+          need(Number.isSafeInteger(paid)&&paid>=0&&paid<=record.price,'付款记录不完整，房产已保留。','RECORD');
+          money(paid,record.price-paid);delete p._residencePaid[id];delete world.deeds[id];result='退房 · '+title
+        }else{
+          need(typeof args.private==='boolean','请指定开放状态。','INPUT');
+          record.private=args.private;result=(record.private?'暂不接待':'开放参观')+' · '+title
+        }
+      }
+      break
+    }
     case 'deposit':case 'withdraw':{
       const x=qty(args.amount)*(action==='deposit'?1:-1);
       money(-x,x);result=x>0?'存款':'取款';break
     }
+    case 'termOpen':{
+      const plan=lookup(policy.plans,args.plan),amount=qty(args.amount,policy.minimum);
+      need(p.terms.length<policy.maxTerms,'请先取回一笔定存。','LIMIT');
+      money(0,-amount);
+      p.terms.push({id:p.revision,plan:args.plan,amount,opened:at,until:at+plan.seconds,interest:0,
+        ceiling:Math.min(policy.maxBonus,Math.floor(amount*plan.percent/100))});
+      fundTerms(p,at);result='转入定存 · '+plan.name;break
+    }
+    case 'termRedeem':{
+      const key=qty(id,1,Number.MAX_SAFE_INTEGER),t=p.terms.find(v=>v.id===key);
+      need(t,'这笔定存已取回或不存在。','TERM');
+      const mature=at>=t.until;
+      need(mature||args.early===true,'尚未到期，提前支取将放弃利息。','EARLY');
+      p.terms.splice(p.terms.indexOf(t),1);
+      const interest=mature?t.interest:0;
+      money(0,t.amount+interest);
+      if(!mature)fundTerms(p,at,t.interest*policy.spendPerCoin);
+      result=mature?'到期支取 · 利息 +'+interest:'提前支取 · 仅本金';break
+    }
+    case 'transfer':
+      need(!p.guest,'转账需要双方登录岛民账户。','REGISTER');
+      reject('请在双人房内向在线同伴转账。','PEER');break;
     case 'dress':case 'wear':{
       result='换回原装';
       if(item!==''){
@@ -309,7 +380,7 @@ const Citizen=(()=>{
     case 'job':{
       const j=lookup(cfg.jobs,id),left=(p.cooldowns[id]||0)-at;
       need(left<=0,'请在 '+left+' 秒后再接这项委托。','COOLDOWN');
-      recover(-j.energy,-j.hunger);bundles(j);money(j.reward);
+      recover(-(j.energy??0),-(j.hunger??0));bundles(j);money(j.reward);
       p.cooldowns[id]=at+j.seconds;p.quests[id]=(p.quests[id]||0)+1;
       result='完成 · '+j.name;break
     }
@@ -329,7 +400,10 @@ const Citizen=(()=>{
     case 'rest':{
       text(id);
       if(p.hotel&&p.hotel.id===id){recover(100,22);result='客房休息'}
-      else{
+      else if(own(cfg.apartments||{},id)){
+        need(world.deeds?.[id]?.owner===p.id,'需要自己的家门钥匙。','OWNER');
+        recover(80,8);result='回家休息'
+      }else{
         const v=shared();
         need(['house','shop'].includes(v.kind),'这里没有可休息的住所。','PLOT');
         need(v.kind==='house'||hasFixture(v,'bed'),'商铺需要先放置床位。','FACILITY');
@@ -453,13 +527,15 @@ const Citizen=(()=>{
     }
     default:reject('未知操作。','UNKNOWN')
    }
-   const delta=p.cash-prior,bankDelta=p.bank-priorBank;
-   if(delta||bankDelta){
-     p.ledger.unshift({at,label:result,delta,bankDelta,cash:p.cash,bank:p.bank});
+   const delta=p.cash-prior,bankDelta=p.bank-priorBank,fixedDelta=held(p)-priorFixed;
+   if(['buy','service','checkin','stash'].includes(action)&&delta<0)fundTerms(p,at,-delta);
+   if(delta||bankDelta||fixedDelta){
+     p.ledger.unshift({at,label:result,delta,bankDelta,fixedDelta,cash:p.cash,bank:p.bank,fixed:held(p)});
      if(p.ledger.length>80)p.ledger.length=80
    }
    p.revision++;
-   return {message:result+(delta?'　'+(delta>0?'+':'')+delta:''),delta,bankDelta}
+   const total=['buyResidence','returnResidence'].includes(action)?delta+bankDelta:delta;
+   return {message:result+(total?'　'+(total>0?'+':'')+total:''),delta,bankDelta,fixedDelta}
  }
  function positionOf(pos){
    const q={};
@@ -654,7 +730,7 @@ const Citizen=(()=>{
    if(changedWorld)world.revision++;
    if(!poll||changedProfile||changedWorld)repeated=await storageWrite(before,store,!!poll);
    localKey=key;
-   return {ok:true,message:'',...result,revision:world.revision,profile:expose(p),plots:world.plots,rooms:world.rooms.map(expose)}
+   return {ok:true,message:'',...result,revision:world.revision,profile:expose(p),plots:world.plots,rooms:world.rooms.map(expose),deeds:Object.fromEntries(Object.entries(world.deeds||{}).map(([k,r])=>[k,expose(r)]))}
  }
  async function local(payload){
     const lock=globalThis.navigator?.locks;
@@ -718,9 +794,11 @@ const Citizen=(()=>{
    }
    syncTime(response.serverTime);
    revision=response.revision;
+   seatKey=response.seatKey||'';
+   companion=freeze(response.companion||null);
    profile=freeze(response.profile);
    plots=freeze(response.plots);
-   rooms=freeze(response.rooms);
+   rooms=freeze(response.rooms);deeds=freeze(response.deeds||{});
    expired=false;ready=true;failures=0;reloadWindow();changed();
    return response
  }
@@ -738,7 +816,7 @@ const Citizen=(()=>{
    if(response.code==='SESSION'){
      // Do not spend on a fresh guest, or bind a stale form to that guest,
      // after a laptop sleeps longer than the room session.
-     expired=true;ready=false;refreshAt=Infinity;
+     expired=true;ready=false;refreshAt=Infinity;seatKey='';companion=null;
      profile=freeze({...expose(fresh(0,0)),name:'请重新登录',inventory:{},bank:0,cash:0,ledger:[]});
      changed()
    }
@@ -803,12 +881,13 @@ const Citizen=(()=>{
     if(e.key===KEY&&ready)refresh()
  });
  return {
-  get profile(){return profile},get plots(){return plots},get rooms(){return rooms},
+  get profile(){return profile},get plots(){return plots},get rooms(){return rooms},get deeds(){return deeds},
   get ready(){return ready},get expired(){return expired},get persistent(){return persistent},online:net,
   catalog:freeze(cfg),now,
   on(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
   init:()=>schedule({op:'init'}),refresh,tick,sync,
-  packet:()=>({civicRevision:revision}),
+  get companion(){return companion},
+  packet:()=>seatKey?{civicRevision:revision,seatKey}:{civicRevision:revision},
   register:(name,password,actor=profile.id)=>schedule({op:'register',name,password,actor}),
   login:(name,password)=>schedule({op:'login',name,password}),
   logout:()=>schedule({op:'logout'}),

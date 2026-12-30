@@ -111,6 +111,8 @@ const Nature10=(()=>{
     return false
  }
  function protectedAt(x,z){
+    if(partial9.civicLand104?.reserved(x,z,5.7))return true;
+    if(partial9.community104?.reserved(x,z,5.88))return true;
     // The airport exclusion ends at z=119. The coastal spline starts
     // at z=176. Reserve the intervening 16 m deck and its canopy setback.
     if(z>=119&&z<176.25&&abs(x-2840)<15.52)return true;

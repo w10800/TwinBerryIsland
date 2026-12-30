@@ -46,6 +46,9 @@ const ready=new Promise((resolve,reject)=>{
   }
   await until(()=>pack.get(d)?.seat===1&&pack.get(a)?.peer);console.log('两人进入, 起点',pack.get(a).peer.x,pack.get(d).peer.x);await time(437);
   let enabled=phase=>(!process.env.ONLY||process.env.ONLY.split(',').includes(phase));
+  if(process.env.ONLY&&enabled('city104')){
+    phase='city104';await require('./cityPair104.cjs')({a,d,btn,screen,until,time,data,pack,session})
+  }
   if(enabled('cable')){
     await trip(a,'cable');await joined('cable');
     // Sample both peers during travel. Saving large screenshots can take

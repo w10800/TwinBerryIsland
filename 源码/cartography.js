@@ -611,6 +611,7 @@ const Chart9=(()=>{
            test(lookup[categoryID][1]+' '+labels10[categoryID]+' '+(lodging10.includes(k)?'酒店 住宿 套房':''))?3:99;
          if(rank<99)ranked.push([k,rank])
        }
+       if(partial9.cityGuide104)ranked.push(...partial9.cityGuide104.search(view.search));
        ranked.sort((a,b)=>a[1]-b[1]);return ranked.map(q=>q[0])
     }
     if(view.zone==='airport')return airportStops.slice();
@@ -1166,6 +1167,8 @@ const Chart9=(()=>{
     }
     if(!broad&&inside(2440,1937,27))reef46(ctx,px,pz);
     if(!broad&&inside(3350,-111,1360))airfield(ctx,px,pz,zoom);
+    if(!broad)partial9.community104?.map(ctx,px,pz,inside);
+    if(!broad)partial9.civicLand104?.map(ctx,px,pz,inside);
     if(!broad&&inside(1119,-268,430)){
       // Tinglan runs under the Silver Sail viaduct. Keep the elevated
       // deck above its ground-level crossing, including both ramps.

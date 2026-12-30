@@ -1,0 +1,47 @@
+{
+  "Brief": {
+    "vertices": 823,
+    "triangles": 1022,
+    "projected": 192
+  },
+  "Desk": {
+    "vertices": 3520,
+    "triangles": 3104,
+    "projected": 100
+  },
+  "DeskLR": {
+    "vertices": 1146,
+    "triangles": 1328,
+    "projected": 0
+  },
+  "Mic": {
+    "vertices": 882,
+    "triangles": 936,
+    "projected": 0
+  },
+  "Plotter": {
+    "vertices": 1683,
+    "triangles": 1964,
+    "projected": 0
+  },
+  "Press": {
+    "vertices": 862,
+    "triangles": 908,
+    "projected": 0
+  },
+  "Scope": {
+    "vertices": 1076,
+    "triangles": 1104,
+    "projected": 0
+  },
+  "SeatLR": {
+    "vertices": 1227,
+    "triangles": 1292,
+    "projected": 0
+  },
+  "Task": {
+    "vertices": 2404,
+    "triangles": 2674,
+    "projected": 656
+  }
+}

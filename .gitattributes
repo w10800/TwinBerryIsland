@@ -26,3 +26,21 @@ tools/制图/data/*.json -diff linguist-generated
 源码/courtfield10.js -diff linguist-generated
 
 *.cmd -text whitespace=cr-at-eol
+
+# Packed 10.4 meshes and generated site data
+源码/azureAssets104.js -diff linguist-generated
+源码/bankMeshes104.js -diff linguist-generated
+源码/busCraft104.js -diff linguist-generated
+源码/cave104.js -diff linguist-generated
+源码/communitySites104.js -diff linguist-generated
+源码/homeCraft104.js -diff linguist-generated
+源码/hospitalAssets104.js -diff linguist-generated
+源码/officeObjects104.js -diff linguist-generated
+源码/pearlAtelier104.js -diff linguist-generated
+源码/riverOfficeArt104.js -diff linguist-generated
+源码/schoolBag104.js -diff linguist-generated
+源码/schoolKit104.js -diff linguist-generated
+源码/twinAssets104.js -diff linguist-generated
+源码/车辆素材/coach104.js -diff linguist-generated
+源码/桥廊素材/skyStudio104.js -diff linguist-generated
+docs/城居104/地址.json -diff linguist-generated

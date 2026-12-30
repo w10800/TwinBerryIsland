@@ -43,13 +43,16 @@ const CabinCrew10=(()=>{
    }
    feet(actor,deck,reachZ,true)
  }
- function feet(actor,deck,reachZ,driving=false){
+ function feet(actor,deck,reachZ,driving=false,steps=null){
    if(deck==null)return;
    const bones=actor.bones,hip=bones[0],s=actor.root.scale.x;
    for(let i=0;i<2;i++){
      const k=i?-1:1,j=7+i*6,thigh=bones[j],knee=bones[j+1],foot=bones[j+2];
      start.copy(thigh.position).applyQuaternion(hip.quaternion).add(hip.position);
-     target.set(k*.143/s,deck/s+.097,(reachZ+(i?.027:-.02))/s).add(hip.position);
+     // A doorstep can lie under just one shoe. Each keyed ankle has
+     // an independent heel level and reach, in the actor's metre frame.
+     const step=steps?.[i];
+     target.set(k*.143/s,(step?.y??deck)/s+.097,((step?.z??reachZ)+(i?.027:-.02))/s).add(hip.position);
      reach(thigh,knee,foot,hip.quaternion,k*.083,.73,1,0);
      foot.quaternion.copy(inverse).premultiply(hand.copy(knee.quaternion).invert());
      foot.rotateY(k*.07);foot.rotateX(driving?-.12:-.011)
@@ -231,5 +234,5 @@ const CabinCrew10=(()=>{
    };
    return mat
  }
- return {pool,blades,stopLamp,wheel,steer,passenger,laminate}
+ return {pool,feet,blades,stopLamp,wheel,steer,passenger,laminate}
 })();

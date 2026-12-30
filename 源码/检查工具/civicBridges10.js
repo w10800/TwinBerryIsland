@@ -1,7 +1,7 @@
 (()=>{
  const sites=CitySquares10.places.filter(p=>p.type==='twin');
  const R={groups:sites.length,towers:0,floors:0,stops:0,checks:0,rides:0,frames:0,steps:0,
-   bridges:0,northLinks:0,eastLinks:0,eastGuards:0,guardTests:0,reachable:0,activities:0,solved:0,metres:0,dual:0,survey:[],failed:[]};
+   bridges:0,northLinks:0,eastLinks:0,eastGuards:0,guardTests:0,reachable:0,activities:0,solved:0,metres:0,dual:0,roadFrames:0,crossings:[],survey:[],failed:[]};
  const initial={...P},backup={time:state.time,seat:state.seat,peer:state.peer,nav:state.nav,sound:sound.enabled,third:state.third};
  let s,site,rot;
  const f=v=>+v.toFixed(3),position=p=>[p.x,p.y,p.z].map(f),loc=()=>position(P);
@@ -13,12 +13,39 @@
  const placeAt=(p)=>{clearKeys();place(p.x,p.z,-s.a,-.072,p.y)};
  const contact=p=>solidAtFoot(p.x,p.z,p.y,.268,bodyHeight,false);
  const floorNo=a=>+a.label.match(/(\d+)\s*F/)[1];
- function segment(to,strict=true,level=false){
+ // The original start is 7.201 m off the centreline of a 48 m
+ // avenue. Keep that crossing and let both live fleets move while the
+ // player is waiting and walking, just as they do after seek() in play.js.
+ function roadStep(){
+   state.time+=.015;
+   Liner100.tick(state.time,.015);
+   Traffic10.tick(state.time,.015);
+   R.roadFrames++
+ }
+ function waitForGap(a,to,n,start=1,end=n){
+   for(let wait=0;wait<=2400;wait++){
+      if(contact(P)){error('过街等候点受阻',loc());return false}
+      let busy=false;
+      for(let i=start;i<=end;i++){
+         const x=a.x+(to.x-a.x)*i/n,z=a.z+(to.z-a.z)*i/n;
+         if(Traffic10.contact(x,z,a.y,.278,bodyHeight)||Liner100.contact(x,z,a.y,.278,bodyHeight)){
+            busy=true;break
+         }
+      }
+      if(!busy){if(wait)R.crossings.push([site,start,wait]);return true}
+      if(wait<2400)roadStep()
+   }
+   error('过街等候超时',loc(),position(to));return false
+ }
+ function segment(to,strict=true,level=false,street=false){
    const a={...P},d=hypot(to.x-a.x,to.z-a.z),n=Math.ceil(d/.12);
    P.yaw=Math.atan2(to.x-a.x,a.z-to.z);
+   if(street&&!waitForGap(a,to,n))return false;
    for(let k=1;k<=n;k++){
+      if(street&&k>1&&!waitForGap(a,to,n,k,Math.min(n,k+10)))return false;
       const x=a.x+(to.x-a.x)*k/n,z=a.z+(to.z-a.z)*k/n;
       const ok=traverseGround(x,z);riseAndFall(.015);R.steps++;
+      if(street)roadStep();
       if(!ok||hypot(P.x-x,P.z-z)>.024||contact(P)||abs(P.y-to.y)>(level?.143:.073)){
          if(strict){
            const b=solidAtFoot(x,z,supportAt(x,z,P.y),.278,bodyHeight,false);
@@ -30,7 +57,7 @@
    R.metres+=d;
    return true
  }
- function go(x,z,h=0){if(!segment(pos(x,z,h)))throw Error('行走路线未连通')}
+ function go(x,z,h=0,street=false){if(!segment(pos(x,z,h),true,false,street))throw Error('行走路线未连通')}
  function menuRoute(rows,p){
     for(let j=0;j<rows.length;j++){
        const e=$('choice'+j);
@@ -191,7 +218,7 @@
        // the sky lobbies. Lift10 advances its real doors, floor numbers
        // and collision-checked exits via the player-facing menu.
        const start=pos(0,abs(s.q.z-s.z)-7.201,s.q.G-s.y);
-       placeAt(start);go(0,23);go(0,7);go(0,g);go(local(A[0])[0],g);go(...local(A[0]));
+       placeAt(start);go(0,23,0,true);go(0,7);go(0,g);go(local(A[0])[0],g);go(...local(A[0]));
        ride(A,0,1);cross(A[1],B[1],g);cross(B[1],A[1],g);cross(A[1],B[1],g);
        if(D){
          // Seamless B → east podium → street → east crown → B, without a warp.

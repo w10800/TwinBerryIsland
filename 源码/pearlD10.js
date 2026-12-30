@@ -23,7 +23,7 @@ function PearlD10(ctx){
  const W=lot.w*.5-1.35,F=lot.d*.5-4.12,B=-lot.d*.5+1.31,Z=lot.d*.5-.98;
  const H=E?5.74:5.46,level=Array.from({length:N},(_,j)=>j===0?0:j===1?H:H+4.27+(j-2)*(E?3.55:3.76));
  const top=level[N-1],liftZ=-1.76,wallZ=-3.5,wing=6.51,stops=level.map(h=>({...at(0,h,liftZ),yaw:PI-lot.a,pitch:-.052}));
- const enter=[0,1,N-1],actions=[],counters=[];
+ const enter=level.map((_,j)=>j),express=[0,1,N-1],actions=[],counters=[];
  const act=(x,y,z,r,label,fn)=>{actions.push([x,y,z,label]);ctx.action(x,y,z,r,label,fn)};
  const tile=(q,x,y,z,w,h,d,c,a=plain)=>q.panel(x,y+h/2,z,w,h,d,c,a);
  function solid(q,x,y,z,w,h,d,c,a=stone,k='wall'){
@@ -138,6 +138,16 @@ function PearlD10(ctx){
    for(let k=1;k<9;k++)tile(f,0,y+.017,L(front,back,k/9),w*2-.38,.005,.017,bronze,alloy);
    for(let s of S)tile(f,s*1.721,y+.021,(front-2.81)*.5,.049,.005,front+2.81,brass,alloy)
  }
+ const names=PearlRooms104.names(lot,N,inn);
+ const envelopes=[];
+ function ride(j,k){
+    return Lift10.ride({id:lot.id+'_view',title,from:j+1,to:k+1,stops,labels:names.map((v,i)=>(i+1)+'F '+v),depth:1.74,half:1.087,slack:1.047,clearance:wallZ-B+.82})
+ }
+ function allFloors(j){
+    return Trips.pick(title+' · 全部楼层','当前 '+(j+1)+'F　·　按 E 加快行程',enter.map(k=>[
+      (k+1)+'F　'+names[k],k===j?'当前层':'乘梯前往',()=>ride(j,k),k===j
+    ]))
+ }
  function lift(){
    solid(m,0,0,wallZ-2.093,4.047,top+3.279,4.186,dark,alloy,'lift');
    for(let j of enter){
@@ -151,11 +161,22 @@ function PearlD10(ctx){
        tile(f,s*1.48,y+1.316,wallZ+.243,.113,.064,.021,glow,lit)
      }
      tile(m,0,y+2.557,wallZ+.103,2.476,.168,.204,brass,alloy);
-     for(let k=0;k<3;k++)tile(f,(k-1)*.198,y+2.896,wallZ+.073,.127,.085,.089,k===enter.indexOf(j)?glow:bronze,k===enter.indexOf(j)?lit:alloy);
-     act(0,y,liftZ,2.194,'观景梯 · '+(j+1)+'F',()=>Trips.pick(title+' · 观景梯','当前 '+(j+1)+'F · 按 E 加快行程',enter.map((k,p)=>[
-       (k+1)+'F　'+['沿江店堂',inn?'江景休息套间':'二楼会客廊','天台与望远镜'][p],
-       k===j?'当前层':'乘梯前往',()=>Lift10.ride({id:lot.id+'_view',title,from:j+1,to:k+1,stops,depth:1.74,half:1.087,slack:1.047,clearance:wallZ-B+.82}),k===j
-     ])))
+     // The original central call still exposes exactly three shortcuts. The
+     // brass panel to its right calls this same car with all stops enabled.
+     if(express.includes(j))for(let k=0;k<N;k++)tile(f,(k-(N-1)*.5)*.149,y+2.875,wallZ+.073,.113,.082,.089,k===j?glow:bronze,k===j?lit:alloy);
+     tile(f,1.617,y+.942,wallZ+.262,.616,1.096,.094,dark,alloy);
+     for(let k=0;k<N;k++){
+       let u=1.454+k%3*.16,h=y+1.13+floor(k/3)*.154;
+       f.pole([u,h,wallZ+.303],[u,h,wallZ+.333],.053,k===j?glow:brass,k===j?lit:alloy,10)
+     }
+     plaque(1.619,y+1.887,wallZ+.319,'全部楼层','ALL   FLOORS',.596);
+     act(0,y,liftZ,2.194,'观景梯 · '+(j+1)+'F'+(express.includes(j)?' 快捷三站　右侧选全层':''),()=>{
+       if(!express.includes(j))return allFloors(j);
+       return Trips.pick(title+' · 观景梯','当前 '+(j+1)+'F · 右移至黄铜面板可选择全部楼层',express.map(k=>[
+          (k+1)+'F　'+names[k],k===j?'当前层':'乘梯前往',()=>ride(j,k),k===j
+       ]))
+     });
+     act(1.48,y,liftZ,1.536,'观景梯 · 全部楼层（'+N+' 站）',()=>allFloors(j))
    }
    plaque(0,3.475,wallZ+.079,'观景梯   /   '+N+' F','R I V E R    L I F T',2.343)
  }
@@ -184,7 +205,17 @@ function PearlD10(ctx){
  }
  function envelope(j){
    const y=level[j],low=level[j-1],count=16,roof=j===N-1;
-   const slab=ctx.skin(.341),mass=j>2?ctx.skin(y-low-.338):null;
+   const slab=ctx.skin(.341),occupied=j>2;
+   // The floor and ceiling retreat independently. Keep both bottom and
+   // head tracks on the actual slab, including the concave wave at E2.
+   const profile=n=>Array.from({length:17},(_,k)=>section(n,k/8-1));
+   const topEdge=profile(j),footEdge=occupied?profile(j-1):null;
+   function depth(p,x,k){
+      const a=p[0][0][0],b=p[16][0][0],t=clamp((x-a)*16/(b-a),0,16),i=min(15,floor(t));
+      return L(p[i][k][1],p[i+1][k][1],t-i)
+   }
+   const track=[];
+   if(occupied)envelopes[j-1]=track;
    let prev=null,wallPrev=null;
    function side(a,b){
      face(m,a,b,y-.34,y,E?ivory:clay,stone);
@@ -197,12 +228,19 @@ function PearlD10(ctx){
      let cap=y-.34,win=low+.938,end=cap-.499;
      face(m,a,b,low,win,ivory,stone);face(m,a,b,end,cap,clay,stone);
      const solidBay=!front&&(k+K)%3===0||front&&(k+j+K)%(E?5:6)===1;
-     face(m,a,b,win,end,solidBay?accent:[0x365778,0x557695,0x486884][(j+k)%3],solidBay?oak:alloy);
-     const col=(u,v,c,h=cap,l=low)=>face(m,mix(a,b,u),mix(a,b,v),l,h,c,stone);
+     wall(a,b,low,cap-low,.139,solidBay?'wall':'glass');
+     if(solidBay)face(m,a,b,win,end,accent,oak);
+     else line(m,a,b,(win+end)*.5,.025,end-win,0xa1c9d5,PearlRooms104.glazing);
+     if(!solidBay){
+        line(f,a,b,win+.016,.178,.073,bronze);
+        line(f,a,b,end-.027,.154,.061,bronze);
+        line(f,mix(a,b,.05),mix(a,b,.09),(win+end)/2,.187,end-win,dark)
+     }
+     const col=(u,v,c,h=cap,l=low)=>line(m,mix(a,b,u),mix(a,b,v),(l+h)*.5,.108,h-l-.005,c,stone);
      col(0,.118,ivory);
      if(!solidBay){
        col(.604,.633,bronze,end,win);
-       if((k+2*j+K)%4===0)face(m,mix(a,b,.117),mix(a,b,.601),end-.089,end,glow,lit)
+       if((k+2*j+K)%4===0)line(m,mix(a,b,.119),mix(a,b,.6),end-.091,.057,.032,glow,lit)
      }
      if(front){
        const screen=(k+j+K)%(E?4:6)===0;
@@ -223,6 +261,12 @@ function PearlD10(ctx){
    }
    for(let k=0;k<=count;k++){
      let u=k/8-1,P=section(j,u),R=section(j,u,.814);
+     if(occupied){
+       const x=R[0][0];
+       R[0][1]=min(depth(topEdge,x,0),depth(footEdge,x,0))-.836;
+       R[1][1]=max(depth(topEdge,x,1),depth(footEdge,x,1))+.814;
+       track.push(R)
+     }
      if(prev){
        const corners=[prev[0],P[0],P[1],prev[1]];
        const vertices=h=>corners.map(p=>V(p,h));
@@ -230,14 +274,13 @@ function PearlD10(ctx){
        m.face(...vertices(y),roof?clay:ivory,stone);
        m.face(...vertices(y-.34),E?0xc2ae92:0xa48a72,oak);
        side(prev[0],P[0]);side(P[1],prev[1]);
-       if(mass){
-         mass(V(wallPrev[0],y-.338),V(R[0],y-.338),V(R[1],y-.338),V(wallPrev[1],y-.338));
+       if(occupied){
          upper(wallPrev[0],R[0],k,true);upper(R[1],wallPrev[1],k,false)
        }
      }
      if(k===0||k===count){
        side(P[0],P[1]);
-       if(mass)for(let n=0;n<7;n++)upper(mix(...R,n/7),mix(...R,(n+1)/7),n,false)
+       if(occupied)for(let n=0;n<7;n++)upper(mix(...R,n/7),mix(...R,(n+1)/7),n,false)
      }
      prev=P;wallPrev=R;
    }
@@ -629,6 +672,31 @@ function PearlD10(ctx){
      fern(s*4.696,y,-2.517,.841,1.458,E);
      fern(s*2.612,y,3.734,.554,.936,E)
    }
+   // The deck walk ties into the four surveyed canopy piers. Two shallow
+   // cross-girders take the lit baffles; their collars follow the actual
+   // profile of each tensile roof. The central lift approach stays clear.
+   const truss=y+2.876,beamEnds=[];
+   for(let v of S){
+      const pts=S.map(s=>p(s*.916667,v*.78)),A=pts[0],D=pts[1];
+      const span=D[0]-A[0],mid=(A[2]+D[2])/2;
+      tile(m,0,truss,mid,span+.112,.142,.135,dark,alloy);
+      box(0,mid,span+.112,.135,truss,truss+.142,'roof');
+      for(let s of S){
+         const [x,h,z]=pts[s<0?0:1];
+         tile(f,x,truss-.051,z,.303,.242,.301,brass,alloy);
+         f.pole([x,truss-.468,z],[x-s*.644,truss+.045,z],.042,bronze,alloy,7);
+         box(x-s*.31,z,.718,.095,truss-.503,truss+.072,'brace');
+         f.pole([x,truss+.19,z],[x,h-.096,z],.055,ivory,stone,9)
+      }
+      beamEnds.push(mid)
+   }
+   const [from,to]=beamEnds;
+   for(let j=-5;j<=5;j++){
+      const x=j*.419;
+      tile(f,x,truss-.112,(from+to)*.5,.157,.119,to-from+.29,j%3?oakC:accent,oak);
+      if(j%2===0)tile(f,x,truss-.139,(from+to)*.5,.04,.032,to-from-.113,glow,lit)
+   }
+   box(0,(from+to)*.5,4.348,to-from+.31,truss-.143,truss,'roof');
    const z=4.848;
    m.disc(0,y+.077,z,.321,.131,bronze,alloy,14);
    m.disc(0,y+.784,z,.077,1.425,dark,alloy,10);
@@ -717,6 +785,7 @@ function PearlD10(ctx){
  room(H,W-1.531,2.971,-8.218,level[2]-H-.34);
  for(let j=1;j<N;j++)envelope(j);
  arcade();lift();shopfront();gallery();roof();mobile();windowLayers();
- const desc=(E?'汀兰里':'海风市街')+' · '+left+'和'+right+'，柜前直接挑选。乘梯至二楼'+(inn?'免费小憩':'阳台品茶')+'，或上 '+N+' 楼天台用观江镜拍照。';
- return {title,desc,level,top,stops,enter,liftZ,actions,counters,inn,wing}
+ const guide=PearlRooms104.install(ctx,{title,names,accent,level,stops,top,envelopes,view,slow,allFloors,section,inn});
+ const desc=(E?'汀兰里':'海风市街')+' · '+left+'和'+right+'，柜前直接挑选。乘梯至二楼'+(inn?'免费小憩':'阳台品茶')+'，右侧面板可选全部 '+N+' 层。天台有观江镜。';
+ return {title,desc,level,top,stops,enter,express,liftZ,actions,counters,inn,wing,levels:guide.levels,guide,allFloors}
 }

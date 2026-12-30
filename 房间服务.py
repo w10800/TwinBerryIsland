@@ -23,6 +23,7 @@ def load_accounts():
         service=module_from_spec(spec)
         spec.loader.exec_module(service)
         obj=service.Accounts(json.loads(catalog.read_text(encoding='utf8')))
+        obj.live_pair=live_pair
     except (OSError,ValueError,sqlite3.Error,ImportError):
         sys.exit('无法读取岛民资料或初始化本机存档。请检查资料文件、存档目录和磁盘空间。')
     return service,obj
@@ -138,7 +139,7 @@ def number(data,key,limit):
 def journey(raw):
     # Only numeric activity state and a fixed list of activity IDs cross the LAN.
     # Camera frames, photos and device-local albums are always private.
-    if not isinstance(raw,dict) or raw.get('kind') not in ('moonDate103','cable','skyCable','blockPutt10','meadowSport10','meadowPicnic10','groveBird10','lift10','karst10','pearlCruise10','jadeIncline10','passRoad10','airTour10','townLiner','coastRide10','riverRide10','airportRail','isletFerry10','greenBus','hall','cave','race','peak','lodge','wheel','coral','home','summitRail','summitGlide','summitHike','summitWatch','harborFerry','hoodRest','bus9','lantern','beachSurf'):
+    if not isinstance(raw,dict) or raw.get('kind') not in ('car104','moonDate103','cable','skyCable','blockPutt10','meadowSport10','meadowPicnic10','groveBird10','lift10','karst10','pearlCruise10','jadeIncline10','passRoad10','airTour10','townLiner','coastRide10','riverRide10','airportRail','isletFerry10','greenBus','hall','cave','race','peak','lodge','wheel','coral','home','summitRail','summitGlide','summitHike','summitWatch','harborFerry','hoodRest','bus9','lantern','beachSurf'):
         return None
     out={'kind':raw['kind']}
     for key in ('id', 'start', 'from', 'to', 'u', 'v', 'd', 'r', 'p', 'q', 'yaw', 'lat', 'age', 'score', 'choice', 'index', 'revision', 'done', 'x', 'z', 'y', 'angle', 'ready', 'driver', 'power', 'points', 'brake', 'left', 'right', 'next', 'slot', 'target', 'curtain', 'lamp', 'mark', 'toast', 'host', 'meal', 'fish', 'item', 'lock', 'tea', 'photo', 'gear', 'food', 'invite', 'hold', 'room', 'cycle', 'action', 'sync', 'bearing', 'stars', 'theme', 'tilt', 'pick', 'switch', 'time', 'split', 'hit', 'light', 'closed', 'card', 'route', 'sign', 'seat', 'found', 'token', 'key', 'mode', 's', 'f', 'speed', 'last', 'best', 'vector', 'a', 'b', 'c', 'k', 'rate', 'leg'):
@@ -151,6 +152,15 @@ def mark_local_load(now):
     active = [s for s in SEATS if s and now - s['last'] < 12]
     if len(active) == 1 and active[0].get('local'):
         active[0]['preparing'] = now + 70
+
+def live_pair():
+    # Same two physical seats as /sync. Keep the opaque presence tags off
+    # the public peer position and never persist them to disk.
+    with lock:
+        now=time.monotonic()
+        if all(s and now-s['last']<6 and s.get('seatKey') for s in SEATS):
+            return tuple(s['seatKey'] for s in SEATS)
+    return None
 
 def sync(d, local=False):
     now=time.monotonic()
@@ -166,6 +176,9 @@ def sync(d, local=False):
         if None not in SEATS:return {'full':True}
         seat=SEATS.index(None)
     pos={k:number(d,k,lim) for k,lim in [('x',9700),('y',1220),('z',9700),('yaw',100000),('pitch',2),('speed',160),('bank',1),('vy',96),('open',3),('warp',1e8)]}
+    if d.get('mode')=='跳跃' and number(d,'second',.29)>0:
+        pos['second']=number(d,'second',.29)
+        pos['kickFrom']=number(d,'kickFrom',96)
     pos['trip']=journey(d.get('trip'))
     pos['outfit']=d['outfit'] if type(d.get('outfit')) is int and d['outfit'] in (1,2,3) else 0
     pos['appearance']=civic.appearance(d.get('appearance'),accounts.cfg) if accounts else {}
@@ -175,6 +188,9 @@ def sync(d, local=False):
     pos['seq']=str(d.get('seq') or '')[:22]
     preparing=(SEATS[seat] or {}).get('preparing',0) if local else 0
     SEATS[seat]={'id':ident,'last':now,'pos':pos,'local':local}
+    tag=d.get('seatKey')
+    if isinstance(tag,str) and re.fullmatch('[a-f0-9]{32}',tag):
+        SEATS[seat]['seatKey']=tag
     if SEATS[1-seat]:
         SEATS[1-seat].pop('preparing', None)
     elif now < preparing:

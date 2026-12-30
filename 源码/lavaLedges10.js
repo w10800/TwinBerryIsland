@@ -63,6 +63,12 @@ const LavaLedges10=(()=>{
  for(const [x,z,,r] of Object.values(partial9.woodlandWalk10.junctions))exclude(x,z,0,0,1,0,r+8.03,5.56);
  // The beach and supports of any existing raised crossing are preserved.
  const clearSite=(x,z)=>{
+    // The tapered, rotated skirt of the new rock shelf extends past the
+    // original planning outline. Don't plant lava or choose touchdown pads
+    // beneath it. Test the same triangles that are visible in the game.
+    if(SummitArt104.reserved(x,z,2.4))return false;
+    const summit=SummitArt104.current;
+    if(summit&&summit.base.levelAt(x,z)>base(x,z)-.08)return false;
     if(z< -56&&partial9.passRoad?.reserved(x,z,6.4))return false;
     if(typeof karstReserve10==='function'&&karstReserve10(x,z,6.63))return false;
     if(partial9.tideLandings?.reserved(x,z,5.75))return false;
@@ -172,9 +178,13 @@ const LavaLedges10=(()=>{
     const a=read(x,z);
     return a>0&&a>base(x,z)+.001?a:-180
  }
- game.surface((x,z)=>{
+ game.surface((x,z,ref)=>{
     const h=height(x,z);
-    return h>0?h:null
+    if(h<=0)return null;
+    // Surfaces are queried in reverse order. Where a fragment meets the
+    // upper shelf or lies below an overhang, use the higher reachable one.
+    const upper=partial9.summitArt104?.ground(x,z,ref);
+    return upper>h?upper:h
  });
  // The lenses below are remnants of the scarp, not separate rock objects.
  // Weld them into the parent surface. Both the small chips and the long

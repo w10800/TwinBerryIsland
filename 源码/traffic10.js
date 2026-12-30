@@ -12,7 +12,7 @@ const Traffic10=(()=>{
  const types=[
    ['海岬休旅',4.62,2.11,1.84,.362,1.435,.999,-1.94,1.314,1.726],
    ['流线轿车',4.54,2.00,1.51,.323,1.411,.851,-1.56,1.243,1.468],
-   ['琥珀出租',4.44,2.01,1.712,.323,1.361,.862,-1.588,1.24,1.49],
+   ['琥珀出租',4.44,2.01,2.122,.323,1.361,.91,-1.976,1.769,1.92],
    ['双湾旅行',4.92,2.07,1.89,.349,1.49,.933,-2.173,1.348,1.594],
    ['海蓝接驳',5.76,2.27,2.625,.386,1.806,1.059,-2.788,2.731,2.51]
  ].map(([name,length,width,height,wheel,axle,belt,rear,front,roof],id)=>({
@@ -279,16 +279,20 @@ const Traffic10=(()=>{
  }
  // The 48 m central box needs a longer clearance interval. Normalise
  // its twelve-second green and two-second amber to the shared lamps.
+ const arrivals104=new WeakMap();
  function phase(g,t){
    if(!g.centre40)return mod(t+g.shift,24);
-   const u=mod(t+g.shift+(g.h?0:8),40);
+   const u=mod(t+g.shift+(g.h?0:8)-(arrivals104.get(g.centre40)?.delay||0),40);
    return u<12?u*.75:u<14?u-3:11+(u-14)*.5
  }
  function initialSpeed(c,t){
-   const g=c.loop.gates.findIndex(g=>g.d>c.d+c.spec.hl+.5);
+   // Locate by front bumper, including cars initially inside the last
+   // half metre. Subtract the approach allowance only *after* wrapping.
+   const l=c.loop,nose=mod(c.d+c.spec.hl,l.length);
+   const g=l.gates.findIndex(g=>g.d>=nose);
    c.gate=g<0?0:g;
-   const target=c.loop.gates[c.gate],remain=mod(target.d-c.d-c.spec.hl-.5,c.loop.length);
-   return min(c.limit,c.cruise,phase(target,t)>9?sqrt(5.5*remain):99)
+   const target=l.gates[c.gate],remain=max(0,mod(target.d-nose,l.length)-.54-(target.buffer45||0));
+   return min(c.limit,c.cruise,phase(target,t)>=9?max(0,sqrt(5.5*remain+.64)-.8):99)
  }
  for(const q of Boroughs10.towns)if(!q.marine&&q.key!=='blueReef')network(q);
 
@@ -351,9 +355,8 @@ const Traffic10=(()=>{
     city.express=typeof Elevated10!=="undefined"?Elevated10.assign(city.q,types):null;
     city.visibleCars=city.express?city.cars.concat(city.express.cars):city.cars
  }
- // The outside lane is reserved for Liner100. Passenger cars circulate
- // on concentric return pockets inside each gate. All 31 routes share
- // the same footprint test, braking and actor sweep as the city fleet.
+ // The outside lane is reserved for Liner100. Three traffic bands
+ // continue across each end of all 31 links on the surveyed carriageway.
  function highwayService(){
    const regions=[];
    if(typeof Arteries10==='undefined')return regions;
@@ -367,15 +370,15 @@ const Traffic10=(()=>{
       }
       const q={x:(x0+x1)/2,z:(z0+z1)/2,w:(x1-x0+54)/1.652,d:(z1-z0+54)/1.652,G:(low+high)/2};
       const zone={q,low,high,road,cars:[],loops:[],clock:0};
-      const pattern=[[1,3,5],[2,4],[1,4,5],[2,3,5],[1,3,4]][road.id%5];
+      const pattern=road.id%2?[2,3,4]:[1,3,5];
       for(let lane of pattern){
-         const l=highwayLoop(road,lane);
+         const l=highwayLoop(road,lane,pattern.indexOf(lane));l.zone=zone;
          zone.loops.push(l);
          const cruise=22-.94*lane;
-         const count=max(5,Math.round(l.length/(164+hash(road.id,lane)*66)));
+         const count=max(5,Math.round(l.length/(182+hash(road.id,lane)*67)));
          const space=l.length/count,phase=hash(lane,road.id+123);
          for(let j=0;j<count;j++){
-            const id=serial++,style=hash(id,239),spec=types[style<.24?0:style<.68?1:style<.762?2:3];
+            const id=serial++,style=hash(id,239),spec=types[l.band===2&&j%2===0?2:style<.24?0:style<.68?1:style<.762?2:3];
             const paint=spec.taxi?0xecaa1e:palette[floor(hash(id,395)*palette.length)];
             const d=(j+.23+.51*phase+(hash(id,17)-.5)*.45)*space;
             const car={id,loop:l,spec,paint:new T.Color(paint),d,cruise:cruise+hash(id,22)*2.36,
@@ -390,77 +393,144 @@ const Traffic10=(()=>{
    }
    return regions
  }
- function highwayLoop(road,lane){
-   const r=max(2,lane),offset=1+(r-.5)*road.laneWidth;
-   const from=road.turnback||18.25,to=road.length-18.25;
-   const path=[],runs=[];
+ // Route bands are sorted from the median to the kerb. Across a regional
+ // joint the same vehicle enters the receiving street. Only a *closed*
+ // end has a turn, with straight loading frontage between quarter bends.
+ const ports104=new Map(),pending104=[],stands104=[];
+ function highwayLoop(road,lane,band){
+   const offset=1+(lane-.5)*road.laneWidth,entry=road.entry104;
+   const links=entry?entry.map(e=>Arteries10.portMap[e.q.key]?.[e.port]!=null):[true,true];
+   const from=links[0]?0:road.turnback||(entry[0].kind==='through'?18.25:15),to=road.length-(links[1]?0:entry[1].kind==='through'||entry[1].kind==='return'?18.25:15);
+   const path=[],runs=[],bays=[],cuts=[];
    let length=0;
-   // The median lane uses a larger radius in the return pocket. It is
-   // only paired with services outside lane two on these corridors.
-   function add(d,k,turn=false){
+   function add(d,k,turn=false,seam=false){
       const p=road.at(d,k),last=path.at(-1);
-      if(last){
+      if(last&&!seam){
          const ds=hypot(last.x-p.x,last.z-p.z);
-         if(ds<.004)return;
+         if(ds<.0001)return;
          length+=ds
       }
       const y=road.urban?p.y:Arteries10.surface(p.x,p.z,p.y);
-      path.push({x:p.x,y:y??p.y,z:p.z,d:length,turn})
+      path.push({x:p.x,y:y??p.y,z:p.z,d:length,turn,seam})
+   }
+   const ease=t=>(t=clip(t,0,1),t*t*(3-2*t));
+   // Band 3 uses the free kerb lane between junctions on terminating
+   // streets. Coastal and mountain approaches retain their own bus lane.
+   function side(d){
+      if(!entry){
+         const laneAtJoint=[5.875,9.125,15.625][band];
+         return laneAtJoint+(offset-laneAtJoint)*ease((min(d,road.length-d)-10)/66)
+      }
+      if(band!==2)return offset;
+      const end=entry[d<road.centre?0:1];
+      if(end.gorge)return 15.625-3.25*ease((62-d)/22);
+      if(end.kind!=='through'&&end.kind!=='return'){
+         let v=0;
+         for(const mark of end.stations){
+            const u=abs(d-mark);
+            v=max(v,1-ease((u-5)/18))
+         }
+         return 15.625+3.25*v
+      }
+      return 15.625
    }
    function leg(dir){
-      const first=path.length;
-      const at=d=>{
-         const t=clip((min(d-from,to-d)-13)/56,0,1);
-         const side=offset-(lane===1?road.laneWidth*t*t*(3-2*t):0);
-         add(d,-dir*side)
-      };
-      const row=road.row;
-      let prev=dir>0?from:to;
-      at(prev);
-      for(let j=dir>0?0:row.length-1;j>=0&&j<row.length;j+=dir){
-         const d=clip(row[j].d,from,to);
-         if((d-prev)*dir<.013)continue;
-         const fine=road.rotary&&abs((d+prev)*.5-road.centre)<27;
-         const n=ceil(abs(d-prev)/(fine?.32:3.8));
-         for(let i=1;i<=n;i++)at(prev+(d-prev)*i/n);
+      const first=path.length-(dir<0&&!links[1]?1:0),start=dir>0?from:to,finish=dir>0?to:from;
+      const previous=dir===1?0:1,exit=1-previous;
+      const marks=[];
+      if(entry&&band===2)for(const e of entry){
+         if(e.kind==='through'||e.kind==='return')continue;
+         e.stations.forEach((d,i)=>marks.push({d,e,i}))
+      }
+      const stops=marks.sort((a,b)=>dir*(a.d-b.d));
+      let prev=start;
+      add(prev,-dir*side(prev),false,!!(first&&links[previous]));
+      function sample(d){
+         const near=entry&&(band===2||min(abs(d-road.centre),abs(prev-road.centre))<74);
+         const n=ceil(abs(d-prev)/(near?.34:3.8));
+         for(let i=1;i<=n;i++){
+            const u=prev+(d-prev)*i/n;
+            add(u,-dir*side(u))
+         }
          prev=d
       }
-      runs.push([first,path.length-1]);
-      const steps=ceil(PI*offset/.89),gate=dir>0?to:from;
-      for(let i=1;i<=steps;i++){
-         const a=PI*i/steps;
-         add(gate+dir*offset*sin(a),-dir*offset*cos(a),true)
+      const row=road.row;
+      for(let j=dir>0?0:row.length-1;j>=0&&j<row.length;j+=dir){
+         const d=clip(row[j].d,from,to);
+         if((d-prev)*dir<.0001)continue;
+         while(stops.length&&(d-stops[0].d)*dir>=0){
+            const m=stops.shift();
+            sample(m.d);
+            bays.push({d:length,e:m.e,local:m.i,dir,kind:'kerb',public:true})
+         }
+         sample(d)
       }
+      runs.push([first,path.length-1]);
+      if(links[exit]){
+         cuts.push({d:length,dir});
+         return
+      }
+      const e=entry[exit],loading=e.kind!=='through'&&e.kind!=='return';
+      const flat=loading?2.875:0,R=side(finish)-flat;
+      const bend=(half)=>{
+        const n=ceil(PI*.5*R/.39);
+        for(let i=1;i<=n;i++){
+           const a=PI*.5*(half+i/n);
+           add(finish+dir*R*sin(a),-dir*(R*cos(a)+(half?-flat:flat)),true)
+        }
+      };
+      bend(0);
+      if(flat)add(finish+dir*R,0,true);
+      bays.push({d:length,e,dir,kind:loading?'platform':'transfer',public:loading&&band===2});
+      if(flat)add(finish+dir*R,dir*flat,true);
+      bend(1)
    }
-   leg(1);leg(-1);path.pop();
+   leg(1);leg(-1);
+   if(!links[0])path.pop();
    const n=path.length,table=new Float32Array(n*9);
+   const begin=j=>path[j].seam||!j&&links[0];
+   const before=j=>path[begin(j)?j:(j+n-1)%n],after=j=>path[begin((j+1)%n)?j:(j+1)%n];
    for(let j=0;j<n;j++){
-      const a=path[(j+n-1)%n],b=path[(j+1)%n],p=path[j],u=b.x-a.x,v=b.z-a.z;
+      const a=before(j),b=after(j),p=path[j],u=b.x-a.x,v=b.z-a.z;
       const d=hypot(u,v);
       p.tx=u/d;p.tz=v/d;p.pitch=Math.atan2(a.y-b.y,d)
    }
    for(let j=0;j<n;j++){
-      const a=path[(j+n-1)%n],b=path[(j+1)%n],p=path[j];
+      const a=before(j),b=after(j),p=path[j];
       p.k=(a.tx*b.tz-a.tz*b.tx)/hypot(a.x-b.x,a.z-b.z);
-      p.limit=min(p.turn?7.6:25,sqrt(3.7/max(.0001,abs(p.k))))
+      p.limit=min(p.turn?6.1:25,sqrt(3.7/max(.0001,abs(p.k))))
    }
-   // Backward brake envelope and forward acceleration out of each turn.
    for(const sign of [1,-1])for(let i=0;i<n*2;i++){
-      const p=path[mod(sign*i,n)],a=path[mod(sign*(i-1),n)];
+      const j=mod(sign*i,n),p=path[j],a=sign>0?before(j):after(j);
       p.limit=min(p.limit,sqrt(a.limit*a.limit+(sign>0?3.41:5.61)*hypot(a.x-p.x,a.z-p.z)))
    }
    for(let i=0;i<n;i++){
       const p=path[i];
       table.set([p.d,p.x,p.y,p.z,p.tx,p.tz,p.pitch,p.k,p.limit],9*i)
    }
-   return {road,lane,table,length,n,highway:true,cars:[],gates:[],runs}
+   const l={road,lane,band,table,length,n,highway:true,cars:[],gates:[],runs,cuts,bays};
+   for(const bay of bays){bay.loop=l;stands104.push(bay)}
+   for(const cut of cuts){
+      const i=cut.dir>0?1:0;
+      const key=(entry?entry[i].q.key+entry[i].port:i?road.b+road.portB:road.a+road.portA)+'/'+band;
+      // Compare with the same Float32 station used by highwayPose. A
+      // submillimetre rounding difference must never sample the opposite
+      // lane before the vehicle crosses the deck joint.
+      cut.loop=l;cut.inlet=table[9*runs[i][0]];
+      if(i)cut.d=table[9*runs[0][1]];
+      const other=ports104.get(key);
+      if(other){cut.next=other;other.next=cut}
+      else ports104.set(key,cut)
+   }
+   return l
  }
  function highwayPose(l,d,p){
    const g=l.table;
    d=mod(d,l.length);
    let a=0,b=l.n;
    while(b-a>1){const k=(a+b)>>1;if(g[k*9]>d)b=k;else a=k}
-   const i=a*9,j=b===l.n?0:b*9,t=(d-g[i])/((j?g[j]:l.length)-g[i]);
+   const i=a*9,j=b===l.n?0:b*9;
+   const t=b===l.n&&l.cuts.at(-1)?.dir===-1?0:(d-g[i])/((j?g[j]:l.length)-g[i]);
    const field=k=>g[i+k]+t*(g[j+k]-g[i+k]);
    p.x=field(1);p.y=field(2);p.z=field(3);
    const u=field(4),v=field(5),length=hypot(u,v);
@@ -509,8 +579,12 @@ const Traffic10=(()=>{
             row:Array.from({length:ceil(len/7.3)+1},(_,i)=>({d:min(i*7.3,len)})),
             at:(d,v)=>r.rotary40&&abs(r.a+d-(h?q.x:q.z))<24?Boulevard10.atRotary(r,r.a+d,h?-v:v):
                {x:h?r.a+d:r.cross+v,y:q.G,z:h?r.cross-v:r.a+d}};
-         for(const lane of (q.dense?[2,3,5]:[2,4])){
-            const l=highwayLoop(road,lane);
+         road.entry104=[-1,1].map(side=>{
+            const e=q.ways10.ends.find(e=>e.r===r&&e.side===side);
+            return {side,port:e.port,kind:e.kind,q,r,end:e,stations:Boulevard10.bays104(q,r,side).map(d=>d-r.a),gorge:!!(side<0&&r.jadeFlare40)}
+         });
+         for(const [band,lane] of [2,3,5].entries()){
+            const l=highwayLoop(road,lane,band);l.zone=zone;
             l.avenue=r;zone.loops.push(l);
             // A guide uses the actual signal's stop coordinate in both
             // directions. The semicircles remain outside the last head.
@@ -526,11 +600,12 @@ const Traffic10=(()=>{
                }
             }
             l.gates.sort((a,b)=>a.d-b.d);
-            const density=(q.dense?67:89)+hash(q.index+791,lane+8*h)*16;
+            // Joined traffic now includes arrivals from both neighbour towns.
+            const density=(q.dense?88:115)+hash(q.index+791,lane+8*h)*16;
             const n=max(4,Math.round(l.length/density)),span=l.length/n;
             for(let j=0;j<n;j++){
                const id=serial++,type=hash(id,145);
-               const spec=types[type<.21?0:type<.626?1:type<.843?2:3];
+               const spec=types[l.band===2&&j%2===0?2:type<.21?0:type<.626?1:type<.843?2:3];
                const tint=spec.taxi?0xf0ab1c:palette[floor(hash(id,210)*palette.length)];
                let d=(j+.247+.512*hash(id,414))*span;
                for(let g of l.gates){
@@ -625,7 +700,7 @@ const Traffic10=(()=>{
        // until there is a full landing beyond the coach turn.
        if(box.track<0&&t+box.track<0&&abs(d-Boulevard10.section.walk)<2+a.r&&
           abs(t+box.track)<Boulevard10.section.half+a.r){
-          const gap=mod(c.lead.d-c.d,c.loop.length)-c.spec.hl-c.lead.spec.hl-1.85;
+          const gap=gap104(c);
           if(gap<remaining+box.far-box.near+2*c.spec.hl+.85)return 1
        }
     }
@@ -648,6 +723,7 @@ const Traffic10=(()=>{
  function meterCentre(city,through){
     const {q}=city,lock={stream:0,count:0},sample={},cross=new Map();
     if(!q.avenue?.centre40)return;
+    arrivals104.set(q.avenue.centre40,{lock,delay:0,held:0,shift:24*hash(q.x|0,q.z|0)});
     // Opposing approaches to the island do not cross one another.
     // A right turn cuts across the outer lanes of its own approach
     // only. Keep the axis locked until every rear bumper has cleared,
@@ -731,6 +807,48 @@ const Traffic10=(()=>{
     }
  }
  for(const zone of boulevards)meterCentre(zone.parent,zone);
+ // The unmetered side streets are not reseeded by meterCentre. If a
+ // seeded nose straddles a stop marking, start that car at the normal
+ // standstill allowance. This one-time placement never moves a live car.
+ for(const city of cities)for(const l of city.loops){
+    let changed=false;
+    for(const c of l.cars){
+       const g=l.gates[c.gate],gap=mod(g.d-c.d-c.spec.hl,l.length);
+       if(gap>=.54)continue;
+       c.d=mod(c.d-(.56-gap),l.length);
+       pose(l,c.d,c);c.vel=0;c.brake=true;c.commit=null;changed=true
+    }
+    if(changed)orderLane(l)
+ }
+ // Reserved parking uses the traffic contact and visibility lists, while
+ // loading cars remain in the live ordered lane with their brake held.
+ const parked104=[];
+ for(const zone of boulevards){
+    const parked=[];
+    for(const e of zone.q.ways10.ends){
+       const places=e.court104&&[...e.court104.parking,...e.court104.aux104];
+       if(!places)continue;
+       for(const [i,p] of places.entries()){
+          if(!p.occupied)continue;
+          const id=96000+parked104.length;
+          const c={...p,id,spec:types[p.model],parked104:true,vel:0,k:0,spin:0,
+             power104:p.socket ? .19+.57*hash(id,163) : null,paint:new T.Color(p.paint)};
+          p.driver104=c;
+          parked104.push(c);parked.push(c)
+       }
+    }
+    zone.parked104=parked;zone.visibleCars=zone.cars.concat(parked)
+ }
+ for(const city of cities)for(const l of city.loops)if(l.folded){
+    // A short local service collects at the curb well before each
+    // returning head, keeping the signal box and zebra clear.
+    l.bays=[];
+    for(const leg of l.legs){
+       const d=leg.end-(leg.road.j?20:36);
+       if(d-leg.d<13||l.gates.some(g=>abs(g.d-d)<10))continue;
+       l.bays.push({loop:l,d,kind:'local',dir:leg.s})
+    }
+ }
  const activeZones=cities.concat(typeof BankTraffic10==='undefined'?[]:BankTraffic10.attach(types,palette),highways,boulevards);
  // Vehicles use the same oriented footprint for collision and braking.
  function touches(c,p,x,z,r){
@@ -743,19 +861,44 @@ const Traffic10=(()=>{
  function around(q,x,z,margin){
    return abs(q.x-x)<q.w*.826+margin&&abs(q.z-z)<q.d*.826+margin
  }
+ function body104(c,x,z,y,r,height){
+   if(touches(c,c,x,z,r))return true;
+   const t=c.open104;
+   if(!t||!c.spec.taxi||y+height<c.y+.285)return false;
+   // Same carriage transform as the two instanced slider meshes.
+   // Test the leaf and protruding handle separately. This preserves the
+   // clear aperture in front of a fully retracted door.
+   const dx=x-c.x,dz=z-c.z;
+   const u=dx*c.tz-dz*c.tx+.129*min(1,t*5);
+   const v=dx*c.tx+dz*c.tz+1.133*clip((t-.08)/.92,0,1);
+   const panel=(a,b,w,d)=>max(0,abs(u-a)-w)**2+max(0,abs(v-b)-d)**2<=r*r;
+   return y<c.y+1.88&&panel(-.856,-.311,.045,.576)||
+      y<c.y+.882&&y+height>c.y+.831&&panel(-.906,.102,.018,.089)
+ }
  function contact(x,z,y,radius=.31,height=1.79){
+   const guest=partial9.car104?.remote;
+   if(guest&&y<guest.y+guest.spec.height&&y+height>guest.y&&body104(guest,x,z,y,radius,height))return true;
    for(const city of activeZones){
      const q=city.q;
      if(!around(q,x,z,radius+4))continue;
      if(city.road?y>city.high+4||y+height<city.low-.24:y>q.G+18||y+height<q.G-12)continue;
-     for(const c of city.visibleCars)if(y<c.y+c.spec.height+.02&&y+height>c.y-.04&&touches(c,c,x,z,radius))return true
+     for(const c of city.visibleCars)if(!c.remote104&&y<c.y+c.spec.height+.02&&y+height>c.y-.04){
+        if(body104(c,x,z,y,radius,height))return true;
+        if(c.socket&&y<c.y+1.17&&y+height>c.y+.33){
+           const dx=x-c.socket.x,dz=z-c.socket.z;
+           const span=(c.x-c.socket.x)*c.tz-(c.z-c.socket.z)*c.tx;
+           const t=(dx*c.tz-dz*c.tx)/span;
+           if(t>0&&t<1&&abs(dx*c.tx+dz*c.tz)<radius+.044)return true
+        }
+     }
    }
    return false
  }
  function ceiling(x,z){
-   let high=0;
+   const guest=partial9.car104?.remote;
+   let high=guest&&touches(guest,guest,x,z,3.42)?guest.y+guest.spec.height+.35:0;
    for(const city of activeZones)if(around(city.q,x,z,8))
-     for(const c of city.visibleCars)if(touches(c,c,x,z,3.42))high=max(high,c.y+c.spec.height+.35);
+     for(const c of city.visibleCars)if(!c.remote104&&touches(c,c,x,z,3.42))high=max(high,c.y+c.spec.height+.35);
    return high
  }
  const seen=new Map(),walkers=[],testPose={};
@@ -773,8 +916,8 @@ const Traffic10=(()=>{
      a.x=p.x;a.z=p.z;a.y=p.y;a.t=t;a.r=r;a.walker45=key==='player'&&r===.405;
      walkers.push(a)
    }
-   add(P,'player',state.travel==='scooter'?.91:.405);
-   add(state.peer,'peer',.49);
+   if(!Trips.active?.cab104?.seated)add(P,'player',state.travel==='scooter'?.91:.405);
+   if(state.peer?.trip?.kind!=='car104'||!state.peer.trip.ready)add(state.peer,'peer',.49);
    // The large U-turn pockets are inside lane six. Project approaching
    // coaches before their wheels enter the intersections with lanes 2–5.
    if(city.urban){
@@ -821,8 +964,10 @@ const Traffic10=(()=>{
      if(touches(c,c,a.x,a.z,a.r+.055))return 0;
      if(s<-.35&&side>c.spec.hw+a.r+1)continue;
      // A 0.55m advance is smaller than the bumper's swept guard width.
+     const edge=across104(c.loop,c.d),until=edge?mod(edge.d-c.d,c.loop.length):Infinity;
      for(let d=.175;d<range&&d<free+.81;d+=.55){
-       const p=pose(c.loop,c.d+d,testPose),time=min(1.13,d/max(2.4,c.vel));
+       const p=d>=until?pose(edge.next.loop,edge.next.inlet+d-until,testPose):pose(c.loop,c.d+d,testPose);
+       const time=min(1.13,d/max(2.4,c.vel));
        if(touches(c,p,a.x,a.z,a.r+.245)||
           touches(c,p,a.x+a.vx*time,a.z+a.vz*time,a.r+.405)){
          free=min(free,max(0,d-.79));break
@@ -849,16 +994,131 @@ const Traffic10=(()=>{
     }
     return false
  }
+  // Keep the backward link across the road boundary while approaching it.
+ // Lanes are ordered again only after an actual change of street.
+ const across104=(l,d)=>{
+    const cuts=l.cuts;
+    if(!cuts?.length)return null;
+    return cuts.length===1||d<cuts[0].d?cuts[0]:cuts[1]
+ };
+ function gap104(c){
+    const l=c.loop,own=c.lead;
+    let lead=own,gap=own===c?Infinity:mod(own.d-c.d,l.length);
+    const cut=across104(l,c.d);
+    if(cut){
+       const end=mod(cut.d-c.d,l.length);
+       if(gap>=end){
+          gap=Infinity;
+          if(end<114){
+             const target=cut.next,way=target.loop;
+             for(const v of way.cars){
+                const d=end+mod(v.d-target.inlet,way.length);
+                if(d<gap){gap=d;lead=v}
+             }
+          }
+       }
+    }
+    c.ahead104=lead;
+    return gap-c.spec.hl-lead.spec.hl-1.85
+ }
+ function transfer104(){
+    for(const c of pending104){
+       const {next}=c.change104,l=c.loop,b=next.loop,d=c.d;
+       const remove=list=>list.splice(list.indexOf(c),1);
+       remove(l.cars);remove(l.zone.cars);
+       if(l.zone.urban)remove(l.zone.visibleCars);
+       if(b.zone.urban)b.zone.visibleCars.push(c);
+       c.loop=b;c.d=mod(next.inlet+mod(d-c.change104.d,l.length),b.length);
+       b.cars.push(c);b.zone.cars.push(c);orderLane(l);orderLane(b);
+       pose(b,c.d,c);
+       c.gate=0;c.commit=null;
+       if(b.gates.length)initialSpeed(c,b.zone.clock);
+       c.change104=null;c.nextBay104=null;
+       c.crossings104=(c.crossings104||0)+1
+    }
+    pending104.length=0
+ }
+ // Book a berth on approach and consume measured travel before opening.
+ // Stops are indexed by forward distance, including after a survey seam.
+ function berth104(c,dt){
+    const l=c.loop,bays=l.bays;
+    if(!bays?.length)return Infinity;
+    if(c.park104){
+       c.pause104=max(0,c.pause104-dt);
+       if(c.hold104||c.doorWait104||c.pause104>0||c.open104>.001)return 0;
+       if(c.park104.kind==='platform'){
+          const b=c.park104;
+          b.depart104=(b.depart104||0)+1;b.lastCar104=c.id
+       }
+       c.lastBay104=c.park104;c.park104=null;c.until104=7
+    }
+    c.until104=max(0,(c.until104||0)-c.move||0);
+    if(!c.nextBay104){
+       const cut=across104(l,c.d);
+       let range=cut?mod(cut.d-c.d,l.length):l.length;
+       for(const b of bays){
+          if(b===c.lastBay104&&c.until104||(b.kind==='kerb'||b.kind==='street')&&!c.spec.taxi)continue;
+          if(c.booked104&&c.booked104!==b&&b.kind!=='platform'&&b.kind!=='transfer')continue;
+          const d=mod(b.d-c.d,l.length);
+          if(d<range){c.nextBay104=b;range=d}
+       }
+    }
+    const b=c.nextBay104;
+    if(!b)return Infinity;
+    const d=mod(b.d-c.d,l.length);
+    if(d>.021||c.vel>.16)return d;
+    c.park104=b;c.nextBay104=null;
+    if(b.kind==='platform')b.calls104=(b.calls104||0)+1;
+    if(c.booked104===b)c.hold104=true;
+    c.pause104=b.kind==='local'?1.72:b.kind==='transfer'?1.5:b.public&&c.spec.taxi?4.8:2.65+hash(c.id,b.dir)*1.84;
+    return 0
+ }
  function step(city,list,dt){
+   if(city.urban){
+      for(const v of city.parked104)if(v.socket&&v.power104<1)v.power104=min(1,v.power104+dt/247);
+      // Extend the final all-red interval for the real tails in the
+      // box. Both the approach and StreetSignals10 use this same delay.
+      // Do not steal the beginning of the next movement's green.
+      const h=arrivals104.get(city.q.avenue.centre40);
+      if(h){
+         const stamp=mod(city.clock+h.shift-h.delay,40);
+         const passage=stamp<20?1:2,remain=stamp<20?20-stamp:40-stamp;
+         if(remain<.46&&h.lock.count&&h.lock.stream===passage&&h.held<8){
+            h.delay+=dt;h.held+=dt
+         }else if(remain>1)h.held=0
+      }
+   }
    city.clock+=dt;
    for(const c of city.cars){
-     const l=c.loop,next=c.lead,hl=c.spec.hl;
-     const follow=mod(next.d-c.d,l.length)-hl-next.spec.hl-1.85;
-     let safe=max(0,follow),goal=min(c.limit,c.cruise),why='';
+     if(c.change104){c.move=0;continue}
+     if(c.spec.taxi){
+        const blocked=c.park104?.public&&partial9.car104?.doorBlocked(c);
+        const open=c.park104?.public&&(c.pause104>.91||c.door104||blocked&&c.open104>.001);
+        c.doorWait104=!!blocked;
+        if(blocked&&!c.open104&&c.pause104>0)c.pause104=max(c.pause104,2.39);
+        const retract=blocked&&c.open104>=.2&&c.open104<1&&!partial9.car104.doorBlocked(c,true);
+        if(!blocked||retract)c.open104=clip((c.open104||0)+(open?1:-1)*dt*1.52,0,1)
+     }
+     const l=c.loop,hl=c.spec.hl,follow=gap104(c),next=c.ahead104;
+     let safe=max(0,follow),goal=min(c.limit,c.cruise,city.urban?13.4:24.5),why='';
      const front=max(0,sqrt(next.vel*next.vel+6.9*safe+6.25)-2.5);
      if(front<goal){goal=front;why='queue'}
-     const gate=l.gates[c.gate],offset=gate?.buffer45||0;
-     const remaining=gate?mod(gate.d-c.d-hl-.48-offset,l.length):Infinity;
+     const portal=across104(l,c.d),reach=portal?mod(portal.d-c.d,l.length):Infinity;
+     if(reach<98){
+        const b=portal.next.loop;
+        const speed=b.avenue?min(10.25,b.gates.reduce((v,g)=>min(v,sqrt(5*max(0,mod(g.d-portal.next.inlet,b.length)-hl-2))),12)):19.2;
+        goal=min(goal,sqrt(speed*speed+5*reach))
+     }
+     const bay=berth104(c,dt);
+     if(bay<safe){
+        safe=bay;
+        const speed=max(0,sqrt(6.2*bay+.227)-.476);
+        if(speed<goal){goal=speed;why='berth'}
+     }
+     const target=l.gates[c.gate];
+     const gate=target&&mod(target.d-c.d,l.length)<reach?target:null,offset=gate?.buffer45||0;
+     const line=gate?mod(gate.d-c.d-hl,l.length):Infinity;
+     const remaining=max(0,line-.48-offset);
      const signal=gate?phase(gate,city.clock):0;
      // Nine seconds green, two amber and an all-red interlock. Commit
      // through amber only when a comfortable stop is no longer possible.
@@ -866,8 +1126,12 @@ const Traffic10=(()=>{
      // crossing. Drivers inside their braking distance still proceed.
      const extra=gate?.centre40&&l.folded?(gate.meter40.exit-2*Boulevard10.section.half)/c.cruise:0;
      const caution=signal>=9-.75*extra;
-     if(!caution||signal>=11||c.vel<.38)c.commit=null;
-     else if(signal<11&&remaining<c.vel*c.vel/7+.15*c.vel&&c.vel>.41)c.commit=gate;
+     // Amber admission must reach the painted station, not just the
+     // upstream queue detector. Account for a decelerating leader and
+     // leave one physics step for the actual crossing.
+     const timely=signal<9||line+.025<=min(c.vel,goal)*max(0,11-signal-dt);
+     if(!caution||!timely||signal>=11||c.vel<.38)c.commit=null;
+     else if(remaining<c.vel*c.vel/7+.15*c.vel&&c.vel>.41)c.commit=gate;
      const meter=gate?.meter40;
      // A queue stops upstream of a coach sweep. Admit a car only
      // while there is time to reach the painted line before red.
@@ -879,9 +1143,20 @@ const Traffic10=(()=>{
      // reserve an empty crossing indefinitely.
      if(side&&signal>=11&&side.turn!==meter.turn&&!full&&remaining<.4&&c.stopped>26)
         side.priority=city.clock+1.18;
-     const wait=meter&&(late||full||meter.lock.count&&meter.lock.stream!==meter.stream||
+     // The last entrant needs a clear departure window, particularly
+     // where two coach services meet. A stalled platoon cannot use the
+     // whole opposite green to finish crossing the 48 metre box.
+     const window104=meter&&gate.centre40&&l.highway&&signal<11&&
+         remaining>c.vel*c.vel/7+.13*c.vel&&
+         (signal<9?20-signal/.75:17-signal)<.73+
+         (Math.sqrt(c.vel*c.vel+4.08*(meter.exit+offset+remaining+2*hl))-c.vel)/2.04;
+     const coach=meter&&!late&&!full&&!window104&&sweep45(gate.approach45,c,remaining,list);
+     // The integration step includes its starting instant. On a
+     // red-to-green boundary do not backdate motion into the red.
+     const opening=gate&&signal<.17&&phase(gate,city.clock-dt)>=11;
+     const wait=opening||meter&&(late||window104||full||meter.lock.count&&meter.lock.stream!==meter.stream||
           side&&(side.count?side.turn!==meter.turn:side.priority>city.clock&&side.turn===meter.turn)||
-          sweep45(gate.approach45,c,remaining,list));
+          coach);
      if(wait||caution&&c.commit!==gate){
        // Keep the bumper strictly before the control point, even on
        // an emergency stop. A zero remainder must not wrap to a full lap.
@@ -911,15 +1186,27 @@ const Traffic10=(()=>{
          if(v<goal){goal=v;why='yield'}
        }
      }
+     // A coach or pedestrian can intervene after reservation. Retest
+     // the same signal right up to the actual front-bumper crossing.
+     const pending=c.line104;
+     if(pending&&(phase(pending,city.clock)>=11||phase(pending,city.clock-dt)>=11)){
+        const room=c.vel<.08?0:max(0,c.toLine104-.19);
+        safe=min(safe,room);
+        const v=max(0,sqrt(6.61*room+.64)-.8);
+        if(v<goal){goal=v;why='signal'}
+     }
      const dv=clip(goal-c.vel,-dt*4.65,dt*(c.spec.bus?1.55:2.04));
      c.speed=max(0,c.vel+dv);
      c.move=min(safe,dt*(c.vel+c.speed)*.5);
      if(c.move>=safe-1e-7||safe<.022){c.speed=0;c.move=min(c.move,safe)}
-     c.reason=why;
+     if(portal&&c.move>=reach){c.change104=portal;pending104.push(c)}
+     if(c.hold104&&c.park104)c.speed=c.move=0;
+     c.reason=c.park104?'berth':why;
      c.brake=c.speed<c.vel-.32*dt||c.speed<.43;
      if(gate?.turn&&remaining<14)c.blinkMetres=l.folded?28:21;
      c.indicator=l.highway?(abs(c.k)>.046?-1:0):c.blinkMetres>0?(l.folded?-1:1):0;
      c.blinkMetres=max(0,c.blinkMetres-c.move);
+     if(c.line104&&(c.toLine104-=c.move)<=0)c.line104=null;
      if(c.meter40){
        c.release40-=c.move;
        if(c.cross45&&c.release40<=(c.meter40.after||0)){
@@ -934,7 +1221,10 @@ const Traffic10=(()=>{
        if(meter){
           meter.lock.count++;meter.lock.stream=meter.stream;
           if(side){side.count++;side.turn=meter.turn;side.priority=-1;c.cross45=true}
-          c.meter40=meter;c.release40=meter.exit+2*hl+.5+offset+remaining-c.move
+          c.meter40=meter;c.release40=meter.exit+2*hl+.02+line-c.move
+       }
+       if(line>c.move){
+          c.line104=gate;c.toLine104=line-c.move
        }
        c.gate=(c.gate+1)%l.gates.length;c.commit=null
      }
@@ -958,6 +1248,7 @@ const Traffic10=(()=>{
      if(city.bank10){for(let j=0;j<n;j++)BankTraffic10.move(city,actors,delta,clearAhead);continue}
      for(let j=0;j<n;j++){step(city,actors,delta);if(city.express)Elevated10.move(city.express,actors,delta)}
    }
+   transfer104()
  }
 
  // Coachwork is built once per silhouette. Only the painted surfaces take
@@ -981,6 +1272,7 @@ const Traffic10=(()=>{
    root.add(o);batches.push(o);return o
  }
  function show(mesh,matrix,tint){
+   if(mesh.count>=mesh.instanceMatrix.count)return;
    const i=mesh.count++;
    mesh.setMatrixAt(i,matrix);if(tint)mesh.setColorAt(i,tint)
  }
@@ -1029,7 +1321,11 @@ const Traffic10=(()=>{
  CabinCrew10.laminate(glass,true);
  const crew=CabinCrew10.pool('host',true),nearby=[];
  for(const s of types){
-   const x=s.bus?.451:.392,y=s.bus?.87:s.roof-1.038,z=s.bus?1.734:.265;
+   if(s.taxi){
+       s.seats=[[.411,.68,.558,.981,1.082,.957,.163,.512,.318,.886]];
+       continue
+    }
+    const x=s.bus?.451:.392,y=s.bus?.87:s.roof-1.038,z=s.bus?1.734:.265;
    s.seats=[[x,y,z,s.bus?1:.924,y+(s.bus?.337:.388),z+(s.bus?.436:.389),s.bus?.192:.163,.512,y-.393,z+.328]];
    if(s.bus)s.seats.push([-x,y,.755,1],[x,y,-.191,1.009]);
    else if(s.wagon||s.id===0||s.taxi)s.seats.push([-x,y,-.758,.922])
@@ -1236,14 +1532,22 @@ const Traffic10=(()=>{
      for(const r of rects)if(x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1)n+=r.n;
      cap=max(n,cap)
    }
-   return cap
+   return cap+(spec?52:93)
  }
  const cap=capacity(1080);
  for(const s of types){
-   s.close=compile(s.name+' · 内饰',capacity(75,s),m=>coach(m,s,true));
+   if(s.taxi&&typeof Coach104!=='undefined'){
+      const make=(name,mat,r=75)=>batch(Coach104.geometry(name),mat,capacity(r,s),'琥珀 04 · '+name);
+      s.close=[make('Body',metal),make('Glass',glass)];
+      s.slider104=[make('Slider',metal),make('SliderGlass',glass)];
+      s.far=[make('Far',metal,1080)];
+      continue
+   }
+   s.close=compile(s.name+' · 内饰',capacity(86,s),m=>coach(m,s,true));
    s.far=compile(s.name+' · 远景',capacity(1080,s),m=>coach(m,s,false))
  }
- const wheels=compile('轻合金轮毂',capacity(75)*4,m=>{
+ const wheels=typeof Coach104!=='undefined'?
+    batch(Coach104.geometry('Wheel'),metal,capacity(86)*4,'轻合金轮毂 · 海风五辐'):compile('轻合金轮毂',capacity(75)*4,m=>{
    m.pole([-.338,0,0],[.338,0,0],1,0x14191e,metal,24);
    for(const d of [-1,1]){
      m.pole([d*.331,0,0],[d*.365,0,0],.704,steel,metal,24);
@@ -1255,7 +1559,7 @@ const Traffic10=(()=>{
      }
    }
  })[0];
- const rim=compile('带转向的驾驶盘',capacity(75),m=>{
+ const rim=compile('带转向的驾驶盘',capacity(86),m=>{
    m.hoop(0,0,0,1,.103,rubber,metal,'z',18);
    m.pole([0,0,-.154],[0,0,.188],.348,dark,metal,10);
    m.pole([-.965,0,0],[.965,0,0],.102,steel,metal,7);
@@ -1325,16 +1629,38 @@ const Traffic10=(()=>{
    lock.setPosition(c.x,c.y+.005,c.z);
    const paint=near?c.paint:tint.copy(c.paint).multiplyScalar(1.24).addScalar(.018);
    for(const m of near?s.close:s.far)show(m,lock,m.material===enamel?paint:null);
+   if(near&&s.slider104){
+      const t=c.open104||0;
+      offset(-.129*min(1,t*5),0,-1.133*clip((t-.08)/.92,0,1));
+      for(const m of s.slider104)show(m,local)
+   }
    show(shadow,offset(0,.012,0,w*1.046,1,l));
    if(near){
      const steer=-Math.atan(2*s.axle*c.k),turn=clip(-steer*1.31,-.634,.634);
      const [x,,,,y,z,radius,tilt]=s.seats[0];
      quat.setFromEuler(rot.set(tilt,0,turn,'XYZ'));
      show(rim,local.compose(locus.set(x,y,z),quat,scale.setScalar(radius)).premultiply(lock));
-     crew.add(root,s.seats,dist,turn,c);
+     if(!c.parked104)crew.add(root,s.seats,c.hold104||c.booked104?0:dist,turn,c);
      for(const a of [-s.axle,s.axle])for(const side of [-1,1])
-       show(wheels,offset(side*(w-.077),r,a,r,r,r,c.spin,a>0?steer:0))
+       show(wheels,offset(side*(w-.077),r,a,r,r,r,c.spin,a>0?
+          -Math.atan2(2*s.axle*c.k,1+side*(w-.077)*c.k):0))
    }
+   if(c.parked104){
+      // Bar, status light and periodic pulse live in the common lights
+      // batch. The parked cars never illuminate the travel lane.
+      if(c.socket&&dist<88**2){
+         const p=c.socket,level=c.power104,ready=level>=1;
+         local.makeRotationY(Math.atan2(c.tx,c.tz));
+         local.scale(scale.set(.13+.193*level,.063,.677));
+         show(lights,local.setPosition(p.x,p.y+.078,p.z),ink.setRGB(.065,ready?1.68:1.21,.776));
+         const y=ready?1:.76+.24*sin(clock*4+c.id);
+         local.makeRotationY(Math.atan2(c.tx,c.tz)).scale(scale.set(.484,.079,.651));
+         show(lights,local.setPosition(p.x,p.y+.495,p.z),ink.setRGB(.136,y*1.89,ready?.247:y*1.44))
+      }
+      return
+   }
+   if(s.taxi&&c.park104?.public&&c.open104>.72&&!c.booked104&&dist<125**2)
+      show(lights,offset(0,2.134,.402,.526,.057,.201),ink.setRGB(.128,1.926,1.186));
    if(night>.044&&dist<835**2){
      const reach=s.bus?10.84:8.84;
      show(beam,offset(0,.035,l-.12,w,1,reach))
@@ -1348,9 +1674,9 @@ const Traffic10=(()=>{
       show(lights,offset(0,s.roof-.114,s.rear-.034,.921,.049,.029),ink.setRGB(2.59,.067,.022));
    for(const side of [-1,1]){
      const x=side*w*.62,y=s.belt*.749;
-     show(lights,offset(x,y,l+.02,.365,glow,.047),ink.setRGB(m,m*.962,m*.874));
+     show(lights,offset(x,y,s.taxi?2.21:l+.02,.365,glow,.047),ink.setRGB(m,m*.962,m*.874));
      const b=c.brake?2.5:.26+.49*night;
-     show(lights,offset(x,y,-l-.022,.359,glow,.046),ink.setRGB(b,.035*b,.021*b));
+     show(lights,offset(x,y,s.taxi?-2.19:-l-.022,.359,glow,.046),ink.setRGB(b,.035*b,.021*b));
      if(night>.045){
        for(let end of [-1,1]){
          const gain=clip(.49+end*dot,.015,1)*night;
@@ -1361,7 +1687,7 @@ const Traffic10=(()=>{
          show(halos,local,ink.multiplyScalar(gain))
        }
      }
-     if(c.indicator===-side&&mod(clock*1.57+c.id*.19,1)<.51&&dist<159**2){
+     if((c.indicator===-side||c.park104)&&mod(clock*1.57+c.id*.19,1)<.51&&dist<159**2){
        for(const end of [-1,1])show(lights,offset(side*w*.87,y+.018,end*(l+.021),.089,.107,.05),
          ink.setRGB(2.86,.809,.039))
      }
@@ -1384,12 +1710,14 @@ const Traffic10=(()=>{
      const reach=quality===0?min(805,554+max(0,-dy)):min(1075,699+max(0,-dy)*1.52);
      if(abs(dy)>reach||!around(q,eye.x,eye.z,reach+3))continue;
      for(const c of city.visibleCars){
+       if(c.remote104)continue;
        const x=c.x-eye.x,z=c.z-eye.z,h=c.y-eye.y,d=x*x+z*z+h*h;
        if(d>reach*reach)continue;
        if(d<56**2)nearby.push(c);
        const dot=x*forward.x+z*forward.z+h*forward.y+6.8;
        if(dot<0||dot*dot<d*cut*cut)continue;
-       const detail=d<near*near;
+       const detail=d<near*near&&(d<34**2||!c.spec.taxi||c.booked104)||
+          quality===2&&c.parked104&&d<86**2;
        draw(c,d,detail,night,city.clock,eye);if(detail)close++;else distant++
      }
      if(city.urban||abs(dy)>146)continue;
@@ -1404,6 +1732,10 @@ const Traffic10=(()=>{
        show(lens,offset(0,3.25-id*.312,-.145),light)
      }
    }
+   const guest=partial9.car104?.remote;
+   if(guest&&hypot(guest.x-eye.x,guest.y-eye.y,guest.z-eye.z)<94){
+      draw(guest,0,true,night,state.time,eye);close++
+   }
    crew.end(state.time||0);
    root.visible=close+distant+mast.count>0;
    for(const m of batches){
@@ -1417,7 +1749,7 @@ const Traffic10=(()=>{
  }
  game.tick(tick);
  detailCallbacks.push(refresh);
- return {contact,ceiling,coachGate45,root,cities,highways,boulevards,fleet,pose,phase,tick,refresh,batches,types,nearby,
+ return {stands104,ports104,parked104,orderLane,contact,ceiling,coachGate45,root,cities,highways,boulevards,fleet,pose,phase,tick,refresh,batches,types,nearby,
    get close(){return close},get distant(){return distant}}
 })();
 partial9.traffic=Traffic10;

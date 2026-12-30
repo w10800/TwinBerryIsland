@@ -40,7 +40,7 @@ const glassLens=(()=>{
  }
  return {view,ordinary,get mode(){return focus},get zoom(){return requested},
    setMode(v){focus=v;try{localStorage.setItem('isles.lens.v8',v)}catch(_){}},
-   setZoom(v){requested=v;optics.invalidate()}
+   setZoom(v){if(v>=10||requested>=10)scale=v;requested=v;optics.invalidate()}
  }
 })();
 
@@ -84,25 +84,30 @@ function showCamera(){
   <div class="row" id="mode"><button data-fx="auto">自动</button><button data-fx="high">精细</button><button data-fx="ultra">极致</button><button data-fx="light">流畅</button></div>
   <p id="modehint"></p>
   <h3>镜头倍率</h3>
-  <div class="row" id="zoomMode"><button data-zoom="1">1×　漫游</button><button data-zoom="1.5">1.5×　标准</button><button data-zoom="2.5">2.5×　特写</button>${Citizen.profile.inventory.lens?'<button data-zoom="4">4×　长焦</button>':''}</div>
+  <div class="row" id="zoomMode"><button data-zoom="1">1×　漫游</button><button data-zoom="1.5">1.5×　标准</button><button data-zoom="2.5">2.5×　特写</button>${Citizen.profile.inventory.lens?'<button data-zoom="4">4×　长焦</button>':''}<button data-zoom="50">50×　望远镜</button></div>
   <h3>景深</h3>
   <div class="row" id="focusMode"><button data-lens="portrait">对话特写</button><button data-lens="center">中心对焦</button><button data-lens="off">全景清晰</button></div>
   <p id="focusHint"></p>
-  <p class="note"><kbd>Z</kbd> 切换倍率　<kbd>P</kbd> 保存无界面照片　<kbd>H</kbd> 隐藏界面</p>
+  <p class="note"><kbd>Z</kbd> 切换倍率　<kbd>Shift</kbd> + <kbd>Z</kbd> 望远镜　<kbd>P</kbd> 保存无界面照片　<kbd>H</kbd> 隐藏界面</p>
   <div class="row"><button id="viewBack">继续探索</button><button id="snap" class="principal">保存照片</button></div>
  </div>`);
  const mark=(k,v)=>{for(const b of document.querySelectorAll('[data-'+k+']')){
    const on=b.dataset[k]===String(v);b.classList.toggle('focus',on);b.setAttribute('aria-pressed',String(on))
  }};
  const show=()=>{
-  mark('fx',fxPreference);mark('lens',glassLens.mode);mark('zoom',glassLens.zoom);
+  mark('fx',fxPreference);mark('lens',glassLens.mode);mark('zoom',Scope104.ratio||glassLens.zoom);
   $('modehint').textContent=({ultra:'高分辨率倒影、抗锯齿和更细腻的接触阴影。最高约 830 万像素，适合拍照，可能降低帧率。',auto:'根据帧率调整清晰度和远景细节。',high:'精细叶片、人物投影、池水和海面倒影。',light:'减少实时倒影和后期处理，保留角色、织物与建筑模型。'})[fxPreference];
   $('focusHint').textContent=(fxPreference==='light'||!ren.capabilities.isWebGL2?'流畅模式或旧版 WebGL 下，漫游时不虚化背景。':'')+
    ({portrait:'与岛民交谈时拉近镜头，结束后恢复原视角。',center:'随画面中心的远近调整焦点，适合拍花叶和室内摆件。',off:'保持前后景清晰，交谈时也保持当前视角。'})[glassLens.mode]
  };
  for(let b of document.querySelectorAll('#cameraPrefs button'))b.onclick=()=>{
   if(b.dataset.fx)changeGraphics(b.dataset.fx,false);
-  if(b.dataset.zoom&&(+b.dataset.zoom!==4||Citizen.profile.inventory.lens))glassLens.setZoom(Number(b.dataset.zoom));
+  if(b.dataset.zoom){
+    const z=Number(b.dataset.zoom);
+    if(z===50&&(!Trips.active||Scope104.isMode()))Scope104.set(50);
+    else if(z===50)toast('结束当前体验后再用随身望远镜。');
+    else if(z!==4||Citizen.profile.inventory.lens){if(Scope104.ratio)Scope104.set(0);glassLens.setZoom(z);Scope104.show()}
+  }
   if(b.dataset.lens)glassLens.setMode(b.dataset.lens);
   show()
  };
@@ -114,9 +119,13 @@ document.addEventListener('keydown',e=>{
  if(e.repeat||e.target.tagName==='INPUT'||state.modal)return;
  if(e.code==='KeyP'){e.preventDefault();photograph()}
  if(dialogueNPC)return;
- if(e.code==='KeyZ'){
-  const v=glassLens.zoom===1?1.5:glassLens.zoom===1.5?2.5:glassLens.zoom===2.5&&Citizen.profile.inventory.lens?4:1;
-  glassLens.setZoom(v);toast('镜头 '+v+'×',1.23)
+ if(e.code==='KeyZ'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(Trips.active){if(Scope104.isMode())Scope104.toggle();return}
+  if(e.shiftKey){Scope104.toggle();return}
+  if(glassLens.zoom>=10){glassLens.setZoom(1);Scope104.show();toast('镜头 1×',1.23);return}
+  const v=glassLens.zoom===1?1.5:glassLens.zoom===1.5?2.5:glassLens.zoom===2.5&&Citizen.profile.inventory.lens?4:50;
+  if(v===50)Scope104.set(50);
+  else{glassLens.setZoom(v);toast('镜头 '+v+'×',1.23)}
  }
  if(e.code==='KeyV'){e.preventDefault();showCamera()}
 });

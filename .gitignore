@@ -27,3 +27,6 @@ __pycache__/
 *.sqlite*
 *.db
 *.db-*
+
+# Personal works contributed for local play only
+/本机素材/

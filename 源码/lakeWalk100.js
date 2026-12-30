@@ -368,7 +368,7 @@ const LakeWalk100=(()=>{
       return [bearing+s.pan,clamp(pitch+s.tilt,-.31,1.412)]
    };
    s.buttons=[
-     ['KeyC',()=>fields[s.focus].toFixed(0)+'° 换焦',()=>{s.focus=(s.focus+1)%fields.length;instrument.calibrate(s.focus);optics.reset()}],
+     ['KeyC',()=>typeof Scope104!=='undefined'&&Scope104.ratio?Scope104.ratio+'× 换焦':fields[s.focus].toFixed(0)+'° 换焦',()=>{s.focus=(s.focus+1)%fields.length;instrument.calibrate(s.focus);optics.reset()}],
      ['KeyQ','换目标',()=>{
         s.target=(s.target+1)%(moonHere()?3:2);
         s.pan=s.tilt=0;optics.reset()

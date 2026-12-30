@@ -61,7 +61,8 @@
        discover();assert(state.nearest===site.trigger,'trigger',state.nearest?.label);interact();inspect();
        if(!i){
           assert(Trips.active?.kind==='lakeLens100','telescope');
-          const initial=cam.fov;
+          assert(Scope104.ratio===50&&abs(cam.fov-Scope104.field(50))<.00001,'eyepiece');
+          Scope104.set(0);inspect();const initial=cam.fov;
           Trips.press('KeyC');step();inspect();assert(cam.fov<initial,'lens zoom');
           Trips.press('KeyQ');Trips.look(.38,.19);step();inspect();assert(Trips.active.target===1,'sky tracking')
        }else{

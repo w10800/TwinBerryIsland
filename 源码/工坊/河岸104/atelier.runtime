@@ -1,0 +1,58 @@
+// Blender atelier masters. 0.1 mm positions, signed unit normals, pattern UV,
+// material index and triangle lists. The reference-counted pool is empty at boot.
+const PearlAtelier104=(()=>{
+ 'use strict';
+ const palette=__COLORS__.map(([c,s])=>[new T.Color(parseInt(c,16)),s]);
+ const rows=__DATA__;
+ const stock=new Map();
+ const skin=R8.phong('汀兰里 · 釉瓷、经纬和缎面',0xffffff,48,0x493b2c,{vertexColors:true});
+ skin.userData.islandLight=true;
+ skin.customProgramCacheKey=()=>'riverside/atelier104/v1';
+ skin.onBeforeCompile=s=>{
+   const decl='varying vec3 pattern104;\n';
+   s.uniforms.sundown104=nightMix;
+   s.vertexShader=decl+'attribute float surface104;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npattern104=vec3(uv,surface104);');
+   s.fragmentShader=decl+'uniform float sundown104;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     float k104=pattern104.z;
+     vec2 p104=pattern104.xy;
+     float crisp104=1.-smoothstep(.002,.019,max(fwidth(p104.x),fwidth(p104.y)));
+     if(abs(k104-4.)<.5)diffuseColor.rgb*=1.+crisp104*.075*sin(p104.x*795.)*cos(p104.y*438.);
+     if(k104<.5)diffuseColor.rgb*=1.+.093*sin(p104.x*273.+2.*sin(p104.y*5.8))*crisp104;
+   `).replace('#include <lights_phong_fragment>',`#include <lights_phong_fragment>
+     material.specularColor*=k104<.5?.38:k104<1.5?2.74:abs(k104-4.)<.51?.125:.82;
+   `).replace('#include <opaque_fragment>',`
+     outgoingLight+=diffuseColor.rgb*(k104>6.5?.72+1.44*sundown104:.062+.13*sundown104);
+     #include <opaque_fragment>`)
+ };
+ function load(id,low){
+   const [n,encoded]=rows[id][low?1:0],a=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),v=new DataView(a.buffer);
+   const geom=new T.BufferGeometry(),p=new Float32Array(3*n),norm=new Int8Array(3*n),uv=new Uint8Array(2*n),col=new Float32Array(3*n),slot=new Uint8Array(n);
+   for(let i=0,o=0;i<n;i++,o+=12){
+      for(let k=0;k<3;k++){p[i*3+k]=v.getInt16(o+2*k,true)*.0001;norm[i*3+k]=v.getInt8(o+6+k)}
+      uv[2*i]=a[o+9];uv[2*i+1]=a[o+10];
+      const [d,s]=palette[a[o+11]];d.toArray(col,3*i);slot[i]=s
+   }
+   for(let [name,arr,width,normalized] of [['position',p,3],['color',col,3],['normal',norm,3,true],['uv',uv,2,true],['surface104',slot,1]])
+      geom.setAttribute(name,new T.BufferAttribute(arr,width,normalized));
+   geom.setIndex(new T.BufferAttribute(new Uint16Array(a.buffer,n*12),1));geom.computeBoundingSphere();
+   return {geom,count:0}
+ }
+ function mount(parent,list,low){
+   const bins=new Map(),used=[];
+   for(let row of list){const key=row[0];if(!bins.has(key))bins.set(key,[]);bins.get(key).push(row)}
+   const point=new T.Object3D();
+   for(let [id,poses] of bins){
+      const key=id+(low?'_l':'_h');
+      if(!stock.has(key))stock.set(key,load(id,low));
+      const rec=stock.get(key);rec.count++;
+      const obj=new T.InstancedMesh(rec.geom,skin,poses.length);
+      poses.forEach(([,x,y,z,a=0,s=1],i)=>{
+         point.position.set(x,y,z);point.rotation.y=a;if(Array.isArray(s))point.scale.set(...s);else point.scale.setScalar(s);point.updateMatrix();obj.setMatrixAt(i,point.matrix)
+      });
+      obj.name='澜江 · '+id;obj.receiveShadow=true;obj.computeBoundingSphere();parent.add(obj);
+      used.push([key,rec,obj])
+   }
+   return ()=>{for(const [key,rec,obj] of used){parent.remove(obj);obj.dispose();if(!--rec.count){rec.geom.dispose();stock.delete(key)}}}
+ }
+ return {mount,get resident(){return stock.size}}
+})();

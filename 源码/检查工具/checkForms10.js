@@ -13,10 +13,13 @@
  const water=Water10.fixtures.map(({g},i)=>({close:g,id:'东岸水屋-'+i}));
  const wharf=Outlying10.details.map(({o},i)=>({close:o,id:'离岛工艺-'+i}));
  const coastal=water.concat(wharf);
+ const bus=[...BusHall104.halls.values()].flatMap(h=>h.zones.map((z,i)=>({close:z.o,id:h.id+'-zone-'+i})));
+ out.terminal=bus.length;
+ ok(bus.length===9&&new Set(bus.map(s=>s.close)).size===9,'总站分区',bus.length);
  out.coastal=coastal.length;
  ok(water.length>0&&wharf.length>0&&new Set(coastal.map(o=>o.close)).size===out.coastal,'临水陈设',water.length,wharf.length);
- out.modelTargets=out.coastal+[...B.models.keys()].filter(name=>!name.startsWith('inn/')).length+H.places.length;
- out.siteTargets=out.coastal+B.all.filter(s=>s.type!=='inn').length+H.places.length;
+ out.modelTargets=bus.length+out.coastal+[...B.models.keys()].filter(name=>!name.startsWith('inn/')).length+H.places.length;
+ out.siteTargets=bus.length+out.coastal+B.all.filter(s=>s.type!=='inn').length+H.places.length;
  ok(out.models===out.modelTargets&&M.instances===out.siteTargets,'表面模板覆盖',out.models,out.modelTargets,M.instances,out.siteTargets);
  const count=s=>[s.actions.length,s.counters.length,s.updates.length].join('/');
  const visible=s=>s.close.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&o.geometry.index?.count>0);
@@ -43,7 +46,7 @@
           return new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice()
        })
     }
-    for(const s of [...B.all,...H.places,...coastal]){
+    for(const s of [...B.all,...H.places,...coastal,...bus]){
        if(!s.close)continue;
        const release=Forms10.pin(s.close);
        const size=M.residentBytes-base;

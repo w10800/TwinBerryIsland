@@ -12,6 +12,7 @@ function Podium10(ctx){
   ['港湾星门','C A P E   /   S I G N A L',5,[23,28],15,3.93,2.26,-.66,0xd1d8db,0x667d99,0x214b79,0x415976],
   ['赤霞叠院','M E S A   /   G A L L E R Y',4,[25,17],12,3.71,4.94,-1.09,0xd9c5b3,0xb67b5d,0x496584,0x936b5f]
  ][v];
+ const bronze104=[0x497889,0xc19352,0x647892,0xa55e46][v];
  const P=podium,B=link-1,pearl=0xfaf3e3,brass=0xbca689,wood=0xb8a087,night=0x22374c,ink=0x1b2841,
        warm=0xffdc9d,light=0xffefd2,glass=0x96bce0,smoke=0x5b789c;
  const levels=[0];
@@ -19,15 +20,17 @@ function Podium10(ctx){
  const voidX=8.18,voidZ=9.21,runZ=-4.96,halfRun=1.471,bridgeZ=.95,halfBridge=2.744;
  const entryZ=17.49,door=4.86,towerX=16.876,inner=8.45,stopZ=-2.377,depth=1.76;
  const towers=S.map((s,i)=>({s,id:i?'B':'A',x:s*towerX,z:-1.04+s*offset,n:floors[i],
-   open:[...Array.from({length:P+1},(_,j)=>j),B,floors[i]-4,floors[i]-1]}));
- // The two support cores and the neighbouring tower are measured in
- // the local frame. Seal only the storeys with no public observation room.
+   open:Array.from({length:floors[i]},(_,j)=>j)}));
+ // Reflection proxies use the same axes as the occupied bays.
  const volumes=Array.from({length:6},(_,i)=>{
    const t=towers[i];
    return t?new T.Vector4(t.x,t.z,8.32,levels[t.n-1]+2):new T.Vector4(0,0,0,-1)
  });
  const skin=skyGlazing10('podium/'+v,v+8,[0x695144,0x337c70,0x153f72,0x8f5542][v],volumes,
     [0xe4ab78,0xefdec7,0xb6d8ed,0xf2c9a4][v]);
+ // Beyond the block the secondary frit replaces the detailed inner leaf.
+ // The near coat remains optically clear from either side on all floors.
+ const opticalOuter=R8.group('双塔 · 外景隔热层',m.parent),frit=R8.model(opticalOuter,false);
  const world0=at(0,0,0),world1=at(0,0,1),front=atan2(world1.x-world0.x,world0.z-world1.z);
  const batches=(kind,y)=>kind==='decor'&&y<51?f:m;
 
@@ -121,12 +124,6 @@ function Podium10(ctx){
      ribbon(q,u,e,y+.041,y+h,night,metal)
    }
  }
- function plate(q,x,y,z,w,h,c){
-   strip(q,ellipse(x,z,w,w,16),y,.038,brass,metal);
-   strip(q,ellipse(x,z,w*.94,w*.94,16),y+.035,.035,c,plain);
-   cap(q,ellipse(x,z,w*.94,w*.94,16),y+.07,c,plain);
-   q.disc(x,y+.068+h*.5,z,w*.724,h,pearl,plain,14)
- }
  function plant(q,x,y,z,r=.72,tall=1){
    const h=.47+r*.21;
    q.disc(x,y+h*.5,z,r,h,porcelain,stone,14);
@@ -152,9 +149,9 @@ function Podium10(ctx){
    box(x,z,w,1.1,y,y+.919,'seat')
  }
  // View azimuth is specified in local movement space (0 points towards -Z).
- function gaze(title,x,y,z,yaw,pitch,zoomable=false){
+ function gaze(title,x,y,z,yaw,pitch,zoomable=false,scope104=false){
    let scale=1;
-   const session={title,kind:'rest9',pad:true,buttons:[
+   const session={title,scope104,kind:'rest9',pad:true,buttons:[
      ['KeyE','离开',()=>Trips.leave(true),'main'],['Space','收藏照片',()=>Trips.snapshot(title)]
    ]};
    if(zoomable)session.buttons.push(['KeyQ',()=>scale+'×',()=>{scale=scale%3+1}]);
@@ -171,7 +168,9 @@ function Podium10(ctx){
  }
  const activities=[];
  function act(x,y,z,r,title,fn){
-   activities.push([x,y,z,title]);ctx.action(x,y,z,r,title,fn)
+   activities.push([x,y,z,title]);
+   const a=ctx.action(x,y,z,r,title,fn);
+   if(a&&r<=1.24)a.reach10=Interaction10.access
  }
  const shops=[];
  function shop(x,y,z,label,keys,sign=1,style=0){
@@ -205,10 +204,10 @@ function Podium10(ctx){
        q.face(pt(j*.344,.395),pt((j+1)*.344,.395),pt((j+1)*.344,.915),pt(j*.344,.915),cloth,wool);
        q.face(pt(j*.344,.895),pt((j+1)*.344,.895),pt((j+1)*.344,.929),pt(j*.344,.929),brass,metal)
      }
-     plate(q,x+k*.39,y+.789,z,.149,.021,cloth)
+     studio.place('dish'+(v+(k>0?1:0))%4,x+k*.33,y+.7885,z,k*PI*.5,1)
    }
    box(x,z,3.022,1.463,y,y+.923,'seat');
-   act(x,y,z+1.382*s,1.452,'双人茶桌 · 入座',()=>gaze(name+' · 茶桌',x-1.103,y+1.359,z,2.213,-.159))
+   act(x,y,z+1.382*s,1.452,'双人茶桌 · 入座',()=>studio.taste(x,y,z,v))
  }
  // The lower storeys share a single structural ring around a five-sided
  // daylight route: front, two galleries, back and the ascending cross stair.
@@ -687,7 +686,7 @@ function Podium10(ctx){
    }
  }
  // Each stop in the full, ascending height table retains its actual floor
- // number for Lift10. Only furnished public floors are offered in the menu.
+ // number for Lift10. Menus read the same programme as the brass directory.
  function callBank(t){
    const x=t.x,z=stopZ-depth,height=levels[t.n-1]+3.36;
    built(m,x,0,z-2.025,4.46,height,4.05,night,metal,'lift');
@@ -696,7 +695,7 @@ function Podium10(ctx){
      return {x:p.x,y:p.y,z:p.z,yaw:front,pitch:-.059}
    });
    function floorName(i){
-     return i<P?labels[i]:i===P?'天光花园 · 观景步道':i===B?'空中连廊 · 可步行换塔':i===t.n-1?'屋顶露台 · 望远镜':t.s<0?'高层选物馆':'云端餐厅'
+     return i<P?labels[i]:i===P?'天光花园 · 观景步道':i===B?'空中连廊 · 双塔餐席':i===t.n-1?'屋顶露台 · 望远镜':i===t.n-4?(t.s<0?'高层选物馆':'云端餐厅'):studio.label(t,i)
    }
    for(let i of t.open){
      const y=levels[i],q=batches('decor',y),level=i+1;
@@ -726,20 +725,28 @@ function Podium10(ctx){
      if(!i)R8.plaque(group,x,3.996,z+.055,t.id+' 座   /   '+t.n+' F',link+'F    ·    S K Y    B R I D G E',3.63,0,{bg:'#223148',rim:'#d8bb90',ink:'#fff4d8'});
      act(x,y,stopZ,2.286,t.id+' 座观景梯 · '+level+'F',()=>{
        Trips.pick(name+' · '+t.id+' 座','当前 '+level+'F。'+link+'F 连廊通往另一座，按 E 可加快行程。',t.open.map(j=>[
-         (j+1)+'F　'+floorName(j),i===j?'当前层':j===B?'双塔连廊':'乘电梯前往',
-         ()=>Lift10.ride({id:ctx.id+'_'+t.id,title:name+' · '+t.id+' 座',from:level,to:j+1,
+         (j+1)+'F　'+floorName(j),i===j?'当前层':j===B?'双塔连廊':studio.company(t,j)||'乘电梯前往',
+         ()=>Lift10.ride({id:ctx.id+'_'+t.id,title:name+' · '+t.id+' 座',labels:t.labels.map((l,k)=>(k+1)+'F · '+l.split(' · ')[0]),from:level,to:j+1,
            stops,depth,half:1.086,clearance:z-(t.z-9.856)+.83,slack:1.045}),i===j
        ]))
      })
    }
-   t.stops=stops
+   t.stops=stops;t.labels=t.open.map(floorName)
  }
- function towerPlan(t,low=false){
+ // Fold the outer curtain wall outwards in stepped stacks. Floors share
+ // the wider contour at a step change so neither ledge has an open seam.
+ function projection(t,i){
+   if(i<=P||i>=t.n-1)return 0;
+   const tier=Math.floor((i-P-1)/3);
+   return [ [.21,1.11,.67,.41], [.42,1.02,.83,.28], [.82,.34,.25,1.16], [1.15,.79,.46,.13] ][v][(tier+(t.s>0?1:0))%4]
+ }
+ function towerPlan(t,low=false,out=0){
    let n=low?2:4,r=[1.725,3.025,2.156,2.65][v];
    // Each tower keeps a fixed inner chord for its bridge opening.
    const p=rectangle(t.x,t.z,2*(towerX-inner),19.712,r,n);
    return p.map(([x,z])=>{
      const u=abs(x)-towerX,h=(z-t.z)/9.856;
+     x+=t.s*out*max(0,1-h*h*h*h)*max(0,u/8.426);
      if(v===0)return [x,z+max(0,u)*.106*h];
      if(v===1)return [x+t.s*max(0,u)*.083*(1-h*h),z];
      if(v===2)return [x,z-.141*u*(h>0?1:.19)*abs(h)];
@@ -747,14 +754,14 @@ function Podium10(ctx){
    })
  }
  function shellTower(t){
-   const outline=towerPlan(t),distant=towerPlan(t,true),s=t.s,yTop=levels[t.n-1];
+   const outline=towerPlan(t),s=t.s,yTop=levels[t.n-1];
    for(let i=P;i<t.n-1;i++){
-     const y=levels[i],h=levels[i+1]-y,open=t.open.includes(i);
+     const y=levels[i],h=levels[i+1]-y,reach=projection(t,i);
+     const room=towerPlan(t,false,reach),distant=towerPlan(t,true,reach);
      const band=(i+v)%5===0;
      const pane=glazingBay10(s<0?0:1,y,h);
-     each(outline,(a,b,j)=>{
+     each(room,(a,b,j)=>{
        const wall=abs(a[0]-s*inner)<.001&&abs(b[0]-s*inner)<.001;
-       if(open){
          if(i===P||i===B){
            const backDoor=i===P&&j===14;
            const passage=(i===B&&wall)||(i===P&&j===4)||backDoor;
@@ -770,32 +777,40 @@ function Podium10(ctx){
              return
            }
          }
-         glazing(m,a,b,y,h-.274,2.573,.452)
-       }else{
-         // A solid inner shadow box behind the reflective blue facade prevents
-         // sightlines through the unoccupied strata. No hidden render targets.
-         ribbon(m,a,b,y,y+h-.572,pane,skin.bay);
-         ribbon(m,a,b,y+h-.572,y+h,band?porcelain:rim,plain);
-         let point=lerp2(a,b,.181);
-         if((3*i+j+v)%7===0)ribbon(m,a,point,y+h-.711,y+h-.648,0xffd6a2,lit)
+       glazing(m,a,b,y,h-.328,2.19,.398);
+       const inside=p=>[t.x+(p[0]-t.x)*.9981,t.z+(p[1]-t.z)*.9981];
+       ribbon(frit,inside(a),inside(b),y+.394,y+h-.739,pane,skin.bay);
+       if(len(a,b)>2.1){
+         const dx=b[0]-a[0],dz=b[1]-a[1],L=len(a,b);
+         const off=p=>[p[0]+.111*dz/L,p[1]-.111*dx/L];
+         edgeLine(f,off(a),off(b),y+h-.594,.098,.054,band?brass:rim,metal);
+         ribbon(f,a,b,y+.397,y+.427,brass,metal)
        }
      });
-     // Slabs above and below usable room volumes are exact, including
-     // skylines visible from an upper lift and the two open terraces.
-     if(i>P&&(open||t.open.includes(i-1)))sheet(m,outline,y,.328,porcelain);
-     each(distant,(a,b,j)=>{
+     if(i>P)sheet(m,towerPlan(t,false,max(reach,projection(t,i-1))),y,.328,porcelain,null,i===B||i===t.n-4?oak:plain);
+     each(distant,(a,b)=>{
        ribbon(far,a,b,y,y+h-.487,pane,skin.bay);
        ribbon(far,a,b,y+h-.487,y+h,band?porcelain:rim,plain)
-     })
+     });
+     // Floor-edge brise soleil tied directly to each slab. Pigmented
+     // soffits and a recessed night line remain readable at long range.
+     if(i>P&&i!==B&&((i+t.s)%3===0||i===t.n-4)){
+       const border=room.map(([x,z])=>{
+         const u=max(0,(abs(x)-inner)/17);
+         return [x+s*(.166+.691*u)*u,z+(z-t.z)*(.015+.052*u)]
+       });
+       joint(m,border,room,y-.081,y-.079,bronze104,metal);
+       strip(m,border,y-.329,.251,porcelain,plain);
+       joint(m,border,room,y-.331,y-.328,wood,oak);
+       strip(f,border,y-.36,.024,warm,lit);
+       strip(far,border,y-.326,.255,porcelain,plain);
+       each(border,(a,b)=>span(a,b,.12,y-.36,y-.064,'brace'))
+     }
    }
-   for(let k=0;k<t.open.length-1;k++){
-     const a=t.open[k],b=t.open[k+1];
-     if(a<P||b-a<2)continue;
-     each(outline,(p,q)=>span(p,q,1.224,levels[a+1]-.019,levels[b],'wall'))
-   }
-   sheet(m,outline,yTop,.389,porcelain);
-   cap(far,distant,yTop,porcelain,plain);
-   each(outline,(a,b)=>rail(m,a,b,yTop));
+   const crown=towerPlan(t,false,projection(t,t.n-2));
+   sheet(m,crown,yTop,.328,porcelain,null,oak);
+   cap(far,towerPlan(t,true,projection(t,t.n-2)),yTop,porcelain,plain);
+   each(crown,(a,b)=>rail(m,a,b,yTop));
    // Expressive external ribs follow the full height, with four different
    // sky silhouettes, including head's paired lighthouse masts.
    const foot=levels[P],height=yTop-foot;
@@ -868,8 +883,8 @@ function Podium10(ctx){
        m.pole([a,y,edge],u,j%4?.042:.091,brass,metal,5);
        m.pole(u,v1,.099,porcelain,stone,4);
        if(s>0){
-         const frontZ=edge+.246,backZ=z-halfBridge-.246;
-         const k=[a,u[1],frontZ],l=[b,v1[1],frontZ],p=[b,v1[1],backZ],q=[a,u[1],backZ];
+         const lip=u=>.267+max(0,1-(u/inner)**2)*[.97+.326*sin(u*.64),.48+.78*cos(u*.59)**2,1.44-.131*abs(u),.648+.474*sin(u*.86)][v];
+         const k=[a,u[1],edge+lip(a)],l=[b,v1[1],edge+lip(b)],p=[b,v1[1],z-halfBridge-lip(-b)],q=[a,u[1],z-halfBridge-lip(-a)];
          roof(k,l,p,q);m.face(k,l,p,q,porcelain,stone);far.face(k,l,p,q,porcelain,plain);
          const under=o=>[o[0],o[1]-.223,o[2]];
          m.face(under(q),under(p),under(l),under(k),wood,oak);
@@ -899,6 +914,7 @@ function Podium10(ctx){
      }
    }
    bridgeSign(y);
+   studio.bridge(y,z,crest);
    for(let s of S){
      panel(m,0,y+.007,z+s*1.796,w,.012,.049,brass,metal);
      panel(m,0,y+.009,z+s*1.693,w,.013,.017,warm,lit)
@@ -908,6 +924,7 @@ function Podium10(ctx){
  }
  function terrace(t){
    const y=levels[t.n-1],x=t.x,z=t.z;
+   studio.roof(t,y);
    // Curved shade over a small gathering terrace. Main axis stays open.
    if(v===2){
      const roof=ctx.skin(.235),a=x+t.s*6.07,b=x-t.s*6.971;
@@ -928,7 +945,7 @@ function Podium10(ctx){
    m.pole([X,y+1.608,Z-.279],[X,y+1.416,Z+.402],.147,brass,metal,12);
    m.pole([X,y+1.454,Z+.298],[X,y+1.392,Z+.461],.179,ink,metal,10);
    box(X,Z,.459,.661,y,y+1.764,'scope');
-   act(X,y,Z-1.131,1.621,t.id+' 座 · 天台望远镜',()=>gaze(name+' · '+t.id+' 座望远镜',X,y+1.756,Z+.451,PI,-.273,true));
+   act(X,y,Z-1.131,1.621,t.id+' 座 · 天台望远镜',()=>gaze(name+' · '+t.id+' 座望远镜',X,y+1.756,Z+.451,PI,-.273,true,true));
    // A curved handrail behind the shaft marks the higher end of the silhouette.
    if(v===1||v===3){
      let farZ=z-7.959;
@@ -957,6 +974,7 @@ function Podium10(ctx){
    act(x+4.658*s,h,-1.641,1.252,'连廊休息区 · 入座',()=>gaze('连廊休息区',x+4.658*s,h+1.35,-2.94,PI,-.169));
    plant(m,x+5.071*s,h,4.71,.684,1.119);
    bistro(x,h,5.183);
+   studio.dining(t,h,levels[B+1]-h);
  }
  function roofGarden(){
    const y=levels[P];
@@ -1297,9 +1315,9 @@ function Podium10(ctx){
  }
  function envelope(t){
    const s=t.s,x=t.x,z=t.z,bottom=levels[P],top=levels[t.n-1];
-   let facade=abs(x)+8.426;
-   // Layering is outside the glazing. The skins of the two active sky rooms
-   // are clear at eye level and each wall has a solid lower spandrel.
+   let facade=abs(x)+9.575;
+   // The outer fins and their slab ties stand clear of the stepped skin.
+   for(let i=P;i<t.n;i+=2)for(let j of [-1,1])panel(m,s*(facade-.49),levels[i]-.204,z+j*5.98,1.511,.144,.149,rim,metal);
    if(v===0){
      for(let i=0;i<9;i++){
        const plane=(u,k)=>[s*(facade+.061+k*.439),L(bottom,top,u),z-7.302+i*1.658+u*1.446+k*.143];
@@ -1341,9 +1359,15 @@ function Podium10(ctx){
    }
  }
 
+ const studio=PodiumOffices104.create(ctx,{name,v,towers,levels,P,B,bridgeZ,act});
  for(let i=0;i<=P;i++){fascia(i);if(i<P){retail(i);streetEnd(i)}if(i<P-1)stair(i)}
  entrance();lantern();roofGarden();
  for(let t of towers){shellTower(t);envelope(t);callBank(t);salons(t);terrace(t)}
- skywalk();signs();
- return {name,levels,towers,podium:P,bridge:link,bridgeZ,shops,activities}
+ skywalk();signs();studio.finish();frit.end();
+ detailCallbacks.push(camera=>{
+   const dx=abs(camera.position.x-world0.x),dz=abs(camera.position.z-world0.z);
+   const edge=opticalOuter.visible?36:42;
+   opticalOuter.visible=hypot(max(0,dx-27),max(0,dz-13))>edge
+ });
+ return {name,levels,towers,podium:P,bridge:link,bridgeZ,shops,activities,offices:studio.site}
 }

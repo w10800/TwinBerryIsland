@@ -8,6 +8,12 @@ const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.res
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=process.env.HTML?fs.readFileSync(path.resolve(process.env.HTML),'utf8'):read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
+ controls104:['checkControl104','checkCityGuide104'],
+ travel104:['checkCar104','checkCourt104','checkBusHall104','checkCave104'],
+ city104:['checkPodiumOffices104','checkRiverOffices104','checkTowerKits104','checkPearlRooms104'],
+ jobs104:['checkCityJobs104'],
+ homes104:['checkResidence104'],
+ public104:['checkPublic104'],
  signs103:['checkRoundSigns103'],
  boulevards:['checkBoulevard10','checkGalleriaApron10'],
  apron103:['checkA3Yield103'],
@@ -118,7 +124,7 @@ if(tests.includes('checkForms10')){
    assert(auditSource.includes('return {root,sites,byIndex,details}'),'Outlying10 details unavailable')
 }
 const testSource=tests.includes('checkRoundSigns103')?auditSource
- .replace('return {atRotary,centres40,','return {rotaryLines,atRotary,centres40,')
+ .replace('atRotary,centres40,finishAsphalt','rotaryLines,atRotary,centres40,finishAsphalt')
  .replace('return {root,stops,cars,length,parts,period,','return {present,root,stops,cars,length,parts,period,'):auditSource;
 const edition=testSource.replaceAll('requestAnimationFrame(run);','').replace('network();','')
  .replace('   update,contact,clear,','   probe:()=>routes.filter(r=>r.v.x===75).map(r=>[r.v.id,r.v.y,r.rank,usable(r)]),update,contact,clear,')
@@ -148,6 +154,19 @@ function verify(key,out,city){
   // frontage is accounted for, and each new entrance is exercised below.
   assert.equal(city.original,1012);
   assert(city.lots>0&&city.market>5000&&city.civic===64);
+  if(key==='checkControl104')assert(out.passes>=9&&out.actualFence===2&&out.scope.length===3&&out.scope.every(v=>Math.abs(v.observed-v.k)<.0001));
+  if(key==='checkCityGuide104')assert(out.links===846+out.counts[8]&&out.counts[1]===4&&out.counts[2]===3&&out.levels===2247&&out.stops===591&&out.homes===718&&out.handles===1436);
+  if(key==='checkCityJobs104')assert(out.rows.length===4&&out.repeated===1&&out.earnings===247);
+  if(key==='checkCar104')assert(out.summary.ports===112&&out.summary.available===591&&out.summary.towns===28);
+  if(key==='checkCourt104')assert(out.summary.courts===44&&out.summary.berths===132&&out.summary.bays===424);
+  if(key==='checkBusHall104')assert(out.rooms===14&&out.seats===119&&out.actions>=29&&out.validRoutes===28);
+  if(key==='checkCave104')assert(out.abnormalFaces===0&&out.normalZero===0&&out.rootCount>=17450&&out.routes.length>=2);
+  if(key==='checkPodiumOffices104')assert(out.addresses===183&&out.offices===119&&out.lifts===183);
+  if(key==='checkRiverOffices104')assert(out.lobbies===100&&out.desks===84&&out.solved===84&&out.rides===100);
+  if(key==='checkTowerKits104')assert(!out.issues.length&&out.report.buildings===209&&out.report.levels===1080&&out.report.offices===237);
+  if(key==='checkPearlRooms104')assert(out.ok&&out.buildings===12&&out.levels===76&&out.rooms===160&&out.legs===320);
+  if(key==='checkPublic104')assert(out.summary.routes===547&&out.summary.rides===42&&out.summary.sites===8&&out.summary.triggers===436&&out.summary.rooms===256);
+  if(key==='checkResidence104')assert(out.summary.units===718&&out.summary.rides===483&&out.summary.floors===483&&out.summary.returned===64&&out.summary.lofts===128);
   if(key==='checkGalleriaApron10')assert(out.towns===28&&out.cells===482&&out.gates===28&&out.doors===out.footways&&out.surfaces>=28000&&out.rests===out.benches&&out.shops>2200&&out.lobbies===city.lifts);
   if(key==='checkRoundSigns103')assert(out.centres===27&&out.plates===540&&out.banyan===12&&
      out.arrows===216&&out.dashes===432&&out.returns===20&&out.stripeGap>.215&&out.border>.06&&out.minDirection>.98);
@@ -179,7 +198,7 @@ function verify(key,out,city){
   if(key==='checkHorizon10')assert(out.views===80&&out.covered>8000&&out.peak<=3);
   if(key==='checkCanopyRange10')assert(out.views===6&&out.near>300&&out.middle>300&&out.edge>300);
   if(key==='checkForestShade10')assert(out.roots>350&&out.recentered===out.roots&&out.bytes===576*576*4);
-  if(key==='checkForms10')assert(out.stops.length===5&&out.checks>1600&&out.models===out.modelTargets&&out.rebuilt===out.siteTargets&&out.siteTargets>=170&&out.galleries===28&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
+  if(key==='checkForms10')assert(out.terminal===9&&out.stops.length===5&&out.checks>1600&&out.models===out.modelTargets&&out.rebuilt===out.siteTargets&&out.siteTargets>=170&&out.galleries===28&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
   if(key==='checkDoorIndex10')assert(out.towns===29&&out.doors===city.lots+20&&out.arrivals===2*out.doors&&out.openings>=2*out.towns&&out.negativeTests===261);
   if(key==='checkCourtLight10')assert(out.courts===city.civic+6&&out.addresses===14&&out.corners>34000&&out.probes>=105);
   if(key==='checkRoofMesh10')assert(data.near===city.lots&&data.far===city.lots&&data.negative===city.mirror);
@@ -219,7 +238,7 @@ function verify(key,out,city){
   if(key==='checkReefHouse10')assert(out.passages>=56&&out.rides>=8&&out.flight>=3800&&out.capSamples===242&&out.rimSteps===4800&&out.rimMetres>448);
   if(key==='cableProfile10')assert(out.pylons.length===7&&out.spans.length>=6&&out.cases>260000);
   if(key==='checkRiverRun10')assert(out.starts===4&&out.finishes===4&&out.km>32&&out.breaks===2);
-  if(key==='network10')assert(out.stations>=386&&out.walks>=840&&out.landmarks===686&&out.steps>625000&&out.paid===15);
+  if(key==='network10')assert(out.stations>=386&&out.walks>=840&&out.landmarks===690&&out.steps>625000&&out.paid===15);
   if(key==='riverChannel10')assert(out.lines.length===4&&out.samples>=17000&&out.distance>35400&&out.treeRoots>30000&&out.area===100000000);
   if(key==='checkBankTraffic10')assert(out.stats.cars===40&&out.stats.loops===5&&out.stats.frames>9200&&out.stats.crossings===18&&out.checks>550000);
   if(key==='gradeSeams10')assert(out.centres===7168&&out.slots>=76000&&out.air>9000&&out.falls>=6);
@@ -230,12 +249,14 @@ function verify(key,out,city){
   if(key==='checkPearlParks10')assert(out.landings>=12&&out.actions>=29&&out.sessions>=29&&out.steps>=150000);
   if(key==='checkPearlCruise10')assert(out.cases>23500&&out.clearance>=10.72&&out.frames>410);
   if(key==='checkShoreLanding10')assert(out.sites===74&&out.rays===592&&out.glides>=575&&out.hovered+out.touch===out.glides&&out.drop<.295);
-  if(key==='checkShoreFit10')assert(out.places===75&&out.arrivals===150&&out.racks===128&&out.products===608&&out.labels===608&&out.types===32);
+  // Each of the 34 new retail displays in the southern waterfront has three items.
+  if(key==='checkShoreFit10')assert(out.places===75&&out.arrivals===150&&out.racks===128+34&&
+    out.products===608+34*3&&out.labels===out.products&&out.visible===out.products&&out.walkups===out.products&&out.types===32);
   if(key==='clientDoors10')assert(out.towns===28&&out.walks===56&&out.ways===out.doors*2&&out.columns>=city.lots*4&&out.checks>=out.columns*3);
   if(key==='shoreLifeCheck10')assert(out.sites===74&&out.bridges===3&&out.lanes>=365&&out.duo>5600);
   if(key==='checkJadeWest10')assert(out.metrics.coverage>22000&&out.metrics.landings===33&&out.metrics.steps>=400000);
   if(key==='itineraries10')assert(out.journeys.length>=26&&out.steps>35000&&out.boardings>=38);
-  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops===686&&out.views===72);
+  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops===690&&out.views===72);
   if(key==='walkingLinks100')assert(out.samples>25000&&out.count>900&&out.links.length===2);
   if(key==='coastRideCheck'||key==='riverRideCheck')assert(out.rides.length>=8&&out.checks.clearance>90000&&out.walks.length>=10);
   if(key==='scarpCheck')assert(out.engine&&out.rocks>=40&&out.count>9000&&out.minRoad>5.5&&out.support>100);
@@ -264,7 +285,8 @@ function verify(key,out,city){
   if(key==='clients10')assert(out.sites===city.civic+6+28&&out.streets===city.streets&&out.parks===28&&out.waterWalkers===56&&out.controls>=40);
   if(key==='starParks10')assert(out.parks===5&&out.locked===3&&out.photos===5&&out.steps>110000&&out.kayak>8700);
   if(key==='wheelSky10')assert(out.poses===3840&&out.seconds===240&&out.held===1440&&out.clearance>7.8&&out.terrace===120);
-  if(key==='podium10')assert(out.sites===4&&out.rides===160&&out.counters===144&&out.items===412&&out.skywalks===8&&out.gardens===4&&out.paid>0);
+  // 119 newly accessible working floors, one ride up and one back at each.
+  if(key==='podium10')assert(out.sites===4&&out.lifts===183&&out.rides===160+2*119&&out.counters===144&&out.items===412&&out.skywalks===8&&out.gardens===4&&out.paid>0);
   if(key==='innCheck10')assert(out.rooms===8&&out.inns===2&&out.stairs>=48&&out.lifts>=18&&out.expired>=2);
   if(key==='checkPoolViews103')assert(out.frames===13&&out.photo===4&&out.draws===8&&out.skipped===5&&out.sea>=4);
   if(key==='checkFootbridge10')assert(out.count===out.sites.length&&out.count>=8);

@@ -1,0 +1,111 @@
+/* A single guest book for city outings and home visits. */
+#sheet.citySheet104{width:min(786px,94vw);max-height:92dvh;--pine:#164f4a;--dark:#163c39;--muted:#52675e;--shell:#fffaf0;--line:#d3d9c9;background:var(--shell);color:var(--dark);font-variant-numeric:tabular-nums}
+#sheet.citySheet104 header{padding:15px 24px 10px;background:var(--shell);border:0}
+#sheet.citySheet104 header small{display:none}
+#sheet.citySheet104 h2{font:700 25px/1.28 "Songti SC","STSong",serif;color:var(--dark);letter-spacing:.055em}
+#sheet.citySheet104 #close{background:#e6eddf;color:var(--pine);width:41px;height:41px}
+#sheet.citySheet104 #content{padding:0 24px 19px}
+#content .cityPage104{color:var(--dark);line-height:1.54;font-size:14px}
+#content .cityPage104 :is(button,input,select){border:1px solid var(--line);font:600 14px/1.38 system-ui;color:var(--pine);background:#fffdf7;padding:9px 14px;border-radius:10px;min-height:41px;min-width:0;box-shadow:none;letter-spacing:0;width:auto}
+#content .cityPage104 :is(input,select){font-weight:500;font-size:15px;width:100%}
+#content .cityPage104 button:hover{background:#e9f1e5;border-color:#9aab97}
+#content .cityPage104 button:is(.primary,[aria-pressed=true]){background:var(--pine);color:#fff5db;border-color:var(--pine)}
+#content .cityPage104 button:disabled{opacity:.5;cursor:default}
+#content .cityPage104 button.link{border:0;background:transparent;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#20726155;padding:6px 2px;color:#246054}
+#content .cityPage104 :is(button,input,select):focus-visible{outline:3px solid #c78f3c;outline-offset:1px}
+#content .cityPage104 small{color:var(--muted);font-size:13px;line-height:1.45}
+#content .cityTop104,#content .cityActions104,.drawing104>div{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#content .cityTop104.filter{justify-content:flex-start;margin:11px 0}
+#content .cityTop104.filter small{margin-left:auto}
+#content .cityActions104{justify-content:flex-end;margin-top:15px}
+#content .cityActions104 button.primary{margin-right:auto;padding-inline:24px}
+.cityFields104{display:grid;grid-template-columns:1.5fr 1fr 1.1fr .94fr;gap:7px}
+.cityGrid104{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:11px 0}
+#content .cityPage104 button.tile{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;color:var(--muted);text-align:left;line-height:1.5;padding:13px 15px;font-size:13px;font-weight:500;white-space:normal}
+#content .cityPage104 .tile b{font:650 16px/1.45 system-ui;color:var(--dark);grid-column:1/-1}
+#content .cityPage104 .tile strong{text-align:right;color:#92551e;font-size:14px}
+.tag104{font:650 12px/1.35 system-ui;color:#397363;grid-column:1/-1;letter-spacing:.04em}
+.nothing104{padding:20px 0;grid-column:1/-1;text-align:center}
+.houseDetail104{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:20px;margin-top:4px}
+.drawing104{background:#e8ecde;padding:12px 14px 8px;border-radius:13px}
+.drawing104>div{justify-content:center;gap:5px;margin-top:5px}
+.floor104{display:block;width:100%;height:218px;margin:0 auto;overflow:hidden}
+#content .cityPage104 h3{font:680 21px/1.42 "Songti SC","STSong",serif;color:var(--dark);margin:5px 0 10px}
+#content .cityPage104 p{font-size:14px;line-height:1.58;margin:5px 0 8px;color:var(--muted)}
+.houseInfo104 strong{color:#945720;font-size:21px}
+#content .cityPage104 .note104,.verify104{padding:11px 14px;color:#784b22;border-radius:10px;background:#fbefd6;margin-top:10px}
+@media(max-width:660px){
+ #sheet.citySheet104{width:96vw;max-height:95dvh}
+ #sheet.citySheet104 header{padding:9px 14px 5px}
+ #sheet.citySheet104 #content{padding:0 13px 15px}
+ #sheet.citySheet104 h2{font-size:22px}
+ #content .cityPage104 :is(button,input,select){padding:8px 10px}
+ #content .cityPage104 :is(input,select){font-size:16px}
+ .cityFields104{grid-template-columns:1.4fr 1fr}
+ .cityGrid104{grid-template-columns:1fr;gap:7px}
+ #content .cityPage104 button.tile{padding:11px 13px}
+ .houseDetail104{grid-template-columns:1fr;gap:10px}
+ .drawing104{padding:9px}
+ .floor104{height:min(25dvh,194px)}
+ #content .cityActions104 button.primary{padding-inline:15px}
+ #content .cityTop104.filter{gap:5px}
+ #content .cityPage104 h3{margin:3px 0 5px}
+}
+
+#content .bayLinks103{grid-template-columns:repeat(4,minmax(0,1fr))}
+#content #cityLink104{display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 4px;width:100%;background:#176359;color:#fff7df;white-space:nowrap}
+#content #cityLink104:hover{background:#1f7566}
+#content #cityLink104 span{color:#d9f5e7;font-weight:450;font-size:.78em}
+#content .cityPage104 .indexTop104>div{display:flex;gap:14px}
+.cityFind104{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#content .cityFind104 input{flex:1;min-height:45px;border-radius:11px}
+#content .cityTabs104{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:11px}
+#content .cityTabs104 button{font-size:13px;border-radius:8px;padding:7px 10px;min-height:37px}
+#content .cityPage104 button.point104{display:grid;align-items:center;grid-template-columns:42px 1fr auto;gap:10px;text-align:left;padding:14px;min-width:0;white-space:normal}
+#content .point104 .cityEmblem104{background:#e6eee3;color:#386b5d;width:42px;height:42px;display:grid;place-items:center;border-radius:50%}
+#content .cityPage104 button.point104:nth-child(4n+1) .cityEmblem104,#content .cityPage104 button.point104:nth-child(4n) .cityEmblem104{background:#faecd7;color:#986332}
+.cityLabel104{display:grid;gap:4px;min-width:0}
+#content .cityLabel104 b{font:640 16px/1.38 system-ui;color:var(--dark)}
+#content .cityLabel104 span{font:500 13px/1.4 system-ui;color:var(--muted)}
+#content .cityPage104 .cityHero104{background:#184e4b;color:#fff6e4;padding:18px 21px;border-radius:13px}
+.cityHero104>div{display:flex;align-items:center;gap:10px}
+#content .cityPage104 .cityHero104 h3{color:inherit;margin:0;font-size:21px}
+#content .cityPage104 .cityHero104 p{margin:9px 0 0;color:#deefe6;font-weight:500;font-size:15px}
+#content .cityHero104 svg{flex-shrink:0;color:#f1c582}
+#cityNote104:empty{display:none}
+#content #cityNote104{color:#973c14;margin-top:9px}
+#content .cityPage104 #cityNote104+.cityFind104{margin-top:14px}
+#levels104{display:grid;gap:6px;margin-top:10px}
+#content .cityPage104 button.floorButton104{display:grid;grid-template-columns:48px minmax(0,1fr) 22px;gap:10px;align-items:center;text-align:left;min-height:51px;white-space:normal}
+#content .cityPage104 .floorButton104 strong{font-size:17px;color:#a76120}
+#content .cityPage104 .floorButton104 small{display:block;margin-top:4px;font-weight:450}
+#content .cityPage104 .floorButton104 i{font-style:normal}
+@media(max-width:830px){
+ #content .bayLinks103 button:is(#moonDatesLink,#roadsLink103,#visitBayLink,#cityLink104){font-size:14px;display:flex;flex-direction:column;gap:3px;padding:9px 0}
+}
+@media(max-width:520px){
+ #content .bayLinks103{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #content .bayLinks103 button:is(#moonDatesLink,#roadsLink103,#visitBayLink,#cityLink104){flex-direction:row;gap:6px}
+ #content .cityPage104 .indexTop104>div{gap:9px}
+ #content .cityPage104 .indexTop104 button{font-size:13px}
+ #content .cityPage104 .cityTabs104 button{padding:7px;font-size:13px;min-height:38px}
+ #content .cityPage104 button.point104{padding:11px 13px}
+ #content .cityPage104 .indexTop104{gap:4px}
+}
+@media(max-width:370px){
+ #content .cityPage104 .indexTop104>div{gap:6px}
+ #content .cityPage104 .indexTop104 button{font-size:12px;letter-spacing:-.03em}
+}
+
+@media (min-aspect-ratio: 13/10) and (min-width: 640px){
+ body[data-activity="ridgeStudy104"] #tripTitle{left:var(--x);transform:none;min-width:0;max-width:22vw;padding:10px 15px;text-align:left}
+ body[data-activity="ridgeStudy104"] #tripFoot{left:var(--x);transform:none;text-align:left;width:min(238px,21vw)}
+ body[data-activity="ridgeStudy104"] #sessionButtons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ body[data-activity="ridgeStudy104"] #sessionButtons button{padding:9px 3px;font-size:13px;min-height:38px}
+ body[data-activity="ridgeStudy104"] #sessionHint{padding:8px 9px;font-size:12px;text-align:center;white-space:normal}
+}
+@media (max-height:530px) and (min-aspect-ratio: 13/10){
+ body[data-activity="ridgeStudy104"] #sessionHint,body[data-activity="ridgeStudy104"] #sessionButtons kbd{display:none}
+ body[data-activity="ridgeStudy104"] #sessionButtons{display:flex;flex-direction:column;align-items:stretch}
+ body[data-activity="ridgeStudy104"] #sessionButtons button{font-size:12px;min-height:30px;padding:5px}
+}

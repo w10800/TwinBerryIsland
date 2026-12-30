@@ -1301,7 +1301,15 @@ const PocketVale10=(()=>{
  far.end();mid.end();fine.end();wayside.end();canopy.end();flora.finish();
  const north=pos(-3910,417.49,25.734);
  const city=[pos(-3887.6,690.4,25.734),pos(-3887.85,645.85,25.734),pos(-3887.85,629.65,25.734)];
- const outbound=[city.at(-1),pos(-3887.85,420.713,25.734),north,...route.pts,...A.pts];
+ // Keep the transfer in the pedestrian apron. The old diagonal ran
+ // across a charging bay and its tree bed. Both directions and both
+ // navigation views use this same line, behind the parked cars.
+ const apronTurn=[
+    pos(-3887.85,420.713,25.734),pos(-3888.01,419.13,25.734),pos(-3888.64,418.22,25.734),
+    pos(-3889.49,417.69,25.734),pos(-3891.02,416.93,25.764),pos(-3892.55,416.68,25.764),
+    pos(-3903.96,416.68,25.764),pos(-3905.62,417.04,25.764),pos(-3907.57,417.35,25.764)
+ ];
+ const outbound=[city.at(-1),...apronTurn,north,...route.pts,...A.pts];
  const itinerary=[
    ['wardsail','sailWalk10',city,'穿过主路斑马线，进入归帆步行街','从归帆步行街返回观光车站'],
    ['sailWalk10','valeWing',outbound,'沿步行街向北，循木标下到蝶汀谷','经花溪南口返回归帆步行街'],

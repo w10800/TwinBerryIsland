@@ -8,7 +8,7 @@ function Twin10(ctx){
  const v=variantIndex&7,triple=!!(v&1),portal=7.94,half=2.64;
  const east=v<4;
  // The observation galleries stay clear. Metallic fins and back-painted
- // panels on closed floors continue the colours of the opposite mall.
+ // panels on remote floors continue the colours of the opposite mall.
  const [theme,N,g,delta,glass,band,accent,frame,stone]=[
   ['白帆',32,2.1,1.42,0x2b788a,0x9ab8b6,0xfff5dc,0x324d53,0xe1e5e7],
   ['澄湾',37,2.7,-1.67,0x155da6,0x6d8cad,0xd4e5f6,0x335472,0xe1e5ec],
@@ -130,7 +130,7 @@ function Twin10(ctx){
   }
  }
  // Conservative envelope of a sloping curtain bay along the mean tangent.
- // Floors seal the interior of every non-public storey, including setbacks.
+ // These panels guard the usable workplace inside each setback.
  function shield(a,b,c,d){
   const dx=b[0]-a[0]+c[0]-d[0],dz=b[2]-a[2]+c[2]-d[2],ang=atan2(-dz,dx);
   const C=cos(ang),S=sin(ang);
@@ -149,7 +149,7 @@ function Twin10(ctx){
   for(let j=0;j<16;j++){
    const k=(j+1)%16,a=r.a[j],b=r.a[k],c=s.a[k],d=s.a[j];
    shield(a,b,c,d);
-   m.face(a,b,c,d,code,bay);
+   t.office.pane(i,a,b,c,d,code);
    if(i%[4,6,5,7,5,6,3,4][v]===0){
     const A=out(d,s,.012),B=out(c,s,.012);
     m.face(up(A,-.127),up(B,-.127),B,A,accent,metal)
@@ -261,6 +261,22 @@ function Twin10(ctx){
    }
   }
  }
+ function deck104(t,y){
+    const x=t.x,z=t.south,D=2.846,W=4.676;
+    physical(m,x,z+D*.5,W,D+.006,y-.39,y,stone,travertine,'slab');
+    far.panel(x,y-.184,z+D*.5,W,.381,D,band,metal);
+    for(let i=0;i<17;i++)f.panel(x,y+.007,z+(i+.5)*D/17,W-.067,.014,D/17-.008,i%2?wood:0xa37955,oak);
+    for(let s of sides){
+       const X=x+s*W/2;
+       glazing([X,y,z],[X,y,z+D],1.434,frame,true);
+       m.pole([X,y-.311,z+D],[X,y-2.016,z],.107,gold,brushed,9)
+    }
+    glazing([x-W/2,y,z+D],[x+W/2,y,z+D],1.434,frame,true);
+    solid(x+1.044,z+1.574,.621,.772,y,y+1.773,'telescope');
+    solid(x-1.098,z+1.784,1.476,.582,y,y+.553,'bench');
+    f.panel(x-1.098,y+.484,z+1.784,1.476,.098,.582,wood,oak,.039);
+    for(let s of sides)f.panel(x-1.098+s*.55,y+.224,z+1.784,.091,.45,.461,frame,brushed)
+ }
  function crown(t,r){
   const {x,y,z,a}=r,underside=.274,roof=ctx.skin(underside),sgn=t.sign||1;
   const rim=[],inner=[],O=[x,y+[10.72,5.1,9.71,12.71,9.25,8.36,13.4,8.88][v],z];
@@ -277,7 +293,9 @@ function Twin10(ctx){
    if(v===6)lip[1]=O[1]-.688;
    inner.push(lip)
   }
+  const cover=t.office.levels[t.n-1].roof104=[];
   function roofFace(A,B,C,D,col,mat){
+   cover.push([A,B,C],[A,C,D]);
    m.face(A,B,C,D,col,mat);
    m.face(up(A,-underside),up(B,-underside),up(C,-underside),up(D,-underside),mat===softGlass?col:pearl,mat===softGlass?mat:plain);
    roof(A,B,C,D)
@@ -293,7 +311,10 @@ function Twin10(ctx){
    // Sloping upper lights above a continuous glass guard. No fictitious
    // horizontal wall projects past the stepped/swept crown silhouette.
    const waist=3.28;
-   glazing(A,B,waist,frame,true);
+   if(j===3&&t.i!==2){
+      opening(A,B,waist,0,t.x,2.775,1.133);
+      deck104(t,y)
+   }else glazing(A,B,waist,frame,true);
    m.face(up(A,waist),up(B,waist),Q,P,0x91bddf,clear);
    const n=Math.ceil(abs(Q[1]-P[1])/.42)||1;
    for(let i=0;i<n;i++){
@@ -893,7 +914,7 @@ function Twin10(ctx){
   far.panel(0,2.81,(front+rear)/2,2*a,5.62,front-rear,glass);
   far.panel(0,2.81,g,portal*2,5.62,half*2,glass);
   m.panel(0,4.936,front+.132,5.32,1.26,.136,accent,brushed);
-  R8.plaque(group,0,4.936,front+.209,name,'01   /   ATRIUM     •     '+(first+1)+'F   /   SKY MARKET',4.72,0,{bg:'#173c40',rim:'#f6ce87'});
+  R8.plaque(group,0,4.936,front+.209,towers[0].office.name+'  ·  '+towers[1].office.name,'A    /    B     •     '+(first+1)+'F    /    SKY MARKET',4.72,0,{bg:'#173c40',rim:'#f6ce87'});
   // Thin suspended blades wind around a skylight. Safe to walk under.
   for(let i=0;i<36;i++){
    const t=i*TAU/36;
@@ -985,10 +1006,10 @@ function Twin10(ctx){
  function cameraAt(pos,aim,fov){
   Trips.gaze(world(...pos),world(...aim),fov)
  }
- function lookout(label,pos,heading,angle=-.138,wide=61){
+ function lookout(label,pos,heading,angle=-.138,wide=61,scope104=false){
   let lens=0;
   const zoom=[wide,34,16],title=city+' · '+label;
-  Trips.begin({kind:'twinScope',title,buttons:[
+  Trips.begin({kind:'twinScope',title,...(scope104?{scope104:true}:{}),buttons:[
    ['KeyQ',()=>['广角','中焦','远摄'][lens],()=>{lens=(lens+1)%3}],
    ['KeyF','拍照',()=>Trips.snapshot(title),'main'],['KeyE','离开',()=>Trips.leave()]],
    tick(){Trips.status(label+'　'+zoom[lens]+'°','拖动环顾，切换焦段。拍下的照片会收进纪念册。')},
@@ -1092,24 +1113,9 @@ function Twin10(ctx){
   }
   if(i===0&&t.i!==3){
    m.panel(x,y+4.063,z+.089,3.785,.997,.115,accent,brushed);
-   R8.plaque(group,x,y+4.063,z+.15,t.key+' 座  ·  '+t.n+' 层',t.open.map(k=>k+1+'F').join('     /     '),3.55,0,{bg:'#20393b'})
+   R8.plaque(group,x,y+4.063,z+.15,t.office.name,t.key+'    /    1 — '+t.n+' F',3.55,0,{bg:'#20393b'})
   }
-  const label=k=>k===0?'采光大堂':k===first?'空中市集 · '+['咖啡','纪念品','花茶','书吧'][t.i]:k===second?'双桥画廊':'云冠观景台';
-  const ride=k=>{
-   // Lift10 displays array indices. Keep *all* physical storeys, advertise
-   // only reachable landings, and never renumber the upper floors to 2..4.
-   const yaw=localYaw(x,y,t.stop);
-   const stops=H.slice(0,t.n).map(h=>{
-    const p=world(x,h,t.stop);
-    return {x:p.x,y:p.y,z:p.z,yaw,pitch:-.056}
-   });
-   return Lift10.ride({id:lot+'-'+t.key,title:city+' · '+t.key+' 座',stops,
-    from:i+1,to:k+1,half:1.115,depth:1.51,clearance:z-t.north+.84,slack:1.04})
-  };
-  ctx.action(x,y,t.stop,2.217,t.key+' 座电梯 · '+(i+1)+'F',()=>{
-   Trips.pick(name+' · '+t.key+' 座','当前 '+(i+1)+'F，选择直达楼层。',t.open.map(k=>[
-    (k+1)+'F　'+label(k),k===i?'本层':k===t.n-1?'望远镜与摄影':k===0?'通往主街和建筑沙盘':'沿连廊步行换塔',()=>ride(k),k===i]))
-  })
+  ctx.action(x,y,t.stop,2.217,t.key+' 座电梯 · '+(i+1)+'F',()=>TwinOffices104.select(t.office,i))
  }
  function planter(x,y,z,r,tree=false){
   const h=tree?.719:.57,n=tree?14:10;
@@ -1159,11 +1165,20 @@ function Twin10(ctx){
     far.face(point(i,2.066,3.48),point(i+1,2.066,3.48),[x,y+4.51,z],[x,y+4.51,z],leaf[1])
    }
   }
-  for(let i=0;i<15;i++){
-   const a=i*2.399,dx=cos(a),dz=sin(a),s=i%4,r1=r*(.97-.113*s),w=r*.185,top=h+.403+s*.205;
-   const A=[x,y+h,z],B=[x+dx*r1,y+top,z+dz*r1],tip=[x+dx*r1*.584,y+top+.18,z+dz*r1*.584];
-   for(const k of sides)f.face(A,[x+.45*dx*r1+k*w*dz,y+top-.179,z+.45*dz*r1-k*w*dx],B,tip,leaf[(i+(k>0?2:1))%4])
+  // Ribbed leaves with a rising petiole, broad centre, and a turned-down tip.
+  for(let i=0;i<18;i++){
+     const a=i*2.399+v*.38,K=hash(i,z),S=hash(x,i),R=r*(.61+.393*K),rise=r*(.61+1.223*S),droop=rise*(.37+.326*K);
+     const p=(u,b)=>{
+        const w=(.011+r*.179*sin(PI*u)**.69)*b*(1+.14*cos(u*10+i));
+        const d=.098*r+R*u,turn=a+.401*sin(u*2+i);
+        return [x+cos(turn)*d+w*sin(turn),y+h-.025+rise*(2*u-u*u)-droop*u**3+.057*abs(b)*sin(PI*u),z+sin(turn)*d-w*cos(turn)]
+     };
+     for(let k=0;k<8;k++){
+        const u=k*.125,w=u+.125;
+        for(let side of sides)f.face(p(u,0),p(u,side),p(w,side),p(w,0),leaf[(i+(side<0?1:0))%4],plain)
+     }
   }
+
  }
  function seat(x,y,z,s,wide=false){
   const w=wide?3.72:2.44;
@@ -1284,8 +1299,7 @@ function Twin10(ctx){
  function gallery(t,k){
   alcoves(t,k);
   const y=H[k],s=t.sign||1,x=t.x-s*(t.sign?3.54:3.162),z=t.z+(t.sign?4.87:4.019);
-  seat(x,y,z,1);
-  planter(x-1.924*s,y,z,.514);
+  if(k!==t.n-1){seat(x,y,z,1);planter(x-1.924*s,y,z,.514)}
   if(k===0||k===second){
    ctx.action(x,y,z+1.08,1.508,k===0?'落座 · 看庭院':'临窗 · 俯瞰街区',
     ()=>lookout(city+' · '+t.key+' 座窗边',[x,y+1.337,z+.192],s*.135,k===0?-.063:-.351));
@@ -1294,7 +1308,7 @@ function Twin10(ctx){
    solid(x+1.62*s,z+.718,.794,.794,y,y+.79,'seat')
   }
   if(k===first)market(t);
-  if(k===t.n-1||k===second||k===0){
+  if(k!==t.n-1&&(k===second||k===0)){
    const u=t.x+(t.sign||1)*(t.sign?4.79:3.315),w=t.z+(t.sign?4.34:3.05);
    planter(u,y,w,.727)
   }
@@ -1309,7 +1323,7 @@ function Twin10(ctx){
     f.pole([X+.118*k,y+1.526,Z+.381],[X+.118*k,y+1.561,Z+.516],.153,accent,brushed,14)
    }
    solid(X,Z,.559,.968,y+1.119,y+1.728);
-   ctx.action(X,y,Z-.93,1.801,t.key+' 座 · 城市望远镜',()=>lookout(t.key+' 座 · 云冠',[X,y+1.572,Z+.586],0,-.146,57))
+   ctx.action(X,y,Z-.93,1.801,t.key+' 座 · 城市望远镜',()=>lookout(t.key+' 座 · 云冠',[X,y+1.572,Z+.586],0,-.146,57,true))
   }
  }
  function plaza(){
@@ -1434,6 +1448,13 @@ function Twin10(ctx){
    {x:101.37,z:back-10.71,rx:6.931,rz:10.71,n:[10,11,9,12][v],i:5}
   ];
   // Cantilevered podium fascia and a continuous band of sheltered retail.
+  for(const wing of wings){
+    const key=wing.i===4?'E':'F',title=TwinDesk104.profile(ctx.town.key,key).name;
+    m.panel(wing.x,4.562,front+.094,5.113,1.112,.112,ink,brushed);
+    R8.plaque(group,wing.x,4.562,front+.161,title,key+'   /   '+wing.n+' F',4.191,0,{bg:'#163f42'})
+  }
+  m.panel(84,4.96,front+.059,4.284,.728,.139,ink,brushed);
+  R8.plaque(group,84,4.96,front+.141,D.office.name,'D   /   '+D.n+' F',3.074,0,{bg:'#163f42'});
   physical(m,84,z,49.64,depth+.078,h,h+.478,0xb2c3d2,metal,'slab');
   physical(m,84,front+.532,50.01,1.144,h+.092,h+.412,frame,metal,'slab');
   far.panel(84,h+.169,z+.511,50,.477,depth+1.113,accent,metal);
@@ -1509,6 +1530,9 @@ function Twin10(ctx){
    }
    return a
   });
+  t.key=i===4?'E':'F';t.sign=flip;t.open=[];
+  t.lz=z-rz+2.8955;t.stop=t.lz+1.51;
+  t.office=TwinOffices104.create(ctx,t,levels,rings,first,second,bay,clear);
   for(let j=0;j<n;j++){
    const r=rings[j],s=rings[j+1],bottom=levels[j],top=levels[j+1];
    const code=bayCode(t,bottom,top-bottom);
@@ -1518,7 +1542,7 @@ function Twin10(ctx){
      if(k===2)opening(a,b,top-.237,0,x,4.462,2.18);
      else glazing(a,b,top-.237,frame)
     }else{
-     shield(a,b,c,d);m.face(a,b,c,d,code,bay)
+     shield(a,b,c,d);t.office.pane(j,a,b,c,d,code)
     }
     const l=out(d,t,.051),u=out(c,t,.051),wide=k%3===2;
     m.face(l,u,c,d,stone,metal);
@@ -1533,10 +1557,10 @@ function Twin10(ctx){
       f.panel(pt[0],pt[1]+step/2,pt[2],.055,step,.055,accent,metal)
      }
     }
-    if(j===0||j===n-1){
+    {
      const o=[x,top,z];
      m.face(o,c,d,d,stone,travertine);
-     if(j===0)m.face(up(o,-.237),up(c,-.237),up(d,-.237),up(d,-.237),pearl,plain);
+     m.face(up(o,-.237),up(c,-.237),up(d,-.237),up(d,-.237),pearl,plain);
      if(j===n-1)far.face(o,c,d,d,band,metal)
     }
     const o=[x,top,z];
@@ -1547,6 +1571,7 @@ function Twin10(ctx){
     }
    }
   }
+  t.office.finish();
   const high=levels[n];
   physical(m,x,z,rx*.994,rz*.983,high,high+1.681,band,metal);
   far.panel(x,high+.84,z,rx,1.681,rz,band,metal);
@@ -1573,19 +1598,17 @@ function Twin10(ctx){
   seat(x+flip*3.286,0,z+4.141,1);
   planter(x-flip*3.661,0,z+4.203,.73);
   physical(f,x,z-rz+1.84,4.81,2.111,0,5.988,wood,oak);
-  for(let k=-8;k<=8;k++){
-   f.panel(x+.257*k,3.211,z-rz+2.921,.076,5.331,.085,accent,metal)
-  }
   for(const s of sides)planter(x+3.89*s,0,z-rz+2.84,.871)
  }
 
  const frontEdge=15.26;
  for(const t of towers){
   const rings=Array.from({length:t.n},(_,i)=>ring(t,i));
+  t.office=TwinOffices104.create(ctx,t,H.slice(0,t.n+1),rings.map(r=>r.a),first,second,bay,clear);
   distant(t,rings);filigree(t,rings);lower(t,rings);
   for(let i=0;i<t.n;i++){
    const r=rings[i],opening=t.open.includes(i);
-   if(i)slab(r,t.open.includes(i-1),opening);
+   if(i)slab(r,true,true);
    else for(let j=0;j<16;j++){
     const p=[r.x,.009,r.z],q=up(r.a[(j+1)%16],.009),s=up(r.a[j],.009);
     m.face(p,q,s,s,stone,travertine)
@@ -1595,9 +1618,12 @@ function Twin10(ctx){
    else sealed(t,r,rings[i+1],i);
    if(opening){lift(t,i);gallery(t,i)}
   }
+  t.office.finish()
  }
  if(east)eastCourt();
  hall();bridge(first);bridge(second);lensHunt();plaza();
+ TwinOffices104.links(ctx,towers,g,H,first,second);
  ctx.action(0,H[first],g+.52,1.792,'空中市集 · 街景取景窗',
    ()=>lookout('市集连廊',[0,H[first]+1.677,g+.678],0,-.313));
+ return {towers:TwinOffices104.towers.filter(o=>o.site===lot),first:first+1,second:second+1}
 }

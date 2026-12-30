@@ -21,6 +21,9 @@ async function network(){
  }
  const pkt={id:sessionToken,x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,speed:state.speed,boat:state.boat,parked:!!state.paddled,bx:myBoat.x,bz:myBoat.z,byaw:myBoat.yaw,
   trip:Trips.net(),wave:state.wave>tm,chat:state.chatUntil>tm?state.chat:'',seq:state.chatId,mode:travelMode(),warp:state.warp,open:flight.unfold,bank:state.bank,vy:state.travel==='wing'?flight.tilt:fall,stamps:Array.from(state.seen)};
+ if(pkt.mode==='跳跃'&&typeof hop104!=='undefined'&&hop104.boost>0){
+    pkt.second=hop104.boost;pkt.kickFrom=hop104.takeoff
+ }
  Object.assign(pkt,Citizen.packet());
  pkt.outfit=civicSpec.items[Citizen.profile.wear]?.cloth||0;
  pkt.appearance=Citizen.profile.appearance;
@@ -41,6 +44,7 @@ async function network(){
    if(s.peer&&!state.peer)toast(peerNow()+'已到岛上 · T 键打招呼',3);
    if(!s.peer&&state.peer)toast('同伴暂时离开了岛。');
    state.peer=s.peer;state.ping=performance.now()-tm;
+   if(state.peer)state.peer.received104=performance.now();
    state.localLoadUntil=s.localLoad&&!s.peer?performance.now()+480:0;
    state.timeDiff=s.time-state.time;Trips.sync(s.time,state.ping);Trips.seenRemote();
    if(pendingDusk===sentDusk)pendingDusk=null;

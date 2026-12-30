@@ -1,0 +1,72 @@
+{
+  "seat": {
+    "vertices": 1484,
+    "triangles": 1328,
+    "minArea": 1.0005057588397784e-05,
+    "lower": 0.0,
+    "upper": 1.0049999952316284,
+    "slots": [
+      "bronze",
+      "deep",
+      "edge",
+      "pad",
+      "stitch",
+      "wood"
+    ]
+  },
+  "gate": {
+    "vertices": 1426,
+    "triangles": 1080,
+    "minArea": 9.679824734297416e-06,
+    "lower": 0.0,
+    "upper": 1.4800000190734863,
+    "slots": [
+      "blue",
+      "bronze",
+      "deep",
+      "edge",
+      "glass",
+      "glass2",
+      "ink",
+      "rubber",
+      "shell",
+      "window"
+    ]
+  },
+  "desk": {
+    "vertices": 4280,
+    "triangles": 2848,
+    "minArea": 8.000002586101585e-06,
+    "lower": 0.0,
+    "upper": 1.4759999513626099,
+    "slots": [
+      "blue",
+      "deep",
+      "edge",
+      "glass",
+      "ink",
+      "signal",
+      "wood"
+    ]
+  },
+  "coach": {
+    "vertices": 5740,
+    "triangles": 4376,
+    "minArea": 2.5800040841165897e-06,
+    "lower": 0.0,
+    "upper": 0.42499998211860657,
+    "slots": [
+      "blue",
+      "deep",
+      "edge",
+      "glass",
+      "ink",
+      "rubber",
+      "shell",
+      "signal",
+      "stitch",
+      "stop",
+      "window"
+    ]
+  }
+}

@@ -106,6 +106,7 @@ def new_player(uid, cfg, now):
     return {
         "id": uid, "name": "游客", "guest": True, "wear": "", "appearance": {},
         "cash": start["cash"], "bank": start["bank"],
+        "terms": [], "interestCredit": 0,
         "energy": start["energy"], "hunger": start["hunger"],
         "inventory": start["inventory"].copy(), "luggage": {}, "postcards": [],
         "hotel": None, "home": "",
@@ -117,7 +118,7 @@ def new_player(uid, cfg, now):
 
 
 def new_world():
-    return {"revision": 1, "plots": [], "rooms": []}
+    return {"revision": 1, "plots": [], "rooms": [], "deeds": {}}
 
 
 def validate_blueprint(bp):
@@ -274,6 +275,9 @@ def advance(world, p, now, cfg):
     p["appearance"] = appearance(p.get("appearance"), cfg)
     p.setdefault("luggage", {})
     p.setdefault("postcards", [])
+    world.setdefault("deeds", {})
+    p.setdefault("terms", [])
+    p.setdefault("interestCredit", 0)
     # Wall time drives the economy. Moving the sky clock cannot accelerate a job.
     for key, last, step in [("energy", "_rested", 75), ("hunger", "_fed", 48)]:
         elapsed = max(0, now - p[last])
@@ -307,12 +311,45 @@ def advance(world, p, now, cfg):
             v["sold"] += n
 
 
-def transact(world, p, action, args, now, cfg, find_resident=None):
+def held(p):
+    return sum(t["amount"] for t in p["terms"])
+
+
+def bank_room(p):
+    # Reserve room for every principal and every funded coin of interest.
+    return MAX_BALANCE - p["bank"] - sum(t["amount"] + t["interest"] for t in p["terms"])
+
+
+def fund_terms(p, now, policy, spent=0):
+    # A share of NPC purchases can return as interest. No income from
+    # recycling deposits, player trades, transfers, or closing a term early.
+    unit = policy["spendPerCoin"]
+    p["interestCredit"] = min(MAX_BALANCE * unit, p["interestCredit"] + spent)
+    for t in p["terms"]:
+        if t["opened"] <= now < t["until"]:
+            n = min(t["ceiling"] - t["interest"], p["interestCredit"] // unit, max(0, bank_room(p)))
+            t["interest"] += n
+            p["interestCredit"] -= n * unit
+
+
+def record_money(p, now, label, cash, bank, fixed):
+    delta, change, saving = p["cash"] - cash, p["bank"] - bank, held(p) - fixed
+    if delta or change or saving:
+        p["ledger"].insert(0, {"at": now, "label": label, "delta": delta, "bankDelta": change,
+                               "fixedDelta": saving, "cash": p["cash"], "bank": p["bank"], "fixed": held(p)})
+        del p["ledger"][80:]
+    p["revision"] += 1
+    return {"message": label + ("　" + ("+" if delta > 0 else "") + str(delta) if delta else ""),
+            "delta": delta, "bankDelta": change, "fixedDelta": saving}
+
+
+def transact(world, p, action, args, now, cfg, find_resident=None, companion=None):
     """Apply one validated request to a copy. The caller atomically commits it."""
     require(isinstance(args, dict), "请检查输入内容。", "INPUT")
     item, plot_id = args.get("item"), args.get("id")
     plots, items, limits = world["plots"], cfg["items"], cfg["limits"]
-    cash_before, bank_before = p["cash"], p["bank"]
+    cash_before, bank_before, fixed_before = p["cash"], p["bank"], held(p)
+    policy = cfg["wealth"]
 
     def qty():
         return integer(args.get("qty", 1), 1, limits["order"])
@@ -320,7 +357,7 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
     def money(delta, bank=0):
         require(p["cash"] + delta >= 0, "钱包余额不足，可取款或先去完成委托。", "CASH")
         require(p["bank"] + bank >= 0, "存款不足。", "BANK")
-        require(max(p["cash"] + delta, p["bank"] + bank) <= MAX_BALANCE,
+        require(p["cash"] + delta <= MAX_BALANCE and bank <= bank_room(p),
                 "账户额度已满。", "LIMIT")
         p["cash"] += delta
         p["bank"] += bank
@@ -364,11 +401,76 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
                                 "stock", "unstock", "settle", "trade", "produce", "collect"):
         raise Denied("请先注册或登录，才能使用共享地块与玩家商店。", "REGISTER")
 
-    if action in ("deposit", "withdraw"):
+    if action in ("termOpen", "termRedeem", "transfer", "buyResidence", "returnResidence", "lockResidence") or (
+            action in ("deposit", "withdraw") and "revision" in args):
+        require(integer(args.get("revision"), 1, 2**53 - 1) == p["revision"],
+                "账户已更新，请核对后再确认。", "STALE")
+
+    if action in ("buyResidence", "returnResidence", "lockResidence"):
+        require(not p["guest"], "请先注册或登录岛民账户。", "REGISTER")
+        price, title = lookup(cfg["apartments"], plot_id)
+        deeds = world.setdefault("deeds", {})
+        record = deeds.get(plot_id)
+        if action == "buyResidence":
+            require(set(args) == {"id", "revision"}, "购房价格由房源目录确定。", "INPUT")
+            require(record is None, "这套房已经售出，请重新选房。", "OCCUPIED")
+            paid = min(p["cash"], price)
+            money(-paid, paid-price)
+            deeds[plot_id] = {"owner": p["id"], "price": price, "at": now,
+                              "private": False, "_wallet": paid}
+            label = "购房 · " + title
+        else:
+            require(record and record["owner"] == p["id"], "只有住户可以操作这套房。", "OWNER")
+            if action == "returnResidence":
+                require(set(args) == {"id", "revision"}, "请先确认房源。", "INPUT")
+                paid = record.get("_wallet")
+                require(type(paid) is int and 0 <= paid <= record["price"], "付款记录不完整，房产已保留。", "RECORD")
+                money(paid, record["price"]-paid)
+                del deeds[plot_id]
+                label = "退房 · " + title
+            else:
+                require(type(args.get("private")) is bool, "请指定开放状态。", "INPUT")
+                record["private"] = args["private"]
+                label = ("暂不接待" if record["private"] else "开放参观") + " · " + title
+    elif action in ("deposit", "withdraw"):
         amount = integer(args.get("amount"))
         bank = amount if action == "deposit" else -amount
         money(-bank, bank)
         label = "存款" if bank > 0 else "取款"
+    elif action == "termOpen":
+        plan = lookup(policy["plans"], args.get("plan"))
+        amount = integer(args.get("amount"), policy["minimum"])
+        require(len(p["terms"]) < policy["maxTerms"], "请先取回一笔定存。", "LIMIT")
+        money(0, -amount)
+        p["terms"].append({"id": p["revision"], "plan": args["plan"], "amount": amount,
+                           "opened": now, "until": now + plan["seconds"], "interest": 0,
+                           "ceiling": min(policy["maxBonus"], amount * plan["percent"] // 100)})
+        fund_terms(p, now, policy)
+        label = "转入定存 · " + plan["name"]
+    elif action == "termRedeem":
+        key = integer(plot_id, 1, 2**53 - 1)
+        term = next((t for t in p["terms"] if t["id"] == key), None)
+        require(term is not None, "这笔定存已取回或不存在。", "TERM")
+        mature = now >= term["until"]
+        require(mature or args.get("early") is True, "尚未到期，提前支取将放弃利息。", "EARLY")
+        p["terms"].remove(term)
+        interest = term["interest"] if mature else 0
+        money(0, term["amount"] + interest)
+        if not mature:
+            fund_terms(p, now, policy, term["interest"] * policy["spendPerCoin"])
+        label = ("到期支取 · 利息 +" + str(interest)) if mature else "提前支取 · 仅本金"
+    elif action == "transfer":
+        require(not p["guest"], "转账需要双方登录岛民账户。", "REGISTER")
+        amount = integer(args.get("amount"))
+        target = integer(args.get("to"), 1, 2**53 - 1)
+        require(companion and not companion["guest"] and p["id"] != target == companion["id"]
+                and args.get("name") == companion["name"], "同伴已离线或变更，请重新核对收款人。", "PEER")
+        before = companion["cash"]
+        require(before + amount <= MAX_BALANCE, "同伴钱包额度不足，未转账。", "LIMIT")
+        money(-amount)
+        companion["cash"] += amount
+        record_money(companion, now, f'转入 · {p["name"]} #{p["id"]}', before, companion["bank"], held(companion))
+        label = f'转出 · {companion["name"]} #{target}'
     elif action in ("dress", "wear"):
         label = "换回原装"
         if item != "":
@@ -464,6 +566,10 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
         if p["hotel"] and key == p["hotel"]["id"]:
             label = "客房休息"
             recover(100, 22)
+        elif key in cfg.get("apartments", {}):
+            require(world.get("deeds", {}).get(key, {}).get("owner") == p["id"], "需要自己的家门钥匙。", "OWNER")
+            label = "回家休息"
+            recover(80, 8)
         else:
             v = shared()
             require(v["kind"] in ("house", "shop"), "这里没有可休息的住所。", "PLOT")
@@ -624,15 +730,12 @@ def transact(world, p, action, args, now, cfg, find_resident=None):
     else:
         raise Denied("未知操作。", "UNKNOWN")
 
-    delta = p["cash"] - cash_before
-    bank_delta = p["bank"] - bank_before
-    if delta or bank_delta:
-        p["ledger"].insert(0, {"at": now, "label": label, "delta": delta, "bankDelta": bank_delta,
-                               "cash": p["cash"], "bank": p["bank"]})
-        del p["ledger"][80:]
-    p["revision"] += 1
-    return {"message": label + ("　" + ("+" if delta > 0 else "") + str(delta) if delta else ""),
-            "delta": delta, "bankDelta": bank_delta}
+    if action in ("buy", "service", "checkin", "stash") and cash_before > p["cash"]:
+        fund_terms(p, now, policy, cash_before - p["cash"])
+    result = record_money(p, now, label, cash_before, bank_before, fixed_before)
+    if action in ("buyResidence", "returnResidence"):
+        result["message"] = label + "　" + format(result["delta"] + result["bankDelta"], "+d")
+    return result
 
 
 def set_position(p, pos):
@@ -712,6 +815,8 @@ class Accounts:
         self.lock = threading.RLock()
         self.guards = defaultdict(deque)
         self.sessions = {}
+        self.seat_keys = {}
+        self.live_pair = None
         self.crypto_slots = threading.BoundedSemaphore(2)
         self.clock = WorldClock()
         root = folder if folder is not None else local_path()
@@ -798,11 +903,13 @@ class Accounts:
             for key, (_, _, issued, last) in list(self.sessions.items()):
                 if now - issued >= SESSION_LIFETIME or now - last >= IDLE_LIMIT:
                     del self.sessions[key]
+                    self.seat_keys.pop(key, None)
             data = self.sessions.get(token)
             if not data or data[1] != client:
                 return None
             if remove:
                 del self.sessions[token]
+                self.seat_keys.pop(token, None)
             else:
                 self.sessions[token] = (*data[:3], now)
             return data[0]
@@ -811,9 +918,12 @@ class Accounts:
         with self.lock:
             self.session(token, client, now, True)
             if len(self.sessions) >= MAX_SESSIONS:
-                del self.sessions[min(self.sessions, key=lambda k: self.sessions[k][3])]
+                oldest = min(self.sessions, key=lambda k: self.sessions[k][3])
+                del self.sessions[oldest]
+                self.seat_keys.pop(oldest, None)
             fresh = secrets.token_urlsafe(32)
             self.sessions[fresh] = (uid, client, now, now)
+            self.seat_keys[fresh] = secrets.token_hex(16)
             return fresh
 
     def _password(self, payload, ip, registration):
@@ -853,7 +963,26 @@ class Accounts:
             return None
         return (row[0], json.loads(row[1])["name"]) if row else None
 
-    def apply(self, db, p, world, payload, now):
+    def peer(self, db, token, p):
+        # Called under the accounts lock after session expiry/rotation.
+        # A presence tag never authorizes a debit. Only the caller's
+        # HttpOnly session can do that. Neither balances nor names use /sync.
+        if p["guest"] or not self.live_pair:
+            return None
+        keys = self.live_pair()
+        mine = self.seat_keys.get(token)
+        if not keys or not mine or mine not in keys or keys[0] == keys[1]:
+            return None
+        other = keys[1] if keys[0] == mine else keys[0]
+        for session, key in self.seat_keys.items():
+            if key == other:
+                uid = self.sessions[session][0]
+                resident = self.find_resident(db, uid) if uid != p["id"] else None
+                if resident:
+                    return {"id": uid, "name": resident[1]}
+        return None
+
+    def apply(self, db, p, world, payload, now, token=""):
         ticket = string(payload.get("requestId"), 72)
         require(TICKET.fullmatch(ticket), "无效的请求编号。", "INPUT")
         action = string(payload.get("action"), 30)
@@ -874,8 +1003,14 @@ class Accounts:
         if row:
             require(row[0] == operation, "请求编号已被使用。", "REPLAY")
             return {**json.loads(row[1]), "replayed": True}
+        # Receipt lookup precedes the presence check, so a lost reply can
+        # be acknowledged even if either seat has reconnected or departed.
+        peer = self.peer(db, token, p) if action == "transfer" else None
+        other = self.get_profile(db, peer["id"]) if peer else None
         result = transact(world, p, action, args, now, self.cfg,
-                          lambda target: self.find_resident(db, target))
+                          lambda target: self.find_resident(db, target), other)
+        if other is not None:
+            self.commit(db, other, now)
         db.execute("INSERT INTO receipt(uid,ticket,operation,result,saved) VALUES(?,?,?,?,?)",
                    (p["id"], ticket, operation, compact(result), now))
         return result
@@ -951,14 +1086,16 @@ class Accounts:
                 if op in ("act", "save"):
                     require(type(payload.get("actor")) is int and payload.get("actor") == p["id"], "当前账户已更改，请刷新。", "ACTOR")
                     if op == "act":
-                        result = self.apply(db, p, world, payload, now)
+                        result = self.apply(db, p, world, payload, now, token)
                     else:
                         result = set_position(p, payload.get("position"))
                 elif op not in ("login", "logout", "register", "init", "state"):
                     raise Denied("未知请求。", "UNKNOWN")
                 if op == "register" or previous_profile != compact(p):
                     self.commit(db, p, now)
-                if prior != world_header(world):
+                peer = None if assign else self.peer(db, token, p)
+                transferred = op == "act" and payload.get("action") == "transfer" and not result.get("replayed")
+                if transferred or prior != world_header(world):
                     world["revision"] += 1
                     db.execute("UPDATE island SET payload=? WHERE id=1", (compact(world),))
             self.revision = world["revision"]
@@ -966,6 +1103,8 @@ class Accounts:
             return {
                 "ok": True, "message": "", **result,
                 "serverTime": self.timestamp(), "revision": self.revision,
+                "seatKey": "" if p["guest"] else self.seat_keys[cookie or token], "companion": peer,
                 "profile": public_dict(p), "plots": public_plots(world["plots"], payload.get("knownDesigns")),
                 "rooms": [public_dict(r) for r in world["rooms"]],
+                "deeds": {k: public_dict(v) for k, v in world.get("deeds", {}).items()},
             }, cookie

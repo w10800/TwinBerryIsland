@@ -122,5 +122,6 @@ function HouseTeams103(stay){
        desk(a.key,a.x+7.674,p.y,a.z+1.877,0,'店员','欢迎来'+a.name+'。电梯前可以查看每一层的主题，二层连廊连着三座馆。',502,1315,j?2:1)
     }
  }
+ if(typeof School104!=='undefined')School104.populate(stay,posts);
  return posts
 }

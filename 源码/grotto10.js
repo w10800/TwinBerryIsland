@@ -134,11 +134,13 @@ const Grotto10=(()=>{
      vec3 a10=inverseTransformDirection(normalize(vNormal),viewMatrix);
      vec3 b10=abs(a10); b10=b10*b10*b10; b10/=max(.001,dot(b10,vec3(1.)));
      vec3 dust10=texture2D(gtDust,p10.xz*.024+p10.y*.0061).rgb;
-     p10.y+=.16*p10.x+.63*sin(.367*p10.z)+1.39*dust10.r;
+     p10.y+=.118*p10.x+.37*sin(.367*p10.z)+.67*dust10.r;
      vec3 u10=p10*vec3(.146,.239,.147);
      vec3 aTex=texture2D(gtStrata,u10.zy).rgb*b10.x+texture2D(gtStrata,u10.xz).rgb*b10.y+texture2D(gtStrata,u10.xy).rgb*b10.z;
      float grit10=texture2D(gtDust,u10.xz*.873+u10.y*.63).g;
-     float vein10=pow(max(.0,cos(p10.y*3.9+grit10*2.21)),7.);
+     float vein10=pow(max(.0,cos(p10.y*3.56+grit10*.87+sin(.81*p10.y))),7.);
+     float waterMark=1.-smoothstep(.034,.89,abs(138.59-geo10.y)+.19*grit10);
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.337,.641,.613),waterMark);
      float flint10=clamp(dot(aTex,vec3(.92,1.84,1.14)),.32,1.64);
      diffuseColor.rgb*=flint10*(.59+.53*grit10+.29*vein10+.21*dust10.x)*mix(vec3(.79,.826,.904),vec3(1.09,1.,.81),dust10.y);
     `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -153,9 +155,9 @@ const Grotto10=(()=>{
      float pool=exp(-.1*abs(g.y-138.55))*exp(-.0011*(g.x+1177.)*(g.x+1177.));
      float caustics=sin(g.x*2.1+g.y+sin(g.z*3.8+gtTime*1.18))+cos(g.z*2.31-g.y+sin(g.x*1.51-gtTime));
      float spot=pow(max(.0,cos(g.x*.493+.7*sin(g.z*.35))),5.);
-     float lamp=exp(-.158*abs(g.y-152.44))*(.321+.594*spot);
+     float lamp=exp(-.116*abs(g.y-152.44))*(.241+.648*spot);
      float ledge=(.227+.197*cos(g.x*.217+g.z*.094))*(.49+.42*abs(nn.z));
-     float ambient=(.086+.068*nn.y+.081*abs(nn.z))*(.48+.52*daytime);
+     float ambient=(.143+.079*nn.y+.084*abs(nn.z))*(.48+.52*daytime);
      vec3 local=vec3(.57,.764,.935)*ambient + vec3(.41,.816,.852)*pool*(.438+.79*pow(max(.0,caustics*.5),5.))
         +vec3(1.,.582,.28)*(lamp+ledge*.81) + vec3(.694,.884,1.)*lightShaft*(.66+.48*nn.y)*daytime;
      vec3 vdir=normalize(vViewPosition);
@@ -320,77 +322,97 @@ const Grotto10=(()=>{
   }
   m.end()
  }
- // Each accretion has a lobed cross section, runnels, a tapered tip and
- // uneven bedding. A shared batch per material avoids draw calls per spike.
- function flute(m,x,y,z,r,h,seed,col,solid=true,drip=false){
-  const N=drip?7:10,J=drip?6:7,lean=.31*(hash(seed,14)-.5),twist=.58*(hash(seed,1)-.5);
-  let before;
-  for(let j=0;j<=J;j++){
-   const t=j/J,ring=[];
-   const a=drip?pow(1-t,.841)*(.83+.21*cos(t*TAU))+.018:pow(1-t,.294)*(.781+.226*cos(t*9+seed))+.073;
-   for(let i=0;i<N;i++){
-    const v=i*TAU/N+.147*t,w=a*r*(.711+.32*hash(seed,i)+.111*sin(t*22+2*i));
-    ring.push([x+w*cos(v)+lean*r*t,y+h*(t+(j>0&&j<J?.047*sin(i*5.+seed+j):0)),z+w*sin(v)+twist*r*t])
-   }
-   if(before)for(let i=0;i<N;i++){
-    const k=(i+1)%N;
-    m.face(before[i],ring[i],ring[k],before[k],col,rock)
-   }
-   before=ring
-  }
-  for(let j=1;j<N-1;j++)m.face(before[0],before[j],before[j+1],before[0],col,rock);
-  if(solid){
-   const y0=min(y,y+h),y1=max(y,y+h);
-   bounds10(x,z,max(.119,r*1.167),max(.124,r*1.163),y0,y1,drip?'speleothem':'crag')
-  }
+ // The joint lines under the actual DEM skin and the concave roof share
+ // its diagonal. Attach to this surface, including on the steep saddle.
+ function underside104(x,z){
+   const u=(x-lo)/cell,w=(z-z0)/cell,i=Math.floor(u),j=Math.floor(w),q=tiles.get(idx(i,j));
+   if(!q)return null;
+   const [a,b,c,d]=q.v,r=u-i,s=w-j;
+   return r>s?a.b+r*(b.b-a.b)+s*(c.b-b.b):a.b+s*(d.b-a.b)+r*(c.b-d.b)
  }
+ const minerals104=[];
  function mineral(){
-  // Folded travertine ribbons follow the fractures in the limestone.
-  const m=zone('峡壁 · 石帘和石柱',-1185,156,-718,173),small=zone('石幔 · 垂滴',-1180,153,-718,117);
-  // Cover the interior banks with the same section and triangle diagonal
-  // as the original two-metre DEM. No change to the underlying surface.
-  const floorVertex=(x,z)=>[x,M.height(x,z)+.084,z];
-  for(let x=lo;x<hi;x+=2)for(let z=-748;z< -684;z+=2){
-   if(abs(z+1-curve(x+1))>radius(x+1)+3.45)continue;
-   m.face(floorVertex(x,z),floorVertex(x,z+2),floorVertex(x+2,z+2),floorVertex(x+2,z),0x756958,rock)
-  }
-  for(let i=0;i<103;i++)for(let k of [-1,1]){
-   const id=i*2+k*49,x=lo+1.862+1.43*i+.647*hash(i,k),a=center(x),w=radius(x);
-   const r=.932+hash(id,47)*1.51,z=a.z+k*(w*.918+.723*hash(id,25)),t=M.height(x,z);
-   const ceil=field((x-lo)/cell,(z-z0)/cell);
-   const base=min(a.y-6.36,t-2.47),top=min(a.y+12.471+5.836*volume(x),ceil.top-2.243);
-   if(top>base+2.5&&abs(z-a.z)>r+2.543){
-    flute(m,x,base,z,r,top-base,id,i%4?0x887968:0x6c6a66,true);
-    for(let j=0;j<4;j++){
-     const length=(top-base)*(.37+.423*hash(j,id));
-     flute(small,x+.32*j,top-.241,z-k*r*.53,.187+.496*hash(id,j),-length,id+4*j,j%2?0xb09d83:0xc5b39c,false,true)
-    }
+   const floor=zone('石桥下 · 旧河床',-1185,156,-718,173);
+   const floorVertex=(x,z)=>[x,M.height(x,z)+.084,z];
+   for(let x=lo;x<hi;x+=2)for(let z=-748;z< -684;z+=2){
+      if(abs(z+1-curve(x+1))>radius(x+1)+3.45)continue;
+      floor.face(floorVertex(x,z),floorVertex(x,z+2),floorVertex(x+2,z+2),floorVertex(x+2,z),0x756958,rock)
    }
-  }
-  for(let i=0;i<278;i++){
-   const x=lo+1.657+hash(1,i)*146.49,k=i%2?1:-1;
-   const p=center(x),w=radius(x),z=p.z+k*(.52+.22*hash(i,17))*w;
-   if(eye(x,z))continue;
-   const fieldP=field((x-lo)/cell,(z-z0)/cell),end=fieldP.b;
-   const r=.291+hash(i,3)**2*1.093;
-   const h=min(end-p.y-4.4,(1.41+6.339*hash(i,9))*(1+volume(x)*.711));
-   if(h<.66)continue;
-   flute(m,x,end+2.051,z,r,-h-2.038,i,i%3?0xb6a790:0xdbbe94,true,true)
-  }
-  for(let i=0;i<67;i++){
-   const x=-1205+hash(11,i)*65,z=curve(x)+(i%2?1:-1)*(3.797+hash(85,i)*5.927);
-   const y=M.height(x,z);
-   if(y>=center(x).y+3)continue;
-   flute(m,x,y-1.741,z,.741+hash(i,0)*1.661,6.791+10.817*hash(i,1),337+i,0xac9781,true,true)
-  }
-  // Serrated buttresses at each entrance break up the axial cut.
-  for(let k of [-1,1])for(let side of [-1,1])for(let j=0;j<15;j++){
-   const x=(k<0?lo:hi)+k*(2.327+3.769*hash(j,k)),p=center(x);
-   const z=p.z+side*(5.786+.745*j),h=M.height(x,z),b=min(h,p.y-3.22)-1.651;
-   const end=max(h+.21,p.y+12.459+4.103*hash(j,side)-j*.78);
-   if(end>b+.27)flute(m,x,b,z,1.582+1.049*hash(j,33),end-b,79+j,0x87837b)
-  }
-  m.end();small.end()
+   floor.end();
+   const seams=[
+     [-1256,-1,'beds',.83,.86,1.32],[-1255,1,'fall',.87,.77,1.29],
+     [-1248,1,'fan',1.27,.73,1.46],[-1246,-1,'cut',.94,.94,1.42],
+     [-1241,-1,'crest',1.04,1.07,.8],[-1234,-1,'drip',1.37,.89,1.48],
+     [-1231,-1,'drip',.84,.93,1.13],[-1233,-1,'beds',1.14,1.38,1.09],
+     [-1228,1,'fall',1.13,.83,.92],[-1222,-1,'fan',1.06,1,1.49],
+     [-1214,1,'veil',1.34,.937,1.27],[-1209,-1,'beds',1.33,1.16,1.74],
+     [-1206,1,'spire',1.03,1.07,1.32],[-1201,1,'cut',1.24,1.17,1.31],
+     [-1196,-1,'fall',1.41,1.08,1.41],[-1193,1,'fan',1.64,1.37,1.76],
+     [-1184,1,'spire',1.14,1.33,1.62],[-1179,1,'rim',1.08,1.08,1.11],
+     [-1175,1,'fall',.79,.63,.67],[-1173,-1,'cut',1.12,1.22,1.21],
+     [-1169,1,'fan',1.38,1.17,1.94],[-1165,1,'fork',.78,.82,1.06],
+     [-1164,-1,'crest',1.04,1.18,1.84],[-1157,-1,'fan',1.23,.88,1.57],
+     [-1151,-1,'beds',1.07,1.02,1.35],[-1146,1,'fall',1,.77,.87],
+     [-1138,1,'veil',1.13,.89,1.02],[-1134,1,'fan',.99,.77,1.16],
+     [-1135,-1,'beds',.92,.91,1.32],[-1128,-1,'drip',.99,.71,1.25],
+     [-1124,1,'cut',1.13,.97,1.12],[-1117,1,'fall',.87,.56,1.07],
+     [-1116,-1,'beds',.96,.77,1.24]
+   ];
+   for(let k=0;k<5;k++){
+     const a=lo+k*30,b=a+30,items=[];
+     for(const [mid,side,id,sx,sy,sz]of seams){
+       if(mid<a||mid>=b)continue;
+       const p=center(mid),w=radius(mid),droplet=id==='drip'||id==='crest',fold=id==='veil';
+       const basin=id==='rim'||id==='fork',deep=volume(mid)>.42;
+       const reach=basin?8.9:w*(droplet?.545:fold?.821:.899);
+       const datum=deep&&side===1?waterY:p.y-.684;
+       const shade=new T.Color(deep?0xdaebec:0xfff9ea).multiplyScalar(droplet||fold?1.39:1.08);
+       items.push({side,id,color:shade,warp(v,x,y,h,u0,v0){
+         const X=clamp(mid+sx*x,lo+.02,hi-.02),q=center(X),r=radius(X);
+         const dx=(reach+.33*(r-w))-sy*y;
+         const off=2.86+.5*(dx-2.86+sqrt((dx-2.86)**2+.09)),z=q.z+side*off;
+         const c=underside104(X,z);
+         let Y=datum+h*sz;
+         if(droplet){
+           const top=underside104(X,q.z+side*reach)??q.y+9.12;
+           Y=max(q.y+2.83,top+h*sz);
+           if(c!==null)Y=L(Y,max(Y,c+.734),S(.287,.044,v0))
+         }else if(fold){
+           Y=q.y+6.01+h*sz+.25*sin(X*1.88);
+           if(c!==null)Y=L(Y,max(Y,c+.492),S(.363,.02,v0))
+         }else if(!basin){
+           const bed=M.height(X,z);
+           const toe=min(bed-.562,datum-1.28);
+           Y=L(toe,Y,S(-1.963,.02,h));
+           if(id==='fan')Y+=.45*S(1,6,h)*sin(.88*X)
+         }
+         v.set(X,Y,z)
+       }})
+     }
+     const x=a+15,p=center(x);
+     const groupK=group('峡廊 · 贴壁沉积 '+(k+1),root);
+     drawSets.push({node:groupK,x,y:p.y,z:p.z,r:149});
+     const batch=Cave104.batch(groupK,'节理 · 灰岩与流石',rock,items);
+     batch.select(true);
+     minerals104.push({x,batch});
+     // Use a conservative collision raster from both finished meshes.
+     // Keep the original deck, lateral cables and flight intervals intact.
+     const bins=new Map();
+     for(const geometry of [batch.near,batch.far]){
+        const pos=geometry.attributes.position;
+        for(let i=0;i<pos.count;i++){
+          const X=pos.getX(i),Y=pos.getY(i),Z=pos.getZ(i);
+          if(Y<M.height(X,Z)-.14)continue;
+          const u=Math.floor(X),v=Math.floor(Z),key=u*2048+v,bt=bins.get(key);
+          if(!bt)bins.set(key,[u+.5,v+.5,Y,Y]);
+          else {bt[2]=min(bt[2],Y);bt[3]=max(bt[3],Y)}
+        }
+     }
+     for(const [x,z,bottom,top]of bins.values()){
+        if(abs(z-curve(x))<2.416)continue;
+        bounds10(x,z,1.012,1.012,bottom-.102,top+.069,'speleothem')
+     }
+   }
  }
  // Oblique, reduced-resolution reflection of this cave alone. Geometry is
  // shared; a capture never recurses into the island or its sea mirrors.
@@ -432,9 +454,9 @@ const Grotto10=(()=>{
   sky.background=new T.Color(0x425a62);
   const lamp=new T.HemisphereLight(0x939eaa,0x465653,.531);sky.add(lamp);
   let captured=-100,prev=new V();
-  const mat=new T.ShaderMaterial({uniforms:{rt:{value:mirror.texture},M:matrix,ready,clock,flakes:{value:lut}},side:T.DoubleSide,
+  const mat=new T.ShaderMaterial({uniforms:{rt:{value:mirror.texture},M:matrix,ready,clock,night:nightMix,flakes:{value:lut}},side:T.DoubleSide,
    vertexShader:`varying vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-   fragmentShader:`uniform sampler2D rt,flakes;uniform mat4 M;uniform float clock,ready;varying vec3 wp;
+   fragmentShader:`uniform sampler2D rt,flakes;uniform mat4 M;uniform float clock,ready,night;varying vec3 wp;
     void main(){
       vec2 p=wp.xz;vec3 a=texture2D(flakes,p*.045+clock*.0061).rgb;
       float h=cos(p.x*3.45+p.y*.816+a.x*4.+clock)+sin(p.y*4.03+a.y*4.1+clock*.816);
@@ -444,15 +466,23 @@ const Grotto10=(()=>{
       float fres=pow(1.-clamp(normalize(cameraPosition-wp).y,0.,1.),3.);
       float on=ready*step(.001,u.w)*step(.0,min(min(v.x,v.y),min(1.-v.x,1.-v.y)));
       vec3 color=mix(base,refl*.91+base*.182,(.497+.44*fres)*on);
-      gl_FragColor=vec4(color+vec3(.16,.24,.24)*pow(max(.0,.5*h),13.),1.);
+      vec2 offset=p+vec2(1183.,722.6);
+      float skylight=exp(-.045*dot(offset,offset));
+      float ripple=texture2D(flakes,p*.248+clock*.009+h*.031).g;
+      float sparkle=smoothstep(.619,.926,.51*ripple+.483*a.r+.126*h);
+      color*=.812-.467*night;
+      color+=vec3(.097,.211,.198)*(.27+.83*skylight)*(1.-.87*night)*(.51+ripple+.92*sparkle);
+      gl_FragColor=vec4(color,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`});
   const m=zone('天光潭 · 镜面',-1176,waterY,-718,112);
   // A gently scalloped pool boundary follows the natural depression.
   const edge=j=>[-1176+27.58*cos(j*TAU/62),waterY,-718+11.21*sin(j*TAU/62)];
-  for(let i=0;i<62;i++)m.face([-1176,waterY,-718],edge(i+1),edge(i),[-1176,waterY,-718],0x459999,mat);
-  const surface=m.end();
+  const surface=m.end(),pond=new T.BufferGeometry(),ring=[-1176,waterY,-718],triangles=[];
+  for(let i=0;i<62;i++){ring.push(...edge(i));triangles.push(0,(i+1)%62+1,i+1)}
+  pond.setAttribute('position',new T.Float32BufferAttribute(ring,3));pond.setIndex(triangles);
+  R8.draw(surface,pond,mat,'天光潭 · 水镜',false);
   for(let j=-13;j<=13;j++){
    const z=-718,h=11.21*sqrt(1-(j/13.74)**2);
    bounds10(-1176+j*2,z,2.01,h*2,waterY-.618,waterY-.366,'slab')
@@ -483,17 +513,17 @@ const Grotto10=(()=>{
   })
  }
  const collected=new Set(),picks=[
-  {x:-1238,title:'垂石廊',question:'沿洞顶的细槽向下看。哪一种沉积是从洞顶垂下来的？',choices:['钟乳石','石笋'],answer:0,detail:'水滴在裂缝下留下矿物，一圈一圈向下延长。',side:-1,tilt:.434},
-  {x:-1178,title:'天光潭',question:'桥下的倒影从哪里得到白昼的亮光？',choices:['栈道的地灯','穹顶坍塌后留下的天窗'],answer:1,detail:'抬头能沿着天窗看见天空。再低头，水面也映着这束光。',side:-1,tilt:-.644},
-  {x:-1141,title:'石幔厅',question:'岩壁上起伏的褶皱，最像哪种水流留下的踪迹？',choices:['贴壁流过的薄水膜','沿河滚落的砾石'],answer:0,detail:'水沿倾斜岩面滑过，矿物沿着水的边缘慢慢积起。',side:1,tilt:.057}
+  {x:-1238,title:'垂石廊',question:'沿洞顶的细槽向下看。哪一种沉积是从洞顶垂下来的？',choices:['钟乳石','石笋'],answer:0,detail:'水滴在裂缝下留下矿物，一圈一圈向下延长。',side:-1,tilt:.693},
+  {x:-1178,title:'天光潭',question:'桥下的倒影从哪里得到白昼的亮光？',choices:['栈道的地灯','穹顶坍塌后留下的天窗'],answer:1,detail:'抬头能沿着天窗看见天空。再低头，水面也映着这束光。',side:-1,tilt:-1.224},
+  {x:-1141,title:'石幔厅',question:'岩壁上起伏的褶皱，最像哪种水流留下的踪迹？',choices:['贴壁流过的薄水膜','沿河滚落的砾石'],answer:0,detail:'水沿倾斜岩面滑过，矿物沿着水的边缘慢慢积起。',side:1,tilt:.369}
  ];
  function lookAtSite(site){
-  const {side,tilt,title,x}=site,d=byX(x).d,a=at(d,site===picks[1]?side*1.137:-side*.36),s={
+  const {side,tilt,title,x}=site,d=byX(x).d,a=at(d,site===picks[1]?side*1.568:-side*.36),s={
    kind:'rest9',title:'潮声石窟 · '+title,pad:true,exit:{...P},
    buttons:[['KeyE','回到栈道',()=>Trips.leave(true),'main'],['Space','留影',()=>Trips.snapshot('潮声石窟 · '+title)],['KeyF',()=>torchOn?'关手电':'开手电',()=>{torchOn=!torchOn}]]
   };
   s.tick=(dt,j)=>{s.pan+=j.h*dt;s.tilt=clamp(s.tilt+j.v*dt,-1.23,1.21);Trips.status(title+'　'+collected.size+' / 3','拖动环顾 · 空格留影 · F 切换手电')};
-  s.lens=()=>Trips.camera(a.x,a.y+(site===picks[1]?2.186:1.78),a.z,heading(d)+side*.989+s.pan,tilt+s.tilt,67);
+  s.lens=()=>Trips.camera(a.x,a.y+(site===picks[1]?1.686:1.721),a.z,heading(d)+side*(site===picks[1]?1.264:.989)+s.pan,tilt+s.tilt,67);
   Trips.begin(s)
  }
  function inspect(i){
@@ -552,8 +582,9 @@ const Grotto10=(()=>{
   const scale=q===0?.817:q===1?.923:1;
   for(const a of drawSets)a.node.visible=(e.x-a.x)**2+(e.y-a.y)**2+(e.z-a.z)**2<(a.r*scale)**2;
   for(const a of coarse)if(a.near.visible)a.far.visible=false;
+  for(const {x,batch}of minerals104)batch.select(q>0&&abs(e.x-x)<(q===2?49:31));
   flood.value=+torchOn;clock.value=state.time
  });
  pool();lightshafts();
- return {path,root,entries:entries10,actions,tiles,picks,collected,inspect,wallCount:bounds.length-wallIndex,get torch(){return torchOn}}
+ return {path,root,entries:entries10,actions,tiles,picks,collected,inspect,minerals104,wallCount:bounds.length-wallIndex,get torch(){return torchOn}}
 })();

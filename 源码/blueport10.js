@@ -779,73 +779,8 @@ const Azure10=(()=>{
     m.end();k.end()
  }
  windSail(west,-1);windSail(east,1);
- const x0=west.x+8.26,x1=east.x-8.26,length=x1-x0;
- function spanDetail(){
-   const m=model(sky,false),f=model(visibility(group('护栏与阅读灯',sky),CX,SH,CZ,277),false);
-   const span=(x,k,h=0)=>[x,SH+h,CZ+k];
-   m.panel(CX,SH-.383,CZ,length,.729,8.792,concrete,shell);
-   m.panel(CX,SH-.012,CZ,length,.031,8.69,0xb8b7a9,stone);
-   for(let i=0;i<137;i++) {
-      const t=(i+.5)/137,x=x0+t*length;
-      m.panel(x,SH+.006,CZ,length/137-.024,.013,3.66,i%3?0xb3997e:0xb19776,walnut)
-   }
-   block(CX,CZ,length,8.788,0,SH-.761,SH,'slab');
-   const bow=x=>sin(PI*(x-x0)/length);
-   for(let s of [-1,1]){
-      m.panel(CX,SH-.468,CZ+s*4.483,length,.741,.189,sea,brushed);
-      m.panel(CX,SH-.324,CZ+s*4.621,length,.103,.094,mint,pulse);
-      m.panel(CX,SH+.623,CZ+s*4.198,length,1.202,.085,mint,lowE);
-      m.panel(CX,SH+1.253,CZ+s*4.198,length,.081,.094,brass,bronze);
-      block(CX,CZ+s*4.198,length,.156,0,SH-.18,SH+1.33,'rail');
-      m.panel(CX,SH+.009,CZ+s*1.892,length,.017,.121,bronze10,bronze);
-      const X=i=>x0+length*i/56;
-      for(let i=0;i<56;i++){
-         const a=X(i),b=X(i+1),t=bow(a),z=bow(b);
-         const q=span(a,s*4.648,-.716-11.743*t);
-         const p=span(b,s*4.648,-.716-11.743*z);
-         m.pole(q,p,.379,frost,shell,7);
-         m.pole(q,span(i%2?a:b,s*4.618,-.526),.118,concrete,plain,6);
-         const low=min(p[1],q[1])-.326;
-         block((a+b)/2,CZ+s*4.641,b-a+.224,.614,0,low,SH-.586,'truss');
-         f.pole(span(a,s*4.201),span(a,s*4.201,1.259),.049,ink,bronze,6);
-         if(i%2===0)f.panel(a,SH+1.011,CZ+s*4.22,.108,.218,.092,ivory(),lit);
-         if(i%4===2)m.pole(q,span(a,-s*4.638,-.716-11.741*t),.102,blueSteel(),brushed,6);
-         if(i%4===0&&i>3&&i<52){
-            const angle=(i*Math.PI)/28;
-            const peak=4.88+.717*cos(angle*2);
-            const curve=v=>span(a+.271*sin(v*PI),s*(4.03*cos(v*PI*.5)),peak*sin(v*PI*.5));
-            m.pipe(Array.from({length:10},(_,j)=>curve(j/9)),.128,frost,shell,8,14);
-            f.pipe(Array.from({length:10},(_,j)=>{const e=curve(j/9);e[0]+=.18;return e}),.027,mint,pulse,5,13);
-            for(let j=0;j<7;j++){
-               const p=curve(j/7),q=curve((j+1)/7);
-               block(a+.136,(p[2]+q[2])*.5,.46,abs(q[2]-p[2])+.185,0,p[1]-.113,q[1]+.113,'arch')
-            }
-         }
-      }
-   }
-   function blueSteel(){return 0x4d829a}
-   for(let s of [-1,1]){
-      for(let i=0;i<6;i++){
-         const x=CX+s*(11.2+i*8.18),z=CZ+(i%2?1:-1)*3.26;
-         f.panel(x,SH+.31,z,3.76,.62,1.05,concrete,shell,.062);
-         if(i%2){
-            for(let j=-4;j<=4;j++){
-               const u=x+j*.344;
-               f.bulb(u,SH+.818+.227*hash(i*711+j,6),z,.361,.386,.441,j%3?0x548763:0x8baa69,plain)
-            }
-         }else f.panel(x,SH+.653,z,3.782,.108,1.094,plank,walnut,.048);
-         block(x,z,3.773,1.149,0,SH-.011,SH+(i%2?1.367:.742),i%2?'garden':'seat')
-      }
-      const end=s<0?x0:x1;
-      plaque(sky,end-s*.571,SH+2.916,CZ,s<0?'西塔  25 F':'东塔  25 F','B L U E    R E E F',3.083,s<0?PI*.5:-PI*.5)
-   }
-   for(let i=0;i<4;i++){
-      let x=CX-1.91+1.27*i;
-      f.panel(x,SH+.032,CZ,.023,.027,7.796,sea,bronze)
-   }
-   m.end();f.end()
- }
- spanDetail();
+ // Both lift banks, floor labels and thresholds are owned by Boroughs10.
+ const gallery=azureGallery104({west,east,CX,CZ,SH,sky,base,lit,pulse,shell});
  function deckPhoto(){
     Trips.pick('蓝礁高廊 · 25 楼','跨过港口是另一座塔。近岸可以看城镇和远山，南边的水面能看到日落。',[
        ['海上取景','切换镜头角度，留下纪念',()=>showCamera(),true],
@@ -996,5 +931,5 @@ const Azure10=(()=>{
  Trips.shortcuts.azureFlight=chooseLap;
  touch(...start,3.671,'潮风航线 · 喷射背包',chooseLap);
  frame.copy(state0);
- return {root:base,points,district,polygons,moorings,quays,decks,dining,rooms,west,east,SH,H,course,rings,checkRing,startLap,leave,advance,get active(){return lap}}
+ return {root:base,gallery,places:gallery.places,points,district,polygons,moorings,quays,decks,dining,rooms,west,east,SH,H,course,rings,checkRing,startLap,leave,advance,get active(){return lap}}
 })();

@@ -102,7 +102,7 @@ const Trips=(()=>{
    let label=payload?nameOf(payload.kind):'';
    const html=`<div class="journeyHead"><div><b>草莓岬 · 月牙湾 · 蓝莓岸</b><small>前往后按 E 互动，或选「开始玩」直接体验。</small></div><strong>${count()} / 8</strong></div>
    ${canJoin()?'<button class="principal" id="joinNow">加入'+peerNow()+' · '+label+'</button>':''}
-   <div class="bayLinks103"><button id="moonDatesLink">双莓约会 <span>四处惊喜</span></button>
+   <div class="bayLinks103"><button id="cityLink104">城市导览 <span>找楼 · 叫车</span></button><button id="moonDatesLink">双莓约会 <span>四处惊喜</span></button>
    <button id="visitBayLink">月牙湾导览 <span>按楼层找</span></button>
    <button id="roadsLink103">道路漫游 <span>70 处</span></button></div>
    <div id="journeyCards">${list.map(([key,title,sub],i)=>'<button data-trip="'+key+'"><i>'+(book.done[key]?'✓':'0'+(i+1))+'</i><span><b>'+title+'</b><small>'+sub+'</small></span></button>').join('')}</div>
@@ -126,6 +126,7 @@ const Trips=(()=>{
    $('tripRoutes').onclick=routes;
    $('moonDatesLink').onclick=()=>MoonDate103.browse();
    $('visitBayLink').onclick=()=>BayDirectory103.browse();
+   $('cityLink104').onclick=()=>CityGuide104.open();
    $('roadsLink103').onclick=()=>RoadViews103.browse();
    $('tripViews').onclick=()=>Lookout.start();
    if($('joinNow'))$('joinNow').onclick=join;
@@ -141,6 +142,7 @@ const Trips=(()=>{
    shortcuts[id](guest);return true
  }
  function nameOf(k){
+   if(k==='car104')return '琥珀电召车';
    if(k==='moonDate103')return MoonDate103.title(peer());
    if(k==='groveBird10')return partial9.woodlandGardens?.invite(peer())?.title||'林间观鸟';
    if(k==='meadowSport10'||k==='meadowPicnic10'){
@@ -236,6 +238,11 @@ const Trips=(()=>{
    }
  }
  function status(text,hint,progress){
+   if(Scope104.ratio){
+     const ratio=Scope104.ratio+'×';
+     if(active?.kind==='forestGlass10')text=text?.replace(/^\d+×/,ratio);
+     if(active?.kind==='azureScope104')text=text?.replace(/\d+°$/,ratio)
+   }
    for(const [id,a] of [['sessionData',text],['sessionHint',hint]])if(a!=null&&$(id).textContent!==a)$(id).textContent=a;
    $('tripProgress').hidden=progress==null;
    if(progress!=null)$('tripProgress').firstElementChild.style.transform='scaleX('+clamp(progress,0,1)+')';
@@ -249,9 +256,10 @@ const Trips=(()=>{
    if(document.pointerLockElement)document.exitPointerLock();
    partial9.connections?.leaving(session);
    if(['bus9','greenBus','townLiner','coastRide10','riverRide10','pearlCruise10','jadeIncline10','karst10','passRoad10','airportRail','isletFerry10','harborFerry','summitRail','skyCable'].includes(session.kind))session.transferGoal=state.nav;
+   const approach104=state.nearest;
    introDone();stopMotion();clearKeys();state.ride=null;state.boat=false;state.swim=false;state.travel='';state.nav='';state.nearest=null;
    game.cancelRace?.();$('toast').classList.remove('up');state.noticeUntil=0;
-   session.origin={...P};active=session;
+   session.origin={...P};active=session;Scope104.bind(session,approach104);
    active.t=0;active.pan=0;active.tilt=0;active.token=active.token||max(1,Math.round(clock()*1000)+state.seat);
    $('sessionTitle').textContent=session.title;
    document.body.dataset.activity=session.kind;
@@ -261,7 +269,8 @@ const Trips=(()=>{
  }
  function leave(silent=false,spot=null){
    if(!active)return;
-   const previous=active;active=null;buttons=[];delete document.body.dataset.activity;
+   if(!silent&&!spot&&active.requestStop104){active.requestStop104();return}
+   const previous=active;active=null;Scope104.release();buttons=[];delete document.body.dataset.activity;
    $('hud').classList.remove('inSession','usePad');
    triggers.hidden=true;sessionButtons.replaceChildren();clearKeys();state.localAvatar=false;stopMotion();
    previous.free?.(silent);
@@ -277,7 +286,7 @@ const Trips=(()=>{
  function press(key){
   if(!active||state.modal)return;
   const row=buttons.find(v=>v[0]===key);
-  if(row&&row[3]!=='hold')row[2]?.(active)
+  if(row&&row[3]!=='hold'){Scope104.handleButton(active,row);row[2]?.(active)}
  }
  function key(e){
    const k=e.code;
@@ -290,6 +299,7 @@ const Trips=(()=>{
  function axis(){return {h:clamp(+keys.has('KeyD')-keys.has('KeyA')+stick.x,-1,1),v:clamp(+keys.has('KeyW')-keys.has('KeyS')-stick.y,-1,1)}}
  function look(u,v){
    if(!active)return;
+   const gain=Scope104.gain();u*=gain;v*=gain;
    if(active.spin){active.spin(u,v);return}
    active.pan=clamp(active.pan+u,-PI,PI);active.tilt=clamp(active.tilt+v,-1.14,1.14);
  }
@@ -297,7 +307,9 @@ const Trips=(()=>{
    const s=active;if(!s)return;
    look((+keys.has('ArrowRight')-keys.has('ArrowLeft'))*dt*1.42,(+keys.has('ArrowUp')-keys.has('ArrowDown'))*dt*.92);
    s.t+=dt;
-   s.tick?.(dt,axis());viewY=P.y
+   const input=axis();
+   if(Scope104.ratio){const g=Scope104.gain();input.h*=g;input.v*=g}
+   s.tick?.(dt,input);viewY=P.y
  }
  function camera(x,y,z,yaw,pitch,fov=63,bank=0){
   cam.position.set(x,y,z);
@@ -309,13 +321,14 @@ const Trips=(()=>{
   const d=new V().subVectors(lookAt,pos);
   camera(pos.x,pos.y,pos.z,Math.atan2(d.x,-d.z),Math.atan2(d.y,hypot(d.x,d.z)),fov,bank)
  }
- function lens(t,dt){state.localAvatar=false;active?.lens(t,dt)}
+ function lens(t,dt){state.localAvatar=false;active?.lens(t,dt);Scope104.apply(active)}
  function cast(t,dt){
    if(active?.cast)active.cast(t,dt);
    for(let h of handlers)h(t,dt);
  }
  function canJoin(){
   const p=peer();if(!p||!receivers[p.kind]||!(p.id>0)||p.done)return false;
+  if(p.kind==='car104')return !!partial9.car104?.canJoin(p);
   if(p.kind==='moonDate103')return MoonDate103.invite(p);
   if(p.kind==='groveBird10')return !!partial9.woodlandGardens?.invite(p);
   if(p.kind==='home')return !!p.invite&&!p.lock&&Retreat.inside()?.id!==p.room;
@@ -333,7 +346,7 @@ const Trips=(()=>{
  }
  function net(){return active?{kind:active.kind,id:active.token,...active.net?.()}:extras.net?.()||null}
  function together(s=active){const a=peer();return a&&s&&a.kind===s.kind&&a.id===s.token?a:null}
- function hiddenPeer(){return !!(active?.draw||active?.kind==='moonDate103'||['cave','karst10','coral','peak','bus9'].includes(peer()?.kind)||peer()?.kind==='race')}
+ function hiddenPeer(){return !!(active?.draw||active?.cab104&&together(active)||active?.kind==='moonDate103'||['cave','karst10','coral','peak','bus9'].includes(peer()?.kind)||peer()?.kind==='race')}
  function init(){
    $('itinerary').onclick=()=>show();$('exitTrip').onclick=()=>leave();update();
    for(let fn of snapshots)fn()

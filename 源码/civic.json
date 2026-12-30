@@ -1,137 +1,3925 @@
 {
-  "start": {"cash": 3200, "bank": 800, "energy": 94, "hunger": 88, "inventory": {"water": 2, "bread": 1, "berry": 4, "glass": 2}},
-  "appearance": {
-    "model": {"red":"草莓","blue":"蓝莓"},
-    "face": {"oval":"鹅蛋脸","round":"圆脸","heart":"心形脸","square":"方脸"},
-    "body": {"regular":"匀称","slim":"轻盈","athletic":"宽肩","soft":"丰润"},
-    "tone": {"neutral":"自然","ivory":"浅暖","honey":"蜜色","bronze":"古铜","umber":"深棕"},
-    "hair": {"ribbon":"蝴蝶结高马尾","wind":"海风碎发","crop":"利落短发","bob":"齐耳","tail":"低马尾","braid":"发辫"},
-    "tint": {"natural":"原发色","ink":"墨黑","chestnut":"栗棕","tea":"浅茶","ash":"雾灰"},
-    "detail": {"plain":"素颜","sun":"雀斑","rose":"腮红"},
-    "eyes": {"coffee":"深棕","hazel":"琥珀","moss":"青榄","slate":"灰蓝"},
-    "hat": {"bare":"不戴帽","straw":"编织帽","cap":"棒球帽"},
-    "glasses": {"none":"不戴眼镜","gold":"金丝圆框","dark":"深色方框"},
-    "top": {"resort":"假日亚麻衫","shirt":"翻领衫","tee":"撞色短袖","sailor":"水手衫"},
-    "fabric": {"berry":"双莓原色","cream":"奶油白","pine":"松石绿","sky":"晴空蓝","clay":"珊瑚橘","violet":"香芋紫","ink":"深海蓝"},
-    "bottom": {"skirt":"百褶裙","shorts":"短裤","trousers":"九分裤"},
-    "denim": {"berry":"原色","sand":"沙色","ink":"深海蓝","moss":"青苔绿","berryred":"莓果红","jeans":"水洗蓝"},
-    "shoes": {"canvas":"双莓帆布鞋","white":"帆布白","brown":"栗棕","blue":"海军蓝","red":"莓红"}
+ "start": {
+  "cash": 3200,
+  "bank": 800,
+  "energy": 94,
+  "hunger": 88,
+  "inventory": {
+   "water": 2,
+   "bread": 1,
+   "berry": 4,
+   "glass": 2
+  }
+ },
+ "wealth": {
+  "minimum": 100,
+  "maxTerms": 4,
+  "spendPerCoin": 20,
+  "maxBonus": 30,
+  "plans": {
+   "tide": {
+    "name": "潮汐",
+    "seconds": 120,
+    "percent": 1
+   },
+   "sail": {
+    "name": "远帆",
+    "seconds": 900,
+    "percent": 2
+   },
+   "moon": {
+    "name": "满月",
+    "seconds": 3600,
+    "percent": 3
+   }
+  }
+ },
+ "appearance": {
+  "model": {
+   "red": "草莓",
+   "blue": "蓝莓"
   },
-  "items": {
-    "water": {"name": "山泉水", "group": "market", "price": 4, "sell": 2, "energy": 4, "hunger": 3},
-    "bread": {"name": "椰香面包", "group": "market", "price": 12, "sell": 6, "energy": 4, "hunger": 22},
-    "berry": {"name": "双莓鲜果", "group": "market", "price": 9, "sell": 5, "energy": 2, "hunger": 9},
-    "milk": {"name": "鲜奶", "group": "market", "price": 8, "sell": 4, "energy": 3, "hunger": 11},
-    "coffee": {"name": "手冲咖啡", "group": "cafe", "price": 21, "sell": 10, "energy": 19, "hunger": 4},
-    "meal": {"name": "海岛便当", "group": "cafe", "price": 39, "sell": 22, "energy": 15, "hunger": 48},
-    "juice": {"name": "莓果气泡饮", "group": "cafe", "price": 26, "sell": 19, "energy": 14, "hunger": 16},
-    "cake": {"name": "奶香莓果蛋糕", "group": "cafe", "price": 49, "sell": 36, "energy": 9, "hunger": 34},
-    "kit": {"name": "旅行补给包", "group": "pharmacy", "price": 34, "sell": 16, "energy": 33},
-    "breeze": {"name": "南风 · 白沙蓝条衫", "group": "wear", "price": 128, "sell": 64, "cloth": 1, "swatch": "#2f708a"},
-    "orchid": {"name": "小满 · 海棠印花衫", "group": "wear", "price": 156, "sell": 78, "cloth": 2, "swatch": "#b75c66"},
-    "grove": {"name": "海松 · 细格亚麻衫", "group": "wear", "price": 149, "sell": 74, "cloth": 3, "swatch": "#246e65"},
-    "lens": {"name": "海岬相机 · 4× 长焦", "group": "tech", "price": 326, "sell": 163},
-    "sun": {"name": "遮阳帽", "group": "sport", "price": 69, "sell": 33},
-    "goggles": {"name": "浮潜面镜", "group": "sport", "price": 96, "sell": 56},
-    "socks": {"name": "登山袜", "group": "sport", "price": 42, "sell": 21},
-    "postcard": {"name": "云瀑明信片", "group": "gift", "price": 18, "sell": 9},
-    "shell": {"name": "贝壳挂坠", "group": "gift", "price": 85, "sell": 44},
-    "jam": {"name": "双莓果酱", "group": "gift", "price": 62, "sell": 46, "hunger": 23},
-    "lamp": {"name": "星图小夜灯", "group": "mall", "price": 134, "sell": 112},
-    "soap": {"name": "海盐手工皂", "group": "mall", "price": 55, "sell": 42},
-    "tea": {"name": "云岭花茶", "group": "mall", "price": 32, "sell": 16, "energy": 13, "hunger": 6},
-    "glass": {"name": "回收玻璃", "group": "supply", "price": 6, "sell": 2},
-    "wood": {"name": "认证木料", "group": "supply", "price": 22, "sell": 11},
-    "salt": {"name": "海盐", "group": "supply", "price": 6, "sell": 3},
-    "oil": {"name": "椰子油", "group": "supply", "price": 15, "sell": 7},
-    "flowers": {"name": "海风花束", "group": "gift", "price": 32, "sell": 19},
-    "fish": {"name": "码头鲜鱼", "group": "market", "price": 17, "sell": 9},
-    "towel": {"name": "泳池浴巾", "group": "mall", "price": 28, "sell": 15},
-    "loaf": {"name": "原麦长棍", "group": "bakery", "price": 17, "sell": 8, "hunger": 27, "energy": 3},
-    "bun": {"name": "蓝莓卷", "group": "bakery", "price": 24, "sell": 14, "hunger": 25, "energy": 8},
-    "sunscreen": {"name": "日晒护理包", "group": "pharmacy", "price": 24, "sell": 13, "energy": 21}
+  "face": {
+   "oval": "鹅蛋脸",
+   "round": "圆脸",
+   "heart": "心形脸",
+   "square": "方脸"
   },
-  "services": {
-    "hospital": {"name": "双莓医院 · 休养", "price": 25, "energy": 100, "hunger": 15},
-    "pharmacy": {"name": "药房 · 旅行补给", "price": 34, "give": {"kit": 1}},
-    "spa": {"name": "岩木水疗", "price": 68, "energy": 90},
-    "shower": {"name": "海滩淋浴", "price": 0, "energy": 10},
-    "refill": {"name": "公共补水", "price": 0, "energy": 6, "hunger": 4},
-    "laundry": {"name": "自助洗衣", "price": 9, "energy": 16},
-    "gym": {"name": "晨光健身 · 训练", "price": 16, "energy": 24, "hunger": -6},
-    "dining": {"name": "码头餐厅 · 今日定食", "price": 48, "energy": 20, "hunger": 88},
-    "breakfast": {"name": "酒店早餐", "price": 23, "energy": 17, "hunger": 51},
-    "taxi": {"name": "岛内接驳", "price": 8},
-    "bike": {"name": "单车租赁", "price": 13},
-    "ferry": {"name": "两岛渡轮", "price": 15},
-    "tour": {"name": "导览预约", "price": 28, "energy": -6},
-    "post": {"name": "寄出海岛明信片", "price": 4, "need": {"postcard": 1}},
-    "cinema": {"name": "露天电影", "price": 20, "energy": 22},
-    "craft": {"name": "海盐工坊体验", "price": 29, "give": {"soap": 1}},
-    "rescue": {"name": "救援站 · 休整", "price": 0, "energy": 22, "hunger": 11},
-    "market": {"name": "超市 · 野餐篮", "price": 24, "give": {"water": 2, "bread": 1, "berry": 1}},
-    "bakery": {"name": "日出面包房 · 下午茶", "price": 30, "hunger": 37, "energy": 18},
-    "bank": {"name": "银行 · 柜台服务", "price": 0},
-    "visitor": {"name": "旅客中心 · 旅途休整", "price": 0, "energy": 8},
-    "shuttle": {"name": "环岛班车", "price": 0},
-    "luggage": {"name": "行李寄存", "price": 5},
-    "mall": {"name": "商场 · 礼品包装", "price": 6},
-    "cafe": {"name": "中庭咖啡 · 手冲体验", "price": 21, "energy": 28, "hunger": 9},
-    "rooftop": {"name": "酒店顶层观景台", "price": 0},
-    "diving": {"name": "浅海潜水", "price": 52, "energy": -11, "hunger": -9},
-    "surf": {"name": "冲浪体验", "price": 29, "energy": -8, "hunger": -6},
-    "fishing": {"name": "租借钓具", "price": 12, "energy": -5},
-    "repairs": {"name": "维修站 · 检修", "price": 13},
-    "restaurant": {"name": "海岛餐饮 · 海鲜套餐", "price": 56, "hunger": 99, "energy": 31},
-    "sports": {"name": "球场预约", "price": 20, "energy": -5, "hunger": -4},
-    "wellness": {"name": "晨光健身 · 休息", "price": 40, "energy": 54, "hunger": 17},
-    "florist": {"name": "花店 · 海风花束", "price": 32, "give": {"flowers": 1}},
-    "transport": {"name": "环岛交通", "price": 8},
-    "farmers": {"name": "农贸市场 · 食材篮", "price": 36, "give": {"milk": 1, "berry": 2, "fish": 1}},
-    "nursery": {"name": "亲子花园", "price": 0, "energy": 15},
-    "beauty": {"name": "南风沙龙 · 造型护理", "price": 32, "energy": 23}
+  "body": {
+   "regular": "匀称",
+   "slim": "轻盈",
+   "athletic": "宽肩",
+   "soft": "丰润"
   },
-  "hotels": {
-    "brisa": {"name":"风帆客舍","price":220,"seconds":1800,"rooms":["1","2","3","4"],"numbers":["201","202","301","302"]},
-    "ibis": {"name":"栖霞别院","price":240,"seconds":1800,"rooms":["1","2","3","4"],"numbers":["201","202","301","302"]},
-    "laguna": {"name": "月澜湾观景酒店", "price": 360, "seconds": 1800, "numbers": ["201", "301", "401", "501", "601", "701", "801", "901", "1001", "1101", "1201", "1301"], "rooms": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]},
-    "palm": {"numbers": ["201", "202", "203", "301", "302", "303", "401", "501", "601", "701", "801", "901"], "name": "岩木温泉旅馆", "price": 180, "seconds": 1800, "rooms": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]},
-    "tide": {"numbers": ["201", "301", "401", "501", "601", "701", "901", "1001", "1101", "1201", "1301", "1401", "1501", "402", "502", "602", "702", "802", "902", "403", "503", "603", "703", "803"], "name": "海镜大酒店", "price": 260, "seconds": 1800, "rooms": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"]},
-    "crescent": {"name": "湾心酒店", "price": 420, "seconds": 1800, "numbers": ["301", "401", "501", "601", "701", "801", "901", "1001", "1101", "1201", "1301", "1401", "1501", "1601", "1701", "1801"], "rooms": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]}
+  "tone": {
+   "neutral": "自然",
+   "ivory": "浅暖",
+   "honey": "蜜色",
+   "bronze": "古铜",
+   "umber": "深棕"
   },
-  "jobs": {
-    "porter": {"name": "行李配送", "reward": 58, "seconds": 90, "energy": 8, "hunger": 5},
-    "guide": {"name": "山地向导", "reward": 112, "seconds": 150, "energy": 13, "hunger": 8},
-    "patrol": {"name": "海滩巡护", "reward": 48, "seconds": 75, "energy": 7, "hunger": 4},
-    "recycle": {"name": "岸线回收", "reward": 29, "seconds": 60, "energy": 5, "hunger": 3, "give": {"glass": 3}},
-    "delivery": {"name": "给旅店配送便当", "reward": 88, "seconds": 90, "energy": 5, "hunger": 3, "need": {"meal": 1}},
-    "market": {"name": "市集补货", "reward": 75, "seconds": 60, "energy": 4, "hunger": 3, "need": {"jam": 1}},
-    "supply": {"name": "工坊备料", "reward": 38, "seconds": 75, "energy": 6, "hunger": 4, "give": {"wood": 2, "oil": 1, "salt": 1}},
-    "rail": {"name": "山地铁道巡游", "reward": 45, "seconds": 90, "energy": 4, "hunger": 2},
-    "hike": {"name": "环山徒步", "reward": 94, "seconds": 120, "energy": 12, "hunger": 6},
-    "glide": {"name": "高空飞行挑战", "reward": 106, "seconds": 140, "energy": 10, "hunger": 6},
-    "cliff": {"name": "临海峭壁挑战", "reward": 115, "seconds": 150, "energy": 14, "hunger": 8},
-    "reef": {"name": "珊瑚监测", "reward": 65, "seconds": 95, "energy": 7, "hunger": 5},
-    "surf": {"name": "海浪挑战", "reward": 68, "seconds": 100, "energy": 10, "hunger": 7},
-    "fishing": {"name": "渔场收获", "reward": 32, "seconds": 65, "energy": 6, "hunger": 3, "give": {"fish": 2}},
-    "workshop": {"name": "工坊轮值", "reward": 59, "seconds": 120, "energy": 9, "hunger": 6, "give": {"wood": 1, "glass": 1}},
-    "rescue": {"name": "海岸志愿服务", "reward": 73, "seconds": 125, "energy": 9, "hunger": 5},
-    "lantern": {"name": "星灯编舞", "reward": 76, "seconds": 100, "energy": 4, "hunger": 3},
-    "harvest": {"name": "果园采摘", "reward": 36, "seconds": 65, "energy": 6, "hunger": 4, "give": {"berry": 8}},
-    "collect": {"name": "海滩清洁", "reward": 32, "seconds": 60, "energy": 6, "hunger": 3, "give": {"glass": 3}}
+  "hair": {
+   "ribbon": "蝴蝶结高马尾",
+   "wind": "海风碎发",
+   "crop": "利落短发",
+   "bob": "齐耳",
+   "tail": "低马尾",
+   "braid": "发辫"
   },
-  "build": {
-    "house": {"name": "住宅", "prefix": "A", "price": 850, "upgrade": 390, "maxLevel": 3, "redecorate": 60},
-    "shop": {"name": "商铺", "prefix": "B", "price": 1200, "upgrade": 480, "maxLevel": 3, "redecorate": 60},
-    "factory": {"name": "工厂", "prefix": "C", "price": 1580, "upgrade": 650, "maxLevel": 3, "redecorate": 60}
+  "tint": {
+   "natural": "原发色",
+   "ink": "墨黑",
+   "chestnut": "栗棕",
+   "tea": "浅茶",
+   "ash": "雾灰"
   },
-  "recipes": {
-    "jam": {"need": {"berry": 2, "glass": 1}, "qty": 1, "seconds": 24, "fee": 4},
-    "juice": {"need": {"berry": 2, "water": 1}, "qty": 2, "seconds": 15, "fee": 4},
-    "cake": {"need": {"bread": 1, "milk": 1, "berry": 1}, "qty": 1, "seconds": 33, "fee": 3},
-    "soap": {"need": {"oil": 1, "salt": 2}, "qty": 1, "seconds": 30, "fee": 4},
-    "lamp": {"need": {"wood": 2, "glass": 3}, "qty": 1, "seconds": 45, "fee": 9},
-    "meal": {"need": {"fish": 1, "bread": 1}, "qty": 2, "seconds": 28, "fee": 4}
+  "detail": {
+   "plain": "素颜",
+   "sun": "雀斑",
+   "rose": "腮红"
   },
-  "limits": {"order": 20, "inventory": 200, "price": 9999, "housePlots": 1, "shopPlots": 1, "factoryPlots": 1, "minSeconds": 20}
+  "eyes": {
+   "coffee": "深棕",
+   "hazel": "琥珀",
+   "moss": "青榄",
+   "slate": "灰蓝"
+  },
+  "hat": {
+   "bare": "不戴帽",
+   "straw": "编织帽",
+   "cap": "棒球帽"
+  },
+  "glasses": {
+   "none": "不戴眼镜",
+   "gold": "金丝圆框",
+   "dark": "深色方框"
+  },
+  "top": {
+   "resort": "假日亚麻衫",
+   "shirt": "翻领衫",
+   "tee": "撞色短袖",
+   "sailor": "水手衫"
+  },
+  "fabric": {
+   "berry": "双莓原色",
+   "cream": "奶油白",
+   "pine": "松石绿",
+   "sky": "晴空蓝",
+   "clay": "珊瑚橘",
+   "violet": "香芋紫",
+   "ink": "深海蓝"
+  },
+  "bottom": {
+   "skirt": "百褶裙",
+   "shorts": "短裤",
+   "trousers": "九分裤"
+  },
+  "denim": {
+   "berry": "原色",
+   "sand": "沙色",
+   "ink": "深海蓝",
+   "moss": "青苔绿",
+   "berryred": "莓果红",
+   "jeans": "水洗蓝"
+  },
+  "shoes": {
+   "canvas": "双莓帆布鞋",
+   "white": "帆布白",
+   "brown": "栗棕",
+   "blue": "海军蓝",
+   "red": "莓红"
+  }
+ },
+ "items": {
+  "water": {
+   "name": "山泉水",
+   "group": "market",
+   "price": 4,
+   "sell": 2,
+   "energy": 4,
+   "hunger": 3
+  },
+  "bread": {
+   "name": "椰香面包",
+   "group": "market",
+   "price": 12,
+   "sell": 6,
+   "energy": 4,
+   "hunger": 22
+  },
+  "berry": {
+   "name": "双莓鲜果",
+   "group": "market",
+   "price": 9,
+   "sell": 5,
+   "energy": 2,
+   "hunger": 9
+  },
+  "milk": {
+   "name": "鲜奶",
+   "group": "market",
+   "price": 8,
+   "sell": 4,
+   "energy": 3,
+   "hunger": 11
+  },
+  "coffee": {
+   "name": "手冲咖啡",
+   "group": "cafe",
+   "price": 21,
+   "sell": 10,
+   "energy": 19,
+   "hunger": 4
+  },
+  "meal": {
+   "name": "海岛便当",
+   "group": "cafe",
+   "price": 39,
+   "sell": 22,
+   "energy": 15,
+   "hunger": 48
+  },
+  "juice": {
+   "name": "莓果气泡饮",
+   "group": "cafe",
+   "price": 26,
+   "sell": 19,
+   "energy": 14,
+   "hunger": 16
+  },
+  "cake": {
+   "name": "奶香莓果蛋糕",
+   "group": "cafe",
+   "price": 49,
+   "sell": 36,
+   "energy": 9,
+   "hunger": 34
+  },
+  "kit": {
+   "name": "旅行补给包",
+   "group": "pharmacy",
+   "price": 34,
+   "sell": 16,
+   "energy": 33
+  },
+  "breeze": {
+   "name": "南风 · 白沙蓝条衫",
+   "group": "wear",
+   "price": 128,
+   "sell": 64,
+   "cloth": 1,
+   "swatch": "#2f708a"
+  },
+  "orchid": {
+   "name": "小满 · 海棠印花衫",
+   "group": "wear",
+   "price": 156,
+   "sell": 78,
+   "cloth": 2,
+   "swatch": "#b75c66"
+  },
+  "grove": {
+   "name": "海松 · 细格亚麻衫",
+   "group": "wear",
+   "price": 149,
+   "sell": 74,
+   "cloth": 3,
+   "swatch": "#246e65"
+  },
+  "lens": {
+   "name": "海岬相机 · 4× 长焦",
+   "group": "tech",
+   "price": 326,
+   "sell": 163
+  },
+  "sun": {
+   "name": "遮阳帽",
+   "group": "sport",
+   "price": 69,
+   "sell": 33
+  },
+  "goggles": {
+   "name": "浮潜面镜",
+   "group": "sport",
+   "price": 96,
+   "sell": 56
+  },
+  "socks": {
+   "name": "登山袜",
+   "group": "sport",
+   "price": 42,
+   "sell": 21
+  },
+  "postcard": {
+   "name": "云瀑明信片",
+   "group": "gift",
+   "price": 18,
+   "sell": 9
+  },
+  "shell": {
+   "name": "贝壳挂坠",
+   "group": "gift",
+   "price": 85,
+   "sell": 44
+  },
+  "jam": {
+   "name": "双莓果酱",
+   "group": "gift",
+   "price": 62,
+   "sell": 46,
+   "hunger": 23
+  },
+  "lamp": {
+   "name": "星图小夜灯",
+   "group": "mall",
+   "price": 134,
+   "sell": 112
+  },
+  "soap": {
+   "name": "海盐手工皂",
+   "group": "mall",
+   "price": 55,
+   "sell": 42
+  },
+  "tea": {
+   "name": "云岭花茶",
+   "group": "mall",
+   "price": 32,
+   "sell": 16,
+   "energy": 13,
+   "hunger": 6
+  },
+  "glass": {
+   "name": "回收玻璃",
+   "group": "supply",
+   "price": 6,
+   "sell": 2
+  },
+  "wood": {
+   "name": "认证木料",
+   "group": "supply",
+   "price": 22,
+   "sell": 11
+  },
+  "salt": {
+   "name": "海盐",
+   "group": "supply",
+   "price": 6,
+   "sell": 3
+  },
+  "oil": {
+   "name": "椰子油",
+   "group": "supply",
+   "price": 15,
+   "sell": 7
+  },
+  "flowers": {
+   "name": "海风花束",
+   "group": "gift",
+   "price": 32,
+   "sell": 19
+  },
+  "fish": {
+   "name": "码头鲜鱼",
+   "group": "market",
+   "price": 17,
+   "sell": 9
+  },
+  "towel": {
+   "name": "泳池浴巾",
+   "group": "mall",
+   "price": 28,
+   "sell": 15
+  },
+  "loaf": {
+   "name": "原麦长棍",
+   "group": "bakery",
+   "price": 17,
+   "sell": 8,
+   "hunger": 27,
+   "energy": 3
+  },
+  "bun": {
+   "name": "蓝莓卷",
+   "group": "bakery",
+   "price": 24,
+   "sell": 14,
+   "hunger": 25,
+   "energy": 8
+  },
+  "sunscreen": {
+   "name": "日晒护理包",
+   "group": "pharmacy",
+   "price": 24,
+   "sell": 13,
+   "energy": 21
+  }
+ },
+ "services": {
+  "hospital": {
+   "name": "双莓医院 · 休养",
+   "price": 25,
+   "energy": 100,
+   "hunger": 15
+  },
+  "pharmacy": {
+   "name": "药房 · 旅行补给",
+   "price": 34,
+   "give": {
+    "kit": 1
+   }
+  },
+  "spa": {
+   "name": "岩木水疗",
+   "price": 68,
+   "energy": 90
+  },
+  "shower": {
+   "name": "海滩淋浴",
+   "price": 0,
+   "energy": 10
+  },
+  "refill": {
+   "name": "公共补水",
+   "price": 0,
+   "energy": 6,
+   "hunger": 4
+  },
+  "laundry": {
+   "name": "自助洗衣",
+   "price": 9,
+   "energy": 16
+  },
+  "gym": {
+   "name": "晨光健身 · 训练",
+   "price": 16,
+   "energy": 24,
+   "hunger": -6
+  },
+  "dining": {
+   "name": "码头餐厅 · 今日定食",
+   "price": 48,
+   "energy": 20,
+   "hunger": 88
+  },
+  "breakfast": {
+   "name": "酒店早餐",
+   "price": 23,
+   "energy": 17,
+   "hunger": 51
+  },
+  "taxi": {
+   "name": "岛内接驳",
+   "price": 8
+  },
+  "bike": {
+   "name": "单车租赁",
+   "price": 13
+  },
+  "ferry": {
+   "name": "两岛渡轮",
+   "price": 15
+  },
+  "tour": {
+   "name": "导览预约",
+   "price": 28,
+   "energy": -6
+  },
+  "post": {
+   "name": "寄出海岛明信片",
+   "price": 4,
+   "need": {
+    "postcard": 1
+   }
+  },
+  "cinema": {
+   "name": "露天电影",
+   "price": 20,
+   "energy": 22
+  },
+  "craft": {
+   "name": "海盐工坊体验",
+   "price": 29,
+   "give": {
+    "soap": 1
+   }
+  },
+  "rescue": {
+   "name": "救援站 · 休整",
+   "price": 0,
+   "energy": 22,
+   "hunger": 11
+  },
+  "market": {
+   "name": "超市 · 野餐篮",
+   "price": 24,
+   "give": {
+    "water": 2,
+    "bread": 1,
+    "berry": 1
+   }
+  },
+  "bakery": {
+   "name": "日出面包房 · 下午茶",
+   "price": 30,
+   "hunger": 37,
+   "energy": 18
+  },
+  "bank": {
+   "name": "银行 · 柜台服务",
+   "price": 0
+  },
+  "visitor": {
+   "name": "旅客中心 · 旅途休整",
+   "price": 0,
+   "energy": 8
+  },
+  "shuttle": {
+   "name": "环岛班车",
+   "price": 0
+  },
+  "luggage": {
+   "name": "行李寄存",
+   "price": 5
+  },
+  "mall": {
+   "name": "商场 · 礼品包装",
+   "price": 6
+  },
+  "cafe": {
+   "name": "中庭咖啡 · 手冲体验",
+   "price": 21,
+   "energy": 28,
+   "hunger": 9
+  },
+  "rooftop": {
+   "name": "酒店顶层观景台",
+   "price": 0
+  },
+  "diving": {
+   "name": "浅海潜水",
+   "price": 52,
+   "energy": -11,
+   "hunger": -9
+  },
+  "surf": {
+   "name": "冲浪体验",
+   "price": 29,
+   "energy": -8,
+   "hunger": -6
+  },
+  "fishing": {
+   "name": "租借钓具",
+   "price": 12,
+   "energy": -5
+  },
+  "repairs": {
+   "name": "维修站 · 检修",
+   "price": 13
+  },
+  "restaurant": {
+   "name": "海岛餐饮 · 海鲜套餐",
+   "price": 56,
+   "hunger": 99,
+   "energy": 31
+  },
+  "sports": {
+   "name": "球场预约",
+   "price": 20,
+   "energy": -5,
+   "hunger": -4
+  },
+  "wellness": {
+   "name": "晨光健身 · 休息",
+   "price": 40,
+   "energy": 54,
+   "hunger": 17
+  },
+  "florist": {
+   "name": "花店 · 海风花束",
+   "price": 32,
+   "give": {
+    "flowers": 1
+   }
+  },
+  "transport": {
+   "name": "环岛交通",
+   "price": 8
+  },
+  "farmers": {
+   "name": "农贸市场 · 食材篮",
+   "price": 36,
+   "give": {
+    "milk": 1,
+    "berry": 2,
+    "fish": 1
+   }
+  },
+  "nursery": {
+   "name": "亲子花园",
+   "price": 0,
+   "energy": 15
+  },
+  "beauty": {
+   "name": "南风沙龙 · 造型护理",
+   "price": 32,
+   "energy": 23
+  }
+ },
+ "hotels": {
+  "brisa": {
+   "name": "风帆客舍",
+   "price": 220,
+   "seconds": 1800,
+   "rooms": [
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "numbers": [
+    "201",
+    "202",
+    "301",
+    "302"
+   ]
+  },
+  "ibis": {
+   "name": "栖霞别院",
+   "price": 240,
+   "seconds": 1800,
+   "rooms": [
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "numbers": [
+    "201",
+    "202",
+    "301",
+    "302"
+   ]
+  },
+  "laguna": {
+   "name": "月澜湾观景酒店",
+   "price": 360,
+   "seconds": 1800,
+   "numbers": [
+    "201",
+    "301",
+    "401",
+    "501",
+    "601",
+    "701",
+    "801",
+    "901",
+    "1001",
+    "1101",
+    "1201",
+    "1301"
+   ],
+   "rooms": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12"
+   ]
+  },
+  "palm": {
+   "numbers": [
+    "201",
+    "202",
+    "203",
+    "301",
+    "302",
+    "303",
+    "401",
+    "501",
+    "601",
+    "701",
+    "801",
+    "901"
+   ],
+   "name": "岩木温泉旅馆",
+   "price": 180,
+   "seconds": 1800,
+   "rooms": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12"
+   ]
+  },
+  "tide": {
+   "numbers": [
+    "201",
+    "301",
+    "401",
+    "501",
+    "601",
+    "701",
+    "901",
+    "1001",
+    "1101",
+    "1201",
+    "1301",
+    "1401",
+    "1501",
+    "402",
+    "502",
+    "602",
+    "702",
+    "802",
+    "902",
+    "403",
+    "503",
+    "603",
+    "703",
+    "803"
+   ],
+   "name": "海镜大酒店",
+   "price": 260,
+   "seconds": 1800,
+   "rooms": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "24"
+   ]
+  },
+  "crescent": {
+   "name": "湾心酒店",
+   "price": 420,
+   "seconds": 1800,
+   "numbers": [
+    "301",
+    "401",
+    "501",
+    "601",
+    "701",
+    "801",
+    "901",
+    "1001",
+    "1101",
+    "1201",
+    "1301",
+    "1401",
+    "1501",
+    "1601",
+    "1701",
+    "1801"
+   ],
+   "rooms": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16"
+   ]
+  }
+ },
+ "jobs": {
+  "porter": {
+   "name": "行李配送",
+   "reward": 58,
+   "seconds": 90,
+   "energy": 8,
+   "hunger": 5
+  },
+  "guide": {
+   "name": "山地向导",
+   "reward": 112,
+   "seconds": 150,
+   "energy": 13,
+   "hunger": 8
+  },
+  "patrol": {
+   "name": "海滩巡护",
+   "reward": 48,
+   "seconds": 75,
+   "energy": 7,
+   "hunger": 4
+  },
+  "recycle": {
+   "name": "岸线回收",
+   "reward": 29,
+   "seconds": 60,
+   "energy": 5,
+   "hunger": 3,
+   "give": {
+    "glass": 3
+   }
+  },
+  "delivery": {
+   "name": "给旅店配送便当",
+   "reward": 88,
+   "seconds": 90,
+   "energy": 5,
+   "hunger": 3,
+   "need": {
+    "meal": 1
+   }
+  },
+  "market": {
+   "name": "市集补货",
+   "reward": 75,
+   "seconds": 60,
+   "energy": 4,
+   "hunger": 3,
+   "need": {
+    "jam": 1
+   }
+  },
+  "supply": {
+   "name": "工坊备料",
+   "reward": 38,
+   "seconds": 75,
+   "energy": 6,
+   "hunger": 4,
+   "give": {
+    "wood": 2,
+    "oil": 1,
+    "salt": 1
+   }
+  },
+  "rail": {
+   "name": "山地铁道巡游",
+   "reward": 45,
+   "seconds": 90,
+   "energy": 4,
+   "hunger": 2
+  },
+  "hike": {
+   "name": "环山徒步",
+   "reward": 94,
+   "seconds": 120,
+   "energy": 12,
+   "hunger": 6
+  },
+  "glide": {
+   "name": "高空飞行挑战",
+   "reward": 106,
+   "seconds": 140,
+   "energy": 10,
+   "hunger": 6
+  },
+  "cliff": {
+   "name": "临海峭壁挑战",
+   "reward": 115,
+   "seconds": 150,
+   "energy": 14,
+   "hunger": 8
+  },
+  "reef": {
+   "name": "珊瑚监测",
+   "reward": 65,
+   "seconds": 95,
+   "energy": 7,
+   "hunger": 5
+  },
+  "surf": {
+   "name": "海浪挑战",
+   "reward": 68,
+   "seconds": 100,
+   "energy": 10,
+   "hunger": 7
+  },
+  "fishing": {
+   "name": "渔场收获",
+   "reward": 32,
+   "seconds": 65,
+   "energy": 6,
+   "hunger": 3,
+   "give": {
+    "fish": 2
+   }
+  },
+  "workshop": {
+   "name": "工坊轮值",
+   "reward": 59,
+   "seconds": 120,
+   "energy": 9,
+   "hunger": 6,
+   "give": {
+    "wood": 1,
+    "glass": 1
+   }
+  },
+  "rescue": {
+   "name": "海岸志愿服务",
+   "reward": 73,
+   "seconds": 125,
+   "energy": 9,
+   "hunger": 5
+  },
+  "lantern": {
+   "name": "星灯编舞",
+   "reward": 76,
+   "seconds": 100,
+   "energy": 4,
+   "hunger": 3
+  },
+  "harvest": {
+   "name": "果园采摘",
+   "reward": 36,
+   "seconds": 65,
+   "energy": 6,
+   "hunger": 4,
+   "give": {
+    "berry": 8
+   }
+  },
+  "collect": {
+   "name": "海滩清洁",
+   "reward": 32,
+   "seconds": 60,
+   "energy": 6,
+   "hunger": 3,
+   "give": {
+    "glass": 3
+   }
+  },
+  "cityCounter": {
+   "name": "窗口协办",
+   "reward": 78,
+   "seconds": 138,
+   "energy": 6,
+   "hunger": 4
+  },
+  "cityFerry": {
+   "name": "江湾排班",
+   "reward": 48,
+   "seconds": 95,
+   "energy": 4,
+   "hunger": 3
+  },
+  "cityLab": {
+   "name": "企业项目",
+   "reward": 55,
+   "seconds": 105,
+   "energy": 4,
+   "hunger": 3
+  },
+  "cityTour": {
+   "name": "街区工作室",
+   "reward": 66,
+   "seconds": 120,
+   "energy": 5,
+   "hunger": 4
+  }
+ },
+ "build": {
+  "house": {
+   "name": "住宅",
+   "prefix": "A",
+   "price": 850,
+   "upgrade": 390,
+   "maxLevel": 3,
+   "redecorate": 60
+  },
+  "shop": {
+   "name": "商铺",
+   "prefix": "B",
+   "price": 1200,
+   "upgrade": 480,
+   "maxLevel": 3,
+   "redecorate": 60
+  },
+  "factory": {
+   "name": "工厂",
+   "prefix": "C",
+   "price": 1580,
+   "upgrade": 650,
+   "maxLevel": 3,
+   "redecorate": 60
+  }
+ },
+ "recipes": {
+  "jam": {
+   "need": {
+    "berry": 2,
+    "glass": 1
+   },
+   "qty": 1,
+   "seconds": 24,
+   "fee": 4
+  },
+  "juice": {
+   "need": {
+    "berry": 2,
+    "water": 1
+   },
+   "qty": 2,
+   "seconds": 15,
+   "fee": 4
+  },
+  "cake": {
+   "need": {
+    "bread": 1,
+    "milk": 1,
+    "berry": 1
+   },
+   "qty": 1,
+   "seconds": 33,
+   "fee": 3
+  },
+  "soap": {
+   "need": {
+    "oil": 1,
+    "salt": 2
+   },
+   "qty": 1,
+   "seconds": 30,
+   "fee": 4
+  },
+  "lamp": {
+   "need": {
+    "wood": 2,
+    "glass": 3
+   },
+   "qty": 1,
+   "seconds": 45,
+   "fee": 9
+  },
+  "meal": {
+   "need": {
+    "fish": 1,
+    "bread": 1
+   },
+   "qty": 2,
+   "seconds": 28,
+   "fee": 4
+  }
+ },
+ "limits": {
+  "order": 20,
+  "inventory": 200,
+  "price": 9999,
+  "housePlots": 1,
+  "shopPlots": 1,
+  "factoryPlots": 1,
+  "minSeconds": 20
+ },
+ "apartments": {
+  "home104-step-1-201": [
+   4520,
+   "晴川拾翠 · 栀白 1 栋 · 201"
+  ],
+  "home104-step-1-301": [
+   1670,
+   "晴川拾翠 · 栀白 1 栋 · 301"
+  ],
+  "home104-step-1-302": [
+   1580,
+   "晴川拾翠 · 栀白 1 栋 · 302"
+  ],
+  "home104-step-1-401": [
+   1620,
+   "晴川拾翠 · 栀白 1 栋 · 401"
+  ],
+  "home104-step-1-402": [
+   1430,
+   "晴川拾翠 · 栀白 1 栋 · 402"
+  ],
+  "home104-step-1-501": [
+   4630,
+   "晴川拾翠 · 栀白 1 栋 · 501"
+  ],
+  "home104-step-1-601": [
+   1790,
+   "晴川拾翠 · 栀白 1 栋 · 601"
+  ],
+  "home104-step-1-602": [
+   1690,
+   "晴川拾翠 · 栀白 1 栋 · 602"
+  ],
+  "home104-step-1-701": [
+   1730,
+   "晴川拾翠 · 栀白 1 栋 · 701"
+  ],
+  "home104-step-1-702": [
+   1530,
+   "晴川拾翠 · 栀白 1 栋 · 702"
+  ],
+  "home104-step-1-801": [
+   5190,
+   "晴川拾翠 · 栀白 1 栋 · 801"
+  ],
+  "home104-step-1-901": [
+   1910,
+   "晴川拾翠 · 栀白 1 栋 · 901"
+  ],
+  "home104-step-1-902": [
+   1810,
+   "晴川拾翠 · 栀白 1 栋 · 902"
+  ],
+  "home104-step-1-1001": [
+   1850,
+   "晴川拾翠 · 栀白 1 栋 · 1001"
+  ],
+  "home104-step-1-1002": [
+   1630,
+   "晴川拾翠 · 栀白 1 栋 · 1002"
+  ],
+  "home104-step-1-1101": [
+   5270,
+   "晴川拾翠 · 栀白 1 栋 · 1101"
+  ],
+  "home104-step-1-1201": [
+   2030,
+   "晴川拾翠 · 栀白 1 栋 · 1201"
+  ],
+  "home104-step-1-1202": [
+   1920,
+   "晴川拾翠 · 栀白 1 栋 · 1202"
+  ],
+  "home104-step-1-1301": [
+   1960,
+   "晴川拾翠 · 栀白 1 栋 · 1301"
+  ],
+  "home104-step-1-1302": [
+   1730,
+   "晴川拾翠 · 栀白 1 栋 · 1302"
+  ],
+  "home104-step-1-1401": [
+   5850,
+   "晴川拾翠 · 栀白 1 栋 · 1401"
+  ],
+  "home104-step-1-1501": [
+   2160,
+   "晴川拾翠 · 栀白 1 栋 · 1501"
+  ],
+  "home104-step-1-1502": [
+   2040,
+   "晴川拾翠 · 栀白 1 栋 · 1502"
+  ],
+  "home104-step-1-1601": [
+   2070,
+   "晴川拾翠 · 栀白 1 栋 · 1601"
+  ],
+  "home104-step-1-1602": [
+   1830,
+   "晴川拾翠 · 栀白 1 栋 · 1602"
+  ],
+  "home104-step-1-1701": [
+   5910,
+   "晴川拾翠 · 栀白 1 栋 · 1701"
+  ],
+  "home104-step-1-1801": [
+   2280,
+   "晴川拾翠 · 栀白 1 栋 · 1801"
+  ],
+  "home104-step-1-1802": [
+   2150,
+   "晴川拾翠 · 栀白 1 栋 · 1802"
+  ],
+  "home104-step-1-1901": [
+   2190,
+   "晴川拾翠 · 栀白 1 栋 · 1901"
+  ],
+  "home104-step-1-1902": [
+   1930,
+   "晴川拾翠 · 栀白 1 栋 · 1902"
+  ],
+  "home104-step-1-2001": [
+   6520,
+   "晴川拾翠 · 栀白 1 栋 · 2001"
+  ],
+  "home104-step-1-2101": [
+   2400,
+   "晴川拾翠 · 栀白 1 栋 · 2101"
+  ],
+  "home104-step-1-2102": [
+   2260,
+   "晴川拾翠 · 栀白 1 栋 · 2102"
+  ],
+  "home104-step-1-2201": [
+   4060,
+   "晴川拾翠 · 栀白 1 栋 · 2201"
+  ],
+  "home104-step-1-2202": [
+   4060,
+   "晴川拾翠 · 栀白 1 栋 · 2202"
+  ],
+  "home104-step-2-201": [
+   1480,
+   "晴川拾翠 · 陶红 2 栋 · 201"
+  ],
+  "home104-step-2-202": [
+   1310,
+   "晴川拾翠 · 陶红 2 栋 · 202"
+  ],
+  "home104-step-2-301": [
+   4450,
+   "晴川拾翠 · 陶红 2 栋 · 301"
+  ],
+  "home104-step-2-401": [
+   1650,
+   "晴川拾翠 · 陶红 2 栋 · 401"
+  ],
+  "home104-step-2-402": [
+   1560,
+   "晴川拾翠 · 陶红 2 栋 · 402"
+  ],
+  "home104-step-2-501": [
+   1590,
+   "晴川拾翠 · 陶红 2 栋 · 501"
+  ],
+  "home104-step-2-502": [
+   1410,
+   "晴川拾翠 · 陶红 2 栋 · 502"
+  ],
+  "home104-step-2-601": [
+   2880,
+   "晴川拾翠 · 陶红 2 栋 · 601"
+  ],
+  "home104-step-2-602": [
+   2880,
+   "晴川拾翠 · 陶红 2 栋 · 602"
+  ],
+  "home104-bay-1-201": [
+   1540,
+   "澜庭里 · 蓝楹 1 栋 · 201"
+  ],
+  "home104-bay-1-202": [
+   1360,
+   "澜庭里 · 蓝楹 1 栋 · 202"
+  ],
+  "home104-bay-1-301": [
+   4420,
+   "澜庭里 · 蓝楹 1 栋 · 301"
+  ],
+  "home104-bay-1-401": [
+   1710,
+   "澜庭里 · 蓝楹 1 栋 · 401"
+  ],
+  "home104-bay-1-402": [
+   1620,
+   "澜庭里 · 蓝楹 1 栋 · 402"
+  ],
+  "home104-bay-1-501": [
+   1660,
+   "澜庭里 · 蓝楹 1 栋 · 501"
+  ],
+  "home104-bay-1-502": [
+   1460,
+   "澜庭里 · 蓝楹 1 栋 · 502"
+  ],
+  "home104-bay-1-601": [
+   4960,
+   "澜庭里 · 蓝楹 1 栋 · 601"
+  ],
+  "home104-bay-1-701": [
+   1830,
+   "澜庭里 · 蓝楹 1 栋 · 701"
+  ],
+  "home104-bay-1-702": [
+   1730,
+   "澜庭里 · 蓝楹 1 栋 · 702"
+  ],
+  "home104-bay-1-801": [
+   3120,
+   "澜庭里 · 蓝楹 1 栋 · 801"
+  ],
+  "home104-bay-1-802": [
+   3120,
+   "澜庭里 · 蓝楹 1 栋 · 802"
+  ],
+  "home104-bay-2-201": [
+   4080,
+   "澜庭里 · 云杉 2 栋 · 201"
+  ],
+  "home104-bay-2-301": [
+   1320,
+   "澜庭里 · 云杉 2 栋 · 301"
+  ],
+  "home104-bay-2-302": [
+   1590,
+   "澜庭里 · 云杉 2 栋 · 302"
+  ],
+  "home104-bay-2-401": [
+   1630,
+   "澜庭里 · 云杉 2 栋 · 401"
+  ],
+  "home104-bay-2-402": [
+   1540,
+   "澜庭里 · 云杉 2 栋 · 402"
+  ],
+  "home104-bay-2-501": [
+   4610,
+   "澜庭里 · 云杉 2 栋 · 501"
+  ],
+  "home104-bay-2-601": [
+   1420,
+   "澜庭里 · 云杉 2 栋 · 601"
+  ],
+  "home104-bay-2-602": [
+   1710,
+   "澜庭里 · 云杉 2 栋 · 602"
+  ],
+  "home104-bay-2-701": [
+   1750,
+   "澜庭里 · 云杉 2 栋 · 701"
+  ],
+  "home104-bay-2-702": [
+   1650,
+   "澜庭里 · 云杉 2 栋 · 702"
+  ],
+  "home104-bay-2-801": [
+   4720,
+   "澜庭里 · 云杉 2 栋 · 801"
+  ],
+  "home104-bay-2-901": [
+   1520,
+   "澜庭里 · 云杉 2 栋 · 901"
+  ],
+  "home104-bay-2-902": [
+   1830,
+   "澜庭里 · 云杉 2 栋 · 902"
+  ],
+  "home104-bay-2-1001": [
+   1870,
+   "澜庭里 · 云杉 2 栋 · 1001"
+  ],
+  "home104-bay-2-1002": [
+   1760,
+   "澜庭里 · 云杉 2 栋 · 1002"
+  ],
+  "home104-bay-2-1101": [
+   5280,
+   "澜庭里 · 云杉 2 栋 · 1101"
+  ],
+  "home104-bay-2-1201": [
+   1620,
+   "澜庭里 · 云杉 2 栋 · 1201"
+  ],
+  "home104-bay-2-1202": [
+   1950,
+   "澜庭里 · 云杉 2 栋 · 1202"
+  ],
+  "home104-bay-2-1301": [
+   1990,
+   "澜庭里 · 云杉 2 栋 · 1301"
+  ],
+  "home104-bay-2-1302": [
+   1880,
+   "澜庭里 · 云杉 2 栋 · 1302"
+  ],
+  "home104-bay-2-1401": [
+   5360,
+   "澜庭里 · 云杉 2 栋 · 1401"
+  ],
+  "home104-bay-2-1501": [
+   1720,
+   "澜庭里 · 云杉 2 栋 · 1501"
+  ],
+  "home104-bay-2-1502": [
+   2070,
+   "澜庭里 · 云杉 2 栋 · 1502"
+  ],
+  "home104-bay-2-1601": [
+   2110,
+   "澜庭里 · 云杉 2 栋 · 1601"
+  ],
+  "home104-bay-2-1602": [
+   1990,
+   "澜庭里 · 云杉 2 栋 · 1602"
+  ],
+  "home104-bay-2-1701": [
+   5950,
+   "澜庭里 · 云杉 2 栋 · 1701"
+  ],
+  "home104-bay-2-1801": [
+   1820,
+   "澜庭里 · 云杉 2 栋 · 1801"
+  ],
+  "home104-bay-2-1802": [
+   2190,
+   "澜庭里 · 云杉 2 栋 · 1802"
+  ],
+  "home104-bay-2-1901": [
+   2230,
+   "澜庭里 · 云杉 2 栋 · 1901"
+  ],
+  "home104-bay-2-1902": [
+   2110,
+   "澜庭里 · 云杉 2 栋 · 1902"
+  ],
+  "home104-bay-2-2001": [
+   6000,
+   "澜庭里 · 云杉 2 栋 · 2001"
+  ],
+  "home104-bay-2-2101": [
+   1930,
+   "澜庭里 · 云杉 2 栋 · 2101"
+  ],
+  "home104-bay-2-2102": [
+   2310,
+   "澜庭里 · 云杉 2 栋 · 2102"
+  ],
+  "home104-bay-2-2201": [
+   2350,
+   "澜庭里 · 云杉 2 栋 · 2201"
+  ],
+  "home104-bay-2-2202": [
+   2220,
+   "澜庭里 · 云杉 2 栋 · 2202"
+  ],
+  "home104-bay-2-2301": [
+   6620,
+   "澜庭里 · 云杉 2 栋 · 2301"
+  ],
+  "home104-bay-2-2401": [
+   4050,
+   "澜庭里 · 云杉 2 栋 · 2401"
+  ],
+  "home104-bay-2-2402": [
+   4050,
+   "澜庭里 · 云杉 2 栋 · 2402"
+  ],
+  "home104-bay-3-201": [
+   4340,
+   "澜庭里 · 栀白 3 栋 · 201"
+  ],
+  "home104-bay-3-301": [
+   1610,
+   "澜庭里 · 栀白 3 栋 · 301"
+  ],
+  "home104-bay-3-302": [
+   1520,
+   "澜庭里 · 栀白 3 栋 · 302"
+  ],
+  "home104-bay-3-401": [
+   1560,
+   "澜庭里 · 栀白 3 栋 · 401"
+  ],
+  "home104-bay-3-402": [
+   1370,
+   "澜庭里 · 栀白 3 栋 · 402"
+  ],
+  "home104-bay-3-501": [
+   2820,
+   "澜庭里 · 栀白 3 栋 · 501"
+  ],
+  "home104-bay-3-502": [
+   2820,
+   "澜庭里 · 栀白 3 栋 · 502"
+  ],
+  "home104-aero-1-201": [
+   1480,
+   "轻云坊 · 云杉 1 栋 · 201"
+  ],
+  "home104-aero-1-202": [
+   1310,
+   "轻云坊 · 云杉 1 栋 · 202"
+  ],
+  "home104-aero-1-301": [
+   1340,
+   "轻云坊 · 云杉 1 栋 · 301"
+  ],
+  "home104-aero-1-302": [
+   1610,
+   "轻云坊 · 云杉 1 栋 · 302"
+  ],
+  "home104-aero-1-401": [
+   4350,
+   "轻云坊 · 云杉 1 栋 · 401"
+  ],
+  "home104-aero-1-501": [
+   1590,
+   "轻云坊 · 云杉 1 栋 · 501"
+  ],
+  "home104-aero-1-502": [
+   1410,
+   "轻云坊 · 云杉 1 栋 · 502"
+  ],
+  "home104-aero-1-601": [
+   1440,
+   "轻云坊 · 云杉 1 栋 · 601"
+  ],
+  "home104-aero-1-602": [
+   1730,
+   "轻云坊 · 云杉 1 栋 · 602"
+  ],
+  "home104-aero-1-701": [
+   2950,
+   "轻云坊 · 云杉 1 栋 · 701"
+  ],
+  "home104-aero-1-702": [
+   2950,
+   "轻云坊 · 云杉 1 栋 · 702"
+  ],
+  "home104-aero-2-201": [
+   1460,
+   "轻云坊 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-aero-2-202": [
+   1290,
+   "轻云坊 · 蓝楹 2 栋 · 202"
+  ],
+  "home104-aero-2-301": [
+   1320,
+   "轻云坊 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-aero-2-302": [
+   1590,
+   "轻云坊 · 蓝楹 2 栋 · 302"
+  ],
+  "home104-aero-2-401": [
+   4500,
+   "轻云坊 · 蓝楹 2 栋 · 401"
+  ],
+  "home104-aero-2-501": [
+   1570,
+   "轻云坊 · 蓝楹 2 栋 · 501"
+  ],
+  "home104-aero-2-502": [
+   1390,
+   "轻云坊 · 蓝楹 2 栋 · 502"
+  ],
+  "home104-aero-2-601": [
+   1420,
+   "轻云坊 · 蓝楹 2 栋 · 601"
+  ],
+  "home104-aero-2-602": [
+   1710,
+   "轻云坊 · 蓝楹 2 栋 · 602"
+  ],
+  "home104-aero-2-701": [
+   4620,
+   "轻云坊 · 蓝楹 2 栋 · 701"
+  ],
+  "home104-aero-2-801": [
+   1690,
+   "轻云坊 · 蓝楹 2 栋 · 801"
+  ],
+  "home104-aero-2-802": [
+   1490,
+   "轻云坊 · 蓝楹 2 栋 · 802"
+  ],
+  "home104-aero-2-901": [
+   1520,
+   "轻云坊 · 蓝楹 2 栋 · 901"
+  ],
+  "home104-aero-2-902": [
+   1830,
+   "轻云坊 · 蓝楹 2 栋 · 902"
+  ],
+  "home104-aero-2-1001": [
+   5170,
+   "轻云坊 · 蓝楹 2 栋 · 1001"
+  ],
+  "home104-aero-2-1101": [
+   1800,
+   "轻云坊 · 蓝楹 2 栋 · 1101"
+  ],
+  "home104-aero-2-1102": [
+   1590,
+   "轻云坊 · 蓝楹 2 栋 · 1102"
+  ],
+  "home104-aero-2-1201": [
+   1620,
+   "轻云坊 · 蓝楹 2 栋 · 1201"
+  ],
+  "home104-aero-2-1202": [
+   1950,
+   "轻云坊 · 蓝楹 2 栋 · 1202"
+  ],
+  "home104-aero-2-1301": [
+   5250,
+   "轻云坊 · 蓝楹 2 栋 · 1301"
+  ],
+  "home104-aero-2-1401": [
+   1920,
+   "轻云坊 · 蓝楹 2 栋 · 1401"
+  ],
+  "home104-aero-2-1402": [
+   1690,
+   "轻云坊 · 蓝楹 2 栋 · 1402"
+  ],
+  "home104-aero-2-1501": [
+   1720,
+   "轻云坊 · 蓝楹 2 栋 · 1501"
+  ],
+  "home104-aero-2-1502": [
+   2070,
+   "轻云坊 · 蓝楹 2 栋 · 1502"
+  ],
+  "home104-aero-2-1601": [
+   5840,
+   "轻云坊 · 蓝楹 2 栋 · 1601"
+  ],
+  "home104-aero-2-1701": [
+   2030,
+   "轻云坊 · 蓝楹 2 栋 · 1701"
+  ],
+  "home104-aero-2-1702": [
+   1790,
+   "轻云坊 · 蓝楹 2 栋 · 1702"
+  ],
+  "home104-aero-2-1801": [
+   1820,
+   "轻云坊 · 蓝楹 2 栋 · 1801"
+  ],
+  "home104-aero-2-1802": [
+   2190,
+   "轻云坊 · 蓝楹 2 栋 · 1802"
+  ],
+  "home104-aero-2-1901": [
+   5890,
+   "轻云坊 · 蓝楹 2 栋 · 1901"
+  ],
+  "home104-aero-2-2001": [
+   2140,
+   "轻云坊 · 蓝楹 2 栋 · 2001"
+  ],
+  "home104-aero-2-2002": [
+   1890,
+   "轻云坊 · 蓝楹 2 栋 · 2002"
+  ],
+  "home104-aero-2-2101": [
+   3850,
+   "轻云坊 · 蓝楹 2 栋 · 2101"
+  ],
+  "home104-aero-2-2102": [
+   3850,
+   "轻云坊 · 蓝楹 2 栋 · 2102"
+  ],
+  "home104-aero-3-201": [
+   4310,
+   "轻云坊 · 陶红 3 栋 · 201"
+  ],
+  "home104-aero-3-301": [
+   1390,
+   "轻云坊 · 陶红 3 栋 · 301"
+  ],
+  "home104-aero-3-302": [
+   1670,
+   "轻云坊 · 陶红 3 栋 · 302"
+  ],
+  "home104-aero-3-401": [
+   2860,
+   "轻云坊 · 陶红 3 栋 · 401"
+  ],
+  "home104-aero-3-402": [
+   2860,
+   "轻云坊 · 陶红 3 栋 · 402"
+  ],
+  "home104-work-1-201": [
+   4200,
+   "赤榆庭 · 云杉 1 栋 · 201"
+  ],
+  "home104-work-1-301": [
+   1630,
+   "赤榆庭 · 云杉 1 栋 · 301"
+  ],
+  "home104-work-1-302": [
+   1540,
+   "赤榆庭 · 云杉 1 栋 · 302"
+  ],
+  "home104-work-1-401": [
+   1580,
+   "赤榆庭 · 云杉 1 栋 · 401"
+  ],
+  "home104-work-1-402": [
+   1390,
+   "赤榆庭 · 云杉 1 栋 · 402"
+  ],
+  "home104-work-1-501": [
+   4730,
+   "赤榆庭 · 云杉 1 栋 · 501"
+  ],
+  "home104-work-1-601": [
+   1750,
+   "赤榆庭 · 云杉 1 栋 · 601"
+  ],
+  "home104-work-1-602": [
+   1650,
+   "赤榆庭 · 云杉 1 栋 · 602"
+  ],
+  "home104-work-1-701": [
+   1690,
+   "赤榆庭 · 云杉 1 栋 · 701"
+  ],
+  "home104-work-1-702": [
+   1490,
+   "赤榆庭 · 云杉 1 栋 · 702"
+  ],
+  "home104-work-1-801": [
+   4840,
+   "赤榆庭 · 云杉 1 栋 · 801"
+  ],
+  "home104-work-1-901": [
+   1870,
+   "赤榆庭 · 云杉 1 栋 · 901"
+  ],
+  "home104-work-1-902": [
+   1770,
+   "赤榆庭 · 云杉 1 栋 · 902"
+  ],
+  "home104-work-1-1001": [
+   1800,
+   "赤榆庭 · 云杉 1 栋 · 1001"
+  ],
+  "home104-work-1-1002": [
+   1590,
+   "赤榆庭 · 云杉 1 栋 · 1002"
+  ],
+  "home104-work-1-1101": [
+   5400,
+   "赤榆庭 · 云杉 1 栋 · 1101"
+  ],
+  "home104-work-1-1201": [
+   1990,
+   "赤榆庭 · 云杉 1 栋 · 1201"
+  ],
+  "home104-work-1-1202": [
+   1880,
+   "赤榆庭 · 云杉 1 栋 · 1202"
+  ],
+  "home104-work-1-1301": [
+   1920,
+   "赤榆庭 · 云杉 1 栋 · 1301"
+  ],
+  "home104-work-1-1302": [
+   1690,
+   "赤榆庭 · 云杉 1 栋 · 1302"
+  ],
+  "home104-work-1-1401": [
+   5470,
+   "赤榆庭 · 云杉 1 栋 · 1401"
+  ],
+  "home104-work-1-1501": [
+   2110,
+   "赤榆庭 · 云杉 1 栋 · 1501"
+  ],
+  "home104-work-1-1502": [
+   1990,
+   "赤榆庭 · 云杉 1 栋 · 1502"
+  ],
+  "home104-work-1-1601": [
+   2030,
+   "赤榆庭 · 云杉 1 栋 · 1601"
+  ],
+  "home104-work-1-1602": [
+   1790,
+   "赤榆庭 · 云杉 1 栋 · 1602"
+  ],
+  "home104-work-1-1701": [
+   3660,
+   "赤榆庭 · 云杉 1 栋 · 1701"
+  ],
+  "home104-work-1-1702": [
+   3660,
+   "赤榆庭 · 云杉 1 栋 · 1702"
+  ],
+  "home104-work-2-201": [
+   4340,
+   "赤榆庭 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-work-2-301": [
+   1610,
+   "赤榆庭 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-work-2-302": [
+   1520,
+   "赤榆庭 · 蓝楹 2 栋 · 302"
+  ],
+  "home104-work-2-401": [
+   1560,
+   "赤榆庭 · 蓝楹 2 栋 · 401"
+  ],
+  "home104-work-2-402": [
+   1370,
+   "赤榆庭 · 蓝楹 2 栋 · 402"
+  ],
+  "home104-work-2-501": [
+   2820,
+   "赤榆庭 · 蓝楹 2 栋 · 501"
+  ],
+  "home104-work-2-502": [
+   2820,
+   "赤榆庭 · 蓝楹 2 栋 · 502"
+  ],
+  "home104-river-1-201": [
+   1520,
+   "枫津里 · 栀白 1 栋 · 201"
+  ],
+  "home104-river-1-202": [
+   1340,
+   "枫津里 · 栀白 1 栋 · 202"
+  ],
+  "home104-river-1-301": [
+   1380,
+   "枫津里 · 栀白 1 栋 · 301"
+  ],
+  "home104-river-1-302": [
+   1650,
+   "枫津里 · 栀白 1 栋 · 302"
+  ],
+  "home104-river-1-401": [
+   4680,
+   "枫津里 · 栀白 1 栋 · 401"
+  ],
+  "home104-river-1-501": [
+   1640,
+   "枫津里 · 栀白 1 栋 · 501"
+  ],
+  "home104-river-1-502": [
+   1440,
+   "枫津里 · 栀白 1 栋 · 502"
+  ],
+  "home104-river-1-601": [
+   1480,
+   "枫津里 · 栀白 1 栋 · 601"
+  ],
+  "home104-river-1-602": [
+   1770,
+   "枫津里 · 栀白 1 栋 · 602"
+  ],
+  "home104-river-1-701": [
+   4790,
+   "枫津里 · 栀白 1 栋 · 701"
+  ],
+  "home104-river-1-801": [
+   1750,
+   "枫津里 · 栀白 1 栋 · 801"
+  ],
+  "home104-river-1-802": [
+   1540,
+   "枫津里 · 栀白 1 栋 · 802"
+  ],
+  "home104-river-1-901": [
+   1580,
+   "枫津里 · 栀白 1 栋 · 901"
+  ],
+  "home104-river-1-902": [
+   1890,
+   "枫津里 · 栀白 1 栋 · 902"
+  ],
+  "home104-river-1-1001": [
+   5350,
+   "枫津里 · 栀白 1 栋 · 1001"
+  ],
+  "home104-river-1-1101": [
+   1860,
+   "枫津里 · 栀白 1 栋 · 1101"
+  ],
+  "home104-river-1-1102": [
+   1640,
+   "枫津里 · 栀白 1 栋 · 1102"
+  ],
+  "home104-river-1-1201": [
+   1680,
+   "枫津里 · 栀白 1 栋 · 1201"
+  ],
+  "home104-river-1-1202": [
+   2010,
+   "枫津里 · 栀白 1 栋 · 1202"
+  ],
+  "home104-river-1-1301": [
+   5420,
+   "枫津里 · 栀白 1 栋 · 1301"
+  ],
+  "home104-river-1-1401": [
+   1980,
+   "枫津里 · 栀白 1 栋 · 1401"
+  ],
+  "home104-river-1-1402": [
+   1740,
+   "枫津里 · 栀白 1 栋 · 1402"
+  ],
+  "home104-river-1-1501": [
+   1780,
+   "枫津里 · 栀白 1 栋 · 1501"
+  ],
+  "home104-river-1-1502": [
+   2130,
+   "枫津里 · 栀白 1 栋 · 1502"
+  ],
+  "home104-river-1-1601": [
+   6020,
+   "枫津里 · 栀白 1 栋 · 1601"
+  ],
+  "home104-river-1-1701": [
+   2090,
+   "枫津里 · 栀白 1 栋 · 1701"
+  ],
+  "home104-river-1-1702": [
+   1850,
+   "枫津里 · 栀白 1 栋 · 1702"
+  ],
+  "home104-river-1-1801": [
+   1880,
+   "枫津里 · 栀白 1 栋 · 1801"
+  ],
+  "home104-river-1-1802": [
+   2250,
+   "枫津里 · 栀白 1 栋 · 1802"
+  ],
+  "home104-river-1-1901": [
+   6060,
+   "枫津里 · 栀白 1 栋 · 1901"
+  ],
+  "home104-river-1-2001": [
+   2210,
+   "枫津里 · 栀白 1 栋 · 2001"
+  ],
+  "home104-river-1-2002": [
+   1950,
+   "枫津里 · 栀白 1 栋 · 2002"
+  ],
+  "home104-river-1-2101": [
+   1980,
+   "枫津里 · 栀白 1 栋 · 2101"
+  ],
+  "home104-river-1-2102": [
+   2370,
+   "枫津里 · 栀白 1 栋 · 2102"
+  ],
+  "home104-river-1-2201": [
+   6680,
+   "枫津里 · 栀白 1 栋 · 2201"
+  ],
+  "home104-river-1-2301": [
+   4090,
+   "枫津里 · 栀白 1 栋 · 2301"
+  ],
+  "home104-river-1-2302": [
+   4090,
+   "枫津里 · 栀白 1 栋 · 2302"
+  ],
+  "home104-river-2-201": [
+   4080,
+   "枫津里 · 陶红 2 栋 · 201"
+  ],
+  "home104-river-2-301": [
+   1500,
+   "枫津里 · 陶红 2 栋 · 301"
+  ],
+  "home104-river-2-302": [
+   1320,
+   "枫津里 · 陶红 2 栋 · 302"
+  ],
+  "home104-river-2-401": [
+   1360,
+   "枫津里 · 陶红 2 栋 · 401"
+  ],
+  "home104-river-2-402": [
+   1630,
+   "枫津里 · 陶红 2 栋 · 402"
+  ],
+  "home104-river-2-501": [
+   4610,
+   "枫津里 · 陶红 2 栋 · 501"
+  ],
+  "home104-river-2-601": [
+   2850,
+   "枫津里 · 陶红 2 栋 · 601"
+  ],
+  "home104-river-2-602": [
+   2850,
+   "枫津里 · 陶红 2 栋 · 602"
+  ],
+  "home104-east-1-201": [
+   1570,
+   "风帆小筑 · 云杉 1 栋 · 201"
+  ],
+  "home104-east-1-202": [
+   1480,
+   "风帆小筑 · 云杉 1 栋 · 202"
+  ],
+  "home104-east-1-301": [
+   4450,
+   "风帆小筑 · 云杉 1 栋 · 301"
+  ],
+  "home104-east-1-401": [
+   1370,
+   "风帆小筑 · 云杉 1 栋 · 401"
+  ],
+  "home104-east-1-402": [
+   1650,
+   "风帆小筑 · 云杉 1 栋 · 402"
+  ],
+  "home104-east-1-501": [
+   1690,
+   "风帆小筑 · 云杉 1 栋 · 501"
+  ],
+  "home104-east-1-502": [
+   1590,
+   "风帆小筑 · 云杉 1 栋 · 502"
+  ],
+  "home104-east-1-601": [
+   4570,
+   "风帆小筑 · 云杉 1 栋 · 601"
+  ],
+  "home104-east-1-701": [
+   1470,
+   "风帆小筑 · 云杉 1 栋 · 701"
+  ],
+  "home104-east-1-702": [
+   1770,
+   "风帆小筑 · 云杉 1 栋 · 702"
+  ],
+  "home104-east-1-801": [
+   1810,
+   "风帆小筑 · 云杉 1 栋 · 801"
+  ],
+  "home104-east-1-802": [
+   1710,
+   "风帆小筑 · 云杉 1 栋 · 802"
+  ],
+  "home104-east-1-901": [
+   5120,
+   "风帆小筑 · 云杉 1 栋 · 901"
+  ],
+  "home104-east-1-1001": [
+   1570,
+   "风帆小筑 · 云杉 1 栋 · 1001"
+  ],
+  "home104-east-1-1002": [
+   1890,
+   "风帆小筑 · 云杉 1 栋 · 1002"
+  ],
+  "home104-east-1-1101": [
+   1930,
+   "风帆小筑 · 云杉 1 栋 · 1101"
+  ],
+  "home104-east-1-1102": [
+   1820,
+   "风帆小筑 · 云杉 1 栋 · 1102"
+  ],
+  "home104-east-1-1201": [
+   5200,
+   "风帆小筑 · 云杉 1 栋 · 1201"
+  ],
+  "home104-east-1-1301": [
+   1680,
+   "风帆小筑 · 云杉 1 栋 · 1301"
+  ],
+  "home104-east-1-1302": [
+   2010,
+   "风帆小筑 · 云杉 1 栋 · 1302"
+  ],
+  "home104-east-1-1401": [
+   2050,
+   "风帆小筑 · 云杉 1 栋 · 1401"
+  ],
+  "home104-east-1-1402": [
+   1940,
+   "风帆小筑 · 云杉 1 栋 · 1402"
+  ],
+  "home104-east-1-1501": [
+   3490,
+   "风帆小筑 · 云杉 1 栋 · 1501"
+  ],
+  "home104-east-1-1502": [
+   3490,
+   "风帆小筑 · 云杉 1 栋 · 1502"
+  ],
+  "home104-east-2-201": [
+   1550,
+   "风帆小筑 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-east-2-202": [
+   1460,
+   "风帆小筑 · 蓝楹 2 栋 · 202"
+  ],
+  "home104-east-2-301": [
+   2650,
+   "风帆小筑 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-east-2-302": [
+   2650,
+   "风帆小筑 · 蓝楹 2 栋 · 302"
+  ],
+  "home104-south-1-201": [
+   1290,
+   "杏窗书苑 · 云杉 1 栋 · 201"
+  ],
+  "home104-south-1-202": [
+   1550,
+   "杏窗书苑 · 云杉 1 栋 · 202"
+  ],
+  "home104-south-1-301": [
+   4390,
+   "杏窗书苑 · 云杉 1 栋 · 301"
+  ],
+  "home104-south-1-401": [
+   1540,
+   "杏窗书苑 · 云杉 1 栋 · 401"
+  ],
+  "home104-south-1-402": [
+   1360,
+   "杏窗书苑 · 云杉 1 栋 · 402"
+  ],
+  "home104-south-1-501": [
+   1390,
+   "杏窗书苑 · 云杉 1 栋 · 501"
+  ],
+  "home104-south-1-502": [
+   1670,
+   "杏窗书苑 · 云杉 1 栋 · 502"
+  ],
+  "home104-south-1-601": [
+   4510,
+   "杏窗书苑 · 云杉 1 栋 · 601"
+  ],
+  "home104-south-1-701": [
+   1650,
+   "杏窗书苑 · 云杉 1 栋 · 701"
+  ],
+  "home104-south-1-702": [
+   1460,
+   "杏窗书苑 · 云杉 1 栋 · 702"
+  ],
+  "home104-south-1-801": [
+   1490,
+   "杏窗书苑 · 云杉 1 栋 · 801"
+  ],
+  "home104-south-1-802": [
+   1790,
+   "杏窗书苑 · 云杉 1 栋 · 802"
+  ],
+  "home104-south-1-901": [
+   5060,
+   "杏窗书苑 · 云杉 1 栋 · 901"
+  ],
+  "home104-south-1-1001": [
+   1760,
+   "杏窗书苑 · 云杉 1 栋 · 1001"
+  ],
+  "home104-south-1-1002": [
+   1560,
+   "杏窗书苑 · 云杉 1 栋 · 1002"
+  ],
+  "home104-south-1-1101": [
+   1590,
+   "杏窗书苑 · 云杉 1 栋 · 1101"
+  ],
+  "home104-south-1-1102": [
+   1910,
+   "杏窗书苑 · 云杉 1 栋 · 1102"
+  ],
+  "home104-south-1-1201": [
+   5150,
+   "杏窗书苑 · 云杉 1 栋 · 1201"
+  ],
+  "home104-south-1-1301": [
+   1880,
+   "杏窗书苑 · 云杉 1 栋 · 1301"
+  ],
+  "home104-south-1-1302": [
+   1660,
+   "杏窗书苑 · 云杉 1 栋 · 1302"
+  ],
+  "home104-south-1-1401": [
+   1690,
+   "杏窗书苑 · 云杉 1 栋 · 1401"
+  ],
+  "home104-south-1-1402": [
+   2030,
+   "杏窗书苑 · 云杉 1 栋 · 1402"
+  ],
+  "home104-south-1-1501": [
+   5730,
+   "杏窗书苑 · 云杉 1 栋 · 1501"
+  ],
+  "home104-south-1-1601": [
+   3520,
+   "杏窗书苑 · 云杉 1 栋 · 1601"
+  ],
+  "home104-south-1-1602": [
+   3520,
+   "杏窗书苑 · 云杉 1 栋 · 1602"
+  ],
+  "home104-south-2-201": [
+   1360,
+   "杏窗书苑 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-south-2-202": [
+   1630,
+   "杏窗书苑 · 蓝楹 2 栋 · 202"
+  ],
+  "home104-south-2-301": [
+   4420,
+   "杏窗书苑 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-south-2-401": [
+   2860,
+   "杏窗书苑 · 蓝楹 2 栋 · 401"
+  ],
+  "home104-south-2-402": [
+   2860,
+   "杏窗书苑 · 蓝楹 2 栋 · 402"
+  ],
+  "home104-pier-1-201": [
+   1570,
+   "潮汛里 · 蓝楹 1 栋 · 201"
+  ],
+  "home104-pier-1-202": [
+   1480,
+   "潮汛里 · 蓝楹 1 栋 · 202"
+  ],
+  "home104-pier-1-301": [
+   4250,
+   "潮汛里 · 蓝楹 1 栋 · 301"
+  ],
+  "home104-pier-1-401": [
+   1370,
+   "潮汛里 · 蓝楹 1 栋 · 401"
+  ],
+  "home104-pier-1-402": [
+   1650,
+   "潮汛里 · 蓝楹 1 栋 · 402"
+  ],
+  "home104-pier-1-501": [
+   1690,
+   "潮汛里 · 蓝楹 1 栋 · 501"
+  ],
+  "home104-pier-1-502": [
+   1590,
+   "潮汛里 · 蓝楹 1 栋 · 502"
+  ],
+  "home104-pier-1-601": [
+   4780,
+   "潮汛里 · 蓝楹 1 栋 · 601"
+  ],
+  "home104-pier-1-701": [
+   2950,
+   "潮汛里 · 蓝楹 1 栋 · 701"
+  ],
+  "home104-pier-1-702": [
+   2950,
+   "潮汛里 · 蓝楹 1 栋 · 702"
+  ],
+  "home104-pier-2-201": [
+   4200,
+   "潮汛里 · 云杉 2 栋 · 201"
+  ],
+  "home104-pier-2-301": [
+   1540,
+   "潮汛里 · 云杉 2 栋 · 301"
+  ],
+  "home104-pier-2-302": [
+   1360,
+   "潮汛里 · 云杉 2 栋 · 302"
+  ],
+  "home104-pier-2-401": [
+   1390,
+   "潮汛里 · 云杉 2 栋 · 401"
+  ],
+  "home104-pier-2-402": [
+   1670,
+   "潮汛里 · 云杉 2 栋 · 402"
+  ],
+  "home104-pier-2-501": [
+   4730,
+   "潮汛里 · 云杉 2 栋 · 501"
+  ],
+  "home104-pier-2-601": [
+   1650,
+   "潮汛里 · 云杉 2 栋 · 601"
+  ],
+  "home104-pier-2-602": [
+   1460,
+   "潮汛里 · 云杉 2 栋 · 602"
+  ],
+  "home104-pier-2-701": [
+   1490,
+   "潮汛里 · 云杉 2 栋 · 701"
+  ],
+  "home104-pier-2-702": [
+   1790,
+   "潮汛里 · 云杉 2 栋 · 702"
+  ],
+  "home104-pier-2-801": [
+   4840,
+   "潮汛里 · 云杉 2 栋 · 801"
+  ],
+  "home104-pier-2-901": [
+   1770,
+   "潮汛里 · 云杉 2 栋 · 901"
+  ],
+  "home104-pier-2-902": [
+   1560,
+   "潮汛里 · 云杉 2 栋 · 902"
+  ],
+  "home104-pier-2-1001": [
+   1590,
+   "潮汛里 · 云杉 2 栋 · 1001"
+  ],
+  "home104-pier-2-1002": [
+   1910,
+   "潮汛里 · 云杉 2 栋 · 1002"
+  ],
+  "home104-pier-2-1101": [
+   5400,
+   "潮汛里 · 云杉 2 栋 · 1101"
+  ],
+  "home104-pier-2-1201": [
+   1880,
+   "潮汛里 · 云杉 2 栋 · 1201"
+  ],
+  "home104-pier-2-1202": [
+   1660,
+   "潮汛里 · 云杉 2 栋 · 1202"
+  ],
+  "home104-pier-2-1301": [
+   1690,
+   "潮汛里 · 云杉 2 栋 · 1301"
+  ],
+  "home104-pier-2-1302": [
+   2030,
+   "潮汛里 · 云杉 2 栋 · 1302"
+  ],
+  "home104-pier-2-1401": [
+   5470,
+   "潮汛里 · 云杉 2 栋 · 1401"
+  ],
+  "home104-pier-2-1501": [
+   1990,
+   "潮汛里 · 云杉 2 栋 · 1501"
+  ],
+  "home104-pier-2-1502": [
+   1760,
+   "潮汛里 · 云杉 2 栋 · 1502"
+  ],
+  "home104-pier-2-1601": [
+   1790,
+   "潮汛里 · 云杉 2 栋 · 1601"
+  ],
+  "home104-pier-2-1602": [
+   2150,
+   "潮汛里 · 云杉 2 栋 · 1602"
+  ],
+  "home104-pier-2-1701": [
+   6070,
+   "潮汛里 · 云杉 2 栋 · 1701"
+  ],
+  "home104-pier-2-1801": [
+   3720,
+   "潮汛里 · 云杉 2 栋 · 1801"
+  ],
+  "home104-pier-2-1802": [
+   3720,
+   "潮汛里 · 云杉 2 栋 · 1802"
+  ],
+  "home104-pier-3-201": [
+   4460,
+   "潮汛里 · 栀白 3 栋 · 201"
+  ],
+  "home104-pier-3-301": [
+   1380,
+   "潮汛里 · 栀白 3 栋 · 301"
+  ],
+  "home104-pier-3-302": [
+   1650,
+   "潮汛里 · 栀白 3 栋 · 302"
+  ],
+  "home104-pier-3-401": [
+   2820,
+   "潮汛里 · 栀白 3 栋 · 401"
+  ],
+  "home104-pier-3-402": [
+   2820,
+   "潮汛里 · 栀白 3 栋 · 402"
+  ],
+  "home104-arts-1-201": [
+   1540,
+   "素陶院 · 栀白 1 栋 · 201"
+  ],
+  "home104-arts-1-202": [
+   1360,
+   "素陶院 · 栀白 1 栋 · 202"
+  ],
+  "home104-arts-1-301": [
+   4420,
+   "素陶院 · 栀白 1 栋 · 301"
+  ],
+  "home104-arts-1-401": [
+   1710,
+   "素陶院 · 栀白 1 栋 · 401"
+  ],
+  "home104-arts-1-402": [
+   1620,
+   "素陶院 · 栀白 1 栋 · 402"
+  ],
+  "home104-arts-1-501": [
+   1660,
+   "素陶院 · 栀白 1 栋 · 501"
+  ],
+  "home104-arts-1-502": [
+   1460,
+   "素陶院 · 栀白 1 栋 · 502"
+  ],
+  "home104-arts-1-601": [
+   2990,
+   "素陶院 · 栀白 1 栋 · 601"
+  ],
+  "home104-arts-1-602": [
+   2990,
+   "素陶院 · 栀白 1 栋 · 602"
+  ],
+  "home104-arts-2-201": [
+   4140,
+   "素陶院 · 陶红 2 栋 · 201"
+  ],
+  "home104-arts-2-301": [
+   1520,
+   "素陶院 · 陶红 2 栋 · 301"
+  ],
+  "home104-arts-2-302": [
+   1340,
+   "素陶院 · 陶红 2 栋 · 302"
+  ],
+  "home104-arts-2-401": [
+   1370,
+   "素陶院 · 陶红 2 栋 · 401"
+  ],
+  "home104-arts-2-402": [
+   1650,
+   "素陶院 · 陶红 2 栋 · 402"
+  ],
+  "home104-arts-2-501": [
+   2820,
+   "素陶院 · 陶红 2 栋 · 501"
+  ],
+  "home104-arts-2-502": [
+   2820,
+   "素陶院 · 陶红 2 栋 · 502"
+  ],
+  "home104-reef-1-201": [
+   4280,
+   "贝庭花园 · 栀白 1 栋 · 201"
+  ],
+  "home104-reef-1-301": [
+   1500,
+   "贝庭花园 · 栀白 1 栋 · 301"
+  ],
+  "home104-reef-1-302": [
+   1320,
+   "贝庭花园 · 栀白 1 栋 · 302"
+  ],
+  "home104-reef-1-401": [
+   1360,
+   "贝庭花园 · 栀白 1 栋 · 401"
+  ],
+  "home104-reef-1-402": [
+   1630,
+   "贝庭花园 · 栀白 1 栋 · 402"
+  ],
+  "home104-reef-1-501": [
+   4400,
+   "贝庭花园 · 栀白 1 栋 · 501"
+  ],
+  "home104-reef-1-601": [
+   1610,
+   "贝庭花园 · 栀白 1 栋 · 601"
+  ],
+  "home104-reef-1-602": [
+   1420,
+   "贝庭花园 · 栀白 1 栋 · 602"
+  ],
+  "home104-reef-1-701": [
+   1460,
+   "贝庭花园 · 栀白 1 栋 · 701"
+  ],
+  "home104-reef-1-702": [
+   1750,
+   "贝庭花园 · 栀白 1 栋 · 702"
+  ],
+  "home104-reef-1-801": [
+   4950,
+   "贝庭花园 · 栀白 1 栋 · 801"
+  ],
+  "home104-reef-1-901": [
+   1730,
+   "贝庭花园 · 栀白 1 栋 · 901"
+  ],
+  "home104-reef-1-902": [
+   1520,
+   "贝庭花园 · 栀白 1 栋 · 902"
+  ],
+  "home104-reef-1-1001": [
+   1560,
+   "贝庭花园 · 栀白 1 栋 · 1001"
+  ],
+  "home104-reef-1-1002": [
+   1870,
+   "贝庭花园 · 栀白 1 栋 · 1002"
+  ],
+  "home104-reef-1-1101": [
+   5040,
+   "贝庭花园 · 栀白 1 栋 · 1101"
+  ],
+  "home104-reef-1-1201": [
+   1840,
+   "贝庭花园 · 栀白 1 栋 · 1201"
+  ],
+  "home104-reef-1-1202": [
+   1620,
+   "贝庭花园 · 栀白 1 栋 · 1202"
+  ],
+  "home104-reef-1-1301": [
+   3320,
+   "贝庭花园 · 栀白 1 栋 · 1301"
+  ],
+  "home104-reef-1-1302": [
+   3320,
+   "贝庭花园 · 栀白 1 栋 · 1302"
+  ],
+  "home104-reef-2-201": [
+   1320,
+   "贝庭花园 · 陶红 2 栋 · 201"
+  ],
+  "home104-reef-2-202": [
+   1590,
+   "贝庭花园 · 陶红 2 栋 · 202"
+  ],
+  "home104-reef-2-301": [
+   4510,
+   "贝庭花园 · 陶红 2 栋 · 301"
+  ],
+  "home104-reef-2-401": [
+   2780,
+   "贝庭花园 · 陶红 2 栋 · 401"
+  ],
+  "home104-reef-2-402": [
+   2780,
+   "贝庭花园 · 陶红 2 栋 · 402"
+  ],
+  "home104-grove-1-201": [
+   1610,
+   "藤萝台 · 陶红 1 栋 · 201"
+  ],
+  "home104-grove-1-202": [
+   1520,
+   "藤萝台 · 陶红 1 栋 · 202"
+  ],
+  "home104-grove-1-301": [
+   4570,
+   "藤萝台 · 陶红 1 栋 · 301"
+  ],
+  "home104-grove-1-401": [
+   1410,
+   "藤萝台 · 陶红 1 栋 · 401"
+  ],
+  "home104-grove-1-402": [
+   1690,
+   "藤萝台 · 陶红 1 栋 · 402"
+  ],
+  "home104-grove-1-501": [
+   2890,
+   "藤萝台 · 陶红 1 栋 · 501"
+  ],
+  "home104-grove-1-502": [
+   2890,
+   "藤萝台 · 陶红 1 栋 · 502"
+  ],
+  "home104-grove-2-201": [
+   1320,
+   "藤萝台 · 栀白 2 栋 · 201"
+  ],
+  "home104-grove-2-202": [
+   1590,
+   "藤萝台 · 栀白 2 栋 · 202"
+  ],
+  "home104-grove-2-301": [
+   4310,
+   "藤萝台 · 栀白 2 栋 · 301"
+  ],
+  "home104-grove-2-401": [
+   1580,
+   "藤萝台 · 栀白 2 栋 · 401"
+  ],
+  "home104-grove-2-402": [
+   1390,
+   "藤萝台 · 栀白 2 栋 · 402"
+  ],
+  "home104-grove-2-501": [
+   1430,
+   "藤萝台 · 栀白 2 栋 · 501"
+  ],
+  "home104-grove-2-502": [
+   1710,
+   "藤萝台 · 栀白 2 栋 · 502"
+  ],
+  "home104-grove-2-601": [
+   4840,
+   "藤萝台 · 栀白 2 栋 · 601"
+  ],
+  "home104-grove-2-701": [
+   1690,
+   "藤萝台 · 栀白 2 栋 · 701"
+  ],
+  "home104-grove-2-702": [
+   1490,
+   "藤萝台 · 栀白 2 栋 · 702"
+  ],
+  "home104-grove-2-801": [
+   1530,
+   "藤萝台 · 栀白 2 栋 · 801"
+  ],
+  "home104-grove-2-802": [
+   1830,
+   "藤萝台 · 栀白 2 栋 · 802"
+  ],
+  "home104-grove-2-901": [
+   4940,
+   "藤萝台 · 栀白 2 栋 · 901"
+  ],
+  "home104-grove-2-1001": [
+   1800,
+   "藤萝台 · 栀白 2 栋 · 1001"
+  ],
+  "home104-grove-2-1002": [
+   1590,
+   "藤萝台 · 栀白 2 栋 · 1002"
+  ],
+  "home104-grove-2-1101": [
+   1630,
+   "藤萝台 · 栀白 2 栋 · 1101"
+  ],
+  "home104-grove-2-1102": [
+   1950,
+   "藤萝台 · 栀白 2 栋 · 1102"
+  ],
+  "home104-grove-2-1201": [
+   5510,
+   "藤萝台 · 栀白 2 栋 · 1201"
+  ],
+  "home104-grove-2-1301": [
+   1920,
+   "藤萝台 · 栀白 2 栋 · 1301"
+  ],
+  "home104-grove-2-1302": [
+   1690,
+   "藤萝台 · 栀白 2 栋 · 1302"
+  ],
+  "home104-grove-2-1401": [
+   1730,
+   "藤萝台 · 栀白 2 栋 · 1401"
+  ],
+  "home104-grove-2-1402": [
+   2070,
+   "藤萝台 · 栀白 2 栋 · 1402"
+  ],
+  "home104-grove-2-1501": [
+   5580,
+   "藤萝台 · 栀白 2 栋 · 1501"
+  ],
+  "home104-grove-2-1601": [
+   2030,
+   "藤萝台 · 栀白 2 栋 · 1601"
+  ],
+  "home104-grove-2-1602": [
+   1790,
+   "藤萝台 · 栀白 2 栋 · 1602"
+  ],
+  "home104-grove-2-1701": [
+   3660,
+   "藤萝台 · 栀白 2 栋 · 1701"
+  ],
+  "home104-grove-2-1702": [
+   3660,
+   "藤萝台 · 栀白 2 栋 · 1702"
+  ],
+  "home104-grove-3-201": [
+   1480,
+   "藤萝台 · 云杉 3 栋 · 201"
+  ],
+  "home104-grove-3-202": [
+   1310,
+   "藤萝台 · 云杉 3 栋 · 202"
+  ],
+  "home104-grove-3-301": [
+   2680,
+   "藤萝台 · 云杉 3 栋 · 301"
+  ],
+  "home104-grove-3-302": [
+   2680,
+   "藤萝台 · 云杉 3 栋 · 302"
+  ],
+  "home104-lake-1-201": [
+   1500,
+   "白鹭汀 · 陶红 1 栋 · 201"
+  ],
+  "home104-lake-1-202": [
+   1320,
+   "白鹭汀 · 陶红 1 栋 · 202"
+  ],
+  "home104-lake-1-301": [
+   4510,
+   "白鹭汀 · 陶红 1 栋 · 301"
+  ],
+  "home104-lake-1-401": [
+   1670,
+   "白鹭汀 · 陶红 1 栋 · 401"
+  ],
+  "home104-lake-1-402": [
+   1580,
+   "白鹭汀 · 陶红 1 栋 · 402"
+  ],
+  "home104-lake-1-501": [
+   2850,
+   "白鹭汀 · 陶红 1 栋 · 501"
+  ],
+  "home104-lake-1-502": [
+   2850,
+   "白鹭汀 · 陶红 1 栋 · 502"
+  ],
+  "home104-lake-2-201": [
+   4280,
+   "白鹭汀 · 栀白 2 栋 · 201"
+  ],
+  "home104-lake-2-301": [
+   1590,
+   "白鹭汀 · 栀白 2 栋 · 301"
+  ],
+  "home104-lake-2-302": [
+   1500,
+   "白鹭汀 · 栀白 2 栋 · 302"
+  ],
+  "home104-lake-2-401": [
+   2710,
+   "白鹭汀 · 栀白 2 栋 · 401"
+  ],
+  "home104-lake-2-402": [
+   2710,
+   "白鹭汀 · 栀白 2 栋 · 402"
+  ],
+  "home104-jade-1-201": [
+   1290,
+   "暖泉里 · 栀白 1 栋 · 201"
+  ],
+  "home104-jade-1-202": [
+   1550,
+   "暖泉里 · 栀白 1 栋 · 202"
+  ],
+  "home104-jade-1-301": [
+   4190,
+   "暖泉里 · 栀白 1 栋 · 301"
+  ],
+  "home104-jade-1-401": [
+   1540,
+   "暖泉里 · 栀白 1 栋 · 401"
+  ],
+  "home104-jade-1-402": [
+   1360,
+   "暖泉里 · 栀白 1 栋 · 402"
+  ],
+  "home104-jade-1-501": [
+   1390,
+   "暖泉里 · 栀白 1 栋 · 501"
+  ],
+  "home104-jade-1-502": [
+   1670,
+   "暖泉里 · 栀白 1 栋 · 502"
+  ],
+  "home104-jade-1-601": [
+   2850,
+   "暖泉里 · 栀白 1 栋 · 601"
+  ],
+  "home104-jade-1-602": [
+   2850,
+   "暖泉里 · 栀白 1 栋 · 602"
+  ],
+  "home104-jade-2-201": [
+   1500,
+   "暖泉里 · 陶红 2 栋 · 201"
+  ],
+  "home104-jade-2-202": [
+   1320,
+   "暖泉里 · 陶红 2 栋 · 202"
+  ],
+  "home104-jade-2-301": [
+   1360,
+   "暖泉里 · 陶红 2 栋 · 301"
+  ],
+  "home104-jade-2-302": [
+   1630,
+   "暖泉里 · 陶红 2 栋 · 302"
+  ],
+  "home104-jade-2-401": [
+   4410,
+   "暖泉里 · 陶红 2 栋 · 401"
+  ],
+  "home104-jade-2-501": [
+   2850,
+   "暖泉里 · 陶红 2 栋 · 501"
+  ],
+  "home104-jade-2-502": [
+   2850,
+   "暖泉里 · 陶红 2 栋 · 502"
+  ],
+  "home104-head-1-201": [
+   1480,
+   "望灯居 · 栀白 1 栋 · 201"
+  ],
+  "home104-head-1-202": [
+   1310,
+   "望灯居 · 栀白 1 栋 · 202"
+  ],
+  "home104-head-1-301": [
+   4250,
+   "望灯居 · 栀白 1 栋 · 301"
+  ],
+  "home104-head-1-401": [
+   1650,
+   "望灯居 · 栀白 1 栋 · 401"
+  ],
+  "home104-head-1-402": [
+   1560,
+   "望灯居 · 栀白 1 栋 · 402"
+  ],
+  "home104-head-1-501": [
+   1590,
+   "望灯居 · 栀白 1 栋 · 501"
+  ],
+  "home104-head-1-502": [
+   1410,
+   "望灯居 · 栀白 1 栋 · 502"
+  ],
+  "home104-head-1-601": [
+   4780,
+   "望灯居 · 栀白 1 栋 · 601"
+  ],
+  "home104-head-1-701": [
+   1770,
+   "望灯居 · 栀白 1 栋 · 701"
+  ],
+  "home104-head-1-702": [
+   1670,
+   "望灯居 · 栀白 1 栋 · 702"
+  ],
+  "home104-head-1-801": [
+   1710,
+   "望灯居 · 栀白 1 栋 · 801"
+  ],
+  "home104-head-1-802": [
+   1510,
+   "望灯居 · 栀白 1 栋 · 802"
+  ],
+  "home104-head-1-901": [
+   4890,
+   "望灯居 · 栀白 1 栋 · 901"
+  ],
+  "home104-head-1-1001": [
+   1890,
+   "望灯居 · 栀白 1 栋 · 1001"
+  ],
+  "home104-head-1-1002": [
+   1780,
+   "望灯居 · 栀白 1 栋 · 1002"
+  ],
+  "home104-head-1-1101": [
+   1820,
+   "望灯居 · 栀白 1 栋 · 1101"
+  ],
+  "home104-head-1-1102": [
+   1610,
+   "望灯居 · 栀白 1 栋 · 1102"
+  ],
+  "home104-head-1-1201": [
+   5450,
+   "望灯居 · 栀白 1 栋 · 1201"
+  ],
+  "home104-head-1-1301": [
+   2010,
+   "望灯居 · 栀白 1 栋 · 1301"
+  ],
+  "home104-head-1-1302": [
+   1900,
+   "望灯居 · 栀白 1 栋 · 1302"
+  ],
+  "home104-head-1-1401": [
+   3420,
+   "望灯居 · 栀白 1 栋 · 1401"
+  ],
+  "home104-head-1-1402": [
+   3420,
+   "望灯居 · 栀白 1 栋 · 1402"
+  ],
+  "home104-head-2-201": [
+   1610,
+   "望灯居 · 陶红 2 栋 · 201"
+  ],
+  "home104-head-2-202": [
+   1520,
+   "望灯居 · 陶红 2 栋 · 202"
+  ],
+  "home104-head-2-301": [
+   1560,
+   "望灯居 · 陶红 2 栋 · 301"
+  ],
+  "home104-head-2-302": [
+   1380,
+   "望灯居 · 陶红 2 栋 · 302"
+  ],
+  "home104-head-2-401": [
+   2820,
+   "望灯居 · 陶红 2 栋 · 401"
+  ],
+  "home104-head-2-402": [
+   2820,
+   "望灯居 · 陶红 2 栋 · 402"
+  ],
+  "home104-north-1-201": [
+   1500,
+   "穗香里 · 陶红 1 栋 · 201"
+  ],
+  "home104-north-1-202": [
+   1320,
+   "穗香里 · 陶红 1 栋 · 202"
+  ],
+  "home104-north-1-301": [
+   1360,
+   "穗香里 · 陶红 1 栋 · 301"
+  ],
+  "home104-north-1-302": [
+   1630,
+   "穗香里 · 陶红 1 栋 · 302"
+  ],
+  "home104-north-1-401": [
+   4410,
+   "穗香里 · 陶红 1 栋 · 401"
+  ],
+  "home104-north-1-501": [
+   2850,
+   "穗香里 · 陶红 1 栋 · 501"
+  ],
+  "home104-north-1-502": [
+   2850,
+   "穗香里 · 陶红 1 栋 · 502"
+  ],
+  "home104-north-2-201": [
+   1290,
+   "穗香里 · 栀白 2 栋 · 201"
+  ],
+  "home104-north-2-202": [
+   1550,
+   "穗香里 · 栀白 2 栋 · 202"
+  ],
+  "home104-north-2-301": [
+   4190,
+   "穗香里 · 栀白 2 栋 · 301"
+  ],
+  "home104-north-2-401": [
+   2710,
+   "穗香里 · 栀白 2 栋 · 401"
+  ],
+  "home104-north-2-402": [
+   2710,
+   "穗香里 · 栀白 2 栋 · 402"
+  ],
+  "home104-north-3-201": [
+   1540,
+   "穗香里 · 云杉 3 栋 · 201"
+  ],
+  "home104-north-3-202": [
+   1360,
+   "穗香里 · 云杉 3 栋 · 202"
+  ],
+  "home104-north-3-301": [
+   2790,
+   "穗香里 · 云杉 3 栋 · 301"
+  ],
+  "home104-north-3-302": [
+   2790,
+   "穗香里 · 云杉 3 栋 · 302"
+  ],
+  "home104-fruit-1-201": [
+   1610,
+   "芳汀苑 · 栀白 1 栋 · 201"
+  ],
+  "home104-fruit-1-202": [
+   1520,
+   "芳汀苑 · 栀白 1 栋 · 202"
+  ],
+  "home104-fruit-1-301": [
+   4360,
+   "芳汀苑 · 栀白 1 栋 · 301"
+  ],
+  "home104-fruit-1-401": [
+   1410,
+   "芳汀苑 · 栀白 1 栋 · 401"
+  ],
+  "home104-fruit-1-402": [
+   1690,
+   "芳汀苑 · 栀白 1 栋 · 402"
+  ],
+  "home104-fruit-1-501": [
+   1730,
+   "芳汀苑 · 栀白 1 栋 · 501"
+  ],
+  "home104-fruit-1-502": [
+   1640,
+   "芳汀苑 · 栀白 1 栋 · 502"
+  ],
+  "home104-fruit-1-601": [
+   4900,
+   "芳汀苑 · 栀白 1 栋 · 601"
+  ],
+  "home104-fruit-1-701": [
+   1510,
+   "芳汀苑 · 栀白 1 栋 · 701"
+  ],
+  "home104-fruit-1-702": [
+   1810,
+   "芳汀苑 · 栀白 1 栋 · 702"
+  ],
+  "home104-fruit-1-801": [
+   1850,
+   "芳汀苑 · 栀白 1 栋 · 801"
+  ],
+  "home104-fruit-1-802": [
+   1750,
+   "芳汀苑 · 栀白 1 栋 · 802"
+  ],
+  "home104-fruit-1-901": [
+   5000,
+   "芳汀苑 · 栀白 1 栋 · 901"
+  ],
+  "home104-fruit-1-1001": [
+   1610,
+   "芳汀苑 · 栀白 1 栋 · 1001"
+  ],
+  "home104-fruit-1-1002": [
+   1930,
+   "芳汀苑 · 栀白 1 栋 · 1002"
+  ],
+  "home104-fruit-1-1101": [
+   1970,
+   "芳汀苑 · 栀白 1 栋 · 1101"
+  ],
+  "home104-fruit-1-1102": [
+   1860,
+   "芳汀苑 · 栀白 1 栋 · 1102"
+  ],
+  "home104-fruit-1-1201": [
+   3360,
+   "芳汀苑 · 栀白 1 栋 · 1201"
+  ],
+  "home104-fruit-1-1202": [
+   3360,
+   "芳汀苑 · 栀白 1 栋 · 1202"
+  ],
+  "home104-fruit-2-201": [
+   1540,
+   "芳汀苑 · 陶红 2 栋 · 201"
+  ],
+  "home104-fruit-2-202": [
+   1360,
+   "芳汀苑 · 陶红 2 栋 · 202"
+  ],
+  "home104-fruit-2-301": [
+   2790,
+   "芳汀苑 · 陶红 2 栋 · 301"
+  ],
+  "home104-fruit-2-302": [
+   2790,
+   "芳汀苑 · 陶红 2 栋 · 302"
+  ],
+  "home104-woods-1-201": [
+   1320,
+   "松果庭 · 栀白 1 栋 · 201"
+  ],
+  "home104-woods-1-202": [
+   1590,
+   "松果庭 · 栀白 1 栋 · 202"
+  ],
+  "home104-woods-1-301": [
+   4310,
+   "松果庭 · 栀白 1 栋 · 301"
+  ],
+  "home104-woods-1-401": [
+   2780,
+   "松果庭 · 栀白 1 栋 · 401"
+  ],
+  "home104-woods-1-402": [
+   2780,
+   "松果庭 · 栀白 1 栋 · 402"
+  ],
+  "home104-woods-2-201": [
+   1540,
+   "松果庭 · 陶红 2 栋 · 201"
+  ],
+  "home104-woods-2-202": [
+   1360,
+   "松果庭 · 陶红 2 栋 · 202"
+  ],
+  "home104-woods-2-301": [
+   2790,
+   "松果庭 · 陶红 2 栋 · 301"
+  ],
+  "home104-woods-2-302": [
+   2790,
+   "松果庭 · 陶红 2 栋 · 302"
+  ],
+  "home104-riverbend-1-201": [
+   4260,
+   "溪石里 · 云杉 1 栋 · 201"
+  ],
+  "home104-riverbend-1-301": [
+   1380,
+   "溪石里 · 云杉 1 栋 · 301"
+  ],
+  "home104-riverbend-1-302": [
+   1650,
+   "溪石里 · 云杉 1 栋 · 302"
+  ],
+  "home104-riverbend-1-401": [
+   1690,
+   "溪石里 · 云杉 1 栋 · 401"
+  ],
+  "home104-riverbend-1-402": [
+   1600,
+   "溪石里 · 云杉 1 栋 · 402"
+  ],
+  "home104-riverbend-1-501": [
+   2890,
+   "溪石里 · 云杉 1 栋 · 501"
+  ],
+  "home104-riverbend-1-502": [
+   2890,
+   "溪石里 · 云杉 1 栋 · 502"
+  ],
+  "home104-riverbend-2-201": [
+   1500,
+   "溪石里 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-riverbend-2-202": [
+   1320,
+   "溪石里 · 蓝楹 2 栋 · 202"
+  ],
+  "home104-riverbend-2-301": [
+   2720,
+   "溪石里 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-riverbend-2-302": [
+   2720,
+   "溪石里 · 蓝楹 2 栋 · 302"
+  ],
+  "home104-falls-1-201": [
+   1360,
+   "听岚庭 · 栀白 1 栋 · 201"
+  ],
+  "home104-falls-1-202": [
+   1630,
+   "听岚庭 · 栀白 1 栋 · 202"
+  ],
+  "home104-falls-1-301": [
+   1670,
+   "听岚庭 · 栀白 1 栋 · 301"
+  ],
+  "home104-falls-1-302": [
+   1580,
+   "听岚庭 · 栀白 1 栋 · 302"
+  ],
+  "home104-falls-1-401": [
+   4740,
+   "听岚庭 · 栀白 1 栋 · 401"
+  ],
+  "home104-falls-1-501": [
+   1460,
+   "听岚庭 · 栀白 1 栋 · 501"
+  ],
+  "home104-falls-1-502": [
+   1750,
+   "听岚庭 · 栀白 1 栋 · 502"
+  ],
+  "home104-falls-1-601": [
+   1790,
+   "听岚庭 · 栀白 1 栋 · 601"
+  ],
+  "home104-falls-1-602": [
+   1690,
+   "听岚庭 · 栀白 1 栋 · 602"
+  ],
+  "home104-falls-1-701": [
+   4840,
+   "听岚庭 · 栀白 1 栋 · 701"
+  ],
+  "home104-falls-1-801": [
+   3120,
+   "听岚庭 · 栀白 1 栋 · 801"
+  ],
+  "home104-falls-1-802": [
+   3120,
+   "听岚庭 · 栀白 1 栋 · 802"
+  ],
+  "home104-falls-2-201": [
+   4140,
+   "听岚庭 · 陶红 2 栋 · 201"
+  ],
+  "home104-falls-2-301": [
+   1340,
+   "听岚庭 · 陶红 2 栋 · 301"
+  ],
+  "home104-falls-2-302": [
+   1610,
+   "听岚庭 · 陶红 2 栋 · 302"
+  ],
+  "home104-falls-2-401": [
+   1650,
+   "听岚庭 · 陶红 2 栋 · 401"
+  ],
+  "home104-falls-2-402": [
+   1560,
+   "听岚庭 · 陶红 2 栋 · 402"
+  ],
+  "home104-falls-2-501": [
+   4670,
+   "听岚庭 · 陶红 2 栋 · 501"
+  ],
+  "home104-falls-2-601": [
+   1440,
+   "听岚庭 · 陶红 2 栋 · 601"
+  ],
+  "home104-falls-2-602": [
+   1730,
+   "听岚庭 · 陶红 2 栋 · 602"
+  ],
+  "home104-falls-2-701": [
+   1770,
+   "听岚庭 · 陶红 2 栋 · 701"
+  ],
+  "home104-falls-2-702": [
+   1670,
+   "听岚庭 · 陶红 2 栋 · 702"
+  ],
+  "home104-falls-2-801": [
+   4780,
+   "听岚庭 · 陶红 2 栋 · 801"
+  ],
+  "home104-falls-2-901": [
+   1540,
+   "听岚庭 · 陶红 2 栋 · 901"
+  ],
+  "home104-falls-2-902": [
+   1850,
+   "听岚庭 · 陶红 2 栋 · 902"
+  ],
+  "home104-falls-2-1001": [
+   1890,
+   "听岚庭 · 陶红 2 栋 · 1001"
+  ],
+  "home104-falls-2-1002": [
+   1780,
+   "听岚庭 · 陶红 2 栋 · 1002"
+  ],
+  "home104-falls-2-1101": [
+   5340,
+   "听岚庭 · 陶红 2 栋 · 1101"
+  ],
+  "home104-falls-2-1201": [
+   1640,
+   "听岚庭 · 陶红 2 栋 · 1201"
+  ],
+  "home104-falls-2-1202": [
+   1970,
+   "听岚庭 · 陶红 2 栋 · 1202"
+  ],
+  "home104-falls-2-1301": [
+   2010,
+   "听岚庭 · 陶红 2 栋 · 1301"
+  ],
+  "home104-falls-2-1302": [
+   1900,
+   "听岚庭 · 陶红 2 栋 · 1302"
+  ],
+  "home104-falls-2-1401": [
+   5420,
+   "听岚庭 · 陶红 2 栋 · 1401"
+  ],
+  "home104-falls-2-1501": [
+   1740,
+   "听岚庭 · 陶红 2 栋 · 1501"
+  ],
+  "home104-falls-2-1502": [
+   2090,
+   "听岚庭 · 陶红 2 栋 · 1502"
+  ],
+  "home104-falls-2-1601": [
+   2130,
+   "听岚庭 · 陶红 2 栋 · 1601"
+  ],
+  "home104-falls-2-1602": [
+   2010,
+   "听岚庭 · 陶红 2 栋 · 1602"
+  ],
+  "home104-falls-2-1701": [
+   6010,
+   "听岚庭 · 陶红 2 栋 · 1701"
+  ],
+  "home104-falls-2-1801": [
+   3690,
+   "听岚庭 · 陶红 2 栋 · 1801"
+  ],
+  "home104-falls-2-1802": [
+   3690,
+   "听岚庭 · 陶红 2 栋 · 1802"
+  ],
+  "home104-falls-3-201": [
+   4400,
+   "听岚庭 · 蓝楹 3 栋 · 201"
+  ],
+  "home104-falls-3-301": [
+   1360,
+   "听岚庭 · 蓝楹 3 栋 · 301"
+  ],
+  "home104-falls-3-302": [
+   1630,
+   "听岚庭 · 蓝楹 3 栋 · 302"
+  ],
+  "home104-falls-3-401": [
+   2780,
+   "听岚庭 · 蓝楹 3 栋 · 401"
+  ],
+  "home104-falls-3-402": [
+   2780,
+   "听岚庭 · 蓝楹 3 栋 · 402"
+  ],
+  "home104-garden-1-201": [
+   4140,
+   "绯岩里 · 云杉 1 栋 · 201"
+  ],
+  "home104-garden-1-301": [
+   1520,
+   "绯岩里 · 云杉 1 栋 · 301"
+  ],
+  "home104-garden-1-302": [
+   1340,
+   "绯岩里 · 云杉 1 栋 · 302"
+  ],
+  "home104-garden-1-401": [
+   1370,
+   "绯岩里 · 云杉 1 栋 · 401"
+  ],
+  "home104-garden-1-402": [
+   1650,
+   "绯岩里 · 云杉 1 栋 · 402"
+  ],
+  "home104-garden-1-501": [
+   2820,
+   "绯岩里 · 云杉 1 栋 · 501"
+  ],
+  "home104-garden-1-502": [
+   2820,
+   "绯岩里 · 云杉 1 栋 · 502"
+  ],
+  "home104-garden-2-201": [
+   4280,
+   "绯岩里 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-garden-2-301": [
+   1500,
+   "绯岩里 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-garden-2-302": [
+   1320,
+   "绯岩里 · 蓝楹 2 栋 · 302"
+  ],
+  "home104-garden-2-401": [
+   2710,
+   "绯岩里 · 蓝楹 2 栋 · 401"
+  ],
+  "home104-garden-2-402": [
+   2710,
+   "绯岩里 · 蓝楹 2 栋 · 402"
+  ],
+  "home104-resort-1-201": [
+   1320,
+   "鹭羽洲 · 云杉 1 栋 · 201"
+  ],
+  "home104-resort-1-202": [
+   1590,
+   "鹭羽洲 · 云杉 1 栋 · 202"
+  ],
+  "home104-resort-1-301": [
+   4510,
+   "鹭羽洲 · 云杉 1 栋 · 301"
+  ],
+  "home104-resort-1-401": [
+   2780,
+   "鹭羽洲 · 云杉 1 栋 · 401"
+  ],
+  "home104-resort-1-402": [
+   2780,
+   "鹭羽洲 · 云杉 1 栋 · 402"
+  ],
+  "home104-resort-2-201": [
+   1310,
+   "鹭羽洲 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-resort-2-202": [
+   1570,
+   "鹭羽洲 · 蓝楹 2 栋 · 202"
+  ],
+  "home104-resort-2-301": [
+   2680,
+   "鹭羽洲 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-resort-2-302": [
+   2680,
+   "鹭羽洲 · 蓝楹 2 栋 · 302"
+  ],
+  "home104-sail-1-201": [
+   1480,
+   "织帆庭 · 云杉 1 栋 · 201"
+  ],
+  "home104-sail-1-202": [
+   1310,
+   "织帆庭 · 云杉 1 栋 · 202"
+  ],
+  "home104-sail-1-301": [
+   4450,
+   "织帆庭 · 云杉 1 栋 · 301"
+  ],
+  "home104-sail-1-401": [
+   1650,
+   "织帆庭 · 云杉 1 栋 · 401"
+  ],
+  "home104-sail-1-402": [
+   1560,
+   "织帆庭 · 云杉 1 栋 · 402"
+  ],
+  "home104-sail-1-501": [
+   1590,
+   "织帆庭 · 云杉 1 栋 · 501"
+  ],
+  "home104-sail-1-502": [
+   1410,
+   "织帆庭 · 云杉 1 栋 · 502"
+  ],
+  "home104-sail-1-601": [
+   4570,
+   "织帆庭 · 云杉 1 栋 · 601"
+  ],
+  "home104-sail-1-701": [
+   1770,
+   "织帆庭 · 云杉 1 栋 · 701"
+  ],
+  "home104-sail-1-702": [
+   1670,
+   "织帆庭 · 云杉 1 栋 · 702"
+  ],
+  "home104-sail-1-801": [
+   1710,
+   "织帆庭 · 云杉 1 栋 · 801"
+  ],
+  "home104-sail-1-802": [
+   1510,
+   "织帆庭 · 云杉 1 栋 · 802"
+  ],
+  "home104-sail-1-901": [
+   5120,
+   "织帆庭 · 云杉 1 栋 · 901"
+  ],
+  "home104-sail-1-1001": [
+   1890,
+   "织帆庭 · 云杉 1 栋 · 1001"
+  ],
+  "home104-sail-1-1002": [
+   1780,
+   "织帆庭 · 云杉 1 栋 · 1002"
+  ],
+  "home104-sail-1-1101": [
+   1820,
+   "织帆庭 · 云杉 1 栋 · 1101"
+  ],
+  "home104-sail-1-1102": [
+   1610,
+   "织帆庭 · 云杉 1 栋 · 1102"
+  ],
+  "home104-sail-1-1201": [
+   5200,
+   "织帆庭 · 云杉 1 栋 · 1201"
+  ],
+  "home104-sail-1-1301": [
+   2010,
+   "织帆庭 · 云杉 1 栋 · 1301"
+  ],
+  "home104-sail-1-1302": [
+   1900,
+   "织帆庭 · 云杉 1 栋 · 1302"
+  ],
+  "home104-sail-1-1401": [
+   1940,
+   "织帆庭 · 云杉 1 栋 · 1401"
+  ],
+  "home104-sail-1-1402": [
+   1710,
+   "织帆庭 · 云杉 1 栋 · 1402"
+  ],
+  "home104-sail-1-1501": [
+   5790,
+   "织帆庭 · 云杉 1 栋 · 1501"
+  ],
+  "home104-sail-1-1601": [
+   2130,
+   "织帆庭 · 云杉 1 栋 · 1601"
+  ],
+  "home104-sail-1-1602": [
+   2010,
+   "织帆庭 · 云杉 1 栋 · 1602"
+  ],
+  "home104-sail-1-1701": [
+   2050,
+   "织帆庭 · 云杉 1 栋 · 1701"
+  ],
+  "home104-sail-1-1702": [
+   1810,
+   "织帆庭 · 云杉 1 栋 · 1702"
+  ],
+  "home104-sail-1-1801": [
+   5840,
+   "织帆庭 · 云杉 1 栋 · 1801"
+  ],
+  "home104-sail-1-1901": [
+   2250,
+   "织帆庭 · 云杉 1 栋 · 1901"
+  ],
+  "home104-sail-1-1902": [
+   2130,
+   "织帆庭 · 云杉 1 栋 · 1902"
+  ],
+  "home104-sail-1-2001": [
+   3820,
+   "织帆庭 · 云杉 1 栋 · 2001"
+  ],
+  "home104-sail-1-2002": [
+   3820,
+   "织帆庭 · 云杉 1 栋 · 2002"
+  ],
+  "home104-sail-2-201": [
+   1460,
+   "织帆庭 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-sail-2-202": [
+   1290,
+   "织帆庭 · 蓝楹 2 栋 · 202"
+  ],
+  "home104-sail-2-301": [
+   4190,
+   "织帆庭 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-sail-2-401": [
+   1630,
+   "织帆庭 · 蓝楹 2 栋 · 401"
+  ],
+  "home104-sail-2-402": [
+   1540,
+   "织帆庭 · 蓝楹 2 栋 · 402"
+  ],
+  "home104-sail-2-501": [
+   2780,
+   "织帆庭 · 蓝楹 2 栋 · 501"
+  ],
+  "home104-sail-2-502": [
+   2780,
+   "织帆庭 · 蓝楹 2 栋 · 502"
+  ],
+  "home104-quiet-1-201": [
+   1360,
+   "篁岭院 · 蓝楹 1 栋 · 201"
+  ],
+  "home104-quiet-1-202": [
+   1630,
+   "篁岭院 · 蓝楹 1 栋 · 202"
+  ],
+  "home104-quiet-1-301": [
+   1670,
+   "篁岭院 · 蓝楹 1 栋 · 301"
+  ],
+  "home104-quiet-1-302": [
+   1580,
+   "篁岭院 · 蓝楹 1 栋 · 302"
+  ],
+  "home104-quiet-1-401": [
+   2860,
+   "篁岭院 · 蓝楹 1 栋 · 401"
+  ],
+  "home104-quiet-1-402": [
+   2860,
+   "篁岭院 · 蓝楹 1 栋 · 402"
+  ],
+  "home104-quiet-2-201": [
+   1290,
+   "篁岭院 · 云杉 2 栋 · 201"
+  ],
+  "home104-quiet-2-202": [
+   1550,
+   "篁岭院 · 云杉 2 栋 · 202"
+  ],
+  "home104-quiet-2-301": [
+   1590,
+   "篁岭院 · 云杉 2 栋 · 301"
+  ],
+  "home104-quiet-2-302": [
+   1500,
+   "篁岭院 · 云杉 2 栋 · 302"
+  ],
+  "home104-quiet-2-401": [
+   4300,
+   "篁岭院 · 云杉 2 栋 · 401"
+  ],
+  "home104-quiet-2-501": [
+   2780,
+   "篁岭院 · 云杉 2 栋 · 501"
+  ],
+  "home104-quiet-2-502": [
+   2780,
+   "篁岭院 · 云杉 2 栋 · 502"
+  ],
+  "home104-quiet-3-201": [
+   1570,
+   "篁岭院 · 栀白 3 栋 · 201"
+  ],
+  "home104-quiet-3-202": [
+   1480,
+   "篁岭院 · 栀白 3 栋 · 202"
+  ],
+  "home104-quiet-3-301": [
+   2680,
+   "篁岭院 · 栀白 3 栋 · 301"
+  ],
+  "home104-quiet-3-302": [
+   2680,
+   "篁岭院 · 栀白 3 栋 · 302"
+  ],
+  "home104-hearth-1-201": [
+   1460,
+   "望镜里 · 蓝楹 1 栋 · 201"
+  ],
+  "home104-hearth-1-202": [
+   1290,
+   "望镜里 · 蓝楹 1 栋 · 202"
+  ],
+  "home104-hearth-1-301": [
+   1320,
+   "望镜里 · 蓝楹 1 栋 · 301"
+  ],
+  "home104-hearth-1-302": [
+   1590,
+   "望镜里 · 蓝楹 1 栋 · 302"
+  ],
+  "home104-hearth-1-401": [
+   4500,
+   "望镜里 · 蓝楹 1 栋 · 401"
+  ],
+  "home104-hearth-1-501": [
+   2780,
+   "望镜里 · 蓝楹 1 栋 · 501"
+  ],
+  "home104-hearth-1-502": [
+   2780,
+   "望镜里 · 蓝楹 1 栋 · 502"
+  ],
+  "home104-hearth-2-201": [
+   1480,
+   "望镜里 · 云杉 2 栋 · 201"
+  ],
+  "home104-hearth-2-202": [
+   1310,
+   "望镜里 · 云杉 2 栋 · 202"
+  ],
+  "home104-hearth-2-301": [
+   1340,
+   "望镜里 · 云杉 2 栋 · 301"
+  ],
+  "home104-hearth-2-302": [
+   1610,
+   "望镜里 · 云杉 2 栋 · 302"
+  ],
+  "home104-hearth-2-401": [
+   2750,
+   "望镜里 · 云杉 2 栋 · 401"
+  ],
+  "home104-hearth-2-402": [
+   2750,
+   "望镜里 · 云杉 2 栋 · 402"
+  ],
+  "home104-seaside-1-201": [
+   4400,
+   "礁红庭 · 蓝楹 1 栋 · 201"
+  ],
+  "home104-seaside-1-301": [
+   1360,
+   "礁红庭 · 蓝楹 1 栋 · 301"
+  ],
+  "home104-seaside-1-302": [
+   1630,
+   "礁红庭 · 蓝楹 1 栋 · 302"
+  ],
+  "home104-seaside-1-401": [
+   1670,
+   "礁红庭 · 蓝楹 1 栋 · 401"
+  ],
+  "home104-seaside-1-402": [
+   1580,
+   "礁红庭 · 蓝楹 1 栋 · 402"
+  ],
+  "home104-seaside-1-501": [
+   2850,
+   "礁红庭 · 蓝楹 1 栋 · 501"
+  ],
+  "home104-seaside-1-502": [
+   2850,
+   "礁红庭 · 蓝楹 1 栋 · 502"
+  ],
+  "home104-seaside-2-201": [
+   4260,
+   "礁红庭 · 云杉 2 栋 · 201"
+  ],
+  "home104-seaside-2-301": [
+   2750,
+   "礁红庭 · 云杉 2 栋 · 301"
+  ],
+  "home104-seaside-2-302": [
+   2750,
+   "礁红庭 · 云杉 2 栋 · 302"
+  ],
+  "home104-forest-1-201": [
+   1540,
+   "苔径里 · 云杉 1 栋 · 201"
+  ],
+  "home104-forest-1-202": [
+   1360,
+   "苔径里 · 云杉 1 栋 · 202"
+  ],
+  "home104-forest-1-301": [
+   1390,
+   "苔径里 · 云杉 1 栋 · 301"
+  ],
+  "home104-forest-1-302": [
+   1670,
+   "苔径里 · 云杉 1 栋 · 302"
+  ],
+  "home104-forest-1-401": [
+   2860,
+   "苔径里 · 云杉 1 栋 · 401"
+  ],
+  "home104-forest-1-402": [
+   2860,
+   "苔径里 · 云杉 1 栋 · 402"
+  ],
+  "home104-forest-2-201": [
+   4460,
+   "苔径里 · 蓝楹 2 栋 · 201"
+  ],
+  "home104-forest-2-301": [
+   1380,
+   "苔径里 · 蓝楹 2 栋 · 301"
+  ],
+  "home104-forest-2-302": [
+   1650,
+   "苔径里 · 蓝楹 2 栋 · 302"
+  ],
+  "home104-forest-2-401": [
+   1690,
+   "苔径里 · 蓝楹 2 栋 · 401"
+  ],
+  "home104-forest-2-402": [
+   1600,
+   "苔径里 · 蓝楹 2 栋 · 402"
+  ],
+  "home104-forest-2-501": [
+   2890,
+   "苔径里 · 蓝楹 2 栋 · 501"
+  ],
+  "home104-forest-2-502": [
+   2890,
+   "苔径里 · 蓝楹 2 栋 · 502"
+  ],
+  "home104-forest-3-201": [
+   4200,
+   "苔径里 · 陶红 3 栋 · 201"
+  ],
+  "home104-forest-3-301": [
+   2720,
+   "苔径里 · 陶红 3 栋 · 301"
+  ],
+  "home104-forest-3-302": [
+   2720,
+   "苔径里 · 陶红 3 栋 · 302"
+  ],
+  "home104-red-1-201": [
+   1310,
+   "青梭院 · 陶红 1 栋 · 201"
+  ],
+  "home104-red-1-202": [
+   1570,
+   "青梭院 · 陶红 1 栋 · 202"
+  ],
+  "home104-red-1-301": [
+   1610,
+   "青梭院 · 陶红 1 栋 · 301"
+  ],
+  "home104-red-1-302": [
+   1520,
+   "青梭院 · 陶红 1 栋 · 302"
+  ],
+  "home104-red-1-401": [
+   4350,
+   "青梭院 · 陶红 1 栋 · 401"
+  ],
+  "home104-red-1-501": [
+   1410,
+   "青梭院 · 陶红 1 栋 · 501"
+  ],
+  "home104-red-1-502": [
+   1690,
+   "青梭院 · 陶红 1 栋 · 502"
+  ],
+  "home104-red-1-601": [
+   1730,
+   "青梭院 · 陶红 1 栋 · 601"
+  ],
+  "home104-red-1-602": [
+   1630,
+   "青梭院 · 陶红 1 栋 · 602"
+  ],
+  "home104-red-1-701": [
+   4900,
+   "青梭院 · 陶红 1 栋 · 701"
+  ],
+  "home104-red-1-801": [
+   1510,
+   "青梭院 · 陶红 1 栋 · 801"
+  ],
+  "home104-red-1-802": [
+   1810,
+   "青梭院 · 陶红 1 栋 · 802"
+  ],
+  "home104-red-1-901": [
+   1850,
+   "青梭院 · 陶红 1 栋 · 901"
+  ],
+  "home104-red-1-902": [
+   1750,
+   "青梭院 · 陶红 1 栋 · 902"
+  ],
+  "home104-red-1-1001": [
+   4990,
+   "青梭院 · 陶红 1 栋 · 1001"
+  ],
+  "home104-red-1-1101": [
+   1610,
+   "青梭院 · 陶红 1 栋 · 1101"
+  ],
+  "home104-red-1-1102": [
+   1930,
+   "青梭院 · 陶红 1 栋 · 1102"
+  ],
+  "home104-red-1-1201": [
+   3280,
+   "青梭院 · 陶红 1 栋 · 1201"
+  ],
+  "home104-red-1-1202": [
+   3280,
+   "青梭院 · 陶红 1 栋 · 1202"
+  ],
+  "home104-red-2-201": [
+   4520,
+   "青梭院 · 栀白 2 栋 · 201"
+  ],
+  "home104-red-2-301": [
+   1580,
+   "青梭院 · 栀白 2 栋 · 301"
+  ],
+  "home104-red-2-302": [
+   1390,
+   "青梭院 · 栀白 2 栋 · 302"
+  ],
+  "home104-red-2-401": [
+   2860,
+   "青梭院 · 栀白 2 栋 · 401"
+  ],
+  "home104-red-2-402": [
+   2860,
+   "青梭院 · 栀白 2 栋 · 402"
+  ],
+  "home104-lodge-1-201": [
+   1480,
+   "山茶坞 · 陶红 1 栋 · 201"
+  ],
+  "home104-lodge-1-202": [
+   1310,
+   "山茶坞 · 陶红 1 栋 · 202"
+  ],
+  "home104-lodge-1-301": [
+   4450,
+   "山茶坞 · 陶红 1 栋 · 301"
+  ],
+  "home104-lodge-1-401": [
+   2750,
+   "山茶坞 · 陶红 1 栋 · 401"
+  ],
+  "home104-lodge-1-402": [
+   2750,
+   "山茶坞 · 陶红 1 栋 · 402"
+  ],
+  "home104-lodge-2-201": [
+   4520,
+   "山茶坞 · 栀白 2 栋 · 201"
+  ],
+  "home104-lodge-2-301": [
+   2790,
+   "山茶坞 · 栀白 2 栋 · 301"
+  ],
+  "home104-lodge-2-302": [
+   2790,
+   "山茶坞 · 栀白 2 栋 · 302"
+  ]
+ }
 }

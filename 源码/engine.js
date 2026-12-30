@@ -33,7 +33,7 @@ function liveBlock(...box){
  }
 }
 function permitted9(x,y,z){
- return (!partial9.resort||partial9.resort.allowedAt(x,y,z))&&(!partial9.plots||partial9.plots.allowed(x,y,z))
+ return (!partial9.residence104||partial9.residence104.allowed(x,y,z))&&(!partial9.resort||partial9.resort.allowedAt(x,y,z))&&(!partial9.plots||partial9.plots.allowed(x,y,z))
 }
 function hit(r,x,z,pad=0){
  // A shoe rests on the step under its centre. The full capsule radius
@@ -357,6 +357,7 @@ function stoneTop(x,z,pad){
 }
 function solidAtFoot(x,z,y,radius=bodyRadius,height=bodyHeight,checkPeople=true){
  if(!inLagoon(x,z))return 'boundary';
+ if(partial9.summitArt104?.contact(x,z,y,radius,height))return 'summitArt';
  if((partial9.lavaLedges?.height(x,z)??-180)>y+.035)return 'lava';
  if(x> -73&&x< -33&&partial9.wheelGuard?.(x,z,y,radius,height))return 'wheel';
  if(Skins10.overlaps(x,z,y,y+height,radius))return 'canopy';
@@ -422,14 +423,21 @@ function walkSupport10(x,z,y,radius){
  return h
 }
 function headroom(x,z,feet=P.y,radius=bodyRadius){
- let top=1000;
+ let top=partial9.summitArt104?partial9.summitArt104.headroom(x,z,feet,radius,bodyHeight)+bodyHeight:1000;
  for(let r of walls.get(locKey(x,z))||blank)
   if(r.bottom>=feet+bodyHeight-.011&&r.bottom<top&&hit(r,x,z,radius))top=r.bottom;
  return min(Skins10.underside(x,z,feet+bodyHeight,radius,top)-bodyHeight,Cladding.headroom(x,z,feet,bodyHeight))
 }
 let stepPrep10=null,waterJump10=false;
+// Two separate press edges can arrive before the same simulation frame.
+// Keep the air press separate from the coyote-time/landing buffer.
+const hop104={available:false,buffered:false,age:0,boost:0,takeoff:0,rail:null};
+function resetHop104(){
+ hop104.available=hop104.buffered=false;hop104.age=hop104.boost=hop104.takeoff=0;hop104.rail=null
+}
 let accumulatedRise=0,fall=0,viewY=P.y,velX=0,velZ=0,walkTime=0,tilt=0,grounded=true,grace=.1,jumpQueue=0,landingDip=0;
 function stopMotion(){
+ resetHop104();
  stepPrep10=null;waterJump10=false;accumulatedRise=0;fall=0;velX=0;velZ=0;jumpQueue=0;grace=0;grounded=true;
  state.airborne=false;state.speed=0;landingDip=0;tilt=0
 }

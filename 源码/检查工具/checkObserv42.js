@@ -33,6 +33,9 @@
     state.started=true;sound.enabled=false;clearKeys();stopMotion();
     rest();midnight9.value=0;
     near(scope.station.x,scope.station.z,scope.yaw,-.129,scope.station.y);
+    lens();
+    check(Scope104.ratio===50&&abs(cam.fov-Scope104.field(50))<1e-7,'接目五十倍');
+    Scope104.set(0);
     for(let i=0;i<5;i++){
        if(i)Trips.press('KeyC');
        lens();

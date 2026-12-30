@@ -86,7 +86,8 @@
  interactAt('电梯');await snap('lift-choices');press('Escape');update();
  for(let n=1;n<=12;n++)liftTo(n);
  walk(0,-9.362,12);interactAt('望远镜');check(Trips.active,'telescope');
- update();moveView(state.time,.05);let fov=cam.fov;press('KeyQ');update();moveView(state.time,.05);check(cam.fov<fov,'zoom');await snap('scope');
+ update();moveView(state.time,.05);check(Scope104.ratio===50&&abs(cam.fov-Scope104.field(50))<.00001,'50x');
+ Scope104.set(0);update();moveView(state.time,.05);let fov=cam.fov;press('KeyQ');update();moveView(state.time,.05);check(cam.fov<fov,'zoom');await snap('scope');
  press('KeyE');update();check(!Trips.active,'exit telescope');walk(0,-17.72);liftTo(11);
  walk(-6.517,-16.657);walk(-15.91,-17.66);interactAt('望海餐厅');await buy('meal',39);
  walk(-5.68,-16.77);walk(0,-17.712);liftTo(6);

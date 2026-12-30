@@ -1,0 +1,128 @@
+/* The pass shares the atlas shade, safe areas and focus return. */
+#sheet.player104{
+ --paper:#fbfaf2;--ink:#153f3e;--muted:#526966;--edge:#d4ded4;--sea:#115a55;
+ width:min(94vw,512px);max-height:min(94dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px));
+ border-radius:24px;color:var(--ink);background:var(--paper);overflow:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scroll-padding-block:70px 16px;scrollbar-color:#9bb6ab transparent
+}
+#sheet.player104 header{background:var(--paper);padding:14px 19px 9px 23px}
+#sheet.player104 header small{display:none}
+#sheet.player104 h2{font:650 25px/1.3 'Songti SC','STSong',serif;letter-spacing:.055em}
+#sheet.player104 #close{width:44px;height:44px;color:#275751;background:#e8eee4}
+#sheet.player104 #content{padding:0 20px 15px}
+#pass104{font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}
+#pass104 .ps-icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#pass104 .ps-fruit{width:32px;height:32px;display:block;flex:none}
+#pass104 button{font-size:14px;padding:9px 14px;min-height:44px;min-width:44px;font-weight:600;gap:7px;line-height:1.4;border-radius:12px;background:#e3ede5;color:#19564e;touch-action:manipulation}
+#pass104 button.ps-main{background:var(--sea);color:white}
+#pass104 button.ps-danger{background:#f6e6de;color:#93391f}
+#pass104 button.ps-quiet{background:transparent;padding:8px 6px;color:#36655e;font-size:13px}
+#pass104 button.ps-quiet .ps-icon{width:18px;height:18px}
+#sheet.player104 :is(button,input):focus-visible{outline:3px solid #167e95;outline-offset:2px}
+#pass104 .ps-cover button:focus-visible{outline-color:#ffe394}
+#pass104[aria-busy=true] :is(input,button){opacity:.62;cursor:progress;pointer-events:none}
+#pass104 .ps-cover{
+ --sky:#72c5cd;--haze:#ffedbf;--ridge:#79ac9c;--rock:#43897e;--far:#66c4be;--near:#176d71;--bird:#276b72;
+ position:relative;isolation:isolate;overflow:hidden;border-radius:17px;background:#11535a;color:white;min-height:166px;display:flex;align-items:center
+}
+#pass104 .ps-cover[data-light=dusk]{--sky:#d99186;--haze:#ffda98;--ridge:#b48e90;--rock:#826977;--far:#efa576;--near:#595a79;--bird:#66465d}
+#pass104 .ps-cover[data-light=night]{--sky:#193350;--haze:#8799bb;--ridge:#476089;--rock:#334771;--far:#587798;--near:#193954;--bird:#d4e9e8}
+#pass104 .ps-coast{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+#pass104 .ps-data{width:59%;padding:17px 3px 18px 21px;min-width:0}
+#pass104 .ps-data strong{display:block;overflow-wrap:anywhere;font:650 27px/1.28 'Songti SC','STSong',serif;letter-spacing:.03em;margin:5px 0 1px}
+#pass104 [data-source],#pass104 .ps-status{font-size:13px;line-height:1.5;color:#edf5ec}
+#pass104 .ps-status{display:flex;align-items:center;flex-wrap:wrap;gap:5px;color:#fff2cf;font-weight:550}
+#pass104 .ps-status i{width:7px;height:7px;border-radius:100%;background:#ffd69d}
+#pass104 .ps-live .ps-status i{background:#95f1bd;box-shadow:0 0 0 3px #9cf1c222}
+#pass104 .ps-entry{display:flex;align-items:center;margin-top:13px;gap:9px;flex-wrap:wrap}
+#pass104 .ps-entry button{padding:7px 14px;min-width:72px;border-radius:11px;background:#fff9e9;color:#153f3e}
+#pass104 .ps-entry button.ps-glass{background:#093b3e44;border:1px solid #dbe7cdab;color:white}
+#pass104 .ps-entry button .ps-icon{width:14px;height:14px}
+#pass104 .ps-portrait{position:absolute;bottom:0;right:2%;width:min(37%,154px);height:auto;aspect-ratio:.93;z-index:-1;pointer-events:none}
+#pass104 .ps-portrait canvas{width:100%;height:100%;transform:scaleY(-1);display:block;filter:drop-shadow(3px -4px 4px #10343e27)}
+#pass104 .ps-portrait span{display:grid;place-items:center;position:absolute;inset:0;width:62%;height:auto;aspect-ratio:1;margin:auto;background:#fff8e6;box-shadow:0 4px 12px #0b3b4426;border-radius:50%;border:2px solid #fff}
+#pass104 .ps-portrait span .ps-fruit{width:80%;height:80%}
+#pass104 .ps-portrait:not(.ps-ready) canvas{visibility:hidden}
+#pass104 .ps-ready span{display:none}
+#pass104 .ps-data strong.ps-long{font-size:20px;text-shadow:0 1px 5px #0b3738}
+#pass104 .ps-cover:has(.ps-long):before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#103f4300,#103f4366 52%,#103f4300 72%)}
+#pass104 .ps-tools,#pass104 .ps-pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:13px 0}
+#pass104 .ps-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pass104 .ps-tools button{height:48px;background:#f2f4e9;border:1px solid var(--edge);color:#214e4b}
+#pass104 .ps-line,#pass104 .ps-foot,#pass104 .ps-label,#pass104 .ps-buttons{display:flex;align-items:center;gap:10px;min-width:0}
+#pass104 .ps-line,#pass104 .ps-foot{justify-content:space-between}
+#pass104 .ps-line{border-top:1px solid var(--edge);padding:14px 0}
+#pass104 .ps-label{padding:0 3px;gap:12px}
+#pass104 .ps-label>.ps-icon,#pass104 [data-symbol]>.ps-icon{width:24px;height:24px;display:block;color:#38726b}
+#pass104 .ps-label div{min-width:0}
+#pass104 .ps-label strong{display:block;font-weight:650;font-size:15px}
+#pass104 .ps-label span{display:block;overflow-wrap:anywhere;font-size:13px;color:var(--muted);margin-top:2px}
+#pass104 .ps-label [data-symbol]{margin:0}
+#pass104 .ps-buttons{gap:7px;flex:none}
+#pass104 .ps-buttons [data-player104=chat]{padding:6px}
+#pass104 .ps-foot{border-top:1px solid var(--edge);padding-top:7px;gap:3px}
+#pass104 .ps-lessons{display:grid;gap:16px;margin:19px 0}
+#pass104 .ps-about,#pass104 .ps-note,#pass104 #moveError{padding:13px 16px;border-radius:12px;background:#f0f1e4;margin:8px 0 12px}
+#pass104 .ps-about strong,#pass104 .ps-about span{display:block;overflow-wrap:anywhere}
+#pass104 .ps-about strong{font-size:20px}
+#pass104 .ps-about p{margin:9px 0 0}
+#pass104 .ps-form{display:grid;gap:13px;margin:2px 0 15px}
+#pass104 .ps-form .ps-note{margin:0}
+#pass104 label{display:grid;gap:5px;font-weight:600}
+#pass104 .ps-check{display:flex;align-items:center;gap:9px;min-height:44px;color:#8b442c;cursor:pointer}
+#pass104 input{font-size:16px;padding:10px 12px;min-height:46px;min-width:0;font-weight:400}
+#pass104 input[type=checkbox]{min-height:24px;min-width:24px;width:24px;margin:0;accent-color:#115a55}
+#psHint104{font-size:13px;color:var(--muted)}
+#pass104 #moveError{background:#f9e8dc;color:#863921;overflow-wrap:anywhere;margin-bottom:2px}
+#pass104 #moveError.ps-good{background:#e4eee1;color:#175347}
+@media(hover:hover){
+ #sheet.player104 #pass104 button:hover,#sheet.player104 #close:hover{box-shadow:inset 0 0 0 2px #287d7555;filter:brightness(.95)}
+ #sheet.player104 #pass104 .ps-entry button:hover{box-shadow:inset 0 0 0 2px #fff8db}
+}
+@media(max-width:510px){
+ #sheet.player104{width:calc(100vw - 16px);border-radius:19px}
+ #sheet.player104 #content{padding:0 13px max(10px,env(safe-area-inset-bottom))}
+ #sheet.player104 header{padding:9px 13px 7px 17px}
+ #sheet.player104 h2{font-size:22px}
+ #pass104 .ps-cover{min-height:154px}
+ #pass104 .ps-coast{width:121%;left:auto;right:-4%}
+ #pass104 .ps-data{padding:14px 0 14px 15px;width:61%}
+ #pass104 .ps-data strong{font-size:24px}
+ #pass104 .ps-data strong.ps-long{font-size:18px}
+ #pass104 .ps-portrait{width:min(41%,141px);right:0}
+ #pass104 .ps-entry{margin-top:9px;gap:7px}
+ #pass104 .ps-entry button{padding:6px 10px;min-width:64px}
+ #pass104 .ps-line{flex-wrap:wrap;gap:9px;padding:11px 0}
+ #pass104 .ps-label{gap:9px}
+ #pass104 .ps-label span{font-size:12px}
+ #pass104 .ps-buttons{flex:auto;justify-content:flex-end}
+ #pass104 .ps-buttons button{padding:8px 12px}
+ #pass104 .ps-tools{margin:10px 0;gap:6px}
+ #pass104 .ps-tools button{padding:8px 5px;height:44px;gap:5px}
+ #pass104 .ps-foot button.ps-quiet{padding:6px 3px;gap:3px}
+}
+@media(max-width:380px){
+ #pass104 .ps-coast{width:147%;right:-13%}
+ #pass104 .ps-cover{border-radius:14px}
+ #pass104 .ps-data{padding-left:11px}
+ #pass104 .ps-entry button{min-width:56px}
+ #pass104 .ps-status,#pass104 [data-source]{font-size:12px}
+ #pass104 .ps-buttons:has([data-player104=resume]:not([hidden]),[data-player104=meet]:not([hidden])){width:100%}
+ #pass104 .ps-buttons button:not([data-player104=chat]){flex:auto}
+ #pass104 .ps-buttons:has([data-player104=room]:not([hidden])){flex:none}
+ #pass104 .ps-foot button.ps-quiet{font-size:12px}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #sheet.player104{width:min(96vw,590px);max-height:97dvh;scroll-padding-top:54px}
+ #sheet.player104 header{padding:3px 12px 3px 18px}
+ #sheet.player104 h2{font-size:21px}
+ #sheet.player104 #content{padding:0 14px 9px}
+ #pass104 .ps-line{padding:9px 0}
+ #pass104 .ps-tools{margin:8px 0}
+ #pass104 .ps-data{padding-block:9px}
+ #pass104 .ps-portrait{width:127px;right:6%}
+ #pass104 .ps-cover{min-height:137px}
+ #pass104 .ps-entry{margin-top:6px}
+ #pass104 .ps-form{grid-template-columns:1fr 1fr;gap:9px}
+ #pass104 .ps-form :is(.ps-note,#psHint104,.ps-check,button){grid-column:1/-1}
+}

@@ -926,7 +926,7 @@ function Ravine10(ctx){
  const photo=name=>Trips.snapshot(ctx.name+' · '+name);
  const centre=spans.find(r=>r.s===1).pts[10];
  spot('watch',...centre,0,'白鹭追焦 · 寻找湖上的飞鸟',()=>{
-    const q={title:'白鹭追焦',kind:'lakeLens100',zoom:0,shots:0};
+    const q={title:'白鹭追焦',kind:'lakeLens100',trackingTarget104:true,zoom:0,shots:0};
     const eye=vertical(centre,1.609);
     const aim=()=>{
        const p=bird.position,dx=p.x-eye[0],dz=p.z-eye[2];

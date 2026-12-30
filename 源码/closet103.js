@@ -57,7 +57,8 @@ const Closet103=(()=>{
        const {canvas,ctx,turn,zoom,walk}=view;
        const cssW=canvas.clientWidth,cssH=canvas.clientHeight;
        if(!cssW||!cssH||ren.getContext().isContextLost())return;
-       const ratio=min(1.79,max(1.23,devicePixelRatio||1),1010/cssH,902/cssW);
+       // Supersample just the small still on Ultra. Other lenses keep their existing budget.
+       const ratio=zoom===3&&fxPreference==='ultra'?2.25:min(1.79,max(1.23,devicePixelRatio||1),1010/cssH,902/cssW);
        const w=Math.round(cssW*ratio),h=Math.round(cssH*ratio);
        if(!view.rt||canvas.width!==w||canvas.height!==h){
           view.rt?.dispose();
@@ -74,8 +75,8 @@ const Closet103=(()=>{
        a.root.rotation.y=turn;
        camera.aspect=w/h;
        const face=zoom===2,bust=zoom===1;
-       const height=(face?1.595:bust?1.376:.904)*scale;
-       const span=max(face?.393:bust?.977:2.004,(face?.316:bust?.712:.914)/camera.aspect)*scale;
+       const height=(zoom===3?1.492:face?1.595:bust?1.376:.904)*scale;
+       const span=zoom===3?.632*scale:max(face?.393:bust?.977:2.004,(face?.316:bust?.712:.914)/camera.aspect)*scale;
        const d=span*.5/Math.tan(camera.fov*PI/360);
        camera.position.set(0,height+(face?.013:bust?.05:.168),d+.027);
        camera.lookAt(0,height,.027);
@@ -93,6 +94,19 @@ const Closet103=(()=>{
        }
     }
     return {wear,paint}
+ }
+ // One still in the same private fitting studio. The live actor, clothing
+ // draft and scene graph are never borrowed for a player card.
+ function portrait(canvas,appearance,print){
+    if(state.modal==='closet103'||graphicsGate10.pending||ren.getContext().isContextLost())return false;
+    const stage=studio??=display();
+    const view={canvas,ctx:canvas.getContext('2d'),turn:-.19,zoom:3,walk:false,rt:null};
+    if(!view.ctx)return false;
+    try{
+       stage.wear(appearance,print);
+       stage.paint(view,2170);
+       return !!view.rt
+    }finally{view.rt?.dispose()}
  }
  function open(from=''){
    if(!Citizen.ready||Citizen.expired){Life9.open('profile');return}
@@ -226,7 +240,7 @@ const Closet103=(()=>{
      if(pending)return;
      v={...saved};print=origin.wear||'';view.turn=-.143;refresh()
    };
-   function done(){if(from)Life9.open(from);else closeSheet()}
+   function done(saved=false){if(typeof from==='function')from(saved);else if(from)Life9.open(from);else closeSheet()}
    $('cancel103').onclick=()=>{if(!pending)done()};
    $('save103').onclick=async()=>{
      if(pending||!acquired()||!current()||owner!==Citizen.profile.id)return;
@@ -237,10 +251,10 @@ const Closet103=(()=>{
      finally{pending=false}
      if(next.ok)Outfit9.update();
      if(!current())return;
-     if(next.ok){done();Life9.notice(Citizen.persistent?'已保存人物与穿搭':'形象已应用，仅在本次有效');return}
+     if(next.ok){done(true);if(typeof from!=='function')Life9.notice(Citizen.persistent?'已保存人物与穿搭':'形象已应用，仅在本次有效');return}
      refresh();$('status103').textContent=next.message||'保存未完成，请重试。'
    };
    lens(0);refresh(true);requestAnimationFrame(frame)
  }
- return {open}
+ return {open,portrait}
 })();

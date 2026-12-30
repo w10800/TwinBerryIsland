@@ -1,6 +1,6 @@
 const keys=new Set(),stick={x:0,y:0},touchMode=matchMedia('(pointer:coarse)').matches;
 let downSpot=null,stickId=null,mouseId=null,oldX=0,oldY=0,hintTime=0,highSpeed=false;
-function clearKeys(){downSpot=null;keys.clear();stick.x=stick.y=0;stickId=null;mouseId=null;jumpQueue=0;$('knob').style.transform=''}
+function clearKeys(){downSpot=null;keys.clear();stick.x=stick.y=0;stickId=null;mouseId=null;jumpQueue=0;hop104.buffered=false;$('knob').style.transform=''}
 function introDone(){if(!state.started){state.started=true;hintTime=performance.now()+5000}unlock()}
 function interact(){
  introDone();
@@ -29,6 +29,7 @@ function keyDown(e){
  if(!e.repeat&&k==='KeyK'){e.preventDefault();skyMenu();return}
  if(!e.repeat&&k==='KeyL'){e.preventDefault();Life9.open();return}
  if(!e.repeat&&k==='KeyU'&&!Trips.active&&!state.full){e.preventDefault();Closet103.open();return}
+ if(k==='KeyO'&&!e.repeat&&!Trips.active&&!state.ride){e.preventDefault();CityGuide104.open();return}
  if(k==='KeyY'&&!e.repeat){e.preventDefault();Trips.show();return}
  if(Trips.active&&Trips.key(e))return;
  if((state.travel==='wing'||state.travel==='foil')&&['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(k)){
@@ -46,7 +47,7 @@ function keyDown(e){
   case 'KeyC':switchView();break;
   case 'Space': case 'KeyJ':
    if(state.boat)standDown();
-   else if(state.travel!=='wing'&&!dialogueNPC&&!state.ride){if(state.travel)dismount(false);jumpQueue=.175}
+   else if(state.travel!=='wing'&&!dialogueNPC&&!state.ride){if(state.travel)dismount(false);requestJump104()}
    break;
   case 'KeyN':setDusk(!state.dark,true);break;
   case 'KeyB':
@@ -65,6 +66,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys()
 function spin(x,y,sensitivity=.00245){
  if(state.modal||dialogueNPC||state.ride)return;
  if(Trips.active){Trips.look(x*sensitivity,-y*sensitivity);return}
+ sensitivity*=Scope104.gain();
  P.yaw+=x*sensitivity;P.pitch=clamp(P.pitch-y*sensitivity,-1.45,1.45)
 }
 canv.oncontextmenu=e=>e.preventDefault();
@@ -125,12 +127,12 @@ function holdControl(button,key){
   if(state.travel==='wing'){keys.add(key);return}
   if(state.boat){standDown();return}
   if(state.travel)dismount(false);
-  jumpQueue=.175
+  if(key==='Space')requestJump104()
  };
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
   if(active===e.pointerId){keys.delete(key);active=null}
  };
- button.onclick=e=>{if(e.detail===0&&active===null&&state.travel!=='wing'&&!state.boat)jumpQueue=.175}
+ button.onclick=e=>{if(e.detail===0&&active===null&&key==='Space')requestJump104()}
 }
 holdControl($('jump'),'Space');holdControl($('descend'),'KeyQ');
 
@@ -176,7 +178,8 @@ function speedControl10(){
 let priorMotion='';
 function mobilityHUD(){
  const mode=state.travel,wing=mode==='wing',board=mode==='foil'||state.swim;
- const signature=[mode,state.autoLand,board,state.boat,preferThird(),!!state.ride].join('/');
+ const second=hop104.available&&!grounded&&!mode&&!state.boat;
+ const signature=[mode,state.autoLand,board,state.boat,preferThird(),!!state.ride,second].join('/');
  if(priorMotion!==signature){
   priorMotion=signature;
   const button=(id,label,key,icon)=>{
@@ -186,7 +189,7 @@ function mobilityHUD(){
   };
   button('wings',state.autoLand?'取消':wing?'降落':'喷射背包','F','wingIcon');
   button('vehicle',mode?'收起':board?'冲浪板':'滑板车','R',board?'surfer':'sko');
-  button('jump',wing?'上升':'跳跃','空格','upIcon');
+  button('jump',wing?'上升':second?'二段跳':'跳跃','空格','upIcon');
   $('mobility').hidden=!!state.ride;
   $('wings').classList.toggle('chosen',wing);
   $('vehicle').classList.toggle('chosen',!!mode);

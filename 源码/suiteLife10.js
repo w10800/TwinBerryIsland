@@ -19,7 +19,9 @@ const SuiteLife10=(()=>{
   const home=program===0||k===b.n-1&&b.n>3&&(program===1||program===5||program===6);
   // All first upper storeys have facilities. A repeated lounge or top-floor
   // retreat can be used as a home. Galleries keep their principal exhibit.
-  if(!home&&k!==1)return null;
+  // A business floor can also use the unused opposite wing. All original
+  // first-storey service areas and home layouts keep their prior type.
+  if(!home&&k!==1&&!(typeof TowerKits104!=='undefined'&&TowerKits104.active(b,k)))return null;
   const size=[1,0,2,1,2,0,2,1][b.form];
   const type=home?1+(b.code+b.style+k)%2:0;
   const plan=plans[3*size+type],side=-Frontage10.nook(b,k).side;

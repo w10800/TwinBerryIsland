@@ -1,0 +1,173 @@
+{
+ "Blender": "4.5.18 LTS",
+ "assets": {
+  "tailor": [
+   {
+    "parts": 15,
+    "verts": 2813,
+    "triangles": 4436
+   },
+   {
+    "parts": 9,
+    "verts": 813,
+    "triangles": 1158
+   }
+  ],
+  "teapot": [
+   {
+    "parts": 8,
+    "verts": 1813,
+    "triangles": 2708
+   },
+   {
+    "parts": 4,
+    "verts": 455,
+    "triangles": 672
+   }
+  ],
+  "cup": [
+   {
+    "parts": 3,
+    "verts": 694,
+    "triangles": 1044
+   },
+   {
+    "parts": 3,
+    "verts": 358,
+    "triangles": 516
+   }
+  ],
+  "croissant": [
+   {
+    "parts": 18,
+    "verts": 1314,
+    "triangles": 1440
+   },
+   {
+    "parts": 9,
+    "verts": 414,
+    "triangles": 468
+   }
+  ],
+  "mixer": [
+   {
+    "parts": 10,
+    "verts": 1329,
+    "triangles": 1852
+   },
+   {
+    "parts": 10,
+    "verts": 688,
+    "triangles": 894
+   }
+  ],
+  "bath": [
+   {
+    "parts": 5,
+    "verts": 1047,
+    "triangles": 1576
+   },
+   {
+    "parts": 5,
+    "verts": 482,
+    "triangles": 672
+   }
+  ],
+  "bed": [
+   {
+    "parts": 8,
+    "verts": 2814,
+    "triangles": 4288
+   },
+   {
+    "parts": 8,
+    "verts": 1492,
+    "triangles": 2200
+   }
+  ],
+  "chair": [
+   {
+    "parts": 15,
+    "verts": 973,
+    "triangles": 1228
+   },
+   {
+    "parts": 15,
+    "verts": 594,
+    "triangles": 674
+   }
+  ],
+  "lantern": [
+   {
+    "parts": 4,
+    "verts": 530,
+    "triangles": 656
+   },
+   {
+    "parts": 4,
+    "verts": 274,
+    "triangles": 320
+   }
+  ],
+  "vase": [
+   {
+    "parts": 41,
+    "verts": 2471,
+    "triangles": 3144
+   },
+   {
+    "parts": 41,
+    "verts": 1668,
+    "triangles": 1930
+   }
+  ],
+  "brewer": [
+   {
+    "parts": 19,
+    "verts": 1185,
+    "triangles": 1530
+   },
+   {
+    "parts": 5,
+    "verts": 417,
+    "triangles": 572
+   }
+  ],
+  "paddle": [
+   {
+    "parts": 5,
+    "verts": 1151,
+    "triangles": 1026
+   },
+   {
+    "parts": 5,
+    "verts": 539,
+    "triangles": 432
+   }
+  ],
+  "plate": [
+   {
+    "parts": 16,
+    "verts": 891,
+    "triangles": 1110
+   },
+   {
+    "parts": 7,
+    "verts": 376,
+    "triangles": 478
+   }
+  ],
+  "loom": [
+   {
+    "parts": 64,
+    "verts": 1652,
+    "triangles": 1284
+   },
+   {
+    "parts": 44,
+    "verts": 980,
+    "triangles": 724
+   }
+  ]
+ }
+}

@@ -544,101 +544,247 @@ TownWays10.build=function(q,kit,past){
        }
        e.turn40={centre,radius,core,edge,arrows,intersects}
     }
-    // A recessed planting strip occupies the generous outside shoulder.
-    // Its radial setback leaves a 1.98 m clear walk around the return.
-    // Nothing crosses the swept outline, tactile apron or through curb.
-    function crescent(R,k){
-       const lo=R+1.98,hi=min(24.056,lo+5.33);
-       const curve=(t,p,h)=>{
-          const a=.499+t*.561,outer=min(hi,19.21/cos(a),17.02/sin(a));
-          const f=sin(t*PI)**.691;
-          const r=lo+(outer-lo)*(.468+(p-.468)*f);
-          return point(-18.25+sin(a)*r,k*cos(a)*r,h)
-       };
-       const N=10;
-       for(let j=0;j<N;j++){
-          const a=j/N,b=(j+1)/N;
-          const course=(m,x,z,y,h,tint,style=-1,lit=0)=>{
-             const A=curve(a,x,y),B=curve(a,z,h),C=curve(b,z,h),D=curve(b,x,y);
-             if(!j)paving(m,A,C,D,A,tint,style,lit);
-             else paving(m,A,B,C,D,tint,style,lit)
-          };
-          for(const m of [kit,past]){
-             course(m,0,.053,.058,.093,j%3?0xcdbf9e:0xded3b8);
-             course(m,.053,.946,.083,.083,j%3?0x4a6939:0x547642,-2);
-             course(m,.946,1,.093,.058,j%3?0xcdbf9e:0xded3b8)
+    // The running surfaces stop at a landscaped transfer court. Survey
+    // stations measured from the end wall point *into* the approach for
+    // a negative u. Only paved depth outside the last crossing is used.
+    function avenueFront(){
+       const gate=-15,flat=2.875,ends=[5.875,9.125,15.625],stop=-2.25;
+       const depth=min(34,max(15,oldLength-10.6));
+       const bay=e.court104={gate,flat,stop,ends,depth,parking:[],aux104:[],trees:[],glow:[],benches:[],signs:[],posts:[],pads:[]};
+       const ink=0x163f51,blue=0x1162a1,jade=0x167c73,mint=0x6ceac4,ochre=0xeaa548;
+       const lamp=0xffe3a5,porcelain=0xf4ebd3;
+       function tile(m,u,v,a,b,y,c,k=-1,lit=0){
+          paving(m,point(u-a/2,v+b/2,y),point(u+a/2,v+b/2,y),
+             point(u+a/2,v-b/2,y),point(u-a/2,v-b/2,y),c,k,lit)
+       }
+       const deck=(...p)=>{for(const m of [kit,past])tile(m,...p)};
+       function furniture(u,v,a,b,y,d,c,kind,lit=0,both=false){
+          for(const m of both?[kit,past]:[kit])m.box(X(u,v),q.G+y,Z(u,v),h?a:b,d,h?b:a,c,-1,lit);
+          if(kind){
+             solid(X(u,v),Z(u,v),h?a:b,h?b:a,0,q.G+y,q.G+y+d,kind);
+             bay.posts.push({u,v,a,b,y,d,kind})
           }
-          if(j===2||j===7)course(kit,.014,.034,.089,.102,light,-1,1);
-          for(let i=0;i<(j>1&&j<9?2:1);i++){
-             const id=code*18+j*7+i*2,flag=sin(id*7.41);
-             const [x,y,z]=curve((j+.42+.094*flag)/N,i?.71:.328,.087);
-             const size=(.565+.44*sin(j*PI/N))*(1+.14*flag);
-             q.verge40?.tuft(x,y,z,size,id,true);
-             if(j%2===1&&i===0){
-                const centre=curve((j+.34)/N,.151,.119),[u,v,w]=centre;
-                for(let f=0;f<6;f++){
-                   const a=f*2.39+code,h=.18+.075*cos(f*3.268),b=.262*cos(a),d=.262*sin(a);
-                   const l=[u+b*.52+d*.22,v+h*.96,w+d*.52-b*.22];
-                   const r=[u+b*.52-d*.22,v+h*.96,w+d*.52+b*.22];
-                   const tip=[u+b,v+h*.79,w+d];
-                   paving(kit,centre,l,tip,r,f%2?0x789d53:0x618b51);
-                   if(f%2===0){
-                      const petal=(s,t)=>[u+.57*b+s,v+h+.063,w+.57*d+t];
-                      paving(kit,petal(.104,0),petal(0,.082),petal(-.093,0),petal(0,-.077),
-                         [0xe8987c,0xf1c975,0xf3e6c7][(q.style+f+j)%3])
-                   }
-                }
+       }
+       function glow(u,v,y,r,strength){
+          const [x,f,z]=point(u,v,y);
+          bay.glow.push({x,y:f,z,r,strength})
+       }
+       function tree(u,v,size,kind){
+          const d=r[e.prop]+side*u,offset=v*side*(h?1:-1);
+          bay.trees.push({d,offset,kind,size,u,v,x:X(u,v),z:Z(u,v)});
+          // Flush iron grating around the trunk, with a warm inlaid rim.
+          for(let i=0;i<10;i++){
+             const angle=j=>PI*j/5;
+             const ring=(a,w,y)=>point(u+w*cos(angle(a)),v+w*sin(angle(a)),y);
+             paving(kit,ring(i,.212,.094),ring(i,.535,.094),ring(i+1,.535,.094),ring(i+1,.212,.094),
+                i%2?0x344841:0x415a49);
+             if(i%2===0)paving(kit,ring(i,.538,.097),ring(i,.587,.097),ring(i+1,.587,.097),ring(i+1,.538,.097),lamp,-1,1)
+          }
+       }
+       // Upright enamel symbols are two-sided, with the same stroke path
+       // engraved into the parking pads. Local coordinates run across/up.
+       function icon(kind,at,colour,lit=1){
+          const swatch=(x,y,w,h)=>{
+             const a=x-w*.5,b=x+w*.5,c=y-h*.5,d=y+h*.5;
+             kit.face(at(a,c),at(b,c),at(b,d),at(a,d),colour,-1,1,1,lit)
+          };
+          if(kind==='P'){
+             swatch(-.254,0,.162,.908);swatch(.015,.377,.437,.154);
+             swatch(.015,-.013,.437,.151);swatch(.253,.185,.152,.389);
+             swatch(.197,.338,.131,.127);swatch(.197,.017,.129,.129)
+          }else if(kind==='bolt'){
+             const p=[[-.043,.48],[.274,.48],[.026,.113],[.338,.113],[-.228,-.49],[-.068,-.061],[-.306,-.061]];
+             for(const [a,b,c,d] of [[6,2,1,0],[6,5,3,2],[5,4,3,3]])
+                kit.face(at(...p[a]),at(...p[b]),at(...p[c]),at(...p[d]),colour,-1,1,1,lit)
+          }else{
+             swatch(0,-.179,.163,.573);
+             for(const k of [-1,1]){
+                const cap=[at(0,.473),at(.372*k,.101),at(.25*k,-.017),at(0,.229)];
+                if(k>0)cap.reverse();
+                kit.face(...cap,colour,-1,1,1,lit)
              }
           }
        }
-    }
-    function avenueFront(){
-       // The occupied lanes use R=5.875/9.125/15.625 in the dense towns
-       // and R=5.875/12.375 elsewhere. Leave 1.9 m for swept overhang.
-       const R=q.dense?17.63:14.46;
-       head(-18.25,R,oldLength>23.6?3.86:0,lane+.25,true);
-       const apron=trail||garden?0xbca988:0xbaa993;
-       // Join the circular walk to the outer platform, including the
-       // accessible opening to a woodland spur or a sheltered seat.
-       const axis=R+2.045,reach=6.16;
-       for(const out of [kit,past]){
-          const touch=v=>point(min(0,-18.25+sqrt(axis*axis-v*v)),v,.051);
-          for(let i=0;i<8;i++){
-             const a=reach*(i*.25-1),b=reach*((i+1)*.25-1);
-             const A=touch(a),B=touch(b),C=point(0,b,.051),D=point(0,a,.051);
-             if(hypot(B[0]-C[0],B[2]-C[2])<.001)paving(out,A,C,D,A,granite,-3);
-             else paving(out,A,B,C,D,granite,-3)
+       function board(u,v,type,bottom,w,tone,post=true){
+          const H=w*1.09;
+          if(post)furniture(u,v,.187,.187,.034,bottom+.038,dark,'post',0,true);
+          furniture(u,v,.219,w,bottom,H,porcelain,null,1,true);
+          furniture(u,v,.241,w-.126,bottom+.063,H-.126,tone,null,0,true);
+          bay.signs.push({u,v,w,bottom,H,type});
+          for(const dir of [-1,1]){
+             const screen=(x,y)=>point(u+dir*.124,v-dir*x*w*.821,bottom+H*.5+y*w*.821);
+             icon(type,screen,type==='P'?0xffffff:0xc7ffe7);
           }
+          furniture(u,v,.316,w+.137,bottom+H,.067,ink);
+          furniture(u,v,.322,w-.104,bottom+H-.041,.039,lamp,null,1);
+          glow(u,v,bottom+H,4.55,.298)
        }
-       const border=garden?3.31:3.72;
-       // The original supported slab is uninterrupted under the arcade.
-       // A level rear walk passes through both shoulders and the centre.
-       rect(1.05,0,1.998,2*lane+.536,.059,granite,-3);
-       rect(2.664,0,1.221,2*lane+.536,.056,apron,-4);
-       for(let k of [-1,1]){
-          crescent(R,k);
-          rect(.414,k*11.45,.125,16.85,.072,0xdcd2b7,-1);
-          rect(1.833,k*11.45,.091,16.85,.073,0x867d68,-1);
-          for(let j=0;j<7;j++)rect(1.81,k*(4.21+j*2.464),.134,.186,.079,light,-1,1);
-          // Flush lay-bys fit on the outside of the return. The two
-          // rounded triangular corners remain linked to both sidewalks.
-          const breadth=lane-R;
-          if(breadth>2.6){
-             const v=k*(lane-1.338);
-             const angle=PI/18,u=-18.25+R*sin(angle),a=k*(lane-.136),b=k*(lane-2.541);
-             levels(point(-18.25,k*(R-.073),.067),point(-18.25,a,.067),point(u,a,.067),
-                point(u,k*(R*cos(angle)-.073),.067),0x58686b,-2);
-             const taper=(off,d)=>point(d,off,.067);
-             levels(taper(k*(R*cos(angle)-.073),u),taper(a,u),taper(a,-11.35),taper(b,-11.35),0x657577,-2);
-             rect(-14.8,a,6.886,.094,.074,ivory,-1);
-             rect(-11.36,v,.089,2.371,.074,ivory,-1);
-             rect(-14.6,v+k*1.305,5.62,.118,.076,gold,-1,1);
-             for(let j of [-1,1])rect(-11.864,v+j*.699,.183,.327,.076,gold,-1,1)
+       // Bend over an insulated charging lead. Cylindrical sections with
+       // a flexible drop, fixed at their wall socket and rear fender.
+       function lead(u,v,U,V){
+          const c=(i,a)=>{
+             const t=i/10,dy=1.13-.427*t-.506*sin(PI*t),z=.026*cos(a),x=.026*sin(a);
+             return point(u+(U-u)*t+x,v+(V-v)*t,dy+z)
+          };
+          for(let i=0;i<10;i++)for(let k=0;k<5;k++){
+             const a=2*PI*k/5,b=2*PI*(k+1)/5;
+             face(c(i,a),c(i+1,a),c(i+1,b),c(i,b),k===0?0x566a65:0x162a34)
           }
-          // Illuminated C-section rails sit on the back edge of the
-          // supported pad. All trail branches keep an open central way.
+          furniture(U,V,.156,.164,.628,.156,0x213e42);
+          furniture(U,V,.101,.179,.676,.065,mint,null,1)
+       }
+       function park(u,v,dir,type,occupied,model,source,paint){
+          const list=u<gate?bay.aux104:bay.parking;
+          const [x,y,z]=point(u,v,.049),ix=list.length;
+          const p={x,y,z,tx:dir*side*(h?1:0),tz:dir*side*(h?0:1),u,v,type,occupied,model,paint,ix};
+          list.push(p);
+          const ev=type==='charge',w=abs(v)<4?3.28:3.04;
+          deck(u,v,5.89,w,.043,ev?0x247d73:0x486272,-2);
+          for(const j of [-1,1]){
+             rect(u,v+j*(w-.092)*.5,5.969,.099,.058,ivory,-1);
+             rect(u+j*2.929,v,.109,w,.059,ivory,-1);
+             rect(u+j*2.693,v,.226,w-.162,.063,ev?mint:0x91aec3,-1,1);
+             rect(u-dir*2.31,v+j*.68,.179,.551,.066,ochre,-1,1)
+          }
+          if(!occupied){
+             const at=(a,b)=>point(u-b*1.88,v-a*1.88,.068);
+             icon(ev?'bolt':'P',at,ivory)
+          }
+          if(!ev)return;
+          const U=u-dir*1.51,V=source;
+          furniture(U,V,.764,.593,.031,.152,0x7a8a82,'stair');
+          furniture(U,V,.608,.444,.142,1.536,porcelain,'post',0,true);
+          furniture(U,V,.622,.459,1.07,.53,ink,null,0,true);
+          furniture(U,V,.628,.464,1.627,.09,mint,null,1,true);
+          furniture(U,V,.673,.497,1.719,.086,dark);
+          for(const i of [-1,1]){
+             furniture(U+i*.318,V,.022,.339,1.214,.277,0x228580);
+             furniture(U+i*.336,V,.028,.272,1.398,.032,mint,null,1);
+             furniture(U+i*.329,V-.105,.028,.082,1.138,.042,ochre,null,1)
+          }
+          const [cx,cy,cz]=point(U,V,1.177);
+          p.socket={x:cx,y:cy,z:cz};
+          if(occupied)lead(U,V,U,v+Math.sign(V-v)*.897);
+          else lead(U,V,U+.192,V+Math.sign(v-V)*.321);
+          glow(U,V,1.675,3.9,.286)
+       }
+       // The long sites have a second row of charger and waiting spaces.
+       // The short sites stop at the tangent. No street crossing moves.
+       const rows=depth>=31.31?2:depth>=24.69?1:0;
+       const groundEnd=max(15,min(depth,oldLength-12));
+       const centre=(groundEnd+12.88)*.5;
+       deck(-centre,0,groundEnd-12.88,8.54,.026,0x807e70,-3);
+       for(const k of [-1,1]){
+          const colour=k>0?0x367273:0x995d47;
+          // Entrance and exit mouths are colour-keyed to their own path.
+          if(depth>18){
+             const len=depth-15;
+             for(const [pos,w] of [[7.5,6.23],[15.625,3.1]]){
+                const mid=-(15+depth)/2;
+                deck(mid,k*pos,len,w,.019,colour,-2);
+                for(const j of [-1,1])rect(mid,k*pos+j*w*.5,len,.102,.026,k>0?0x8bc9bd:0xf1b18a,-1,1);
+                for(const j of [-1,1]){
+                   const at=(x,y)=>point(-depth+1.15+k*y*1.32,k*pos+j*.035+k*x*1.21,.032);
+                   if(j===1)icon('in',at,porcelain)
+                }
+             }
+             for(let j=0;j<len-1;j+=3.29){
+                rect(-depth+j+.66,k*7.5,1.253,.133,.027,ivory);
+                rect(-depth+j+.386,k*10.56,.38,.11,.038,lamp,-1,1);
+                rect(-depth+j+.386,k*14.17,.38,.11,.038,lamp,-1,1)
+             }
+          }
+          // The planted islands have open ends at the accessible crossing.
+          // A low concrete coping stands 85 mm proud of the asphalt.
+          const ring=(i,d,y)=>{
+             const t=.024+(PI*.5-.048)*i/18;
+             return point(gate+sin(t)*(d-flat),k*(flat+cos(t)*(d-flat)),y)
+          };
+          for(let i=0;i<18;i++){
+             const fill=(m,a,b,y,c,lit=0)=>paving(m,ring(i,a,y),ring(i,b,y),ring(i+1,b,y),ring(i+1,a,y),c,-1,lit);
+             for(const m of [kit,past]){
+                fill(m,10.976,13.84,.043,i%3===0?0x547b49:0x496e3d);
+                for(const r of [10.976,13.65]){
+                   fill(m,r,r+.191,.094,i%4?0xd9d4b8:0xeed6a6);
+                   const R=r<11?r:r+.191;
+                   const inside=r<11?r+.191:r;
+                   const reveal=[ring(i,inside,.043),ring(i+1,inside,.043),ring(i+1,inside,.094),ring(i,inside,.094)];
+                   if((r<11)!==(k>0))reveal.reverse();m.face(...reveal,0x66644b,-1);
+                   const f=[ring(i,R,.012),ring(i+1,R,.012),ring(i+1,R,.094),ring(i,R,.094)];
+                   if((r<11)===(k>0))f.reverse();
+                   m.face(...f,0x90917f,-1)
+                }
+             }
+             if(i%3===0){
+                fill(kit,10.996,11.147,.101,lamp,1);fill(kit,13.67,13.83,.101,mint,1)
+             }
+             if(i%2===0){
+                const [x,y,z]=ring(i+.69,12.545,.043);
+                q.verge40?.tuft(x,y,z,.966+.131*cos(i),code*67+i+3*k,true)
+             }
+          }
+          tree(-6.62,k*7.5,.917,k<0?0:3);
+          tree(-10.36,k*10.75,.818,(code+3*k)%3===0?3:0);
+          glow(-8.95,k*9,3.31,6.83,.398);
+          // A local transverse loading line is enough. No circular
+          // turning arrows hide the stopping areas from an aerial view.
+          for(const [u,c,p] of [[-12,ivory,0x526679],[-8.75,ivory,0x546d73],[stop,gold,0x90703d]]){
+             deck(u,0,2.98,6.064,.024,p,-2);
+             rect(u,k*3.055,2.94,.136,.056,c,-1,1);
+             rect(u-1.451,k*2.594,.111,.987,.057,c,-1,1);
+             rect(u+1.451,k*2.594,.111,.987,.057,c,-1,1)
+          }
+          for(let i=0;i<rows;i++){
+             const u=-21.08-i*6.49;
+             park(u,k*2.265,k,'charge',!i||k>0,1,k*4.25,i?0x27737d:k>0?0xe9e6dc:0x376e91);
+             park(u,k*12.375,k,'wait',i===0?k>0||code%2===0:k<0, i?3:0,0,k<0?0xbf6c3d:0x497774)
+          }
+          // At a short approach the divider remains clear of the zebra.
+          // An opening through its middle admits people on the old axis.
+          const islandEnd=rows?-17.77:-max(14.26,min(18,oldLength-6.08));
+          const span=-islandEnd-13.807;
+          if(span>.2){
+             const mid=islandEnd+span*.5;
+             deck(mid,k*2.564,span,3.075,.081,0x4c7944,-2);
+             for(const s of [-1,1])rect(mid,k*(2.564+s*1.461),span,.157,.094,porcelain);
+             for(const s of [-1,1])rect(mid+s*(span-.148)*.5,k*2.564,.146,2.899,.095,porcelain);
+             if(span>1.76)for(let i=0;i<3;i++){
+                const [x,y,z]=point(mid+.24*sin(i*2),k*(1.67+i*.87),.082);
+                q.verge40?.tuft(x,y,z,1.14,code*53+4*k+i,true)
+             }
+          }
+          if(rows){
+             deck(-16.426,k*4.05,1.32,1.17,.082,0x617a49,-2);
+             tree(-16.426,k*4.25,.875,0);
+             deck(-16.425,k*12.375,2.754,2.823,.082,0x587f46,-2);
+             deck(-16.426,k*13.84,1.32,1.17,.083,0x617a49,-2);
+             tree(-16.426,k*14,.845,3)
+          }
+          // Two back-in spaces on each flanking terrace. The charger
+          // is on the side of the parked car, away from the walking seam.
+          park(-3.32,k*14.762,-1,'charge',true,1,k*17.25,k>0?0x487773:0xf0d794);
+          park(-3.32,k*18.979,-1,'wait',k<0||code%3===2,k<0?3:0,0,k<0?0x354c6c:0xb86547);
+          for(let j=0;j<6;j++){
+             const u=-6.09+j*.917;
+             rect(u,k*16.539,.288,.64,.054,j%2?0xf5e2a9:0xd9ddba,-1,1)
+          }
+          deck(-1.226,k*10.628,2.207,3.587,.074,0x567c43,-2);
+          tree(-1.338,k*10.75,.874,0);
+          for(const j of [-1,1]){
+             rect(-1.236,k*(10.628+j*1.706),2.09,.162,.095,porcelain);
+             rect(-1.236+j*1.067,k*10.628,.163,3.574,.095,porcelain)
+          }
+          glow(-1.18,k*14.5,2.104,6.9,.393);
+          glow(-4.56,k*4.28,3.12,5.11,.471);
+          // Large P and charging totems face the road and the approach
+          // walk. Their broad signs start well above the travel envelope.
+          board(-8.45,k*17.25,k<0?'P':'bolt',3.39,2.127,k<0?blue:jade);
+          if(rows)board(-depth+.97,k*10.75,k>0?'P':'bolt',3.49,1.832,k>0?blue:jade);
+          rect(-.089,k*11.98,.119,17.88,.076,0xe4d5b6,-1);
+          rect(1.839,k*11.98,.078,17.88,.078,0x7c7d6e,-1);
+          for(let j=0;j<7;j++)rect(1.81,k*(4.21+j*2.464),.134,.186,.079,light,-1,1);
           if(!trail&&!garden)for(const mid of [6.53,14.93]){
-             const end=border-.273,v=k*mid;
+             const end=3.447,v=k*mid;
              for(let j of [-1,1]){
                 unit(end,v+j*2.412,.119,.168,.03,.867,dark,'post');
                 unit(end,v+j*2.412,.168,.196,.888,.061,light)
@@ -649,8 +795,82 @@ TownWays10.build=function(q,kit,past){
              wall(point(end,v-2.436,0),point(end,v+2.436,0),.136,q.G+.073,q.G+.891,'rail')
           }
        }
+       deck(1.735,0,3.32,41.45,.044,granite,-3);
+       deck(-.265,0,.63,6.71,.045,0xd6c5ae,-3);
+       deck(-5.63,0,2.99,6.1,.044,0x729085,-3);
+       for(const u of [-13.49,-10.375,-7.17,-3.82,-.65])rect(u,0,.113,5.81,.054,u===-.65?gold:ivory,-1,1);
+       for(let i=-5;i<=5;i++){
+          rect(.185,i*.52,.46,.13,.081,gold,-1,1);
+          rect(-5.594,i*.52,2.33,.218,.061,0xded9c1)
+       }
+       // Twin seating bays in the weather shelter, outside the central
+       // wheelchair path. Feet meet the pad, backs face the perimeter.
+       for(const k of [-1,1]){
+          const v=k*6.87;
+          for(const side of [-1,1]){
+             const w=v+side*.817;
+             furniture(2.68,w,.575,.094,.046,.428,ink);
+             furniture(2.941,w,.081,.105,.426,.597,ink);
+             furniture(2.619,w,.578,.083,.637,.074,dark)
+          }
+          for(let i=0;i<5;i++)furniture(2.406+i*.121,v,.11,2.287,.453,.057,i%2?0xbd7845:0xd4985b);
+          for(let i=0;i<3;i++)furniture(2.885,v,.082,2.277,.605+.128*i,.111,i%2?0xc28652:0xdda568);
+          solid(X(2.658,v),Z(2.658,v),h?.713:2.29,h?2.29:.713,0,q.G+.042,q.G+1.017,'bench');
+          bay.benches.push({x:X(1.536,v),y:q.G+.03,z:Z(1.536,v),yaw:atan2(h?-side:0,h?0:side),
+             eye:point(2.574,v,1.418),u:2.658,v});
+          furniture(2.99,v,.099,2.451,1.126,.238,ink,null,0,true);
+          for(const j of [-1,1]){
+             const at=v+j*1.101;
+             const underside=3.47+.246*cos(at*.543)+.071*(2.99-1)**2-.133;
+             furniture(2.99,at,.094,.096,.04,underside-.031,ink,'post')
+          }
+          furniture(2.991,v,.126,2.4,1.308,.043,ochre,null,1);
+          glow(1.36,v,3.077,5.24,.49)
+       }
+       // The roof is carried beyond the benches. A bright striped
+       // fascia and large taxi checkers identify the one boarding lane.
+       const roof=(u,v,h)=>point(u,v,3.47+.246*cos(v*.543)+.071*(u-1)**2+h);
+       for(const k of [-1,1]){
+          const v=k*4.82;
+          unit(2.965,v,.282,.336,.03,3.43,trim,'post');
+          unit(2.965,v,.37,.391,.03,.344,dark);
+          unit(2.965,v,.303,.356,2.42,.186,light);
+          unit(1.51,v,3.96,.166,3.086,.187,trim);
+          for(const d of [-.095,.095]){
+             const a=point(2.96,v+d,2.155),b=point(.411,v+d,3.148),c=point(2.96,v+d,2.861);
+             face(a,b,c,a,trim);face(c,b,a,c,trim)
+          }
+          for(const j of [-1,1])unit(2.98,v+j*.276,.091,.091,.036,.542,dark)
+       }
+       for(const m of [kit,past]){
+          const n=m===kit?36:16;
+          for(let i=0;i<n;i++){
+             const a=17.78*(i/n-.5),b=a+17.78/n;
+             for(let j=0;j<4;j++){
+                const u=-.313+.961*j,w=u+.961;
+                const A=roof(u,a,0),B=roof(w,a,0),C=roof(w,b,0),D=roof(u,b,0);
+                const taxi=abs((a+b)/2)<3.2;
+                paving(m,A,B,C,D,taxi?((i+j)%2?0x344249:0xffba36):i%4===0?0x469795:0x1d686e);
+                m.face(roof(u,a,-.133),roof(w,a,-.133),roof(w,b,-.133),roof(u,b,-.133),0xd2c6a6,-1);
+                if(!i||i===n-1){
+                   const v=i?b:a;
+                   const side=[roof(u,v,0),roof(w,v,0),roof(w,v,-.133),roof(u,v,-.133)];
+                   if(i)side.reverse();m.face(...side,trim,-1)
+                }
+                if(m===kit)paving(m,roof(u,a,.014),roof(w,a,.014),roof(w,a+.037,.014),roof(u,a+.037,.014),0x83b2ae)
+             }
+             for(const u of [-.313,3.531]){
+                const edge=[roof(u,a,0),roof(u,b,0),roof(u,b,-.216),roof(u,a,-.216)];
+                if(u<0)edge.reverse();m.face(...edge,0xe4b058,-1,1,1,1);
+                if(m===kit){
+                   const l=[roof(u,a,-.217),roof(u,b,-.217),roof(u,b,-.293),roof(u,a,-.293)];
+                   if(u<0)l.reverse();m.face(...l,light,-1,1,1,1)
+                }
+             }
+          }
+       }
+       glow(.24,0,3.552,6.23,.651);
     }
-
     if(e.kind==='return'||e.kind==='join'){
        // At the airport the final cross street passes through the return.
        // Here the arc is a guide only, so the whole T stays traversable.

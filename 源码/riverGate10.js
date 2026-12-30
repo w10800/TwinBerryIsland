@@ -10,10 +10,11 @@ function RiverGate10(ctx){
     brass=0xbc9667,wood=0x9d7251,sand=0xc2b29d,glow=0xffd498,moon=0xc6ecff,claret=0x8e564c;
  const levels=[0];
  for(let j=1;j<54;j++)levels.push(levels[j-1]+(j===1?7.24:j<=4?5.41:j===sky+1?7.72:j===43||j===51?5.183:3.666));
- const towers=S.map((s,k)=>({s,k,id:k?'B':'A',x:s*shaftX,n:k?46:54,open:[0,1,2,3,4,sky,k?42:50,k?45:53]}));
+ const towers=S.map((s,k)=>({s,k,id:k?'B':'A',x:s*shaftX,n:k?46:54,open:Array.from({length:k?46:54},(_,j)=>j),public:[0,1,2,3,4,sky,k?42:50,k?45:53]}));
  const volumes=Array.from({length:6},(_,j)=>j<2?new T.Vector4(towers[j].x,-3,14.22,levels[towers[j].n-1]+8):new T.Vector4(0,0,0,-1));
  const {bay,clear,metal}=skyGlazing10('lanbow/sqA1',4,0x1b529a,volumes);
- const meta={title,desc:'进门逛四层江景商街，一层试驾帆船。乘梯到 32 层走过弧桥，转动镜片引光，或到两座塔顶望江。',levels,towers,bridge:sky+1,activities:[],shops:[],routes:[],cameras:[]};
+ const meta={title,desc:'两塔共 100 层。到 32 层换塔，去航运、气象和海研部门当班。A 座 51 层看画，B 座 43 层用餐。',levels,towers,bridge:sky+1,activities:[],shops:[],routes:[],cameras:[]};
+ const offices=RiverOffices104.create(ctx,meta);
  function act(x,y,z,r,label,fn,key){
    ctx.action(x,y,z,r,label,fn);meta.activities.push({x,y,z,r,label,key})
  }
@@ -117,27 +118,62 @@ function RiverGate10(ctx){
  function shell(t){
    const {k,n,s}=t,top=n-1;
    const profiles=[];
+   const glazing=R8.group('双帆 '+t.id+' · 分层窗格',m.parent);
+   const curtain=R8.model(glazing,false);
    for(let j=4;j<=top;j++){
-     const from=t.open.includes(j-1)&&j>4?j-1:j;
+     const from=t.public.includes(j-1)&&j>4?j-1:j;
      profiles[j]=hull(t,from)
    }
    for(let j=4;j<top;j++){
      let y=levels[j],h=levels[j+1]-y,P=profiles[j].p,Q=profiles[j+1].p;
-     const open=t.open.includes(j),code=glazingBay10(k,y<191.5?y:levels[sky+1],y<191.5?h:3.666);
-     if(open||t.open.includes(j-1)){
-       if(j>4){
-         cap(m,P,y,pearl,stone,ctx.skin(.344));cap(m,P,y-.344,clayColor(k),plain);
-         strip(m,P,y-.344,.344,silver,metal)
+     const open=t.public.includes(j);
+     if(j>4){
+       const put=ctx.skin(.344);
+       for(let i=0;i<P.length/2-1;i++){
+         let p=[P[i],P[i+1],P[P.length-2-i],P[P.length-1-i]];
+         if(s>0)p.reverse();
+         const slab=p.map(v=>atH(v,y));put(...slab);
+         m.face(...slab,open?pearl:0xd3c8b7,stone);
+         m.face(...p.slice().reverse().map(v=>atH(v,y-.344)),clayColor(k),plain)
        }
+       strip(m,P,y-.344,.344,silver,metal)
      }
      if(!open){
-       // Fill the inaccessible volume, including the curved sides. The smaller
-       // two-metre strips at the edges also enter the flyover height field.
-       cap(null,P,y+h-.005,0,null,ctx.skin(h-.007));
+       // Raked laminated panes between the original surveyed rings.
+       // A continuous floor plate and a fire stop replace each solid infill.
        around(P,(a,b,l,r)=>{
-         m.face(atH(a,y),atH(b,y),atH(Q[r],y+h),atH(Q[l],y+h),code,bay);
-         if(l%3===0||j%6===0)wall(a,b,y,h,.153,'facade')
-       })
+         const c=Q[l],d=Q[r],u=(v,w,t)=>atH(mid(v,w,t),y+t*h);
+         const face=(lo,hi,col,mat,a0=a,b0=b,c0=c,d0=d)=>{
+           const points=[u(a0,c0,lo),u(b0,d0,lo),u(b0,d0,hi),u(a0,c0,hi)];
+           if(s>0)points.reverse();m.face(...points,col,mat)
+         };
+         const sill=.271/h,head=1-.627/h;
+         face(0,sill,marine,metal);
+         const sheet=[u(a,c,sill),u(b,d,sill),u(b,d,head),u(a,c,head)];
+         if(s>0)sheet.reverse();
+         curtain.face(...sheet,glazingBay10(t.k,y,h),bay);
+         face(head,1,l%4?navy:marine,metal);
+         // Deep bronze compression strip, unitised mullion and projecting
+         // sill. Interior and street faces share the actual sloping endpoints.
+         const w=min(.037,.084/dist(a,b));
+         const out=(p,q)=>[p[0]+.008*(p[0]-q.x*s),p[1]+.008*(p[1]-q.z)];
+         const A=out(a,profiles[j]),B=out(c,profiles[j+1]);
+         m.face(u(a,c,0),u(A,B,0),u(A,B,1),u(a,c,1),silver,metal);
+         face(0,1,l%5?ink:brass,metal,A,mid(A,out(b,profiles[j]),w),B,mid(B,out(d,profiles[j+1]),w));
+         if(l===P.length-1){
+           for(let i=1;i<5;i++){
+              const a1=mid(a,b,i/5),b1=mid(a,b,i/5+w),c1=mid(c,d,i/5),d1=mid(c,d,i/5+w);
+              face(0,1,ink,metal,out(a1,profiles[j]),out(b1,profiles[j]),out(c1,profiles[j+1]),out(d1,profiles[j+1]))
+           }
+         }
+         const count=max(dist(a,c),dist(b,d))>.693?2:1;
+         for(let k=0;k<count;k++){
+           const t=(k+.5)/count,e=mid(a,c,t),g=mid(b,d,t),dx=g[0]-e[0],dz=g[1]-e[1];
+           const shear=(p,q)=>abs((q[0]-p[0])*dz-(q[1]-p[1])*dx)/hypot(dx,dz);
+           wall(e,g,y+h*k/count,h/count,.146+max(shear(a,c),shear(b,d))/count,'glass')
+         }
+       });
+       offices.add(t,j,P,Q)
      }else{
        around(P,(a,b,l)=>{
          if(j===sky&&l===P.length-1){
@@ -182,6 +218,15 @@ function RiverGate10(ctx){
        strip(m,r,y-.178,.035,moon,lit)
      }
    }
+   curtain.end();
+   // Share the site's supplied coatings, including the bank's night and
+   // reflection uniforms. Do not show rows of empty rooms across the bay.
+   const panes=glazing.children[0],centre=at(t.x,0,-2.963);
+   detailCallbacks.push(camera=>{
+      const eye=camera.position;
+      const inside=abs(eye.x-centre.x)<24.99&&abs(eye.z-centre.z)<25.89&&eye.y>=lot.y+levels[4]-1.4&&eye.y<lot.y+levels[top]+1.13;
+      panes.material=inside?clear:bay
+   });
    const roof=profiles[top].p,y=levels[top];
    cap(m,roof,y,pearl,stone,ctx.skin(.406));cap(m,roof,y-.406,ivory,stone);
    strip(m,roof,y-.406,.406,cloud,metal);around(roof,(a,b)=>rail(a,b,y,true));
@@ -246,7 +291,37 @@ function RiverGate10(ctx){
    box(X,Z,.856,.955,y,y+1.811,'scope');
    act(X,y,Z-1.398,1.653,t.id+' 座 · 远眺澜江',()=>look('天台望远镜',X,y+1.761,Z+.558,0,-.482,true),'scope');
    for(let k of S)fern(x+6.287*k,y,2.183,.878,1.62);
-   couch(x+s*5.147,y,-2.421,4.231,marine,'高空风亭')
+   couch(x+s*5.147,y,-2.421,4.231,marine,'高空风亭');
+   // A compass rose set flush with the deck. Keep the instrument and
+   // its existing approach clear. The sight benches use the outer bays.
+   const ref=t.k?0x437d79:0x486982;
+   for(let i=0;i<48;i++){
+     const ang=i*tau/48,r=2.148,r0=r-(i%6===0?.339:i%3===0?.206:.111);
+     const radial=(a,d)=>[X+cos(a)*d,Z+sin(a)*d];
+     const A=radial(ang,r),B=radial(ang+.123,r);
+     f.face(atH(A,y+.012),atH(B,y+.012),atH(radial(ang+.123,r+.047),y+.012),atH(radial(ang,r+.047),y+.012),brass,steel);
+     const v=radial(ang,r0),u=radial(ang,r);
+     beam(f,v,u,y+.014,.029,.012,i%6?ref:brass,metal)
+   }
+   for(let k of S){
+      const u=x+k*4.958,v=6.089;
+      rounded(f,u,y,v,2.794,.139,.976,.333,ink,metal);
+      rounded(f,u,y+.139,v,2.987,.236,1.076,.399,wood,oak);
+      rounded(f,u,y+.375,v,2.981,.168,1.065,.376,ref,wool);
+      rounded(f,u,y+.541,v-.363,2.965,.437,.263,.118,0xae855e,oak);
+      for(let j of S)rounded(f,u+j*.924,y+.54,v-.146,.481,.377,.223,.071,j>0?ivory:claret,wool,2);
+      box(u,v,3.001,1.102,y,y+1.03,'seat');
+      const edge=j=>[u+(j-6)*.228,v-.69+.176*cos((j-6)*.327)];
+      for(let j=0;j<12;j++){
+        const a=edge(j),b=edge(j+1),h=1.241+.491*sin(j*PI/12);
+        beam(f,a,b,y+.196,.142,.393,ref,metal);
+        band(f,a,b,y+.394,h-.394,silver,mist);
+        beam(f,a,b,y+h,.082,.041,brass,steel);
+        wall(a,b,y,h,.138,'rail')
+      }
+      for(let j=0;j<=12;j+=2)f.pole(atH(edge(j),y+.293),atH(edge(j),y+1.241+.491*sin(j*PI/12)),.021,brass,steel,5);
+      act(u,y,v+1.352,1.18,t.id+' 座 · 临江观景席',()=>look('双帆 · 水际线',u,y+1.369,v+.077,.126*k,-.306),'seat')
+   }
  }
  function bridge(){
    const [A,B]=towers,y=levels[sky],w=4.081;
@@ -456,6 +531,13 @@ function RiverGate10(ctx){
    piece(m,x,0,z-2.02,4.372,levels[t.n-1]+3.393,4.04,ink,metal,'lift');
    t.open.forEach((j,l)=>{
      const y=levels[j];
+     if(!t.public.includes(j)){
+       // Satin doors remain legible without loading any room furniture.
+       band(m,[x-1.121,z+.11],[x+1.121,z+.11],y,2.569,0x9babaf,metal);
+       band(m,[x-.012,z+.117],[x+.012,z+.117],y,2.569,navy,metal);
+       for(let a of S)band(m,[x+a*1.126,z+.105],[x+a*1.229,z+.105],y,2.689,brass,metal);
+       band(m,[x-1.226,z+.105],[x+1.226,z+.105],y+2.569,.12,brass,metal)
+     }else{
      for(let s of S){
        tile(m,x+.539*s,y+.02,z+.084,1.065,2.533,.128,0xa79d90,steel);
        tile(m,x+s*1.15,y,z+.107,.132,2.666,.214,brass,steel);
@@ -479,16 +561,17 @@ function RiverGate10(ctx){
        }
      });
      if(!j)plaque(x,4.34,z+.09,t.id+' 座   /   '+t.n+' F','32 F    ·    S K Y    A R C',3.529);
+     }
      act(x,y,stop,2.443,t.id+' 座观景梯 · '+(j+1)+'F',()=>{
-       Trips.pick(title+' · '+t.id+' 座','当前 '+(j+1)+'F  ·  32F 空中换塔  ·  E 加快行程',t.open.map((n,k)=>[
-        (n+1)+'F　'+labels[k],n===j?'当前层':'乘梯前往',
+       Trips.pick(title+' · '+t.id+' 座','当前 '+(j+1)+'F  ·  32F 空中换塔  ·  E 加快行程',t.open.map(n=>[
+        (n+1)+'F　'+(offices.find(t,n)?.department||labels[t.public.indexOf(n)]),n===j?'当前层':offices.find(t,n)?.agency||'乘梯前往',
         ()=>Lift10.ride({id:ctx.id+t.id,title:title+' · '+t.id+' 座',from:j+1,to:n+1,stops,half:1.091,depth:1.76,slack:1.11,clearance:18.644}),n===j]))
      },'lift')
    })
  }
  function look(label,x,y,z,yaw,pitch,zoom=false){
    let mag=1;
-   const s={title:label,kind:'rest9',pad:true,buttons:[['KeyE','离开',()=>Trips.leave(true),'main'],['Space','留影',()=>Trips.snapshot(title+' · '+label)]]};
+   const s={title:label,kind:'rest9',scope104:label==='天台望远镜',pad:true,buttons:[['KeyE','离开',()=>Trips.leave(true),'main'],['Space','留影',()=>Trips.snapshot(title+' · '+label)]]};
    if(zoom)s.buttons.push(['KeyQ',()=>mag+'×',()=>mag=mag%3+1]);
    s.tick=(dt,j)=>{
      s.pan=clamp(s.pan+j.h*dt,-PI,PI);s.tilt=clamp(s.tilt+dt*j.v,-1.249,1.249);
@@ -537,8 +620,13 @@ function RiverGate10(ctx){
  function table(x,y,z,s=1){
    f.disc(x,y+.397,z,.081,.757,brass,steel,8);
    f.disc(x,y+.063,z,.317,.097,ink,steel,10);
-   f.disc(x,y+.793,z,.739,.097,ivory,stone,18);
-   strip(f,ellipse(x,z,.743,.743,18),y+.736,.047,brass,steel);
+   // Same phase, radius and seam vertices for stone and brass.
+   // No interpenetrating second cylinder, unchanged serving datum.
+   const course=ellipse(x,z,.739,.739,36);
+   cap(f,course.slice().reverse(),y+.8415,ivory,stone);
+   cap(f,course,y+.7445,brass,steel);
+   strip(f,course.slice().reverse(),y+.7445,.0385,brass,steel);
+   strip(f,course.slice().reverse(),y+.783,.0585,ivory,stone);
    for(let k of S){
      const u=x+k*1.107;
      f.disc(u,y+.243,z,.092,.422,brass,metal,6);
@@ -546,14 +634,16 @@ function RiverGate10(ctx){
      const p=t=>[u+.378*k*cos(t),z+.372*sin(t)];
      for(let j=-4;j<4;j++){
        const a=p(j*.304),b=p((j+1)*.304);
-       band(f,a,b,y+.454,.473,marine,wool);band(f,a,b,y+.913,.047,brass,steel)
+       band(f,a,b,y+.454,.459,marine,wool);band(f,a,b,y+.913,.047,brass,steel)
      }
+     if(s===-1&&y===levels[42])continue;
      cap(f,ellipse(x+.329*k,z,.177,.177,12),y+.853,ivory,stone);
      strip(f,ellipse(x+.329*k,z,.099,.099,10),y+.853,.131,cloud,stone);
      cap(f,ellipse(x+.329*k,z,.079,.079,10),y+.99,0x613d2e,plain)
    }
    box(x,z,3.046,1.486,y,y+1.024,'table');
-   act(x,y,z+1.441*s,1.481,'双人茶座 · 入座',()=>look('江景餐桌',x-1.103,y+1.392,z,1.172,-.227),'table')
+   const sit=()=>look('江景餐桌',x-1.103,y+1.392,z,1.172,-.227);
+   act(x,y,z+1.441*s,1.481,'双人茶座 · 入座',s===-1&&y===levels[42]?()=>offices.dine(x,sit):sit,'table')
  }
  function sales(x,y,z,name,items,k,back=true,front=1){
    const list=items.split(' '),c=[marine,claret,navy,0x795443][k%4];
@@ -571,13 +661,13 @@ function RiverGate10(ctx){
    meta.shops.push({x,y,z,front,name,goods});
    act(x,y,z+front*1.882,2.142,name+' · 挑选',fn,'retail');
    if(!back)return;
-   const rear=z-2.564;
-   piece(f,x,y,rear,7.336,3.822,.389,c,oak,'case');
+   const rear=z-2.564,short=y===levels[4],top=short?3.29:4.049;
+   piece(f,x,y,rear,7.336,min(top,3.822),.389,c,oak,'case');
    for(let s of S){
      const t=x+s*3.38;
-     piece(f,t,y,z,.106,3.964,.162,brass,metal,'post');
+     piece(f,t,y,z,.106,min(top,3.964),.162,brass,metal,'post');
      tile(f,t,y+.121,z+.09,.043,2.842,.026,glow,lit);
-     pendant(x+s*1.89,y+3.801,z,1.453);
+     pendant(x+s*1.89,y+(short?2.533:3.801),z,short?.534:1.453);
      const u=x+s*2.167;
      for(let j=0;j<4;j++){
        tile(f,u,y+.569+j*.656,rear+.401,2.107,.054,.564,brass,steel);
@@ -597,9 +687,9 @@ function RiverGate10(ctx){
      }
      box(u,rear+.415,2.133,.574,y+.536,y+3.115,'case')
    }
-   piece(f,x,y+3.176,z,6.959,.873,.314,ink,metal,'sign');
-   tile(f,x,y+3.151,z+.136,6.837,.036,.097,glow,lit);
-   sign(x,y+3.609,z+.167,name,['R I V E R   /   A R C','T H E   P A N T R Y','S T U D I O','T A B L E    /    4'][k%4],3.236);
+   piece(f,x,y+top-.873,z,6.959,.873,.314,ink,metal,'sign');
+   tile(f,x,y+top-.898,z+.136,6.837,.036,.097,glow,lit);
+   sign(x,y+top-.44,z+.167,name,['R I V E R   /   A R C','T H E   P A N T R Y','S T U D I O','T A B L E    /    4'][k%4],3.236);
    for(let j=-5;j<=5;j++){
      const h=1.461+.648*cos(j*.742+k*.448);
      tile(f,x+.142*j,y+1.921-h*.5,rear+.284,.071,h,.091,j%3?brass:glow,j%3?steel:lit)
@@ -1215,6 +1305,7 @@ function RiverGate10(ctx){
  // stable checkout identifiers and the gameplay order.
  for(let j=0;j<4;j++)arcade(j);
  innerGate();regattaFinish();atlas();
+ offices.finish();
  const garden=[[towers[0].x,stop],[-21,stop],[-21,towers[0].gardenZ],[-12.336,towers[0].gardenZ],
     [-12.336,16.475],[12.316,16.475],[12.316,towers[1].gardenZ],[towers[1].x,towers[1].gardenZ],[towers[1].x,stop]];
  meta.routes=[

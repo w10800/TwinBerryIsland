@@ -120,6 +120,31 @@ function boatCanGo(x,z){
  return true
 }
 const guideFeet10=Pedestrian10.shadows(scene,16,'向导 · 双足接触');
+// Pose interpolation only. Movement, collisions and jump eligibility remain
+// authoritative on the moving player's device. Holding a packet must not
+// freeze a leg in mid-kick or restart the kick when that packet is repeated.
+function peerKick104(){
+ let previous=null,remaining=0,stamp=0,target=0,amount=0;
+ return (p,now)=>{
+   if(!p||p.mode!=='跳跃'||!(p.second>0)){
+     previous=null;remaining=target=amount=0;return 0
+   }
+   const measurement=clamp(p.second,0,.29);
+   const at=Math.min(now,p.received104??now);
+   if(!previous||p.warp!==previous.warp||measurement>amount+.093){
+     remaining=Math.max(0,measurement-(now-at)/1000);
+     stamp=now;target=at+1000*measurement
+   }else{
+     const dt=Math.max(0,(now-stamp)/1000);
+     if(measurement<amount-.0005)target=at+1000*measurement;
+     const drift=(target-now)/1000-(remaining-dt);
+     // Catch up gradually with newer packets, never rewind an arm.
+     remaining=Math.max(0,remaining-dt+clamp(drift,-dt*.35,dt*.19))
+   }
+   previous=p;amount=measurement;stamp=now;return remaining
+ }
+}
+const partnerKick104=peerKick104();
 function actorsUpdate(t,dt){
  guideFeet10.reset();
  Outfit9.update();
@@ -183,13 +208,14 @@ function actorsUpdate(t,dt){
  friendGround.visible=false;ownPose(time);
  wakeFX[state.seat](t,state.travel==='foil',P.x,P.z,P.yaw,state.speed);
  if(!peer)wakeFX[1-state.seat](t,false);
+ const kick104=partnerKick104(peer,performance.now());
  if(!peer){buddy.fresh=true;peerTag.hidden=true;return}
  const avatar=partnerModels[1-state.seat],b=boats[1-state.seat],f=buddy.fresh||peer.warp!==buddy.warp||hypot(buddy.x-peer.x,buddy.z-peer.z)>8?1:1-Math.exp(-dt*17);buddy.fresh=false;buddy.warp=peer.warp;
  for(let key of ['x','y','z'])buddy[key]+=(peer[key]-buddy[key])*f;
  buddy.yaw+=shortAngle(peer.yaw-buddy.yaw)*f;
  const {x,y,z,yaw}=buddy,d=hypot(x-P.x,z-P.z,y-P.y),same=(P.y<-2.2)===(y<-2.2)&&!Trips.hiddenPeer()&&permitted9(x,y,z)&&permitted9(P.x,P.y,P.z);
  wakeFX[1-state.seat](t,same&&peer.mode==='电动冲浪板',x,z,yaw,peer.speed);
- positionRider(1-state.seat,x,peer.boat?.304-.49*avatar.scale:y,z,yaw,peer.mode,peer.speed,time,peer.wave,same&&d>.68,peer.bank||0,peer.open??3,peer.vy||0);
+ positionRider(1-state.seat,x,peer.boat?.304-.49*avatar.scale:y,z,yaw,peer.mode,peer.speed,time,peer.wave,same&&d>.68,peer.bank||0,peer.open??3,kick104?7.56-(.29-kick104)*19.64:peer.vy||0,kick104,peer.kickFrom||0);
  if(avatar.root.visible&&!peer.mode){friendGround.position.set(x,y+.047,z);friendGround.visible=true}
  if(peer.boat||peer.parked){
  b.root.visible=same;b.root.position.set(peer.boat?x:peer.bx,0,peer.boat?z:peer.bz);b.root.rotation.y=PI-(peer.boat?yaw:peer.byaw);b.pose(time,peer.speed,peer.boat);

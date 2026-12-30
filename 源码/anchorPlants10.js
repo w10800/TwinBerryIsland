@@ -148,8 +148,13 @@ const AnchorPlants10=(()=>{
        const flags=next(),n=flags&15,form=flags>>4;
        const g={id:++id,x,z,angle:a,direction,R,B,zone,form,first:used,count:0,
           wet:zone===2?.89:zone===0?.33:hash(seed,985)*.658,phase:TAU*hash(seed,497)};
+       // Fangting: move the established six roots and their shared walk west.
+       // Station 10 was an unplanted survey candidate under the forecourt.
+       // Retain its surveyed location for the unchanged terrain filter.
+       const fruitEdge=seed===811838799;
+       if(fruitEdge)g.x-=14;
        const add=j=>{
-          anchor(form,x,z,a,R,B,seed,j,p);
+          anchor(form,fruitEdge&&j===10?x:g.x,z,a,R,B,seed,j,p);
           const moved=seed===1070406460&&lodgeVerge[j];
           if(moved){p.x=moved[0];p.z=moved[1]}
           grow(g,seed,j,p)

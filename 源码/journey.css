@@ -236,3 +236,14 @@ body[data-activity="moonDate103"] #tripTitle{max-width:calc(100vw - 90px);font-s
  #content .roadIndex103 .baySections{margin:6px 0}
  #content .roadIndex103 .roadCount103{margin:3px 0 6px}
 }
+
+/* A compact optical selector, only while using an instrument or long lens. */
+#glass104{position:absolute;right:calc(var(--x) + 62px);top:calc(var(--y) + 52px);display:flex;flex-wrap:nowrap;gap:2px;align-items:center;border:1px solid #ffe8af61;background:#0c2c2de8;box-shadow:0 4px 14px #0002;z-index:4;pointer-events:auto;padding:3px;border-radius:13px;color:#fff6e5;font-size:14px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums}
+#glass104 button{height:35px;min-width:43px;padding:0 8px;border-radius:9px;touch-action:manipulation}
+#glass104 [aria-pressed=true]{background:#ffdda1;color:#163f3b}#glass104 button:hover:not([aria-pressed=true]){background:#427369}
+#glass104[hidden],#ring104[hidden],#glass104 [hidden]{display:none}
+#ring104{position:absolute;pointer-events:none;inset:0;z-index:1;background:radial-gradient(ellipse at center,transparent 45%,#011a1f33 92%,#011a1f78)}
+#ring104:after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:1px dashed #ffedc6d4;box-shadow:0 0 3px #01282869;border-radius:50%}
+@media (max-width:1000px){#glass104{top:calc(var(--y) + 84px);right:calc(var(--x) + 48px);font-size:13px}#glass104 button{height:36px;min-width:41px;padding-inline:6px}}
+@media (max-width:580px){#glass104{right:50%;transform:translateX(50%);top:calc(var(--y) + 86px)}#hud:not(.inSession) #glass104{top:calc(var(--y) + 111px)}}
+@media (orientation:landscape) and (max-height:480px){#glass104{top:var(--y);right:calc(var(--x) + 83px)}#hud:not(.inSession) #glass104{top:calc(var(--y) + 63px);right:calc(var(--x) + 49px)}#hud.inSession:has(#glass104:not([hidden])) #tripTitle{max-width:calc(100vw - 318px)}}

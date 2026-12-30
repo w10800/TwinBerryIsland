@@ -109,6 +109,23 @@ const Boulevard10=(()=>{
  function terminal40(q,r,sign){
     return q.ways10?.ends.find(e=>e.r===r&&e.side===sign&&e.kind!=='through')
  }
+ // Pure survey. Reused by approach paint, furniture reservations and
+ // the car's sampled kerb line. Closest mid-block bay to the terminal.
+ function bays104(q,r,sign){
+    const e=terminal40(q,r,sign);
+    if(!e||e.kind==='return')return [];
+    const h=r.orientation,home=h?q.x:q.z,last=sign>0?r.b:r.a;
+    const stations=[home+49*sign];
+    let best=null,least=Infinity;
+    for(const s of q.slow10.byRoad.get(r)){
+       const d=(s.a+s.b)*.5,gap=sign*(last-d);
+       if(s.b-s.a<=53||sign*(d-home)<=110||gap<=41||gap>=least)continue;
+       if(s.openings?.some(p=>p.a<d+5&&p.b>d-5))continue;
+       least=gap;best=d
+    }
+    if(best!==null)stations.push(best);
+    return stations
+ }
  function start(q){
    const work=q.avenue={q,xyz:[],uv:[],ends:[],indices:[],spans:[],trees:[],lights:[],crossings:[]};
    avenues.push(work);planRotary(q);digest.towns++;digest.roads+=2;
@@ -372,7 +389,8 @@ const Boulevard10=(()=>{
     q.avenue.spans.push(s);digest.metres+=L;
     if(q.key==='jade'&&h&&!s.prev)return jadeGate(q,s,kit,past);
     const loTurn=!s.prev&&terminal40(q,r,-1),hiTurn=!s.next&&terminal40(q,r,1);
-    const stripeA=loTurn?min(b,a+18.25):a,stripeB=hiTurn?max(a,b-18.25):b;
+    const forecourt=e=>!e||e.kind==='return'?18.25:min(34,max(18.25,L-10.6));
+    const stripeA=loTurn?min(b,a+forecourt(loTurn)):a,stripeB=hiTurn?max(a,b-forecourt(hiTurn)):b;
     // Release the whole turning fan to TownWays, preserving the surface.
     if(stripeA>=stripeB)asphaltQuad(q,h,a,b,r.cross,curb,true);
     else{
@@ -396,11 +414,11 @@ const Boulevard10=(()=>{
     }
     for(let e of sides){
        const n=e>0?s.next:s.prev,dir=h?e:-e;
-       const lo=a+(s.prev?4.35:loTurn?18.25:.05),hi=b-(s.next?4.35:hiTurn?18.25:.05);
+       const lo=a+(s.prev?4.35:loTurn?forecourt(loTurn):.05),hi=b-(s.next?4.35:hiTurn?forecourt(hiTurn):.05);
        rect(kit,at,lo,hi,e*1.11,.122,.026,amber,-1,1);
        for(let d=lo+1.124;d<hi-.21;d+=7.3)
           rect(kit,at,d,d+.188,e*1.134,.146,.037,0xffde9a,-1,1);
-       if(!n||L<21||L<33&&(loTurn||hiTurn))continue;
+       if(!n||L<21||L<forecourt(loTurn||hiTurn)+14.5&&(loTurn||hiTurn))continue;
        const edge=e>0?b:a;
        const d=edge-11.23*e;
        const main=!n.h.j&&!n.v.j;
@@ -416,10 +434,24 @@ const Boulevard10=(()=>{
        for(let j=0;j<6;j++){
           const v=lanes[j];
           const bend=!through?(j<2&&left?-1:j>4&&right?1:2):
-             !j?(fold||warn?2:turnRight?1:left?-1:0):j===5&&right?1:0;
+             !j?(fold?2:turnRight?1:left?-1:0):j===5&&right&&!warn?1:0;
           arrow(kit,at,d,dir,v,e,bend);
-          if(L>67&&main)arrow(kit,at,d-e*25.77,dir,v,e,bend);
-          else if(L>42&&!main&&(bend||j===4&&right))arrow(kit,at,d-e*15.73,dir,v,e,bend)
+          if(L>67&&main&&!(loTurn||hiTurn))arrow(kit,at,d-e*25.77,dir,v,e,bend);
+          else if(L>42&&!main&&!(loTurn||hiTurn)&&(bend||j===4&&right))arrow(kit,at,d-e*15.73,dir,v,e,bend)
+       }
+    }
+    for(const sign of sides)for(const u of bays104(q,r,sign)){
+       if(u-4<a||u+4>b)continue;
+       for(const k of sides){
+          rect(kit,at,u-3.49,u+3.49,k*18.836,2.931,.021,0x416969,-2);
+          for(const j of sides){
+             rect(kit,at,u-3.49,u+3.49,k*18.836+j*1.41,.116,.026,amber,-1,1);
+             rect(kit,at,u+j*3.4-.061,u+j*3.4+.061,k*18.836,2.793,.026,amber,-1,1)
+          }
+          for(let i=-4;i<=4;i++){
+             const d=u+i*.666;
+             rect(kit,at,d-.085,d+.085,k*20.933,.52,.055,amber,-1,1)
+          }
        }
     }
     green(q,r,s,kit,past,at)
@@ -959,6 +991,7 @@ const Boulevard10=(()=>{
           const az=r.orientation?x-q.x:z-q.z;
           const port=r.orientation?(az<0?'W':'E'):(az<0?'N':'S');
           const coach=q.slow10.routes.ports.includes(port);
+          if(v&&!coach&&bays104(q,r,Math.sign(az)).some(t=>abs(t-d)<5.35+size))return false;
           if(v&&coach&&abs(abs(az)-50)<5.99&&
              (q.key==='south'&&!r.orientation||v*Math.sign(az)*(r.orientation?1:-1)>0))return false;
           if(v&&q.key==='sail'&&!r.orientation)return false;
@@ -1049,6 +1082,19 @@ const Boulevard10=(()=>{
              if(!ready(b.r,d,offset,.283))continue;
              const mast=(j+i)%4===1;
              put(b.r,d,offset,mast?7:5,mast?1:.847+random(i,j)*.197,i*9+j)
+          }
+       }
+       // Use the existing trunk, canopy and light pools. A terminal adds
+       // no per-tree mesh, point light or per-frame scene traversal.
+       for(const end of q.ways10.ends){
+          const plaza=end.court104;
+          if(!plaza)continue;
+          for(const [i,p] of plaza.trees.entries())
+             put(end.r,p.d,p.offset,p.kind,p.size,803+end.serial*43+i);
+          for(const p of plaza.glow){
+             glows.push([p.x,h+.113,p.z,p.r,p.strength]);
+             fog.push([p.x,p.y,p.z]);
+             Skyline9.lamp(p.x,p.y,p.z,.513,.563,.937)
           }
        }
        // Each district owns one set of light pools, one bead buffer and
@@ -1515,5 +1561,5 @@ const Boulevard10=(()=>{
     }
  }
 
- return {atRotary,centres40,finishAsphalt,doorway,section,lanes,avenues,works,swales,trees,lamps,joints,digest,start,pave,junction,end,finish,nearRoot,refresh}
+ return {bays104,atRotary,centres40,finishAsphalt,doorway,section,lanes,avenues,works,swales,trees,lamps,joints,digest,start,pave,junction,end,finish,nearRoot,refresh}
 })();

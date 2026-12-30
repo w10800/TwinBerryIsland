@@ -47,6 +47,7 @@ const airspace=(()=>{
  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)if(i*i+j*j<=25)offsets.push(i,j);
  function clearance(x,z){
   const a=Math.round(x),b=Math.round(z);let h=0;
+  if(partial9.summitArt104)h=Math.max(h,100*(partial9.summitArt104.clear(x,z)-1.184));
   for(let k=0;k<offsets.length;k+=2){
      const i=a+offsets[k],j=b+offsets[k+1];
      const tile=field.get(pageKey(i,j));
@@ -56,6 +57,7 @@ const airspace=(()=>{
  }
  function open(x,z,y,pad=.604){
   if((partial9.lavaLedges?.height(x,z)??-180)>y+.055)return false;
+  if(partial9.summitArt104?.contact(x,z,y,pad,bodyHeight))return false;
   if(Skins10.support(x,z,Infinity,pad,-Infinity)>y+.055)return false;
   if((partial9.passRoad?.ceiling(x,z)??0)>max(.05,y+.12))return false;
   if(max(partial9.harbor?.ceiling(x,z)??0,partial9.ferries?.ceiling(x,z)??0,partial9.pearlCruise?.ceiling(x,z)??0,partial9.traffic?.ceiling(x,z)??0,partial9.road?.ceiling(x,z)??0,partial9.liner?.ceiling(x,z)??0,partial9.coastRide?.ceiling(x,z)??0,partial9.riverRide?.ceiling(x,z)??0,partial9.greenway?.ceiling(x,z)??0)>max(.05,y+.12))return false;
@@ -94,6 +96,23 @@ function safeSite(x,z,level,sky=false,slack=3,peer=null){
   }
  }
  return null
+}
+// Two people can use the same link before either pose arrives over the
+// network. Reserve the primary landing, then try both shoulders and the
+// clear ground behind it. Each candidate uses the full walking capsule.
+function cityLanding104(aim,slack=1.31,step=.16){
+ const {x,y,z}=aim,who=state.peer;
+ const usable=q=>q&&abs(q.y-y)<step;
+ const landing=safeSite(x,z,y,false,slack,state.seat?null:who);
+ if(!state.seat)return usable(landing)?landing:null;
+ const a=aim.yaw??0;
+ if(usable(landing))for(const off of [0,PI,-PI/2,PI/2,PI/4,-3*PI/4,3*PI/4,-PI/4]){
+    const u=landing.x+1.365*cos(a+off),v=landing.z+1.365*sin(a+off);
+    const q=safeSite(u,v,y,false,0,who);
+    if(usable(q))return q
+ }
+ const other=safeSite(x,z,y,false,max(slack,1.745),who);
+ return usable(other)&&(!landing||hypot(other.x-landing.x,other.z-landing.z)>1.22)?other:null
 }
 function travelMode(){
  if(Trips.active)return Trips.active.title;
@@ -451,7 +470,7 @@ function moveView(t,dt){
  const bob=state.ride||state.airborne?0:state.boat?.055*sin(3.6*t):state.swim?.067*sin(2.33*t):state.travel?0:sin(2*walkTime)*.025*tilt;
  const eyeAdd=foil?.228+foilLift10(state.speed):scooter?.201:0;
  let eye=viewY+1.63+eyeAdd+bob-landingDip,pitch=P.pitch;
- let wanted=preferThird()&&!dialogueNPC&&!state.ride;
+ let wanted=preferThird()&&!dialogueNPC&&!state.ride&&glassLens.zoom<10;
  if(state.warp!==lastWarp){followDistance=0;lastWarp=state.warp}
  if(wanted){
   pitch=clamp(P.pitch,-1.195,1.16);
@@ -483,7 +502,7 @@ function moveView(t,dt){
  glassLens.view(cam.position,P.yaw,pitch,dt);cam.updateMatrixWorld()
 }
 const ownGround=diskShadow();
-function positionRider(index,x,y,z,yaw,preset,velocity,time,wave,visible,bank=0,unfold=3,vy=0){
+function positionRider(index,x,y,z,yaw,preset,velocity,time,wave,visible,bank=0,unfold=3,vy=0,boost=0,takeoff=0){
  const avatar=partnerModels[index],root=avatar.root,fleet=fleets[index];
  const mode=Object.keys(transportNames).find(k=>transportNames[k]===preset),ride=fleet[mode];
  root.visible=visible;if(!visible)return;
@@ -509,7 +528,7 @@ function positionRider(index,x,y,z,yaw,preset,velocity,time,wave,visible,bank=0,
  if(!preset)Pedestrian10.walk(avatar,time,x,y,z,PI-yaw,velocity,wave);
  else{
    if(avatar.pedestrian10)avatar.pedestrian10.last=-1e6;
-   avatar.pose(time,velocity,wave,preset,0,false,vy)
+   avatar.pose(time,velocity,wave,preset,0,false,vy,0,boost,takeoff)
  }
  if(mode==='wing')ride.fit(avatar,time,velocity,bank,vy);
  if(ride&&mode!=='wing')avatar.standOn(ride.frame,mode==='foil');
@@ -519,7 +538,7 @@ function ownPose(t){
  ownGround.visible=false;
  if(!state.localAvatar||state.ride||Trips.active?.cast)return;
  const i=state.seat;
- positionRider(i,P.x,P.y,P.z,P.yaw,travelMode(),state.speed,t,state.wave>performance.now(),true,state.bank,flight.unfold,state.travel==='wing'?flight.tilt:fall);
+ positionRider(i,P.x,P.y,P.z,P.yaw,travelMode(),state.speed,t,state.wave>performance.now(),true,state.bank,flight.unfold,state.travel==='wing'?flight.tilt:fall,hop104.boost,hop104.takeoff);
  const a=partnerModels[i],b=boats[i];
  if(state.boat){
   a.root.rotation.y=b.root.rotation.y;

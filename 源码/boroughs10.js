@@ -666,12 +666,14 @@ const Boroughs10=(()=>{
    }
    if(!q.marine)SlowStreets10.draw(q,kit,past)
  }
+ // Optional upper-floor fitout. Do not intercept marine courts or home access.
+ const studio104=typeof TowerKits104==='undefined'?null:TowerKits104;
  const tiers=['接待','会客室','旅行阅读室','海岛工艺展','摄影工作室','共享办公','茶点层','植物馆','塔顶花园'];
  function label(b,k){
     if(k===b.bridgeLevel)return '蓝礁高廊 · 穿行两塔';
     if(k===0)return b.name;
     if(k===b.n)return '天空花园';
-    return tiers[1+(b.variant+k-1)%7]
+    return studio104?.active(b,k)?.label||tiers[1+(b.variant+k-1)%7]
  }
  const counts={lots:lots.length,floors:0,parks:0,roads:0,trees:0};
  for(let q of areas){
@@ -692,7 +694,7 @@ const Boroughs10=(()=>{
        }
        if(q.marine){armature(b);skyline(q,b,kit,past)}
        else{
-         Frontage10.walls(b,salons,upperShape,terraceShape);
+         Frontage10.walls(b,salons,studio104?.install(b,upperShape)||upperShape,terraceShape);
          SuiteLife10.install(b);
          Frontage10.building(q,b,streetWindows.shell(b,kit),past);
          streetWindows.register(b)
@@ -2287,14 +2289,14 @@ const Boroughs10=(()=>{
        o.material=result
     })
  }
- function upperRoom(base,kind,portal=false,wide=false){
-    const key=wide?kind+7:kind;
+ function upperRoom(base,kind,portal=false,wide=false,work=false){
+    const key=work?kind+14:wide?kind+7:kind;
     let src=upstairs10.get(key);
     if(!src){
       src=new T.Group();src.name='楼上 · '+tiers[kind+1];
       const r=upperTools10(src,kind);
       r.cake=(...args)=>tieredTea10(r,...args);
-      highShell10(src,r,wide);upstairsCase10(r);upstairsLounge10(r);mainGallery10(r);
+      highShell10(src,r,wide);upstairsCase10(r);upstairsLounge10(r);if(!work)mainGallery10(r);
       r.m.end();r.details.finish();furnishLight(src);upstairs10.set(key,src)
     }
     if(wide){if(base)base.add(src.clone(true));return}
@@ -2625,7 +2627,7 @@ const Boroughs10=(()=>{
     const rows=q.buildings.slice().sort((a,b)=>a.no-b.no);
     Trips.pick(q.name+' · 沿街门牌','按门牌号排列。选好后到店门口，可步行进店或乘电梯上楼。',[
         ...rows.map(b=>[String(b.no).padStart(2,'0')+' 号　'+b.name,
-          b.n+' 层　·　'+(b.n>1?'二楼 '+upperThemes10[b.variant%7][5]+'　·　':'')+'屋顶花园',()=>go(b)]),
+          b.n+' 层　·　'+(studio104?.note(b)||('二楼 '+upperThemes10[b.variant%7][5]))+'　·　屋顶花园',()=>go(b)]),
         ['返回街区导览','街道、花园与交通',()=>guide(q)]
     ])
  }
@@ -2654,8 +2656,8 @@ const Boroughs10=(()=>{
  const prompt={x:0,y:0,z:0,range:2.395,label:'街区',fn:()=>{},weight:.487};
  function forPlayer(){
    const town=districtAt(P.x,P.z);if(!town)return null;
-   const shop=partial9.galleria?.forPlayer(town);
-   if(shop)return shop;
+   const hallAction=partial9.galleria?.forPlayer(town);
+   if(hallAction)return hallAction;
    const b=lotAt(P.x,P.z,3.24);
    if(!b){
       const arrival=town.marine?8.1:22.4;
@@ -2700,6 +2702,7 @@ const Boroughs10=(()=>{
      candidate(-2.653,-6.284,'旅人画册 · '+upperThemes10[series][6],()=>upperAlbum10(b,k,series));
      candidate(5.736,4.773,'窗边落座 · 看景合影',()=>upperSeat10(b,k));
      SuiteLife10.prompt(b,k,u,v,candidate);
+     studio104?.prompt(b,k,u,v,candidate);
    }
    if(!b.town.marine&&k<b.n&&typeof Fitout10!=='undefined'){
      const f=Frontage10.nook(b,k),ac=Fitout10.boxes(f.theme,!!k).action;
@@ -2855,7 +2858,9 @@ const Boroughs10=(()=>{
        borrow('门头 '+b.index,g=>address(g,b),x,y,z,a)
     }else{
        const kind=(b.variant+k-1)%7;
-       const shell=display('独立层 '+kind,g=>upperRoom(g,kind,false,true));
+       const workspace=studio104?.active(b,k);
+       const shell=display((workspace?'工作层 ':'独立层 ')+kind,g=>upperRoom(g,kind,false,true,!!workspace));
+       if(workspace)studio104.show(workspace,root);
        SuiteLife10.show(b,k,borrow);
        if(shell.userData.lettering!==hand){
           shell.userData.lettering=hand;
@@ -3033,12 +3038,12 @@ const Boroughs10=(()=>{
     }
  }
  function refresh(cam,q,always){
-   draws=0;used.clear();streetWindows.resetRooms();
+   draws=0;used.clear();streetWindows.resetRooms();studio104?.begin(cam,q);
    bulbs.visible=nightMix.value>.071;
    bulbs.material.opacity=.887*nightMix.value;
    const {x,y,z}=cam.position;
    for(let v of areas)show(v,x,y,z,q);
-   streetWindows.update(cam,q);
+   streetWindows.update(cam,q);studio104?.end();
    for(let [name,pool] of pools)for(let i=used.get(name)||0;i<pool.length;i++)pool[i].visible=false
  }
  detailCallbacks.push(refresh);

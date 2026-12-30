@@ -1,0 +1,11 @@
+{
+  "Bag104": {
+    "vertices": 1178,
+    "triangles": 864,
+    "materials": 6,
+    "zero": 0,
+    "opposite": 0,
+    "zeroUV": 0,
+    "maxAxisErrorMM": 0.2496
+  }
+}

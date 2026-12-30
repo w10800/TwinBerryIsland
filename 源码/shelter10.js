@@ -14,6 +14,7 @@ const Shelter10=(()=>{
        bins.get(n).push(bound)
     }
  }
+ if(typeof School104!=="undefined")School104.shelters(zone);
  // Round-ended atrium, six-storey podium and setback galleries, through
  // floor twelve. The two open gardens and the top deck stay outside.
  zone('mall',75,-317,78,52,1.71,34.777,0,9);

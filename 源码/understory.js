@@ -494,6 +494,8 @@
   return !!partial9.boroughs?.lotAt(x,z,r+1.36)
  }
  function excluded(x,z,r){
+    if(partial9.civicLand104?.reserved(x,z,1.33))return true;
+  if(partial9.community104?.reserved(x,z,r+.51))return true;
   if(partial9.airportOverlook?.paved(x,z,r))return true;
   if(partial9.pocketVale?.reserved(x,z,r)||partial9.meadowParks?.reserved(x,z,r))return true;
   if(x>1834-r&&x<4870+r&&z> -503-r&&z<108+r)return true;
