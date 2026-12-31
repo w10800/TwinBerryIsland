@@ -54,14 +54,11 @@
     const covered=[],top=site=>{
        if(!sculpture)return site.y;
        const {mesh,cache}=sculpture.art;
-       const before=mesh.geometry;mesh.updateWorldMatrix(true,false);
+       check(mesh.geometry===cache.near&&mesh.geometry===sculpture.art.outline.geometry,'live full-detail mesh');
+       mesh.updateWorldMatrix(true,false);
        ray.set(new V(site.x,456,site.z),down);
-       // Physics always uses the detail mesh, regardless of view distance.
-       try{
-          mesh.geometry=cache.near;
-          const direct=ray.intersectObject(mesh,false)[0];
-          return Math.max(site.y,direct?.point.y??-Infinity)
-       }finally{mesh.geometry=before}
+       const direct=ray.intersectObject(mesh,false)[0];
+       return Math.max(site.y,direct?.point.y??-Infinity)
     };
     // Retain every original column, including those with a new overhang.
     // Also take the same number of clear rock samples near the western rim.

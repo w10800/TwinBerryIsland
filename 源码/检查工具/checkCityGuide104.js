@@ -52,6 +52,19 @@
    const sculpture=SummitVisit104.entry;
    if(sculpture){
      const art=SummitArt104.current;
+     const model=art.art,full=model.cache.near,probe=new T.PerspectiveCamera();
+     const frames=[125,275,392,610,1200,3000,4900,8000,125];
+     report.fullMeshChecks=0;
+     for(const quality of [0,1,2])for(const dist of frames)for(const fov of [1.3,26,59,88]){
+        probe.position.set(art.site.x,art.base.y+55*art.scale,art.site.z+dist);
+        probe.fov=fov;probe.zoom=fov===26?2.5:1;probe.updateProjectionMatrix();
+        model.update(probe,quality);
+        check(model.mesh.geometry===full&&model.outline.geometry===full&&
+          full.drawRange.start===0&&full.drawRange.count>=full.index.count,
+          '山巅模型细节',dist,quality,fov);
+        report.fullMeshChecks++
+     }
+     model.update(cam,2);
      check(abs(art.height-2*Ridge.wheelSpec.radius)<.001,'地标高度');
      check(guide.visit(sculpture.id,-1,'lens'),'取景');
      for(let i=0;i<2;i++){

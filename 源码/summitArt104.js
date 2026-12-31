@@ -169,8 +169,11 @@ const SummitArt104=(()=>{
     return mat
  }
  function sculpture(root,level,scale){
-    const cache={far:decode(edition.far)};
-    const a=new T.Mesh(cache.far,makeFinish(false)),b=new T.Mesh(cache.far,makeFinish(true));
+    // One full mesh for the world, the ink outline, photos and foot contact.
+    // Keep the geometry stable across lens, flight and quality changes.
+    const geometry=decode(edition.near);
+    const cache=Object.freeze({near:geometry});
+    const a=new T.Mesh(geometry,makeFinish(false)),b=new T.Mesh(geometry,makeFinish(true));
     a.name=site.title;b.name=site.title+' · 轮廓';
     a.castShadow=true;
     const islandCurve=T.ShaderChunk.colorspace_fragment.includes('photoMax');
@@ -178,26 +181,15 @@ const SummitArt104=(()=>{
        a.material.uniforms.graded.value=islandCurve&&renderer.getRenderTarget()?1:0
     };
     for(const q of [a,b]){q.scale.setScalar(scale);q.position.y=level;root.add(q)}
-    let near=false;
-    const mid=new T.Vector3(site.x,level+55*scale,site.z);
-    function update(camera,quality){
-       const d=camera.position.distanceTo(mid)*Math.tan((camera.fov||70)*PI/360)/(camera.zoom||1);
-       const threshold=[148,218,294][quality]??294;
-       const want=d<threshold*(near?1.12:1);
-       if(want!==near){
-          near=want;
-          if(near&&!cache.near)cache.near=decode(edition.near);
-          a.geometry=b.geometry=near?cache.near:cache.far
-       }
+    function update(){
        const u=a.material.uniforms.keyDir.value;
        u.copy(sun.position).sub(sun.target.position).normalize();
        b.material.uniforms.keyDir.value.copy(u)
     }
-    detailCallbacks.push(update);update(cam,2);
+    detailCallbacks.push(update);update();
     return {cache,mesh:a,outline:b,update}
  }
- // Site adaptation is horizontal only, so that both LODs share the same
- // surveyed load plane and clearance volume.
+ // The model and its clearance volume share the surveyed base.
  function reserved(x,z,r=0){
     if(!site||abs(x-site.x)>73+r||abs(z-site.z)>73+r)return false;
     const dx=x-site.x,dz=z-site.z,a=site.approach;
@@ -318,9 +310,7 @@ const SummitArt104=(()=>{
     const cells=new Map(),size=3,offset=72,span=49;
     const idx=(u,v)=>Math.floor((u+offset)/size)+span*Math.floor((v+offset)/size);
     const ceiling=new Float32Array(span*span);
-    // High fidelity is fixed for physics irrespective of the current view.
-    // Its typed arrays are also used for drawing when a player comes close.
-    const geo=art.cache.near??(art.cache.near=decode(edition.near));
+    const geo=art.mesh.geometry;
     const p=geo.attributes.position.array,indices=geo.index.array;
     const parts=geo.userData.parts;
     for(let k=0;k<parts.length;k++){

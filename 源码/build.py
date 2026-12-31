@@ -37,7 +37,7 @@ def assemble(name):
         if len(files)!=1:raise ValueError('本机山巅只装配一份网格')
         mesh=json.loads(files[0].read_text(encoding='utf8'))
         site=json.loads((art/'位置.json').read_text(encoding='utf8'))
-        data=json.dumps(dict(near=mesh['near'],far=mesh['far'],site=site),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+        data=json.dumps(dict(near=mesh['near'],site=site),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
         assert module.count('/* localSculpture104 */null')==1
         return module.replace('/* localSculpture104 */null', data)
 
