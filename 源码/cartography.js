@@ -612,7 +612,7 @@ const Chart9=(()=>{
          if(rank<99)ranked.push([k,rank])
        }
        if(partial9.cityGuide104)ranked.push(...partial9.cityGuide104.search(view.search));
-       ranked.sort((a,b)=>a[1]-b[1]);return ranked.map(q=>q[0])
+       ranked.sort((a,b)=>a[1]-b[1]);return [...new Set(ranked.map(q=>q[0]))]
     }
     if(view.zone==='airport')return airportStops.slice();
     if(view.zone==='core')return listedCore10;
@@ -1445,6 +1445,61 @@ const Chart9=(()=>{
    }
    // Draw leaders first. A neighbouring line must never cross a number.
    for(const draw of wildPins)draw();
+   // The walk layer uses surveyed curb positions. It never changes a
+   // route's station centre or covers numbered building labels.
+   if(!broad&&!Connections10.preview&&partial9.streetOrder104&&
+      (big?zoom>=.52:!state.travel&&!state.ride&&P.y<surfaceAt(P.x,P.z,P.y)+2.4)){
+      const drawing=partial9.streetOrder104;
+      const radius=big?(isTiny?27:19):11.5;
+      const marks=big?view.pins:[],x0=px(P.x),y0=pz(P.z);
+      const colours={bus:'#a44d21',crossing:'#126453',underpass:'#64528a',bridge:'#265e8d'};
+      const here=big&&partial9.cityGuide104?.lookup(selID)?.way;
+      const facilities=drawing.query({x:X,z:Z,r:hypot(w,h)/(2*zoom),mini:!big,px:zoom});
+      const selected=here&&inside(here.x,here.z,0)&&!list.includes(selID)?here:null;
+      if(selected){
+         const prior=facilities.indexOf(selected);if(prior>=0)facilities.splice(prior,1);
+         facilities.unshift(selected)
+      }
+      if(!big)for(const id of atlasOrder){
+         const q=bySpot(id);if(!q||q.indoor10||!inside(q.x,q.z,.2))continue;
+         marks.push({u:px(q.x),v:pz(q.z),w:8,h:8})
+      }
+      let total=0;
+      ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+      for(const q of facilities){
+         const u=px(q.x),v=pz(q.z),active=q===selected;
+         const r=active?radius*1.11:radius;
+         if(u<r+2||u>w-r-2||v<r+2||v>h-r-2)continue;
+         if(!active){
+            if(hypot(x0-u,y0-v)<r+24||big&&(u>w-88&&v<95||u<264&&v>h-94))continue;
+            if(marks.some(m=>abs(m.u-u)<m.w+r+6&&abs(m.v-v)<m.h+r+6))continue;
+            if(!big&&(u-190)**2+(v-190)**2>161*161)continue;
+            if(big&&view.search&&q.kind==='crossing')continue
+         }
+         ctx.save();ctx.translate(u,v);ctx.scale(r/12,r/12);ctx.beginPath();
+         ctx.roundRect(-11.5,-11.5,23,23,5.1);
+         ctx.fillStyle=colours[q.kind];ctx.fill();ctx.strokeStyle=active?'#ffcf57':'#fff9ea';
+         ctx.lineWidth=active?3.7:1.62;ctx.stroke();
+         ctx.strokeStyle=ctx.fillStyle='#fffbed';ctx.lineWidth=1.73;
+         const pen=(x,z,...pts)=>{ctx.beginPath();ctx.moveTo(x,z);for(let i=0;i<pts.length;i+=2)ctx.lineTo(pts[i],pts[i+1]);ctx.stroke()};
+         if(q.kind==='bus'){
+            ctx.beginPath();ctx.roundRect(-6,-7,12,12.3,2.2);ctx.stroke();
+            pen(-5,-.9,5,-.9);pen(-4,5.1,-4,7.2);pen(4,5.1,4,7.2);
+            for(const s of [-1,1])ctx.fillRect(s*3.7-1,1.34,2,1.77)
+         }else if(q.kind==='bridge'){
+            pen(-8,4,-4,-3,4,-3,8,4);pen(-3,-2,-3,5);pen(3,-2,3,5);pen(-6,-6,6,-6)
+         }else if(q.kind==='underpass'){
+            ctx.font='750 13px system-ui,sans-serif';ctx.fillText('B1',-.3,.2)
+         }else{
+            pen(-7,-6.3,7,-6.3);pen(-7,6.3,7,6.3);
+            for(let n=-6;n<7;n+=4)pen(n-1,3.3,n+1,-3.3)
+         }
+         ctx.restore();
+         marks.push({u,v,w:r+2,h:r+2,way104:q.id});
+         if(++total>=(big?38:6))break
+      }
+      ctx.restore()
+   }
    if(!big&&!bake)Galleria10.radar(ctx,px,pz,zoom);
    if(!big&&customSpot&&state.nav==='pin')drawPin('pin',7);
    if(!big&&goal){

@@ -9,6 +9,9 @@ const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=process.env.HTML?fs.readFileSync(path.resolve(process.env.HTML),'utf8'):read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
  controls104:['checkControl104','checkCityGuide104'],
+ streets104:['checkStreetOrder104','checkStreetAccess104','checkStreetRooms104','checkAirConcourse104','checkCityWalk104'],
+ arcades104:['checkArcade104','checkArcadeDirectory104','checkArcadeReading104'],
+ platform104:['checkPlatform104'],
  travel104:['checkCar104','checkCourt104','checkBusHall104','checkCave104'],
  city104:['checkPodiumOffices104','checkRiverOffices104','checkTowerKits104','checkPearlRooms104'],
  jobs104:['checkCityJobs104'],
@@ -155,7 +158,31 @@ function verify(key,out,city){
   assert.equal(city.original,1012);
   assert(city.lots>0&&city.market>5000&&city.civic===64);
   if(key==='checkControl104')assert(out.passes>=9&&out.actualFence===2&&out.scope.length===3&&out.scope.every(v=>Math.abs(v.observed-v.k)<.0001));
-  if(key==='checkCityGuide104')assert(out.links===846+out.counts[8]&&out.counts[1]===4&&out.counts[2]===3&&out.levels===2247&&out.stops===591&&out.homes===718&&out.handles===1436);
+  if(key==='checkCityGuide104')assert(out.original===846&&out.priorStops===2247&&out.links===1101+out.counts[8]&&out.counts[1]===4&&out.counts[2]===3&&out.counts[9]===28&&out.levels===3841&&out.stops===591&&out.homes===718&&out.handles===1436);
+  if(key==='checkCityWalk104'){
+     const t=out.summary;
+     assert(t.buildings===28&&t.floors===567&&t.stores===city.market&&t.inner===city.market-5572&&t.islands===309);
+     assert(t.street===t.signs&&t.kinds.bus===103&&t.kinds.underpass===24&&t.kinds.bridge===28&&t.kinds.crossing>=1100);
+     assert(t.pairs===t.stores+t.islands+t.street&&t.labels===786)
+  }
+  if(key==='checkAirConcourse104')assert(out.samples>10000&&out.rooms>=6&&out.points===18&&out.actions>=53&&out.newSeats===13&&out.crew===6&&out.lifts===4&&out.belts===2);
+  if(key==='checkStreetRooms104'){
+    const t=out.summary;
+    assert(t.buildings===209&&t.levels===1080&&t.landingPairs===1289&&t.legacy===88&&t.doors>=764&&t.types.public===277&&t.homes===148)
+  }
+  if(key==='checkStreetOrder104')assert(out.stats.districts===29&&out.districts.filter(s=>s.key!=='blueReef').length===28&&out.stats.signals>=637&&out.stats.canopies===62&&out.stats.signOnly.length===0&&out.stats.curb===124);
+  if(key==='checkStreetAccess104')assert(out.curbs===62&&out.gates===28&&out.scooters===84&&out.doors===899&&out.doors===out.walks&&out.views===5*out.doors);
+  if(key==='checkArcade104'){
+    assert(out.towns===28&&out.wings===171&&out.floors===567&&out.shops===city.market&&out.initial===5572);
+    assert(out.newShops===out.shops-out.initial&&out.newShops===out.clerks&&out.pairs===2*out.newShops&&out.events===2*out.shops);
+    assert(out.runs===out.newShops&&out.cords===out.rings&&out.rings>=1037&&out.steps>7000000&&out.cross===2*city.links)
+  }
+  if(key==='checkPlatform104'){
+     assert(out.covered===62&&out.seats===162&&out.links===62&&out.steps>10000);
+     for(const field of ['sits','stands','passengers','apps','heads','ends','occupied'])assert.equal(out[field],2*out.seats)
+  }
+  if(key==='checkArcadeDirectory104')assert(out.towns===28&&out.levels===567&&out.shafts===567&&out.rows===309&&out.icons===309&&out.actions===618);
+  if(key==='checkArcadeReading104')assert(out.readers===453&&out.offers===out.readers&&out.returns===out.readers&&out.panels>=29&&out.pages===out.panels*13&&out.pauses===out.panels);
   if(key==='checkCityJobs104')assert(out.rows.length===4&&out.repeated===1&&out.earnings===247);
   if(key==='checkCar104')assert(out.summary.ports===112&&out.summary.available===591&&out.summary.towns===28);
   if(key==='checkCourt104')assert(out.summary.courts===44&&out.summary.berths===132&&out.summary.bays===424);
@@ -198,7 +225,7 @@ function verify(key,out,city){
   if(key==='checkHorizon10')assert(out.views===80&&out.covered>8000&&out.peak<=3);
   if(key==='checkCanopyRange10')assert(out.views===6&&out.near>300&&out.middle>300&&out.edge>300);
   if(key==='checkForestShade10')assert(out.roots>350&&out.recentered===out.roots&&out.bytes===576*576*4);
-  if(key==='checkForms10')assert(out.terminal===9&&out.stops.length===5&&out.checks>1600&&out.models===out.modelTargets&&out.rebuilt===out.siteTargets&&out.siteTargets>=170&&out.galleries===28&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
+  if(key==='checkForms10')assert(out.terminal===9&&out.airport===26&&out.inside===28&&out.airViews.length===4&&out.stops.length===5&&out.checks>1600&&out.models===out.modelTargets&&out.rebuilt===out.siteTargets&&out.siteTargets>=170&&out.galleries===28&&out.peak>0&&out.rebuilt>=out.models&&out.params+out.source<64*1048576&&out.expanded>out.params+out.source);
   if(key==='checkDoorIndex10')assert(out.towns===29&&out.doors===city.lots+20&&out.arrivals===2*out.doors&&out.openings>=2*out.towns&&out.negativeTests===261);
   if(key==='checkCourtLight10')assert(out.courts===city.civic+6&&out.addresses===14&&out.corners>34000&&out.probes>=105);
   if(key==='checkRoofMesh10')assert(data.near===city.lots&&data.far===city.lots&&data.negative===city.mirror);
@@ -256,7 +283,7 @@ function verify(key,out,city){
   if(key==='shoreLifeCheck10')assert(out.sites===74&&out.bridges===3&&out.lanes>=365&&out.duo>5600);
   if(key==='checkJadeWest10')assert(out.metrics.coverage>22000&&out.metrics.landings===33&&out.metrics.steps>=400000);
   if(key==='itineraries10')assert(out.journeys.length>=26&&out.steps>35000&&out.boardings>=38);
-  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops===690&&out.views===72);
+  if(key==='landmarks10')assert(out.stops===out.expected&&out.stops===708&&out.views===72);
   if(key==='walkingLinks100')assert(out.samples>25000&&out.count>900&&out.links.length===2);
   if(key==='coastRideCheck'||key==='riverRideCheck')assert(out.rides.length>=8&&out.checks.clearance>90000&&out.walks.length>=10);
   if(key==='scarpCheck')assert(out.engine&&out.rocks>=40&&out.count>9000&&out.minRoad>5.5&&out.support>100);

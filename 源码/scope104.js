@@ -28,7 +28,9 @@ const Scope104=(()=>{
  function bind(s,entry){
    const title=typeof entry?.label==='string'?entry.label:'';
    // Do not infer a telescope from a previously selected or unrelated seat.
-   const direct=entry&&abs(entry.y-P.y)<1.3&&hypot(entry.x-P.x,entry.z-P.z)<entry.range+.08;
+   // An atlas photograph has its own lens, even if opened from a
+   // viewpoint where a telescope happens to be within reach.
+   const direct=s.kind!=='scenic'&&entry&&abs(entry.y-P.y)<1.3&&hypot(entry.x-P.x,entry.z-P.z)<entry.range+.08;
    session=(s.scope104||kinds.has(s.kind)||label.test(s.title)||direct&&label.test(title))?s:null;
    if(glassLens.zoom>=10)glassLens.setZoom(returnZoom);
    // Fixed binoculars open at 50×. A tracing or photography challenge

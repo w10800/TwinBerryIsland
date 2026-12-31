@@ -536,6 +536,47 @@ const Footbridge10=(()=>{
    update(0);
    motors.push({b,i,v,arm,rate,update});
  }
+ // Put the level alternative on the approach the player is actually
+ // facing. A shuttle/escalator exit must not point people up the down run.
+ function access104(b,i){
+    const hand=b.arms[i],bank=banks[i],x=b.x+hand*(B+b.len+1.261),z=b.z+C*bank;
+    let level=null;
+    for(const s of b.q.slow10.segments){
+       if(!s.broad||!s.road.orientation||s.road.cross!==b.z)continue;
+       for(const d of s.zebras){
+          const gap=abs(x-d);
+          if(!level||gap<level.gap)level={x:d,y:s.road.grade(d),z:b.z+bank*Boulevard10.section.walk,yaw:bank<0?PI:0,gap}
+       }
+    }
+    const exit=b.auto&&i===1,mode=b.auto?(exit?'下行出口':'上行入口'):'步行入口';
+    const target=exit?'南侧':i?'往北侧':'往南侧';
+    return {x,y:b.y,z,hand,bank,level,mode,target,exit,heading:-hand*PI/2,yaw:-hand*PI/2,
+       route:level?'平层过街  '+(level.x<x?'西':'东')+'行 '+Math.round(level.gap)+' 米':'沿人行道至斑马线'}
+ }
+ function portal104(b,i,g,m){
+    const u=b.access104[i],x=u.hand*(B+b.len),z=u.bank*C;
+    const a=u.hand*PI/2,colour=u.exit?0xb95d3f:b.col;
+    // Brace the two existing end caps. No new foot-level columns.
+    for(const k of banks){
+       m.panel(x,1.975,z+k*.946,.084,1.532,.088,steel,brushed);
+       m.panel(x+.049*u.hand,1.831,z+k*.946,.018,1.017,.045,u.exit?amber:ice,lit);
+       m.panel(x,2.818,z+k*.956,.232,.204,.117,colour)
+    }
+    m.panel(x,2.621,z,.173,.557,2.147,colour);
+    m.panel(x,2.928,z,.348,.083,2.242,ink);
+    m.panel(x,2.323,z,.19,.037,2.058,warm,lit);
+    const short=b.name.split(' · ').pop();
+    R8.plaque(g,x+.092*u.hand,2.621,z,u.mode+'  '+u.target,u.route,2.021,a,
+       {bg:u.exit?'#753e31':'#103f49',ink:'#fffbea',rim:'#ffda93'});
+    R8.plaque(g,x-.092*u.hand,2.621,z,(i?'南侧':'北侧')+'  出口',short,2.021,a+PI,
+       {bg:'#233e52',ink:'#fffbea',rim:'#9ce0cf'});
+    // Additional same-side face reads from the sidewalk, outside the
+    // reflection in the two glass balustrades. Never mirror the text.
+    const X=x-u.hand*1.26,Z=z-1.036*u.bank;
+    m.panel(X,1.15,Z,1.796,.489,.035,ink);
+    R8.plaque(g,X,1.15,Z-.022*u.bank,short,u.route,1.737,i?PI:0,
+       {bg:'#173f47',rim:'#fcce89',ink:'#fff5dd'})
+ }
  function build(b){
    b.boxes=[];b.col=themes[b.kind];
    const g=group(b.name,root,b.x,b.y,b.z),key=b.kind+':'+b.arms[0]*b.arms[1];
@@ -552,8 +593,10 @@ const Footbridge10=(()=>{
      if(b.auto)motor(b,i,g)
    }
    if(!cached){m.end();f.end();l.end();templates.set(key,{parts,hand:b.arms[0]})}
-   const detail=group('步行标识',g);
+   const detail=group('步行标识',g),gates=model(detail,false);
+   b.access104=[access104(b,0),access104(b,1)];
    for(let i=0;i<2;i++){
+     portal104(b,i,detail,gates);
      const z=banks[i]*C,hand=b.arms[i];
      const cap=b.auto?(i?'下行':'上行'):'步行';
      const x=hand*(B+b.len-1.26);
@@ -562,6 +605,7 @@ const Footbridge10=(()=>{
                {bg:'#203d4c',rim:'#d8bb76',ink:'#fff5d7'});
      for(let k=-3;k<=3;k++)Skyline9.lamp(b.x+1.856*banks[i],b.y+H-.361,b.z+k*2.217,.337,.703,.82)
    }
+   gates.end();
    b.root=g;b.medium=medium;b.close=close;b.far=far;b.detail=detail;
    g.visible=false
  }
@@ -604,11 +648,21 @@ const Footbridge10=(()=>{
  }
  function guide(q){
    const b=byTown.get(q.key);if(!b)return [];
-   const [x,z,y]=b.path[P.z<b.z?0:3];
-   return [[b.name,'步行过街 · '+(b.auto?'自动扶梯':'双侧楼梯'),()=>{
-     customSpot={id:'pin',name:b.name,x,z,level:y,r:2.11,desc:'沿扶手步行过街'};
-     navigateTo('pin')
-   }]]
+   const u=b.access104[P.z<b.z?0:1];
+   const pin=(name,p,desc)=>{
+      customSpot={id:'pin',name,x:p.x,z:p.z,level:p.y,yaw:p.yaw,r:2.11,desc};navigateTo('pin')
+   };
+   // At the south landing of a powered bridge the treads come towards
+   // the pedestrian. The first destination must be a usable crossing.
+   const level=['平层过街',u.route,()=>pin('平层过街',u.level,'留意来车，按过街指示分段通过')];
+   if(u.exit){
+      if(u.level)return [[b.name+' · 平层过街','此侧为下行出口，'+u.route,level[2]]];
+      const entry=b.access104.find(a=>!a.exit);
+      return [[b.name+' · 北侧入口','此侧仅供下行，请循斑马线至北侧',()=>pin(b.name,entry,'从北侧上行入口乘梯')]]
+   }
+   const rows=[[b.name,u.mode+' · '+u.target,()=>pin(b.name,u,'沿扶手步行过街')]];
+   if(u.level)rows.push(level);
+   return rows
  }
  detailCallbacks.push(update);game.tick(move);
  return {bridges,byTown,root,areas,held,reserved,map,guide,update,move,height:H,landingOffset:C}

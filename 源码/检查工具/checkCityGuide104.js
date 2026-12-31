@@ -1,8 +1,8 @@
 // Build both seats' landing points independently, before receiving any
 // peer movement. This catches overlapping spawns even when doors are open.
 (()=>{
- const guide=CityGuide104,list=guide.records(),failed=[],ids=new Set(),counts=Array(9).fill(0);
- const report={links:list.length,levels:0,homes:0,stops:0,handles:0,counts,failed};
+ const guide=CityGuide104,list=guide.records(),failed=[],ids=new Set(),counts=Array(12).fill(0);
+ const report={links:list.length,levels:0,homes:0,stops:0,handles:0,counts,failed,original:0,priorStops:0};
  const initial={...P},saved={seat:state.seat,peer:state.peer,joined:state.joined,nav:state.nav};
  const check=(ok,...e)=>{if(!ok&&failed.length<15)failed.push(e)};
  try{
@@ -11,6 +11,10 @@
       counts[site.g]++;if(site.cab)report.stops++;
       check(!ids.has(site.id),'重复',site.id);ids.add(site.id);
       report.levels+=site.levels.length;
+      if(!site.art&&!site.hood&&!site.air&&!site.mall&&!site.id.startsWith('borough-')&&
+         !site.id.startsWith('waterfront-')&&site.id!=='lakeGallery10'){
+         report.original++;report.priorStops+=site.levels.length
+      }
       for(let j=-1;j<site.levels.length;j++){
         state.seat=0;const p=guide.landing(site,j);
         state.seat=1;const q=guide.landing(site,j);

@@ -14,12 +14,16 @@
  const wharf=Outlying10.details.map(({o},i)=>({close:o,id:'离岛工艺-'+i}));
  const coastal=water.concat(wharf);
  const bus=[...BusHall104.halls.values()].flatMap(h=>h.zones.map((z,i)=>({close:z.o,id:h.id+'-zone-'+i})));
+ const flight=AirConcourse104.site;
+ const apron=flight.zones.map(({o},i)=>({close:o,id:'云贝航站楼-'+i}));
+ out.airport=apron.length;out.inside=0;
+ ok(apron.length===26&&new Set(apron.map(s=>s.close)).size===apron.length,'机场分区',apron.length);
  out.terminal=bus.length;
  ok(bus.length===9&&new Set(bus.map(s=>s.close)).size===9,'总站分区',bus.length);
  out.coastal=coastal.length;
  ok(water.length>0&&wharf.length>0&&new Set(coastal.map(o=>o.close)).size===out.coastal,'临水陈设',water.length,wharf.length);
- out.modelTargets=bus.length+out.coastal+[...B.models.keys()].filter(name=>!name.startsWith('inn/')).length+H.places.length;
- out.siteTargets=bus.length+out.coastal+B.all.filter(s=>s.type!=='inn').length+H.places.length;
+ out.modelTargets=apron.length+bus.length+out.coastal+[...B.models.keys()].filter(name=>!name.startsWith('inn/')).length+H.places.length;
+ out.siteTargets=apron.length+bus.length+out.coastal+B.all.filter(s=>s.type!=='inn').length+H.places.length;
  ok(out.models===out.modelTargets&&M.instances===out.siteTargets,'表面模板覆盖',out.models,out.modelTargets,M.instances,out.siteTargets);
  const count=s=>[s.actions.length,s.counters.length,s.updates.length].join('/');
  const visible=s=>s.close.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&o.geometry.index?.count>0);
@@ -30,7 +34,7 @@
  const all=[twin,ravine,pavilion,jade,shore].filter(Boolean),before=all.map(count);
  const move=(x,y,z,q)=>{
     const camera={position:new V(x,y,z)};
-    B.update(camera,q);H.update(camera,q);
+    B.update(camera,q);H.update(camera,q);flight.render(camera,q);
     out.peak=Math.max(out.peak,M.residentBytes);out.shots++;
     ok(all.every((s,i)=>before[i]===count(s)),'duplicate action',x,z)
  };
@@ -46,7 +50,7 @@
           return new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice()
        })
     }
-    for(const s of [...B.all,...H.places,...coastal,...bus]){
+    for(const s of [...B.all,...H.places,...coastal,...bus,...apron]){
        if(!s.close)continue;
        const release=Forms10.pin(s.close);
        const size=M.residentBytes-base;
@@ -85,6 +89,17 @@
        move(s.x,y,s.z,i%3);
        for(let [o,n,k,m] of initial)ok(o.geometry.attributes.position.count===n&&o.geometry.index.count===k&&o.material===m,'rehydrate',s.id,o.name)
     }
+    // Materialise the terminal through its real distance gate, not just
+    // through a ticket pinned by the test. Confirm return to the baseline.
+    out.airViews=[];
+    for(const [i,[x,y,z,g]] of [[2718,3.31,-5,0],[2676,3.31,-27,1],[2644,11.06,-98,2],[2700,11.06,-68,0]].entries()){
+       move(x,y,z,g);
+       const count=apron.filter(s=>s.close.visible&&visible(s).length>0).length;
+       ok(count>0,'候机厅没有装配',i);
+       out.airViews.push(count);
+       move(-18473,701,-18202,g);
+       ok(!apron.some(s=>s.close.visible)&&M.residentBytes===base,'航站楼未退出',i,M.residentBytes-base)
+    }
     // New galleries have their own camera-driven batches. Take both
     // islands out of view, reload their shops, and verify that the finished
     // bodies, displays and original interaction points all survive.
@@ -96,7 +111,9 @@
     const size=part=>{let n=0;part?.g.traverse(a=>{if(a.geometry?.index)n+=a.geometry.index.count});return n};
     const remote=new V(-18000,721,-18000);out.galleries=0;
     for(const mall of Galleria10.malls){
-       const f=mall.shops.find(s=>s.k===1),events=mall.events.length;
+       const events=mall.events.length;
+       for(const inside of [false,true]){
+       const f=mall.shops.find(s=>s.k===1&&Boolean(s.ctx.inner104)===inside);
        if(!f){ok(false,'主层无铺面',mall.title);continue}
        const p=f.ctx.at(0,1.72,2.7);
        view.position.copy(p);view.lookAt(f.ctx.at(0,1.72,-3));
@@ -107,12 +124,13 @@
        ok(!f._shop&&!f._display,'商店未释放',mall.title);
        stream(p);
        ok(size(f._shop)===first&&size(f._display)===fit&&mall.events.length===events,'商店未完整重建',mall.title);
-       out.galleries++
+       if(inside)out.inside++;else out.galleries++
+       }
     }
     stream(remote)
  }finally{
     const q=fxPreference==='light'?0:fxPreference==='ultra'?2:1;
-    B.update(cam,q);H.update(cam,q);GalleriaBuild10.update(Galleria10.malls,cam,q)
+    B.update(cam,q);H.update(cam,q);flight.render(cam,q);GalleriaBuild10.update(Galleria10.malls,cam,q)
  }
  return out
 })()

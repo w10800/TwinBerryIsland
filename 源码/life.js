@@ -215,7 +215,7 @@ function actorsUpdate(t,dt){
  buddy.yaw+=shortAngle(peer.yaw-buddy.yaw)*f;
  const {x,y,z,yaw}=buddy,d=hypot(x-P.x,z-P.z,y-P.y),same=(P.y<-2.2)===(y<-2.2)&&!Trips.hiddenPeer()&&permitted9(x,y,z)&&permitted9(P.x,P.y,P.z);
  wakeFX[1-state.seat](t,same&&peer.mode==='电动冲浪板',x,z,yaw,peer.speed);
- positionRider(1-state.seat,x,peer.boat?.304-.49*avatar.scale:y,z,yaw,peer.mode,peer.speed,time,peer.wave,same&&d>.68,peer.bank||0,peer.open??3,kick104?7.56-(.29-kick104)*19.64:peer.vy||0,kick104,peer.kickFrom||0);
+ positionRider(1-state.seat,x,peer.boat?.304-.49*avatar.scale:y,z,yaw,peer.mode,peer.speed,time,peer.wave,same&&d>(peer.mode==='候车'?.536:.68),peer.bank||0,peer.open??3,kick104?7.56-(.29-kick104)*19.64:peer.vy||0,kick104,peer.kickFrom||0);
  if(avatar.root.visible&&!peer.mode){friendGround.position.set(x,y+.047,z);friendGround.visible=true}
  if(peer.boat||peer.parked){
  b.root.visible=same;b.root.position.set(peer.boat?x:peer.bx,0,peer.boat?z:peer.bz);b.root.rotation.y=PI-(peer.boat?yaw:peer.byaw);b.pose(time,peer.speed,peer.boat);

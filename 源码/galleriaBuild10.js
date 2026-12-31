@@ -619,7 +619,10 @@ const GalleriaBuild10=(()=>{
     panel(1.947,1.35,2.108,.318,.704,.024,graphite,brass);
     for(const sign of sides)m.pole(at(1.947,1.36+sign*.14,2.129),at(1.947,1.36+sign*.14,2.158),.078,sign>0?gold:opal,lit,12);
     plaque(g,o,...at(0,3.72,2.039),(k+1)+' F　观景梯',letter(o.index)+'　/　LIFT  0'+c.num,2.96,a);
-    if(c.tunnel)plaque(g,o,...at(0,4.797,2.039),'B1 地下展廊',c.tunnel.name,3.328,a);
+    if(c.tunnel){
+       const dest=c.tunnel.access104[c.tunnel.ends.indexOf(c)];
+       plaque(g,o,...at(0,4.797,2.039),'B1 过街 · '+c.tunnel.name,dest.detail,3.328,a)
+    }
     panel(0,.012,2.768,3.227,.012,1.31,s.metal,brass);
     for(let j=0;j<5;j++)panel(0,.026,2.19+.113*j,2.831,.011,.032,s.ink,brass)
  }
@@ -835,6 +838,7 @@ const GalleriaBuild10=(()=>{
    m.disc(x,.144,z,r,.28,s.metal,brass,32);
    m.disc(x,.298,z,r+.02,.033,s.light,lit,32);
    m.disc(x,.346,z,r-.055,.062,pond?0x317987:green?0x4d6440:s.stone,pond?brass:stone,32);
+   if(GalleriaArcade104.centre(o,h,m))return;
    const a=hash(o.town.index,h.path.length)*tau;
    if(pond){
       for(let j=1;j<=3;j++)m.hoop(x,.409,z,r*(.192+.191*j),.039,j%2?s.light:s.metal,j%2?lit:brass,'y',28);
@@ -995,6 +999,7 @@ const GalleriaBuild10=(()=>{
  function init(m){
    m.root=R8.group(m.name,scene);
    for(const o of m.wings){install(o);GalleriaLife10.design(o)}
+   GalleriaArcade104.plan(m);
    for(const b of m.links){
       const g=b.far=R8.group('过街天桥',m.root,b.x,b.y,b.z,b.h?PI/2:0);
       const r=R8.model(g,false);
@@ -1037,7 +1042,7 @@ const GalleriaBuild10=(()=>{
             const t=f.ctx,H=max(0,y-t.y-5.6,t.y-y),range=distance(x,z,f);
             if(range>(q?95:68)||H>20||!f.k&&H>5||!visible(f.x,t.y+2.8,f.z,23))continue;
             use(f,'shop',m.root,t.x,t.y,t.z,t.angle);
-            if(range<(q?31:23)&&H<4.3)use(f,'display',m.root,t.x,t.y,t.z,t.angle)
+            if(range<(t.inner104?.prime?(q?71:57):t.inner104?(q?41:27):(q?31:23))&&H<4.3)use(f,'display',m.root,t.x,t.y,t.z,t.angle)
          }
       }
    }
@@ -1045,6 +1050,7 @@ const GalleriaBuild10=(()=>{
       item.g.visible=false;
       if(frameID-item.last>72||live.size>320)retire(item)
    }
+   GalleriaArcade104.goods(malls,cam,q);
    animate(belts)
  }
  return {init,update,live,shell,steps,illuminate,entranceRoof}

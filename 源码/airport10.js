@@ -981,7 +981,14 @@ const Airport10=(()=>{
     plate(x,y+.649,z+.639,label,sub,min(3.093,w*.5));
     for(let s of signs){
        const u=x+s*w*.291;
-       box(u,y+2.817,z,.861,.076,.283,white,light);hanger(u,y+2.818,z,.019);
+       if(sub==='BAG   DROP'||sub==='CHECK   IN   /   TB 108'){
+          // Keep the sign faces unobstructed. The under-canopy tray takes
+          // the place of the original hanging strip at the same station.
+          const q=z+(sub==='BAG   DROP'?.414:-.414);
+          box(u,y+3.413,q,1.246,.082,.188,ink,alloy);
+          box(u,y+3.365,q,1.176,.043,.161,white,light);
+          for(let j of signs)box(u+j*.429,y+3.487,q,.049,.177,.066,zinc,alloy)
+       }else{box(u,y+2.817,z,.861,.076,.283,white,light);hanger(u,y+2.818,z,.019)}
        if(sale&&s<0)continue;
        const registerX=sale?x+w*.5-.586:u;
        terminalAt(n,registerX,y,z,label,sub,sale)
@@ -1488,52 +1495,65 @@ const Airport10=(()=>{
       ['背包','查看随身物品',()=>Life9.open('bag')]
    ]);
    touch(x,H,z+4.07,2.391,'行李提取 · '+(index+1)+' 号转盘',menu);
-   overhead(x,H+3.941,z-1.176,'行李提取　'+(index+1),'BAGGAGE   CLAIM',5.473)
+   overhead(x,H+3.941,z-1.176,'行李提取　'+(index+1),'BAGGAGE   CLAIM',5.473);
+   plate(x,H+3.941,z-1.272,'行李提取　'+(index+1),'BAGGAGE   CLAIM',5.473,PI)
  }
 
 
  function row(x,y,z,dir=-1,count=5,colour=sea,usable=true){
    const m=batch(x,z),n=batch(x,z,2),w=count*.852;
-   anchor(x,z,w,.921,y,'seat',1.156);
-   m.panel(x,y+.294,z,w-.14,.086,.097,gun,alloy);
-   for(let s of signs){
-     n.panel(x+s*w*.365,y+.133,z,.078,.324,.583,zinc,alloy);
-     n.panel(x+s*w*.365,y+.024,z,.311,.052,.774,gun,alloy)
-   }
-   for(let i=0;i<count;i++){
-      const u=x+.852*(i-(count-1)*.5);
-      m.panel(u,y+.434,z,.811,.147,.784,i%4?colour:0x557c88,wool);
-      m.panel(u,y+.781,z-dir*.348,.803,.734,.137,colour,wool,0,[-dir*.196,0,0]);
-      n.panel(u,y+1.099,z-dir*.281,.748,.105,.047,0x8ab0af,wool);
-      n.panel(u,y+.798,z-dir*.433,.712,.6,.048,0x43647a,alloy,0,[-dir*.192,0,0]);
-      n.panel(u+.417,y+.542,z,.037,.26,.054,zinc,alloy);
-      n.panel(u+.417,y+.692,z,.057,.057,.506,gun,alloy)
+   const bank=abs(x)<99&&partial9.airConcourse104?.row(x,y,z,dir,count,colour,usable);
+   if(!bank){
+     anchor(x,z,w,.921,y,'seat',1.156);
+     m.panel(x,y+.294,z,w-.14,.086,.097,gun,alloy);
+     for(let s of signs){
+       n.panel(x+s*w*.365,y+.133,z,.078,.324,.583,zinc,alloy);
+       n.panel(x+s*w*.365,y+.024,z,.311,.052,.774,gun,alloy)
+     }
+     for(let i=0;i<count;i++){
+        const u=x+.852*(i-(count-1)*.5);
+        m.panel(u,y+.434,z,.811,.147,.784,i%4?colour:0x557c88,wool);
+        m.panel(u,y+.781,z-dir*.348,.803,.734,.137,colour,wool,0,[-dir*.196,0,0]);
+        n.panel(u,y+1.099,z-dir*.281,.748,.105,.047,0x8ab0af,wool);
+        n.panel(u,y+.798,z-dir*.433,.712,.6,.048,0x43647a,alloy,0,[-dir*.192,0,0]);
+        n.panel(u+.417,y+.542,z,.037,.26,.054,zinc,alloy);
+        n.panel(u+.417,y+.692,z,.057,.057,.506,gun,alloy)
+     }
    }
    if(!usable)return;
    const act=touch(x,y,z+dir*1.117,1.735,'候机座 · 坐下看飞机',()=>{
       let exterior=false;
-      const u=x+X+(state.seat?.43:-.43),facing=dir>0?PI:0;
+      const u=(bank?.center??x)+X+(state.seat?.43:-.43),facing=dir>0?PI:0;
       const s={kind:'airportSeat10',title:'休息',pad:true,
         buttons:[['KeyE','起身',()=>Trips.leave(true)],['KeyC','切换视角',()=>{exterior=!exterior;optics.reset()}],
           ['Space','合影',()=>Trips.snapshot('机场候机廊'),'main']]};
       s.tick=(dt,j)=>{
          const f=S(0,.53,s.t),o=s.origin;
-         P.x=L(o.x,u,f);P.z=L(o.z,z+.061*dir,f);P.y=L(o.y,y+.014,f);
+         if(bank?.split){
+            // Move across the unobstructed front aisle first. An approach
+            // beside a pier must never send the actor diagonally through it.
+            const across=S(0,.346,s.t),sit=S(.276,.53,s.t);
+            P.x=L(o.x,u,across);P.z=L(o.z,z+.061*dir,sit)
+         }else{P.x=L(o.x,u,f);P.z=L(o.z,z+.061*dir,f)}
+         const targetY=bank?(bank.floorY??y)+partial9.airConcourse104.seatedBase(partnerModels[state.seat]):y+.014;
+         P.y=L(o.y,targetY,f);
          s.pan=clamp(s.pan+j.h*dt,-PI,PI);s.tilt=clamp(s.tilt+j.v*dt,-.954,.884);
-         P.yaw=o.yaw+shortAngle(facing-o.yaw)*f+s.pan;P.pitch=-.01+s.tilt;
+         P.yaw=o.yaw+shortAngle(facing-o.yaw)*f;P.pitch=-.01+s.tilt;
          Trips.status('候机休息','拖动环顾　·　C 换视角　·　空格拍照')
       };
       s.lens=()=>exterior?Trips.gaze(new V(u+1.651,y+1.597,z+dir*2.561),new V(u,y+.868,z),53):
-         Trips.camera(P.x,P.y+1.264,P.z,P.yaw,P.pitch,69);
+         Trips.camera(P.x,P.y+1.264,P.z,P.yaw+s.pan,P.pitch,69);
       s.cast=t=>{
         if(!exterior)return;
         const actor=partnerModels[state.seat];
         actor.root.visible=true;actor.root.position.set(P.x,P.y,P.z);
-        actor.root.rotation.y=dir>0?0:PI;actor.pose(t,0,false,'休息')
+        actor.root.rotation.set(0,dir>0?0:PI,0);actor.pose(t,0,false,'休息');
+        if(bank)partial9.airConcourse104.heels(actor)
       };
       s.free=()=>{partnerModels[state.seat].root.visible=false};
       Trips.begin(s)
    });
+   if(bank?.split)act.when=()=>abs(P.y-y)<.63&&(P.z-z)*dir>.937;
    seats.push(act)
  }
  function potted(x,z,y=H,r=.736){
@@ -1583,11 +1603,16 @@ const Airport10=(()=>{
       anchor(u,v,1.46,1.48,y,'table',.826);
       for(let s of signs){
          const k=v+s*1.319;
-         solid(u,k,.716,.738,y+.042,y+.516,0xbd9166,oak,'seat');
-         box(u,y+.837,k+s*.348,.704,.744,.109,sage,wool);
-         n.disc(u+.07*s,y+.846,v+s*.379,.214,.041,white,stone,11);
-         n.bulb(u+.07*s,y+.944,v+s*.371,.148,.094,.127,0xc78246);
-         n.disc(u+.258*s,y+.925,v+s*.319,.09,.195,white,plain,9)
+         if(partial9.airConcourse104){
+           anchor(u,k,.716,.738,y,'seat',1.21);
+           partial9.airConcourse104.table(u,y,v,s,j);
+         }else{
+           solid(u,k,.716,.738,y+.042,y+.516,0xbd9166,oak,'seat');
+           box(u,y+.837,k+s*.348,.704,.744,.109,sage,wool);
+           n.disc(u+.07*s,y+.846,v+s*.379,.214,.041,white,stone,11);
+           n.bulb(u+.07*s,y+.944,v+s*.371,.148,.094,.127,0xc78246);
+           n.disc(u+.258*s,y+.925,v+s*.319,.09,.195,white,plain,9)
+         }
       }
     }
  }
@@ -1613,7 +1638,15 @@ const Airport10=(()=>{
        const u=x+j*3.692;
        box(u,H+3.514,z-2.226,3.423,.054,3.892,white,light);
        plate(u,H+3.071,z+.162,j?'TB 108':'值机服务','CHECK   IN',2.677);
-       box(u,H+3.031,z+.047,2.853,.791,.141,navy,alloy)
+       box(u,H+3.031,z+.047,2.853,.791,.141,navy,alloy);
+       const reverse=j<0?['↑　到达出口','ARRIVALS   /   EXIT']:j>0?['↑　出发值机','CHECK    IN']:['行李托运','BAG   DROP'];
+       if(partial9.airConcourse104)partial9.airConcourse104.returnSign(batch(u,z,1).parent,u,H+3.031,z-.043,2.722,...reverse);
+       else plate(u,H+3.031,z-.043,reverse[0],reverse[1],2.722,PI);
+       for(let k of signs){
+          const v=u+k*.869;
+          box(v,H+3.491,z+.049,.074,.165,.087,zinc,alloy);
+          box(v,H+3.429,z+.049,.157,.059,.159,gun,alloy)
+       }
     }
  }
  function cabin(){
@@ -2043,7 +2076,8 @@ const Airport10=(()=>{
      }
      m.panel(0,U+4.535,z,13.337,.254,.477,navy,alloy);
      m.panel(0,U+4.384,z,12.993,.052,.472,white,light);
-     overhead(0,U+3.583,z,'↑ 候 机 廊','GATES    /    VIEW',4.3)
+     overhead(0,U+3.583,z,'↑ 候 机 廊','GATES    /    VIEW',4.3);
+     plate(0,U+3.583,z-.096,'↑ 出发　·　电梯','DEPARTURES    /    LIFT',4.3,PI)
    }
    closeShadows()
  }
@@ -2407,6 +2441,7 @@ const Airport10=(()=>{
    else boardMenu()
  });
  const lounge=point('airportLounge','双莓机场 · 出发层',0,U,-48,0,'两翼设有餐厅和礼品柜，北端观景廊面朝机坪。',boardMenu);
+ partial9.airConcourse104?.build({root,X,H,U,flight,boardMenu,info,suspension,terminalAt,lamps});
  for(const q of batches.values())q.end();
  batches.clear();nursery.finish();flora.finish();beacons();frame.copy(saved);
  detailCallbacks.push((camera,q,full)=>{

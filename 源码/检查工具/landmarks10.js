@@ -15,7 +15,10 @@
    const dates=[...all].filter(id=>/^dateBay[1-4]$/.test(id));
    const terminals=['busHall104','busHall104Ticket','busHall104Check','busHall104Ops'];
    check(terminals.every(id=>all.has(id)&&entries[id]&&Trips.shortcuts[id]),'汽车总站地址与服务',terminals);
-   check(dates.length===4&&all.size-dates.length-terminals.length===682,'约会地图与原有地址',dates.length,all.size);
+   const airport=AirConcourse104.points;
+   check(airport.length===18&&new Set(airport.map(p=>p.id)).size===18&&airport.every(p=>all.has(p.id)&&entries[p.id]&&
+      abs(entries[p.id][0]-p.x)<.001&&abs(entries[p.id][1]-p.z)<.001&&abs(entries[p.id][2]-p.y)<.001),'航站楼实际落点');
+   check(dates.length===4&&all.size-dates.length-terminals.length-airport.length===682,'约会地图与原有地址',dates.length,all.size);
    for(const id of dates){
       const v=MoonDate103.stations.get(+id.slice(7));
       check(v&&v.title===bySpot(id).name,'指引及场景名称',id)
@@ -49,7 +52,7 @@
       check(b?.textContent.includes(name),'station label',name);
       b?.click();check(Trips.active?.id===k&&!state.modal,'choose',name);
       Trips.lens(state.time,.016);
-      check(cam.position.toArray().every(Number.isFinite)&&cam.fov>18,'camera',name);
+      check(cam.position.toArray().every(Number.isFinite)&&cam.fov>18&&Scope104.ratio===0,'camera',name);
       const p=warpSite(dest);Trips.press('KeyQ');
       check(p&&!Trips.active&&hypot(P.x-p.x,P.y-p.y,P.z-p.z)<.05,'visit',name);
       views++

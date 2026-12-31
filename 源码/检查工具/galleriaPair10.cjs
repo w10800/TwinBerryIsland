@@ -93,8 +93,61 @@ async function run(){
     await step('food','同一家餐厅');
     await visit('cityfruit_terrace','万蕊花穹','gaSky','花市 · 南北天桥','空中连廊');
     await visit('citywork_terrace','地下通道','gaB1','工场 · 地下展廊','B1');
+    // Use the real map, shelf and waiting-seat buttons; no page hooks.
+    const doorList=async(p,term,selector='.point104')=>{
+       await p.click('#help');await p.click('[data-command=outing]');await p.click('#cityLink104');
+       await p.el('#cityQuery104').fill(term);await p.click(selector)
+    };
+    const target=async(p,i)=>{await p.click('[data-city="sit:'+i+'"]');await p.el('#shade').waitFor({state:'hidden'})};
+    const active=async(p,k)=>p.click('[data-key="'+k+'"]');
+    const together=async(before,mode)=>{
+       await wait(()=>[0,1].every(i=>at(i)?.warp>before[i]&&(at(i).mode||'')===mode));
+       await players[0].page.waitForTimeout(970)
+    };
+    for(const f of ['风谷书屋','麦穗烘焙','牧场乳坊 3号亭']){
+       const before=players.map((p,i)=>at(i).warp);
+       for(const p of players)await doorList(p,'风织原野 B馆 2F '+f);
+       await Promise.all(players.map(p=>p.click('.serve104')));
+       await together(before,'');
+       const [a,b]=[at(0),at(1)],gap=Math.hypot(a.x-b.x,a.z-b.z);
+       assert(gap>=1.21&&gap<=2.78&&[a,b].every(p=>Math.abs(p.y-107.006)<.095),'同店 '+f+' '+gap);
+       if(f==='风谷书屋')for(const [i,p]of players.entries())await p.page.screenshot({path:path.join(dir,'shop-entry-'+i+'.jpg'),quality:91});
+       console.log('通过 B馆 2F',f,gap.toFixed(3))
+    }
+    for(const [id,term,index,expected,angle] of [
+        ['cloudMeetE104','东翼会合区',2,'休息',Math.PI],['cloudWork104','办公休息室',1,'休息',0],
+        ['way104-liner/0','红杉谷',0,'候车',null]]){
+       const before=players.map((p,i)=>at(i).warp);
+       for(const p of players){
+          if(expected==='候车'){
+             await p.click('#help');await p.click('[data-command=outing]');await p.click('#cityLink104');
+             await p.click('[data-city="group:11"]');await p.click('[data-city="kind:bus"]');
+             await p.el('#cityQuery104').fill('H01');
+             await p.click('[data-city="view:'+id+'"]')
+          }else await doorList(p,term,'[data-city="view:'+id+'"]')
+       }
+       await Promise.all(players.map((p,j)=>target(p,index+j)));
+       await together(before,expected);
+       const first=[at(0),at(1)],gap=Math.hypot(first[0].x-first[1].x,first[0].z-first[1].z);
+       assert(gap>.605&&gap<2.01,'座间距 '+term+' '+gap);
+       for(const p of first){
+          assert.equal(p.mode,expected);
+          if(angle!=null)assert(Math.cos(p.yaw-angle)>.9989,'坐向 '+p.yaw)
+       }
+       await players[0].page.keyboard.down('ArrowRight');
+       await players[0].page.waitForTimeout(612);await players[0].page.keyboard.up('ArrowRight');
+       await players[0].page.waitForTimeout(420);
+       assert(Math.cos(at(0).yaw-first[0].yaw)>.9999,'环顾时同伴端坐姿转动');
+       for(const [i,p] of players.entries()){
+          await active(p,'KeyC');await p.page.waitForTimeout(610);
+          await p.page.screenshot({path:path.join(dir,'seated-'+index+'-'+i+'.jpg'),quality:92})
+       }
+       await Promise.all(players.map(p=>active(p,'KeyE')));
+       await wait(()=>!at(0)?.mode&&!at(1)?.mode);
+       console.log('通过',term,expected,'席距',gap.toFixed(3),'起身')
+    }
     assert.deepEqual(errors,[]);
-    console.log('双人商场检查通过')
+    console.log('双人商场、航站楼和候车检查通过')
  }finally{
     try{if(browser)await browser.close()}finally{room.kill()}
  }

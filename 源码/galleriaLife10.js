@@ -53,7 +53,9 @@ const GalleriaLife10=(()=>{
  function shop(room){
     const {o,p,id}=room,{name,goods}=o.town.mall.market;
     const a=p.at(0,0,.655),desk=Shopfront10;
-    if(!desk.tables.has(id))desk.register({id,name,x:a.x,y:a.y,z:a.z,a:p.angle,goods:goods.map((key,i)=>({
+    const stall=o.booths104?.[room.k]?.find(row=>row.id===id);
+    const label=stall?letter(o.index)+'馆 '+(room.k+1)+'F · '+stall.label:name;
+    if(!desk.tables.has(id))desk.register({id,name:label,x:a.x,y:a.y,z:a.z,a:p.angle,goods:goods.map((key,i)=>({
       key,x:(i-1)*.935,y:1.098,z:0,scale:.809,pack:false,shelf:1,tagZ:.313
     }))})
  }
@@ -137,12 +139,13 @@ const GalleriaLife10=(()=>{
     for(const o of m.wings){
        for(const f of o.shops){
           const t=f.ctx,s=f.shop;
-          if(t.kind!=='play'&&t.seed%3){
+          if(t.inner104||t.kind!=='play'&&t.seed%3){
              const p=t.at(s.w*.37,0,s.z-1.30);
              const guest=stay(m.id,p.x,p.z,t.angle,t.y,'店员',{night:true});
              guest.story='欢迎来'+s.name+'。'+(s.food?'在前台和右手边的雅座都能点餐。':'在柜台前可以拿起来看看喜欢的东西。')
           }
-          const a=t.at(-t.W*.36,0,1.751),b=t.at(t.W*.36,0,1.751);
+          const span=t.inner104 ? .29 : .36;
+          const a=t.at(-t.W*span,0,1.751),b=t.at(t.W*span,0,1.751);
           const l=lane(m.id,a.x,a.z,b.x,b.z,{h:t.y,kind:'顾客',night:true});
           l.story='我刚路过'+letter(o.index)+'馆的'+s.name+'，上三楼还能通过连桥去别的馆。'
        }

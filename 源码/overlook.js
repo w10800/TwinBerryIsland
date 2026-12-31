@@ -147,8 +147,16 @@ const Lookout=(()=>{
       if(!k){cities.open();return}
       const o=cities.get(k),n=query.get('floor');
       if(o){
-         const i=n==null?-1:o.levels.findIndex(f=>String(f.n)===n);
+         const wing=(query.get('wing')||'').toUpperCase();
+         const i=n==null?-1:o.levels.findIndex(f=>String(f.n)===n&&(!wing||f.wing===wing));
          if(n!=null&&i===-1){cities.open('',0,k);return}
+         const shop=query.get('shop');
+         if(o.mall&&shop&&i>=0){
+            const floor=o.levels[i],store=floor.owned.find(t=>t.id===shop);
+            if(!store){cities.open('',0,k);return}
+            const row=CityWalk104.arrival(o,floor,store);
+            cities.pin(row);if(cities.visit(row.id))return
+         }
          if(cities.visit(k,i,o.art&&query.has('view')?'lens':''))return
       }
    }

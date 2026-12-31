@@ -103,7 +103,7 @@ const GalleriaShops10=(()=>{
  };
  function identity(ctx){
     const {kind,seed,town,ordinal}=ctx,k=town.index,n=ordinal??seed,list=tenants[kind];
-    const b=list[(n+3*k+Math.floor(k/5))%list.length];
+    const b=list[ctx.inner104?.prime===1||ctx.inner104?.prime===3?1:ctx.inner104?.prime===2?3:ctx.inner104?.prime===4?0:(n+3*k+Math.floor(k/5))%list.length];
     const i=b.index,band=Math.floor(n/list.length);
     const collection=4*Math.floor(band/4)+(band+i+Math.floor(i/4)+3*k)%4;
     if(!collection)return b;
@@ -118,11 +118,155 @@ const GalleriaShops10=(()=>{
     const goods=line===1?[b.goods[2],b.goods[0],b.goods[1]]:line===2?[b.goods[1],b.goods[2],b.goods[0]]:b.goods;
     return {...b,name:root+name,en:enRoot+' '+en,dark,accent,trim,goods,collection}
  }
+ // Visitors can read without buying anything. Marks live for the current
+ // play session. Neither the island ledger nor the trip album is written.
+ const shelf104=[
+   {name:'两岛小旅行',kind:'海岛随笔',ink:'#205961',pages:[
+      ['借一扇窗','云瀑山上的暮色','等到夕阳贴近山稜，去云瀑山的落日廊看海。带上海岬相机，能从远处看清蓝莓岛的轮廓。','ridge'],
+      ['顺着水走','月牙湾的白天','从湾内的皮艇船屋出发，划到水色由浅转深的地方，再回到栈桥。站在桥上看，浪尖把走过的水路一点点擦掉了。','kayak'],
+      ['沿桥看云','晴川东岸的午后','从东园走上三楼，去找没有玻璃屋顶的那座花园桥。隔着花枝，能看见云的影子从一片车道滑到另一片车道。走回去的时候，换一条有顶的路，听听自己的脚步。','bridge'],
+      ['一封蓝信','中央港的黄昏','我在邮局门外写了一张明信片。寄信的人站在海这边，收信的人也站在海这边。我在地址那一栏写下「明年夏天」，把它夹回旅行手帐。','port'],
+      ['灯下等你','风谷牧场的夜晚','书店打烊前，我沿中庭绕了一圈。先闻见面包香，再听见茶盏轻轻碰在一起。你从乳坊拎着蛋糕过来，叫我别动，好让风轮在相机里转到正中。','field']
+   ]},
+   {name:'风谷的第七束麦',kind:'牧场故事',ink:'#735028',pages:[
+      ['风从哪边来','秋收前一天','早上，禾禾把六束麦子抱进了城。她在中庭摆了三束朝东、三束朝西。奶奶却说，少了一束。禾禾把小车翻了个底朝天，车里只剩一顶草帽。','field'],
+      ['面包师的口袋','炉火边','面包师打开围裙的口袋，掏出一把种子。炉子里正烤着十二根长棍，最小的一根弯成了月牙。他送给禾禾半个热面包，说种子要留到明年。','oven'],
+      ['夹在书里的风','风谷书屋','书屋里，有个孩子把一根麦芒夹进书里，当作书签。禾禾刚翻开那一页，所有的书页都哗啦啦响起来。孩子指了指门外，铜叶风轮正在转。','book'],
+      ['空着的花绳','中庭的傍晚','奶奶在风轮下系了一截空花绳。禾禾想把六束麦分出一点来补上。奶奶摇摇头，请她等一等。天井外的云变成了杏子色，绳子忽然扬了起来。','mill'],
+      ['一束看不见的麦','灯亮的时候','六束麦一起低头，又一起站直。空花绳在它们中间也弯了个腰。「第七束是风呀！」禾禾笑了。第二年，她给每个来帮忙的人都留了一根空花绳。','harvest']
+   ]},
+   {name:'小鲸的回信',kind:'贝芽绘本',ink:'#345286',pages:[
+      ['没有地址的明信片','海浪寄来的信','小鲸收到一张空白的蓝色明信片，背面只有三滴水。它把信举过水面，夕阳在水珠里画了三座金色的小岛。','isles'],
+      ['有灯的那座岛','藏在树梢的星星','小鲸游过两座小岛，在第三座岛边看见一盏蓝灯。灯里没有灯泡，只有一群举着贝壳的小螃蟹。','beacon'],
+      ['鲸尾邮戳','把浪花寄回去','小鲸把尾巴伸到海面上，轻轻拍了三下。明信片上多了一朵浪花，岸上的孩子们也收到了一阵雨。','whale']
+   ]}
+ ];
+ const marks104=[0,0,0];
+ function print104(scene,index){
+    const night=['beacon','mill','port','field'].includes(scene),dusk=night||['isles','ridge','harvest'].includes(scene);
+    const sky=night?'#203849':dusk?'#cf704d':'#88c7d3',sky2=night?'#537d90':dusk?'#ffde95':'#fbeece';
+    const landscape=['mill','field','harvest','oven','book'].includes(scene);
+    const boat=['port','kayak','bridge','ridge'].includes(scene);
+    const sun=night?'#f3e9c6':'#ffedaf';
+    const path=(d,c)=>'<path d="'+d+'" fill="'+c+'"/>';
+    const circle=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+    const stroke=(d,c,w=2)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';
+    let a='<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="插图 · '+index+'" viewBox="0 0 420 366" preserveAspectRatio="xMidYMid slice">'+
+       '<defs><linearGradient id="morning104" x1="0" x2="0" y1="0" y2="1"><stop stop-color="'+sky+'"/><stop offset="1" stop-color="'+sky2+'"/></linearGradient></defs>'+
+       '<rect width="420" height="366" fill="url(#morning104)"/>';
+    const sunX=scene==='ridge'||scene==='beacon'?101:311;
+    a+=circle(sunX,85,night?30:45,sun);
+    if(night){
+       for(let i=0;i<40;i++)a+=circle(8+R8.hash(i,5)*404,6+R8.hash(i,9)*148,.6+R8.hash(i,1)*1.2,'#ffda89')
+    }else for(const [u,v] of [[34,58],[211,122],[28,139]])a+=path('M'+u+' '+v+' q16 -9 28 -6 q18 -19 38 -3 q25 -2 42 9Z','#fff5d999');
+    for(let j=0;j<3;j++){
+       let d='M-10 310';
+       for(let i=-1;i<=43;i++){
+          const x=i*10,y=166+j*31+28*sin(i*.18+j*4)+12*cos(i*.317+j)+(landscape?0:13*sin(i*.53));
+          d+=' L'+x+' '+y.toFixed(1)
+       }
+       a+=path(d+'V370H-10Z',(landscape?['#92a782','#657e4f','#344f39']:['#729da4','#42777c','#28555c'])[j])
+    }
+    if(landscape){
+       a+=path('M-10 281Q132 208 258 256 T450 222V370H-10Z','#af7e37');
+       a+=path('M-10 287Q140 261 260 300T427 305V370H-10Z','#614b32');
+       if(scene==='oven'){
+          a+=path('M68 278V182A136 116 0 0 1 340 182V278Z','#ae5b37')+path('M97 272V180A107 89 0 0 1 311 180V272Z','#432225');
+          for(let i=0;i<9;i++)a+=path('M'+(117+20*i)+' 233 q-15 -11 5 -'+(53+i%3*12)+' q28 51 0 56Z',i%2?'#ffcd67':'#fa7438');
+          a+=path('M92 274Q135 197 227 223Q309 222 327 268Z','#f5cb73');
+          for(let j=0;j<4;j++)a+=stroke('M'+(135+j*38)+' 256 l22 -23','#a85532',8)
+       }else if(scene==='book'){
+          a+=path('M48 130Q155 99 210 141Q265 99 372 130V280Q256 249 210 289Q164 249 48 280Z','#1d4841');
+          for(let s of [-1,1]){
+             a+=path('M210 138q'+(s*46)+' -39 '+(147*s)+' -21v148q'+(-s*102)+' -25 '+(-147*s)+' 11Z','#fff5d9');
+             for(let j=0;j<8;j++)a+=stroke('M'+(210+s*23)+' '+(147+j*13)+'q'+s*43+' -14 '+s*102+' -7','#bd9c69',1.4)
+          }
+          a+=path('M232 126v121l9 -11 9 6V121Z','#ba573b')
+       }else{
+          const cx=scene==='field'?122:235;
+          a+=path('M'+(cx-38)+' 252l23 -123h29l25 123Z','#f2d9a1');
+          for(let i=0;i<8;i++)a+='<g transform="translate('+cx+' 123) rotate('+(i*45+(scene==='mill'?26:8))+')">'+path('M-4 0Q-12 -50 9 -85L23 -72Q4 -38 4 0Z',i%2?'#b26835':'#ebc66e')+'</g>';
+          a+=circle(cx,123,10,'#744533')+circle(cx,123,4,'#ffed9c');
+          a+=path('M'+(cx-10)+' 244v-24a10 10 0 0 1 20 0v24Z','#62452d')
+       }
+       for(let j=0;j<31;j++){
+          const x=j*15-7,y=292+sin(j*.45)*15+R8.hash(6,j)*35,c=j%3?'#ffdc84':'#dfac45';
+          a+=stroke('M'+x+' 370Q'+x+' 328 '+(x+9)+' '+y,c,2);
+          for(let i=0;i<3;i++)a+=path('M'+(x+7-i)+' '+(y+i*7)+' q-8 -3 -7 -13q8 3 7 13q3 -11 11 -11q-2 8 -11 11',c)
+       }
+    }else{
+       a+=path('M-5 235Q130 221 232 235T430 231V370H-5Z',night?'#244660':'#27788c');
+       for(let j=0;j<75;j++){
+          const x=R8.hash(j,17)*444-12,y=239+R8.hash(j,18)*125;
+          a+=stroke('M'+x+' '+y+' q15 -3 32 0',j%3?'#bfeddf80':'#fbd7a486',1.5)
+       }
+       if(scene==='bridge'){
+          a+=stroke('M-6 202Q199 65 426 202','#f0d8ad',9)+stroke('M-7 191H426','#70482f',13);
+          for(let i=0;i<=16;i++){
+             const x=i*26,y=130+69*((x-210)/214)**2;
+             a+=stroke('M'+x+' '+y+'V188','#faeacf',3)
+          }
+       }
+       if(scene==='port'||scene==='beacon'){
+          a+=path('M40 258L54 110H84L98 258Z','#f8ead3')+path('M35 120L68 87L102 120Z','#a44432')+path('M51 153H88L91 177H48Z','#c75740');
+          a+=circle(69,134,10,'#ffffc5')+path('M69 135L420 70V160Z','#fff6ca44')
+       }
+       if(boat){
+          const X=scene==='kayak'?104:235;a+='<g transform="translate('+X+' 281)">'+path('M-65 0Q0 9 71 -2L45 17H-48Z','#dc723b');
+          if(scene==='kayak')a+=stroke('M-26 -41L32 12','#fbeabc',5)+circle(-4,-15,11,'#193d4f');
+          else a+=path('M-43 -9L0 -112V-9Z','#f8e8c3')+path('M8 -9V-91L53 -9Z','#ffb76b');
+          a+='</g>'
+       }else{
+          a+=path('M61 285Q73 190 193 202C266 205 282 271 347 248Q346 218 378 209Q385 236 368 246Q404 244 399 274Q369 282 347 262Q207 333 94 306Z','#94c7d4');
+          a+=path('M66 283Q98 334 269 290Q150 297 90 259Z','#ffedd3')+circle(119,250,5,'#122f39');
+          for(let j=0;j<3;j++)a+=path('M'+(153+j*22)+' '+(178-26*(j%2))+'q-16 -5 0 -30q16 25 0 30','#cdefff');
+          if(scene==='isles')a+=path('M168 246l91 -22 10 49 -89 19Z','#f4dfaa')+stroke('M168 246l51 16 40 -38','#be814d',2)
+       }
+    }
+    return a+'</svg>'
+ }
+ function read104(ctx,shop,start=0){
+    let i=start;
+    const book=shelf104[i];let j=marks104[i];
+    const draw=()=>{
+       const [title,sub,body,picture]=book.pages[j],n=book.pages.length;
+       const ui='<div class="book104" style="--cover104:'+book.ink+'"><div class="choose104">'+shelf104.map((b,k)=>
+          '<button type="button" aria-pressed="'+(i===k)+'" data-volume104="'+k+'">'+b.name+'</button>').join('')+
+          '</div><div class="spread104"><div class="plate104">'+print104(picture,title)+'</div>'+
+          '<article aria-live="polite"><small>'+book.kind+'　/　'+sub+'</small><h3>'+title+'</h3><p>'+body+'</p>'+
+          '<div class="folio104No">'+(j+1)+'　/　'+n+'</div></article></div>'+
+          '<div class="turn104"><button id="put104">合上书</button><button id="prev104"'+(j===0?' disabled':'')+'>上一页</button>'+
+          '<button id="next104">'+(j===n-1?'回到首页':'下一页')+'</button></div></div>';
+       Trips.menu(shop.name+' · 阅读角',ui,{},'folio104');
+       $('sheet').classList.add('folio104');
+       const root=$('content').querySelector('.book104');
+       for(const el of root.querySelectorAll('[data-volume104]'))el.onclick=()=>read104(ctx,shop,+el.dataset.volume104);
+       const turn=d=>{if(!j&&d<0)return;j=(j+n+d)%n;marks104[i]=j;draw()};
+       $('put104').onclick=closeSheet;$('prev104').onclick=()=>turn(-1);$('next104').onclick=()=>turn(1);
+       root.tabIndex=-1;root.focus({preventScroll:true});
+       root.onkeydown=e=>{
+          if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();e.stopPropagation();turn(e.key==='ArrowRight'?1:-1)}
+       };
+       const page=root.querySelector('.spread104');
+       let down=null;
+       page.onpointerdown=e=>{down=[e.clientX,e.clientY];page.setPointerCapture?.(e.pointerId)};
+       page.onpointercancel=()=>{down=null};
+       page.onpointerup=e=>{
+          if(!down)return;
+          const x=e.clientX-down[0],y=e.clientY-down[1];down=null;
+          if(abs(x)>35&&abs(x)>1.6*abs(y))turn(x<0?1:-1)
+       }
+    };
+    draw()
+ }
+ function library104(ctx,shop){
+    return ctx.kind==='culture'&&(shop.style==='books'||shop.style==='print')
+ }
  // Determine the complete body envelope once, independent of graphics quality.
  // A clear central approach leads to the sales island or the game controls.
  function plan(ctx){
     const {id,town,kind,seed,W,D,box,action}=ctx;
-    const brand=identity(ctx);
+    const brand=ctx.inner104?GalleriaArcade104.identity(ctx,identity(ctx),families):identity(ctx);
     const {name,type,index,style}=brand,x=W*.5;
     const play=kind==='play',food=kind==='food'||kind==='cafe';
     const variant=Math.floor(R8.hash(seed+541*town.index,index+(ctx.ordinal||0))*5);
@@ -130,7 +274,7 @@ const GalleriaShops10=(()=>{
     const z=-D*(play?.618:food?.591:[.534,.584,.632,.564,.512][variant]);
     const w=play?3.48:clamp(W*.305,3.7,5.72);
     const bay=x*.715,sideW=min(3.44,x*.39),sideD=clamp(D*.246,2.19,3.45);
-    const sz=-D*(food?.465:play?.486:.53);
+    const sz=ctx.inner104?-Math.max(D*(food?.465:play?.486:.53),3.77+sideD*.5):-D*(food?.465:play?.486:.53);
     const front=(door+x)/2,win=min(4.32,x-door-.91);
     const stop=[0,z+1.82],other=[bay,sz+sideD*.5+.82];
     const sign=play?['转动星环','挑战灯阵','飞鱼越浪','放映与选片'][index%4]:
@@ -164,7 +308,70 @@ const GalleriaShops10=(()=>{
        if(kind==='tech'||kind==='culture')return screen(ctx,shop,kind==='tech'?0:3,true);
        return sit(ctx,shop)
     });
+    if(library104(ctx,shop)){
+       shop.read104=[-bay,other[1]];
+       action(...shop.read104,1.61,name+' · 翻阅小书',()=>read104(ctx,shop))
+    }
     return shop
+ }
+ // One shared, folded first spread for all reading desks. This uses a
+ // real printed surface with two curved blocks of pages on a sloped cradle.
+ let folioPaper104;
+ function deskBook104(g,x,u,B){
+    if(!folioPaper104){
+       const atlas=R8.canvasTexture(1024,652,p=>{
+          p.fillStyle='#faf0d6';p.fillRect(0,0,1024,652);
+          p.fillStyle='#163e35';p.font='bold 48px "Songti SC",serif';p.fillText('两岛小旅行',77,111);
+          p.fillStyle='#a26c39';p.font='bold 23px Georgia,serif';p.fillText('T W I N    I S L A N D S',78,159);
+          p.fillRect(78,187,344,3);p.fillRect(78,552,344,2);
+          p.font='500 25px "Songti SC",serif';p.fillStyle='#42372a';
+          const text=shelf104[0].pages[0][2];
+          for(let j=0;j<4;j++)p.fillText(text.slice(j*13,(j+1)*13),78,259+55*j);
+          p.font='italic 23px Georgia';p.fillText('01',241,597);
+          p.fillStyle='#efd3a5';p.fillRect(561,60,408,486);
+          p.fillStyle='#c5683d';p.beginPath();p.arc(822,172,65,0,PI*2);p.fill();
+          for(let j=0;j<4;j++){
+             p.fillStyle=['#8a9e81','#557b6b','#275f5e','#124759'][j];p.beginPath();p.moveTo(561,545);
+             for(let i=0;i<=408;i+=4)p.lineTo(561+i,254+65*j+41*sin(.013*i+j)+18*cos(i*.044+.26*j));
+             p.lineTo(969,545);p.fill()
+          }
+          p.fillStyle='#fff3cd';p.beginPath();p.moveTo(651,483);p.lineTo(722,351);p.lineTo(722,483);p.fill();
+          p.beginPath();p.moveTo(732,482);p.lineTo(732,389);p.lineTo(796,482);p.fill();
+          p.fillStyle='#d79b57';p.fillRect(645,491,159,11);
+          p.fillStyle='#305348';p.font='600 24px "Songti SC",serif';p.fillText('云瀑山上的暮色',673,596)
+       },'两岛小旅行 · 扉页');
+       folioPaper104=new T.MeshBasicMaterial({map:atlas,side:T.DoubleSide,toneMapped:false});
+       folioPaper104.name='翻阅台 · 插画扉页';folioPaper104.userData.hasShopFill=true
+    }
+    const {panel,face,black,gold,glow}=B,xyz=[],uv=[],indices=[];
+    panel(x,1.026,u+.11,1.13,.094,.825,black);
+    for(const hand of [-1,1]){
+       const page=(t,j,dh=0)=>[x+hand*(.009+.483*t),1.124+.075*sin(t*2.86)+.194*j+dh,u+.497-.746*j];
+       for(let i=0;i<=14;i++){
+          const t=i/14,n=xyz.length/3;
+          for(let j=0;j<2;j++){xyz.push(...page(t,j));uv.push((1+hand*t)/2,j)}
+          if(i){
+             const tri=[n-2,n,n+1,n-2,n+1,n-1];indices.push(...(hand>0?tri:tri.reverse()));
+             const s=(i-1)/14;
+             for(let layer=0;layer<4;layer++){
+                const h=-.011*layer;
+                face(page(s,0,h-.011),page(t,0,h-.011),page(t,0,h),page(s,0,h),layer%2?0xddd1b5:0xf7e9c8)
+             }
+             face(page(s,0,-.052),page(t,0,-.052),page(t,1,-.052),page(s,1,-.052),black)
+          }
+       }
+       face(page(1,0,0),page(1,1,0),page(1,1,-.05),page(1,0,-.05),gold);
+       panel(x+hand*.275,1.163,u+.122,.171,.032,.753,black,[.254,0,0]);
+       panel(x+hand*.308,1.112,u-.175,.128,.244,.125,gold)
+    }
+    panel(x,1.187,u+.121,.031,.031,.775,black,[.254,0,0]);
+    const shape=new T.BufferGeometry();shape.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    shape.setAttribute('uv',new T.Float32BufferAttribute(uv,2));shape.setIndex(indices);shape.computeVertexNormals();
+    R8.draw(g,shape,folioPaper104,'两岛小旅行 · 试阅',false);
+    for(const s of [-1,1])panel(x+.395*s,1.348,u-.593,.051,.756,.068,gold);
+    panel(x,1.824,u-.592,1.096,.483,.094,black);
+    panel(x,1.603,u-.531,1.035,.019,.023,glow);
+    R8.plaque(g,x,1.835,u-.535,'翻阅小书','READ HERE',.982,0,{bg:'#254e45',rim:'#e5c17a',ink:'#fff8dd'})
  }
  // A full store does not allocate stock until a visitor is near that unit.
  // Choosing a product on the shelf and using the counter action hit the same sale.
@@ -353,7 +560,7 @@ const GalleriaShops10=(()=>{
     if(lettering)return lettering;
     const names=Object.values(tenants).flat().map(b=>b.name+b.en+b.type);
     const labels=Object.values(civicSpec.items).map(b=>b.name);
-    const bank='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 /·×岛币菜单海岛'+names.join('')+
+    const bank=GalleriaArcade104.alphabet+'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 /·×岛币菜单海岛'+names.join('')+
        families.flat().join('')+houses.flat().join('')+labels.join('')+Object.values(neighbourhoods).join('');
     const marks=[...new Set(bank)],n=24,px=56,cap=41,rows=Math.ceil(marks.length/n),width=n*px,height=rows*px;
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -474,7 +681,7 @@ const GalleriaShops10=(()=>{
  function draw(ctx,shop,g,m,detail){
     const {W,D,kind,seed}=ctx,{brand,z,w,bay,sz,sideW,sideD,door,front,win,food,play,variant,style}=shop;
     const {dark,accent,trim,index}=brand,X=W/2;
-    const gate=fronts[kind][(variant+index)%5];
+    const gate=ctx.inner104?.prime?0:fronts[kind][(variant+index)%5];
     const floorTone=[0xd6cdbb,0xd2bab0,0x788491,0xddc292,0xd2cabe][variant];
     const wallTone=play?0x30303f:variant===2?0x98abb3:variant===4?0xe4d0ba:0xeee0c9;
     const glow=light(play?trim:0xffdf9b),gold=metal(trim),black=timber(dark),pale=stone(wallTone);
@@ -544,6 +751,7 @@ const GalleriaShops10=(()=>{
        dot(x,y-.199,u,r*.62,.046,gold,11)
     }
     function hero(s){
+       if(ctx.inner104?.prime&&ctx.inner104.prime!==4)return GalleriaArcade104.vitrine(ctx,shop,{panel,face,rod,metal,timber,light,stone,wall,arc,model:m,group:g,finish},s,detail);
        const x=front*s,u=-1.003,y=.43,tint=s<0?accent:trim;
        if(!detail){
           panel(x,y/2,u,win,y,1.25,black);
@@ -893,6 +1101,7 @@ const GalleriaShops10=(()=>{
           }else for(let i=0;i<16;i++)face(p(i,0,0),p(i+1,0,0),p(i+1,0,.023),p(i,0,.023),glow)
        }
     }
+    if(ctx.inner104&&!detail)GalleriaArcade104.exterior(ctx,shop,{panel,wall,face,rod,tile,metal,timber,light,stone,glass,group:g,model:m,arc});
     function emblem(s,x,width){
        if(gate===1||gate===2||gate===4)return;
        const count=3+(index+ctx.town.index+variant)%6;
@@ -1157,6 +1366,7 @@ const GalleriaShops10=(()=>{
           panel(x,.46,u,sideW-.128,.873,sideD-.125,variant%2?black:pale);
           panel(x,.923,u,sideW,.103,sideD,gold);
           wall(x,.764,u+sideD*.5-.045,sideW-.164,.032,glow);
+          if(shop.read104&&x<0)deskBook104(g,x,u,{panel,face,black,gold,glow});
           if(play&&x<0){
              panel(x,1.614,u-.357,sideW,1.271,.742,black);
              wall(x,1.649,u+.022,sideW-.289,.862,light(accent));
@@ -1190,6 +1400,7 @@ const GalleriaShops10=(()=>{
              }else if(style==='optic'||style==='diving'){
                 boardTripod(a,.978,b,i===1?-1:1,0x437fb0)
              }else if(style==='books'||style==='print'){
+                if(shop.read104&&i===1)continue;
                 for(let j=0;j<4;j++){
                    panel(a,1.026+.089*j,b,.396,.076,.568,fabric([accent,trim,dark,linen][(i+j)%4]),[0,i*.044,0]);
                    wall(a,1.026+.089*j,b+.315,.261,.032,gold)
@@ -1709,6 +1920,7 @@ const GalleriaShops10=(()=>{
        mode=i%4;show=[orbiter,echo,leap,cinema][mode]();
        const row=show.buttons;
        if(!rear)row.push(['KeyC','换玩法',()=>change(mode+1)]);
+       else if(library104(ctx,shop))row.push(['KeyQ','翻阅小书',()=>read104(ctx,shop)]);
        row.push(['KeyE','离开',()=>Trips.leave(true)]);
        s.buttons=row;
        if(Trips.active===s){Trips.panel(row);drawNow()}
@@ -1719,6 +1931,7 @@ const GalleriaShops10=(()=>{
     change(mode);
     s.enter=drawNow;
     s.tick=dt=>{
+       if(state.modal==='folio104')return;
        show.update?.(dt);
        if(s.t-stamp>=.032)drawNow()
     };

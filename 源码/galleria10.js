@@ -55,12 +55,13 @@ const Galleria10=(()=>{
           }else for(const u of a.units)area(u.x,u.z,u.rx,u.rz,u.garden?'#a8c59e':'#f6ead4');
           for(const f of a.shops){
              if(f.k!==k||abs(f.x-P.x)>97||abs(f.z-P.z)>97)continue;
-             path(storeShape(f),retailColour[f.ctx.kind],'#fff4da',1.6)
+             path(storeShape(f),retailColour[f.ctx.kind],f.ctx.inner104?'#6e492c':'#fff4da',f.ctx.inner104?2:1.6)
           }
+          for(const b of GalleriaArcade104.stalls(a,k))mark(a.x+b.u,a.z+b.v,'#a14124',''+b.number);
           for(const c of a.cores){
              const p=c.calls[k],e=c.belts[0];
              area(e.x,e.z,abs(e.s)>.5?7.8:2.36,abs(e.s)>.5?2.36:7.8,'#f0bd69');
-             mark(p.x,p.z,'#245b57','↕')
+             mark(c.shaft.x,c.shaft.z,'#245b57','↕')
           }
           if(k&&a.flight){
              const p=a.flight;
@@ -102,6 +103,13 @@ const Galleria10=(()=>{
     return true
  }
  function door(f){
+    if((state.joined||state.peer||state.seat)&&typeof CityWalk104!=='undefined'){
+       const aim={...f.ctx.at(0,0,1.46),yaw:-f.ctx.angle,pitch:-.05};
+       const site=CityWalk104.doorSite(aim);
+       if(!site){toast('店门前暂时有人，稍等一会儿。');return false}
+       if(Trips.active)Trips.leave(true);
+       return arriveAt103('pin',{...aim,...site},letter(f.o.index)+'馆 '+(f.k+1)+'F　·　'+f.shop.name)
+    }
     return visit(f.ctx.at(0,0,1.46),-f.ctx.angle,letter(f.o.index)+'馆 '+(f.k+1)+'F　·　'+f.shop.name)
  }
  function court(o,k){
@@ -151,9 +159,9 @@ const Galleria10=(()=>{
     const b=m.links[+index];
     return !!b&&bridge(m,b.fromWing,b)
  }
- function guide(m,o=nearWing(m)||m.gate.wing,k=max(0,levelAt(o,P.x,P.y,P.z))){
+ function guide(m,o=nearWing(m)||m.gate.wing,k=max(0,levelAt(o,P.x,P.y,P.z)),detail=false){
     const style=m.style,area=m.wings;
-    let detail=false,zoomed=false;
+    let zoomed=false;
     const l=min(...area.map(a=>a.l))-26,t=min(...area.map(a=>a.t))-26;
     const W=max(...area.map(a=>a.r))-l+26,D=max(...area.map(a=>a.b))-t+26;
     const field=(x,z,w,d,fill,r=3)=>'<rect x="'+(x-l-w/2)+'" y="'+(z-t-d/2)+'" width="'+w+'" height="'+d+'" fill="'+fill+'" rx="'+r+'"/>';
@@ -163,9 +171,9 @@ const Galleria10=(()=>{
        '<div class="gaBody"><div class="gaWest"><div class="gaBoard"><div class="gaPan"><div class="gaPlot" style="--gaRatio:'+W/D+';aspect-ratio:'+W+'/'+D+'"><svg id="gaMap" viewBox="0 0 '+W+' '+D+'" aria-label="各馆与三楼连桥"></svg>'+area.map(zone).join('')+'</div></div><span>北 ↑</span><button id="gaZoom" hidden>放大</button><button id="gaPlan">看本层</button></div>'+
        '<div class="gaLegend" id="gaLegend"><i></i>所选馆　<i></i>三层连桥　<i></i>当前位置</div>'+
        '<div id="gaSteps"></div><div class="gaQuick"><button id="gaEntry">首层正门</button><button id="gaMain">主中庭</button><button id="gaSky">过街天桥</button>'+(m.passage?'<button id="gaB1">地下展廊</button>':'')+'</div></div>'+
-       '<div class="gaEast"><div class="gaTools"><input id="gaSearch" type="search" placeholder="在全场找店、餐饮或活动" aria-label="全场搜索"><select id="gaFilter" aria-label="按业态筛选"><option value="">全部业态</option>'+
+       '<div class="gaEast"><div class="gaTools"><input id="gaSearch" type="search" placeholder="搜店名、商品或活动" aria-label="全场搜索"><select id="gaFilter" aria-label="按业态筛选"><option value="">全部业态</option><option value="inner104">内街商铺</option><option value="reading104">阅读角</option>'+
        Object.entries(kinds).map(([key,k])=>'<option value="'+key+'">'+k+'</option>').join('')+'</select></div>'+
-       '<div class="gaLine" id="gaLine"></div><div id="gaRows"></div></div></div>';
+       '<div class="gaLine" id="gaLine"></div><div id="gaStalls104" aria-label="中庭岛亭"></div><div id="gaRows"></div></div></div>';
     sheet('gallery10',m.title+' · '+m.theme,html);
     const card=$('sheet');card.classList.add('gallery10');card.style.setProperty('--gaInk',hexColour(style.ink));
     const search=$('gaSearch'),filter=$('gaFilter'),items=$('gaRows');
@@ -200,7 +208,7 @@ const Galleria10=(()=>{
     }
     function floorMap(all){
        const pad=8,fw=o.W+2*pad,fd=o.D+2*pad;
-       const path=(points,c,edge='#fffdf8')=>'<polygon fill="'+c+'" stroke="'+edge+'" stroke-width=".51" points="'+points.map(([u,v])=>(u+o.rx+pad)+','+(v+o.rz+pad)).join(' ')+'"/>';
+       const path=(points,c,edge='#fffdf8',stroke=.51)=>'<polygon fill="'+c+'" stroke="'+edge+'" stroke-width="'+stroke+'" points="'+points.map(([u,v])=>(u+o.rx+pad)+','+(v+o.rz+pad)).join(' ')+'"/>';
        const shape=(x,z,w,d,c)=>path([[x-w,z-d],[x+w,z-d],[x+w,z+d],[x-w,z+d]],c);
        const dot=(x,z,r,c)=>'<circle cx="'+(x+o.rx+pad)+'" cy="'+(z+o.rz+pad)+'" r="'+r+'" fill="'+c+'"/>';
        const scale=max(.67,fw/160);
@@ -208,16 +216,16 @@ const Galleria10=(()=>{
        if(k)for(const h of o.holes)plan+=path(h.path,'#aac9bf','#669f91');
        for(const [index,f] of o.shops.entries())if(f.k===k){
           const c=all.includes(f)?retailColour[f.ctx.kind]:'#d2d4cc';
-          const title=address(f)+' '+f.shop.name+' · '+f.shop.type;
+          const title=address(f)+' '+f.shop.name+' · '+GalleriaArcade104.zone(f)+' · '+f.shop.type;
           const size=min(4.437,1.637*min(f.rx,f.rz));
           const marker=zoomed?'<text x="'+(f.x-o.x+o.rx+pad)+'" y="'+(f.z-o.z+o.rz+pad)+'" font-size="'+size+'">'+address(f)+'</text>':'';
           plan+='<g class="gaBay" role="button" tabindex="0" aria-label="'+title+'" data-shop="'+index+'"><title>'+title+'</title>'+
-             path(storeShape(f).map(([x,z])=>[x-o.x,z-o.z]),c)+
+             path(storeShape(f).map(([x,z])=>[x-o.x,z-o.z]),c,f.ctx.inner104?'#77502d':'#fffdf8',f.ctx.inner104?.91:.51)+
              dot(f.ctx.x-o.x,f.ctx.z-o.z,.864*scale,'#fffff4')+marker+'</g>'
        }
        for(const c of o.cores){
           const e=c.belts[0];
-          plan+=shape(e.x-o.x,e.z-o.z,e.s?7.8:2.28,e.s?2.28:7.8,'#e8ab4d')+dot(c.lift.x-o.x,c.lift.z-o.z,2.66*scale,'#245b57')
+          plan+=shape(e.x-o.x,e.z-o.z,e.s?7.8:2.28,e.s?2.28:7.8,'#e8ab4d')+dot(c.shaft.x-o.x,c.shaft.z-o.z,2.66*scale,'#245b57')
        }
        if(k&&o.flight){const c=o.flight;plan+=shape(c.base.x-o.x,c.base.z-o.z,c.angle?7.8:2.31,c.angle?2.31:7.8,'#e8ab4d')}
        if(k===2)for(const d of o.doors){
@@ -225,7 +233,19 @@ const Galleria10=(()=>{
           const u=v?f*(o.leaf?Math.abs(o.frames[k-1].span(d.offset)[f<0?0:1]):o.rx):d.offset,z=v?d.offset:f*o.rz;
           plan+=shape(u,z,v?3.21:d.width/2,v?d.width/2:3.21,'#a77831')
        }
-       if(levelAt(o,P.x,P.y,P.z)===k)plan+=dot(P.x-o.x,P.z-o.z,3.6*scale,'white')+dot(P.x-o.x,P.z-o.z,2.63*scale,'#db493b');
+       const booths=GalleriaArcade104.stalls(o,k);
+       if(levelAt(o,P.x,P.y,P.z)===k){
+          const x=P.x-o.x,z=P.z-o.z,atBooth=booths.some(b=>hypot(x-b.u,z-b.v)<6.7*scale);
+          const ring=atBooth?7.41:3.6;
+          plan+='<g pointer-events="none">'+dot(x,z,ring*scale,'white')+dot(x,z,(ring-.902)*scale,'#db493b')+'</g>'
+       }
+       for(const b of booths){
+          const x=b.u+o.rx+pad,z=b.v+o.rz+pad,r=min(5.72,max(2.25,(zoomed?2.19:3.28)*scale));
+          const title=b.label+'　'+b.goods.map(t=>civicSpec.items[t].name).join('、');
+          plan+='<g class="gaBay gaBooth104" data-stall="'+b.number+'" tabindex="0" role="button" aria-label="'+title+'"><title>'+title+'</title>'+
+             '<circle cx="'+x+'" cy="'+z+'" r="'+r+'" fill="#a14124" stroke="#fff6d6" stroke-width=".56"/>'+
+             '<text x="'+x+'" y="'+z+'" font-size="'+r*1.37+'">'+b.number+'</text></g>'
+       }
        fitMap(fw,fd);
        board.setAttribute('viewBox','0 0 '+fw+' '+fd);board.innerHTML=plan;
        for(const el of board.querySelectorAll('[data-shop]')){
@@ -234,13 +254,20 @@ const Galleria10=(()=>{
              if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();el.onclick()}
           }
        }
-       legend.innerHTML='<i></i>电梯　<i></i>扶梯　<i></i>当前位置'+(zoomed?'　·　拖动查看':'')
+       for(const el of board.querySelectorAll('[data-stall]')){
+          const p=booths[Number(el.dataset.stall)-1];
+          el.onclick=()=>GalleriaArcade104.visit(p.id);
+          el.onkeydown=e=>{
+             if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();el.onclick()}
+          }
+       }
+       legend.innerHTML='<i></i>电梯　<i></i>扶梯　<i></i>当前位置'+(o.shops.some(f=>f.k===k&&f.ctx.inner104)?'　棕边为内街':'')+(booths.length?'　<span class="gaBoothKey104">❶ 岛亭</span>':'')+(zoomed?'　·　拖动查看':'')
     }
     function display(){
        const query=search.value.trim().toLowerCase(),kind=filter.value,all=query||kind;
        const near=nearWing(m);
-       const shown=all?m.shops.filter(f=>(!kind||kind===f.ctx.kind)&&(!query||
-          [f.shop.name,f.shop.type,f.shop.brand.en,kinds[f.ctx.kind],letter(f.o.index)+'馆',(f.k+1)+'F',f.shop.play?'游艺 影院 放映 游戏':'',f.shop.food?'餐饮 美食':''].join(' ').toLowerCase().includes(query))):o.shops.filter(f=>f.k===k);
+       const shown=all?m.shops.filter(f=>(!kind||(kind==='inner104'?!!f.ctx.inner104:kind==='reading104'?!!f.shop.read104:kind===f.ctx.kind))&&(!query||
+          [f.shop.name,f.shop.type,f.shop.brand.en,...f.shop.brand.goods.map(t=>civicSpec.items[t].name),kinds[f.ctx.kind],GalleriaArcade104.zone(f),f.shop.read104?'阅读角 翻阅小书 两岛小旅行 小鲸的回信 风谷的第七束麦':'',letter(f.o.index)+'馆',(f.k+1)+'F',f.shop.play?'游艺 影院 放映 游戏':'',f.shop.food?'餐饮 美食':''].join(' ').toLowerCase().includes(query))):o.shops.filter(f=>f.k===k);
        const mark=m.links.filter(b=>b.fromWing===o||b.toWing===o);
        const sub=m.links.map(b=>field(b.x,b.z,2*b.rx,2*b.rz,'#b88946',1));
        const building=area.map(a=>{
@@ -262,11 +289,31 @@ const Galleria10=(()=>{
        $('gaVisit').onclick=()=>court(o,k);
        for(const b of card.querySelectorAll('[data-ga-floor]'))b.onclick=()=>select(o,+b.dataset.gaFloor);
        $('gaLine').textContent=(all?'全场':letter(o.index)+' 馆　'+(k+1)+'F')+'　·　'+shown.length+' 间店　　点店名到门口';
+       const kiosks=$('gaStalls104'),row=GalleriaArcade104.stalls(o,k);
+       const choices=kind?[]:query?m.booths104.filter(p=>[p.name,p.label,p.zone,p.wing+'馆',p.floor+'F',...p.goods.map(t=>civicSpec.items[t].name)].join(' ').toLowerCase().includes(query)):row;
+       kiosks.hidden=!choices.length;kiosks.replaceChildren();
+       if(choices.length){
+          const caption=document.createElement('b');
+          caption.textContent=m.market.name+' · 岛亭';kiosks.append(caption);
+          for(const p of choices){
+             const button=document.createElement('button');
+             button.dataset.gaStall=p.id;button.textContent=(query?p.wing+'馆 '+p.floor+'F　':'')+p.number+' 号亭';
+             button.title=p.label+'　'+p.goods.map(t=>civicSpec.items[t].name).join('、');
+             button.onclick=()=>GalleriaArcade104.visit(p.id);
+             if(detail&&p.k===k&&p.wingIndex===o.index){
+                const icon=board.querySelector('[data-stall="'+p.number+'"]');
+                button.onmouseenter=button.onfocus=()=>icon?.classList.add('active');
+                button.onmouseleave=button.onblur=()=>icon?.classList.remove('active')
+             }
+             kiosks.append(button)
+          }
+          if(query)$('gaLine').textContent='全场　·　'+shown.length+' 间店，'+choices.length+' 座岛亭';
+       }
        const fr=document.createDocumentFragment();
        for(const f of shown){
           const b=document.createElement('button');
           const number=zoomed&&f.o===o&&f.k===k?'<em style="background:'+retailColour[f.ctx.kind]+'">'+address(f)+'</em>':'';
-          b.innerHTML='<span>'+number+letter(f.o.index)+' · '+(f.k+1)+'F</span><b>'+f.shop.name+'</b><small>'+f.shop.type+'</small><i>↗</i>';
+          b.innerHTML='<span>'+number+letter(f.o.index)+' · '+(f.k+1)+'F</span><b>'+f.shop.name+'</b><small>'+(f.ctx.inner104?'内街 · ':'')+(f.shop.read104?'阅读角':f.shop.type)+'</small><i>↗</i>';
           b.onclick=()=>door(f);
           if(detail&&f.o===o&&f.k===k){
              const plot=board.querySelector('[data-shop="'+o.shops.indexOf(f)+'"]');
@@ -277,7 +324,7 @@ const Galleria10=(()=>{
        }
        if(!shown.length){
           const p=document.createElement('p');
-          p.textContent=all?'没找到这家店，试试其他名称或业态。':'这里是换乘厅。可用上方筛选器查看全场店铺。';
+          p.textContent=choices.length?(query?'选亭号即可到柜台前。':'这里是换乘厅。选择岛亭编号可以到柜台前。'):all?'没找到这家店，试试其他名称或业态。':'这里是换乘厅。可用上方筛选器查看全场店铺。';
           fr.append(p)
        }
        items.replaceChildren(fr);items.scrollTop=0

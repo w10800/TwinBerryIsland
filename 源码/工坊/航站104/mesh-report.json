@@ -1,0 +1,85 @@
+{
+  "flight": {
+    "vertices": 1378,
+    "triangles": 1184,
+    "minArea": 2.3494375345489755e-05,
+    "lower": 0.0,
+    "upper": 0.9541642069816589,
+    "slots": [
+      "deep",
+      "edge",
+      "ink",
+      "navy",
+      "pad",
+      "suede",
+      "trim",
+      "wood"
+    ]
+  },
+  "trolley": {
+    "vertices": 2432,
+    "triangles": 1508,
+    "minArea": 3.215994417547259e-05,
+    "lower": 0.0,
+    "upper": 1.0795137882232666,
+    "slots": [
+      "deep",
+      "edge",
+      "navy",
+      "rubber",
+      "signal",
+      "trim"
+    ]
+  },
+  "kiosk": {
+    "vertices": 1534,
+    "triangles": 1148,
+    "minArea": 9.799924711718832e-06,
+    "lower": 0.0,
+    "upper": 1.7404999732971191,
+    "slots": [
+      "deep",
+      "edge",
+      "glass",
+      "glass2",
+      "ink",
+      "navy",
+      "pearl",
+      "port",
+      "trim",
+      "window"
+    ]
+  },
+  "arch": {
+    "vertices": 3192,
+    "triangles": 2532,
+    "minArea": 4.0598803671200444e-05,
+    "lower": 0.0,
+    "upper": 2.6540000438690186,
+    "slots": [
+      "deep",
+      "gold",
+      "ink",
+      "navy",
+      "pearl",
+      "port",
+      "trim"
+    ]
+  },
+  "scanner": {
+    "vertices": 4006,
+    "triangles": 2568,
+    "minArea": 6.6599809356131e-05,
+    "lower": 0.0,
+    "upper": 2.0185000896453857,
+    "slots": [
+      "edge",
+      "gold",
+      "navy",
+      "pearl",
+      "port",
+      "rubber",
+      "trim"
+    ]
+  }
+}

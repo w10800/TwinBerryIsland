@@ -1008,12 +1008,26 @@ const Quarters9=(()=>{
   }
   // All generated meshes share a building-local origin to retain sub-centimetre
   // interior reveals on the far side of the island. Bodies remain in world space.
+  // The backs of the lift cores are exposed on the stepped garden floors.
+  // The same cedar fins and bronze reveals appear from the street and inside.
+  function gardenLift104(place,h){
+     const half=2.0815;
+     place(0,h*.5,0,half*2,h,.063,0x454f4d);
+     for(const sign of [-1,1]){
+        place(sign*1.966,h*.5,-.048,.127,h,.085,0x867763);
+        place(sign*1.366,h*.5,-.051,.062,h-.276,.077,F.warm);
+        place(sign*.68,h*.5,-.044,1.283,h-.302,.068,0x586965)
+     }
+     for(let i=-6;i<=6;i++)place(i*.197,(h-.32)*.5+.153,-.089,.078,h-.32,.061,0xb69c71);
+     for(const y of [.102,h-.102])place(0,y,-.063,3.852,.135,.127,0x88755b)
+  }
   function frameFor(f,m){
     const b=f.b,dx=f.x-b.x,dz=f.z-b.z,ox=dx*b.cc-dz*b.ss,oz=dx*b.ss+dz*b.cc,oy=f.y;
     const p=([x,y,z])=>[ox+x,oy+y,oz+z];
     function hit(x,z,w,d,lo,hi,kind='wall',turn=0){
       if(m||w<=0||d<=0||hi<=lo)return;
       if(f.collect&&lo<.51&&hi>.166)f.areas.push([x,z,w,d]);
+      if(f.collect&&f.profiles104)f.profiles104.push([x,z,w,d,lo,hi,kind,turn]);
       const pt=point(f,x,z);
       bodyAt(pt.x,pt.z,w,d,oy+lo,oy+hi,kind,(b.angle+turn)/rad)
     }
@@ -2989,7 +3003,7 @@ const Quarters9=(()=>{
       }
     }
     function blind(left,right,z,w){
-      if(!m)return;
+      if(!m){if(f.collect&&f.profiles104)(f.curtains104??=[]).push([left,right,z,w]);return}
       for(let s of [-1,1]){
         const x=s<0?left:right,h=H-.097;
         const vertex=(u,v)=>{
@@ -3303,6 +3317,7 @@ const Quarters9=(()=>{
       const level=f.level;
       way(0,z+1.29);
       if(!m)return;
+      if(f.type==='sky')gardenLift104((x,y,v,w,h,d,c)=>box(x,y,rear+v-.035,w,h,d,c,c===F.warm?lamp:walnut),height);
       box(0,1.344,z+.021,2.357,2.698,.128,F.dark,bronze);
       for(let i of [-1,1]){
         box(i*.522,1.279,z+.119,1.023,2.556,.072,trim,bronze);
@@ -3626,9 +3641,201 @@ const Quarters9=(()=>{
       }
     }
   }
+  // A view through the lake-facing windows. The floor plan emits a compact
+  // second representation while recording its walls and furniture. Its
+  // openings, sides, level and footprints are the real ones. We never add a
+  // second collision body or allocate an offscreen room texture.
+  const streetRooms104=(()=>{
+    const blocksWithWindows=[],base=new T.BoxGeometry(1,1,1);
+    const roomMat=new T.MeshLambertMaterial({color:0xffffff});
+    roomMat.name='榕荫里 · 窗内进深';
+    roomMat.customProgramCacheKey=()=> 'hood-room-depth-104';
+    roomMat.onBeforeCompile=sh=>{
+      sh.uniforms.hoodDusk=nightMix;
+      sh.vertexShader='attribute float roomLight104;varying vec2 roomShade104;\n'+
+        sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+          roomShade104=vec2(roomLight104,position.y+.5);`);
+      sh.fragmentShader='uniform float hoodDusk;varying vec2 roomShade104;\n'+
+        sh.fragmentShader.replace('#include <opaque_fragment>',`
+          float warm104=max(0.,roomShade104.x);
+          float gain104=.66+.25*roomShade104.y;
+          vec3 key104=mix(vec3(.24,.29,.32),vec3(1.,.684,.405),min(1.,warm104));
+          float lamp104=max(0.,warm104-1.);
+          vec3 inside104=diffuseColor.rgb*key104*(.19+1.07*warm104)*gain104;
+          outgoingLight=outgoingLight*mix(.73,.57,hoodDusk)+diffuseColor.rgb*.056+
+            (inside104+vec3(.632,.486,.257)*lamp104)*hoodDusk;
+          #include <opaque_fragment>`)
+    };
+    const panes=windows.clone();
+    panes.name='榕荫里 · 退窗与纱帘';
+    panes.transparent=true;panes.depthWrite=false;panes.forceSinglePass=true;
+    panes.customProgramCacheKey=()=> 'hood-recess-104';
+    panes.onBeforeCompile=sh=>{
+       windows.onBeforeCompile(sh);
+       sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+          if(vColor.b<.9){
+             float edge104=1.-abs(dot(normal,normalize(vViewPosition)));
+             float bays104=vColor.r>.35?3.:2.;
+             float sx104=abs(fract(hoodPane.x*bays104+.5)-.5);
+             float aa104=clamp(fwidth(hoodPane.x)*bays104,.003,.45);
+             float line104=(1.-smoothstep(0.,.032+aa104,sx104))*min(1.,.057/aa104);
+             float sheer104=1.-smoothstep(.048,.101+vColor.r*.123,min(hoodPane.x,1.-hoodPane.x));
+             float horizon104=smoothstep(196.,342.,length(vViewPosition));
+             float reflection104=.21+.44*edge104*edge104+.17*sheer104;
+             diffuseColor.a=mix(clamp(reflection104+line104,.19,1.),1.,horizon104);
+          }else diffuseColor.a=1.;
+          #include <opaque_fragment>`)
+    };
+    const transform=new T.Matrix4(),rgb=new T.Color(),pose=new T.Quaternion(),offset=new T.Vector3(),size=new T.Vector3();
+    function make(b){
+       const rows=[],ranges=[];
+       for(const f of b.levels){
+          if(!f.profiles104)continue;
+          const u=(f.x-b.x)*b.cc-(f.z-b.z)*b.ss,v=(f.x-b.x)*b.ss+(f.z-b.z)*b.cc;
+          const start=rows.length,style=hash(b.i*12+f.i,513),H=f.h-.238;
+          const light=f.type==='lobby'?.91:f.type==='sky'?.66:(style>.56?.65+style*.29:.19+.3*style);
+          const [accent,soft,trim,pale]=f.theme;
+          function piece(x,y,z,w,h,d,col,r=0,shine=light,tilt=0){
+             if(w<=.012||d<=.012||h<=.012)return;
+             rows.push([u+x,f.y+y,v+z,w,h,d,col,r,shine,tilt])
+          }
+          // A return lintel is a separate solid in the room plan. The door
+          // below remains open; a window sightline can pass into the hall.
+          for(const [x,z,w,d,y,t,kind,angle] of f.profiles104){
+             const high=t-y,height=(y+t)*.5;
+             if(kind==='wall'||kind==='shaft'||kind==='post'){
+                const hue=kind==='shaft'?F.ash:w<d?(x<0?trim:F.mist):F.paper;
+                piece(x,height,z,w,high,d,hue,angle,kind==='shaft'?.117:light);
+                if(kind==='shaft'&&f.type==='sky')gardenLift104((u,v,l,W,h,D,col)=>
+                  piece(x+u,y+v,z-d*.5+l-.035,W,h,D,col,0,col===F.warm?1.025:.24),high);
+                if(high>1.78&&max(w,d)>1.56){
+                   const along=w>d;
+                   piece(x,t-.156,z,w+(along?0:.094),.072,d+(along?.094:0),F.warm,angle,light+.16)
+                }
+             }else if(kind==='cabinet'){
+                piece(x,height,z,w,high,d,high>1.43?trim:F.ash);
+                if(w>1.33)piece(x,t-.024,z,w+.024,.048,d+.068,pale)
+             }else if(kind==='table'){
+                piece(x,t-.051,z,w,.102,d,F.ash,angle);
+                piece(x,height-.052,z,min(w*.35,.39),high-.102,min(d*.38,.362),F.dark,angle);
+                if(w>1.12){
+                   piece(x+.19*w,t+.149,z,.217,.298,.178,accent);
+                   piece(x-.21*w,t+.034,z,.354,.064,.277,pale,-.17)
+                }
+             }else if(kind==='seat'){
+                if(w>2.1&&d>1.9){
+                   piece(x,height,z,w,high,d,y>.25?F.linen:F.wood);
+                   if(y>.25){
+                     piece(x,t+.047,z+.375,w+.056,.095,d*.621,soft);
+                     for(const k of [-1,1])piece(x+.51*k,t+.084,z-.767,.87,.154,.416,F.paper)
+                   }
+                }else{
+                   const plush=w>1.82,sg=z<0?-1:1;
+                   piece(x,y+high*.31,z,w*.96,high*.42,d*.88,plush?soft:F.wood,angle);
+                   piece(x,y+high*.734,z+d*.357*sg,w*.936,high*.514,d*.207,plush?accent:trim,angle);
+                   if(plush)for(const k of [-1,1])piece(x+k*w*.421,y+high*.57,z,w*.101,high*.35,d*.92,soft)
+                }
+             }else if(kind==='planter'){
+                piece(x,height,z,w*.762,high,d*.762,pale);
+                for(let k=-1;k<=1;k++)piece(x+w*.247*k,t+.347,z+.083*k,.19,.825,.211,k?0x487358:0x635d3d,k*.88,.378,-k*.41)
+             }else if(kind==='fixture')piece(x,height,z,w,high,d,F.mist,angle)
+          }
+          // The room-dependent fixtures stay inside the edge of the slab.
+          // A ceiling bounce and two differently sized pendants are read
+          // through the front and rear glazing, below the existing soffit.
+          const A=f.w/2,B=f.d/2;
+          for(const s of [-1,1]){
+             const x=s*min(.53*A,5.99),z=B*(s===1?.51:.452),drop=.24+style*.34;
+             if(f.type==='suite'||f.type==='lobby'){
+                piece(x,H-drop*.5,z,.039,drop,.039,F.dark);
+                piece(x,H-drop-.104,z,s===1?1.16:.68,.208,.43,F.warm,0,light>.5?1.69:.33);
+                if(f.type==='suite'){
+                   const w=1.18+.69*style;
+                   piece(x,.015,z,3.49,.026,2.86,soft);
+                   piece(x-.106,H-.349,z,w,.079,.127,trim)
+                }
+             }
+          }
+          for(const [l,r,z,w] of f.curtains104||[]){
+             for(let s of [-1,1]){
+               const edge=s<0?l:r;
+               for(let k=0;k<4;k++){
+                 const dx=clamp(edge-s*w*(.11+.237*k),-A+.27,A-.27);
+                 piece(dx,.503*H,z+.046*(k%2),w*.249,H-.192,.039,k%2?F.linen:0xc1b9a6,0,light*.682)
+               }
+             }
+          }
+          ranges.push({f,start,end:rows.length,hidden:false})
+       }
+       if(!rows.length)return;
+       const geo=base.clone(),lamps=new Float32Array(rows.length);
+       geo.setAttribute('roomLight104',new T.InstancedBufferAttribute(lamps,1));
+       const o=new T.InstancedMesh(geo,roomMat,rows.length);
+       o.name=b.record.name+' · 窗后房间';
+       o.position.set(b.x,0,b.z);o.rotation.y=b.angle;
+       const turn=new T.Euler();
+       for(let i=0;i<rows.length;i++){
+          const [x,y,z,w,h,d,tone,a,lit,tilt]=rows[i];
+          pose.setFromEuler(turn.set(0,a,tilt,'YXZ'));
+          transform.compose(offset.set(x,y,z),pose,size.set(w,h,d));
+          o.setMatrixAt(i,transform);rgb.set(tone);o.setColorAt(i,rgb);lamps[i]=lit
+       }
+       o.computeBoundingSphere();root.add(o);o.visible=false;
+       return {o,ranges,packed:o.instanceMatrix.array.slice(),tints:o.instanceColor.array.slice(),bulbs:lamps.slice()}
+    }
+    function attach(b){
+       if(!b.levels.some(f=>f.profiles104))return;
+       const glass=[];
+       b.far.traverse(o=>{if(o.material===windows)glass.push(o)});
+       blocksWithWindows.push({b,glass,scene:null,open:false})
+    }
+
+    function sync(camera,q){
+       const {x,y,z}=camera.position;
+       for(const item of blocksWithWindows){
+          const {b}=item;
+          const reach=(b.tall?334:196)+(item.open?12:0);
+          const wanted=(x-b.x)**2+(z-b.z)**2+max(0,y-b.record.height)**2<reach*reach;
+          if(!wanted&&!item.open)continue;
+          if(!item.scene&&wanted)item.scene=make(b);
+          const render=item.scene;
+          if(!render)continue;
+          if(wanted!==item.open){
+             item.open=wanted;
+             for(const o of item.glass)o.material=wanted?panes:windows;
+             render.o.visible=wanted
+          }
+          if(!wanted)continue;
+          // Only submit the floors that don't already have their detailed
+          // interior. Keep the original building bounds across floor changes.
+          const {o,ranges,packed,tints,bulbs}=render;
+          if(!ranges.some(g=>suites.has(g.f)!==g.hidden))continue;
+          const lighting=o.geometry.getAttribute('roomLight104');
+          let n=0;
+          for(const range of ranges){
+             range.hidden=suites.has(range.f);
+             if(range.hidden)continue;
+             const {start,end}=range;
+             o.instanceMatrix.array.set(packed.subarray(start*16,end*16),n*16);
+             o.instanceColor.array.set(tints.subarray(start*3,end*3),n*3);
+             lighting.array.set(bulbs.subarray(start,end),n);
+             n+=end-start
+          }
+          o.count=n;
+          o.instanceMatrix.needsUpdate=o.instanceColor.needsUpdate=lighting.needsUpdate=true
+       }
+    }
+    function audit(){
+       return blocksWithWindows.map(t=>({id:t.b.record.id,name:t.b.record.name,visible:t.open,windows:t.glass.length,
+         levels:t.b.levels.filter(f=>!!f.profiles104).length,instances:t.scene?.o.count||0,
+         replaced:t.scene?.ranges.filter(r=>r.hidden).map(r=>r.f.level)||[]}))
+    }
+    return {sync,attach,audit}
+  })();
+
   function stream(camera,q,always){
     const eye=camera.position;
-    if(!always&&mode===q&&eye.distanceToSquared(focus)<.694){drain();return}
+    if(!always&&mode===q&&eye.distanceToSquared(focus)<.694){if(jobs.length){drain();streetRooms104.sync(camera,q)}return}
     focus.copy(eye);mode=q;
     const visible=[],near=[],cap=q===2?5:q===1?4:3,reach=[19,27,38][q];
     if(eye.x>432&&eye.x<914&&eye.z< -170&&eye.z> -832&&eye.y<135){
@@ -3671,7 +3878,7 @@ const Quarters9=(()=>{
       }
     }
     jobs.sort((a,b)=>+b.urgent-+a.urgent);
-    drain(always)
+    drain(always);streetRooms104.sync(camera,q)
   }
   function resolve(id){
     return blocks.find(b=>b.record.id===id||b.record.code===id||b.record===id)
@@ -3730,6 +3937,7 @@ const Quarters9=(()=>{
       for(let f of h.levels){
         const blank=frameFor(f,null);
         envelope(blank);
+        if(h.type==='apartment'&&h.n>=4&&['lobby','suite','sky'].includes(f.type))f.profiles104=[];
         f.areas=[];f.collect=true;
         interiors(blank);f.collect=false;
         envelope(frameFor(f,low),true);
@@ -3738,7 +3946,7 @@ const Quarters9=(()=>{
           Object.assign(f.public,p);f.landing=p
         }
       }
-      low.end()
+      low.end();streetRooms104.attach(h)
     }
     // Keep the original V9 shared seat indices and append all new ones in
     // address order. Detail streaming can never reorder an interaction.
@@ -3774,7 +3982,7 @@ const Quarters9=(()=>{
     game.tick((t,dt)=>approach(dt));
     detailCallbacks.push(stream)
   }
-  return {homes,visit,directory,finish,apartment,row,court,gardenFloor,pools}
+  return {homes,visit,directory,finish,apartment,row,court,gardenFloor,pools,streetView104:streetRooms104.audit}
  })();
 
 
@@ -6146,5 +6354,5 @@ function courtLife({x,z,w,d,st,mirror,twice,G,gate,rear,wing,side,m}){
     obj.count=n;obj.instanceMatrix.needsUpdate=true;obj.instanceColor.needsUpdate=true
    }
  });
- return {root,homes:D10.homes,directory:D10.directory,visit:D10.visit};
+ return {root,homes:D10.homes,directory:D10.directory,visit:D10.visit,streetView104:D10.streetView104};
 })();

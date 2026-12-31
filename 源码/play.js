@@ -219,6 +219,7 @@ function mobilityHUD(){
 }
 $('action').onclick=interact;
 function location10(x,y,z){
+  const floor104=CityWalk104.local(x,y,z);if(floor104)return floor104;
   const garden=partial9.woodlandGardens?.location(x,y,z);if(garden)return garden;
   const airside=partial9.airportOverlook?.location(x,y,z);if(airside)return airside;
   const field=partial9.meadowParks?.location(x,y,z);if(field)return field;
@@ -267,7 +268,6 @@ function location10(x,y,z){
   }
   if(x> -230&&x< -214&&z> -57&&z<3)return '拂水桥';
   if(x>742&&x<938&&z< -792&&z> -931){
-    if(abs(x-842)<14.3&&abs(z+840)<14.8)return '汐花艺廊　'+clamp(1+Math.round((y-1.82)/4.334),1,12)+'F';
     for(let k of ['lakeGlass10','lakeHide10','lakeSail10','lakeTable10']){
       const e=entries[k];if(e&&abs(x-e[0])<18&&abs(z-e[1])<15.66)return bySpot(k).name.split('·').at(-1).trim()
     }
@@ -323,7 +323,10 @@ function discover(){
 const compassNames=['北','东北','东','东南','南','西南','西','西北'];
 let chartTime9=0;
 function updateHUD(tm){
- if(state.modal==='map'&&$('atlas')&&tm-chartTime9>350){plotMap($('atlas'),true);chartTime9=tm}
+ if((state.modal==='map'||state.modal==='city104')&&tm-chartTime9>300){
+   if(state.modal==='map'&&$('atlas'))plotMap($('atlas'),true);
+   CityWalk104.refresh();chartTime9=tm
+ }
  if(tm>state.noticeUntil)$('toast').classList.remove('up');
  if(!state.hud)return;
  mobilityHUD();

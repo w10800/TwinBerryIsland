@@ -100,8 +100,14 @@ const TownLight10=(()=>{
     for(const [x,z,orientation,sign] of q.lights){
        const u=x-(orientation?sign*1.673:0),v=z-(orientation?0:sign*1.673);
        const height=q.streetY(x,z);
-       bank(u,height+.093,v,6.68,6.68,.264,q.style===3);
-       pins.push(x,height+(q.dense?6.21:5.09),z)
+       // Boroughs10 already owns the single halo at this LED socket.
+       // Shape the pavement wash along the road and follow its grade.
+       const i=add.length,dense=q.dense,r=dense?5.79:4.94,w=dense?4.23:3.69;
+       bank(u,height+.087,v,orientation?w:r,orientation?r:w,dense?.232:.202,q.style===3);
+       for(let j=i;j<add.length;j+=3){
+          const y=q.streetY(add[j],add[j+2]);
+          if(Math.abs(y-height)<.51)add[j+1]=y+.087
+       }
     }
     for(const b of q.buildings){
        const p=b.at(0,b.d+1.672);

@@ -62,7 +62,7 @@ const GalleriaDesign10=(()=>{
    if(k===3)return ['HCFB','HTBE','家居 · 文创'];
    return [['ETCB','GBTG'],['BCGT','EGCH'],['HTCE','GBCG'],['GBCE','ETGB']][i].concat(label[b]+' · 天桥与游艺')
  }
- function placeShop(o,k,x,z,W,D,a,code){
+ function placeShop(o,k,x,z,W,D,a,code,inner104){
    const m=o.town.mall,kind=typography[code],ord=m.counts[kind]||0;
    m.counts[kind]=ord+1;
    const f=frame(x,levels(o,k),z,a);
@@ -70,6 +70,7 @@ const GalleriaDesign10=(()=>{
    const ctx={...f,kind,W,D,seed:o.town.index*15485863+o.index*1229+k*719+i*151+ord*3,
       id,town:o.town,wing:o.index,floor:k,ordinal:ord,
       action:(x,z,r,t,fn)=>event(m,f.at(x,0,z),r,t,fn)};
+   if(inner104)ctx.inner104=inner104;
    const shop=GalleriaShops10.plan(ctx),pt=f.at(0,0,-D/2);
    const item={ctx,shop,o,k,x:pt.x,z:pt.z,rx:(abs(f.c)*W+abs(f.s)*D)/2,rz:(abs(f.c)*D+abs(f.s)*W)/2};
    o.shops.push(item);m.shops.push(item);
@@ -424,5 +425,5 @@ const GalleriaDesign10=(()=>{
    Trips.point(m.id,m.name,m.entry.x,m.entry.y,m.entry.z,PI,.018,m.theme+'，'+m.cells.length+' 格。首层逛街，乘扶梯看中庭，三楼经天桥串馆。',3.34);
    Trips.shortcuts[m.id]=()=>partial9.galleria.guide(m)
  }
- return {prepare,head,pitch,len,deck,frame,letter,levels,event,clipped,hexColour,forPlayer,belt}
+ return {prepare,placeShop,head,pitch,len,deck,frame,letter,levels,event,clipped,hexColour,forPlayer,belt}
 })();

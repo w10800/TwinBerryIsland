@@ -60,7 +60,7 @@ function showMap(given){
    <div class="districts9">${departments.slice(1).map(([key,label])=>'<button data-zone="'+key+'">'+label+'</button>').join('')}</div>
    <div class="targets"></div>
   </aside>
- </div><p class="note">点区域或放大镜展开，圆形编号对应列表。拖动平移，滚轮缩放，点空白处选落点。蓝色水道可通行，虚线标出渡船航线。</p>`);
+ </div><p class="note">放大查看公交站、过街天桥、B1 地下通道和斑马线。点图标可指路，点空白处选落点。虚线标出渡船航线。</p>`);
  const atlas=$('atlas'),search=$('seek9'),targets=document.querySelector('#index9 .targets');
  const error=s=>{$('moveError').textContent=s;$('moveError').hidden=false};
  function updateGoal(){
@@ -69,12 +69,21 @@ function showMap(given){
   const b=document.createElement('b'),span=document.createElement('span'),desc=document.createElement('div');
   b.textContent=p.name;span.textContent=Math.round(rangeOf(p))+' m'+(p.level>=4?'　↑ '+Math.round(p.level)+' m':'');desc.textContent=p.desc;
   $('goal').replaceChildren(b,span,desc);
+  const item104=CityGuide104.lookup(selID);
+  if(item104?.way){
+     const live=document.createElement('span');
+     desc.textContent=CityWalk104.sub(item104);desc.append(live);CityWalk104.watch(live,item104)
+  }
   const go=$('targetGo');
   go.classList.remove('lineReady10');go.textContent='开始指引';
   go.onclick=()=>navigateTo(selID);
   const quick=$('tryHere'),lot=selID.startsWith('lot');
   quick.hidden=!lot&&!Trips.shortcuts[selID];quick.textContent=lot?'地块':'体验';
   quick.onclick=()=>lot?Life9.parcel(selID.slice(3)):Trips.play(selID);
+  if(item104){
+     quick.hidden=false;quick.textContent=item104.way?'路政':item104.retail||item104.mall?'逛店':'导览';
+     quick.onclick=()=>CityGuide104.open(item104.retail?item104.name:'',item104.g,item104.parent||item104.id)
+  }
   for(let el of targets.querySelectorAll('button')){
    const yes=el.dataset.place===selID;
    el.setAttribute('aria-pressed',String(yes));el.classList.toggle('focus',yes)
@@ -129,6 +138,11 @@ function showMap(given){
  function touch(u,v){
    let entry=view.pins.find(pin=>abs(pin.u-u)<=pin.w&&abs(pin.v-v)<=pin.h);
    if(entry){
+     if(entry.way104){
+       const o=CityWalk104.get('way104-'+entry.way104);
+       if(o)choose(CityGuide104.pin(o),false);
+       return
+     }
      if(entry.group46){
        focus(entry.x,entry.z,entry.span);draw(atlas,true);return
      }
@@ -176,7 +190,10 @@ function showMap(given){
  $('routeButton10').onclick=()=>Connections10.open(selID);
  $('here9').onclick=()=>{focus(P.x,P.z,352);draw(atlas,true)};
  $('targetGo').onclick=()=>navigateTo(selID);$('removePin').onclick=()=>navigateTo('');
- $('removePin').hidden=!state.nav;$('warp').onclick=()=>warpTo(selID);
+ $('removePin').hidden=!state.nav;$('warp').onclick=()=>{
+    const pin104=CityGuide104.lookup(selID);
+    return pin104&&!Trips.active&&!state.ride?CityGuide104.visit(pin104.id):warpTo(selID)
+ };
  $('follow').onclick=()=>state.peer?navigateTo('peer'):showRoom();
  $('friends').hidden=!state.peer;
  $('joinPeer').onclick=()=>warpTo('peer');directory();

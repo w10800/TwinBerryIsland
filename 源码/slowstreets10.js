@@ -1055,7 +1055,25 @@ const SlowStreets10=(()=>{
      for(let k=-count;k<=count;k++)bar(d-1.096,d+1.096,k*.871,.384,.027,paint);
      const stop=d-side*(n.main?1.716:1.998);
      bar(stop-.102,stop+.102,side*(h?1:-1)*R*.51,R-.308,.031,paint,1);
-     s.zebras.push(d)
+     s.zebras.push(d);
+     // Ordinary unregulated crossings have no StreetSignals10 landing.
+     // Carry the local stone walk across the old continuous edge stripe.
+     if(!n.main&&!n.junction10&&!s.doubleWay&&!s.shift10){
+        for(const bank of [-1,1]){
+           const outer=bank*(R+.15),inner=bank*(R-.197);
+           const p=(u,v,y)=>pt(r,d+u,v,y);
+           const toe=bank*(R-.075);
+           const A=p(-1.096,inner,.014),B=p(-1.096,toe,.052);
+           const C=p(1.096,toe,.052),D=p(1.096,inner,.014);
+           if((h?1:-1)*bank>0)kit.face(A,B,C,D,0xcac0a9,-1);
+           else kit.face(D,C,B,A,0xcac0a9,-1);
+           bar(d-1.096,d+1.096,(outer+toe)/2,.225,.052,0xcac0a9);
+           bar(d-1.096,d+1.096,bank*(R+.447),.594,.052,0xe2af5b,1);
+           for(let j=-3;j<=3;j++)bar(d+j*.281-.022,d+j*.281+.022,bank*(R+.447),.446,.056,0x89694a);
+           for(const end of [-1,1])bar(d+end*1.068-.025,d+end*1.068+.025,bank*(R+.82),1.34,.053,0xf0dfb8)
+        }
+        (s.aprons104??=[]).push(d)
+     }
    }
  }
  function garden(q,s,kit){
@@ -1221,6 +1239,22 @@ const SlowStreets10=(()=>{
  // paving, both LODs and the real streetY footing. Search the outside
  // planting verge, behind the walking line and the 1.98 m zebra station.
  function localLights(q,plan){
+    // A tree-lined pavement needs room to see a child approaching from
+    // behind the corner. Keep the sight triangle and the tactile return
+    // open even when the road bends in the last few metres.
+    const clear=(x,z)=>!plan.nodes.some(n=>{
+       if(!n.motor)return false;
+       const dx=abs(x-n.x)-half(q,n.v,n.z),dz=abs(z-n.z)-half(q,n.h,n.x);
+       if(dx>7.5||dz>7.5)return false;
+       return max(0,dx)+max(0,dz)<(n.main?7.46:6.14)
+    });
+    const kept=[];
+    for(const lamp of q.lights){
+       const [x,z]=lamp;
+       if(!clear(x,z)||kept.some(([u,v])=>hypot(x-u,z-v)<8.15))continue;
+       kept.push(lamp)
+    }
+    plan.retired104=q.lights.length-kept.length;q.lights=kept;
     const add=(x,z,arms)=>{
        const close=(p,k)=>hypot(p[0]-x,p[1]-z)<k;
        if(q.lights.some(v=>close(v,19)))return;
@@ -1237,6 +1271,7 @@ const SlowStreets10=(()=>{
              for(let sign of [1,-1]){
                 const v=sign*(r.width*.5-.702),p=at(r,d,v),X=p.x,Z=p.z;
                 if(abs(X-q.x)<29||abs(Z-q.z)<29||abs(q.streetY(X,Z)-p.y)>.015)continue;
+                if(!clear(X,Z)||s.zebras.some(t=>abs(t-d)<3.86))continue;
                 if(q.trees.some(([a,b])=>hypot(a-X,b-Z)<2.14))continue;
                 if(q.lights.some(([a,b])=>hypot(a-X,b-Z)<9.32))continue;
                 if(s.frontage.some(b=>abs((h?b.x:b.z)-d)<4.23))continue;

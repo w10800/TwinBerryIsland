@@ -169,12 +169,25 @@ const Greenway10=(()=>{
    m.panel(-1.877,1.346,-.501,1.182,2.383,.219,ink,paint,.049);
    hit(-1.881,-.476,1.189,.285,.006,2.547,'sign');
    plaque(detail,-1.877,2.202,-.381,'T3  榕岸','B A N Y A N    /    E V',1.081,0,style);
-   n.panel(-1.915,1.372,-.371,.034,1.16,.031,pale,paint);
-   for(let j=0;j<6;j++){
-      const h=1.926-j*.215;
-      n.disc(-1.915,h,-.331,j===a.j?.053:.036,.036,j===a.j?white10:foam,j===a.j?lamp:paint,8);
-      n.panel(-1.725,h,-.332,.218+j*.022,.021,.016,j===a.j?white10:pale,j===a.j?lamp:paint)
-   }
+   // The physical case is reused. Read the same six labels as the
+   // route and reverse the diagram on the returning carriageway.
+   plaque(detail,-1.877,1.291,-.382,'T3 '+a.title,a.side,1.072,0,{
+     drawing:'greenway104/'+a.index,pixels:1002,paint:(p,w,h)=>{
+       p.fillStyle='#163843';p.fillRect(0,0,w,h);
+       p.textBaseline='middle';p.textAlign='left';
+       p.fillStyle='#ffe6ac';p.font='600 64px "PingFang SC",sans-serif';
+       p.fillText(a.side,44,84,w-85);
+       p.fillStyle='#76b7af';p.fillRect(83,214,11,660);
+       for(let row=0;row<6;row++){
+         const j=a.dir>0?row:5-row,y=214+row*132,at=j===a.j;
+         if(at){p.fillStyle='#f7c46c';p.fillRect(23,y-53,w-46,106)}
+         p.fillStyle=at?'#163843':(j-a.j)*a.dir<0?'#91aaa9':'#eff6e5';
+         p.beginPath();p.arc(88,y,at?27:17,0,2*PI);p.fill();
+         p.font='600 60px "PingFang SC",sans-serif';p.fillText(labels[j],148,y,at?431:566);
+         if(at){p.font='500 47px "PingFang SC",sans-serif';p.fillText('本站',612,y)}
+       }
+     }
+   });
    m.panel(.16,2.497,.698,4.721,.791,.112,teal,paint,.042);
    plaque(detail,.158,2.498,.762,'T3   '+a.title+'　·　'+a.target,'B A N Y A N    /    E A S T    S H U T T L E',3.114,0,style);
    hit(.16,.697,4.73,.117,2.088,.821,'sign');

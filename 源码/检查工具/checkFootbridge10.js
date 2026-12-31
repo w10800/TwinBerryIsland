@@ -128,7 +128,27 @@
      }
      if(b.auto)for(let i=0;i<=1;i++)ride(b,i);
      const map=[];M.map(q,(...v)=>map.push(v),(...v)=>map.push(v));
-     mark(map.length===4&&M.guide(q).length===1,b.id,'map');
+     mark(map.length===4,b.id,'map');
+     // Each bank offers a usable first choice. On the exit-only bank
+     // the first route must lead to the crosswalk, never up a down run.
+     const keep={x:P.x,z:P.z,y:P.y,yaw:P.yaw,pitch:P.pitch},priorNav=state.nav,priorCustom=customSpot;
+     try{
+        for(const u of b.access104){
+           place(u.x,u.z,u.yaw,-.08,u.y);
+           const routes=M.guide(q),bridge=b.access104.find(t=>!t.exit);
+           const targets=u.exit?[u.level||bridge]:[u,...(u.level?[u.level]:[])];
+           mark(routes.length===targets.length,b.id,'choice count',routes.length,targets.length);
+           for(const [j,p] of targets.entries()){
+               customSpot=null;state.nav='';
+               routes[j]?.[2]();
+               const m=customSpot;
+               mark(state.nav==='pin'&&m&&hypot(m.x-p.x,m.z-p.z)<.001&&abs(m.level-p.y)<.001,
+                  b.id,'crossing target',j,u.mode,m?.x,m?.z);
+               mark(!u.exit||m&&hypot(m.x-u.x,m.z-u.z)>1,b.id,'moving exit',u.mode);
+               stats.guides=(stats.guides||0)+1
+           }
+        }
+     }finally{place(keep.x,keep.z,keep.yaw,keep.pitch,keep.y);state.nav=priorNav;customSpot=priorCustom}
      bankStats.push({key:q.key,name:b.name,x,z,y,kind:b.kind,span:[L,U],arms:b.arms,path:b.path,auto:b.auto,solids:b.boxes.length})
    }
  }finally{

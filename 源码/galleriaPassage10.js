@@ -62,6 +62,16 @@ const GalleriaPassage10=(()=>{
     const x=a.lift.x+a.lift.depth-W,z=(a.lift.z+b.lift.z)/2,y=m.G-8.1,L=d*.5+6.28;
     const p=m.passage={x,y,z,L,name:title,m,ends:[a,b],g:null,stops:[]};sites.push(p);
     const wall=(u,v,w,h,lo,hi,type='wall')=>block(x+u,z+v,w,h,0,y+lo,y+hi,type);
+    // The floor selector and both maps refer to the real public call
+    // points, never the shaft centre or the roof of the passage.
+    p.access104=p.ends.map((c,i)=>{
+       const a=c.calls[0],dest=p.ends[1-i];
+       const from=letter(c.o.index)+'馆',to=letter(dest.o.index)+'馆';
+       const detail=(i?'往北':'往南')+' · '+to+'　'+Math.round(d)+' 米';
+       a.label+=' · B1 过街至'+to;
+       const yaw=Math.atan2(c.shaft.x-c.lift.x,c.lift.z-c.shaft.z);
+       return {x:a.x,y:a.y,z:a.z,yaw,detail,from,to,number:c.num}
+    });
     wall(0,0,W*2,L*2,-.26,0,'slab');
     wall(0,0,W*2,L*2,H,H+.32,'slab');
     for(const side of [-1,1]){
@@ -329,6 +339,22 @@ const GalleriaPassage10=(()=>{
           m.panel(W-.263,1.59,v+j*1.562,.124,3.162,.186,s.stone,stone)
        }
        const title='B1　'+letter(c.o.index)+'馆电梯';
+       // An L-shaped ribbed inlay joins the actual elevator threshold,
+       // leaving a wide, flush central aisle. Both shafts open west.
+       const guide=e*(L-6.28),corner=1.133,span=W-.418-corner;
+       for(let j=-1;j<=1;j++){
+          m.panel(corner+j*.091,.011,guide*.5,.046,.017,abs(guide),s.metal,metal);
+          m.panel(corner+span*.5,.011,guide+j*.091,span,.017,.046,s.metal,metal)
+       }
+       for(const u of [corner,W-1.083]){
+          m.panel(u,.013,guide,.724,.017,.724,0xe1b456,metal);
+          for(let k=-2;k<=2;k++)m.panel(u+k*.124,.026,guide,.044,.013,.56,0x775b46,metal);
+          m.panel(u,.019,guide-.371*e,.662,.014,.042,s.light,lit)
+       }
+       for(let j=0;j<3;j++){
+          const u=corner+.693+j*.581;
+          for(let k of [-1,1])m.panel(u,.028,guide+k*.093,.304,.011,.052,s.light,lit,0,[0,k*.624,0])
+       }
        R8.plaque(g,W-.294,3.46,v,title,'LIFT   /   '+mall.style.en,3.22,-PI/2,{bg:hexColour(s.ink)});
        for(let j=0;j<n;j++)art(b,g,m,j,-L+11+(j+.5)*d,e,d);
        for(let j=0;j<2;j++){
@@ -336,8 +362,10 @@ const GalleriaPassage10=(()=>{
           m.panel(0,3.872,Z,4.178,.913,.17,s.ink,metal);
           for(const side of [-1,1]){
              const exit=b.ends[side<0?0:1];
-             const sign=R8.plaque(g,0,3.872,Z-.095*side,'↑　'+letter(exit.o.index)+' 馆　'+mall.title,
-                'B1   /   '+b.name,4.071,side<0?0:PI,{bg:hexColour(s.ink)});
+             const near=side===e&&j===1,remaining=Math.round(abs(exit.lift.z-b.z-Z));
+             const turn=near?(side<0?'前方右转':'前方左转'):(side<0?'↑ 北行':'↑ 南行');
+             const sign=R8.plaque(g,0,3.872,Z-.095*side,turn+'　'+letter(exit.o.index)+'馆电梯',
+                'B1   /   '+b.name+'   ·   '+remaining+' 米',4.071,side<0?0:PI,{bg:hexColour(s.ink)});
              sign.scale.y=.751
           }
           for(let i of [-1,1])m.panel(i*1.323,4.651,Z,.045,.798,.045,s.metal,metal)

@@ -143,17 +143,26 @@ const Liner100=(()=>{
    m.panel(.015,2.873,0,1.911,.033,.427,ink,paint);
    m.panel(.02,2.77,.216,2.029,.023,.062,sky,glow);
    m.panel(.02,2.14,.006,2.038,.031,.159,gold,paint);
-   m.panel(-.669,.069,2.652,.268,.014,5.123,sea,paint);
-   for(let j=0;j<6;j++)m.panel(-.668,.081,.431+j*.827,.171,.011,.37,sky,paint);
+   // Local -Z points out of town. Align the boarding edge with the
+   // coach's real curb point, 4.091 m ahead of the timetable.
+   m.panel(-1.413,.069,-2.655,.233,.014,5.123,sea,paint);
+   for(let j=0;j<6;j++)m.panel(-1.412,.081,-.431-j*.827,.149,.011,.37,sky,paint);
+   m.panel(-1.005,.067,-4.091,.534,.016,2.313,gold,paint);
+   for(let j=-3;j<=3;j++)m.panel(-1.005,.08,-4.091+j*.314,.41,.012,.046,ink,paint);
+   for(let s of [-1,1]){
+     m.panel(-.506,.069,-4.091+s*1.254,1.781,.012,.062,sky,paint);
+     m.panel(-.511,.079,-4.091+s*.158,.512,.012,.076,sea,paint,0,[0,-s*.591,0])
+   }
    m.end()
  }
  for(let a of stops){
    const p=a.at(stop-4.091,walk+.079),g=group(a.line.code+' · '+a.q.name,root,p.x,p.y,p.z,-a.yaw);
    const post=a.at(stop-4.091,walk-.875);
-   g.add(stopTemplate.clone());
+   g.add(stopTemplate.clone());a.platform104=g;
    R8.visibility(g,p.x,p.y+1.3,p.z,197);
    const style={bg:'#0d444d',ink:'#fffced',rim:'#bae4c8'};
-   for(let face of [-1,1])plaque(g,0,2.46,.079*face,a.line.code+'  '+a.to.q.name,'COASTLINER     /     '+(a.length/1000).toFixed(1)+' KM',2.043,face<0?PI:0,style);
+   for(let face of [-1,1])plaque(g,0,2.46,.079*face,a.line.code+'  往'+a.to.q.name,
+       a.q.name+' · '+a.dir+'口    /    '+(a.length/1000).toFixed(1)+' KM',2.043,face<0?PI:0,style);
    bodyAt(post.x,post.z,.193,.193,p.y,p.y+2.807,'post');
    bodyAt(p.x,p.z,2.105,.166,p.y+2.137,p.y+2.796,'sign',-a.yaw/rad);
    a.action=R8.action(a.x,a.y,a.z,3.22,'观光接驳 · 往'+a.to.q.name,()=>menu(a.q,a),()=>true,.25)
@@ -454,7 +463,7 @@ const Liner100=(()=>{
      path.push({x:x+q.x,z:z+q.z,u:(X-x)/len,v:(Z-z)/len,yaw,len,d:length});
      length+=len;x=X;z=Z
    }
-   const from=byTown.get(q.key).find(k=>hypot(origin.x-k.x,origin.z-k.z)<4.23);
+   const from=partial9.platform104?.sameStop(a,origin)?a:byTown.get(q.key).find(k=>hypot(origin.x-k.x,origin.z-k.z)<4.23);
    const corner=k=>[arm*(k.dx-k.dz),arm*(k.dz+k.dx)];
    if(from&&from!==a){
      const b=from.at(stop,walk);push(b.x-q.x,b.z-q.z);push(...corner(from))
@@ -486,7 +495,7 @@ const Liner100=(()=>{
    const a=stops[from];if(!a)return false;
    const b=a.to,l=a.line,index=state.seat;
    if(peer&&(peer.to!==b.index||!Number.isInteger(peer.slot)||!l.cars[peer.slot]||!Number.isFinite(peer.age)||peer.done))return false;
-   const local=byTown.get(a.q.key).some(k=>hypot(P.x-k.x,P.z-k.z)<4.17);
+   const local=partial9.platform104?.sameStop(a,P)||byTown.get(a.q.key).some(k=>hypot(P.x-k.x,P.z-k.z)<4.17);
    if(!peer&&(abs(P.y-a.y)>1.712||!local&&hypot(P.x-a.q.x-22.4,P.z-a.q.z-22.4)>5.83)){
      navigateTo(a.q.id);return false
    }

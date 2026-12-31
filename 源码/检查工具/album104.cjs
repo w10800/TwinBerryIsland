@@ -25,16 +25,32 @@ fs.mkdirSync(out,{recursive:true});
        unique:new Set(book.map(e=>e[0])).size,personal:book.some(v=>v[1]===8),wide:document.documentElement.scrollWidth,
        broken:pictures.filter(([src,id,n])=>!src.startsWith('data:image/jpeg;base64,')||!entries.has(id)||n&&!entries.get(id)[5].some(f=>f[0]===n)).length
       }));
-      assert.deepEqual(summary,{pages:36,entries:846,levels:2247,unique:846,personal:false,wide:width,broken:0});await snap('index');
+      assert.deepEqual(summary,{pages:60,entries:1256,levels:3841,unique:1256,personal:false,wide:width,broken:0});await snap('index');
       const click=s=>width<981?p.locator(s).first().tap():p.locator(s).first().click();
       await click('#next');assert.match(await p.innerText('#counter'),/^02/);await click('#prev');
       await click('#large');await p.keyboard.press('ArrowRight');await p.waitForFunction(()=>document.getElementById('poster').naturalWidth>640);
       await click('#dismiss');
-      for(let j=0;j<36;j++){
+      for(let j=0;j<60;j++){
         await p.evaluate(i=>{openPage(i);return document.getElementById('picture').decode()},j);
+        if(j<24){
+          await p.evaluate(async()=>{
+              const s=document.getElementById('wipe');s.value=51;s.dispatchEvent(new Event('input'));
+              await document.getElementById('prior').decode()
+          });
+          assert(await p.evaluate(()=>!$('divide').hidden&&$('prior').naturalWidth===$('picture').naturalWidth&&$('prior').naturalHeight===$('picture').naturalHeight));
+          if(!j)await snap('compare')
+        }else assert(await p.locator('#compareBar').isHidden());
         const q=await p.locator('#go').getAttribute('href');assert(q.startsWith('../双莓岛_一起度假.html#city='));
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width,'photo '+j)
       }
+      for(const [test,amount] of [['风织原野 B馆 二楼 内街',20],['风织原野 B馆 2F 中庭',3],['风织原野 B馆 2F 牧场乳坊 3号亭',1]]){
+         await p.fill('#find',test);
+         const a=p.locator('.storeList a');assert.equal(await a.count(),amount,test);
+         assert.match(await a.first().getAttribute('href'),/floor=2&wing=B&shop=/)
+      }
+      await p.fill('#find','风织原野 B馆 2F 原麦长棍');
+      assert(await p.getByText('麦穗烘焙',{exact:false}).count()>0);
+      await p.fill('#find','风织原野 B1');assert.equal(await p.locator('.entry').count(),2);
       await p.fill('#find','蓝礁 25F');await p.locator('#result details').first().waitFor({state:'attached'});
       await click('#result details summary');assert(await p.locator('#result a[href*="floor=25"]').count()>=2);
       await p.fill('#find','分行');assert.equal(await p.locator('.entry').count(),2);

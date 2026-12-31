@@ -115,6 +115,8 @@ function cityLanding104(aim,slack=1.31,step=.16){
  return usable(other)&&(!landing||hypot(other.x-landing.x,other.z-landing.z)>1.22)?other:null
 }
 function travelMode(){
+ if(Trips.active?.kind==='airportSeat10')return '休息';
+ if(Trips.active?.rest104&&Trips.active.t>=.235)return '候车';
  if(Trips.active)return Trips.active.title;
  return state.boat?'划艇':state.ride?'休息':transportNames[state.travel]||(state.swim?'游泳':state.airborne?'跳跃':'')
 }
@@ -528,7 +530,11 @@ function positionRider(index,x,y,z,yaw,preset,velocity,time,wave,visible,bank=0,
  if(!preset)Pedestrian10.walk(avatar,time,x,y,z,PI-yaw,velocity,wave);
  else{
    if(avatar.pedestrian10)avatar.pedestrian10.last=-1e6;
-   avatar.pose(time,velocity,wave,preset,0,false,vy,0,boost,takeoff)
+   const waiting=preset==='候车';
+   avatar.pose(time,velocity,wave,waiting?'休息':preset,0,false,vy,0,boost,takeoff);
+   if(waiting)partial9.platform104?.settle(avatar);
+   else if(preset==='休息'&&typeof partial9!=='undefined'&&partial9.airConcourse104?.aboard(x,y,z))
+      partial9.airConcourse104.heels(avatar)
  }
  if(mode==='wing')ride.fit(avatar,time,velocity,bank,vy);
  if(ride&&mode!=='wing')avatar.standOn(ride.frame,mode==='foil');
