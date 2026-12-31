@@ -97,7 +97,7 @@ function PearlB10(ctx){
    const hit=k?ctx.skin(t):null;
    pairs(ring,(p,q)=>{
      const a=[x,y,z],b=pos(q,y),c=pos(p,y);
-     m.face(a,b,c,a,k%3?0xc4c4c5:0xdbd5cb,k===0||k===middle||k===N-1?stone:plain);
+     m.face(a,b,c,a,k%3?0xc4c4c5:0xdbd5cb,stone);
      if(hit)hit(a,b,c);
      if(k){
       m.face([x,y-t,z],pos(p,y-t),pos(q,y-t),[x,y-t,z],0xdadce1,plain);
@@ -121,6 +121,7 @@ function PearlB10(ctx){
      z0=max(ref.z-ref.d,next.z-next.d)+depth,z1=min(ref.z+ref.d,next.z+next.d)-depth;
    const mx=(x0+x1)/2,mz=(z0+z1)/2;
    const shape=base.ring.map(([x,z])=>[mx+(x-base.x)*(x1-x0)*.5/base.w,mz+(z-base.z)*(z1-z0)*.5/base.d]);
+   ref.inside=shape;
    const edgeZ=shape[base.n][1];
    function pane(p,q,j){
      const length=hypot(q[0]-p[0],q[1]-p[1]);
@@ -452,7 +453,7 @@ function PearlB10(ctx){
    }else if(!base&&!special&&mode===1){
     view=[x-.911,y+1.219,z-.866];
     item(f,x,z,y,3.737,.792,.824,walnut,oak,'table');
-    for(let j=-2;j<=2;j++)f.panel(x+j*.436,y+.824,z,.386,.061,.374,j%2?silk:white,wool);
+    // Bound volumes and a reading spread are mounted only on the open floor.
     for(let e of S){
      let u=x+e*.911;
      item(f,u,z-.908,y,.704,.522,.597,coal,metal,'seat');
@@ -482,6 +483,7 @@ function PearlB10(ctx){
  function floorFit(k){
    const y=H[k],h=H[k+1]-y-.349;
    lounge(k);
+   PearlInteriors1042.riverB({...ctx,recline:(x,h,z,k)=>linger(title+' · 河湾双人席',[x,h+1.35,z],[x-k*4,h+1.42,z+7])},H,k,side,silk,sections,middle);
    // Overhead line lighting also reads through the glass from the river.
    for(let e of S){
     m.panel(e*2.178,y+h-.043,.219,.054,.06,10.292,k%4===0?light:0x9cacc8,k%4===0?lit:metal);
@@ -497,10 +499,6 @@ function PearlB10(ctx){
    const x=side*5.906,z=-3.919;
    f.panel(x,y+1.351,z,4.531,2.417,.149,k%2?blue:coal,metal);
    box(x,z,4.532,.246,y,y+2.598,'wall');
-   for(let j=-5;j<=5;j++){
-    const h=.479+.866*(.5+.5*cos(j*.723+k*.66));
-    f.panel(x+j*.344,y+1.341,z+.113,.227,h,.081,j%3===0?bronze:tint,metal)
-   }
    if(k===middle||k%4===2){
     fresh(x-side*2.678,y,z+.686,.478,true);
     f.panel(x,y+2.447,z+.11,4.147,.039,.04,amber,lit)

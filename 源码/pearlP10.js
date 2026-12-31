@@ -438,10 +438,31 @@ function PearlP10(ctx){
    for(let i=0;i<18;i++)f.panel(4.747+.65*i,h-.512,7.113,.117,.098,8.421,drift,oak);
    f.panel(10.307,h-.133,11.564,11.85,.033,.018,amber,lit);
    settle(7.71,7.13,3.84,h);pot(5.39,9.618,.57,h);
+   // The observation action is at eye level on a real brass alt-azimuth
+   // mount. Its lens starts beyond the exit pupil, inside the balustrade.
+   const ox=8.337,oz=10.793;
+   for(let j=0;j<3;j++){
+      const a=j*TW/3;
+      const u=ox+.431*cos(a),v=oz+.431*sin(a);
+      f.pole([u,h+.039,v],[ox,h+1.194,oz],.043,teak,oak,10);
+      f.disc(u,h+.031,v,.074,.062,brass,metal,9)
+   }
+   f.disc(ox,h+1.193,oz,.147,.091,brass,metal,18);
+   for(let k of each)f.pole([ox+k*.091,h+1.231,oz],[ox+k*.159,h+1.512,oz],.033,alloy,metal,8);
+   const barrel=(u,v,r,c)=>f.pole([ox,h+1.531-u*.091,oz+u],[ox,h+1.531-v*.091,oz+v],r,c,metal,22);
+   barrel(-.456,-.218,.074,dark);barrel(-.263,.376,.143,brass);
+   barrel(.295,.477,.169,ink);barrel(.468,.486,.144,0x2c858e);
+   for(let j=0;j<5;j++)barrel(-.281+j*.019,-.27+j*.019,.152,alloy);
+   ctx.box(ox,oz,.963,.976,h,h+1.734,'scope');
+   const q=PearlInteriors1042.gallery(ctx,h,2,ink,2.76);
+   PearlInteriors1042.station(ctx,q,'sky',13.971,7.578,1,1.617,true);
+   // Weather-station case beneath the viewing deck, off the cross aisle.
+   const under=PearlInteriors1042.gallery(ctx,0,1,ink,h-.568);
+   PearlInteriors1042.station(ctx,under,'chart',13.784,7.381,1,1.63,true);
    action(8.337,h,9.74,1.891,'露台 · 江湾观测镜',()=>{
      let zoom=0;
      play('Deck','江湾观测镜',[['KeyQ',()=>zoom?'全景':'望远',()=>zoom=1-zoom]],
-       s=>gaze([8.337,h+1.619,10.486],[8.337+26*sin(s.pan),h-.88+18*s.tilt,10.486+26*cos(s.pan)],zoom?28:68),
+       s=>gaze([8.337,h+1.512,11.32],[8.337+26*sin(s.pan),h-.88+18*s.tilt,10.486+26*cos(s.pan)],zoom?28:68),
        ()=>Trips.status(zoom?'长焦 · 河面':'广角 · 澜江两岸','拖动跟随船影，Q 切换焦距。'))
    });
    counter(-10.31,8.092,'星图小铺',['lens','lamp','postcard','glass']);

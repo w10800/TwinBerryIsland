@@ -572,6 +572,93 @@ function MeadowRide10(ctx){
   f.disc(x,2.087,z+.874,.118,.228,warm,lit,12);
   f.disc(x,2.231,z+.874,.178,.061,dark,steel,12);
   box(x,z+.874,.318,.327,1.957,2.684);
+  // The sleeping bay stands on a sealed groundsheet. A removable mat
+  // follows the existing aisle. Both pillow cameras stay inside the fly.
+  m.panel(x,.006,z,4.892,.012,4.939,0x6a5847,ipe);
+  f.panel(x,.016,z+.055,.876,.009,4.521,0x99755a,wool);
+  for(let d of K)f.panel(x+d*.387,.022,z+.055,.026,.004,4.458,0xd6ba83,wool);
+  for(let i=-10;i<=10;i++)for(let d of K){
+    const Z=z+.195*i+.077;
+    f.face([x,.023,Z],[x+.336*d,.023,Z-.08],[x+.336*d,.023,Z-.049],[x,.023,Z+.031],
+      i%4?0xd2ae75:0x26493a,wool)
+  }
+  for(let k of K){
+    const u=x+k*.991;
+    m.panel(u,.041,z-.689,.939,.059,2.094,0x543e2f,ipe);
+    for(let j=0;j<6;j++)f.panel(u,.536,z-.12+j*.046,.937,.009,.009,j%2?0xb8bc96:paper,wool);
+    f.panel(u,.519,z-.694,1.022,.054,.923,k===1?0xac6345:0x365351,wool,.025);
+    for(let r of K){
+       f.panel(u+r*.397,.551,z-.691,.032,.009,.879,honey,wool);
+       f.panel(u+r*.331,.551,z-.691,.012,.009,.879,paper,wool)
+    }
+    for(let j=-2;j<=2;j++)f.panel(u+j*.107,.549,z-.637,.06,.012,.062,k===1?paper:accent,wool,0,[0,.785,0]);
+    // Cross-grain tape sewn to the same pitched panel. Keep every pocket
+    // close to the cloth and well above the sleeping pad.
+    const hem=(t,v,d=.047)=>{
+      const a=sheet(.5+k*(.113+.142*t),.546+.311*v);
+      return [a[0]-k*d,a[1]-d*.66,a[2]]
+    };
+    for(let j=0;j<6;j++){
+       const a=j/6,b=(j+1)/6;
+       f.face(hem(a,0),hem(b,0),hem(b,1),hem(a,1),k===1?0x896646:0x284141,wool)
+    }
+    for(let i=0;i<3;i++){
+       const a=(i+.066)/3,b=(i+.933)/3;
+       const face=(u,v)=>hem(u,a+(b-a)*v,.055+.044*sin(PI*v));
+       for(let j=0;j<5;j++){
+          let v=j/5,w=(j+1)/5;
+          f.face(face(.373,v),face(.962,v),face(.962,w),face(.373,w),i===1?paint:k===1?0xd1b684:0x7b9b85,wool);
+          f.pole(face(.373,v),face(.373,w),.008,honey,steel,5)
+       }
+       for(let r of [a,b])f.pole(hem(.039,r,.062),hem(.985,r,.062),.011,teak,ipe,5);
+       const P=(t,d=.059)=>hem(t,(a+b)*.5,d);
+       if(i===0){
+          f.pole(P(.089),P(.416),.038,paper,wool,16);
+          for(const t of [.116,.261])f.pole(P(t),P(t+.032),.041,t===.116?teak:paint,ipe,13)
+       }else if(i===1){
+          f.pole(P(.193),P(.429),.043,iron,steel,14);
+          f.pole(P(.118),P(.212),.064,dark,steel,14);
+          f.pole(P(.109),P(.129),.055,chrome,steel,18);
+          f.pole(P(.106),P(.113),.043,pale,lit,18);
+          for(let j=0;j<4;j++)f.pole(P(.228+j*.032),P(.242+j*.032),.046,paint,steel,12)
+       }else{
+          f.pole(P(.187),P(.414),.047,accent,steel,14);
+          f.bulb(...P(.191),.041,.041,.051,accent,steel);
+          f.pole(P(.132),P(.211),.023,chrome,steel,11);
+          f.pole(P(.124),P(.163),.027,dark,steel,12)
+       }
+       const p=face(.478,.5);
+       f.pole(p,[p[0]-.017*k,p[1]-.01,p[2]],.016,brass,steel,9);
+    }
+    for(let i of [0,1])f.pole(hem(i,0,.052),hem(i,1,.052),.014,honey,ipe,6);
+    // Recessed bed end storage: rolled ground pad and the retaining straps.
+    const V=z+.792;
+    f.pole([u-.373,.157,V],[u+.373,.157,V],.139,k>0?sky:honey,wool,20);
+    for(let d of K)f.pole([u+d*.23,.157,V],[u+d*.282,.157,V],.148,night,ipe,18);
+    box(u,V,.748,.295,.012,.311,'equipment')
+  }
+  const chart=R8.signTexture(512,304,(g,W,H)=>{
+    g.fillStyle='#e8d8ad';g.fillRect(0,0,W,H);
+    g.strokeStyle='#b98445';g.lineWidth=2;g.strokeRect(9,9,W-18,H-18);
+    g.save();g.beginPath();g.rect(18,18,W-36,H-81);g.clip();
+    const G=g.createLinearGradient(0,0,0,214);G.addColorStop(0,'#87a8a3');G.addColorStop(1,'#fae0a5');
+    g.fillStyle=G;g.fillRect(0,0,W,H);
+    g.fillStyle='#ffcf6b';g.beginPath();g.arc(348,91,44,0,tau);g.fill();
+    for(let j=0;j<4;j++){
+       g.fillStyle=['#899c7c','#598077','#315952','#1e4241'][j];g.beginPath();g.moveTo(0,H);
+       for(let i=0;i<=94;i++)g.lineTo(5.6*i,104+31*j+21*sin(i*.134+j*2.1)+26*hash(i>>2,j+1));
+       g.lineTo(W,H);g.fill()
+    }
+    g.strokeStyle='#f5d496';g.lineWidth=3;
+    g.beginPath();g.moveTo(96,251);g.bezierCurveTo(431,174,5,199,218,133);g.stroke();
+    g.restore();g.font='bold 24px "Songti SC",serif';g.fillStyle='#214a43';g.textAlign='center';g.fillText('青 藤 园   ·   骑 行 手 记',256,278,451)
+  },'青藤园 · 双床帐挂布');
+  const art=R8.printOn(group,chart,x,1.179,z-2.41,1.588,.942,0,false);
+  art.material.emissiveMap=chart;art.material.emissive.setHex(0x625942);
+  for(let d of K){
+    f.pole([x-.844,1.179+d*.477,z-2.419],[x+.844,1.179+d*.477,z-2.419],.023,honey,oak,9);
+    f.pole([x+d*.694,1.652,z-2.418],[x,2.752,z-2.458],.009,paper,wool,5)
+  }
   act(x,z+1.383,1.287,'营帐 · 靠坐听风',()=>{
    let side=-1;
    play('青藤 · 山林双床帐',[['KeyQ','换铺位',()=>side=-side]],(dt,s)=>Trips.status(side>0?'东侧铺位':'西侧铺位','拖动环顾 · E 回帐前'),s=>{

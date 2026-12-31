@@ -16,14 +16,19 @@
  const bus=[...BusHall104.halls.values()].flatMap(h=>h.zones.map((z,i)=>({close:z.o,id:h.id+'-zone-'+i})));
  const flight=AirConcourse104.site;
  const apron=flight.zones.map(({o},i)=>({close:o,id:'云贝航站楼-'+i}));
+ const studios=RiverRooms1042.rooms.map((r,i)=>({close:r.group,id:r.id+'-'+i}));
+ const hangars=AirService1042.sites.map(s=>({close:s.o,id:s.name}));
+ const added=studios.concat(hangars);
+ out.studios=studios.length;out.hangars=hangars.length;
+ ok(out.studios===88&&out.hangars===7&&new Set(added.map(s=>s.close)).size===95,'新增房间和机务分组',out.studios,out.hangars);
  out.airport=apron.length;out.inside=0;
  ok(apron.length===26&&new Set(apron.map(s=>s.close)).size===apron.length,'机场分区',apron.length);
  out.terminal=bus.length;
  ok(bus.length===9&&new Set(bus.map(s=>s.close)).size===9,'总站分区',bus.length);
  out.coastal=coastal.length;
  ok(water.length>0&&wharf.length>0&&new Set(coastal.map(o=>o.close)).size===out.coastal,'临水陈设',water.length,wharf.length);
- out.modelTargets=apron.length+bus.length+out.coastal+[...B.models.keys()].filter(name=>!name.startsWith('inn/')).length+H.places.length;
- out.siteTargets=apron.length+bus.length+out.coastal+B.all.filter(s=>s.type!=='inn').length+H.places.length;
+ out.modelTargets=added.length+apron.length+bus.length+out.coastal+[...B.models.keys()].filter(name=>!name.startsWith('inn/')).length+H.places.length;
+ out.siteTargets=added.length+apron.length+bus.length+out.coastal+B.all.filter(s=>s.type!=='inn').length+H.places.length;
  ok(out.models===out.modelTargets&&M.instances===out.siteTargets,'表面模板覆盖',out.models,out.modelTargets,M.instances,out.siteTargets);
  const count=s=>[s.actions.length,s.counters.length,s.updates.length].join('/');
  const visible=s=>s.close.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&o.geometry.index?.count>0);
@@ -34,7 +39,7 @@
  const all=[twin,ravine,pavilion,jade,shore].filter(Boolean),before=all.map(count);
  const move=(x,y,z,q)=>{
     const camera={position:new V(x,y,z)};
-    B.update(camera,q);H.update(camera,q);flight.render(camera,q);
+    B.update(camera,q);H.update(camera,q);flight.render(camera,q);RiverRooms1042.render(camera,q);AirService1042.render(camera,q);
     out.peak=Math.max(out.peak,M.residentBytes);out.shots++;
     ok(all.every((s,i)=>before[i]===count(s)),'duplicate action',x,z)
  };
@@ -50,7 +55,7 @@
           return new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice()
        })
     }
-    for(const s of [...B.all,...H.places,...coastal,...bus,...apron]){
+    for(const s of [...B.all,...H.places,...coastal,...bus,...apron,...added]){
        if(!s.close)continue;
        const release=Forms10.pin(s.close);
        const size=M.residentBytes-base;
@@ -130,7 +135,7 @@
     stream(remote)
  }finally{
     const q=fxPreference==='light'?0:fxPreference==='ultra'?2:1;
-    B.update(cam,q);H.update(cam,q);flight.render(cam,q);GalleriaBuild10.update(Galleria10.malls,cam,q)
+    B.update(cam,q);H.update(cam,q);flight.render(cam,q);RiverRooms1042.render(cam,q);AirService1042.render(cam,q);GalleriaBuild10.update(Galleria10.malls,cam,q)
  }
  return out
 })()

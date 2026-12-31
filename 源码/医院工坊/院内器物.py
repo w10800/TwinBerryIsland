@@ -417,6 +417,134 @@ box(0,.015,0,.471,.03,.341,oak,.013)
 unit(shape('bowlTray',lambda:loft('釉口小碗',[(.051,0),(.098,.066),(.1,.087),(.094,.091),(.082,.07),(.044,.022)],20)),cream,(-.079,.031,.011))
 unit(shape('cupTray',lambda:loft('海青釉杯',[(.051,0),(.064,.147),(.057,.159),(.05,.148),(.044,.016)],16)),sea,(.127,.031,-.039))
 for j in (-1,1):rod((-.164,.037,.115+j*.012),(.135,.037,.115+j*.012),.006,ink,1,6)
+# 10.4.2 · closed rounded pressings for the four food compartments. Each
+# shell has an inner floor, side return and a rolled edge in one mesh.
+def pressing():
+    n=16
+    profile=[(.82,0),(.91,.10),(.98,.81),(1,.94),(.97,1),(.89,.94),(.816,.23),(.73,.15)]
+    points=[];faces=[]
+    sq=lambda a:math.copysign(abs(a)**.36,a)
+    for k,(w,h) in enumerate(profile):
+        for j in range(n):
+            t=j*2*pi/n
+            points.append((w*sq(cos(t))*.5,h,w*sq(sin(t))*.5))
+            a=k*n+j;b=k*n+(j+1)%n
+            if k:faces.append((a,b,b-n,a-n))
+    faces.extend([tuple(range(n)),tuple(range(len(points)-n,len(points)))])
+    return mesh('翻口分餐格',points,faces,True)
+def meal(x,h,z,detail=0):
+    box(x,h+.012,z,.516,.024,.366,teal,.011,detail)
+    for dx,dz,w,d in [(-.123,0,.23,.337),(.126,-.086,.231,.155),(.064,.084,.11,.157),(.186,.084,.11,.157)]:
+        unit(shape('press',pressing),cream,(x+dx,h+.024,z+dz),(w,.043,d),trim=detail)
+    for dx,dz,w,d,c in [(-.123,0,.171,.241,white),(.126,-.085,.18,.113,amber),(.064,.084,.082,.102,0x75a05a),(.187,.085,.072,.085,rose)]:
+        unit(shape('dishFill',lambda:loft('餐格内芯',[(.403,-.438),(.485,.08),(.33,.413)],10)),c,(x+dx,h+.052,z+dz),(w,.054,d),trim=1)
+start('mealPan',.516,.366,.082);meal(0,0,0)
+start('servery',2.14,.783,.912)
+box(0,.082,0,2.004,.164,.642,navy)
+box(0,.512,-.032,2.061,.697,.653,oak,.019)
+for i in range(4):
+    x=(i-1.5)*.506
+    box(x,.519,.309,.495,.667,.063,mint if i<2 else cream,.017)
+    for j in range(1 if i<2 else 3):
+        y=.768-j*.205
+        rod((x-.098,y,.369),(x+.098,y,.369),.017,teal)
+        for t in (-1,1):rod((x+t*.09,y,.337),(x+t*.09,y,.369),.012,steel,1)
+        if j:box(x,y+.065,.341,.471,.008,.006,steel,0,1)
+box(0,.886,0,2.14,.052,.775,linen,.017)
+start('mealCart',1.32,.816,1.31)
+legs(.929,.588,.244,True)
+box(0,.241,0,1.157,.117,.773,navy,.038)
+box(0,.687,-.327,1.107,.807,.041,teal)
+for i in [-1,0,1]:
+    box(i*.537,.684,0,.048,.815,.693,metal)
+for i in range(4):
+    h=.308+i*.19
+    box(.267,h,.007,.511,.027,.678,steel)
+    box(.267,h+.034,.061,.468,.04,.556,cream,.012)
+    box(.267,h+.063,.061,.473,.021,.567,rose if i%2 else sea)
+    box(.267,h+.041,.344,.141,.034,.012,white,0,1)
+box(-.269,.687,.323,.506,.764,.057,sea,.026)
+for i in range(7):box(-.269,.44+i*.041,.355,.324,.017,.015,teal,0,1)
+box(-.269,.881,.365,.307,.115,.031,ink)
+box(-.312,.884,.384,.151,.059,.008,amber,0,1)
+box(0,1.108,0,1.175,.061,.766,metal,.021)
+for j in [-1,1]:
+    for k in [-1,1]:rod((j*.512,.922,k*.252),(j*.63,1.019,k*.252),.023,metal)
+    rod((j*.63,1.019,-.268),(j*.63,1.019,.268),.029,teal)
+    rod((j*.537,1.134,-.311),(j*.537,1.241,-.311),.013,steel)
+rod((-.537,1.241,-.311),(.537,1.241,-.311),.013,steel)
+meal(.241,1.139,.062,1)
+unit(shapes['cupTray'],cream,(-.332,1.139,.044))
+# Tall plant-room air handling cassette with return grille and inspection hatch.
+start('airHandler',1.477,1.172,2.231)
+for j in [-1,1]:box(j*.546,.076,0,.14,.152,1.02,navy)
+box(0,1.125,-.031,1.392,1.988,.981,metal,.032)
+box(0,1.322,.462,1.261,1.191,.048,ink)
+for j in range(13):box(0,.793+j*.088,.505,1.21,.04,.114,steel,0,0,-.339)
+for j in [-1,1]:
+    box(j*.335,.422,.469,.629,.439,.054,teal)
+    box(j*.335,.479,.506,.235,.083,.032,cream,0,1)
+    rod((j*.569,.334,.534),(j*.569,.567,.534),.021,steel,1)
+    rod((j*.311,2.092,0),(j*.311,2.23,0),.229,navy,0,16)
+start('ecgCart',.689,.588,1.344)
+for i in (-1,1):
+    for j in (-1,1):
+        wheel(i*.239,.073,j*.184)
+        rod((0,.239,0),(i*.239,.179,j*.184),.031,metal)
+rod((0,.2,0),(0,.902,0),.054,steel)
+box(0,.61,.039,.502,.091,.417,sea,.021)
+box(0,.923,0,.648,.074,.528,metal,.026)
+box(0,1.002,0,.57,.11,.413,cream,.037)
+box(.109,1.052,.092,.286,.043,.196,teal,.017)
+for i in range(4):
+    for j in range(3):box(.017+i*.061,1.077,.046+j*.042,.047,.013,.028,white,0,1)
+box(-.134,1.197,-.112,.28,.214,.073,navy,.026,0,-.22)
+box(-.134,1.194,-.07,.242,.167,.012,blue,0,0,-.22)
+box(.141,1.063,-.112,.199,.016,.135,white)
+for j in range(3):
+    lead=[(-.24+j*.042,1.012,.2),(-.24+j*.042,.754,.273),(-.276+j*.028,.691,.22),(-.29+j*.035,.869,.163)]
+    for a,b in zip(lead,lead[1:]):rod(a,b,.007,[rose,navy,teal][j],1,6)
+start('changing',1.31,.814,1.138)
+box(0,.08,0,1.125,.16,.651,teal)
+box(0,.511,0,1.216,.721,.678,oak,.028)
+for j in [-1,1]:
+    box(j*.292,.497,.338,.562,.625,.043,cream,.021)
+    box(j*.292,.71,.373,.196,.048,.024,sea,.009)
+    box(j*.59,.986,0,.108,.282,.797,cream,.048)
+box(0,.977,-.351,1.241,.281,.094,cream,.046)
+pillow(0,.907,.033,1.139,.159,.706,mint)
+pillow(-.335,1.01,.023,.249,.086,.432,white)
+# Small sealed transfer box and a stack of upright work folders.
+start('carrier',.514,.377,.385)
+box(0,.119,0,.478,.238,.345,cream,.022)
+box(0,.253,0,.508,.068,.373,sea,.029)
+for j in [-1,1]:
+    box(.165*j,.221,.179,.059,.095,.019,navy)
+    rod((j*.109,.282,0),(j*.109,.36,0),.015,teal)
+rod((-.109,.36,0),(.109,.36,0),.016,teal)
+box(0,.117,.175,.184,.086,.009,blue,0,1)
+start('inbox',.481,.32,.374)
+box(0,.014,0,.48,.028,.319,teal)
+for j in range(5):
+    box(-.229+j*.114,.124,-.006,.012,.237,.292,steel)
+    if j<4:
+        box(-.172+j*.114,.191,-.012,.091,.326,.24,[blue,mint,amber,rose][j])
+        box(-.172+j*.114,.227,.111,.052,.137,.009,white)
+start('herbs',1.143,.518,.604)
+box(0,.048,0,1.127,.096,.492,teal,.021)
+for j in [-1,0,1]:
+    x=j*.345
+    unit(shape('claypot',lambda:loft('育苗盆',[(.104,0),(.144,.159),(.151,.191),(.132,.191),(.123,.148)],14)),[rose,cream,amber][j+1],(x,.096,0))
+    for k in range(6):
+        a=k*pi/3+j*.16
+        h=.456+.076*sin(a+j)
+        rod((x,.261,0),(x+.09*cos(a),h,.089*sin(a)),.007,0x437158,0,5)
+        R=Matrix.Rotation(-a,3,'Y')@Matrix.Rotation(.575,3,'Z')
+        unit(shape('herbLeaf',lambda:mesh('叶片',
+             [(-.53,0,0),(-.2,.072,.409),(.216,.104,.444),(.54,.17,0),(.161,.08,-.42),(-.183,.027,-.351),(-.029,.41,0),(0,-.283,0)],
+             [(j,(j+1)%6,t) for j in range(6) for t in [6,7]])),0x628b57 if k%2 else 0x89ab56,
+             (x+.123*cos(a),h+.013,.123*sin(a)),(.164,.021,.094),R)
+
 # Build output only contains compact public geometry data and the material recipes.
 dest=Path(__file__).resolve().parents[1]/'hospitalAssets104.js'
 dest.write_text('// Baked from 医院工坊/院内器物.py • Blender 4.5 • metres.\nconst HospitalAssets104='+json.dumps([table,catalog],separators=(',',':'))+';\n',encoding='utf8')

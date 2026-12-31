@@ -133,6 +133,22 @@ const TwinOffices104=(()=>{
       occupy(r,kind==='stool'?'seat':kind==='shelf'?'showcase':kind==='desk'?'counter':'table',x,z,w,d,h,a)
    };
    const front=t.lz-t.z;
+   // The glazed return is sized from both storey profiles. Keep the
+   // lift-to-table path and every pre-existing window seat free.
+   function apron(side,form,xb,zb,line,D,W,master){
+      if(master&&D>6.819&&W>5.24&&!narrow||form===4)return;
+      const z=min(D-.042,8.232),cut=min(far(side,z-.38,z+.38)-.113,6.124);
+      const span=min(cut-2.179,max(1.598,(cut-1.981)*(.657+.107*((seed+form+side+2)%3))));
+      if(span<1.642||z-zb<(form===6?2.831:form===8?2.425:2.31))return;
+      const u=clamp(xb+(side===hand?.44:-.304),2.179+span/2,cut-span/2);
+      const x=side*u;
+      if(parts.some(o=>{const c=abs(cos(o.a)),s=abs(sin(o.a));
+         return abs(x-o.x)<(span+o.w*c+o.d*s)*.5+.086&&abs(z-o.z)<(.652+o.d*c+o.w*s)*.5+(['stool','high','bench'].includes(o.kind)?.869:.172)
+      }))return;
+      const use=['brief','stack','plan','tea','brief','sample','survey','stack','tray','brief'][form];
+      const high=form===3||form===6||form===8?1.427:form===2?1.794:2.063;
+      part('studio',x,z,span,.661,high,PI,{use,form})
+   }
    if(!open){
       if(r.n||!wing){
          const D=max(.77,min(3.594,far(-1,-1.795,1.795,true)+front-.12));
@@ -202,6 +218,23 @@ const TwinOffices104=(()=>{
       const end=min(far(s,line-.532,line+.436)-.296,8.131);
       const wrap=(shape+s+5)%4;
       wall(lip*s,line,(end-.126)*s,line+.223*(wrap-1),wrap,2.391+.17*(seed%4));
+      // A public work surface along the service face of a partition,
+      // leaving the existing side passage and staff door behind it.
+      const back=parts.find(o=>o.kind==='screen'&&o.x*s>1.43&&o.z>.25&&o.w>1.86);
+      if(back&&(!rest||counter)&&(counter||((seed+s+3)%4===0))){
+         const a=back.a+(s>0?PI:0),len=min(back.w-.363,1.778+.379*((seed+t.i+(s>0?2:1))%4));
+         const U=min((back.w-len)*.313,.927)*(seed%3-1);
+         const D=back.d*.5+.366;
+         const X=back.x+D*sin(a)+U*cos(a),Z=back.z+D*cos(a)-U*sin(a);
+         const use=counter?r.sector:kind==='folio'?'library':'tools';
+         const zmin=Z-.277-abs(sin(a))*len*.5;
+         // The side approach to desks in C is also a turning pocket.
+         // Keep it usable from the original oblique counter station.
+         const dx=x-s*1.434-X,dz=z+2.113-Z;
+         const clear=hypot(max(0,abs(dx*cos(a)-dz*sin(a))-len*.5),max(0,abs(dx*sin(a)+dz*cos(a))-.269));
+         if(len>=1.388&&zmin-z>1.802&&abs(X)>len*.5+1.667&&(!narrow||!counter||clear>.368))
+            part('intake',X,Z,len,.538,1.154,a,{use,side1042:s})
+      }
       let D=min(8.004,far(1,s*1.558,s*3.428,true)-.321);
       D=max(3.318,D);
       const W=far(s,line+.271,D-.163);
@@ -262,7 +295,20 @@ const TwinOffices104=(()=>{
          if(W>6.36)chair(xb+1.212,zb,-s*PI/2)
       }else{
          part('bench',s*xb,zb+.086,min(2.547,W-2.036),.879,.983,0,{style:form});
-         if(deep)part('viewer',s*xb,zb+1.397,.514,.631,1.615)
+         if(deep)part('viewer',s*xb,zb+1.397,.514,.631,1.615);
+         else{
+            const seat=parts.at(-1);
+            seat.log1042=sector;
+            // On the tapered seaward elevations the complete bay is
+            // narrow at its tip. Sample the width beside the actual seat.
+            if(r.host.town.key==='sail'){
+               const edge=far(s,zb-1.552,zb+.394),end=xb+seat.w/2;
+               if(edge-end>1.174){
+                  part('shore',s*(edge-.226),zb-.578,1.923,.378,1.539,-s*PI/2,
+                     {use:sector==='marine'?'tide':'sample'})
+               }
+            }
+         }
       }
       if(!outer&&W>5.988){
          const X=s*(W-.478);
@@ -279,6 +325,7 @@ const TwinOffices104=(()=>{
                part('shelf',s*(1.826+width*.5),farZ,width,.578,2.724+.05*((seed+s+3)%3),s*.117+PI,{style:0,reading:true,return:true})
          }
       }
+      apron(s,form,xb,zb,line,D,W,master);
       if(s===-hand){
          const seat=parts.find(o=>o.z>line&&o.x*s>1.51&&(o.kind==='stool'||o.kind==='bench'||o.kind==='high'));
          r.lounge=target(r,'pause',s*1.125,zb+.387,'临窗 · '+r.wings[s],()=>pause(r,seat),1.165)
@@ -314,6 +361,33 @@ const TwinOffices104=(()=>{
          }
       }
    }
+   // Public arrival, behind the transverse bridge and outside the existing
+   // shop counter. Each island faces the open aisle. There is no worktop
+   // between the bridge mouth and either lift.
+   if(open&&!top||wing&&!n){
+      const s=wing?-t.sign:t.sign||1,market=open&&t.open[1]===n;
+      const sectorDisplay={library:'stack',archive:'stack',home:'plan',plan:'plan',material:'sample',
+         water:'survey',energy:'survey',marine:'tide',monitor:'sample',forest:'forest',media:'studio'};
+      const use=wing?t.i===4?'bread':'gift':sectorDisplay[sector]||'brief';
+      const x=s*(wing?3.741:narrow?market?4.442:3.502:market?5.563:4.223);
+      const z=wing?6.577:narrow?market?4.305:3.673:market?5.89:4.841;
+      const w=wing?2.185:narrow?market?1.645:2.126:market?2.054:2.86;
+      const a=-s*PI/2;
+      part('forum',x,z,w,.884,2.39,a,{use});
+      r.entry1042=parts.at(-1);
+      if(!wing&&!narrow&&!market){
+         // Outside the two-way A–B route on the unbridged shoulder.
+         // The D approach remains clear on its south centreline.
+         const room={stack:'阅览长案',plan:'城市模型',survey:'流域示教台',tide:'灯塔与帆',forest:'种实标本',studio:'录音工作台',sample:'观察标本',brief:'公众议事席'};
+         const width=min(3.571,3.17+.132*((seed+t.i)%4)),u=6.371*s;
+         part('salon',u,-.147,width,.867,2.737,a,{use});
+         for(let j of sides)part('stool',s*5.201,-.147+.771*j,.579,.578,1.019,s*PI/2,{title:room[use]+' · 入座'});
+
+         wall(s*5.312,3.273,s*5.778,5.696,sector==='library'?3:(t.i+r.host.variant)%3,2.71);
+         part('stool',s*2.87,6.779,.579,.578,1.019,PI-.329*s,{title:'等候席 · 看展'});
+         part('stool',s*3.906,6.785,.579,.578,1.019,PI+.317*s,{title:'等候席 · 看展'})
+      }
+   }
    if(open){
       if(top){
          roofRoom(r,part,wall)
@@ -333,6 +407,30 @@ const TwinOffices104=(()=>{
  // Retain the corridor command. At the chair itself, only accept a
  // position beside the front or an open side, with an unbroken ray
  // over the actual cushion. The frame follows the model's local +Z.
+ function forum(r){
+    const o=r.entry1042;if(!o)return;
+    const v=at(r,o.x+sin(o.a)*1.47,o.z),title=TwinRooms104.guide1042[o.use]+' · 查阅三页';
+    const steps=()=>r.t.office.levels;
+    const describe=()=>{
+       let page=0;
+       const floors=steps(),where=()=>[r,floors.find(p=>p.n&&!p.open&&!p.top)||r,floors.at(-1)][page];
+       return Trips.begin({kind:'twinGuide1042',title:r.name+' · '+TwinRooms104.guide1042[o.use],
+          buttons:[['KeyA','上页',()=>page=(page+2)%3],['KeyD','下页',()=>page=(page+1)%3],['KeyF','拍照',()=>Trips.snapshot(r.name)],['KeyE','合上',()=>Trips.leave()]],
+          tick(){
+             const b=where(),line=page===2?'观景餐厅　'+b.restaurant.goods.map(g=>civicSpec.items[g.key].name).join('、'):
+               page===1?b.task+'　'+(b.study?.title||b.office.title):r.unit+'　'+TwinDesk104.actions[r.sector];
+             Trips.status(r.t.key+' 座　'+b.floor+'F　'+b.label,line+'　'+(page+1)+' / 3')
+          },
+          lens(){
+             const u=(page-1)*o.w*.188;
+             Trips.gaze(new T.Vector3(v.x,v.y+1.575,v.z-u*sin(o.a)),new T.Vector3(r.x+o.x,r.y+1.356,r.z+o.z-u*sin(o.a)),51)
+          }
+       })
+    };
+    const act=R8.action(v.x,v.y,v.z,.921,title,describe,()=>abs(P.y-v.y)<.248,.443);
+    act.reach10=()=>abs(P.y-v.y)<.248&&Interaction10.clear(P.x,P.y+1.56,P.z,v.x,v.y+1.453,v.z);
+    allActions.push(act);r.guide1042={...v,title,act}
+ }
  function seatEdges(r){
     r.seats=[];
     const available=(x,z)=>!solidAtFoot(x,z,r.y,.346,1.822,false)&&abs(surfaceAt(x,z,r.y)-r.y)<.074;
@@ -410,6 +508,33 @@ const TwinOffices104=(()=>{
    const heading=document.createElement('h3');heading.textContent='全部 '+o.levels.length+' 层';
    list.after(heading,all)
  }
+ // A public floor is always behind clear glazing. Below the furniture
+ // streaming tier, retain a single solid-colour mesh of its real interior
+ // elevations. Never draw it on top of a live room.
+ function middleDistance(r,parent){
+    const g=R8.group('云庭 · '+r.t.key+' 座 '+r.floor+'F 透窗陈设',parent);
+    const m=R8.model(g,false);
+    const ink=0x22404a,white=0xffe5b7,wood=0xb47d54,green=0x406547;
+    const color=[0x216457,0x395778,0xa34b38,0x335e71,0x3e7051,0x69404a,0x497d83,0x875030][r.host.variant];
+    const draw=(o,u,y,v,w,h,d,col)=>m.panel(r.t.x+o.x+u*cos(o.a)+v*sin(o.a),r.h+y,r.t.z+o.z-u*sin(o.a)+v*cos(o.a),w,h,d,col,R8.plain,0,[0,o.a,0]);
+    for(const o of r.parts){
+       const {kind,w,h,d}=o;
+       if(kind==='arcSegment'||kind==='stool'||kind==='high'){
+          draw(o,0,.378,0,w,.397,d,color);
+          draw(o,0,.757,-d*.405,w,.633,.092,wood)
+       }else if(kind==='screen'||kind==='shelf'||kind==='pantry'||kind==='forum'||kind==='salon'){
+          draw(o,0,h*.497,0,w,h*.979,d*.975,kind==='forum'?ink:o.mode===1?wood:color);
+          const rows=kind==='screen'?1:3;
+          for(let i=0;i<rows;i++)draw(o,0,h-.101-i*.578,0,w,.086,d+.021,i>0?wood:white)
+       }else{
+          const H=min(1.021,h);
+          draw(o,0,H*.464,0,w-.054,H*.924,d-.049,kind==='planter'?wood:color);
+          draw(o,0,H-.035,0,w,.083,d,white);
+          if(h-H>.195)draw(o,0,(h+H)*.5,-d*.202,w*.812,h-H,d*.438,kind==='planter'?green:ink)
+       }
+    }
+    m.end();g.visible=false;return g
+ }
  function create(ctx,t,H,rings,first,second,bay,clear){
     const city=ctx.town.name,site=ctx.id,p=profile(ctx.town.key,t.key),wing=t.i>=4;
     const id=site+'-'+t.key;
@@ -453,26 +578,34 @@ const TwinOffices104=(()=>{
        const middle=section('云庭 · 可见楼层',clear),after=section('云庭 · 上段',bay);
        const set=(mesh,start,count)=>{mesh.visible=count>0;mesh.geometry.setDrawRange(start,count)};
        const base=ctx.at(t.x,0,t.z);
+       const origin=ctx.at(0,11,0),spanX=ctx.town.eastCourt?84:0;
+       const clearRooms=o.levels.filter(r=>r.open||r.n===0);
+       for(const r of clearRooms){
+          r.silhouette1042=middleDistance(r,group);
+          if(r.roof104)r.dome1042=Math.max(...r.roof104.flat().map(p=>p[1]))-r.h+2.611
+       }
        o.update=(camera,q,candidates)=>{
           const eye=camera.position,dx=eye.x-base.x,dz=eye.z-base.z,dy=eye.y-base.y;
-          const R=ctx.town.eastCourt?clamp(eye.x-ctx.town.x-ctx.town.sx*.5,0,84):0;
-          const centre=ctx.at(R,11,0),cut=q===0?363:487;
-          group.visible=(eye.x-centre.x)**2+(eye.z-centre.z)**2+(eye.y-centre.y)**2<cut*cut;
+          // Match CitySquares10's actual shifted lot and distance switch.
+          const R=clamp(eye.x-origin.x,0,spanX),cut=q===0?363:487;
+          group.visible=(eye.x-origin.x-R)**2+(eye.z-origin.z)**2+(eye.y-origin.y)**2<cut*cut;
 
           if(group.visible&&abs(dx)<72&&abs(dz)<72&&dy>=-14&&dy<=H[t.n]+17){
              const inside=abs(dx)<t.rx-.06&&abs(dz)<t.rz-.06;
              for(const r of o.levels){
                 const h=eye.y-r.y;
-                if(inside?h<-.09||h>=r.height+.195:abs(h-1.61)>(q===0?3.122:5.08))continue;
+                const roof=r.dome1042||r.height+.195;
+                if(inside?h<-.09||h>=roof:h<1.61-(q===0?3.122:5.08)||h>max(roof,1.61+(q===0?3.122:5.08)))continue;
                 const d=hypot(max(abs(dx)-t.rx,0),max(abs(dz)-t.rz,0),h-1.56);
                 if(d>(q===0?23:q===1?37:53))continue;
                 const car=typeof Lift10!=='undefined'&&Lift10.state;
                 if(car?.phase==='cruise'&&abs(car.localY-car.stops[car.to-1].y)>6&&abs(car.localY-car.stops[car.from-1].y)>6)continue;
-                candidates.push({r,d,inside,level:h>=0&&h<r.height+.195});
+                candidates.push({r,d,inside,level:h>=0&&h<roof});
              }
           }
        };
        o.cut=()=>{
+          for(const r of clearRooms)r.silhouette1042.visible=group.visible&&!active.has(r);
           if(!group.visible)return;
           let lo=length,hi=0;
           for(const [n,span] of spans)if(active.has(o.levels[n])){
@@ -538,7 +671,7 @@ const TwinOffices104=(()=>{
  }
  function links(ctx,lots,g,H,i,j){
     TwinRooms104.links(ctx,lots,g,H,i,j,bridges);
-    for(const o of towers)if(o.site===ctx.id)for(const r of o.levels)seatEdges(r)
+    for(const o of towers)if(o.site===ctx.id)for(const r of o.levels){forum(r);seatEdges(r)}
  }
  return {create,links,select,go,towers,floors,bridges,index,allActions,survey,update,housing:TwinDesk104.housing,
    stats:()=>({cached:loaded.size,visible:active.size,focus:Array.from(active,r=>r.id)}),

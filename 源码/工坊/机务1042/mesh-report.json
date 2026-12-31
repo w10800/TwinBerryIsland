@@ -1,0 +1,62 @@
+{
+  "fan": {
+    "vertices": 5784,
+    "triangles": 4440,
+    "minArea": 5.309960140736247e-06,
+    "lower": 0.0,
+    "upper": 2.9110000133514404,
+    "slots": [
+      "alloy",
+      "blue",
+      "bronze",
+      "deep",
+      "edge",
+      "ink",
+      "rubber",
+      "shell",
+      "steel",
+      "tip",
+      "titan",
+      "yellow"
+    ]
+  },
+  "strut": {
+    "vertices": 5366,
+    "triangles": 4688,
+    "minArea": 3.509994060802588e-05,
+    "lower": 0.0,
+    "upper": 2.673224687576294,
+    "slots": [
+      "alloy",
+      "deep",
+      "edge",
+      "oxide",
+      "rubber",
+      "shell",
+      "steel",
+      "teal",
+      "tip",
+      "titan",
+      "tyre",
+      "yellow"
+    ]
+  },
+  "freight": {
+    "vertices": 2464,
+    "triangles": 1516,
+    "minArea": 2.499816215981697e-06,
+    "lower": 0.0,
+    "upper": 1.6331769227981567,
+    "slots": [
+      "alloy",
+      "blue",
+      "edge",
+      "ink",
+      "sheet",
+      "steel",
+      "stitch",
+      "tip",
+      "yellow"
+    ]
+  }
+}

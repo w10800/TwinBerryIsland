@@ -82,8 +82,8 @@
 .gaBooth104:is(:hover,:focus-visible,.active) circle{fill:#da6f20;stroke-width:1.1}
 .gaLegend{flex-wrap:wrap;row-gap:4px}
 .gaBoothKey104{font-weight:650;color:#963e21;margin-left:7px}
-#content #gaStalls104:not([hidden])+#gaRows{max-height:clamp(175px,45vh,381px)}
-@media(max-height:520px){#content #gaStalls104:not([hidden])+#gaRows{max-height:calc(93dvh - 181px)}}
+#content #gaStalls104:not([hidden])~#gaRows{max-height:clamp(175px,45vh,381px)}
+@media(max-height:520px){#content #gaStalls104:not([hidden])~#gaRows{max-height:calc(93dvh - 181px)}}
 .gaLegend i:nth-of-type(3){background:#d54a38;border-radius:100%}
 #content #gaStalls104 button:focus-visible{outline:2px solid #244b46;outline-offset:-1px}
 #sheet.folio104{width:min(94vw,890px);background:#f5efdf}
@@ -106,3 +106,17 @@
 .folio104No{margin-top:20px;font-family:Georgia,serif;text-align:right}
 @media(max-width:640px){#sheet.folio104 #content{padding:5px 12px 16px}.spread104{display:block;border-width:5px}.plate104{min-height:0;aspect-ratio:1.29}.spread104 article{min-height:0;padding:17px;background:linear-gradient(#eddcbc,#fff7e7 7%)}#content .spread104 p{font-size:16px;line-height:1.74}#content .book104 button{padding:7px 8px;font-size:13px}.choose104{gap:4px}.folio104No{margin-top:9px}.spread104 h3{margin:6px 0}}
 @media(max-height:520px) and (min-width:641px){#sheet.folio104 header{padding:5px 16px 0}#sheet.folio104 header small{display:none}#sheet.folio104 header h2{font-size:18px}#sheet.folio104 #content{padding:4px 12px 8px}.spread104{grid-template-columns:.85fr 1.15fr;border-width:4px;margin:7px 0 10px}.plate104,.spread104 article{min-height:188px}.spread104 article{padding:10px 20px}.spread104 h3{font-size:19px;margin:4px 0}#content .spread104 p{font-size:14px;line-height:1.66}.folio104No{margin-top:3px}#content .book104 button{font-size:13px;padding:5px 9px}}
+
+.gaFreeKey1042{color:#195a50;font-weight:650}
+#content #gaFree1042:not([hidden]){display:flex;gap:5px;align-items:center;flex-wrap:wrap;max-height:104px;overflow-y:auto;overscroll-behavior:contain;padding:0 0 8px;font-size:12px;color:#195a50}
+#content #gaFree1042 b{margin-right:4px}
+#content #gaFree1042 button{font-size:12px;line-height:1.5;border-radius:9px;background:#d6eee4;color:#164d42;padding:7px 9px}
+#content #gaFree1042 button:is(:hover,:focus-visible){color:#fff;background:#17564c}
+#content #gaFree1042:not([hidden])~#gaRows{max-height:clamp(171px,40vh,356px)}
+#content #gaStalls104:not([hidden])+#gaFree1042:not([hidden])~#gaRows{max-height:clamp(150px,35vh,312px)}
+#content #gaFree1042:not([hidden]):has(button:nth-child(8)):has(+ #gaRows p){max-height:clamp(199px,46vh,413px)}
+@media(max-height:520px){
+ #content #gaFree1042:not([hidden]){max-height:75px}
+ #content #gaFree1042:not([hidden])~#gaRows{max-height:max(132px,calc(93dvh - 184px))}
+ #content #gaStalls104:not([hidden])+#gaFree1042:not([hidden])~#gaRows{max-height:max(112px,calc(93dvh - 224px))}
+}

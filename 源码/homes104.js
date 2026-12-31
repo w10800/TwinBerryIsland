@@ -982,7 +982,101 @@ const Homes104=(()=>{
     for(let i=0;i<3;i++)A('cylinder',k*(3.38+i*2.328),ceil-.027,-4.768,.283,.039,.283,milk,'lamp');
     if(!top)for(const i of [2,4])A('cylinder',k*7.62,ceil-.024,i-.254,.311,.042,.311,milk,'lamp')
    }
+   // The four house finishes carry into the shared rooms. Every cabinet, mail
+   // slot and reading ledge is fixed to its own backing, not the clear opening.
+   function neighbours(k){
+    const theme=b.style,initials=['海风借阅','陶作茶台','旅人阅览','草木小馆'][theme];
+    if(k===-1){
+      // The bentwood chair faces the garden, beyond the end of the TV.
+      const sx=-8.934,sz=3.879;
+      furniture('chair',sx,sz,PI*.245);
+      solid(sx,sz,.672,.674,0,.911,'seat');
+      const sideX=-8.196;
+      A('cylinder',sideX,.054,4.173,.455,.108,.455,frame,'metal');
+      A('cylinder',sideX,.317,4.173,.148,.445,.148,wood,'wood');
+      A('cylinder',sideX,.559,4.173,.653,.067,.653,cream,'stone');
+      furniture('vessel',sideX,4.173,0,.593,.546,.56,.546);
+      solid(sideX,4.173,.657,.657,0,.972,'fixture');
+      plant(-9.169,.181,1.287);
+      solid(-9.169,.181,.601,.601,0,1.152,'fixture');
+      B(-8.088,.054,-1.155,2.758,.108,.626,walnut,'wood');
+      B(-8.088,.448,-1.155,2.801,.732,.662,frame,'wood');
+      B(-8.088,.851,-1.155,2.858,.074,.761,ivory,'stone');
+      for(let j=-2;j<=2;j++){
+        const u=-8.088+j*.54;
+        B(u,.478,-.809,.513,.594,.038,j%2?wood:cream,'wood');
+        B(u,.613,-.778,.203,.029,.041,gold,'metal')
+      }
+      solid(-8.088,-1.155,2.858,.829,0,1.292,'fixture');
+      if(theme===0||theme===2){
+        books(-8.455,.888,-1.213,1.272,theme*3+1);
+        furniture('light',-7.169,-1.144,0,.888,.71,.71,.71);
+        for(let j=0;j<3;j++)B(-7.684,.91+.045*j,-1.144,.467,.044,.361,[dye,ivory,accent][j],'fabric',.083*j)
+      }else if(theme===1){
+        furniture('vessel',-8.981,-1.154,0,.888,.753,.773,.753);
+        for(const j of [-1,0,1]){
+         const u=-7.802+j*.449;
+         A('cylinder',u,.905,-1.144,.349,.034,.349,walnut,'wood');
+         A('pot',u,1.026,-1.144,.243,.209,.243,[terra,dye,cream][j+1]);
+         A('cylinder',u,1.133,-1.144,.202,.009,.202,0x64402e)
+        }
+      }else for(const j of [-1,0,1])plant(-8.106+j*.746,-1.138,.573+j*.153,.888);
+      picture(-8.077,1.948,-1.562,2.121,0,(theme+1)%3);
+      A('face',-8.078,2.931,-1.565,1.203,.329,1,0xffffff,'txt'+initials);
+      action(initials+' · 靠窗坐坐',-8.778,3.191,.951,()=>rest(pt(sx,sz,1.174,PI*.755),initials),0,-.105);
+      goal(initials,-7.797,.261);
+      // A framed glazed end to the reading desk preserves the path to the shelves.
+      B(-6.581,.364,-4.439,.101,.692,2.249,wood,'wood');
+      B(-6.581,1.183,-4.439,.033,.945,2.217,0x89bbba,'glass');
+      for(const j of [-1,0,1])B(-6.581,.843,-4.439+j*1.103,.082,1.652,.065,gold,'metal');
+      B(-6.581,1.684,-4.439,.112,.052,2.297,walnut,'wood');
+      solid(-6.581,-4.439,.108,2.297,.018,1.715,'glass');
+      action('阅览室 · 桌边读书',-7.647,-2.982,.987,()=>rest(pt(-7.923,-3.826,1.235,0),'邻里阅览室'),0,-.072)
+    }else{
+      // Shelves, folded linen and a hanging rail in the common washroom.
+      B(2.485,.074,-3.712,.714,.112,2.661,walnut,'wood');
+      B(2.485,.473,-3.712,.745,.759,2.689,dye,'wood');
+      B(2.485,.883,-3.712,.807,.061,2.756,ivory,'stone');
+      solid(2.485,-3.712,.808,2.756,.018,2.284,'fixture');
+      for(let j=0;j<4;j++){
+       const z=-4.601+j*.605;
+       B(2.873,.463,z,.039,.613,.566,wood,'wood');
+       B(2.916,.638,z,.056,.026,.198,gold,'metal');
+       const c=[cream,dye,ivory,accent][j];
+       for(let i=0;i<3-(j%2);i++){
+         const y=.967+i*.107;
+         B(2.482,y,z,.581,.106,.453,i%2?ivory:c,'fabric');
+         B(2.778,y,z,.015,.082,.418,i%2?c:cream,'fabric')
+       }
+      }
+      for(const j of sides)A('cylinder',2.421,1.584,-3.723+j*1.17,.036,1.341,.036,gold,'metal');
+      B(2.421,2.248,-3.723,.045,.045,2.445,gold,'metal');
+      for(let j=0;j<6;j++){
+        const z=-4.583+j*.322;
+        B(2.421,2.163,z,.017,.206,.017,gold,'metal');
+        for(const k of sides)B(2.421+k*.106,2.011,z,.246,.034,.035,wood,'wood',0,0,-k*.515);
+        B(2.421,1.955,z,.443,.021,.031,wood,'wood');
+        if(j%2===0)B(2.421,1.692,z,.367,.553,.034,[cream,accent,ivory][j/2],'fabric')
+      }
+      for(let i=0;i<3;i++){
+       const z=-3.96+i*.416;
+       A('cylinder',8.826,1.146,z,.265,.406,.265,i===1?dye:ivory);
+       A('cylinder',8.826,1.38,z,.157,.063,.157,gold,'metal');
+       B(8.826,1.145,z-.133,.127,.106,.012,accent,'wood')
+      }
+      action('洗衣间 · 整理衣装',3.421,-3.294,.967,()=>Closet103.open('bag'),0,-.14);
+      goal('叠衣与晾衣架',3.421,-3.294);
+      // The small return cabinet and upholstered bench do not narrow the gallery axis.
+      B(8.656,.161,-.961,1.579,.308,.844,frame,'wood');
+      B(8.656,.402,-.961,1.627,.174,.86,cream,'fabric');
+      B(8.656,.702,-1.342,1.627,.605,.156,accent,'fabric');
+      B(8.656,1.866,-1.541,1.688,1.512,.122,wood,'wood');
+      picture(8.656,1.869,-1.462,1.417,0,theme%3);
+      solid(8.656,-.961,1.627,.861,0,1.037,'seat')
+    }
+   }
    function publicRoom(k){
+    neighbours(k);
     wall(k*1.9,-2.755,k*1.9,4.997,[1.34,3.183]);
     wall(k*1.9,-1.692,k*9.727,-1.692,[k*5.761,1.852]);
     A('face',k*5.761,2.709,-1.592,1.06,.31,1,0xffffff,'txt'+(k>0?'共享洗衣':'邻里阅览'));
@@ -1087,6 +1181,21 @@ const Homes104=(()=>{
    }
    if(!lobby){
     goal('前室',0,1.82);
+    const side=(q.floor+b.style)%2?1:-1;
+    // A small ceramic-and-book shelf, lit from the picture rail. Even the
+    // shallow loft vestibule keeps 2.5 m clear between the two inner walls.
+    B(side*1.526,.36,2.986,.414,.676,1.427,wood,'wood');
+    B(side*1.526,.735,2.986,.459,.074,1.461,ivory,'stone');
+    for(const j of [-1,0,1]){
+      B(side*1.304,.373,2.986+.451*j,.023,.563,.415,j?frame:dye,'wood');
+      B(side*1.277,.423,2.987+.451*j,.041,.121,.021,gold,'metal')
+    }
+    solid(side*1.526,2.986,.511,1.47,0,1.096,'fixture');
+    if((q.floor+b.style)%3===0)furniture('light',side*1.516,3.301,0,.772,.568,.568,.568);
+    else furniture('vessel',side*1.516,3.301,0,.772,.482,.463,.482);
+    for(let i=0;i<3;i++)B(side*1.521,.791+i*.038,2.627,.321,.038,.438,[dye,ivory,accent][i],'fabric',i*.062);
+    B(side*1.614,2.237,2.987,.319,.071,1.328,frame,'metal');
+    B(side*1.512,2.191,2.987,.106,.023,1.256,milk,'lamp');
     B(0,.011,2.957,3.563,.022,3.715,0xbeb2a1,'stone');
     B(0,.336,depth-.569,2.463,.403,.649,wood,'wood');
     B(0,.072,depth-.569,2.279,.145,.533,frame,'wood');

@@ -1775,6 +1775,107 @@ const Canal10=(()=>{
      d.bulb(t[0],base+2.533,t[1],.244,.268,.244,amber,lum);
      glow(t[0],base+2.541,t[1],.551)
    }
+   // The cases live in the shallow return between the existing banquette
+   // and the fins, leaving the 1.54 m opening and both lateral walks free.
+   // Vessels and castings share the two existing local cell batches.
+   const seatWall=['茶器 · 提梁与茶盏','风谱 · 悬管与风舵','鹭洲 · 浅水觅食'][mode];
+   for(const s of S){
+      const axis=s*3.05,q=pt(axis,-2.46),tone=[0x1e6460,0x264768,0x305458][mode];
+      const vert=(u,h,v=0)=>p(axis+u,h,-2.46+v);
+      const bar=(u,h,v,w,t,l,c,mat=brushed,batch=d)=>panel(batch,axis+u,-2.46+v,h,w,t,l,c,mat);
+      const wire=(pts,r,c,mat=brushed,steps=12)=>d.pipe(pts.map(t=>vert(...t)),r,c,mat,6,steps);
+      const dot=(u,h,v,r,t,c,mat=steel)=>d.disc(...vert(u,h,v),r,t,c,mat,14);
+      const form=(u,h,v,ring,col,mat=plain)=>Finish10.spin(d,...vert(u,h,v),ring,col,mat,16);
+      const pearl=0xf3ede0,clay=0xa25339;
+      bodyAt(...q,3.39,.693,base,base+2.43,'cabinet',a/rad);
+      bar(0,.528,-.027,3.278,1.044,.568,0x594536,ipe,n);
+      bar(0,1.728,-.255,3.345,1.37,.069,tone,oak,n);
+      bar(0,1.075,0,3.384,.101,.683,0xd8c3a1,stone,n);
+      for(const k of S){
+         bar(k*1.65,1.751,0,.06,1.318,.641,copper,brushed,n);
+         bar(k*.838,.61,.265,1.574,.808,.045,tone,ipe,n);
+         bar(k*.19,.83,.302,.206,.027,.048,copper)
+      }
+      bar(0,2.385,0,3.391,.09,.663,gun,steel,n);
+      bar(0,2.331,.201,3.232,.02,.047,amber,lum);
+      if(mode===0){
+         // Unglazed teapot with a conical pourer, bent reed bail and
+         // closed lid. The tea bowls have a foot, lip and inner glaze.
+         const u=-.422*s;
+         form(u,1.126,.02,[[0,0],[.151,0],[.177,.037],[.232,.124],[.24,.24],[.194,.334],[.12,.372],[.12,.409],[.097,.412],[.096,.361],[0,.35]],s>0?clay:0x899b7b);
+         form(u,1.54,.02,[[0,0],[.14,0],[.146,.025],[.075,.059],[.03,.061],[.042,.083],[.031,.107],[0,.113]],s>0?0x74342a:0xc2b590);
+         const pour=[[u+.155*s,1.282,.02],[u+.296*s,1.345,.024],[u+.376*s,1.473,.028],[u+.46*s,1.496,.029]];
+         const rim=(i,j)=>{
+            const [x,h,v]=pour[i],a=TAU*j/12,t=[.082,.067,.044,.049][i];
+            return vert(x-s*.56*cos(a)*t,h+.83*cos(a)*t,v+sin(a)*t)
+         };
+         for(let i=0;i<3;i++)for(let j=0;j<12;j++)d.face(rim(i,j),rim(i+1,j),rim(i+1,j+1),rim(i,j+1),s>0?clay:0x899b7b,plain);
+         const arc=height=>Array.from({length:9},(_,i)=>[u-.218*cos(PI*i/8),1.413+height*sin(PI*i/8),.021]);
+         wire(arc(.54),.023,copper);wire(arc(.54).slice(2,7),.033,0xd8ab63,ipe);
+         for(let j=0;j<3;j++){
+            const x=(.253+.317*j)*s;
+            dot(x,1.137,.059,.133,.022,0xb79567,ipe);
+            form(x,1.149,.059,[[.053,0],[.058,.018],[.091,.055],[.113,.133],[.103,.137],[.08,.067],[.044,.042],[0,.041]],pearl);
+            dot(x,1.239,.059,.089,.006,0xa96632,plain)
+         }
+         for(let j=0;j<2;j++){
+            const x=-s*(1.433-.347*j),t=.57-.117*j;
+            dot(x,1.126+t/2,-.037,.153,t,j?navy:tone,steel);
+            dot(x,1.139+t,-.037,.161,.041,copper);
+            dot(x,1.096+t,-.037,.157,.013,pearl,plain)
+         }
+      }else if(mode===1){
+         // Split vane pivot and a tuned set of freely hanging tubes.
+         const u=.879*s;
+         dot(u,1.159,0,.19,.066,gun);dot(u,1.583,0,.019,.848,copper);
+         for(let j=0;j<3;j++)dot(u,1.895+j*.056,0,.054,.024,pearl);
+         bar(u,1.907,0,.94,.019,.021,copper);
+         for(let k of S){
+            const z=k*.063;
+            d.face(vert(u+.164*s,1.925),vert(u+.464*s,2.063,z),vert(u+.435*s,1.769,z),vert(u+.164*s,1.883),k<0?copper:pearl,steel)
+         }
+         d.face(vert(u-.36*s,2.012),vert(u-.669*s,1.906),vert(u-.36*s,1.806),vert(u-.36*s,1.901,.012),copper,brushed);
+         for(let j=0;j<9;j++){
+            const x=s*(.018-.175*j),top=2.141+.061*sin(j*1.11),t=.302+.044*(s>0?j:8-j);
+            dot(x,(2.337+top)/2,0,.006,2.337-top,gun);
+            form(x,top-t,0,[[.05,0],[.056,.012],[.056,t-.014],[.053,t],[.046,t],[.046,.012],[.05,0]],j%3?copper:pearl,brushed);
+            dot(x,top-.082,0,.057,.013,tone)
+         }
+         for(let k of [-1.145,-.105])bar(k*s,1.187,.155,.052,.122,.085,copper);
+         wire([[-1.38*s,1.256,.155],[-.705*s,1.256,.155],[.233*s,1.256,.155]],.013,0x956646,ipe);
+         d.bulb(...vert(.233*s,1.26,.155),.064,.061,.06,pearl,plain)
+      }else{
+         // Two elevations of an egret. The long neck is swept through
+         // distinct feeding and resting poses, with a split, tapered bill.
+         const u=-.321*s;
+         for(let k of S){
+            const x=u+k*.11,dx=k*(s>0?.092:.041);
+            wire([[x,1.56,0],[x+dx*.44,1.33,0],[x+dx,1.12,0]],.016,gun,steel);
+            d.bulb(...vert(x+dx*.44,1.33,0),.024,.025,.025,gun,plain)
+         }
+         d.bulb(...vert(u,1.572,0),.318,.169,.116,pearl,plain,[0,a,0]);
+         for(let i=0;i<6;i++){
+            const x=u-s*(.082+.041*i);
+            d.bulb(...vert(x,1.535+.016*i,.081),.169-.009*i,.036,.041,i%2?0xc5d8d7:pearl,plain,[0,a,0])
+         }
+         const neck=s>0?[[.145,1.56],[.379,1.68],[.197,1.939],[.248,2.147],[.375,2.174]]:
+              [[.132,1.58],[.366,1.655],[.412,1.88],[.58,1.85],[.765,1.55]];
+         wire(neck.map(([x,h])=>[u+s*x,h,0]),.057,pearl,plain,22);
+         const [dx,h]=neck.at(-1),x=u+dx*s;
+         d.bulb(...vert(x,h,0),.119,.077,.075,pearl,plain,[0,a,0]);
+         d.bulb(...vert(x+.017*s,h+.016,.072),.015,.015,.013,gun,plain);
+         for(let k of S)d.face(vert(x+.059*s,h+.029,.027*k),vert(x+.434*s,h-(s<0?.326:.024)),vert(x+.084*s,h-.039,.026*k),vert(x+.062*s,h-.014,.029*k),0xe2a640,brushed);
+         for(let j=0;j<13;j++){
+            const r=Math.sin(j*17.4+s);
+            const t=1.23+.218*r,y=1.461+.491*Math.abs(r);
+            wire([[-s*t,1.112,-.063],[-s*t,1.243,-.063],[-s*(t+.119*r),y,-.095]],.009,0x77906a,oak,6);
+            d.bulb(...vert(-s*(t+.119*r),y,-.095),.019,.088,.023,0xbc8854,plain)
+         }
+      }
+      for(const k of S)bar(.493*k,2.462,.119,.024,.131,.028,copper);
+      const tag=vert(0,2.576,.152);
+      label(...tag,seatWall,['J A D E   /   T E A','B R E E Z E   /   V A N E','R E E D S   /   E G R E T'][mode],1.451,a,true)
+   }
    const roof=(t,k,lower=0)=>{
       const u=(2*t-1)*A*1.092;
       const d=4.514+.651*sin(t*PI);

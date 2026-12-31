@@ -2,7 +2,7 @@
  // Use the two independent seats and the same door centres used by O and M.
  // Location lookups never move the local player. This survey is run offline.
  const C=CityGuide104,W=CityWalk104,errors=[],start={seat:state.seat,peer:state.peer,joined:state.joined};
- const q={buildings:0,floors:0,stores:0,islands:0,inner:0,street:0,signs:0,pairs:0,labels:0,kinds:{},count:{}};
+ const q={buildings:0,floors:0,stores:0,free:0,islands:0,inner:0,street:0,signs:0,pairs:0,labels:0,kinds:{},count:{}};
  const check=(ok,key,...info)=>{if(!ok){q.count[key]=(q.count[key]||0)+1;if(errors.length<18)errors.push([key,...info])}};
  const pair=o=>{
     state.peer=null;state.seat=0;const a=C.landing(o);
@@ -47,7 +47,7 @@
           const mark=f.owned.filter(d=>d.no);
           check(mark.length===slots.length&&mark.every((u,i)=>u.id===slots[i].id&&u.no===i+1),'岛亭号',r.name,f.line);
           for(const a of f.owned){
-             if(a.no)q.islands++;else q.stores++;
+             if(a.free)q.free++;else if(a.no)q.islands++;else q.stores++;
              if(a.zone.includes('内街'))q.inner++;
              const v=W.arrival(r,f,a);
              check(!ids.has(v.id),'重复商铺',v.id);

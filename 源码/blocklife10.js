@@ -441,7 +441,56 @@ const BlockLife10=(()=>{
    print(b,-10.542,2.893,-6.888,'晨间冷柜','FRESH    /    MILK   +   JUICE',2.821);
    bench(q,-10.104,.76,-1,'靠窗等餐');
    planting(q,-10.422,1.732,3.923,.576,.567);
-   pot(q,.814,.739,.397);
+   // Separate the dining recess and the pick-up queue without fencing
+   // off the 3.2 m centre aisle. The cold case is reached from the west.
+   const rib=(u,v,n,length)=>{
+      block(u,v,.191,length,.012,.868,deep,wood);
+      b.panel(u,.902,v,.224,.079,length+.064,0xc69963,wood,.021);
+      for(let j=0;j<=n;j++){
+         const t=v+length*(j/n-.5);
+         b.panel(u,1.907,t,.108,2.018,j%4?.038:.086,0xb38454,wood);
+         if(!(j%4))b.panel(u-.054,1.7,t,.022,.438,.049,brass,brushed)
+      }
+      a.panel(u,2.92,v,.22,.116,length+.07,deep,wood);
+      body(u,v,.192,length,.868,2.976,'partition')
+   };
+   rib(-2.873,1.05,16,2.683);rib(-7.513,.709,12,2.047);
+   bench(q,-.688,1.739,-1,'稻禾 · 早餐小间');
+   for(const side of S){
+      const u=side<0?-2.029:.673,v=.557;
+      a.disc(u,.075,v,.244,.083,0x785d3f,brushed,16);
+      a.disc(u,.4,v,.067,.639,brass,brushed,16);
+      a.disc(u,.727,v,.382,.081,0xcb9b5f,wood,28);
+      b.disc(u,.766,v,.361,.019,shell,stone,28);
+      body(u,v,.729,.729,.012,.779,'table');
+      b.disc(u,.787,v,.196,.024,deep,plain,26);
+      b.disc(u,.797,v,.175,.014,chalk,stone,26);
+      for(let k=0;k<3;k++){
+         const t=k*2.094;
+         b.disc(u+.087*cos(t),.854,v+.087*sin(t),.067,.101,k===0?0xd0833f:0xefbc7c,plain,10);
+         b.disc(u+.087*cos(t),.91,v+.087*sin(t),.068,.017,0xefce97,plain,10)
+      }
+      b.disc(u*.999,.863,v-.271,.065,.17,side<0?deep:0xad583b,plain,18);
+      b.disc(u*.999,.948,v-.271,.057,.004,0x7b4a29,plain,18);
+      a.disc(u,3.03,v,.015,.926,brass,brushed,8);
+      b.disc(u,2.516,v,.269,.137,deep,wood,20);
+      b.disc(u,2.445,v,.238,.014,honey,warm,20)
+   }
+   pot(q,1.768,1.623,.346);
+   print(b,-.71,2.418,2.355,'早 餐 小 间','BREAKFAST',1.785,'#234637',PI);
+   a.panel(-.71,2.861,2.423,.087,1.18,.101,brass,brushed);
+   // Open shelf for named pickup boxes and insulated totes opposite the till.
+   const bx=1.716;
+   block(bx,-1.016,.633,3.273,.012,1.164,sage,wood,'cabinet',.026);
+   b.panel(bx,1.183,-1.016,.706,.07,3.384,chalk,stone,.032);
+   for(let k=0;k<5;k++){
+      const v=-2.288+k*.611,h=.217+(k%3)*.064;
+      b.panel(bx,1.218+h*.5,v,.327,h,.389,k%2?deep:0xc68c5c,wood,.027);
+      b.panel(bx-.164,1.34,v,.009,.1,.149,chalk,plain);
+      for(const s of S)b.panel(bx,1.24+h,v+s*.106,.036,.221,.026,brass,brushed);
+      b.panel(bx,1.346+h,v,.036,.032,.224,brass,brushed)
+   }
+   act(.588,-1.276,1.168,'稻禾 · 自提架',pantry);
    act(counterX,-2.216,2.697,'领取便当和面包',pantry);
    act(-10.574,-4.836,1.851,'冷藏柜 · 牛奶与鲜果',pantry);
    act(X,4.583,2.16,'稻禾 · 查看餐牌',pantry);
@@ -505,6 +554,19 @@ const BlockLife10=(()=>{
    planting(q,x,2.013,7.843,.907,.573);
    bench(q,x-1.884,3.081,1,'花廊下坐一会儿');
    pot(q,x+3.83,3.096,.481);
+   // A standing desk directly beside the postbox. Leave the lane
+   // underneath its canopy clear from the lockers towards the old street.
+   block(12.034,-.149,.796,1.887,0,.946,deep,wood,'table',.041);
+   b.panel(12.034,.962,-.149,.886,.086,1.959,0xd6ae75,wood,.029);
+   for(let j=0;j<4;j++){
+      const v=-.757+.402*j,u=12.005-.034*(j%2);
+      b.panel(u,1.016,v,.234,.019,.341,chalk,plain,.003);
+      b.panel(u-.033,1.027,v,.142,.007,.302,[sage,mist,rose,brass][j],plain);
+      b.panel(u-.046,1.033,v-.034,.069,.01,.068,honey,plain)
+   }
+   b.disc(12.324,1.128,-.876,.096,.246,deep,plain,18);
+   for(let j=0;j<6;j++)b.disc(12.262+j*.024,1.32,-.877+.031*sin(j),.012,.267,j%2?brass:chalk,plain,7);
+   act(11.075,-.122,1.027,'廊下书桌 · 写明信片',()=>Life9.service('post'));
    // A striped parasol over the reading table.
    const u=x+1.887,v=5.49;
    block(u,v,1.234,1.263,.065,.754,0xb9a27e,wood,'table',.063);

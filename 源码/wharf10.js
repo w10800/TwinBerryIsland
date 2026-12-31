@@ -3331,6 +3331,88 @@ const playWharf=(()=>{
    expo:['设计选品',['shell','lamp','postcard']],
    signal:['船员补给',['sun','water','towel']]
  };
+ // Six lookout ends. Keep the full centre of the terrace open for the lift
+ // approach. Orientation follows the building, including both south gates.
+ function lookout(b,i,m){
+    const family=['salon','press','expo'].includes(b.id)?1:0;
+    const u=family?-3.185:3.185,v=b.d/2+2.083,y=b.levels[i];
+    const x=b.x+b.s*u,z=b.z+b.s*v,j=b.s;
+    const title=b.title+(family?' · 海景取景框':' · 航道观景镜');
+    if(!m){
+       solid(x,z,family?1.069:.721,.729,y,y+1.738,'instrument');
+       const point=touch(b,i,u,v-1.061,title,()=>{
+          const yaw=j>0?PI:0;
+          const s={kind:'wharfView104',title,scope104:!family,buttons:[
+             ['KeyQ',family?'切换画幅':'切换镜档',()=>{
+                if(family)s.frame=(s.frame+1)%3;
+                else Scope104.set(({0:10,10:25,25:50,50:0})[Scope104.ratio]);
+                optics.reset()
+             }],
+             ['KeyR','回正',()=>{s.pan=s.tilt=0;s.frame=0;if(!family)Scope104.set(0)}],
+             ['KeyF','留影',()=>Trips.snapshot(title)],
+             ['KeyE','离开',()=>Trips.leave(true),'main']
+          ],frame:0};
+          s.tick=()=>Trips.status(title,family?'Q 换画幅 · F 留影':'Q 切换倍率 · R 回正');
+          s.lens=()=>{
+             const a=yaw+clamp(s.pan,-1.19,1.19),t=clamp(s.tilt-(i>12?.545:.293),-.926,.311);
+             Trips.camera(x,y+1.574,z+.648*j,a,t,family?[53,34,72][s.frame]:63)
+          };
+          return Trips.begin(s)
+       },1.162,.598);
+       b.lookout={x,y,z,point,family};return
+    }
+    const dark=0x25424b,base=0xbe9764;
+    const ring=(Y,r,h,c,M=brushed)=>m.disc(u,Y,v,r,h,c,M,22);
+    // Cast shoe, hand bolt pattern, flared column and fine adjustment ring.
+    spin(m,u,0,v,[[0,0],[.278,0],[.278,.051],[.242,.066],[.193,.073],
+       [.149,.137],[.116,.348],[.084,.848],[.084,1.139],[.119,1.183],[.119,1.241],[0,1.241]],dark,brushed,20);
+    for(let k=0;k<8;k++){
+       const t=k*PI/4;m.disc(u+.226*sin(t),.072,v+.226*cos(t),.019,.024,steel,brushed,6)
+    }
+    ring(.148,.153,.038,base);ring(1.169,.126,.043,base);
+    if(family){
+       // Matte board with a stepped aperture, rule-of-thirds notches and
+       // separate engraved scales. There is no polygon over the opening.
+       m.panel(u,1.236,v,.116,.073,.106,base,brushed);
+       for(const k of both){
+          m.panel(u,1.453+k*.244,v,1.015,.075,.094,dark,brushed);
+          m.panel(u+k*.47,1.453,v,.075,.418,.094,dark,brushed);
+          m.panel(u,1.453+k*.216,v-.048,.934,.012,.01,gold,bronze);
+          m.panel(u+k*.436,1.453,v-.048,.012,.436,.01,gold,bronze);
+          for(let l=-8;l<=8;l++){
+             m.panel(u+l*.049,1.453+k*.249,v-.049,.005,l%3?.012:.029,.005,pearl,plain)
+          }
+       }
+       for(const d of both)m.pole([u,1.184,v],[u+d*.307,1.183,v],.016,gold,bronze,8);
+       return
+    }
+    ring(1.239,.164,.042,base);ring(1.291,.138,.061,dark);
+    const axis=(x,h,w)=>[u+x,1.543+h-.157*w,v+w];
+    m.panel(u,1.287,v,.452,.087,.131,dark,brushed,.019);
+    for(let k=0;k<16;k++){
+       const a=k*PI/8;
+       m.panel(u+.144*sin(a),1.245,v+.144*cos(a),.009,.018,.032,k%4?deep:pearl,plain,0,[0,a,0])
+    }
+    for(const k of both){
+       m.panel(u+k*.199,1.392,v,.059,.341,.113,dark,brushed);
+       m.pole(axis(k*.149,0,0),axis(k*.243,0,0),.057,gold,bronze,13);
+       const lens=(a,b,r,c,M)=>m.pole(axis(k*.083,0,a),axis(k*.083,0,b),r,c,M,18);
+       lens(-.227,.207,.071,steel,brushed);
+       lens(-.277,-.219,.047,dark,brushed);
+       lens(-.277,-.274,.039,0x183844,brushed);
+       lens(-.279,-.278,.037,0x1a485d,lowE);
+       lens(-.288,-.277,.048,0x343e42,plain);
+       lens(-.293,-.288,.039,0x1c3c48,brushed);
+       lens(-.296,-.293,.039,0x366f85,lowE);
+       m.bulb(...axis(k*.083+.015,.014,-.296),.009,.005,.003,ice,brushed);
+       lens(-.111,.122,.08,dark,brushed);
+       lens(.126,.201,.079,base,bronze);
+       lens(.201,.309,.081,dark,brushed);
+       lens(.31,.315,.074,0x427e94,lowE);
+       for(let t=0;t<4;t++)lens(-.208+t*.022,-.199+t*.022,.076,dark,brushed)
+    }
+    m.pole(axis(-.214,0,0),axis(.214,0,0),.037,deep,brushed,14)
+ }
  function readyLevel(b,i){
    const y=b.levels[i],w=b.w,d=b.d/2,D=b.h-.34,u=b.s,v=d-2.34,body=roomSolid(b,i);
    const door=i===0||i===b.floors.length-1;
@@ -3370,7 +3452,8 @@ const playWharf=(()=>{
         goods:keys.map((key,k)=>({key,x:(k-1.5)*.813,y:1.159,z:.397,scale:.644,tagZ:.318}))});
      touch(b,i,X,1.517,'潮版工房 · 挑选手信',()=>partial9.shopfront?.browse('pressGift103'),1.744,.587)
    }
-   b.stops.push({service,elevator})
+   b.stops.push({service,elevator});
+   if(i===b.levels.length-1)lookout(b,i,null)
  }
  // Only instantiate (and label) the floors being inspected. All physical
  // geometry was already registered by readyLevel before the physics pass.
@@ -3424,6 +3507,7 @@ const playWharf=(()=>{
    m.panel(0,2.54,v+.132,2.33,.093,.163,ink);
    tag(0,3.052,v+.072,3,0,(i+1)+'F　'+b.floors[i],briefs103[b.id][i][0]+'    /    LIFT');
    furnishWharf(b,i,m,zero,tag);boatshop45.bind(g);
+   if(i===b.levels.length-1)lookout(b,i,m);
    m.end();
    for(let o of g.children)if(o.material===floorMat)o.castShadow=true;
    while(liveRooms.size>9){

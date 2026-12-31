@@ -723,6 +723,75 @@ const PodiumOffices104=(()=>{
        for(let j of S)q.face(p(0,0),p(.53,j),p(1,0),p(.543,0),j===1?sage:0x76a962,plain)
      }
    }
+   // Close work in the compact north rooms. The basin and chair stay by
+   // their surveyed bodies; a warm wall lamp replaces the unlit wood box.
+   function study(u,z){
+     const wall=rear+.083;
+     panel(u,1.578,wall,2.607,2.894,.044,tint(col,milk,.27),wool);
+     for(let n=-9;n<=9;n++){
+       const x=u+n*.132,h=1.511+.246*cos(n*.59+.622*r.i);
+       panel(x,1.79,wall+.031,.056,h,.026,n%4?col:ash,n%4?wool:oak)
+     }
+     panel(u,1.626,wall+.142,2.358,.059,.268,ash,oak);
+     lamp(u,1.586,wall+.203,2.22,.079);
+     for(let k of S)panel(u+k*1.081,1.399,wall+.087,.049,.422,.128,gold,metal);
+     picture(u,2.211,wall+.031,1.161,r.i%3);
+     for(let j=0;j<6;j++){
+       const h=.268+.092*sin(j*4.1+r.i),x=u+.762+j*.068;
+       panel(x,1.656+h/2,wall+.122,.059,h,.173,[col,slate,copper,ash][j%4],wool);
+       panel(x,1.779,wall+.212,.039,.031,.007,milk)
+     }
+     flower(u-.91,1.656,wall+.131,.673);
+     panel(u-.805,.372,z,.442,.719,.652,walnut,oak);
+     for(let j=0;j<3;j++){
+       panel(u-.805,.177+j*.193,z+.336,.414,.177,.02,ash,oak);
+       panel(u-.805,.223+j*.193,z+.361,.091,.014,.041,gold,metal)
+     }
+     panel(u,.019,z+1.127,2.512,.013,1.901,tint(col,milk,.557),wool);
+     for(let j of S){
+       const px=u+j*1.313;
+       for(let i=0;i<4;i++){
+         panel(px,1.644,z+.206+.49*i,.038,1.548,.434,i%2?tint(col,milk,.53):col,wool);
+         panel(px-j*.024,1.3,z+.206+.49*i,.022,.027,.411,ash,oak)
+       }
+     }
+   }
+   function wash(u,z){
+     const wall=rear+.083,mid=(rear-4.07)*.5,len=-4.07-rear-.103;
+     const tile=tint(0x35837f,col,.44);
+     panel(u,1.554,wall,1.982,3.102,.043,0xe1e4dc,plain);
+     for(let k of S){
+       const px=u+k*.959;
+       panel(px,.69,mid,.042,1.337,len,tile,plain);
+       panel(px,1.369,mid,.061,.028,len,gold,metal);
+       panel(px,2.23,mid,.045,1.678,len,milk,plain)
+     }
+     panel(u,.69,wall+.03,1.868,1.364,.028,tile,plain);
+     for(let j=0;j<6;j++){
+       for(const s of S)panel(u+s*.936,.16+j*.21,mid,.005,.007,len-.031,0xb8c9bf);
+       panel(u,.16+j*.21,wall+.047,1.887,.006,.007,0xb8c9bf)
+     }
+     for(let j=-4;j<=4;j++)panel(u+j*.209,.676,wall+.047,.008,1.344,.009,0xb8c9bf);
+     panel(u,1.363,wall+.111,1.869,.051,.189,ash,oak);
+     lamp(u,1.316,wall+.116,1.782,.126);
+     picture(u,2.138,wall+.027,1.324,0);
+     // Towel ring, paper spool, wall-mounted grab rail and flush buttons.
+     for(let j of S)disc(u+j*.031,.985,z-.298,.021,.013,silver,metal,11);
+     const x=u-.821*h;
+     for(let j of S)pipe([x,.756,z+.444*j],[u-.94*h,.756,z+.444*j],.023,silver);
+     pipe([x,.756,z-.444],[x,.756,z+.444],.025,silver,metal,10);
+     pipe([u+.944*h,.828,z+.376],[u+.772*h,.828,z+.376],.017,silver);
+     pipe([u+.829*h,.828,z+.296],[u+.829*h,.828,z+.456],.089,milk,plain,16);
+     panel(u+.769*h,.724,z+.364,.007,.181,.137,milk,wool);
+     const a=-6.85*h,b=-5.234;
+     for(let j of S)panel(a-.264*h,1.654,b+j*.409,.053,.937,.038,warm,lit);
+     panel(a-.268*h,2.095,b,.053,.108,.889,gold,metal);
+     const rackX=u+h*.898;
+     panel(rackX,1.363,b,.126,.441,.426,slate,metal);
+     panel(rackX-h*.066,1.365,b,.022,.392,.391,milk);
+     panel(rackX-h*.093,1.278,b,.038,.031,.24,slate,metal);
+     panel(rackX-h*.102,1.177,b,.009,.161,.205,pale,wool)
+   }
    function bath(u,z){
      disc(u,.242,z,.228,.46,milk);
      panel(u,.702,z-.302,.482,.531,.219,milk,plain,0,.084);
@@ -882,7 +951,7 @@ const PodiumOffices104=(()=>{
            }
          }
        }
-       if(kind==='focus')computer(u,z,0,0);
+       if(kind==='focus'){computer(u,z,0,0);study(u,z)}
        else for(let j of S)computer(u+j*.971,z,0,j<0?0:1)
      }else if(kind==='island'){
        deskTop(u,z,w,d,.776,milk);
@@ -958,7 +1027,7 @@ const PodiumOffices104=(()=>{
        q.bulb(u,.896,z,.22,.053,.323,0x80a3aa,plain);
        q.pipe([[u-.207*h,.913,z],[u-.207*h,1.18,z],[u-.062*h,1.189,z],[u-.05*h,1.116,z]],.018,gold,metal,7,9);
        panel(u-.281*h,1.654,z,.024,.802,.783,0x93acb1,metal)
-     }else if(kind==='bowl')bath(u,z);
+     }else if(kind==='bowl'){bath(u,z);wash(u,z)}
      else if(kind==='console'){
        panel(u,.478,z,w,.932,d,walnut,oak);
        panel(0,.947,z,w+.058,.055,d+.031,milk,plain,0,.019);

@@ -435,6 +435,211 @@ const Beach9=(()=>{
      if(o.visible)figure.pose(t+x*.33,0,d<31&&d>9&&sin(t*1.18+x)>.3,'',.038,d<9&&!!state.modal)
    })
  }
+ // Tide house: the public approach, locker choices, dry walk on the
+ // east side and the original four wet cubicle approaches remain clear.
+ function wash1042(m,n,x,y,z){
+   const f=batch('潮间屋 · 洁具与干湿收边',x,z,36),pearl=0xeae8df,green=0x547770;
+   function lathe(u,h,v,s,d,points,c){
+    const mesh=new T.LatheGeometry(points.map(([r,h])=>new T.Vector2(r,h)),23);
+    f.primitive(mesh,u,h,v,s,1,d,c,plain);mesh.dispose()
+   }
+   for(const j of [0,1]){
+    const u=x+.309+j*2.377,X=u+1.573,Z=z+.527,W=u+.688;
+    // The mixer passes over the basin rather than ending in the rear panel.
+    n.panel(X,y+.436,Z,.641,.778,.492,green,ipe,.031);
+    n.panel(X,y+.816,Z,.782,.067,.574,cream,travertine,.024);
+    lathe(X,y+.85,Z,1.265,.963,[[.128,0],[.177,.057],[.208,.124],[.208,.143],[.192,.143],[.181,.099],[.112,.031],[0,.026]],salt);
+    f.disc(X,y+.882,Z,.022,.007,steel,brushed,12);
+    f.pipe([[X,y+.829,Z-.226],[X,y+1.103,Z-.226],[X,y+1.155,Z-.083],[X,y+1.124,Z]],.017,steel,brushed,8,11);
+    f.disc(X+.254,y+.933,Z-.177,.047,.159,0xb38757,brushed,12);
+    f.panel(X+.254,y+1.033,Z-.147,.027,.028,.098,steel,brushed);
+    f.panel(X,y+.71,Z+.254,.188,.019,.036,steel,brushed);
+    n.panel(X,y+1.631,z+.226,.758,.833,.036,0x869a9b,brushed,.014);
+    for(let e of [-1,1]){
+     f.panel(X+.378*e,y+1.629,z+.251,.017,.848,.018,gold,brushed);
+     f.panel(X,y+1.624+e*.423,z+.258,.783,.019,.028,e<0?gold:0xffebbc,e<0?brushed:luminous)
+    }
+    // A recessed bowl and ring seat, with a narrow tiled service wall.
+    n.panel(W,y+.694,z+.389,.516,.761,.245,pearl,plain,.056);
+    lathe(W,y,z+.783,1,1.373,[[.164,.005],[.194,.041],[.164,.166],[.199,.262],[.244,.328],[.248,.449],[.227,.46],[.191,.457],[.174,.354],[.104,.271],[.063,.235],[0,.231]],salt);
+    lathe(W,y+.456,z+.783,1,1.366,[[.247,0],[.253,.018],[.237,.039],[.175,.041],[.173,0]],pearl);
+    f.disc(W,y+.237,z+.783,.096,.006,0x94bcb8,brushed,17);
+    f.panel(W,y+.964,z+.511,.166,.061,.026,steel,brushed);
+    f.panel(W,y+.966,z+.526,.006,.052,.008,ink,plain);
+    for(let i=0;i<9;i++){
+      let a=u+.143+.251*i;
+      n.panel(a,y+1.627,z+.217,.247,1.503,.012,i%2?0xd9d6c5:0xe6e3d6,travertine)
+    }
+    for(let k of [0,1]){
+     const U=u+.245+.231*k;
+     f.pole([U,y+1.691,z+4.315],[U,y+1.691,z+4.213],.014,steel,brushed,7);
+     f.disc(U,y+1.713,z+4.219,.021,.064,gold,brushed,9)
+    }
+    for(let t=0;t<4;t++){
+     let v=z+.773+t*.414;
+     f.panel(u+.091,y+.428,v,.036,.82,.399,0xb1c0b7,travertine)
+    }
+    const a=x-3.992+2.436*j;
+    // Bolted shower column with an inset control panel, drain and shelf.
+    n.panel(a,y+1.207,z+.154,1.247,2.399,.126,green,travertine,.047);
+    for(let i=-2;i<=2;i++)f.panel(a+i*.238,y+1.191,z+.221,.211,2.308,.029,0x86a49a,travertine);
+    f.panel(a,y+1.708,z+.245,.25,.123,.036,pearl,travertine);
+    f.panel(a+.054,y+1.145,z+.334,.139,.037,.041,steel,brushed);
+    f.hoop(a,y+2.268,z+1.011,.187,.011,gold,brushed,'y',21);
+    for(let k=-3;k<=3;k++)for(let r=-3;r<=3;r++)if(k*k+r*r<=9)
+      f.disc(a+.046*k,y+2.266,z+1.011+.046*r,.005,.012,deep,plain,5);
+    n.panel(a+.864,y+1.186,z+.598,.364,.039,.801,pearl,travertine);
+    for(let k=0;k<3;k++){
+     const v=z+.413+.179*k,h=1.313+.032*k;
+     f.disc(a+.857,y+h,v,.055,2*(h-1.205),k?green:0x9e6c41,brushed,10);
+     f.disc(a+.857,y+2*h-1.205,v,.026,.072,steel,brushed,9)
+    }
+    f.panel(a,y+.074,z+2.323,1.698,.012,.079,steel,brushed);
+    for(let i=-10;i<=10;i++)f.panel(a+.077*i,y+.081,z+2.323,.039,.004,.045,deep,plain);
+    // Stall doors have an offset opening towards the sea. The rain head and
+    // access marker lie in the clear half of the approach.
+    const wingX=a-.752;
+    for(let k=-4;k<=4;k++)n.panel(wingX+k*.085,y+1.235,z+3.188,.061,2.193,.095,teak,ipe);
+    for(let h of [.279,2.154])n.panel(wingX,y+h,z+3.191,.784,.05,.099,steel,brushed);
+    bodyAt(wingX,z+3.188,.793,.109,y,y+2.338,'divider')
+   }
+   for(let u of [x-3.992,x-1.556,x+1.452,x+3.83])n.panel(u,y+2.683,z+1.387,1.827,.049,.081,0xffedbc,luminous);
+   f.end()
+ }
+ function tackle1042(x,y,z){
+   const m=batch('海钓长堤 · 浮标与线轮',x,z,46);
+   for(let k=0;k<6;k++){
+    const X=x-1.673+k*.659;
+    const h=y+1.401;
+    for(let j=0;j<3;j++){
+     const a=X+.107*(j-1);
+     m.disc(a,h+.131,z,.008,.266,steel,brushed,7);
+     m.bulb(a,h+.164,z,.032,.063,.032,j===1?cream:k%2?lag:papaya);
+     m.disc(a,h+.221,z,.018,.032,deep,plain,7)
+    }
+    for(let v of [-1,1])m.hoop(X,y+1.264+.083*v,z,.127,.007,gold,brushed,'y',15);
+    const u=X+.077,V=z-1.116;
+    m.pole([u,y+1.009,V-.047],[u,y+1.009,V+.074],.079,steel,brushed,12);
+    m.pole([u,y+1.006,V+.079],[u+.063,y+.992,V+.093],.009,ink,brushed,6);
+    m.pole([u+.066,y+.992,V+.092],[u+.07,y+.989,V+.151],.017,teak,ipe,7);
+    for(let j=1;j<=3;j++){
+     const a=X+.063+.043*j;
+     m.hoop(a+.022,y+1.146+j*.378,V,.019,.004,steel,brushed,'x',9)
+    }
+   }
+   // Rod butts rest in an elevated rack. A continuous lip keeps spools in place.
+   m.panel(x,y+.321,z-1.19,4.236,.146,.47,cedar,ipe);
+   for(let k of [-1,1])m.panel(x+k*1.836,y+.143,z-1.19,.237,.286,.372,ink,plain);
+   for(let h of [.127,.994])m.panel(x,y+h,z+.445,4.334,.044,.037,gold,brushed);
+   for(let i=-14;i<=14;i++)m.panel(x+i*.139,y+.564,z+.437,.062,.811,.057,0x487a73,ipe);
+   bodyAt(x,z-1.18,4.199,.47,y,y+.445,'rack');
+   m.end()
+ }
+ // Red Sail • the watch floor has a clear sightline from the north stair to
+ // the seaward rail. Both cabinets stay on the existing locker footprints.
+ function guard1042(n,x,y,z){
+   const f=batch('红帆 · 值守日志与器材',x,z,32),oakTint=0xc09b74,blue=0x456d72;
+   const chart=R8.canvasTexture(768,384,p=>{
+    const line=(pts,c,w=1,fill=false)=>{
+     p.beginPath();p.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)p.lineTo(...pts[i]);
+     p.lineWidth=w;p.strokeStyle=p.fillStyle=c;fill?p.fill():p.stroke()
+    };
+    const word=(s,u,v,w,c='#1f3d42')=>{p.fillStyle=c;p.font='500 '+w+'px "PingFang SC", sans-serif';p.fillText(s,u,v)};
+    p.fillStyle='#f0e9d4';p.fillRect(0,0,768,384);
+    word('贝帆南岸   /   值守区位',31,47,26);
+    word('S O U T H    S H O R E',538,47,14);
+    const draw=(u,k)=>[u,142+41*sin(1.43+u*.008)+14*cos(u*.026)+k];
+    const shore=Array.from({length:97},(_,j)=>draw(8*j,0));
+    line([...shore,[768,384],[0,384]],'#6cabb0',2,true);
+    for(let k=0;k<6;k++)line(shore.map(([u,v])=>[u,v+9+23*k]),k?'#a4c5c0':'#fff0ce',k?1:6);
+    for(let j=0;j<=16;j++)line([[j*48,65],[j*48,384]],'#395b5a2e',1);
+    const stations=[[58,'海钓长堤'],[232,'贝帆会所'],[389,'红帆站'],[517,'冲浪营'],[662,'潜水码头']];
+    stations.forEach(([u,name],j)=>{
+      const [X,Y]=draw(u,0);
+      line([[u,Y],[u,Y+66]],'#203c42',2);
+      p.beginPath();p.fillStyle=j===2?'#b84833':'#295563';p.arc(X,Y,9,0,TAU);p.fill();
+      word(name,u-33,Y+91,20,'#112f37')
+    });
+    p.fillStyle='#214957';p.fillRect(0,324,768,60);
+    word('海岸巡望记录',32,363,21,'#ffebca');word('01    贝帆海滩    /    02    东侧栈桥',324,364,18,'#e6d5b3')
+   },'红帆 · 南岸值守图');
+   for(let k of [-1,1]){
+    const u=x+2.317*k,V=z-.85;
+    n.panel(u,y+.081,V,1.114,.154,.584,deep,plain);
+    n.panel(u,y+.35,V,1.244,.474,.687,blue,ipe);
+    for(let i=0;i<2;i++){
+     n.panel(u,y+.254+i*.221,V+.353,1.177,.196,.034,cream,travertine);
+     f.panel(u,y+.302+i*.221,V+.389,.323,.025,.047,steel,brushed)
+    }
+    n.panel(u,y+.587,V,1.294,.11,.741,oakTint,oak,.036);
+    for(let j of [-1,1]){
+     n.panel(u+j*.534,y+1.211,V-.323,.038,1.381,.052,steel,brushed);
+     n.disc(u+j*.534,y+.662,V-.323,.046,.033,gold,brushed,8)
+    }
+    n.panel(u,y+1.554,V-.327,1.35,.742,.079,deep,plain);
+    n.panel(u,y+1.948,V-.29,1.422,.071,.162,ink,brushed);
+    f.panel(u,y+1.911,V-.213,1.362,.024,.029,0xffe8bd,luminous);
+    bodyAt(u,V-.327,1.363,.092,y+.61,y+1.985,'cabinet');
+    if(k<0){
+     R8.printOn(f.parent,chart,u,y+1.554,V-.28,1.272,.636);
+     // Paired binocular barrels, centre focus wheel and captive neck strap.
+     for(let s of [-1,1]){
+      const X=u+s*.075;
+      for(let [a,b,r,c] of [[-.145,.024,.061,ink],[.018,.114,.047,deep],[.111,.164,.043,steel]])
+       f.pole([X,y+.717,V+a],[X,y+.717,V+b],r,c,brushed,11);
+      f.pole([X,y+.718,V+.164],[X,y+.718,V+.166],.029,0x45628a,brushed,10)
+     }
+     f.panel(u,y+.711,V,.166,.044,.093,0x394749,brushed);
+     f.disc(u,y+.754,V,.028,.046,steel,brushed,10);
+     f.pipe([[u-.123,y+.717,V],[u-.241,y+.65,V+.116],[u,y+.647,V+.292],[u+.182,y+.65,V+.233],[u+.117,y+.717,V]],.007,deep,wool,5,14);
+     f.panel(u+.397,y+.665,V,.281,.025,.418,0xe7d5ad,wool);
+     for(let j=0;j<8;j++)f.panel(u+.397,y+.68,V+.121-.031*j,.211,.002,.002,blue,plain);
+     f.pole([u+.548,y+.671,V-.182],[u+.562,y+.672,V+.107],.009,ink,brushed,6);
+     n.disc(u-.423,y+.668,V+.038,.091,.051,0x394749,brushed,13);
+     n.panel(u-.423,y+.814,V+.038,.125,.266,.086,deep,plain,.018);
+     f.panel(u-.423,y+.852,V+.086,.102,.062,.013,0xb7ddc6,luminous);
+     f.disc(u-.454,y+1.074,V+.038,.009,.291,deep,plain,6);
+     for(let j=0;j<5;j++)f.panel(u-.421,y+.738+j*.013,V+.082,.083,.005,.009,steel,brushed);
+     bodyAt(u,V,1.251,.601,y+.634,y+.957,'counter')
+    }else{
+     // Ventilated rack for two tethered rescue floats and two towel rolls.
+     for(let j of [-1,1]){
+      const X=u+j*.362;
+      n.bulb(X,y+1.517,V-.202,.102,.374,.09,j<0?papaya:cream,plain);
+      n.disc(X,y+1.527,V-.202,.109,.109,j<0?cream:papaya,plain,11);
+      f.pipe([[X-.039,y+1.769,V-.192],[X,y+1.87,V-.114],[X+.039,y+1.77,V-.192]],.012,ink,wool,5,9);
+      f.pole([X,y+.812,V-.149],[X,y+.812,V+.198],.157,salt,wool,15);
+      f.pole([X,y+.812,V+.022],[X,y+.812,V+.079],.162,blue,wool,15);
+      f.hoop(X,y+.812,V+.2,.117,.009,0xd8cfb9,wool,'z',15)
+     }
+     n.panel(u,y+1.532,V-.236,.31,.304,.041,berry,plain);
+     for(let k=0;k<2;k++)n.panel(u,y+1.534,V-.207,k?.221:.062,k?.062:.222,.027,salt,plain);
+     bodyAt(u,V,1.248,.533,y+.63,y+1.011,'counter')
+    }
+   }
+   for(let i=-1;i<=1;i++){
+     n.panel(x+i*1.961,y+2.426,z,.071,.093,5.687,oakTint,oak);
+     n.panel(x+i*1.961,y+2.369,z,.041,.024,5.313,0xffe8bf,luminous)
+   }
+   const H=ground+1.228;
+   // Lower first-aid counter: recessed hand pulls, latch, buckles and straps.
+   for(let k of [-1,1]){
+    for(let j=0;j<4;j++){
+     const u=x+(j-1.5)*1.113;
+     f.panel(u,ground+.607,z+k*.682,1.091,.856,.036,0xba574b,ipe);
+     f.panel(u,ground+.933,z+k*.711,.334,.038,.026,steel,brushed)
+    }
+    const u=x+1.424*k;
+    for(let i of [-1,1]){
+     f.panel(u,ground+1.462,z+.173*i,.214,.053,.024,berry,plain);
+     f.panel(u,ground+1.461,z+.173*i,.057,.211,.025,berry,plain);
+     f.panel(u+.258*i,ground+1.708,z,.061,.021,.291,steel,brushed);
+     f.panel(u+.258*i,ground+1.651,z-.172,.073,.091,.031,steel,brushed)
+    }
+   }
+   for(let j of [-1,1])f.disc(x+j*.37,H+.16,z,.027,.194,cream,wool,7);
+   f.end()
+ }
  function amenities(){
    const x=W,z=WZ,y=deckY,m=batch('潮间屋 · 淋浴与更衣',x,z,152),n=batch('潮间屋 · 储物与补水',x,z,53);
    deck(m,x,z,12,12);
@@ -475,7 +680,8 @@ const Beach9=(()=>{
    board(n.parent,x+1.382,y+.847,z-.716,'饮用水','DRINKING WATER',1.24,PI);
    bodyAt(x+1.397,z-.327,2.189,.853,y,y+1.28,'basin');
    R8.action(x+1.39,y,z-1.034,2.342,'补充饮用水',drink);
-   // Private stalls with vent slats, a toilet, hand basin and mirror.
+   wash1042(m,n,x,y,z);
+   // Private cubicles keep their original doors, fixtures and action sites.
    const wc=()=>{tone(431,.185);toast('洗手间 · 已用清水洗手并烘干。')};
    for(let k=0;k<=2;k++){
     const u=x+.309+k*2.377;
@@ -484,11 +690,6 @@ const Beach9=(()=>{
     if(k===2)break;
     m.panel(u+1.184,y+1.226,z+.137,2.388,2.446,.136,teak,ipe);
     bodyAt(u+1.184,z+.137,2.387,.137,y,y+2.451,'wall');
-    n.panel(u+.715,y+.756,z+.403,.583,.821,.312,salt,plain,.088);
-    n.bulb(u+.715,y+.398,z+.858,.346,.364,.532,salt);
-    n.bulb(u+.715,y+.724,z+.858,.245,.036,.317,ink);
-    n.panel(u+1.491,y+.874,z+.47,.774,.23,.517,salt,plain,.047);
-    n.panel(u+1.491,y+1.587,z+.218,.752,.861,.037,steel,brushed);
     bodyAt(u+1.155,z+.743,1.632,1.281,y,y+1.03,'basin');
     m.panel(u+.619,y+1.231,z+4.401,1.247,2.442,.131,lag);
     board(m.parent,u+.613,y+1.67,z+4.473,'洗手间','WC    '+(k+1),1.211);
@@ -697,6 +898,7 @@ const Beach9=(()=>{
    // Main casting gap remains open. Move the ladder and low stage to the east.
    const u=x-4.864,v=z+29.749;
    shell(m,u,v,6.42,6.93,2.941,.57,1);
+   tackle1042(u,y,v);
    n.panel(u,y+.522,v,4.363,1.047,.878,lag,ipe,.087);
    n.panel(u,y+1.078,v,4.583,.127,1.068,cream,travertine,.058);
    bodyAt(u,v,4.515,1.059,y,y+1.156,'counter');
@@ -749,8 +951,41 @@ const Beach9=(()=>{
     m.face(p(.07,0,-.095),p(.049,0,-.236),p(.103,0,-.217),p(.18,0,-.092),deep)
    }
  }
+ // Lower counter and floats stay within the existing service footprint.
+ function float1042(n,x,h,z){
+   const v=h+1.398;
+   for(let s of [-1,1]){
+    n.pipe([[x+s*.559,v+.069,z],[x+s*.439,v+.219,z],[x+s*.263,v+.216,z],[x+s*.186,v+.142,z]],.021,papaya,plain,7,11);
+    for(let k=0;k<2;k++){
+     const X=x+s*(.56+.06*k);
+     n.pole([X-.014,v,z],[X+.014,v,z],k?.107:.124,salt,wool,13)
+    }
+   }
+   for(let i=0;i<5;i++)n.hoop(x+.086*i,v-.152,z+.291,.156-.008*i,.013,0xe6b379,wool,'y',16);
+   n.pipe([[x+.752,v,z],[x+.851,v-.079,z+.184],[x+.507,v-.148,z+.317],[x+.081,v-.144,z+.306]],.012,cream,wool,6,13)
+ }
+ function surfDisplay1042(n,x,y,z){
+   // Ripstop pockets, leash cuffs and vent details fit the existing counter.
+   for(let s of [-1,1]){
+    const U=x+s*5.073,V=z+.351;
+    for(let i=-8;i<=8;i++)n.panel(U+i*.243,y+.487,V+.434,.168,.814,.028,i%2?0x3e8077:0x4b9286,ipe);
+    for(let k of [-1,1]){
+      const a=U+1.681*k;
+      for(let j=0;j<4;j++)n.hoop(a,y+1.139+.031*j,V,.182,.014,j===0?deep:gold,wool,'y',17);
+      n.panel(a+.101,y+1.279,V-.063,.189,.039,.238,ink,wool,.018);
+      n.panel(a+.124,y+1.302,V-.047,.029,.014,.217,steel,brushed)
+    }
+    for(let j=-1;j<=1;j++){
+      const a=x+s*(5.073+j*.88);
+      n.panel(a,y+1.216,V+.156,.226,.059,.069,deep,plain,.023);
+      for(let e of [-1,1])n.panel(a+e*.061,y+1.36,V+.029,.026,.015,.088,deep,plain,0,[.189,0,-.219*e]);
+      n.pipe([[a-.141,y+1.256,V+.066],[a-.121,y+1.131,V+.216],[a+.071,y+1.14,V+.226],[a+.138,y+1.235,V+.103]],.009,deep,wool,5,8)
+    }
+   }
+ }
  function surfCamp(){
    const x=S,z=SZ-22,y=deckY,m=batch('追浪 · 冲浪营',x,z,203),n=batch('追浪 · 板架与桨具',x,z,88);
+   surfDisplay1042(n,x,y,z);
    deck(m,x,z,18,13,y,true);shell(m,x,z,19.48,12.198,3.51,1.23);
    for(let k of [-1,1]){
      surfRack(n,x+k*4.923,y,z-2.059,k>0?1:0);
@@ -960,7 +1195,7 @@ const Beach9=(()=>{
  });
  function rescueStation(){
    const x=R,z=RZ-18.1,m=batch('红帆 · 岸上救护站',x,z,217),n=batch('红帆 · 救护设备',x,z,77),y=4.648;
-   deck(m,x,z,7.419,5.82,y);
+   deck(m,x,z,7.419,5.82,y);guard1042(n,x,y,z);
    for(let k of [-1,1]){
     let u=x+k*3.174;
     for(let s of [-1,1]){
@@ -977,7 +1212,7 @@ const Beach9=(()=>{
     bodyAt(u,z+2.087,.19,.19,y,y+2.529,'post');
     pennant(m,u,y+2.66,z+2.012,2.336,k>0?papaya:citrus,k);
     ringBuoy(n,x+k*2.432,y+.527,z+2.983);
-    n.panel(x+k*2.317,y+.319,z-.85,1.266,.615,.722,cream,plain,.053);
+    // The communications and towel cabinets occupy the original seats.
     bodyAt(x+k*2.317,z-.85,1.267,.727,y,y+.642,'seat')
    }
    rail(m,x-3.54,z+2.793,x+3.54,z+2.793,y);
@@ -1016,7 +1251,7 @@ const Beach9=(()=>{
     n.pole([x-1.73,ground+.53,z+1.491+.319*k],[x+1.73,ground+.53,z+1.491+.319*k],.044,steel,brushed)
    }
    n.panel(x,ground+.536,z+1.491,2.581,.103,.637,citrus,wool,.038);
-   n.bulb(x,ground+1.398,z,.829,.156,.168,papaya);
+   n.bulb(x,ground+1.398,z,.829,.156,.168,papaya);float1042(n,x,ground,z);
    bodyAt(x,z+1.491,3.36,.663,ground,ground+.624,'stretcher');
    R8.action(x,y,z+.809,2.41,'瞭望台 · 眺望海岸',()=>rest(x,z+1.768,y+1.635,'红帆 · 瞭望台'),()=>P.y>4);
    R8.action(x,ground,z+2.483,3.115,'救护站 · 海岸服务',()=>service('rescue'));

@@ -1,0 +1,192 @@
+{
+  "CoveChair": {
+    "vertices": 3622,
+    "triangles": 3568,
+    "minArea": 7.559970026299692e-06,
+    "lower": 0.0,
+    "upper": 0.9049269556999207,
+    "slots": [
+      "cloth",
+      "darkcloth",
+      "oiled",
+      "pipe",
+      "reed",
+      "rubber"
+    ]
+  },
+  "ReedTable": {
+    "vertices": 1990,
+    "triangles": 1800,
+    "minArea": 1.5599860294055294e-05,
+    "lower": 0.0,
+    "upper": 0.7894999980926514,
+    "slots": [
+      "brass",
+      "cream",
+      "iron",
+      "oiled",
+      "reed"
+    ]
+  },
+  "TideSofa": {
+    "vertices": 6028,
+    "triangles": 6392,
+    "minArea": 9.429964794750887e-06,
+    "lower": 0.0,
+    "upper": 1.090000033378601,
+    "slots": [
+      "brass",
+      "cloth",
+      "darkcloth",
+      "oiled",
+      "pipe",
+      "reed",
+      "smoke"
+    ]
+  },
+  "StillService": {
+    "vertices": 3431,
+    "triangles": 3344,
+    "minArea": 1.0630109655258259e-06,
+    "lower": 0.0,
+    "upper": 0.11999999731779099,
+    "slots": [
+      "berry",
+      "brass",
+      "clay",
+      "coffee",
+      "edge",
+      "glaze",
+      "green",
+      "hemp",
+      "olive",
+      "plum",
+      "rim",
+      "salt",
+      "wafer"
+    ]
+  },
+  "BudJar": {
+    "vertices": 4706,
+    "triangles": 3528,
+    "minArea": 1.3341509620017553e-06,
+    "lower": 0.0,
+    "upper": 0.5594852566719055,
+    "slots": [
+      "basil",
+      "lemon",
+      "malt",
+      "olive",
+      "salt",
+      "sea"
+    ]
+  },
+  "TorchBench": {
+    "vertices": 4135,
+    "triangles": 3500,
+    "minArea": 1.254033147188484e-05,
+    "lower": 0.0,
+    "upper": 1.241581916809082,
+    "slots": [
+      "amber",
+      "brass",
+      "clay",
+      "cloth",
+      "edge",
+      "green",
+      "hemp",
+      "iron",
+      "oiled",
+      "plaster",
+      "plum",
+      "reed",
+      "sand",
+      "sea",
+      "smoke"
+    ]
+  },
+  "Annealer": {
+    "vertices": 2954,
+    "triangles": 2304,
+    "minArea": 1.710002634641996e-05,
+    "lower": 0.0,
+    "upper": 1.4880000352859497,
+    "slots": [
+      "brass",
+      "clay",
+      "copper",
+      "edge",
+      "hemp",
+      "iron",
+      "oiled",
+      "olive",
+      "rubber",
+      "sea",
+      "smoke"
+    ]
+  },
+  "TideShelf": {
+    "vertices": 8522,
+    "triangles": 5108,
+    "minArea": 4.499794674573766e-06,
+    "lower": 0.0,
+    "upper": 2.1617491245269775,
+    "slots": [
+      "brass",
+      "clay",
+      "cloth",
+      "cream",
+      "green",
+      "hemp",
+      "iron",
+      "oiled",
+      "olive",
+      "reed",
+      "sand"
+    ]
+  },
+  "BirdScope": {
+    "vertices": 1404,
+    "triangles": 1368,
+    "minArea": 1.749067446958175e-05,
+    "lower": 0.0,
+    "upper": 1.2579803466796875,
+    "slots": [
+      "brass",
+      "green",
+      "iron",
+      "oiled",
+      "rubber",
+      "sea"
+    ]
+  },
+  "KilnSample": {
+    "vertices": 1768,
+    "triangles": 1780,
+    "minArea": 3.509981566796398e-05,
+    "lower": 0.0,
+    "upper": 0.11497348546981812,
+    "slots": [
+      "amber",
+      "clay",
+      "oiled",
+      "olive",
+      "pipe",
+      "plum",
+      "sea"
+    ]
+  },
+  "SailCarafe": {
+    "vertices": 1122,
+    "triangles": 1140,
+    "minArea": 8.53999705435246e-06,
+    "lower": 0.0,
+    "upper": 0.36000001430511475,
+    "slots": [
+      "cream",
+      "glaze",
+      "reed",
+      "sea"
+    ]
+  }
+}

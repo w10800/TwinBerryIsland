@@ -847,7 +847,8 @@ const Patterns9=(()=>{
    case 'bedroom':
     walls('WWW','GDG','VVW','WVW');
     bed(3,2.25); put('books',5.5,3,3);
-    put('bench',1,4.5,1); put('plant',5,5);
+    // Preserve a 65 cm walk to the left bedside switch in new room stamps.
+    put('bench',.75,4.5,1); put('plant',5,5);
     break;
    case 'kitchen':
     walls('WVW','GDV','WDW','WVW');

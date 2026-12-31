@@ -274,6 +274,23 @@ function Twin10(ctx){
     glazing([x-W/2,y,z+D],[x+W/2,y,z+D],1.434,frame,true);
     solid(x+1.044,z+1.574,.621,.772,y,y+1.773,'telescope');
     solid(x-1.098,z+1.784,1.476,.582,y,y+.553,'bench');
+    // Slatted headrest, bronze compass rail and windward post stay
+    // inside the existing bench footprint. The scope keeps its full arc.
+    solid(x-1.098,z+1.563,1.478,.123,y+.53,y+1.029,'bench');
+    for(let i=-5;i<=5;i++){
+       const u=x-1.098+i*.127;
+       f.panel(u,y+.754,z+1.562,.112,.477,.089,i%3?wood:pearl,oak,0,[.064,0,0])
+    }
+    f.panel(x-1.098,y+.991,z+1.576,1.465,.071,.106,gold,brushed);
+    const U=x+2.091;
+    solid(U,z+.881,.171,1.16,y,y+1.349,'partition');
+    for(let j=-3;j<=3;j++){
+       const v=z+.881+j*.164;
+       f.panel(U,y+.631,v,.089,1.262,.122,j%2?accent:wood,oak);
+       f.panel(U-.048,y+1.143,v,.015,.153,.052,strip,luminous)
+    }
+    f.panel(U,y+1.296,z+.881,.163,.079,1.167,pearl,travertine);
+    for(let j=-12;j<=12;j++)f.panel(x+j*.161,y+.034,z+.217,.022,.015,j%3?.084:.176,gold,brushed);
     f.panel(x-1.098,y+.484,z+1.784,1.476,.098,.582,wood,oak,.039);
     for(let s of sides)f.panel(x-1.098+s*.55,y+.224,z+1.784,.091,.45,.461,frame,brushed)
  }
@@ -1308,10 +1325,7 @@ function Twin10(ctx){
    solid(x+1.62*s,z+.718,.794,.794,y,y+.79,'seat')
   }
   if(k===first)market(t);
-  if(k!==t.n-1&&(k===second||k===0)){
-   const u=t.x+(t.sign||1)*(t.sign?4.79:3.315),w=t.z+(t.sign?4.34:3.05);
-   planter(u,y,w,.727)
-  }
+  // The public guide island occupies the former lone planter bay.
   if(k===t.n-1){
    const X=t.x,Z=t.z+4.488;
    rod(f,X,Z,y,y+1.34,.079,frame);
@@ -1325,6 +1339,113 @@ function Twin10(ctx){
    solid(X,Z,.559,.968,y+1.119,y+1.728);
    ctx.action(X,y,Z-.93,1.801,t.key+' 座 · 城市望远镜',()=>lookout(t.key+' 座 · 云冠',[X,y+1.572,Z+.586],0,-.146,57,true))
   }
+ }
+ // The timber map panels face the route, not the glass. Their lettering
+ // comes from this lot's real lifts. A second, low writing ledge takes
+ // folded route maps. No duplicate destinations or fake shop controls.
+ const court1042=[];
+ function observe(name,x,y,z,X,Y,Z,a,angle=-.146){
+    const p=world(x,y,z);
+    const act=R8.action(p.x,p.y,p.z,.941,name,()=>lookout(name,[X,Y,Z],a,angle,67),()=>abs(P.y-p.y)<.249,.404);
+    act.reach10=()=>abs(P.y-p.y)<.249&&Interaction10.clear(P.x,P.y+1.554,P.z,p.x,p.y+1.421,p.z);
+    court1042.push({x:p.x,y:p.y,z:p.z,name,act})
+ }
+ function mapRoom(X,Z,a,keys){
+    const C=cos(a),S=sin(a),p=(u,y,d)=>[X+u*C+d*S,y,Z+d*C-u*S];
+    const piece=(u,y,d,w,h,b,c,t=oak)=>f.panel(...p(u,y,d),w,h,b,c,t,0,[0,a,0]);
+    const list=keys.map(k=>TwinOffices104.index.get(lot+'-'+k)),w=2.296;
+    const pane=R8.canvasTexture(704,448,(g,W,D)=>{
+       g.fillStyle='#133e47';g.fillRect(0,0,W,D);
+       g.fillStyle='#ffdfa2';g.font='bold 43px sans-serif';g.fillText(city+'　/　云庭',29,68,626);
+       g.fillStyle='#d5e0ce';g.font='24px sans-serif';
+       g.fillText('连廊　'+(first+1)+'F　　画廊　'+(second+1)+'F　A ↔ B',30,115,626);
+       list.forEach(({key,name,levels},i)=>{
+          const y=182+i*94;
+          g.fillStyle='#e4ba7c';g.fillRect(31,y-32,59,55);g.fillStyle='#143e48';
+          g.font='bold 46px sans-serif';g.fillText(key,43,y+11);
+          g.fillStyle='#fff3d0';g.font='bold 38px sans-serif';g.fillText(name,115,y+6,392);
+          g.font='30px sans-serif';g.fillText('1–'+levels.length+' F',532,y+6,149);
+          g.fillStyle='#80aaaf';g.fillRect(29,y+38,W-59,2)
+       })
+    },'云庭导览');
+    solid(X,Z,w,.767,0,2.458,'display',a);
+    piece(0,.493,-.07,w-.191,.986,.442,wood);
+    piece(0,.981,.023,w,.084,.691,pearl,travertine);
+    piece(0,1.717,-.239,w,1.488,.128,frame);
+    R8.printOn(group,pane,...p(0,1.721,-.169),2.082,1.326,a,false);
+    for(let j of sides){
+       piece(j*1.085,1.73,-.17,.059,1.416,.145,gold,brushed);
+       piece(j*.859,.485,-.142,.071,.965,.451,accent,metal)
+    }
+    piece(0,2.466,-.094,w,.084,.392,accent,metal);
+    piece(0,2.409,.004,2.147,.026,.079,strip,luminous);
+    for(let i=-3;i<=3;i++){
+       piece(i*.262,.48,.168,.042,.817,.036,accent,metal);
+       const h=.041+.033*cos(i*1.702+v);
+       piece(i*.262,1.024+h/2,.109,.203,h,.254,pearl,wool);
+       piece(i*.262,1.029+h,.109,.201,.011,.248,i%2?accent:hue,wool);
+       piece(i*.262,1.038+h,.154,.158,.008,.016,gold,brushed)
+    }
+    const [x,,z]=p(0,0,1.481);
+    observe('云庭导览 · '+keys.join('、')+' 座',x,0,z,x,1.671,z,a+PI,.027)
+ }
+ function windowBay(x,y,z,dir,tag,tall){
+    // A low curved back and two independently bent end fins keep the
+    // sightline across the street open from the central walking lane.
+    seat(x,y,z,dir);
+    const shape=(u,h)=>[x+1.255*u,y+h,z-dir*(.467-.109*u*u)];
+    for(let j=0;j<14;j++){
+       const a=j/7-1,b=a+1/7;
+       const h=tall?1.454:1.124;
+       f.face(shape(a,.461),shape(b,.461),shape(b,h),shape(a,h),wood,oak);
+       f.pole(shape(a,h),shape(b,h),.033,accent,metal,6);
+       f.pole(shape(a,h-.045),shape(b,h-.045),.013,strip,luminous,6)
+    }
+    for(let s of sides){
+       const u=x+s*1.343;
+       solid(u,z,.217,1.02,y,y+(tall?2.603:1.101),'partition');
+       if(!tall){
+          f.panel(u,y+.398,z,.216,.796,.855,wood,oak);
+          f.panel(u,y+.845,z,.219,.103,.881,stone,travertine,.032)
+       }else{
+          for(let j=0;j<6;j++){
+             const h=2.503-j*.161,d=z+dir*(j-2.5)*.17;
+             f.panel(u,y+h*.5,d,.118,h,.141,j%2?accent:wood,oak);
+             f.panel(u-.067*s,y+h-.108,d,.021,.099,.112,strip,luminous)
+          }
+          f.pole([u,y+2.49,z-dir*.428],[u,y+2.719,z-dir*.428],.047,gold,brushed,8)
+       }
+    }
+    if(tall){
+       for(let j=0;j<19;j++){
+          const u=x+(j-9)*.147,h=y+2.683+.217*cos(j*.677+v);
+          f.panel(u,h,z,.108,.064,1.326,ash1042(j),oak,0,[.087*dir,0,0]);
+          if(j%4===1)f.panel(u,h-.046,z,.036,.029,1.107,strip,luminous)
+       }
+       for(let s of sides)f.panel(x,y+2.64,z+s*.429,2.807,.082,.093,frame,metal)
+    }
+    observe(tag,x,y,z+1.037*dir,x,y+1.302,z+.131*dir,dir===1?0:PI,-.09)
+ }
+ function ash1042(j){return j%3?wood:pearl}
+ function courts(){
+    mapRoom(-4.377,6.922,PI*.5,triple?['A','B','C']:['A','B']);
+    observe('市民门厅 · 靠窗等候',3.777,0,10.585,3.777,1.316,9.746,-.416);
+    // A bank of woven timber blades hugs the back of the old waiting bay.
+    for(let i=-7;i<=7;i++){
+       const x=3.75+i*.172,h=2.053+.497*cos(i*.581+v);
+       f.panel(x,h*.5,8.695,.068,h,.147,i%3?wood:accent,oak,0,[0,i*.054,0]);
+       f.panel(x,h-.064,8.784,.044,.091,.024,strip,luminous)
+    }
+    solid(3.75,8.695,2.52,.203,0,2.55,'partition');
+    if(east){
+       const d=H[first];
+       for(let s of sides){
+          const X=84+s*9.623;
+          windowBay(X,0,17.412,-1,s<0?'东区西侧 · 等候':'东区东侧 · 等候',true);
+          mapRoom(X+s*3.471,17.695,PI,s<0?['E','D','B']:['F','D','B']);
+          windowBay(s<0?38.073:46.428,d,g-s*1.911,s,s<0?'桥上西席 · 车流':'桥上东席 · 远望',false)
+       }
+    }
  }
  function plaza(){
   // A sectional model, with the actual offsets and both decks.
@@ -1486,7 +1607,15 @@ function Twin10(ctx){
     physical(f,u,z+.33,4.38,1.417,h+.478,h+.918,band,metal,'seat');
     for(let j=-3;j<=3;j++){
      const p=u+.57*j;
-     f.disc(p,h+1.12,z+.33,.458,.559,leaf[(i+j+4)%4],plain,6)
+     const c=leaf[(i+j+4)%4],v=z+.33;
+     for(let b=0;b<8;b++){
+        const a=b*TAU/8+.71*j,H=.367+.337*hash(b+i,j);
+        const q=(u,k)=>[p+u*u*.47*cos(a)-k*sin(a),h+.915+H*(1.84*u-.958*u*u),v+u*u*.47*sin(a)+k*cos(a)];
+        for(let n=0;n<4;n++){
+           const t=n/4,r=t+.25,span=u=>.139*sin(u*PI)+.012;
+           f.face(q(t,-span(t)),q(t,span(t)),q(r,span(r)),q(r,-span(r)),b%3?c:leaf[2],plain)
+        }
+     }
     }
    }
    const x0=84+side*17.143;
@@ -1573,10 +1702,44 @@ function Twin10(ctx){
   }
   t.office.finish();
   const high=levels[n];
-  physical(m,x,z,rx*.994,rz*.983,high,high+1.681,band,metal);
+  // The service plinth is a non-enterable plant screen. All louvers,
+  // edge flashings and inspection covers stay in the solid footprint.
+  const W=rx*.994,D=rz*.983;
+  solid(x,z,W,D,high,high+1.681,'wall');
+  m.panel(x,high+.836,z,W-.258,1.654,D-.258,ink,metal);
+  m.panel(x,high+.084,z,W,.168,D,frame,metal);
+  m.panel(x,high+1.608,z,W,.146,D,stone,metal);
   far.panel(x,high+.84,z,rx,1.681,rz,band,metal);
   for(let j=-2;j<=2;j++){
-   m.panel(x+j*1.034,high+1.718,z,.951,.077,rz*.715,0x294d73,metal)
+   const U=x+j*1.034;
+   m.panel(U,high+1.718,z,.951,.077,rz*.715,0x294d73,metal);
+   for(let i=-4;i<=4;i++)f.panel(U,high+1.759,z+i*rz*.079,.928,.006,.013,0xacc3c6,brushed);
+   for(let s of sides)f.panel(U+s*.461,high+1.755,z,.022,.028,rz*.715,accent,brushed)
+  }
+  for(let k=0;k<4;k++){
+     const a=k*PI/2,C=cos(a),S=sin(a),span=(k%2?D:W)-.122,edge=(k%2?W:D)*.5;
+     const panel=(u,h,v,w,l,d,col,tilt=0,mat=metal)=>f.panel(x+C*u+S*(edge+v),high+h,z-S*u+C*(edge+v),w,l,d,col,mat,0,[tilt,a,0]);
+     const N=Math.ceil(span/(i===4?1.31:1.628)),pitch=span/N;
+     for(let j=0;j<=N;j++){
+        const u=-span*.5+j*pitch;
+        panel(u,.838,-.067,.084,1.52,.129,stone);
+        panel(u,.294,-.012,.047,.131,.017,gold);
+        if(j===N)break;
+        const centre=u+pitch*.5;
+        if((j+k+v)%4===1){
+           panel(centre,.855,-.082,pitch-.126,1.297,.061,band);
+           for(let e of sides){
+              panel(centre+e*(pitch*.5-.132),.796,-.044,.029,1.186,.027,frame);
+              panel(centre+.209,.834+e*.147,-.027,.041,.032,.041,accent)
+           }
+           panel(centre+.209,.834,-.016,.027,.306,.029,gold);
+           panel(centre,1.307,-.031,.334,.094,.022,ink);
+           for(let i=-3;i<=3;i++)panel(centre+i*.038,1.311,-.014,.018,.065,.012,i%2?gold:pearl,.012,brushed)
+        }else{
+           for(let i=0;i<11;i++)panel(centre,.235+i*.12,-.077,pitch-.112,.047,.109,i%3?band:accent,.428);
+           panel(centre,1.49,-.09,pitch-.126,.043,.072,strip,0,luminous)
+        }
+     }
   }
   for(const s of sides){
    rod(m,x+s*4.19,z,0,6.01,.188,stone,travertine);
@@ -1621,9 +1784,9 @@ function Twin10(ctx){
   t.office.finish()
  }
  if(east)eastCourt();
- hall();bridge(first);bridge(second);lensHunt();plaza();
+ hall();bridge(first);bridge(second);lensHunt();plaza();courts();
  TwinOffices104.links(ctx,towers,g,H,first,second);
  ctx.action(0,H[first],g+.52,1.792,'空中市集 · 街景取景窗',
    ()=>lookout('市集连廊',[0,H[first]+1.677,g+.678],0,-.313));
- return {towers:TwinOffices104.towers.filter(o=>o.site===lot),first:first+1,second:second+1}
+ return {court1042,towers:TwinOffices104.towers.filter(o=>o.site===lot),first:first+1,second:second+1}
 }

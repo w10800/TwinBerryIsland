@@ -1145,6 +1145,36 @@ const GalleriaShops10=(()=>{
        panel(x-s*.044,4.211,u,.081,.052,wide*.915,gold);
        panel(x-s*.053,4.173,u,.059,.021,wide*.907,glow)
     }
+    // Exposed ends in the outer shopping streets have no glazing. Low relief,
+    // under 60 mm, leaves the walking line and the inner arcade cases untouched.
+    function endWall1042(s){
+       const span=s?D:W,len=(span-.48)*.5;
+       if(len<1.66)return;
+       const pt=(u,v,e)=>s?[s*(X+e),v,u-D/2]:[-u,v,-D-e];
+       const quad=(u,z,x,y,e,colour)=>face(pt(u,z,e),pt(x,z,e),pt(x,y,e),pt(u,y,e),colour);
+       const n=clamp(Math.floor(span/2.5),3,11);
+       const pick=(index+variant+ctx.town.index+(s+1)*7)%4,phi=(seed%83)*.217;
+       const field=[timber(dark),stone(0xe4d0b8),fabric(dark),stone(0xd6e2dd)][pick];
+       quad(-len,.142,len,5.246,.008,field);
+       quad(-len,.178,len,.353,.013,gold);quad(-len,4.852,len,5.13,.013,black);
+       quad(-len,4.808,len,4.85,.022,glow);
+       const u=i=>len*(i/12-1);
+       const wave=(j,x)=>2.908-j*.447+(.319-.065*j)*cos(phi+.414*x+1.89*j)+.267*sin(1.283*j+phi+u(x)*.5);
+       for(let j=0;j<3;j++){
+          const band=[fabric(accent),gold,black][j],e=.015+.006*j;
+          for(let i=0;i<24;i++){
+             const p=x=>pt(u(x),wave(j,x),e),q=x=>pt(u(x),wave(j,x)-.133-.126*j,e);
+             face(q(i),q(i+1),p(i+1),p(i),band)
+          }
+       }
+       for(let i=0;i<=n;i++){
+          const x=len*(i*2/n-1);
+          quad(x-.026,.28,x+.026,5.216,.037,gold)
+       }
+       const px=len*.5*(s<0?-1:1);
+       const at=a=>pt(px+.476*cos(a),3.844+.476*sin(a),.033);
+       for(let i=0;i<10;i++)face(at(i*tau/20),at((i+1)*tau/20),at((19-i)*tau/20),at((20-i)*tau/20),pick%2?timber(0xaf542c):glow)
+    }
     function house(){
        if(!detail){
           panel(0,5.62,-D*.5,W-.026,.13,D-.009,play?black:stone(ivory));
@@ -1152,6 +1182,7 @@ const GalleriaShops10=(()=>{
           tile(0,5.418,-.307,W-.456,.072,glow);
           tile(0,.014,-D*.5,W-.05,D-.085,stone(floorTone));
           panel(0,2.79,-D+.078,W-.28,5.58,.156,pale);
+          if(ctx.exposed1042)for(const s of ctx.exposed1042)endWall1042(s);
           for(let s of sides){
              panel(s*(X-.074),2.79,-D*.5,.148,5.58,D,variant===2?black:pale);
              const a=s*door,b=s*(X-.154);
@@ -1956,5 +1987,5 @@ const GalleriaShops10=(()=>{
     };
     return Trips.begin(s)
  }
- return {plan,draw,seal}
+ return {plan,draw,seal,read104,deskBook104,screen}
 })();

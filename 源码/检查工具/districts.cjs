@@ -8,6 +8,7 @@ const {chromium}=require(require.resolve('playwright',{paths:[__dirname,path.res
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const source=process.env.HTML?fs.readFileSync(path.resolve(process.env.HTML),'utf8'):read('../../双莓岛_一起度假.html'),end='})();</script></body>';
 const groups={
+ interiors1042:['checkCityGuide104','checkCityWalk104','checkForms10','checkShoreStudio1042','lakeside10','checkBlockLife10','checkAirService1042','checkCentralStudios1042','checkCivicRooms1042','checkRiverRooms1042','checkPromenade1042','galleriaRooms1042Check'],
  controls104:['checkControl104','checkCityGuide104'],
  streets104:['checkStreetOrder104','checkStreetAccess104','checkStreetRooms104','checkAirConcourse104','checkCityWalk104'],
  arcades104:['checkArcade104','checkArcadeDirectory104','checkArcadeReading104'],
@@ -157,13 +158,21 @@ function verify(key,out,city){
   // frontage is accounted for, and each new entrance is exercised below.
   assert.equal(city.original,1012);
   assert(city.lots>0&&city.market>5000&&city.civic===64);
+  if(key==='checkShoreStudio1042')assert(out.levels===7&&out.returns>=34&&out.passes===12&&out.sessions===6&&out.actions===15&&out.steps>3000&&!out.failed.length);
+  if(key==='checkBlockLife10')assert(out.cases>300&&out.contacts>=25&&out.steps>1000&&!out.failed.length);
+  if(key==='checkAirService1042')assert(out.sites===7&&out.rooms===8&&out.actions===22&&out.clearance>4000&&!out.failed.length);
+  if(key==='checkCentralStudios1042')assert(out.summary.rooms===27&&out.summary.portals===53&&out.summary.therapy===4&&!out.failed.length);
+  if(key==='checkCivicRooms1042')assert(out.rooms===326&&out.sessions>=400&&out.walks>=552&&out.cache.active===0&&!out.errors.length);
+  if(key==='checkRiverRooms1042')assert(out.batches===88&&out.stands===181&&out.items===31&&out.tours===4&&!out.failed.length);
+  if(key==='checkPromenade1042')assert(out.summary.lots===209&&out.summary.lifts===1080&&out.summary.levels===1080&&out.summary.doors===209&&!out.failed.length);
+  if(key==='galleriaRooms1042Check')assert(out.routes===679&&out.returned===679&&out.actions===679&&out.doorRuns===2037&&out.floors===567&&!out.empty.length&&!out.failed.length);
   if(key==='checkControl104')assert(out.passes>=9&&out.actualFence===2&&out.scope.length===3&&out.scope.every(v=>Math.abs(v.observed-v.k)<.0001));
-  if(key==='checkCityGuide104')assert(out.original===846&&out.priorStops===2247&&out.links===1101+out.counts[8]&&out.counts[1]===4&&out.counts[2]===3&&out.counts[9]===28&&out.levels===3841&&out.stops===591&&out.homes===718&&out.handles===1436);
+  if(key==='checkCityGuide104')assert(out.original===846&&out.priorStops===2247&&out.links===1101+27+out.counts[8]&&out.counts[1]===4&&out.counts[2]===3&&out.counts[9]===28&&out.levels===3841+21&&out.stops===591&&out.homes===718&&out.handles===1436);
   if(key==='checkCityWalk104'){
      const t=out.summary;
      assert(t.buildings===28&&t.floors===567&&t.stores===city.market&&t.inner===city.market-5572&&t.islands===309);
      assert(t.street===t.signs&&t.kinds.bus===103&&t.kinds.underpass===24&&t.kinds.bridge===28&&t.kinds.crossing>=1100);
-     assert(t.pairs===t.stores+t.islands+t.street&&t.labels===786)
+     assert(t.free===679&&t.pairs===t.stores+t.islands+t.free+t.street&&t.labels===786)
   }
   if(key==='checkAirConcourse104')assert(out.samples>10000&&out.rooms>=6&&out.points===18&&out.actions>=53&&out.newSeats===13&&out.crew===6&&out.lifts===4&&out.belts===2);
   if(key==='checkStreetRooms104'){

@@ -128,9 +128,13 @@ const TowerKits104=(()=>{
    body(gx,1.04,width,depth,top+([1,3].includes(kind)?.169:.018),'counter');
    body(-7.232,.469,1.986,1.386,.819,'table');
    body(-7.232,.469,1.962,1.313,2.344,'display',.814);
-   body(-6.56,-1.742,4.028,.148,3.288,'partition');
-   body(-7.117,-1.605,2.392,.134,3.211,'display',1.901);
-   body(-4.313,-1.152,.14,1.18,3.277,'partition');
+   body(-6.56,-2.582,4.028,.148,3.288,'partition');
+   body(-7.117,-2.445,2.392,.134,3.211,'display',1.901);
+   // Split the service opening and the walk-in lab entrance. The
+   // historical retail top projects across the service opening on 32 levels.
+   body(-4.313,-2.481,.139,.353,3.277,'partition');
+   body(-4.313,-.708,.14,.29,3.277,'partition');
+   body(-4.313,-1.579,.145,1.454,3.277,'partition',2.366);
    body(-4.313,3.162,.14,.842,3.277,'partition');
    body(-4.313,1.0895,.14,3.303,3.277,'partition',2.366);
    body(-6.572,.689,4.142,4.016,3.415,'light',2.635);
@@ -418,13 +422,16 @@ const TowerKits104=(()=>{
       notebooks(gx,top,1.547,accent);notebooks(gx,top,.489,birch,2);vessel(gx,top,1.055)
    }
    shadow(gx,1.04,width,depth);
-   B(-6.56,1.646,-1.742,4.026,3.283,.146,accent,linen);
-   for(let n of [-1,0,1])B(-6.56+n*1.239,1.568,-1.669,.038,3.056,.023,bronzeTint,bronze);
-   B(-7.117,2.553,-1.61,2.388,1.293,.119,night,brushed);
-   print('brief',-7.117,2.553,-1.547,2.292,1.201);
-   for(let j=-5;j<=5;j++)B(-7.134+j*.203,.881,-1.645,.116,1.624,.042,j%3?birch:iron,walnut);
-   B(-7.11,1.729,-1.653,2.31,.036,.077,glow,lamp);
-   for(let [v,l]of [[-1.152,1.18],[3.162,.842]]){
+   B(-6.56,1.646,-2.582,4.026,3.283,.146,accent,linen);
+   for(let n of [-1,0,1])B(-6.56+n*1.239,1.568,-2.509,.038,3.056,.023,bronzeTint,bronze);
+   B(-7.117,2.553,-2.45,2.388,1.293,.119,night,brushed);
+   print('brief',-7.117,2.553,-2.387,2.292,1.201);
+   for(let j=-5;j<=5;j++)B(-7.134+j*.203,.881,-2.485,.116,1.624,.042,j%3?birch:iron,walnut);
+   B(-7.11,1.729,-2.493,2.31,.036,.077,glow,lamp);
+   B(-4.313,2.819,-1.579,.14,.914,1.454,night,walnut);
+   B(-4.309,2.393,-1.579,.152,.041,1.447,glow,lamp);
+   // Rounded piers return into the rear wall and into the shop window.
+   for(let [v,l]of [[-2.481,.353],[-.708,.29],[3.162,.842]]){
       B(-4.313,1.628,v,.044,3.216,l,0xadd6de,lowE);
       for(let h of [.154,1.339,3.135])B(-4.313,h,v,.139,h===1.339?.044:.197,l,iron,brushed);
       for(let s of S)B(-4.313,1.634,v+s*(l/2-.026),.116,3.269,.053,bronzeTint,bronze)
@@ -981,7 +988,7 @@ const TowerKits104=(()=>{
         seed:[b.town.key,b.code,b.no,k],variant:r.variant,origin:{x:b.x,z:b.z,y:h,hand:b.hand,angle:b.a},
         entry:b.entry,lift:point(5.3,-4.63),actions:r.actions,task:r.task,brief:r.brief,
         rooms:r.bays.map(o=>({purpose:o.name,width:o.w,depth:o.d,center:point(o.x,o.z),door:point(1.285*o.s,o.z),opening:[1.59,2.384]})),
-        lab:{center:point(-7.232,.469),door:point(-4.313,1.0895),opening:[3.25,2.366]},
+        lab:{center:point(-7.232,.469),door:point(-4.313,-1.579),opening:[1.45,2.362],counter:point(-3.537,1.048)},
         services:wing?{shower:point(9.198*wing.side,-3.137*wing.dir),care:point(9.198*wing.side,3.295*wing.dir),water:point(wing.side*(9.81+wing.plan.W-1.458),0)}:null}
    })
  }

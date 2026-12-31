@@ -817,11 +817,13 @@ function PearlA10(ctx){
      if(j%2===0)f.panel(x-s*.174,y+2.535,v,.024,4.686,.045,lemon,lit)
    }
    instrument(X,y);identity(y);
+   PearlInteriors1042.riverA(ctx,0,y,entry,mode,1,accent,plans[0]);
    action(X,y,1.638,1.855,task,challenge);
    action(-6.93,y,front-3.021,1.46,'店内小坐 · 看手作台',()=>look(0,title,-6.93,1.236,front-1.77,-5.688,1.183,-2.1,'休息'))
  }
  function upper(i){
    const mode=rooms[i],y=levels[i],sgn=(i+k)%2?1:-1,x=sgn*6.854,b=-4.542;
+   PearlInteriors1042.riverA(ctx,i,y,rise,mode,sgn,accent,plans[i]);
    const home=mode==='客房',art=mode==='画室'||mode==='展厅',study=mode==='阅览'||mode==='书架';
    const mat=mode==='花房'?0x99aa88:home?clay:tints[(i+2)%6];
    // Vary the bay facing the car. Keeping the middle strip at least 3 m
@@ -892,7 +894,7 @@ function PearlA10(ctx){
    else pendantArt(-x,y,-4.737,i);
    bench(-x,y,-1.88,4.145,accent);
    table(-x,y,3.897,2.688,.937,.803);
-   tea(-x-.869,y+.803,3.893);
+   // Window table settings share the active floor's atelier meshes.
    if(i%2)planter(x,y,4.252,3.893,1.02);
    else bench(x,y,4.257,4.38,mat,-1);
    action(-x,y,.335,1.629,'江畔沙发 · 休息',()=>look(i,mode+' · 临窗',-x,1.282,-1.616,-x,1.164,15,'休息'));

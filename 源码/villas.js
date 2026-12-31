@@ -1238,7 +1238,9 @@ for(let [x,z,rot,r] of [[-95,-21,20,3.46],[54,-31,9,3.37],[98,-6,23,3.02],[-43,8
 }
 setFrame(-39.7,-39.27,-15);
 deck(8.05,3.31,0,0,false,2.016);
-sofa(0,-.42,4.77,2.016);planter(-3.24,-.28,.49);planter(3.22,-.28,.46);
+// Route 1 lands two through-posts at local x=-2.298 / +1.565.
+// Centre the cushions between the column shoes and leave the aisle free.
+sofa(-.365,-.624,3.395,2.016);planter(-3.24,-.28,.49);planter(3.22,-.28,.46);
 for(let i of [-1,1])box(i*3.85,3.82,-1.38,.181,3.62,.181,pillar);
 for(let i=-18;i<=18;i++)box(.198*i,3.84,-1.54,.099,3.83,.11,teak,28);
 hip(0,5.83,0,9.1,4.92,1.08,'#b07a49');

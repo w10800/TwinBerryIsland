@@ -109,6 +109,21 @@ const CityGuide104=(()=>{
        const office=p.id==='cloudWork104',hall=['cloudMeetE104','cloudMeetW104'].includes(p.id);
        add(p,3,[],'双莓国际机场 航站楼 机场 '+p.level+'F'+(office?' 办公长台 坐下':hall?' 会合厅 候机座 坐下':''),{air:p.level})
     }
+    for(const b of Orchard9.villageRooms){
+       const levels=b.levels.map((p,i)=>level(i+1,b.mill?(i?'楼上工间':'磨坊入口'):b.building,p.entry,p.check));
+       add({...b.levels[0].entry,id:b.id,name:b.building,region:'风车果丘',description:b.levels[0].check},
+           10,levels,'田园小村 村舍 村屋 风车村 '+(b.mill?'磨坊':''),{inside1042:true})
+    }
+    for(const p of AirService1042.points)add(p,3,[],'机务 机库 机场 后场',{inside1042:true});
+    const lake=ShoreStudio1042.sections;
+    for(const [name,begin,end] of [['星湾玻璃工坊',0,3],['白帆船务馆',3,4],['汀畔餐厅',4,5],['苇影观鸟屋',5,7]]){
+       const levels=lake.slice(begin,end).map((p,i)=>level(i+1,p.places.map(t=>t.name).filter((v,j,a)=>a.indexOf(v)===j).join(' · '),p.places[0],p.interactive.map(t=>t.txt).join('　')));
+       add({...levels[0].point,id:'atelier-'+lake[begin].id,name,region:'星湾湖',description:levels[0].title},10,levels,'星湾里',{inside1042:true})
+    }
+    for(const id of ['hoodPantry','hoodParcel']){
+       const p=Trips.placeList[id],name=id==='hoodPantry'?'稻禾鲜食自提':'榕荫里寄取站';
+       add({...p,id,name,region:'榕荫里',description:id==='hoodPantry'?'进门右手是早餐小间和自提架。':'邮筒旁的廊下书桌可以写明信片。'},10,[],'便民坊',{inside1042:true})
+    }
     CityWalk104.squares(add,level);
     for(const p of Car104.places())add(p,3,[],(p.id.endsWith('_P')?'停车场 换乘 ':'')+'乘车 出租车 电召车 上车 琥珀',{cab:true});
     for(const id of [top?.id,'citynorth_kite','lakeGallery10','cloudWest104','cab104_river_W_P','karstEast','court104-step','azureBridge','centralBank104','sch0','clinicSouth104','citystep_twin-A','busHall104','riverGate104-B','court104-bay']){
@@ -245,7 +260,7 @@ const CityGuide104=(()=>{
           const w=parts(box.value).flatMap(key=>/^\d+$/.test(key)?[key+'f']:[key]);
           const hits=mallHits(r,w);
           if(!hits.length){
-             shown=[];rows.innerHTML='<p>这层没有符合的店铺。'+btn('allWings','查看全部馆层','link')+'</p>';return
+             shown=[];rows.innerHTML='<p>这层没有符合的店铺或活动室。'+btn('allWings','查看全部馆层','link')+'</p>';return
           }
           let active=hits.find(h=>h.i===selected)||hits.find(h=>h.units.length&&h.units.some(a=>a.zone.includes('内街')))||
              hits.find(h=>h.units.length)||hits[0];
@@ -256,7 +271,7 @@ const CityGuide104=(()=>{
           shown=[];
           for(const [title,filter] of [
              ['内街',a=>a.zone.includes('内街')],['中庭岛亭',a=>a.zone==='中庭岛亭'],
-             ['沿边店铺',a=>!a.zone.includes('内街')&&a.zone!=='中庭岛亭']]){
+             ['免费空间',a=>a.free],['沿边店铺',a=>!a.free&&!a.zone.includes('内街')&&a.zone!=='中庭岛亭']]){
              const group=units.filter(filter);if(!group.length)continue;
              list+='<section><div class="cityShopTitle104"><b>'+title+'</b><small>'+group.length+' 处</small></div><div class="cityRetail104">';
              for(const [j,a] of group.entries()){

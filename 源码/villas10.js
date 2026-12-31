@@ -1123,7 +1123,8 @@ const Villa10=(()=>{
       for(let j of [0,1,2,3])k.disc(x,2.272+j*.046,v,.113,.019,bronze,metal,18)
      }
      let u=x+s*.34;
-     celadon(k,u,2,4.493,1.23,0xc6b99e);fronds(k,u,2.836,4.493,1.26,18);
+     const vase=s<0?u+.094:u;
+     celadon(k,vase,2,4.493,1.23,0xc6b99e);fronds(k,vase,2.836,4.493,s<0?.867:1.26,18);
      celadon(k,u-s*.32,2,4.922,.72,glaze);wall(u-s*.165,4.7,.857,.934,2,1.423,'pot')
     }
    }else{
@@ -4109,6 +4110,27 @@ const Villa10=(()=>{
     if(s>0)chandelier(x,2,4.267,H,1.125);
     else quietRoom(x,2,2.951,8.206,10.844,H)
    }
+   // The guest wing is open on the bridge axis. Set the dressing screen
+   // back into its own bay, leaving the path on the far side of the bed.
+   fold([[-23.918,3.369],[-22.883,3.369],[-22.883,5.621]],3.145,.729,0xc6d5c7);
+   const dress=room('西翼 · 换衣边榻',-22.381,2,4.665,54);
+   plate(dress,-22.443,2.327,4.612,.585,1.711,.311,.115,oakTone,wood);
+   dress.panel(-22.443,2.407,4.612,.568,.164,1.693,0x94afa6,cloth,.069);
+   for(let j of [-1,1])dress.panel(-22.443,2.117,4.612+j*.779,.596,.154,.04,brass,metal);
+   wall(-22.443,4.612,.596,1.711,2,.5,'seat');
+   sampleAt(detail,'towel',-22.43,2.491,4.083,.539,-.369,pt(-22.442,2.716,4.61));
+   beachHat(dress,-22.41,2.491,5.102,.951);
+   // The long blank return below the east window is a gallery bench.
+   const ledge=room('东翼 · 临窗展台',23.523,2,4.539,53);
+   plate(ledge,23.766,2.612,4.501,.711,3.796,.492,.156,0xd8c9af,chips);
+   plate(ledge,23.766,2.673,4.501,.761,3.824,.061,.147,oakTone,wood);
+   ledge.panel(23.766,2.073,4.501,.547,.146,3.659,lead,metal);
+   wall(23.766,4.501,.771,3.834,2,.896);
+   for(let i=-1;i<=1;i++){
+    const v=4.501+1.177*i;
+    ledge.disc(23.744,2.705,v,.261,.061,brass,metal,18);
+    sampleAt(detail,['shell','glass','wood'][i+1],23.744,2.736,v,i===0?.807:.591,-PI/2,pt(23.765,2.734,v))
+   }
    bedroom(-18.837,2,4.788,7.52);sanctuary(-19.41,2,-5.253,H);
    bookcase(18.712,2,-7.493,7.991);desk(18.72,2,-4.39);
    salon(18.726,2,3.645);
@@ -4157,6 +4179,43 @@ const Villa10=(()=>{
     column(s*8.518,7.016,high,h,.227)
    }
    salon(-6.788,high,2.968);desk(6.575,high,3.384);bookcase(6.512,high,1.686,5.58);
+   // The book wall also faces the broad upper landing. A cabinet and
+   // matching two-part print rail give this side a purpose of its own.
+   const archive=room('主宅二层 · 装帧与收藏',6.512,high,1.145,51);
+   const X=6.512,Z=1.182;
+   plate(archive,X,high+.154,Z,4.743,.529,.151,.107,frameColour,metal);
+   plate(archive,X,high+.923,Z,4.91,.619,.786,.095,oakTone,wood);
+   plate(archive,X,high+.985,Z,4.966,.646,.062,.092,wash,chips);
+   for(let j=-3;j<=3;j++){
+    const u=X+.673*j;
+    archive.panel(u,high+.542,Z-.324,.653,.663,.033,0xb5c7b9,plaster);
+    archive.panel(u,high+.716,Z-.349,.195,.014,.026,brass,metal)
+   }
+   wall(X,Z,4.967,.657,high,1.012);
+   for(let i=0;i<2;i++){
+    archive.panel(X-1.121+i*2.267,high+1.979,1.468,2.156,1.278,.059,brass,metal);
+    Art103.print(archive.parent,i?3:2,X-1.121+i*2.267,high+1.979,1.433,2.09,1.214,PI);
+   }
+   for(let j=0;j<4;j++)notes(archive,4.783,high+.987+.056*j,1.123,1.069,j===0?glaze:linen);
+   sampleAt(detail,'lens',X,high+.987,Z,.536,PI-.169,pt(X,high+1,Z));
+   sampleAt(detail,'postcard',X+1.758,high+.987,Z,.731,PI,pt(X,high+1,Z));
+   // Mineral return and slatted top control views across the rear of the
+   // public gallery while maintaining both east and west approaches.
+   foldUpper();
+   function foldUpper(){
+    const u=-10.451;
+    for(let j=0;j<12;j++){
+     const v=-5.481+j*.324,H=2.396+.473*cos(j*.317);
+     archive.panel(u-.166,high+.581+(H-.581)*.5,v,.133,H-.581,.081,ash,wood,0,[0,.38,0])
+    }
+    plate(archive,u,high+.58,-3.686,.563,4.26,.572,.131,wash,chips);
+    wall(u,-3.686,.569,4.265,high,.593);
+    wall(u-.166,-3.699,.163,3.811,high,2.869);
+    for(let n of [-1,1]){
+     const v=-3.686+n*1.221;
+     celadon(archive,u+.108,high+.581,v,.71,n>0?glaze:ivory)
+    }
+   }
    chandelier(0,high,3.071,h,1.826);
    garden(0,high,9.29,6.849);rug(f,0,high,2.44,4.227,9.794,0xd6c8b5)
   }else{
@@ -4594,7 +4653,7 @@ const Villa10=(()=>{
      shape.setAttribute('position',new T.Float32BufferAttribute(seats,3));shape.setIndex(indices);shape.computeVertexNormals();
      k.primitive(shape,...P(u,0,z),1,1,1,j<0?0x42678b:0x536f8a,cloth);shape.dispose();
      for(let n of [2,4])q.pipe(Array.from({length:41},(_,i)=>body(i,...profile[n])),n===2?.005:.013,n===2?0xb3c5c7:champ,n===2?cloth:metal,5,40);
-     for(let t of [-1,1])k.pole(P(u+t*.167,.922,z-.442),P(u+t*.16,.341,z-.324),.028,brass,metal,10);
+     for(let t of [-1,1])k.pole(P(u+t*.167,.911,z-.354),P(u+t*.16,.334,z-.263),.0175,brass,metal,10);
 
     }
     block(0,z-.047,2.434,1.063,.642,'seat');block(0,z-.403,1.96,.235,1.316,'seat');

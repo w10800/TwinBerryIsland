@@ -314,6 +314,7 @@ const Lakeside10=(()=>{
      pendant(q,2.52*s,H+3.882,0,1.02,.29)
    }
    act(1.314,H,0,2.867,'琉璃 · 烘热与吹制',glassSession);
+   ShoreStudio1042.glassworks(ware,[H,F,G],()=>glassColors.map(([name],i)=>[name,'用于下一次吹制',()=>setColor(i)]));
    ware.finish()
  }
  // A lathe-free, deforming glass gather. The air volume, heat, angular
@@ -764,6 +765,7 @@ const Lakeside10=(()=>{
     ['寄存行李','查看寄存柜与随身物品。',()=>Life9.open('luggage')]
    ]));
    for(let s of [-1,1])planter(service,s*10.292,4.232,H,.84,3.26);
+   ShoreStudio1042.sail(service,H);
    service.finish()
  }
  sailHouse();
@@ -831,7 +833,6 @@ const Lakeside10=(()=>{
       curtain(cafe,[s*2.187,7.694*u],[s*8.91,7.694*u],H+baseH,4.587-baseH,u>0?1:0);
       cafe.panel(10.248*s,3.945*u,.182,3.361,H,u>0?3.676:1.398,0x9d9789);
       curtain(cafe,[10.373*s,2.282*u],[10.373*s,5.612*u],H,4.473,2);
-      table(cafe,6.892*s,H,u*4.134)
     }
     planter(cafe,s*11.94,4.16,H,.936,3.107);
     table(cafe,s*6.832,H,-10.932);
@@ -896,6 +897,7 @@ const Lakeside10=(()=>{
    label(-4.197,H+2.738,0,PI/2,'今 日 定 食','L A K E    M E N U',2.136);
    act(-1.08,H,0,2.42,'汀畔餐厅 · 点餐',order);
    for(let s of [-1,1])act(6.83*s,H,-9.367,2.247,'湖畔露台 · 点餐',order);
+   ShoreStudio1042.kitchen(cafe,H,order);
    cafe.finish()
  }
  const lightTone=0xffdfac;
@@ -1018,6 +1020,7 @@ const Lakeside10=(()=>{
     wall(u,-7.058,.444,.491,F,F+1.568)
    }
    act(0,F,-5.71,2.784,'望远镜 · 追踪飞鸟',watch);
+   ShoreStudio1042.bird(blind,H,F,watch);
    blind.finish()
  }
  const flock=group('星湾湖 · 追风群鸟',root);

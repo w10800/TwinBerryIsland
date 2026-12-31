@@ -335,6 +335,10 @@ function Oasis10(ctx){
     for(let h of [.861,.988,1.115])panel(m,pod(x+.273*side,h,0),.063,.105,2.394,0xbc8651,ipe);
     const p=pod(x,0,0);B(p[0],p[2],.644,2.397,.109,1.173,angle)
  }
+ // Tea and a tray on a compact side table opposite the original seat.
+ // The through line to the bridge and the approach to the seat stay free.
+ const teaPoint=pod(1.414,.156,.061);
+ PlazaRooms1042.add(ctx,'tea',...teaPoint,angle,{mode:'tea',title:'水亭茶案'});
  // Screen lettering hangs above the aisle.
  const plaque=pod(0,2.816,1.96);
  panel(m,plaque,2.22,.617,.144,brass,brushed);

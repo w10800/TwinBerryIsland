@@ -13,7 +13,10 @@ function copy(dest){
  const camera=read(path.join(__dirname,'housingViews.js'));
  const extras=(process.env.CHECK_COMMON?'activities,arrivals':'').split(',').filter(Boolean);
  const common=extras.map(k=>'window.'+k+'=()=>'+read(path.join(root,'源码','检查工具',k+'.js'))+';').join('\n');
- const doc=game.replace('return {homes,visit,directory,finish,apartment,row,court,gardenFloor,pools}', 'return {homes,visit,directory,finish,apartment,row,court,gardenFloor,pools,blocks,doors,approach,point,shells,suites,stream,slide}')
+ // Keep the public window audit when exposing the original route fixture.
+ const inside='return {homes,visit,directory,finish,apartment,row,court,gardenFloor,pools,';
+ if(game.split(inside).length!==2)throw Error('住宅调试接口未找到或不唯一，请核对 quarters9.js 和当前构建。');
+ const doc=game.replace(inside,inside+'blocks,doors,approach,point,shells,suites,stream,slide,')
   .replace(seam,'return {D10,root,homes:D10.homes')
   .replaceAll('requestAnimationFrame(run);','').replace('network();','')
   .replace('preserveDrawingBuffer:false','preserveDrawingBuffer:true')

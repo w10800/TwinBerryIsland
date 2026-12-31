@@ -241,6 +241,14 @@ const BankHalls104=(()=>{
 
  function lettering(b,stage,group){
    const entries=b.plan.signs.filter(it=>it[0]===stage);
+   // The upper lift faces the solid end wall of the west suite.
+   // Use that reveal for a directory, in the same atlas as the room signs.
+   if(!b.variant&&(stage==='F2'||stage==='F3')){
+      const i=stage==='F2'?1:2,f=b.plan.floors[i],r=f.rooms[3];
+      const wall=r.z-r.d*.5-.087;
+      entries.push([stage,b.plan.landings[i][0]-.16,f.y+1.884,wall,PI,3.68,1.486,'@landing',i,6]);
+      entries.push([stage,r.x-1.374,f.y+1.884,wall,PI,3.667,1.486,i===1?'@coastline':'@hills',i,6])
+   }
    if(!entries.length)return;
    const N=entries.length,cols=N>4?4:2,W=384,H=156,C=document.createElement('canvas');
    C.width=W*cols;C.height=H*Math.ceil(N/cols);
@@ -259,7 +267,36 @@ const BankHalls104=(()=>{
       };
       const iv='#fff0c9',aqua='#a6ebd8';
       rect(0,0,W,H,mode===2?'#112f32':tone);
-      if(mode===2){
+      if(title==='@landing'){
+         const f=b.plan.floors[sub],line=sub===1?'资产规划　·　家庭储蓄':'董事会议　·　业务研修';
+         rect(0,0,W,H,'#ad8852');rect(6,6,W-12,H-12,tone);
+         rect(15,15,84,126,'#e7dabc');rect(112,76,246,1,'#bda573');
+         txt((sub+1)+'F',57,64,51,tone,68,'600');txt('铜 穹',57,105,17,tone,58);
+         txt(f.title,233,46,29,iv,239);
+         txt(line,252,108,19,'#f2e7cd',208,'500');
+         c.strokeStyle=aqua;c.lineCap='round';c.lineWidth=3;
+         c.beginPath();c.moveTo(136,108);c.lineTo(116,108);c.moveTo(124,100);c.lineTo(116,108);c.lineTo(124,116);c.stroke()
+      }else if(title==='@coastline'||title==='@hills'){
+         const sea=title==='@coastline';
+         rect(0,0,W,H,'#ad8852');rect(6,6,W-12,H-12,'#f3e5c8');
+         c.beginPath();c.rect(14,14,W-28,H-28);c.clip();
+         rect(14,14,W-28,H-28,sea?'#81a6a2':'#dac29a');
+         disk(sea?264:110,sea?55:63,33,sea?'#ffe4a8':'#c16b41');
+         for(let j=0;j<5;j++){
+            c.fillStyle=(sea?['#699187','#366966','#e4d6aa','#165059','#0b4044']:
+                               ['#bb976d','#d9b082','#718778','#38695a','#184642'])[j];
+            c.beginPath();c.moveTo(0,H);
+            for(let x=0;x<=386;x+=2){
+               const v=sea?12*sin(x*.018+j)+6*cos(x*.047-j):17*cos(x*.029+j)+.34*Math.abs(x-244)-42;
+               c.lineTo(x,66+j*15+v)
+            }
+            c.lineTo(W,H);c.closePath();c.fill()
+         }
+         if(sea){
+            c.fillStyle='#fff0c7';c.beginPath();c.moveTo(109,56);c.lineTo(82,98);c.lineTo(109,98);c.fill();
+            c.beginPath();c.moveTo(113,65);c.lineTo(135,98);c.lineTo(113,98);c.fill();rect(82,101,55,4,iv)
+         }
+      }else if(mode===2){
          const q=b.ticket;
          txt(q?q.no:'叫号',78,64,58,iv,139);
          txt(q?(q.called?'请到 '+(q.window+1)+' 号柜台':'前方 '+q.ahead+' 位'):'请先取号',260,64,41,aqua,216);

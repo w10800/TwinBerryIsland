@@ -1,12 +1,16 @@
 # 双莓岛 · Twin Berry Island
 
-**10.4.1 · 从中庭逛到湖边**
+**10.4.2 · 走进两座岛**
 
 在草莓岛登山，在蓝莓岛赶集，也可以一起搭一间楼下卖果酱、楼上看海的房子。双莓岛是一款单机可离线、支持两人局域网同玩的 3D 海岛生活游戏。
 
-[下载游戏包](https://github.com/w10800/TwinBerryIsland/releases/download/v10.4.1/TwinBerryIsland-v10.4.1-game.zip)　·　[下载完整版，含实机图鉴和短片](https://github.com/w10800/TwinBerryIsland/releases/download/v10.4.1/TwinBerryIsland-v10.4.1-full.zip)　·　[查看 10.4.1 发行说明](https://github.com/w10800/TwinBerryIsland/releases/tag/v10.4.1)
+[下载游戏包](https://github.com/w10800/TwinBerryIsland/releases/download/v10.4.2/TwinBerryIsland-v10.4.2-game.zip)　·　[下载完整版，含实机图鉴和短片](https://github.com/w10800/TwinBerryIsland/releases/download/v10.4.2/TwinBerryIsland-v10.4.2-full.zip)　·　[查看 10.4.1 发行说明](https://github.com/w10800/TwinBerryIsland/releases/tag/v10.4.1)
 
-![风织原野二层的内街、烘焙铺与中庭麦穗](docs/城居104/walk-northB0006.jpg)
+![汀畔餐厅窗边的双人茶席，旁边是分开的水吧与备餐间](docs/走进双岛1042/misc5_6.jpg)
+
+按 **O** 搜「南坡石磨坊」，从地面层走到磨坊侧面，沿外梯看二楼传动轴。搜「星湾玻璃工坊」，先在展台选色，再去炉前试吹一件作品。两个人也能搜「暮岭云舍 E馆 2F 山茶休憩小厅」，到同一扇门前碰面。触屏可从手记进入城市导览。
+
+[看这次改过的房间和实机对照](docs/走进双岛1042.md)
 
 按 **O** 搜「风织原野 B馆 2F」。从中庭走进风谷书屋翻书，到麦穗烘焙选面包，再到 3 号亭等同伴。想去湖边，搜「汐花艺廊」可到 12 层中的任意一层。去机场可以搜「自助值机」「会合区」或「亲子等候」。
 

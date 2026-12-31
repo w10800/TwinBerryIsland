@@ -448,63 +448,80 @@ function PearlD10(ctx){
    counters.push({x,y,z,label,sign,row});
    act(x,y,z+sign*1.722,1.958,label+' · 挑选',cb)
  }
+ // South-bank stock uses the same game catalogue and till as the street
+ // desks. Append only after the original counters and upper rooms so saved
+ // rack references and window IDs do not change.
+ const racks=[];
  function cabinet(x,y,z,side){
-   const wallColor=side<0?accent:dark;
-   solid(f,x,y,z,5.792,3.793,.29,wallColor,oak,'case');
-   const left=x-2.757;
-   for(let j=0;j<5;j++){
-     const X=left+j*1.379;
-     tile(f,X,y+.144,z+.316,.076,3.39,.42,brass,alloy);
-     tile(f,X,y+.251,z+.544,.036,3.013,.013,glow,lit)
+   const tint=side<0?accent:dark;
+   const list=K===7&&side<0?'lamp shell soap postcard':side<0?aKeys:bKeys;
+   const stock=list.split(' ');
+   const height=[.948,1.778,2.579];
+   const q=y===0?retail:balcony;
+   solid(f,x,y,z,5.792,3.629,.163,tint,oak,'case');
+   box(x,z+.386,5.641,.635,y,y+3.598,'case');
+   tile(f,x,y,z+.336,5.611,.899,.633,oakC,oak);
+   const goods=[];
+   for(let j=0;j<4;j++){
+      const u=x+(j-1.5)*1.371;
+      tile(f,u,y+.114,z+.655,1.326,.693,.046,ivory,stone);
+      tile(f,u,y+.661,z+.698,.311,.021,.051,brass,alloy);
+      const shelf=j>>1,scale=.918;
+      goods.push({key:stock[j],x:(j%2?1:-1)*1.371,z:0,y:height[shelf],shelf:shelf+1,scale,head:height[shelf+1]-.121,
+        tagZ:.365/scale,tagY:-.089/scale,pack:false,detailRange:5.87})
    }
-   box(x,z+.348,5.596,.451,y+.23,y+3.571,'case');
-   for(let k=0;k<4;k++){
-     const h=y+.396+k*.762;
-     tile(f,x,h,z+.337,5.579,.066,.482,oakC,oak);tile(f,x,h-.024,z+.537,5.562,.024,.043,glow,lit);
-     for(let j=0;j<4;j++){
-       let u=left+(j+.5)*1.379;
-       const kind=side===-1?[0,1,2,3,4,0,2,3,4,4,0,3][K]:[4,2,4,3,1,3,4,3,1,2,1,4][K];
-       if(kind===0){
-         // White ceramic trays with silver bream cut from joined contours.
-         tile(f,u,h+.132,z+.421,1.141,.138,.373,ivory,stone);
-         for(let n=0;n<2;n++){
-           const p=(t,s)=>[u-.438+t*.882,h+.298+.214*n+.094*s*sin(t*PI)**.715,z+.568];
-           for(let l=0;l<8;l++)f.face(p(l/8,-1),p(l/8,1),p((l+1)/8,1),p((l+1)/8,-1),l%2?blue:0x709aae,alloy);
-           f.face(p(1,0),[u+.567,h+.211+.214*n,z+.574],[u+.539,h+.289+.214*n,z+.574],[u+.575,h+.374+.214*n,z+.574],bronze,alloy);
-           tile(f,u-.29,h+.301+n*.214,z+.574,.038,.041,.018,dark,plain)
-         }
-       }else if(kind===1||kind===2){
-         const tint=kind===1?0xbb824f:(K===6?[0xbb7491,0xf5e2cd,0xd7a942,0xc99699]:[0xa94a48,0x80904c,0xdb9959,0xc7bf84])[(j+k)%4];
-         for(let n=-1;n<=1;n++){
-           const X=u+.37*n,shape=ring(X,z+.363,.169,.163,8),b=ring(X,z+.363,.127,.119,8);
-           run(shape,(a,d,t)=>{
-             const t1=(t+1)%8;
-             f.face(V(a,h+.269),V(d,h+.269),V(b[t1],h+.431),V(b[t],h+.431),tint,plain);
-             face(f,a,d,h+.163,h+.27,tint,plain)
-           });cap(f,b,h+.431,tint,plain);
-           if(kind===2)tile(f,X,h+.431,z+.363,.068,.067,.093,0x546d41,plain);
-           if(K===6)for(let k=0;k<4;k++){
-             const a=PI*k*.5,g=t=>[X+.159*cos(a+t),h+.553,z+.369+.156*sin(a+t)];
-             f.face([X,h+.416,z+.363],g(-.576),g(0),g(.576),tint,wool)
-           }
-         }
-         tile(f,u,h+.081,z+.563,1.211,.146,.052,oakC,oak)
-       }else if(kind===3){
-         for(let n=-1;n<=1;n++){
-           const h1=.292+.217*hash(n+k,j+1),C=[ivory,clay,accent,0xb88667][(n+j+k+1)%4];
-           tile(f,u+.377*n,h+.067,z+.362,.334,h1,.308,C,wool);
-           tile(f,u+.377*n,h+.067,z+.522,.023,h1,.016,brass,alloy);
-           tile(f,u+.377*n,h+.123,z+.52,.177,.036,.012,brass,alloy)
-         }
-       }else{
-         for(let n=-1;n<=1;n++){
-           const X=u+n*.384,H=.282+.223*hash(k*3+n,j);
-           f.disc(X,h+.07+H/2,z+.344,.14,H,n%2?clay:accent,plain,9);
-           f.disc(X,h+.082+H,z+.344,.143,.043,bronze,alloy,8);
-           tile(f,X,h+.134,z+.487,.146,.101,.013,silk,plain)
-         }
-       }
+   for(let k of S){
+      tile(f,x+k*2.779,y+.077,z+.344,.097,3.524,.704,bronze,alloy);
+      tile(f,x+k*2.709,y+.944,z+.599,.029,2.561,.041,glow,lit)
+   }
+   for(let h of [...height,3.556]){
+      tile(f,x,y+h-.093,z+.392,5.533,.093,.706,ivory,stone);
+      tile(f,x,y+h-.123,z+.604,5.378,.028,.047,glow,lit);
+      tile(f,x,y+h-.086,z+.749,5.519,.017,.021,brass,alloy)
+   }
+   // Tall handmade pieces on the valance, cookbooks and folded paper
+   // between the two sample bays. No uprights in the rotating clearance.
+   const tools=[['plate','cup'],['croissant','mixer'],['vase','teapot'],['lantern','cup'],['brewer','cup'],['plate','lantern'],
+      ['vase','lantern'],['loom','lantern'],['teapot','cup'],['vase','teapot'],['plate','brewer'],['lantern','vase']][K];
+   q.objects.push([tools[side===1?1:0],x,2.579,z+.375,0,.884]);
+   for(let k of S){
+     const u=x+1.647*k;
+     if((K+(k===1?1:0))%2){
+        q.objects.push(['vase',u,2.579,z+.365,0,.814])
+     }else{
+        q.objects.push(['lantern',u,2.579,z+.389,0,1.046])
      }
+   }
+   for(let j=0;j<2;j++){
+      for(let k=0;k<5;k++){
+         const u=x+(k-2)*.144,h=.231+hash(k+K,j+1)*.212;
+         tile(f,u,y+height[j],z+.317,.132,h,.327,[clay,bronze,ivory,tint,0x8cae97][k],wool);
+         tile(f,u,y+height[j]+.077,z+.483,.095,.041,.013,brass,alloy)
+      }
+   }
+   racks.push({x,y,z:z+.391,name:(y?'会客廊':'一楼')+' · '+(side<0?left:right)+'陈列',goods})
+ }
+ const retail=PearlInteriors1042.gallery(ctx,0,1,accent,H-.34);
+ const balcony=PearlInteriors1042.gallery(ctx,H,2,accent,level[2]-H-.34);
+ function completeCabinets(){
+   for(let r of racks){
+      const choose=ctx.counter(r.name,r.x,r.y,r.z,0,r.goods);
+      const z=r.z+1.062;
+      // Approach the side of the tea table, never its seat or the rug.
+      for(let s of S){
+         const v=ctx.action(r.x+s*1.376,r.y,z,1.136,r.name+' · 挑选',choose);
+         v.reach10=Interaction10.access
+      }
+   }
+   for(let s of S){
+      const X=6.641*s;
+      if(inn){
+         for(let k of S)balcony.objects.push(['lantern',X+k*2.116,.604,-5.825,0,.689]);
+         // The existing timber returns already separate the beds. Leave the reading sofa clear.
+      }else{
+         PearlInteriors1042.screen(ctx,balcony,s*3.107,-5.736,1.949,false,2.354,'reeds')
+      }
+      if(W>14.7)PearlInteriors1042.screen(ctx,retail,s*10.276,-3.864,3.113,false,2.819,'reeds')
    }
  }
  function shopfront(){
@@ -522,7 +539,7 @@ function PearlD10(ctx){
      tile(f,x,2.67,z+.511,5.148,.032,.042,glow,lit);
      const u=s*(W-2.577);
      fern(u,0,-6.981,.782,1.639,E);
-     if(K===6)for(let k of [-1,1])fern(x+k*3.083,0,-2.194,.346,1.07,true);
+     if(K===6)for(let k of [-1,1])fern(x+k*3.083,0,-.561,.346,1.07,true);
      sofa(u,0,-4.537,'窗边软座');
      for(let j=-3;j<=3;j++)lamp(u+j*.387,h,-5.16,1.631+.423*cos(j*.69+K));
      fern(s*(W-1.611),0,F-1.571,.691,1.374,E);
@@ -786,6 +803,7 @@ function PearlD10(ctx){
  for(let j=1;j<N;j++)envelope(j);
  arcade();lift();shopfront();gallery();roof();mobile();windowLayers();
  const guide=PearlRooms104.install(ctx,{title,names,accent,level,stops,top,envelopes,view,slow,allFloors,section,inn});
+ completeCabinets();
  const desc=(E?'汀兰里':'海风市街')+' · '+left+'和'+right+'，柜前直接挑选。乘梯至二楼'+(inn?'免费小憩':'阳台品茶')+'，右侧面板可选全部 '+N+' 层。天台有观江镜。';
  return {title,desc,level,top,stops,enter,express,liftZ,actions,counters,inn,wing,levels:guide.levels,guide,allFloors}
 }

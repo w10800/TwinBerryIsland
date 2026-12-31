@@ -507,6 +507,136 @@ const Lantern9=(()=>{
    }
    return ()=>partial9.shopfront?.browse(id,goods[Math.floor(goods.length/2)].key)
  }
+ // A service island by one window, opposite the approach to the rear cabinet.
+ // The helpers keep the full cross aisle at z=-3 and both front openings.
+ // Fixed equipment stays after closing. Stock, signs and hours belong to Fair36.
+ function workIsland(a,s){
+   const [,title,X,Z,angle,service,c]=a,i=anchors.indexOf(a);
+   const [x,z,w,name]=[
+     [4.44,-.95,3.147,'清洗与沥水'],[-4.249,-.677,2.917,'切皂台'],
+     [4.574,-.613,3.234,'串烤备料'],[-4.49,-1.048,3.125,'单杯手冲'],
+     [4.18,-.851,2.839,'灯具包装'],[-4.31,-.834,3.396,'糊绢与试色']
+   ][i],n=s.n,y=deck,h=y+.929;
+   shelf(n,x,z,w,1.154,y,.84,teak,ipe,'structure');
+   n.panel(x,h-.046,z,w+.103,.092,1.209,i<3?sand:ash,i<3?travertine:oak);
+   n.panel(x,y+.119,z,w+.032,.121,1.175,cedar,ipe);
+   for(let k=-1;k<=1;k++){
+     const u=x+w*.327*k;
+     n.panel(u,y+.501,z+.579,w*.316,.59,.034,k?cedar:c,oak);
+     n.panel(u,y+.668,z+.618,w*.123,.032,.064,brass,brushed)
+   }
+   const g=R8.visibility(group(title+' · '+name,s.close,x,h,z),X+x*cos(angle),h,Z+z*cos(angle),27);
+   const q=model(g,false),b=q.panel,d=q.disc,t=q.pole;
+   const steel=0x9daaa5;
+   function vessel(u,v,path,col,n=12){
+     const lathe=new T.LatheGeometry(path.map(([a,y])=>new T.Vector2(a,y)),n);
+     q.primitive(lathe,u,0,v,1,1,1,col,brushed);lathe.dispose()
+   }
+   const band=(u,v,col)=>{d(u,.129,v,.139,.258,col,plain,11);d(u,.263,v,.146,.023,brass,brushed,11);d(u,.289,v,.057,.031,teak,oak,8)};
+   let height=.467;
+   if(service==='farmers'){
+     // Raised fish sink with an open rim and a brass gooseneck, drain and board.
+     b(-.458,.029,0,1.743,.058,.94,steel,brushed);
+     for(let k of [-1,1]){
+       b(-.458,.131,.446*k,1.742,.211,.047,steel,brushed);
+       b(-.458+k*.849,.131,0,.047,.212,.889,steel,brushed)
+     }
+     d(-.384,.062,.05,.096,.012,grill,plain,12);
+     for(let k=-2;k<=2;k++)b(-.384+.033*k,.071,.05,.011,.007,.133,steel,brushed);
+     q.pipe([[-.703,.21,-.447],[-.703,.625,-.447],[-.703,.741,-.387],[-.703,.738,-.129],[-.703,.636,-.081]],.032,brass,brushed,6,12);
+     d(-.703,.614,-.081,.043,.077,steel,brushed,9);
+     for(let k=0;k<7;k++)t([.307-k*.117,.245,-.461],[.307-k*.117,.245,.461],.014,steel,brushed,5);
+     b(.892,.053,0,.874,.106,.93,teak,oak);
+     for(let j=0;j<5;j++)b(.892,.109,-.377+j*.188,.854,.012,.011,ash,oak);
+     b(.846,.136,-.139,.444,.032,.166,steel,brushed);
+     b(1.186,.137,-.195,.294,.061,.058,cedar,ipe);
+     height=.782
+   }else if(service==='craft'){
+     b(.044,.052,.046,1.583,.104,.671,teak,oak);
+     for(let k of [-1,1]){
+       b(.044,.131,.046+k*.332,1.585,.101,.039,ash,oak);
+       t([-.516,.157,.351*k],[-.28,.756,.351*k],.027,brass,brushed,8)
+     }
+     t([-.28,.756,-.399],[-.28,.756,.399],.042,cedar,ipe,9);
+     t([-.413,.425,-.361],[-.413,.425,.361],.007,steel,brushed,5);
+     for(let j=0;j<6;j++)b(-.245+j*.17,.237,.045,.155,.266,.439,j%2?chalk:sand,travertine);
+     band(-1.039,.248,blue);band(-1.039,-.173,jade);
+     for(let j=0;j<3;j++)b(1.042,.041+.085*j,0,.363,.081,.698,j%2?chalk:ash,wool);
+     height=.803
+   }else if(service==='restaurant'){
+     b(-.332,.043,0,1.799,.086,.949,cedar,ipe);
+     for(let k=-1;k<2;k++){
+       const v=k*.261;
+       t([-1.139,.192,v],[.466,.192,v],.015,ash,oak,6);
+       for(let j=0;j<7;j++){
+         const u=-1.017+j*.168;
+         if((j+k)%2===0){
+           // A folded pepper skin, cut across the pod with the wall exposed.
+           for(let a=-3;a<3;a++){
+             const skin=(p,r)=>[u+p,.143+.106*cos(r*.449),v+.106*sin(r*.449)];
+             q.face(skin(-.064,a),skin(.064,a),skin(.064,a+1),skin(-.064,a+1),j%3?jade:coral,plain)
+           }
+         }else{
+           q.bulb(u,.174,v,.095,.084,.113,j===3?sand:0xdf9657,plain,[.065*k,.071*j,-.157]);
+           for(let l=-1;l<=1;l++)t([u-.059,.237,v+l*.032],[u+.049,.242,v+.025+l*.032],.008,teak,plain,4)
+         }
+       }
+     }
+     for(let s of [-1,1]){
+       vessel(1.016,.25*s,[[.133,0],[.249,.191],[.232,.208],[.189,.152],[0,.031]],steel);
+       d(1.016,.149,.25*s,.18,.017,s<0?cedar:honey,plain,11);
+       t([.929,.143,.25*s],[1.341,.479,.25*s],.022,ash,oak,7)
+     }
+     height=.512
+   }else if(service==='cafe'){
+     for(let i=0;i<3;i++){
+       const u=-.86+.612*i;
+       d(u,.027,0,.228,.054,teak,oak,14);
+       t([u,.022,-.193],[u,.532,-.193],.017,brass,brushed,6);
+       t([u,.463,-.193],[u,.463,-.113],.019,brass,brushed,6);
+       q.hoop(u,.46,0,.119,.014,brass,brushed,'y',11);
+       vessel(u,0,[[.118,.054],[.148,.176],[.098,.298],[.128,.339],[.107,.341],[.083,.297],[.136,.182],[0,.081]],i%2?chalk:blue);
+       q.hoop(u+.151,.207,0,.073,.017,brass,brushed,'z',9);
+       vessel(u,0,[[.044,.369],[.171,.581],[.155,.59],[.034,.391]],ash);
+       d(u,.504,0,.109,.015,cedar,plain,12)
+     }
+     band(.928,-.201,jade);band(1.145,.168,cedar);height=.603
+   }else{
+     const gift=service==='mall',u=gift?-.241:0;
+     for(let k of [-1,1])b(u+.89*k,.478,-.331,.062,.955,.073,cedar,ipe);
+     t([u-1.003,.857,-.329],[u+1.003,.857,-.329],.035,brass,brushed,8);
+     if(gift){
+       t([u-.734,.857,-.329],[u+.736,.857,-.329],.104,sand,wool,14);
+       // Paper feeds off the roll, over a blade, onto the packing mat.
+       const path=[[-.246,.922],[-.222,.84],[-.147,.094],[-.118,.008],[.501,.008]];
+       for(let k=1;k<path.length;k++){
+         const [v,y]=path[k-1],[a,h]=path[k];
+         q.face([u-.72,y,v],[u+.72,y,v],[u+.72,h,a],[u-.72,h,a],sand,wool)
+       }
+       b(u,.154,.137,.789,.289,.494,jade,wool);
+       b(u,.287,.137,.813,.07,.513,blue,wool);
+       b(u,.171,.137,.082,.328,.516,brass,wool);
+       b(u,.169,.137,.819,.321,.052,honey,wool);
+       for(let j=0;j<3;j++){d(1.077,.089+j*.162,.094,.154,.159,j%2?coral:ash,wool,12);d(1.077,.171+j*.162,.094,.182,.015,brass,brushed,12)}
+     }else{
+       for(let i=0;i<6;i++){
+         const u=(i-2.5)*.263,v=[coral,poppy,honey,jade,blue,plum][i];
+         const p=(k,j)=>[u-.102+k*.051,.887-j*.331,-.292+.014*sin(k*2+i+j)+.05*j*j];
+         for(let k=0;k<4;k++)for(let j=0;j<2;j++)q.face(p(k,j),p(k+1,j),p(k+1,j+1),p(k,j+1),v,wool);
+         t([u-.034,.854,-.25],[u-.034,.926,-.347],.016,ash,oak,5);
+         vessel(u,.251,[[.071,0],[.121,.114],[.105,.119],[.065,.033],[0,.031]],chalk,9);
+         d(u,.087,.251,.085,.019,v,plain,10)
+       }
+       for(let k=0;k<3;k++)q.hoop(-1.243,.034+.067*k,.142,.223,.032,ash,oak,'y',14)
+     }
+     height=.999
+   }
+   bodyAt(x,z,w+.103,1.209,y+.816,h,'goods');
+   const width=[1.732,1.46,2.889,2.816,1.984,1.986][i],off=[-.46,.02,.01,0,-.241,0][i];
+   bodyAt(x+off,z,width,.997,h,h+height,'goods');
+   q.end()
+ }
+
  function buildStall(a){
    const [id,title,x,z,angle,service,tint,sub,desc]=a;
    const s=region(title,x,z,angle,344,89),{m,n,close}=s,y=deck;
@@ -665,6 +795,7 @@ const Lantern9=(()=>{
      plaque(close,0,4.25,-5.576,title,'T I D A L    /    '+sub,3.774,0,{bg:'#18464a',rim:'#f0d199'})
    }
    const stock=display(a,s,lift);
+   workIsland(a,s);
    s.end();
    const dz=angle===0?1:-1;
    name(id,title,x,base,z+8.6*dz,angle,-.125,desc,4.84);

@@ -11,7 +11,7 @@
       counts[site.g]++;if(site.cab)report.stops++;
       check(!ids.has(site.id),'重复',site.id);ids.add(site.id);
       report.levels+=site.levels.length;
-      if(!site.art&&!site.hood&&!site.air&&!site.mall&&!site.id.startsWith('borough-')&&
+      if(!site.inside1042&&!site.art&&!site.hood&&!site.air&&!site.mall&&!site.id.startsWith('borough-')&&
          !site.id.startsWith('waterfront-')&&site.id!=='lakeGallery10'){
          report.original++;report.priorStops+=site.levels.length
       }
@@ -28,6 +28,9 @@
         }
       }
    }
+   const interiors=list.filter(t=>t.inside1042);
+   check(interiors.length===27&&interiors.reduce((n,t)=>n+t.levels.length,0)===21,'室内地址',interiors.length);
+   for(const term of ['退火','南坡石磨坊','早餐小间','机库','汀畔餐厅'])check(guide.match(term).length>0,'新室内',term);
    for(const n of ['医院','分行','学校'])check(guide.match(n).length===2,'双岛地址',n,guide.match(n).map(o=>o.name));
    for(const w of ['购房中心','水电地热','供水','互联网','总行','税务','导游','旅游','政府','图书馆','林业局','汽车总站','观景','连廊'])
       check(guide.match(w).length>0,'行业',w);

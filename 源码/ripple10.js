@@ -401,6 +401,16 @@ function Ripple10(ctx){
   f.face(a,b,c,d,skylight((i+.5)/9-1,(j+.5)/7-1)?accent:snow,plain);
   if(j===1||j===13)f.face(a,d,atY(d,.85),atY(a,.85),gold,metal)
  }
+ // Services occupy the perimeter between the timber auditorium and the
+ // glass shell. The two shell side openings stay clear through both wings.
+ PlazaRooms1042.add(ctx,'programme',-4.718,0,12.117,0,{mode:'programme',title:'节目单 · 咨询',subtitle:'PROGRAMME',hand:-1});
+ for(const j of [-1,1]){
+   PlazaRooms1042.add(ctx,'arrival'+j,j*16.445,0,5.716,0,{
+     mode:j<0?'cloak':'foyer',title:j<0?'衣帽寄存':'候场阅览',subtitle:j<0?'CLOAKROOM':'INTERMISSION',hand:j});
+   PlazaRooms1042.add(ctx,'wing'+j,j*14.394,0,-11.885,0,{
+     mode:j<0?'costume':'lighting',title:j<0?'舞台服装':'灯具展台',subtitle:j<0?'COSTUME ARCHIVE':'LIGHTING ATELIER',hand:j,
+     trigger:[0,0,2.048],views:[['侧廊',[0,1.563,2.692],[0,1.234,.33],63],['近看',[.718,1.426,1.57],[.116,1.28,.563],49]]})
+ }
  // Stage and a five-step apron, flush at the top. The curved face of the
  // shell surrounds an inset dark cyclorama with three gold reveal rings.
  const stage=.852;

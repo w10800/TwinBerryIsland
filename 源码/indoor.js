@@ -262,7 +262,9 @@ const Retreat=(()=>{
   make(-2.51,.214,cz,2.621,.043,2.601,felt,ipe);
   make(-2.51,.29,cz,2.962,.145,2.914,0xaf8c65,oak,.044);
   make(-2.51,.493,cz,2.677,.322,2.593,warm,wool,.114);
-  make(-2.51,.699,cz,2.663,.17,2.597,0xfffdf7,wool,.082);
+  // The turned-down duvet has a 45 mm trough at the foot. Recess
+  // the topper inside its folds to stop bright patches on the quilt.
+  make(-2.51,.698,cz,2.663,.105,2.597,0xfffdf7,wool,.05);
   bodyAt(x+cx,z+cz,2.912,2.856,y,y+.82,'seat');
   make(-4.171,1.296,cz,.316,2.592,5.164,0xe2d9ca,plain,.069);
   make(-4.337,1.296,cz,.213,2.592,4.948,0xcbbfa9,oak,.009);
@@ -275,7 +277,7 @@ const Retreat=(()=>{
     const f=furnishings;
     lodge.mat(f,0,.299,3.88,4.014,id<2?0xc5c6b8:0xc5bdb1);
     f.duvet(0,.802,.314,2.783,2.31,.433,'#fffcf2');
-    f.shawl(0,.858,.635,2.934,.986,id%3===0?'#cba97d':id%3===1?'#a9b1a0':'#b8a58e',.492);
+    f.shawl(0,.876,.635,2.934,.986,id%3===0?'#cba97d':id%3===1?'#a9b1a0':'#b8a58e',.492);
     for(let dir of [-1,1]){
       f.cube(.632*dir,1.012+.017*dir,-1.094+.031*sin(id+dir),1.139,.673,.285,'#fff6e3',.118,1,-.233,.057*dir);
       f.cube(.567*dir,.973+.036*dir,-.853+.047*cos(id+dir),1.019,.486,.329,dir<0?'#e5caa5':'#faf2df',.138,1,-.24,-dir*.077);
@@ -501,6 +503,82 @@ const Retreat=(()=>{
      detail.disc(X+t,y+3.429,rear,.046,.006,0xffedd2,luminous,16)
    }
  }
+ // Keep the door, glazing, overnight photo and projected-ceiling volumes
+ // exactly where the room controller expects them. The screen is on the
+ // dry side of the kitchenette and terminates before the arrival line.
+ function thresholdJoinery(m,o,r){
+  const {id,side,x,y,z}=r;
+  const small=group('山居 · 私人用品 '+(id+1),o),q=model(small,false);
+  visibility(small,x,y+1.4,z-3.93,10.77);
+  const pigment=[0x537662,0x397f88,0x48637b,0x965e4e,0xac7151,0x68847c][id];
+  const timber=[0xc8a582,0xdbc29f,0x9d9586,0xc6ae96,0x895b43,0xd0b78d][id];
+  const post=(a,v,W,D,H)=>bodyAt(x+side*a,z+v,W,D,y,y+H,'structure');
+  if(id!==3){
+   // Different profiles follow the ceiling light recess above each bed.
+   const Z=-2.957;
+   const p=(d,h,r)=>[-side*(3.899-r),h,Z+d];
+   const n=id===0?15:id===1?7:id===2?17:id===4?9:19;
+   for(let j=0;j<n;j++){
+    const t=(j+.5)/n-.5,u=3.117*t;
+    const high=id===0?2.287+.361*cos(t*4.719):id===1?2.499-.266*t:
+      id===2?2.473+.214*sin(t*7.388):id===4?2.319+.361*(1-2*abs(t)):2.513;
+    const w=3.117/n-.014;
+    if(id===1||id===4){
+     const top=high-w*.45;
+     m.panel(...p(u,(1.447+top)/2,.032),.062,top-1.447,w,pigment,wool);
+     for(let k=0;k<12;k++){
+      const arc=(a,r)=>p(u+w*.499*cos(a),top+w*.499*sin(a),r);
+      const a=k*PI/12,b=(k+1)*PI/12;
+      q.face(p(u,top,.064),arc(a,.064),arc(b,.064),p(u,top,.064),pigment,wool);
+      q.face(arc(a,.064),arc(a,0),arc(b,0),arc(b,.064),timber,oak)
+     }
+    }else{
+     const off=id===5?.027+.021*sin(t*11):.024;
+     m.panel(...p(u,(1.434+high)/2,off),.063,high-1.434,w,id===0?timber:pigment,id===0?oak:wool);
+     q.panel(...p(u,high-.03,off+.036),.011,.022,w*.91,copper,brushed)
+    }
+   }
+   if(id===2||id===5)for(let b=0;b<3;b++){
+    const along=(t,d)=>p(t*2.925,1.751+.083*b+.119*sin(t*8.92+.44*b)+d,.103);
+    for(let j=0;j<29;j++){
+     const a=j/29-.5,k=(j+1)/29-.5;
+     q.face(along(a,0),along(a,.011),along(k,.011),along(k,0),copper,brushed)
+    }
+   }
+   const end=id===0?1.427:id===1?1.918:id===2?1.582:id===4?1.814:1.372;
+   const v=-5.435,W=4.131-end;
+   m.panel(-side*(4.131+end)/2,.552,v,W,1.103,.158,timber,oak);
+   m.panel(-side*(4.131+end)/2,1.125,v,W+.046,.058,.227,warm,stone);
+   const N=id%2?8:12;
+   for(let j=0;j<N;j++){
+    const t=(j+.5)/N,a=-side*(4.074-(W-.122)*t),H=1.83+.413*cos(t*PI+id*.84);
+    m.panel(a,1.154+H/2,v,.078,H,.119,j===0?copper:timber,j===0?brushed:oak,0,[0,side*(.127+.547*t),0]);
+    if(j===N-1)m.panel(a,1.23+H/2,v+.071,.013,H-.336,.017,0xd6ab6d,brushed)
+   }
+   post(-(4.131+end)/2,v,W+.043,.231,3.343)
+  }
+  // A different usable window-side setting for each suite. Keep the
+  // service end uncluttered and the cardholder's clear exit unchanged.
+  const U=id===3?1.644:1.269,V=-.961;
+  if(id===0||id===3||id===5){
+   const W=id===3?.747:1.096;
+   m.panel(U*side,.197,V,W-.139,.382,.478,0x514d46,ipe);
+   m.panel(U*side,.427,V,W,.126,.556,timber,oak,.047);
+   q.panel(U*side,.338,V+.251,W-.245,.016,.027,copper,brushed);
+   post(U,V,W,.564,.671);
+   specimen(small,id===0?'flowers':id===3?'shell':'lamp',U*side,.49,V,id===0?.58:.436,-side*.359);
+   if(id!==3)lodge.folio(q,(U-.341)*side,.492,V,.235,.17,pigment,-side*.178)
+  }else{
+   const u=U*side;
+   m.disc(u,.058,V,.32,.112,timber,oak,20);
+   m.disc(u,.283,V,.074,.401,copper,brushed,12);
+   m.disc(u,.509,V,.41,.066,warm,stone,28);
+   post(U,V,.756,.716,.608);
+   specimen(small,id===1?'tea':id===2?'lens':'wood',u,.542,V,id===2?.428:.61,PI*.13*side)
+  }
+  specimen(small,id%2?'sunscreen':'soap',side*3.58,.868,-8.131,.347,-side*.142);
+  q.end()
+ }
  function one(i,side){
    const y=level(i),z=front(i),x=X+4.5*side,id=[1,2,4].indexOf(i)*2+(side===1?1:0);
    const parent=group(names[id],building,x,y,z);const m=model(parent);
@@ -528,7 +606,7 @@ const Retreat=(()=>{
    door.end();r.door=slide;
    block(x,z-8.748,1.949,.104,0,y,y+3.058,'room-door');r.lock=bounds.at(-1);r.doorTime=0;
    plaque(parent,-1.989,1.967,-8.674,'0'+(id+1)+'　'+names[id],'CLOUDFALL     SUITE',1.247,PI);
-   curtainsAndSoffit(parent,r);linens(m,parent,r);kitchen(m,parent,r);
+   curtainsAndSoffit(parent,r);linens(m,parent,r);kitchen(m,parent,r);thresholdJoinery(m,parent,r);
    m.end();visibility(parent,x,y+2,z-3.23,71);
    const card=new T.Group();parent.add(card);
    // Lamp-night mode projects the constellation onto the sleeping alcove.
@@ -552,6 +630,194 @@ const Retreat=(()=>{
    action(x,y,z-4.169,6.63,()=>names[id]+' · 房间控制',()=>controls(id),r.near,-.62);
    action(x,y,rear-.758,2.23,()=>names[id]+' · 入住',()=>enter(id),()=>abs(P.y-y)<1.38&&P.z<rear+.15,.56)
  }
+ // The residents' table remains at the saved breakfast coordinates. The
+ // two end bays can now be approached from the entrance or the window.
+ const samples=new Map(),unpacked=[];
+ function specimen(parent,key,u,h,v,scale=1,angle=0){
+   const batch=group('山居实物 · '+key,parent,u,h,v,angle);
+   batch.scale.setScalar(scale);
+   unpacked.push({batch,parent,key})
+ }
+ // The mounting hardware is part of the room. Build each small prop
+ // once, on the first near pass, and instance its shared source meshes.
+ detailCallbacks.push(()=>{
+  for(let n=unpacked.length-1;n>=0;n--){
+   const {batch,parent,key}=unpacked[n];
+   if(!parent.visible||!parent.parent.visible)continue;
+   if(!samples.has(key)){
+    const q=new T.Group(),m=model(q,false);
+    Pantry10.make(m,key)||Goods10.make(m,key);m.end();
+    const box=new T.Box3().setFromObject(q);
+    for(const child of q.children)child.position.y-=box.min.y;
+    samples.set(key,q.children)
+   }
+   for(const child of samples.get(key))batch.add(child.clone(false));
+   unpacked.splice(n,1)
+  }
+ });
+ function publicRoom(o,m,y,z,kitchenSpace){
+   const mill=group(kitchenSpace?'早餐工序':'底片与接触印相',o),q=model(mill,false);
+   visibility(mill,X,y+1.22,z-5.681,15.85);
+   const fence=(u,v,W,D,H)=>bodyAt(X+u,z+v,W,D,y,y+H,'structure');
+   const dish=(key,u,h,v,s=1,a=0)=>specimen(mill,key,u,h,v,s,a);
+   const ink=0x32464b,mint=0x567f77,fog=0xe4e8dd,terr=0xb77759;
+   function rail(u,v,U,V,h,w=.018){
+    q.pole([u,h,v],[U,h,V],w,copper,brushed,7)
+   }
+   // The low return wraps the banquette. No mullion sits in the main
+   // passage around either end of the island.
+   function nook(s){
+    const x=s*3.665;
+    m.panel(x,.383,-2.287,.318,.754,2.904,cream,stone);
+    m.panel(x,.781,-2.287,.362,.081,2.96,lightOak,oak);
+    m.panel(x,.739,-2.287,.329,.027,2.876,cove,luminous);
+    fence(x,-2.287,.358,2.912,2.748);
+    for(let j=0;j<14;j++){
+     const h=1.448+.477*sin(PI*j/13),v=-3.571+j*.196;
+     q.panel(x,h/2+.816,v,.116,h,.048,lightOak,oak,0,[0,.581*s,0])
+    }
+    for(let j=0;j<2;j++)q.panel(x,2.249+j*.081,-2.292,.062,.043,2.751,copper,brushed);
+    m.panel(s*6.181,.006,-3.227,4.996,.01,3.617,0xb5c5b9,wool);
+    for(let j of [0,1]){
+     const u=s*(5.174+j*2.475);
+     lodge.tea(q,u-.224,.792,-4.048,0x8aa499);
+     if(j===0)dish(kitchenSpace?'bun':'postcard',u+.142,.792,-4.011,kitchenSpace?.767:.58,-.217);
+     else lodge.folio(q,u+.16,.792,-4.026,.276,.21,ink,-.14)
+    }
+   }
+   // Two stone counters with a true recessed basin in one wing. The
+   // other wing holds either induction zones or a print-washing line.
+   function counter(s,sink){
+    const x=6.83*s,v=-9.814;
+    m.panel(x,.083,v,3.061,.156,.816,smoke,ipe);
+    m.panel(x,.473,v,3.17,.717,.881,lightOak,oak);
+    fence(x,v,3.217,.976,1.061);
+    for(let n=-2;n<=2;n++){
+     const u=x+n*.623;
+     m.panel(u,.492,v+.446,.609,.709,.057,kitchenSpace?mint:ink,plain);
+     q.panel(u,.702,v+.502,.264,.027,.045,copper,brushed)
+    }
+    if(sink){
+     for(let a of [-1,1]){
+      m.panel(x+a*1.047,.897,v,1.117,.119,.979,warm,stone);
+      m.panel(x,.897,v+a*.392,.977,.119,.196,warm,stone);
+      q.panel(x+.474*a,.894,v,.021,.122,.597,silver,brushed);
+      q.panel(x,.894,v+.282*a,.967,.122,.022,silver,brushed)
+     }
+     q.panel(x,.851,v,.961,.019,.577,0x667f82,brushed);
+     q.disc(x,.865,v,.054,.018,smoke,brushed,12);
+     q.pipe([[x,.93,v-.37],[x,1.381,v-.387],[x,1.463,v-.192],[x,1.352,v]],.024,copper,brushed,8,16);
+     for(let j=-3;j<=3;j++)q.panel(x+.774+j*.063,.958,v,.022,.011,.516,silver,brushed);
+     dish('soap',x-.889,.958,v,.656);
+    }else{
+     m.panel(x,.897,v,3.214,.119,.979,warm,stone);
+     m.panel(x+.187,.964,v,1.229,.021,.717,0x192b2d,brushed);
+     for(let j of [-1,1])q.hoop(x+.187+j*.302,.979,v,.223,.008,0xb6c4c0,brushed,'y',20);
+     const u=x-.113;
+     const g=new T.LatheGeometry([[.136,0],[.189,.039],[.213,.146],[.212,.185],[.162,.204],[.044,.223],[0,.228]].map(p=>new T.Vector2(...p)),18);
+     q.primitive(g,u,.984,v,1,1,1,terr,plain);g.dispose();
+     q.disc(u,1.236,v,.054,.053,smoke,brushed,12);
+     for(let a of [-1,1])rail(u+.172*a,v,u+.31*a,v,1.111,.022);
+     dish('oil',x+1.121,.958,v,.862);
+     dish('salt',x-.925,.958,v,.824)
+    }
+    for(let h of [1.827,2.427]){
+     m.panel(x,h,-10.526,3.172,.064,.388,ash,oak);
+     q.panel(x,h-.043,-10.352,3.024,.017,.038,cove,luminous);
+     for(let j of [-1,1])q.panel(x+j*1.278,h-.113,-10.672,.048,.179,.046,copper,brushed);
+     for(let j=-4;j<=4;j++){
+      const u=x+j*.315;
+      if(kitchenSpace&&h<2){
+       q.disc(u,h+.107,-10.51,.116,.151,j%2?fog:0xe4cea6,plain,14);
+       q.disc(u,h+.189,-10.51,.119,.019,copper,brushed,14)
+      }else{
+       const R=.063+.021*cos(j),H=.164+.062*sin(j*2.47);
+       q.disc(u,h+.032+H*.5,-10.521,R,H,j%3?mint:terr,plain,11);
+       q.disc(u,h+.052+H,-10.521,R*.49,.068,copper,brushed,9)
+      }
+     }
+    }
+   }
+   if(kitchenSpace){
+    for(let s of [-1,1]){nook(s);counter(s,s===-1)}
+    // Locally stocked bakery counter, with centre kept clear for the live tray.
+    m.panel(0,1.155,-6.369,6.496,.138,1.621,0xf4eddf,stone,.049);
+    m.panel(0,.606,-6.366,6.261,1.052,1.334,0x94afa4,plain);
+    for(let i=-21;i<=21;i++)q.panel(i*.14,.601,-5.678,.049,.871,.067,lightOak,oak);
+    for(const s of [-1,1]){
+     m.panel(s*3.162,.616,-6.37,.127,1.222,1.593,warm,stone);
+     for(let j of [-1,1])q.pole([s*2.934,1.215,-6.331+j*.471],[s*2.934,3.09,-6.331+j*.471],.019,copper,brushed,7);
+     m.panel(0,3.079,-6.33+s*.468,5.971,.086,.082,copper,brushed);
+     m.panel(0,3.028,-6.33+s*.468,5.858,.022,.055,warm,luminous)
+    }
+    for(let i=-2;i<=2;i++)pendant(m,q,i*1.135,2.467,-6.318,4.756,.188);
+    for(let [item,u,v,s] of [['bread',-2.272,-6.302,1.13],['loaf',-1.529,-6.446,1.061],['jam',-.96,-6.181,.88],['milk',.689,-6.239,.95],['berry',1.217,-6.533,1.073],['juice',1.791,-6.183,.88],['coffee',2.319,-6.425,.813]])
+       dish(item,u,1.222,v,s,.073*u)
+   }else{
+    // A dry archive, a light table and a wet bench. Glazed return with
+    // an open end between the two darkroom bays.
+    nook(-1);counter(1,true);
+    const u=-6.482,v=-10.24;
+    m.panel(u,1.303,v,3.524,2.607,.568,ink,plain);
+    fence(u,v,3.524,.651,2.622);
+    for(let row=0;row<7;row++)for(let j=-2;j<=2;j++){
+     const U=u+j*.681,H=.244+row*.348;
+     m.panel(U,H,v+.292,.664,.321,.033,j===0?0x9d7452:lightOak,oak);
+     q.panel(U,H+.032,v+.319,.183,.058,.013,copper,brushed);
+     q.panel(U,H+.031,v+.329,.139,.039,.005,warm,plain);
+     q.panel(U,H-.043,v+.343,.141,.022,.043,smoke,brushed)
+    }
+    // Working light table stands free of the main crossing lane.
+    m.panel(0,1.151,-6.36,6.451,.148,1.61,ink,plain,.055);
+    for(let a of [-1,1])for(let b of [-1,1]){
+      const U=2.691*a,V=-6.36+b*.532;
+      m.pole([U+a*.238,0,V],[U,1.113,V],.051,copper,brushed,8)
+    }
+    m.panel(0,.26,-6.36,5.736,.072,.754,ash,oak);
+    for(let a of [-1,1])m.panel(2.868*a,.203,-6.36,.128,.048,1.147,copper,brushed);
+    for(let a of [-1,1]){
+     const x=a*1.482;
+     m.panel(x,1.234,-6.36,1.826,.022,1.193,0xe9e0c9,luminous);
+     for(let i=0;i<3;i++){
+      const U=x+(i-1)*.541;
+      const art=Art103.print(mill,(i+(a>0?4:0))%Art103.size,U,1.253,-6.367,.888,.462,0);
+      art.rotation.set(-PI/2,0,PI/2)
+     }
+     q.disc(x,1.279,-6.042,.093,.046,smoke,brushed,18);
+     q.disc(x,1.307,-6.042,.082,.022,0x8ba8ac,softGlass,18);
+     q.hoop(x,1.329,-6.042,.084,.008,copper,brushed,'y',18)
+    }
+    dish('lens',.014,1.226,-6.198,.624,-.281);
+    lodge.folio(q,-2.717,1.227,-6.52,.423,.339,terr,-.072);
+    dish('postcard',2.784,1.226,-6.373,.778);
+    const panel=5.127;
+    m.panel(panel,1.533,-6.572,.092,3.066,2.918,0x709296,shadedGlass);
+    fence(panel,-6.572,.135,2.916,3.114);
+    for(let j=-1;j<=1;j++)m.panel(panel,1.551,-6.572+j*1.44,.109,3.102,.059,ink,brushed);
+    // Six actual images hang from two thread rails. The window behind
+    // remains free so this side doubles as a naturally lit editing desk.
+    const V=-3.877,U=6.132;
+    for(let h of [1.856,2.69])rail(4.144,V,8.125,V,h,.009);
+    for(let j of [-1,1]){
+     m.panel(U+j*1.992,1.51,V,.062,3.02,.056,ink,brushed);
+     fence(U+j*1.992,V,.103,.108,3.012)
+    }
+    for(let j=0;j<6;j++){
+     const X=4.793+(j%3)*1.322,H=1.856+(j>2?.834:0);
+     q.panel(X,H-.361,V,1.104,.691,.017,warm,plain);
+     for(let s of [-1,1])q.panel(X+.348*s,H-.039,V,.038,.099,.037,copper,brushed);
+     for(let s of [-1,1])Art103.print(mill,(11+j)%Art103.size,X,H-.365,V+.012*s,1.021,.601,s<0?PI:0)
+    }
+    m.panel(U,.913,V,4.182,.121,1.11,0xd5b594,oak);
+    m.panel(U,.427,V,3.932,.852,.823,ink,plain);
+    fence(U,V,4.181,1.115,.986);
+    dish('lens',U-1.231,.975,V+.276,.41);
+    for(let i=0;i<2;i++)lodge.folio(q,U+.694,.977+.058*i,V+.301,.458,.361,i?terr:mint,.084);
+    pendant(m,q,.061,2.838,-6.36,4.742,.429)
+   }
+   fence(0,-6.36,6.49,1.622,1.21);
+   q.end()
+ }
  function common(i){
    const y=level(i),z=front(i),kitchenSpace=i===0;
    const o=group(kitchenSpace?'山居餐厨':'影像工作室',building,X,y,z),m=model(o);
@@ -559,7 +825,7 @@ const Retreat=(()=>{
     glazing(X+side*8.842,z-4.031,7.97,y,side,4);
     wall(X+side*8.826,z-9.515,.297,3.004,y,YH,cream,stone);
     jamb(X+side*8.819,y+2.33,z,.138,4.684,.188,smoke,brushed);
-    for(let j=0;j<2;j++){
+    if(kitchenSpace||side<0)for(let j=0;j<2;j++){
       let a=side*(5.174+2.475*j);
       m.panel(a,.079,-2.22,1.95,.158,.891,ash,oak,.016);
       m.panel(a,.317,-2.22,2.012,.337,.946,0xe2ddd0,wool,.072);
@@ -574,21 +840,12 @@ const Retreat=(()=>{
    }
    for(const k of [-1,1])wall(X+k*8.023,z+.103,1.576,.388,y,YH,cream,stone);
    glazing(X,z,14.48,y,0,6);
-   m.panel(0,.569,-6.36,6.236,1.15,1.331,0xb49e82,oak,.064);
-   m.panel(0,.088,-6.364,6.27,.171,1.36,silver,brushed,.022);
-   m.panel(0,1.159,-6.36,6.5,.129,1.62,warm,stone,.057);
-   m.panel(0,1.047,-5.667,6.318,.088,.105,ash,oak);
-   bodyAt(X,z-6.36,6.49,1.622,y,y+1.21,'seat');
-   for(let i=-4;i<=4;i++){
-
-    if(kitchenSpace){
-     const k=i*.622;
-     plate(m,k,1.224,-6.207,0xf6d8a9);
-     if(i===0)publicTray=traySelection(o,0,1.224,-6.207,1);
-     else for(let j=0;j<3;j++)m.bulb(k+sin(j*2.1)*.067,1.321,-6.21+cos(j*2.1)*.061,.076,.063,.072,[0x9f3923,0xf1ae4d,0x779827][Math.abs(i+j)%3])
-    }else book(m,i*.645,1.224,-6.36+.095*sin(i*1.541),.462,.607,i%2?0x60747a:0x996e58,.16*sin(3.846*i),.062)
+   publicRoom(o,m,y,z,kitchenSpace);
+   if(kitchenSpace){
+    plate(m,0,1.224,-6.207,0xd4b27d);
+    publicTray=traySelection(o,0,1.224,-6.207,1)
    }
-   for(let k of [-1,1])decor(o,3.573*k,2.326,-10.726,3.62,2.063);
+   for(let k of [-1,1])decor(o,3.447*k,2.326,-10.726,3.331,1.946);
    plaque(o,0,2.76,-10.691,kitchenSpace?'山居餐厨':'影像工作室',kitchenSpace?'TABLE   /   14 M':'PHOTOGRAPHY   /   32 M',2.4);
    m.end();
    action(X,y,z-4.32,3.481,kitchenSpace?'做双莓早餐':'翻看纪念册',kitchenSpace?()=>breakfast(chosen,true):Trips.album,()=>abs(P.y-y)<1.756);

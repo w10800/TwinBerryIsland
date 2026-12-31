@@ -114,6 +114,22 @@ async function run(){
        if(f==='风谷书屋')for(const [i,p]of players.entries())await p.page.screenshot({path:path.join(dir,'shop-entry-'+i+'.jpg'),quality:91});
        console.log('通过 B馆 2F',f,gap.toFixed(3))
     }
+    // A small side room, a working upper floor and a narrow exhibition bay.
+    // Both controls use exactly the same public guide as the player.
+    for(const [term,selector,y,tag] of [
+       ['暮岭云舍 E馆 2F 山茶休憩小厅','.serve104',93.006,'salon'],
+       ['南坡石磨坊','[data-city="level:1"]',13.594,'mill'],
+       ['星湾玻璃工坊','[data-city="level:1"]',6.281,'glass']
+    ]){
+       const before=players.map((p,i)=>at(i).warp);
+       for(const p of players)await doorList(p,term);
+       await Promise.all(players.map(p=>p.click(selector)));
+       await together(before,'');
+       const [a,b]=[at(0),at(1)],gap=Math.hypot(a.x-b.x,a.z-b.z);
+       assert(gap>=1.21&&gap<=3.62&&[a,b].every(p=>Math.abs(p.y-y)<.114),term+JSON.stringify([gap,a.y,b.y]));
+       for(const [i,p] of players.entries())await p.page.screenshot({path:path.join(dir,tag+'-'+i+'.jpg'),quality:91});
+       console.log('通过',term,gap.toFixed(3),a.y.toFixed(3))
+    }
     for(const [id,term,index,expected,angle] of [
         ['cloudMeetE104','东翼会合区',2,'休息',Math.PI],['cloudWork104','办公休息室',1,'休息',0],
         ['way104-liner/0','红杉谷',0,'候车',null]]){

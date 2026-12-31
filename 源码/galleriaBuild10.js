@@ -595,6 +595,32 @@ const GalleriaBuild10=(()=>{
     const at=(u,H,v)=>[x+p.c*u+p.s*v,y+H,z-p.s*u+p.c*v];
     const panel=(u,H,v,l,w,d,c,t=plain)=>m.panel(...at(u,H,v),l,w,d,c,t,0,[0,a,0]);
     panel(0,h/2,0,4.654,h,3.96,s.ink,brass);
+    // A bridge may arrive behind the shaft. Give that direction its own
+    // floor number and a wrap-around route, without a false second lift door.
+    if(k>0||o.suites1042.some(t=>!t.k)){
+       const places=o.suites1042.filter(t=>t.k===k);
+       const axis=-2.009;
+       panel(0,h*.492,axis,4.096,h-.954,.052,s.accent,stone);
+       for(const sign of sides){
+          panel(sign*2.093,h*.491,axis-.021,.061,h-1.012,.057,s.metal,brass);
+          panel(sign*1.951,h*.491,axis-.035,.032,h-1.104,.047,gold,lit)
+       }
+       panel(0,2.594,axis-.042,3.77,1.954,.047,s.ink,brass);
+       for(const v of [1.58,3.61])panel(0,v,axis-.064,3.816,.027,.041,s.metal,brass);
+       for(let i=-8;i<9;i++){
+          const t=i*.217,crest=.554+.304*(1+cos(t*3.32+o.index+k));
+          panel(t,.594+crest*.375,axis-.039,.108,crest*.75,.037,i%3?s.metal:s.ink,brass)
+       }
+       const label=letter(o.index)+' 馆　'+(k+1)+'F';
+       plaque(g,o,...at(0,2.983,axis-.091),label+'　绕至正面乘梯','LIFT   /   AROUND THE CORNER',3.294,a+PI);
+       const services=[...new Set(places.map(t=>t.type))];
+       if(services.length)plaque(g,o,...at(0,2.146,axis-.091),services.slice(0,2).join(' · '),'ON THIS FLOOR',3.041,a+PI);
+       else for(const sign of sides){
+          const tip=at(sign*1.45,2.084,axis-.083);
+          m.pole(at(0,2.084,axis-.083),tip,.031,s.light,lit,6);
+          for(const v of [-.192,.192])m.pole(at(sign*1.142,2.084+v,axis-.083),tip,.035,s.light,lit,6)
+       }
+    }
     for(const sign of sides){
        panel(sign*.651,1.405,2.012,1.282,2.808,.079,s.metal,brass);
        panel(sign*.689,1.614,2.066,.876,1.756,.028,s.glass,smoke);
@@ -943,7 +969,9 @@ const GalleriaBuild10=(()=>{
     else GalleriaArt10.draw(o,g,m,lod)
  }
  function render(o,g,mode){
-   if(mode==='room'){
+   if(mode==='suite1042'){
+      GalleriaRooms1042.draw(o,g)
+   }else if(mode==='room'){
       const m=R8.model(g,false);GalleriaLife10.modelRoom(o,g,m);m.end()
    }else if(mode==='shop'||mode==='display'){
       const m=R8.model(g,false);
@@ -960,6 +988,7 @@ const GalleriaBuild10=(()=>{
       if(far){floorplates(o,interior,b);portal(o,interior,b,false);gate(o,interior,b)}
       else detail(o,interior,b);
       b.end();GalleriaGarden10.plant(interior);
+      if(far)GalleriaRooms1042.far(o,interior);
       if(o.leaf&&g.userData.grove){GalleriaGarden10.forest(g,g.userData.grove);delete g.userData.grove}
    }
    illuminate(g)
@@ -1000,6 +1029,7 @@ const GalleriaBuild10=(()=>{
    m.root=R8.group(m.name,scene);
    for(const o of m.wings){install(o);GalleriaLife10.design(o)}
    GalleriaArcade104.plan(m);
+   GalleriaRooms1042.plan(m);
    for(const b of m.links){
       const g=b.far=R8.group('过街天桥',m.root,b.x,b.y,b.z,b.h?PI/2:0);
       const r=R8.model(g,false);
@@ -1034,6 +1064,11 @@ const GalleriaBuild10=(()=>{
          for(const c of o.cores)for(const e of c.belts)
             if(hypot(e.x-x,e.z-z,y-e.y)<78)belts.push(e);
          if(o.flight)for(const e of o.flight.belts)if(hypot(e.x-x,e.z-z,y-e.y)<86)belts.push(e);
+         for(const t of o.suites1042){
+            const p=t.p,reach=t.W+t.D;
+            if(abs(y-p.y-2.2)<(q?10.4:7.8)&&hypot(p.x-x,p.z-z)<(q?72:51)+reach&&visible(p.x,p.y+2.5,p.z,reach))
+               use(t,'suite1042',m.root,p.x,p.y,p.z,p.angle)
+         }
          for(const room of o.rooms){
             const p=room.p;
             if(hypot(p.x-x,p.z-z,y-p.y)<(q?73:44)&&abs(y-p.y)<22&&visible(p.x,p.y+1.7,p.z,14))use(room,'room',m.root,p.x,p.y,p.z,p.angle)
@@ -1050,6 +1085,7 @@ const GalleriaBuild10=(()=>{
       item.g.visible=false;
       if(frameID-item.last>72||live.size>320)retire(item)
    }
+   GalleriaRooms1042.refresh(malls);
    GalleriaArcade104.goods(malls,cam,q);
    animate(belts)
  }

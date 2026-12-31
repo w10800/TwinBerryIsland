@@ -381,6 +381,21 @@ const RiverCity10=(()=>{
    if(paid[r])return ()=>Life9.open('service',r);
    return q.use
  }
+ function glazeStudy(q){
+   const names=['青湖 · 细颈瓶','江砂 · 敞口钵','白浪 · 双耳罐'];
+   const s={kind:'riverGaze',title:'水纹艺术馆 · 试釉台'};
+   let j=1;
+   const change=k=>{j=(j+3+k)%3;s.pan=s.tilt=0};
+   s.buttons=[['KeyA','上一件',()=>change(-1)],['KeyD','下一件',()=>change(1)],['KeyF','留影',()=>Trips.snapshot(names[j])],['KeyE','离开',()=>Trips.leave(true),'main']];
+   s.tick=()=>Trips.status(names[j],'拖动环看器形，A / D 换一件。');
+   s.lens=()=>{
+      const x=-5.21+(j-1)*1.692;
+      const a=clamp(s.pan,-1.231,1.231);
+      Trips.gaze(new V(...xyz(q.b,x+1.211*sin(a),q.y+1.72+.313*s.tilt,-7.91+1.211*cos(a))),
+          new V(...xyz(q.b,x,q.y+(j===1?1.267:1.473),-7.91)),51)
+   };
+   return Trips.begin(s)
+ }
  function artView(q){
    const b=q.b,s={kind:'riverGaze',title:'月弧桥 · 暮色',zoom:false};
    s.buttons=[['KeyC',()=>s.zoom?'全景':'放大',()=>s.zoom=!s.zoom],['KeyF','留影',()=>Trips.snapshot(s.title)],['KeyE','离开',()=>Trips.leave(true),'main']];
@@ -422,7 +437,14 @@ const RiverCity10=(()=>{
       }
       return
    }
-   if(q.role==='art')wall(-5.21,-4.34,4.173,.468,y,4.46,'art');
+   if(q.role==='art'){
+      wall(-5.21,-4.34,4.173,.468,y,4.46,'art');
+      // The reverse of the mosaic used to open into an empty corner.
+      // The sample ledge is reachable around either end of the original work.
+      wall(-5.21,-7.912,5.414,1.012,y,1.094,'counter');
+      const v=active(...xyz(b,-5.21,y,-6.243),1.251,'水纹艺术馆 · 看釉色样本',()=>glazeStudy(q));
+      v.reach10=Interaction10.access
+   }
    else{
       wall(-5.21,-2.063,6.61,1.346,y,1.215,'counter');
       wall(-5.21,-6.78,3.68,1.31,y,3.68,'counter');
@@ -1158,7 +1180,20 @@ const RiverCity10=(()=>{
          if(!detail){
             box(x,2.213,-4.34,4.159,4.48,.471,ink,polished);
             box(x,2.47,-4.09,3.448,3.448,.046,brass,bronze);
-            for(let k of both)pendant(x+k*2.674,-3.261,3.59)
+            for(let k of both)pendant(x+k*2.674,-3.261,3.59);
+            table(x,-7.912,5.414,1.012,1.094,chalk);
+            for(let i=-1;i<=1;i++)pendant(x+i*1.692,-7.91,3.24,.792)
+         }else{
+            for(let i=-1;i<=1;i++){
+               const X=x+i*1.692;
+               drum(X,1.125,-7.91,.421,.062,espresso,walnut,26);
+               lathe(X,1.156,-7.91,[
+                  [[.135,0],[.142,.035],[.249,.131],[.263,.35],[.128,.519],[.091,.559],[.086,.738],[.105,.761],[.085,.766],[.057,.719],[.061,.569],[.099,.534],[.213,.334],[.206,.151],[.083,.051],[0,.051]],
+                  [[.126,0],[.128,.035],[.201,.055],[.311,.116],[.387,.225],[.386,.254],[.359,.245],[.29,.149],[.171,.078],[0,.077]],
+                  [[.166,0],[.177,.047],[.291,.153],[.313,.357],[.293,.489],[.181,.589],[.151,.68],[.178,.723],[.141,.729],[.122,.679],[.151,.604],[.26,.474],[.275,.338],[.237,.167],[.148,.081],[0,.081]]
+               ][i+1],[0x419b90,0xb8643e,0xe6dcc4][i+1],polished,32);
+               if(i===1)for(let k of both)m.pipe([[X+.235*k,1.694,-7.91],[X+.41*k,1.772,-7.91],[X+.368*k,1.533,-7.91],[X+.284*k,1.502,-7.91]],.03,0xe3d7ba,polished,7,12)
+            }
          }
          return
       }
@@ -1480,7 +1515,17 @@ const RiverCity10=(()=>{
    m.panel(X,A+.677,Z,alongX?4.606:.869,.107,alongX?.869:4.606,timber,walnut);
    wall(X,Z,alongX?4.61:.875,alongX?.875:4.61,A,.747,'seat');
    const [a,b]=p(0,.218);
-   if(supply)active(a,A,b,2.147,title+' · 补水',()=>Life9.service('refill'));
+   if(supply){
+     // Integrated bottle filler occupies only the back of the stone seat.
+     const x=X,z=Z-.053;
+     m.disc(x,A+.831,z,.248,.205,porcelain,stone,20);
+     spin(m,x,A+.932,z,[[.183,0],[.281,.061],[.347,.176],[.31,.184],[.238,.102],[.074,.064],[0,.064]],pearl,polished,24);
+     m.disc(x,A+1.001,z,.073,.01,shade,polished,12);
+     m.pipe([[x,A+.728,z-.302],[x,A+1.364,z-.302],[x,A+1.514,z-.206],[x,A+1.513,z],[x,A+1.347,z]],.038,metal,polished,9,16);
+     m.disc(x,A+1.348,z,.056,.039,lagoon,polished,12);
+     wall(x,z,.729,.737,A+.678,.89,'fixture');
+     active(a,A,b,2.147,title+' · 补水',()=>Life9.service('refill'))
+   }
    else active(a,A,b,2.148,title+' · 在廊下小憩',()=>{
      const eyes=new V(X,A+1.553,Z),s={kind:'riverWalk',title};
      s.lens=()=>Trips.camera(eyes.x,eyes.y,eyes.z,(alongX?PI:PI*.5)+s.pan,-.086+s.tilt,64);

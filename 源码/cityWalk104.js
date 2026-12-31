@@ -93,15 +93,21 @@ const CityWalk104=(()=>{
              return {id:a.id,name:a.name,zone:a.zone,type:a.type,no:a.no,reader:!!a.reading,goods,point:{x:a.x,y:a.y,z:a.z,yaw:a.yaw,pitch:a.pitch},
                 query:fold([a.name+unit,a.zone+unit,a.type,alternate,reading,...goods].join(' '))}
           });
+          const free=o.suites1042.filter(t=>t.k===v.k);
+          for(const t of free){
+             row.owned.push({id:t.id,name:t.name,zone:'免费空间',type:t.action,free:true,goods:[],
+                point:{x:t.door.x,y:t.door.y,z:t.door.z,yaw:-t.p.angle,pitch:-.066},
+                query:fold([t.name,t.type,t.action,'免费空间',t.kind===0?'阅读 看书 读书':''].join(' '))})
+          }
           row.info=[west?'内街 '+west+' 家':'',v.shops.length-west?'外环 '+(v.shops.length-west)+' 家':'',
-                   stands?'中庭 '+stands+' 亭':'',!outlets.length?'换乘厅':'',v.floor===3&&ref.links.some(b=>b.fromWing===o||b.toWing===o)?'接连桥':''].filter(Boolean).join(' · ');
+                   stands?'中庭 '+stands+' 亭':'',free.length?'免费空间 '+free.length+' 间':(!outlets.length?'换乘厅':''),v.floor===3&&ref.links.some(b=>b.fromWing===o||b.toWing===o)?'接连桥':''].filter(Boolean).join(' · ');
           row.words=fold(row.title);
           row.summary=fold(row.info);
           row.flat=row.words+' '+row.summary+' '+row.owned.map(a=>a.query).join(' ');
           return row
        });
        const words='商场 购物中心 商店 逛街 买东西';
-       add({...m,description:ref.wings.length+' 座馆 · '+m.shops.length+' 家店'+(inner?'，其中内街 '+inner+' 家':'')+(booths?'，另有 '+booths+' 座中庭岛亭。':'。')+'选择馆层看平面图，点店名可到门口。'},
+       add({...m,description:ref.wings.length+' 座馆 · '+m.shops.length+' 家店'+(inner?'，其中内街 '+inner+' 家':'')+(booths?'，另有 '+booths+' 座中庭岛亭。':'。')+'选择馆层看平面图，点店名或免费空间可到门口。'},
           9,floors,words,{mall:ref,terms:fold(m.name+' '+m.region+' '+words),flatIndex:floors.map(f=>f.flat).join(' ')})
     }
  }
@@ -142,8 +148,15 @@ const CityWalk104=(()=>{
     const options=near?[.675*side,-.675*side,1.365*side,-1.365*side,0]:
        state.joined?[.675*side,1.365*side,0,-.675*side,-1.365*side]:
        state.seat?[1.365,-1.365]:[0];
-    for(const v of options){
-       const u=x+v*cos(yaw),w=z+v*sin(yaw);
+    // A narrow entrance may have room for two side by side but not
+    // 1.365 m on either side of someone still standing on the centre mark.
+    // Only if the usual places fail, try a staggered pair inside the portal.
+    const offsets=options.map(v=>[v,0]);
+    if(!booth&&(near||state.seat||state.joined)){
+       for(const v of [.701*side,-.701*side,0])offsets.push([v,v?1.109:1.34])
+    }
+    for(const [v,advance] of offsets){
+       const u=x+v*cos(yaw)+advance*sin(yaw),w=z+v*sin(yaw)-advance*cos(yaw);
        const site=safeSite(u,w,y,false,0,other);
        if(!site||abs(site.y-y)>.12)continue;
        // Check both sides of the threshold with the ordinary walking radius.

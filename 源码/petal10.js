@@ -418,6 +418,14 @@ function Petal10(ctx){
    f.pole(foot(a,.35),foot(b,.35),.061,brass,metal,8)
  }
  // Each moving work is one indexed mesh on a shared R8 material. The
+ // Keep the original central exhibit and sightline. Each return gallery
+ // opens from the back cross-aisle, with the equipment facing the visitor.
+ for(const j of each){
+   PlazaRooms1042.add(ctx,'studio'+j,j*10.59,0,-11.117,0,{
+     mode:'art',craft:j<0?'glass':'print',title:j<0?'窑制玻璃 · 器形':'套版手作 · 版画',subtitle:j<0?'FORMED GLASS':'RELIEF PRINT',hand:j,
+     trigger:[0,0,2.872],views:[['制作台',[.251,1.502,2.867],[0,1.167,1.62],62],['馆藏',[0,1.721,2.689],[0,1.812,.21],57]]});
+   PlazaRooms1042.add(ctx,'desk'+j,j*6.01,0,11.703,0,{mode:'welcome',title:j<0?'作品导览':'工坊手册',subtitle:j<0?'GALLERY GUIDE':'OPEN STUDIO',hand:j})
+ }
  // exhibition buffers are edited only when the visitor changes the work.
  function artwork(label,x,y,z,material){
    const g=new T.BufferGeometry(),o=new T.Mesh(g,material);

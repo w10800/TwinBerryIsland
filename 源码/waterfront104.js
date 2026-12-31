@@ -63,7 +63,7 @@ const Waterfront104=(()=>{
     function part(a,b,head){
        if(b-a<.001)return;
        const [u,v]=at((a+b)/2),w=b-a;
-       solid(r,u,v,alongX?w:.164,alongX?.164:w,head?2.437:0,ceiling,head?'lintel':'partition');
+       solid(r,u,v,alongX?w:.164,alongX?.164:w,head?2.437:0,r.k?ceiling:4.143,head?'lintel':'partition');
        s.parts.push({a,b,head});
        if(head)r.portals.push({u,v,alongX,width:+(w-.124).toFixed(3),height:2.437,point:xyz(r,u,v)})
     }
@@ -175,6 +175,12 @@ const Waterfront104=(()=>{
     }
     for(const {a,b,head} of parts){
        const w=b-a,q=(a+b)/2;
+       if(!r.k){
+          const count=Math.ceil(w/1.253);
+          plane(q,0,3.758,w,.033,.727,0xadd1cf,clear);
+          plane(q,0,4.111,w,.166,.068,frame,metal);
+          for(let i=0;i<=count;i++)plane(a+.019+(w-.038)*i/count,0,3.747,.037,.122,.711,frame,metal)
+       }
        if(head){
           plane(q,0,2.483,w,.168,.092,frame,oak);
           plane(q,0,2.971,w,.052,.857,style==='timber'?oakTone:0xaac8cc,style==='timber'?oak:clear);
@@ -367,6 +373,105 @@ const Waterfront104=(()=>{
     for(let j=0;j<1297;j++){c.fillStyle=j%2?'rgba(250,243,220,.18)':'rgba(69,35,18,.14)';c.fillRect(rnd(800+j)*480,rnd(j+3401)*256,1.7,.887)}
     c.restore()
  }
+ // 岸楼首层与屋顶、双帆塔中层。原有铺位、商品、画作、坐点和高廊门槛
+ // 一律按原位置保留。只在当前楼层装配，离场和切换档位均走下方 dispose。
+ const fitted=new Map(),fleet=B.reef.buildings;
+ const departments=['咖啡烘焙','花材整理','选书校样','港口选品','航海用品','镜头试用','餐食准备','茶器品鉴'];
+ const towerBay=['茶水间','校样编辑间','藏品编目间','影像剪辑间','资料室','备餐间','花材间'];
+ function fitLevel(b,k){
+    const y=b.level[k],no=b.no,loft=k>0&&k<b.n,roof=k===b.n;
+    const kind=loft?(b.variant+k-1)%7:b.kind;
+    const mode=(k+no+(loft?Math.floor(k/7):0))%3;
+    const motif=loft?[7,2,3,5,4,6,1][kind]:kind;
+    const r={b,k,no,y,kind,motif,mode,seed:no*911+k*719,id:'reefBay-'+no+'-'+k,
+       walls:[],portals:[],objects:[],title:B.label(b,k),loft,roof,fit:true};
+    const at=(u,v)=>xyz(r,u,v);
+    function box(u,v,w,d,h,type){
+       solid(r,u,v,w,d,0,h,type);r.objects.push({u,v,w,d,h,type})
+    }
+    if(loft){
+       // A visitor can enter the print room from the main spine at v=5.38,
+       // or directly through the side return from the adjacent main room.
+       const edge=-2.397-.106*mode,side=2.118+.146*mode;
+       const bay=k===b.bridgeLevel;
+       run(r,true,-2.088,-9.912,edge,mode===2?'reed':'timber');
+       run(r,false,-3.662,-7.887,-2.088,'glazed',[[-3.913,2.184]]);
+       run(r,false,edge,-2.088,4.067,mode===1?'reed':'glazed',[[.88,2.336]]);
+       run(r,true,4.067,-9.912,edge,mode===2?'glazed':'reed',[[-3.748,1.931]]);
+       run(r,false,edge,4.067,7.946,'glazed',[[5.483,2.06]]);
+       const entry=r.entry=mode===0?4.248:mode===1?7.253:5.618;
+       run(r,true,-3.259,side,9.897,mode===1?'timber':'glazed',[[entry,1.976]]);
+       run(r,false,side,-3.259,-.606,'reed');
+       run(r,true,-.606,side,9.897,mode===2?'reed':'timber');
+       run(r,false,side,-.606,7.946,bay?'glazed':mode===0?'reed':'glazed',[[.579,2.06],[4.574,2.394]]);
+       r.workX=mode===0?7.293:mode===1?4.317:7.88;
+       r.end=mode===1?9.274:2.847;
+       r.corner=mode===0?8.575:mode===1?8.311:8.06;
+       if([2,3,4,5].includes(motif)){
+          box(r.workX,-2.606,1.646,.881,1.416,'desk');
+          box(r.workX,-1.697,.668,.652,1.153,'seat')
+       }else box(r.workX,-1.914,1.838,.987,1.72,'counter');
+       box(r.end,-1.927,.525,1.739,2.375,'cabinet');
+       box(r.corner,6.643,1.295,1.091,1.749,'cabinet');
+       const print=Azure10.gallery.levels.find(p=>p.k===k&&p.tower===no);
+       r.art=print.art;
+       r.rooms=[{name:rooms[kind][1],point:at(-6.6,-3.477)},{name:rooms[kind][0],point:print.main},
+         {name:'画廊 · '+print.art,point:print.artPoint},{name:towerBay[kind],point:at(entry,-1.888)},
+         {name:rooms[kind][2],point:print.seat}];
+       return r
+    }
+    if(!roof){
+       // Rear shop workshop and a street-facing salon. The right-hand
+       // threshold is centred on the original action, including the low
+       // tea room and the two long boards in the outdoor shop.
+       const opening=[5.1,3.48,2.92,4.73,2.91,4.727,3.44,1.72][kind];
+       run(r,true,-2.215,-9.906,-2.137,mode===2?'reed':'timber',[[-5.686,2.318]]);
+       run(r,false,-2.137,-7.922,-2.215,'glazed',[[-4.592,2.431]]);
+       run(r,true,-1.967,2.122,9.937,mode===1?'reed':'timber',[[7.831,2.569]]);
+       run(r,false,2.122,-1.967,7.934,kind===1?'glazed':'reed',[
+           ...(opening>4?[[.349,2.106]]:[]),[opening,kind===5?2.068:2.527],
+           ...(opening<3.1?[[6.195,2.49]]:[])
+       ]);
+       r.station=kind===1?4.48:kind===5?5.12:4.66;
+       box(r.station,-2.779,2.102,1.062,1.79,'counter');
+       r.rooms=[{name:'主柜',point:at(-5.53,5.31)},{name:'后场',point:at(-5.732,-4.364)},
+          {name:departments[kind],point:at(3.007,opening)},
+          {name:'备品台',point:at(r.station,-3.899)}];
+       return r
+    }
+    // The roof lounge and its photography line at u=0 remain untouched.
+    // Low tables occupy the unoccupied forecourt beyond the roof posts.
+    r.scope=kind===5||kind===4;r.garden=kind===1;
+    const x=r.x=-5.343-.334*mode,z=r.z=6.221;
+    if(r.scope){
+       box(x,z+.621,.696,.867,1.725,'instrument');
+       box(x-1.923,z,1.082,.704,1.19,'cabinet');
+       const q=at(x,z-.437),v=at(x,z+1.286),title=b.name+' · 屋顶观景镜';
+       const observe=()=>{
+          const s={title,kind:'reefRoofView104',scope104:true,
+             buttons:[['KeyQ','切换镜档',()=>Scope104.set(({0:10,10:25,25:50,50:0})[Scope104.ratio])],
+              ['KeyR','回正',()=>{s.pan=s.tilt=0;Scope104.set(0)}],
+              ['KeyF','留影',()=>Trips.snapshot(title)],['KeyE','离开',()=>Trips.leave(true),'main']]};
+          s.tick=()=>Trips.status(title,'Q 切换倍率 · R 回正 · F 留影');
+          s.lens=()=>Trips.camera(v.x,y+1.526,v.z,PI-b.a+clamp(s.pan,-1.131,1.131),
+             clamp(s.tilt-.249,-.71,.444),63);
+          Trips.begin(s)
+       };
+       r.lookout=R8.action(q.x,y,q.z,1.221,title,observe,()=>abs(P.y-y)<.391,.607);
+       r.lookout.reach10=Interaction10.access
+    }else{
+       box(x,z,1.358,1.358,1.467,'table');
+       for(const s of S)box(x+s*1.041,z,.617,.589,1.051,'seat')
+    }
+    box(5.639,6.552,2.259,.909,1.377,'garden');
+    r.rooms=[{name:r.scope?'观海镜':r.garden?'花艺桌':kind===2?'露天阅览':'观海茶席',point:r.scope?at(x,z-.437):at(x+2.14,z)},
+       {name:'海风花坛',point:at(3.761,6.556)}];
+    return r
+ }
+ for(const b of fleet){
+    const a=Array(b.n+1);fitted.set(b.no,a);
+    for(let k=0;k<=b.n;k++)if(!k||k===b.n||b.bridgeLevel)a[k]=fitLevel(b,k)
+ }
  function make(r,tier){
     const o=group('港岸层 · '+r.id,root,r.b.x,r.y,r.b.z,r.b.a),m=model(o,false);
     const B=m.panel,D=m.disc,colors=themes[r.motif],tone=colors[3],X=r.nicheX,Z=r.center;
@@ -386,8 +491,9 @@ const Waterfront104=(()=>{
        for(const sign of S)B(x+sign*(w*.5-.032),h-.122,z,.018,.047,d-.058,brass,metal)
     };
     function lampAt(x,z,h,style=0){
-       D(x,(h+ceiling)*.5,z,.012,ceiling-h,ink,metal,6);
-       D(x,3.369,z,.097,.071,brass,metal,12);
+       const mount=r.k?ceiling:4.143;
+       D(x,(h+mount)*.5,z,.012,mount-h,ink,metal,6);
+       D(x,mount-.031,z,.097,.071,brass,metal,12);
        if(style===1){
           B(x,h+.063,z,1.498,.126,.196,tone,metal,.022);
           B(x,h-.009,z,1.446,.02,.167,light,lamp)
@@ -414,6 +520,104 @@ const Waterfront104=(()=>{
        }
     }
     for(const wall of r.walls)joinery(r,m,wall,fine);
+    const complete=()=>{
+       m.end();
+       TwinFurniture104.assemble(o,twin,tier);
+       if(office.length){const quality=OfficeObjects104.attach(o,office);quality(!!tier)}
+       return {o,r,vanes,inkPass,owned,shade,tier,get angle(){return angle},get page(){return page}}
+    };
+    let angle=0,page=3,shade=null,art=null;
+    const optic=r.motif===4||r.motif===5,blindX=-6.098,blindZ=7.771,width=4.194;
+    const leaves=optic?2:1,exposed=optic?1.311:0,span=(width-exposed)/leaves;
+    const matrix=new T.Matrix4();
+    function inkPass(n){
+       if(page===n)return;
+       page=n;plate(art.image.getContext('2d'),480,256,r,n);art.needsUpdate=true
+    }
+    function vanes(value){
+       angle=value;
+       for(let i=0;i<16*leaves;i++){
+          const x=blindX+(optic?(i<16?-1:1)*(exposed+span)/2:0);
+          shade.setMatrixAt(i,matrix.makeRotationX(value).setPosition(x,.615+(i%16)*.146,blindZ))
+       }
+       shade.instanceMatrix.needsUpdate=true
+    }
+    if(r.roof){
+       const x=r.x,z=r.z,h=.039;
+       if(r.scope){
+          insert('telescope',x,h,z+.621,PI);
+          insert('cart',x-1.923,h,z,PI)
+       }else{
+          insert('table',x,h,z);
+          for(const k of S)insert('reader',x+1.041*k,h,z,-k*PI/2);
+          if(r.garden){
+             greenery(x-.117,h+.791,z+.114,.192,r.seed);
+             insert('book',x+.17,h+.791,z-.258,-.28,.92)
+          }else if(r.kind===2){
+             insert('book',x-.124,h+.791,z+.11,-PI*.5,1.24);
+             insert('lamp',x+.328,h+.791,z-.176,PI/2,.816)
+          }else{
+             insert('pot',x,h+.791,z-.264,0,.937);
+             for(const k of S)insert('dish',x+k*.259,h+.791,z+.168,k*PI/2,.842)
+          }
+       }
+       const u=5.639,v=6.552;
+       B(u,.17,v,2.094,.261,.707,ink,metal);
+       B(u,.342,v,2.227,.283,.874,cream,stone,.053);
+       B(u,.49,v,2.12,.027,.757,wood,oak);
+       for(let k=-1;k<=1;k++)greenery(u+k*.677,.493,v,.206+.037*cos(r.seed+k),r.seed+k+5);
+       return complete()
+    }
+    if(r.fit){
+       // A new worklight, sign and ceramic sample illuminate the room
+       // itself. The historic artwork opposite the hall keeps its own label.
+       const text=r.loft?towerBay[r.kind]:departments[r.kind];
+       const x=r.loft?r.entry:r.station,v=r.loft?-3.259:-1.967;
+       const mark=R8.canvasTexture(480,116,c=>{
+          c.fillStyle=r.kind%2?'#295556':'#203f51';c.fillRect(0,0,480,116);
+          c.fillStyle='#ecc286';c.font='600 48px Georgia';c.fillText((r.k+1)+'F',23,76);
+          c.fillRect(117,23,2,70);c.fillStyle='#fff5de';
+          c.font='600 49px "PingFang SC",sans-serif';c.fillText(text,149,76,307)
+       },r.id+' · 工间');
+       B(x,2.769,v-.112,1.611,.417,.076,wood,oak);
+       picture(mark,x,2.769,v-.153,1.558,.375,PI);
+       if(!r.loft){
+          const y=.885;
+          tab(x,-2.779,2.086,1.023,y,oakTone);
+          if(r.kind===1){
+             for(let j=-1;j<=1;j++)greenery(x+.644*j,y,-2.743,.194,r.seed+17*j)
+          }else if([0,6,7].includes(r.kind)){
+             insert('espresso',x-.397,y,-2.748,PI,.935);
+             insert(r.kind===7?'pot':'dish',x+.523,y,-2.799,PI,.977)
+          }else if(r.kind===2){
+             office.push(['Press',x-.319,y,-2.73,PI]);insert('book',x+.658,y,-2.906,PI)
+          }else{
+             insert('lamp',x-.683,y,-2.722,PI*.14);
+             insert('book',x+.069,y,-2.91,PI*.99,1.343);
+             insert('pot',x+.659,y,-2.632,-PI/2,.84)
+          }
+          lampAt(x,-2.709,2.528,1);
+          // A hand-drawn edition on the reverse of the workroom screen
+          // faces the retail floor. Each title retains its original goods.
+          const tex=R8.canvasTexture(480,256,(c,w,h)=>plate(c,w,h,r,3),'柜后 · '+text);
+          B(-3.283,1.855,-2.104,2.033,1.146,.081,ink,oak);
+          picture(tex,-3.283,1.855,-2.058,1.941,1.035,0);
+          for(const k of S)B(-3.283,1.855+.532*k,-2.035,1.977,.022,.019,brass,metal);
+          B(-3.283,2.503,-2.066,2.112,.052,.236,tone,metal);
+          B(-3.283,2.468,-1.991,1.966,.015,.047,light,lamp);
+          return complete()
+       }
+       lampAt(-3.776,5.89,2.644,1);
+       const ledge=r.mode===1?-.597:-.721;
+       B(-6.284,3.184,ledge+5.742,3.229,.069,.074,ink,metal);
+       for(let j=-1;j<=1;j++){
+          const u=-6.284+j*1.31;
+          D(u,3.28,ledge+5.742,.014,.224,brass,metal,7);
+          const a=[u,3.157,ledge+5.742],q=[u,3.003,ledge+5.858],p=[u,2.975,ledge+5.882];
+          m.pole(a,q,.069,ink,metal,13);m.pole(q,p,.054,light,lamp,13)
+       }
+    }
+    if(!r.loft){
     // Divided ceiling lights form a small lobby rather than a sight line
     // from the lift straight into either display case.
     for(let x of [-1.11,1.11]){
@@ -447,26 +651,20 @@ const Waterfront104=(()=>{
     greenery(terminal,base+.569,7.29,.217,r.seed+233);
     // Front daylight room. Keep the original registry and window
     // seating on the other side of the aisle completely unobstructed.
-    let page=3;
-    const art=R8.canvasTexture(480,256,(c,w,h)=>plate(c,w,h,r,3),'港岸 · 临窗套色');
+    art=R8.canvasTexture(480,256,(c,w,h)=>plate(c,w,h,r,3),'港岸 · 临窗套色');
     const xPrint=-7.138,zPrint=4.262+.063*r.mode;
     B(xPrint,1.742,zPrint-.027,2.987,1.683,.077,ink,oak);
     picture(art,xPrint,1.742,zPrint+.013,2.858,1.524,0);
     for(const k of S)B(xPrint,1.741+k*.794,zPrint+.034,2.913,.033,.044,brass,metal);
     B(xPrint,2.623,zPrint+.074,2.993,.081,.233,wood,oak);
     B(xPrint,2.578,zPrint+.137,2.894,.024,.035,light,lamp);
-    function inkPass(n){
-       if(page===n)return;
-       page=n;plate(art.image.getContext('2d'),480,256,r,n);art.needsUpdate=true
-    }
     // Individually pivoted basswood vanes. Their pin heads meet both
     // jambs; an oblique viewing angle reveals the blade thickness.
-    const blindX=-6.098,blindZ=7.771,width=4.194;
+
     B(blindX,2.934,blindZ,width+.171,.128,.153,wood,oak);
     B(blindX,.499,blindZ,width+.171,.083,.153,wood,oak);
     for(let k of S)B(blindX+k*(width*.5+.027),1.702,blindZ,.06,2.46,.133,brass,metal);
-    const optic=r.motif===4||r.motif===5;
-    const leaves=optic?2:1,exposed=optic?1.311:0,span=(width-exposed)/leaves;
+
     for(const d of S){
        const x=blindX+d*(width/2-.049);
        D(x,3.165,blindZ,.014,.466,brass,metal,8);
@@ -475,21 +673,12 @@ const Waterfront104=(()=>{
     }
     const geo=new T.BoxGeometry(span,.012,.139);
     geo.setAttribute('color',new T.BufferAttribute(new Float32Array(geo.attributes.position.count*3).fill(1),3));
-    const shade=new T.InstancedMesh(geo,oak,16*leaves);
+    shade=new T.InstancedMesh(geo,oak,16*leaves);
     shade.name='港岸 · 可调百叶';shade.receiveShadow=true;
     shade.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    const matrix=new T.Matrix4();shade.setColorAt(0,new T.Color(oakTone));
+    shade.setColorAt(0,new T.Color(oakTone));
     for(let i=0;i<16*leaves;i++)shade.setColorAt(i,new T.Color(optic?0x355261:r.motif===1?0x779481:i%2?0xc69d6a:0xb48a5e));
     shade.frustumCulled=false;o.add(shade);
-    let angle=0;
-    function vanes(value){
-       angle=value;
-       for(let i=0;i<16*leaves;i++){
-          const x=blindX+(optic?(i<16?-1:1)*(exposed+span)/2:0);
-          shade.setMatrixAt(i,matrix.makeRotationX(value).setPosition(x,.615+(i%16)*.146,blindZ))
-       }
-       shade.instanceMatrix.needsUpdate=true
-    }
     vanes(.069);
     if(r.motif===0){
        insert('pastry',X,base,Z,PI/2);
@@ -539,6 +728,7 @@ const Waterfront104=(()=>{
        }
        else for(let j of S)insert(j<0?'pot':'book',-8.938,.746,6.163+j*.451,PI/2)
     }
+    }
     // Back-of-house bay has its own offset doorway. The physical
     // arrangement follows the work done here, not just its wall colour.
     const u=r.workX,E=r.end;
@@ -576,10 +766,7 @@ const Waterfront104=(()=>{
        tab(r.corner,6.643,1.258,.883,.783,wood);
        insert('pot',r.corner-.227,.783,6.651,0,.873);insert('lamp',r.corner+.25,.783,6.331,PI)
     }
-    m.end();
-    TwinFurniture104.assemble(o,twin,tier);
-    const quality=OfficeObjects104.attach(o,office);quality(!!tier);
-    return {o,r,vanes,inkPass,owned,shade,tier,get angle(){return angle},get page(){return page}}
+    return complete()
  }
  function metric(o){
     let n=0;
@@ -613,17 +800,18 @@ const Waterfront104=(()=>{
  }
  function update(camera,q=2){
     const p=camera.position,trip=Trips.active;
-    const away=abs(p.x-2440)>223||abs(p.z-2026)>123||p.y<6.2||p.y>90;
+    const away=abs(p.x-2440)>223||abs(p.z-2026)>123||p.y<3||p.y>Azure10.west.level[Azure10.west.n]+7;
     let wanted=null;
     if(!away&&!(trip?.kind==='lift10'&&trip.phase==='cruise')){
-       for(const b of buildings){
+       for(const b of fleet){
           const x=b.x-p.x,z=b.z-p.z;
           // Use exactly the same boundary as the original upperRoom
           // borrower. Never show the next floor through its ceiling.
           if(abs(x)>16.7||abs(z)>16.7||x*x+z*z>=16.7**2)continue;
-          if(p.y<=b.F+3.812||p.y>=b.level[b.n]+1.385)continue;
-          const r=get(b.no,B.relative(b,p.y-.553));
-          if(r?.pad)wanted=r
+          if(p.y<b.F-.61||p.y>b.level[b.n]+7)continue;
+          const k=B.relative(b,p.y-.553);
+          const r=fitted.get(b.no)[k]||get(b.no,k);
+          if(r&&(r.fit||r.pad))wanted=r
        }
     }
     for(const v of active.values())if(v.r!==wanted)dispose(v);
@@ -679,5 +867,5 @@ const Waterfront104=(()=>{
     s.free=()=>{const v=active.get(r.id);if(v){v.vanes(.069);v.inkPass(3)}};
     return Trips.begin(s)
  }
- return {root,get,floors,actions,active,frames,update,directory:()=>sites}
+ return {root,get,fitted,floors,actions,active,frames,update,directory:()=>sites}
 })();

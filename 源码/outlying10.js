@@ -1001,7 +1001,7 @@ const Outlying10=(()=>{
       const dest=pt(x,z,h),angle=PI-A+ax;
       return ()=>{
         let photo=false;
-        const seat=pt(x+(state.seat?.402:-.402),z,h+.062);
+        const shift=state.seat?.402:-.402,seat=pt(x+shift*cos(ax),z+shift*sin(ax),h+.062);
         const s0={kind:'isleSeat10',title:'休息',pad:true,buttons:[
           ['KeyE','起身',()=>Trips.leave(true)],['KeyC','换视角',()=>{photo=!photo;optics.reset()}],
           ['KeyR','补水',()=>Life9.service('refill')],['Space','拍照',()=>Trips.snapshot(label),'main']]};
@@ -1012,7 +1012,7 @@ const Outlying10=(()=>{
           P.yaw=o.yaw+shortAngle(angle-o.yaw)*t+s0.pan;P.pitch=-.077+s0.tilt;
           Trips.status(label,'拖动环顾　·　C 换视角　·　空格拍照')
         };
-        s0.lens=()=>photo?Trips.gaze(eye(x+1.863,h+1.916,z+2.172),eye(x,h+1,z),57):
+        s0.lens=()=>photo?Trips.gaze(eye(x+(ax?-.971*Math.sign(ax):1.863),h+1.916,z+2.172),eye(x,h+1,z),57):
           Trips.camera(P.x,P.y+1.237,P.z,P.yaw,P.pitch,67);
         s0.cast=t=>{
            if(!photo)return;
@@ -1035,13 +1035,13 @@ const Outlying10=(()=>{
       shade(x,z,3.904,1.92,h);
       use(x,z+1.049,title,tentRest(x,z+.08,title,0,false,h),1.386,h)
    }
-   function bed(x,z,h=y){
+   function bed(x,z,h=y,cut=-1){
      solid(x,z,2.384,2.673,h+.076,.337,teak,oak,'seat');
      b.panel(x,h+.06,z,2.096,.12,2.444,gun,brushed);
      b.panel(x,h+.134,z+1.336,2.236,.032,.022,linen,light);
      m.panel(x,h+.529,z,2.386,.309,2.635,bone,wool,.11);
      m.panel(x,h+.687,z+.281,2.436,.127,2.151,cream,wool,.062);
-     b.panel(x,h+.776,z+.771,2.479,.114,.704,tint,wool,.051);
+     b.panel(x,h+.776,z+.771,2.479,.114,.704,cut<0?tint:cabins1042[cut][2],wool,.051);
      for(let q of S)b.panel(x+q*.562,h+.797,z-.916,1.044,.338,.667,cream,wool,.145,[-.178,0,.037*q]);
      if(n===9){
         m.panel(x,h+1.002,z-1.392,2.742,1.484,.158,teak,oak);
@@ -1051,7 +1051,7 @@ const Outlying10=(()=>{
            b.disc(x+a*1.611,h+.627,z-.973,.107,.241,linen,light,12);
            b.disc(x+a*1.611,h+.773,z-.973,.158,.046,copper,brushed,12);
            const u=x+a*2.853;
-           m.panel(u,h+.644,z-1.214,.058,1.193,2.586,bone,wool);
+           m.panel(u,h+.644,z-1.214,.058,1.193,2.586,cabins1042[cut][3],wool);
            bodyAt(u,z-1.214,.081,2.586,h,h+1.245,'wall')
         }
      }
@@ -1227,6 +1227,408 @@ const Outlying10=(()=>{
 
  // An open timber nave with a stone hearth. The prow extends into a
  // separate canvas terrace; neither of the sleeping tents shares its shell.
+ // Canvas interiors. The bed, public approach and seat camera never move.
+ // Each field folio is painted only when its own page is in the frustum.
+ const cabins1042=[
+   ['晴山织房','RIDGE WEAVES',0x1c6073,0xe7a85e,'绕线从浅色起头。山背的阴影留到最后一梭。'],
+   ['松针图志','FOREST NOTES',0x34564b,0xb6c593,'针叶沿一根细枝错落排开，树影从营帐的一面移到另一面。'],
+   ['潮汐航路','SOUNDINGS',0x264965,0x89beb3,'站在低潮的礁岸回望，西边两道白线之间就是进港航道。'],
+   ['余烬茶寮','EMBER TEA',0x823b35,0xd49a64,'把第一壶的热水留给茶杯，等壶壁上的水珠散去再注第二壶。']
+ ];
+ function cloth1042(k){
+    const [name,en,C,A]=cabins1042[k],hex=v=>'#'+v.toString(16).padStart(6,'0');
+    return R8.signTexture(640,406,(g,W,K)=>{
+       const gold='#edce92',ivory='#f8eed1',deep=hex(C),pale=hex(A);
+       const path=(color,fn,line=0)=>{g.fillStyle=g.strokeStyle=color;g.beginPath();fn();g.lineWidth=line||1;line?g.stroke():g.fill()};
+       const disk=(x,y,r,c,w)=>path(c,()=>g.arc(x,y,r,0,TAU),w);
+       const poly=(c,a,w)=>path(c,()=>a.forEach(([x,y])=>g.lineTo(x,y)),w);
+       g.fillStyle=deep;g.fillRect(0,0,W,K);
+       g.save();g.beginPath();g.rect(17,16,606,374);g.clip();
+       if(k===1){
+          disk(320,203,154,pale,1.8);disk(320,203,142,pale,1);
+          for(let j=0;j<3;j++){
+             g.save();g.translate(308,380);g.rotate([-.944,.18,.861][j]);
+             let h=[229,326,241][j];
+             for(let i=0;i<21;i++){
+                let t=(i+1)/22,x=34*sin(t*2.3),y=-h*t,length=(j===1?112:82)*(.28+.78*sin(t*PI));
+                for(let s of S)path(i%4===1?gold:ivory,()=>{
+                   g.moveTo(x,y);g.quadraticCurveTo(x+s*length*.66,y-11,x+s*length,y-73);
+                   g.quadraticCurveTo(x+s*length*.44,y-7,x,y+3)
+                })
+             }
+             path(gold,()=>{for(let i=0;i<=24;i++)g.lineTo(34*sin(i/24*2.3),-h*i/24)},4.3);g.restore()
+          }
+       }else if(k===2){
+          const shore=data.districts.small[9];
+          const xx=shore.map(p=>p[0]),zz=shore.map(p=>p[1]);
+          const X=.5*(min(...xx)+max(...xx)),Z=.5*(min(...zz)+max(...zz));
+          const scale=min(490/(max(...xx)-min(...xx)),291/(max(...zz)-min(...zz)));
+          for(let j=0;j<31;j++)poly('#f1edc638',[[j*21,0],[j*21,K]],.7);
+          for(let j=0;j<20;j++)poly('#f1edc638',[[0,j*21],[W,j*21]],.7);
+          for(let t of [1.365,1.247,1.157,1.076,1]){
+             const line=shore.map(([x,z])=>[320+(x-X)*t*scale,197+(z-Z)*t*scale]);
+             poly(t===1?pale:ivory,[...line,line[0]],t===1?0:1.1)
+          }
+          let x=320+(-450-X)*scale,y=197+(566-Z)*scale;
+          g.setLineDash([9,6]);poly(gold,[[0,13],[x-63,y-39],[x,y]],4);g.setLineDash([]);
+          disk(x,y,10,'#a44831');disk(x,y,5,ivory);
+          disk(92,312,48,ivory,1);for(let j=0;j<8;j++){
+            const a=TAU*j/8,l=j%2?28:47;
+            poly(j%2?ivory:gold,[[92-6*sin(a),312+6*cos(a)],[92+l*cos(a),312+l*sin(a)],[92+6*sin(a),312-6*cos(a)]])
+          }
+       }else{
+          const sky=g.createLinearGradient(0,0,0,K);sky.addColorStop(0,pale);sky.addColorStop(.62,ivory);sky.addColorStop(1,deep);
+          g.fillStyle=sky;g.fillRect(0,0,W,K);disk(k?211:402,126,64,k?gold:ivory);
+          for(let j=0;j<4;j++){
+            const p=[[0,K]];
+            for(let i=0;i<=100;i++)p.push([6.41*i,116+41*j+38*sin(i*.107+k+2*j)+21*cos(i*.249+j)+35*R8.noise(i*.201,29+j)]);
+            p.push([W,K]);poly(['#bd8454','#8d5944','#513e3c','#223739'][j],p)
+          }
+          if(k===0)for(let i=0;i<41;i++){
+             const x=i*16;poly(gold,[[x-8,337],[x,315],[x+8,337],[x,359]],i%2?1.4:0)
+          }else for(let i=0;i<44;i++){
+             const x=630*hash(i,k),y=315+65*hash(i,91);
+             poly(pale,[[x,y],[x+5+29*hash(i,71),y]],1.82)
+          }
+       }
+       g.restore();g.strokeStyle=gold;g.strokeRect(13,12,614,382);
+       g.globalAlpha=.115;for(let j=0;j<W;j+=3)g.fillRect(j,1,1,K);
+    },'雾松 · '+name+' 挂毯')
+ }
+ function outfit1042(s,x,z,H,k){
+   const [name,en,C,A,note]=cabins1042[k],m=s.m,g=atelier(s,name+' · 帐内细作',x,z,24);
+   const screen=(u,h,v,w,b,d,c,mat=oak)=>m.panel(x+u,H+h,z+v,w,b,d,c,mat);
+   const post=(a,b,r=.019,c=copper,M=brushed)=>g.pole([x+a[0],H+a[1],z+a[2]],[x+b[0],H+b[1],z+b[2]],r,c,M,7);
+   const v0=-2.754,wall=-3.936;
+   // End frame and the top seam enclose a shallow luggage bay.
+   bodyAt(x,z+v0,2.747,.166,H,H+1.814,'wall');
+   screen(0,.982,v0+.094,2.636,1.333,.039,C,wool);
+   for(let j=-6;j<=6;j++)screen(j*.195,1.363,v0+.145,.019,.536,.026,j%3?teak:copper);
+   screen(0,1.753,v0,2.837,.086,.211,tan);screen(0,1.711,v0+.107,2.552,.023,.036,linen,light);
+   for(let e of S){
+      for(let i=0;i<7;i++)screen(2.811*e,.598,-3.483+i*.337,.068,1.136,.054,teak);
+      screen(2.836*e,1.215,-2.526,.153,.077,2.583,teak);
+      screen(2.835*e,.083,-2.526,.145,.12,2.583,hardwood);
+      screen(2.836*e,.938,-2.526,.103,.036,2.573,copper,brushed);
+      g.bulb(x+e*.836,H+1.032,z-2.213,.29,.257,.187,e===1?A:C,wool,[-.271,.148*e,.089*e]);
+      const at=x+e*1.611,V=z-2.292;
+      turned(g,at,H+.789,V,[[.04,0],[.138,.037],[.104,.186],[.064,.244],[0,.251]],e===1?A:linen,wool);
+      g.disc(at,H+1.029,V,.069,.026,copper,brushed,16);
+      s.glow(at,H+.728,V+.084,.327);
+      for(let j=-7;j<=7;j++){
+         const u=.141*j;
+         g.panel(x+u,H+.834,z-.548+e*.267,.044,.006,.016,j%2?A:cream,wool)
+      }
+   }
+   for(let j=-9;j<=9;j++){
+      const u=j*.117;
+      g.panel(x+u,H+.836,z-.549,.055,.007,.155,j%3?A:linen,wool,0,[0,PI*.25,0]);
+      post([u,.805,-.189],[u+.012,.732,-.137],.006,A,wool)
+   }
+   const screenW=k===2?2.167:2.047,hh=screenW*406/640,cy=2.812;
+   if(k===2){
+      // A brass portlight, with the real island outline behind the bezel.
+      g.pole([x,H+cy,wall+z+.004],[x,H+cy,wall+z+.098],.903,spruce,ipe,44);
+      const eye=R8.printOn(g.parent,cloth1042(k),x,H+cy,z+wall+.118,1.503,1.503,0,false);
+      eye.geometry.dispose();eye.geometry=new T.CircleGeometry(.751,42);eye.geometry.parameters.width=1.51;
+      eye.material.emissiveMap=eye.material.map;eye.material.emissive.setHex(0x695d41);
+      for(let i of [0,1])g.hoop(x,H+cy,z+wall+.112,.754+.137*i,i===0?.056:.024,copper,brushed,'z',40);
+      for(let i=0;i<12;i++){
+         const t=TAU*i/12;
+         post([.844*cos(t),cy+.844*sin(t),wall+.098],[.844*cos(t),cy+.844*sin(t),wall+.137],.021)
+      }
+      for(let d of S){
+         post([d*.131,3.577,wall+.147],[d*1.793,1.109,wall+.154],.02,cream,wool);
+         for(let j=0;j<5;j++){
+            const u=.132+(j+1)*.239,h=3.574-(j+1)*.354;
+            g.face(xyz1042(u,h),xyz1042(u+.211,h-.317),xyz1042(u-.164,h-.473),xyz1042(u-.172,h-.469),j%2?clay:linen,wool)
+         }
+         function xyz1042(u,v){return [x+u*d,H+v,z+wall+.154]}
+      }
+   }else if(k===3){
+      // A round tea pavilion lamp pair carried by the back frame.
+      for(let d of S){
+         const u=1.657*d;
+         post([u,3.075,-2.105],[u,2.29,-2.105],.014);
+         turned(g,x+u,H+1.654,z-2.105,[[.09,0],[.194,.071],[.255,.201],[.264,.386],[.194,.558],[.087,.642]],0xffce88,light);
+         for(let j=0;j<7;j++)g.hoop(x+u,H+1.738+j*.079,z-2.105,.204+.061*sin(PI*j/6),.007,walnut,ipe,'y',17);
+         g.disc(x+u,H+1.646,z-2.105,.101,.031,hardwood,oak,11)
+      }
+      const w=3.062,ht=1.04,mat=cloth1042(k);
+      for(let i=-1;i<=1;i++){
+         const v=wall+.12-.047*i*i;
+         const im=R8.printOn(g.parent,mat,x+i*w/3,H+2.476-.106*i*i,z+v,w/3-.068,ht,0,false);
+         im.material.emissiveMap=mat;im.material.emissive.setHex(0x5f5143);
+         const u=im.geometry.attributes.uv;
+         for(let j=0;j<u.count;j++)u.setX(j,(u.getX(j)+i+1)/3);
+         screen(i*w/3,2.476-.106*i*i,v-.037,w/3-.021,ht+.067,.065,walnut)
+      }
+   }else{
+      const print=R8.printOn(g.parent,cloth1042(k),x,H+cy,z+wall+.119,screenW,hh,0,false);
+      print.material.emissiveMap=print.material.map;print.material.emissive.setHex(0x716455);
+      screen(0,cy,wall+.072,screenW+.102,hh+.102,.079,hardwood);
+      for(let j of S){
+         const h=cy+j*(.5*hh+.024);
+         post([-screenW*.53,h,wall+.126],[screenW*.53,h,wall+.126],.034,tan,oak);
+         post([j*screenW*.392,cy+hh/2,wall+.102],[.34*j,4.258,wall+.074],.01)
+      }
+   }
+   for(let d of S){
+      post([0,4.594,-3.806],[d*3.984,.69,-3.806],.052,teak,ipe);
+      if(k===0){
+         // Hung at two points. The woven returns narrow at the tieback
+         // and stop at the head of the berth, clear of the aisle.
+         const P=(u,v)=>{
+            const f=.3+.7*abs(v-.412)*2;
+            return [x+d*(1.806-.037*cos(u*TAU*6)*f),H+.159+v*2.411,z-1.895+(u-.5)*2.786*f*.719]
+         };
+         for(let j=0;j<36;j++)for(let i=0;i<10;i++){
+            const a=j/36,b=(j+1)/36,l=i*.1,r=(i+1)*.1;
+            g.face(P(a,l),P(b,l),P(b,r),P(a,r),i===4||i===1?A:j%9===0?C:bone,wool)
+         }
+         post([d*1.798,2.59,-3.173],[d*1.798,2.59,-.591],.039,tan,oak);
+         for(let j of [-3.159,-.631])post([d*1.798,2.59,j],[d*1.798,2.926,j],.014);
+         g.hoop(x+d*1.801,H+1.241,z-1.895,.34,.024,copper,brushed,'y',19);
+         bodyAt(x+d*1.806,z-1.895,.113,2.393,H+.138,H+2.606,'cloth')
+      }
+      if(k===1){
+         const u=x+1.747*d,b=z-.371;
+         turned(g,u,H,b,[[.15,0],[.226,.21],[.194,.432],[.213,.451],[.174,.447],[.144,.348]],0x9d6848,plain);
+         g.disc(u,H+.416,b,.184,.041,hardwood,ipe,14);
+         for(let i=0;i<9;i++){
+            const a=i*2.48,r=.219+.114*sin(i*1.7),h=.66+.471*hash(i,d+5);
+            const leaf=(t,v)=>{
+               const w=.091*sin(PI*t)*v;
+               return [u+r*t*cos(a)+w*sin(a),H+.431+h*t+.245*sin(t*PI)-abs(w)*.377,b+r*t*sin(a)-w*cos(a)]
+            };
+            for(let r=0;r<6;r++)for(let q of S)g.face(leaf(r/6,0),leaf(r/6,q),leaf((r+1)/6,q),leaf((r+1)/6,0),i%2?0x598157:0x2e695d,wool)
+         }
+         bodyAt(u,b,.46,.46,H,H+1.366,'planter')
+      }
+   }
+   // A closed ridge cap covers the original gap between the cloth panels.
+   screen(0,4.633,-.266,.181,.106,7.449,hardwood,ipe);
+   const hand=k===0||k===2?1:-1,U=x+hand*2.193,B=z+.622;
+   const h=k===3?.493:.759,W=k===3?1.168:.934,L=k===3?1.414:1.899;
+   for(let i of S){
+      g.panel(U,H+h*.47,B+i*(L/2-.16),W-.162,h-.066,.077,teak,oak);
+      g.panel(U,H+.084,B+i*(L/2-.16),W-.148,.069,.094,copper,brushed)
+   }
+   g.panel(U,H+.183,B,.077,.083,L-.212,hardwood,ipe);
+   m.panel(U,H+h-.046,B,W,.089,L,tan,oak,.037);
+   bodyAt(U,B,W,L,H,H+h+.175,'table');
+   const lampU=x-hand*2.136;
+   if(k===1){
+      // Plant press: laminated walnut leaves, four threaded clamp screws
+      // and a specimen held under a slightly raised glass lid.
+      g.panel(U,H+h+.037,B,W-.099,.074,.994,C,ipe,.021);
+      g.panel(U,H+h+.091,B,.679,.034,.866,linen,plain);
+      for(let i=0;i<8;i++){
+         const p=B-.35+.092*i;
+         post([hand*2.193,h+.112,p-z],[hand*2.193,h+.112,p-z+.095],.006,C,oak);
+         for(const e of S){
+            const w=.121+.099*sin(i*.471),v=U+e*w;
+            g.face([U,H+h+.113,p],[v,H+h+.117,p+.087],[v+.037*e,H+h+.115,p+.192],[U+.097*e,H+h+.115,p+.11],i%2?C:0x6e9559,wool)
+         }
+      }
+      g.panel(U,H+h+.136,B,.711,.017,.891,0xc9d9c8,R8.softGlass);
+      for(let d of S)for(let e of S){
+         g.disc(U+d*.317,H+h+.105,B+e*.431,.014,.195,copper,brushed,8);
+         g.disc(U+d*.317,H+h+.197,B+e*.431,.033,.024,gun,brushed,9)
+      }
+      turned(g,U,H+h,B-.694,[[.061,0],[.138,.051],[.095,.206],[.044,.284],[.039,.306]],spruce,plain);
+      for(let i=0;i<6;i++){
+         const d=i*2.41;
+         g.pipe([[U,H+h+.253,B-.696],[U+.045*cos(d),H+1.207,B-.696+.042*sin(d)],[U+.192*cos(d),H+1.268+.077*i,B-.691+.219*sin(d)]],.012,0x8e944a,wool,5,9)
+      }
+   }else if(k===2){
+      const chart=R8.printOn(g.parent,cloth1042(k),U,H+h+.009,B-.181,.903,.582,PI/2,false,-PI/2);
+      chart.material.emissiveMap=chart.material.map;chart.material.emissive.setHex(0x524739);
+      for(let d of S)g.pole([U-.361,H+h+.034,B-.181+d*.459],[U+.361,H+h+.034,B-.181+d*.459],.035,tan,oak,12);
+      g.disc(U,H+h+.036,B+.631,.169,.072,copper,brushed,23);
+      g.disc(U,H+h+.078,B+.631,.152,.021,C,plain,23);
+      for(let j=0;j<12;j++){
+         const t=TAU*j/12;
+         g.panel(U+.129*sin(t),H+h+.091,B+.631+.129*cos(t),.009,.004,.03,linen,plain,0,[0,t,0])
+      }
+      g.panel(U,H+h+.1,B+.631,.025,.014,.216,clay,brushed,0,[0,.473,0]);
+      g.pipe([[U+.101,H+h+.017,B-.857],[U-.103,H+h+.013,B-.794],[U-.241,H+h+.015,B-.826]],.023,cream,wool,6,9)
+   }else if(k===3){
+      teaware(g,U,H+h,B);
+      for(let i of S){
+         const Z=B+.484*i;
+         g.disc(U,H+h+.137,Z,.125,.274,i>0?C:lagoon,brushed,16);
+         g.disc(U,H+h+.277,Z,.134,.024,copper,brushed,16);
+         g.disc(U,H+h+.288,Z,.043,.019,hardwood,ipe,10)
+      }
+   }else{
+      const xm=U+.241;
+      for(const d of S){
+         g.panel(xm,H+h+.435,B+.688*d,.069,.887,.073,teak,ipe);
+         g.pole([U-.196,H+h,B+d*.688],[xm,H+h+.541,B+d*.688],.022,copper,brushed,7);
+         g.pole([xm,H+h+.426+d*.39,B-.761],[xm,H+h+.426+d*.39,B+.761],.045,tan,oak)
+      }
+      for(let j=-11;j<=11;j++){
+         const v=B+j*.055;
+         g.pole([xm,H+h+.034,v],[xm,H+h+.815,v],.007,cream,wool,5)
+      }
+      for(let j=0;j<12;j++){
+         const v=H+h+.065+j*.042;
+         g.panel(xm-.016,v,B,.02,.043,1.271,[C,tan,cream,spruce][Math.floor(j/3)],wool);
+         for(let n=-3;n<=3;n++)if(j%3===1)g.panel(xm-.032,v,B+n*.162,.012,.042,.068,linen,wool,0,[.415,0,0])
+      }
+      for(let i=-1;i<=1;i++){
+         const v=B+i*.354;
+         g.disc(U-.196,H+h+.098,v,.098,.196,i===0?spruce:C,wool,16);
+         for(let d of [0,.196])g.disc(U-.196,H+h+.011+d,v,.113,.023,tan,ipe,19)
+      }
+      bodyAt(xm,B,.106,1.476,H+h,H+h+.893,'loom')
+   }
+   const side=-hand,seat=lampU,back=B+.176;
+   m.panel(seat,H+.227,back,.846,.406,1.824,hardwood,ipe,.042);
+   m.panel(seat,H+.503,back,.864,.181,1.829,k===3?tan:C,wool,.071);
+   g.panel(seat+side*.331,H+.673,back,.184,.511,1.813,A,wool,.08,[.011,0,-side*.11]);
+   g.panel(seat,H+.736,back-.511,.373,.347,.389,linen,wool,.133,[-.231,.15,-.218]);
+   bodyAt(seat+side*.027,back,.924,1.838,H,H+.923,'seat');
+   const on=x+side*2.515;
+   g.disc(on,H+.036,z+2.138,.221,.072,hardwood,ipe,17);
+   g.disc(on,H+.709,z+2.138,.02,1.373,copper,brushed,8);
+   turned(g,on,H+1.174,z+2.138,[[.141,0],[.192,.077],[.166,.364],[.103,.471],[0,.471]],0xffe9b8,light);
+   bodyAt(on,z+2.138,.413,.414,H,H+1.649,'post');
+   for(let i of S)post([i*.343,4.216,3.382],[i*.343,3.776,3.382],.012);
+   g.panel(x,H+3.839,z+3.379,1.223,.369,.057,C,ipe);
+   s.label(x,H+3.842,z+3.413,name,en,1.061);
+   s.use(x+hand*1.291,z+1.744,name+' · 看手艺',()=>{
+      const view={title:name,kind:'isleSeat10',zoom:false};
+      view.buttons=[['KeyC','细看',()=>{view.zoom=!view.zoom;optics.reset()}],['Space','留影',()=>Trips.snapshot('雾松屿 · '+name)],['KeyE','离开',()=>Trips.leave(true)]];
+      view.tick=()=>Trips.status(name,note);
+      view.lens=()=>Trips.gaze(s.eye(x+hand*1.279,H+1.43,z+1.442),s.eye(U,H+h+(k===0?.358:.107),B),view.zoom?39:64);
+      return Trips.begin(view)
+   },1.01,H);
+   s.glow(on,H+1.277,z+2.019,.43);
+   g.end()
+ }
+ // Fold screens use the floor's own frame and a continuous bottom bar,
+ // while the spacing between slats opens up at eye level.
+ function slats1042(s,x,z,len,H,c){
+   const {m,b}=s;
+   for(let i of S){
+      m.panel(x,s.H+H*.5,z+i*len*.5,.124,H,.119,teak,oak);
+      b.panel(x,s.H+.179,z+i*len*.5,.149,.349,.141,copper,brushed)
+   }
+   for(let t of [.238,H-.072]){
+      m.panel(x,s.H+t,z,.179,.132,len+.253,c,ipe)
+   }
+   b.panel(x,s.H+H-.157,z,.064,.027,len-.055,cream,light);
+   const N=Math.ceil(len/.157);
+   for(let j=1;j<N;j++){
+      const v=z+len*(j/N-.5);
+      m.panel(x,s.H+H*.5+.068,v,.119,H-.391,.044,j%4?tan:c,oak,0,[0,.322*sin(PI*j/N),0]);
+   }
+   bodyAt(x,z,.194,len+.191,s.H,s.H+H,'screen')
+ }
+ function hearth1042(s){
+   const {m,H}=s,b=atelier(s,'雾松 · 林下共餐与备柴台',0,0,34);
+   // Indexed firewood bins separated from the pan and chimney. The ash
+   // shovel and fork have independent handles hung from the end bracket.
+   const X=-5.171,Z=-5.701;
+   for(let j of [-1,0,1]){
+      const x=X+1.424*j;
+      m.panel(x,H+1.164,Z,.127,2.328,1.16,hardwood,ipe);
+      for(let y of [.183,.973,1.634,2.35])m.panel(x-.008,H+y,Z,.161,.147,1.186,copper,brushed)
+   }
+   for(let y of [.183,.973,1.634,2.35]){
+      m.panel(X,H+y,Z,3.132,.132,1.093,teak,oak);
+      b.panel(X,H+y-.071,Z+.474,2.883,.036,.056,cream,light)
+   }
+   for(let j=0;j<2;j++)for(let k=0;k<2;k++)for(let i=0;i<5;i++){
+      const x=X+(j-.5)*1.424+.233*(i-2);
+      for(let m=0;m<2;m++){
+         const y=H+.371+.783*k+.211*m,r=.084+.025*hash(i+j,m+k);
+         const f=Z+.471+.085*sin(2.741*i+j+m);
+         b.pole([x,y,Z-.481],[x,y,f],r,(i+m)%2?hardwood:walnut,ipe,9);
+         b.pole([x,y,f],[x,y,f+.01],r*.849,tan,oak,10);
+         b.pole([x,y,f+.01],[x,y,f+.013],r*.53,(j+i)%3?0xc1966b:0xa37747,oak,10)
+      }
+   }
+   for(let i of [-1,1]){
+      const x=X+.751*i;
+      turned(b,x,H+1.704,Z,[[.189,0],[.37,.096],[.419,.333],[.373,.404],[.361,.375],[.232,.086]],tan,oak);
+      for(let j=0;j<4;j++)b.hoop(x,H+1.837+j*.059,Z,.378+.014*j,.017,hardwood,ipe,'y',16)
+   }
+   bodyAt(X,Z,3.131,1.166,H,H+2.441,'shelf');
+   for(let j=0;j<3;j++){
+      const x=X+1.816+.218*j;
+      m.pole([x,H+.194,Z],[x,H+1.544,Z],.026,gun,brushed,8);
+      b.hoop(x,H+1.582,Z,.066,.014,copper,brushed,'z',14);
+      b.panel(x,H+.221,Z,.144,.269,.079,gun,brushed,.022)
+   }
+   m.panel(X+1.871,H+1.566,Z-.069,1.024,.091,.136,teak,oak);
+   bodyAt(X+1.996,Z,.661,.214,H,H+1.653,'rack');
+   // South-east family table. Its two bench ends face the fire. The
+   // aisle between here and the counter remains clear at both ends.
+   const x=5.315,z=2.349;
+   slats1042(s,2.842,4.043,1.689,2.312,0x315954);
+   trimRug(s,x,z,4.142,4.318,0x967c62);
+   for(let d of S){
+      const u=x+1.312*d;
+      m.panel(u,H+.278,z,.619,.438,2.776,walnut,ipe,.074);
+      m.panel(u,H+.522,z,.689,.137,2.852,d===1?spruce:clay,wool,.061);
+      m.panel(u+.304*d,H+.684,z,.119,.779,2.802,tan,oak,.042);
+      for(let j of S)b.panel(u+.197*d,H+.851,z+j*.69,.208,.521,1.267,j>0?bone:0xb1b29d,wool,.094,[.031,0,.158*d]);
+      bodyAt(u,z,.716,2.817,H,H+1.122,'seat');
+      m.panel(x,H+.407,z+d*.994,1.036,.761,.129,hardwood,ipe);
+      m.panel(x,H+.09,z+d*.994,1.201,.139,.161,copper,brushed);
+      s.use(u,4.418,d<0?'东席 · 围炉小坐':'西席 · 围炉小坐',s.rest(u,z,'雾松 · 围炉小坐',d*PI/2),1.212)
+   }
+   m.panel(x,H+.83,z,1.388,.123,3.228,tan,oak,.052);
+   m.panel(x,H+.893,z,.537,.009,3.018,0xa35d3e,wool);
+   bodyAt(x,z,1.378,3.209,H,H+.9,'table');
+   for(let j of [-1,1]){
+      teaware(b,x,H+.899,z+.766*j);
+      for(let k=0;k<3;k++){
+        const u=x+j*.419,v=z+j*1.261;
+        turned(b,u,H+.893+k*.034,v,[[0,0],[.093,0],[.166,.033],[.176,.048],[.173,.056],[.116,.026],[0,.019]],cream,plain)
+      }
+   }
+   turned(b,x,H+.9,z,[[.093,0],[.142,.017],[.176,.199],[.087,.256],[.053,.301],[.047,.31]],0x37595d,plain);
+   for(let j=0;j<6;j++){
+      const a=j*2.4;
+      b.pipe([[x,H+1.167,z],[x+.03*sin(a),H+1.268,z],[x+.194*sin(a),H+1.46+.122*hash(0,j),z+.202*cos(a)]],.012,spruce,oak,5,7);
+      b.bulb(x+.194*sin(a),H+1.462+.122*hash(0,j),z+.202*cos(a),.066,.085,.049,j%2?clay:0xebc27b,wool)
+   }
+   for(let i=0;i<2;i++)pendant(s,x,z-.882+i*1.72,5.236,2.494+.237*i,.351);
+   m.panel(x,H+5.151,z,.201,.204,4.361,teak,oak);
+   for(let j of [-1,1])pendant(s,j*2.014,1.348,5.126,1.619,.48);
+   // Rounding corner on the oven side. The long dough board leaves
+   // the hot side to the cook and a clear floor at the hearth control.
+   for(let i of S){
+      const u=2.654*i,v=-1.498;
+      for(let d of S){
+         m.panel(u,H+.423,v+.486*d,.881,.819,.089,teak,oak);
+         m.panel(u,H+.141,v+.486*d,.942,.075,.137,copper,brushed)
+      }
+      m.panel(u,H+.857,v,1.115,.102,1.501,tan,oak,.044);
+      bodyAt(u,v,1.12,1.509,H,H+.938,'board');
+      if(i===1){
+         b.panel(u,H+.931,v,.741,.044,.951,hardwood,oak,.022);
+         for(let j=-1;j<=1;j++){
+            b.bulb(u,H+1.051,v+j*.279,.256,.112,.123,0xd6a666,plain);
+            for(let k of [-1,0,1])b.panel(u+.113*k,H+1.15-.021*abs(k),v+j*.279,.027,.012,.102,linen,plain,0,[0,.371,.197*k])
+         }
+         b.pole([u+.418,H+.965,v-.616],[u+.418,H+.965,v+.616],.048,teak,oak,11);
+         b.pole([u+.418,H+.966,v-.384],[u+.418,H+.966,v+.384],.077,0xdfb878,oak,16)
+      }else{
+         for(let j of [-1,0,1]){
+            const h=H+.913+.047*(j+1);
+            turned(b,u,h-.047*(j+1),v+.416*j,[[0,0],[.097,0],[.158,.069],[.159,.219],[.128,.277],[.097,.348],[.087,.366]],j?lagoon:0xb87152,plain);
+            b.disc(u,H+1.293,v+.416*j,.1,.029,copper,brushed,17)
+         }
+      }
+   }
+   s.glow(-5.21,H+2.006,-4.446,.78);b.end()
+ }
+
  function camp(){
     const s=make(9,'雾松屿','松火营地',-450,566,1,82,1.793,0x4c6c5a);
     const {far,m,b,H,solid,slab,label,lamp,glow,bench,tree,track,pot,zone,eye}=s;
@@ -1305,6 +1707,7 @@ const Outlying10=(()=>{
       ['bread','milk','meal','coffee','berry'],['营地厨房 · 海鲜套餐','restaurant']);
     let heat=.474;
     moving.push([s,t=>{flame.scale.y=(.46+.99*heat)*(1+.187*sin(t*11)+.071*cos(15*t));skillet.rotation.x=.025*sin(t*1.93)}]);
+    hearth1042(s);
     s.play='添柴或调小风门，保持烤架温度。';s.note='松木火塘前试一炉烤饼。营帐在左右两条木径尽头。';
     s.start=()=>{
       heat=.375;
@@ -1347,7 +1750,7 @@ const Outlying10=(()=>{
           m.panel(x+side*4.341,deck+.028,z+3.42,.555,.056,.733,teak,oak)
        }
        b.panel(x,deck+.014,z+1.835,3.66,.006,1.807,k%2?0x9ea799:0xb8b199,wool);
-       s.bed(x,z-1.319,deck);s.use(x,z+3.218,'营地 · 选择天色',()=>IslandClock.menu(),1.049,deck);
+       outfit1042(s,x,z,deck,k);s.bed(x,z-1.319,deck,k);s.use(x,z+3.218,'营地 · 选择天色',()=>IslandClock.menu(),1.049,deck);
        m.pole([x,deck+4.672,z-4.279],[x,deck+4.672,z+4.022],.096,walnut,oak);
        m.panel(x,deck+4.116,z+3.241,.022,1.177,.022,gun,brushed);
        b.disc(x,deck+3.363,z+3.241,.204,.336,cream,light,9);glow(x,deck+3.31,z+3.23)
@@ -1557,6 +1960,418 @@ const Outlying10=(()=>{
 
  // North inlet: a limewash windmill, a raised gabled workshop and its
  // fenced grazing meadow. Sails turn above head height even at the low tip.
+ // Two sets of sixteen treads in a single opening. Coordinates are in
+ // the farm's existing frame. Local +X is the sheltered entrance and
+ // +Z is the plane swept by the sails. The mill never clips the footpath.
+ function grainHouse1042(s,cx,cz,section,sails){
+   const {m,far,H}=s,near=atelier(s,'青牧屿 · 石磨、筛具和钟轮',cx,cz,37);
+   const kiln=0x694936,green=0x285552,flax=0xe7c995,pearl=0xf8eedb,iron=0x36444a,bronze=0xbb8c54;
+   const radAt=h=>{
+      const j=section.findIndex(p=>p[0]>h);
+      if(j<1)return section.at(-1)[1];
+      const [low,a]=section[j-1],[high,b]=section[j];return L(a,b,(h-low)/(high-low))
+   };
+   const lifts=[0,3.68,7.36],level=k=>H+lifts[k],at=(u,v,k=0)=>s.pt(cx+u,cz+v,level(k));
+   const point=(u,h,v)=>[cx+u,H+h,cz+v],pt=(t,h,i=0)=>point((radAt(h)-i)*cos(t),h,(radAt(h)-i)*sin(t));
+   const box=(u,v,w,d,h,a,key='cabinet',rot=0)=>bodyAt(cx+u,cz+v,w,d,H+h,H+a,key,rot/rad);
+   const beam=(g,p,q,w,h,c=teak,mat=oak)=>timber(g,p,q,w,h,c,mat);
+   const pin=(g,p,q,w=.021,c=bronze,mat=brushed,k=8)=>g.pole(p,q,w,c,mat,k);
+   const circle=(g,r,h,t,c,mat=brushed,N=44,x=0,z=0)=>g.disc(...point(x,h,z),r,t,c,mat,N);
+   const N=32,dt=TAU/N,reveal=.267;
+   let cap;const door=[.0,2.82],glazing=glassAt(s,cx,cz,5.6,5.6,14);
+   const side=(g,a,b,l,h,i,color,mat)=>g.face(pt(a,l,i),pt(a,h,i),pt(b,h,i),pt(b,l,i),color,mat);
+   function jamb(a,l,h){
+      far.face(pt(a,l),pt(a,h),pt(a,h,reveal),pt(a,l,reveal),tan,oak);
+      beam(m,pt(a,l,.103),pt(a,h,.103),.268,.104,teak)
+   }
+   function sill(a,b,h,thick,color,mat,depth=.31){
+      far.face(pt(a,h),pt(b,h),pt(b,h,reveal),pt(a,h,reveal),color,mat);
+      beam(m,pt(a,h,.121),pt(b,h,.121),depth,thick,color,mat)
+   }
+   function stoneBay(a,b,l,h,k){
+      if(h-l<.001)return;
+      const rows=Math.ceil((h-l)/1.38);
+      for(let i=0;i<rows;i++){
+         const low=L(l,h,i/rows),high=L(l,h,(i+1)/rows);
+         const color=high<.854?0x9c9484:low>12.383?walnut:k%3===1?0xe9dfcb:cream;
+         side(far,a,b,low,high,0,color,low>12.383?ipe:stone);
+         side(m,b,a,low,high,reveal,low>12.383?hardwood:0xe9ddbf,low>12.383?oak:stone);
+         const p=pt(a,(low+high)*.5,.13),q=pt(b,(low+high)*.5,.13);
+         railBody([p[0],p[2]],[q[0],q[2]],reveal+abs(radAt(low)-radAt(high)),H+low,H+high,'wall')
+      }
+   }
+   for(let j=0;j<N;j++){
+      const a=j*dt,b=a+dt;
+      for(let k=0;k<3;k++){
+         const low=lifts[k],high=k===2?12.39:lifts[k+1];
+         const open=k===0&&(j===31||j===0);
+         const bay=k===0?[3,4,9,10,15,16,27,28]:k===1?[0,1,5,6,10,11,15,16,21,22,26,27,30,31]:[0,1,4,5,10,11,15,16,20,21,26,27,30,31];
+         const slot=bay.includes(j);
+         if(open||slot){
+            const h=open?door[0]:low+.917,t=open?door[1]:low+2.68;
+            stoneBay(a,b,low,h,j);stoneBay(a,b,t,high,j);
+            sill(a,b,t,.115,hardwood,oak);
+            if(open){if(j===31)jamb(a,h,t);else jamb(b,h,t)}
+            else{
+               sill(a,b,h,.089,teak,oak,.39);
+               side(far,a,b,h,t,.124,0x9bc8c7,glazing);
+               jamb(a,h,t);if(!bay.includes((j+1)%N))jamb(b,h,t);
+               beam(m,pt(a,h+1.248,.124),pt(b,h+1.248,.124),.095,.046,green,brushed);
+               beam(m,pt((a+b)/2,h,.15),pt((a+b)/2,t,.15),.051,.051,green,brushed);
+               const A=pt(a,h+.805,.131),B=pt(b,h+.805,.131);
+               railBody([A[0],A[2]],[B[0],B[2]],.256,H+h,H+t,'glass')
+            }
+         }else stoneBay(a,b,low,high,j);
+         if(!open)side(far,a,b,low+.089,low+.183,-.026,green,ipe);
+         if(!open){
+            sill(a,b,high-.133,.197,teak,oak,.383);
+            if(j%2===0)beam(m,pt(a,low+.012,.282),pt(a,high-.137,.282),.142,.167,hardwood)
+         }
+      }
+      for(const [l,h] of [[12.39,14.2],[14.2,16.04],[16.04,18.063]]){
+         side(far,a,b,l,h,0,l>13?0x3d5b54:walnut,l>13?brushed:ipe);
+         if(j%2===0)pin(far,pt(a,l,-.013),pt(a,h,-.013),.042,bronze);
+         const p=pt(a,l),q=pt(b,l),r=pt(a,h),u=pt(b,h);
+         // The cap is an inaccessible pitched roof. Follow each face.
+         if(!cap)cap=roofSheet(s,.17);
+         cap(p,q,u,r)
+      }
+   }
+   circle(far,.198,18.086,.101,bronze);circle(m,radAt(12.39),12.316,.174,hardwood,ipe);
+   for(let i=-8;i<=8;i++){const z=i*.472;box(0,z,2*sqrt(max(.05,radAt(12.39)**2-z*z)),.473,12.229,12.39,'roof')}
+   box(0,0,.372,.372,18.011,18.137,'roof');
+   // A second, low arc landing joins the old speed lever and the east
+   // threshold. Leave the full sweep in front of the rotor unoccupied.
+   s.track(cx,5.692,cx+6.944,5.692,2.127,ipe,tan);
+   s.track(cx+6.944,5.692,cx+6.944,cz,2.127,ipe,tan);
+   s.slab(cx+6.067,cz,3.65,2.274,H,ipe,tan,.163);
+   for(let d of S){
+      const v=d*.942;
+      m.panel(...point(5.356,1.362,v),.312,2.724,.14,hardwood,oak);
+      m.panel(...point(5.529,1.395,v),.037,2.631,.037,bronze,brushed);
+      m.panel(...point(5.511,2.586,v*.743),.21,.075,.229,pearl,light);
+      // Fixed, drawn-back oak leaves and bronze strap hinges.
+      const turn=d*.307;
+      m.panel(...point(5.211,1.324,d*1.504),.122,2.647,.926,green,ipe,.028,[0,-turn,0]);
+      for(let h of [.289,2.189])m.panel(...point(5.284,h,d*1.505),.033,.092,.921,bronze,brushed,0,[0,-turn,0]);
+      box(5.211,d*1.504,.159,.94,0,2.65,'door',-turn)
+   }
+   m.panel(...point(5.536,3.194,0),.138,.664,2.647,green,ipe,.044);
+   s.label(cx+5.608,H+3.195,cz,'青牧磨坊','GRAIN   /   WIND',2.009,PI/2);
+   for(let i=-5;i<=5;i++)m.panel(...point(6.188,2.833,i*.227),1.381,.091,.218,i%2?teak:tan,oak,0,[0,0,-.091]);
+   for(let d of S)beam(m,point(5.461,2.178,d*.983),point(6.438,2.804,d*.983),.109,.114,teak);
+   box(6.186,0,1.434,2.487,2.703,2.961,'roof');
+   s.glow(cx+5.842,H+2.627,cz);
+   // Cut a real stair well. The walkable flags and each finished floor
+   // strip are co-located. Keep both ends open on every landing.
+   const half=2.29,F=-1.894,W=1.428,B=F-W*.5,A=F+W*.5;
+   // A continuous stone footing buries the exposed ends of the floor
+   // in the grass. Its cap is recessed beneath the entry boards.
+   circle(far,5.692,-.175,.318,0xa8997b,stone,64);
+   circle(far,5.68,-.058,.054,green,ipe,64);
+   for(let k=0;k<3;k++){
+      const h=lifts[k],R=radAt(h)-.061;
+      const L0=Math.ceil((R+B)/.344),L1=Math.ceil((R-A)/.344);
+      const slab=(lo,hi,u,v)=>{
+        if(hi-lo<.004||v-u<.004)return;
+        const w=hi-lo,d=v-u,x=(hi+lo)/2,z=(u+v)/2;
+        const arcWidth=z=>sqrt(max(0,R*R-z*z)),edge=(z,t,r)=>point(r===0?(lo<0?-arcWidth(z):lo):(hi>0?arcWidth(z):hi),t,z);
+        far.face(edge(u,h,0),edge(v,h,0),edge(v,h,1),edge(u,h,1),k?tan:0xcca97e,ipe);
+        far.face(edge(u,h-.19,0),edge(u,h-.19,1),edge(v,h-.19,1),edge(v,h-.19,0),hardwood,ipe);
+        box(x,z,w,d+.001,h-.19,h,'slab');
+        const xn=lo<0?-arcWidth(u+.018):lo,xp=hi>0?arcWidth(u+.018):hi;
+        near.panel(...point(.5*(xn+xp),h+.001,u+.018),xp-xn,.003,.014,walnut,ipe);
+        if(w>3&&abs(z)<R-.45)for(let j of [-1,1])near.disc(...point(x+j*w*.365,h+.003,u+.163),.012,.004,bronze,brushed,6)
+      };
+      for(const [z1,z2,count] of [[-R,B,L0],[B,A,5],[A,R,L1]])for(let i=0;i<count;i++){
+         const u=L(z1,z2,i/count),v=L(z1,z2,(i+1)/count),r=sqrt(max(0,R*R-((u+v)*.5)**2));
+         if(k&&z1===B){slab(-r,-half,u,v);slab(half,r,u,v)}
+         else slab(-r,r,u,v)
+      }
+      if(k){
+         for(let d of S)far.panel(...point(d*half,h-.096,F),.031,.193,W,walnut,oak);
+         for(let d of [B,A]){
+            m.panel(...point(0,h-.143,d),4.64,.291,.125,kiln,ipe);
+            m.panel(...point(0,h+.046,d),4.59,.091,.143,bronze,brushed);
+            pin(m,point(-half,h+1.047,d),point(half,h+1.047,d),.055,teak,oak);
+            for(let i=0;i<=14;i++){
+               const x=L(-half,half,i/14);
+               pin(m,point(x,h,d),point(x,h+1.063,d),i%7?.014:.044,i%7?iron:bronze)
+            }
+            box(0,d,half*2,.108,h-.296,h+1.082,'rail')
+         }
+      }
+      const ceiling=k===2?12.218:h+3.481;
+      for(let j=0;j<16;j++){
+         const a=j*PI/8,u=radAt(ceiling)-.219;
+         if(k<2&&sin(a)<-.145)continue;
+         beam(m,point(.181*cos(a),ceiling-.086,.181*sin(a)),point(u*cos(a),ceiling-.086,u*sin(a)),.167,.177,kiln);
+         if(j%3===0){
+            const x=(u-.714)*cos(a),z=(u-.714)*sin(a);
+            pendant(s,cx+x,cz+z,ceiling-.162,k===2?1.57:.489,.246)
+         }
+      }
+      s.glow(cx+1.713,H+h+2.638,cz+.441,.733)
+   }
+   for(let k=0;k<2;k++){
+      const h=lifts[k],N=16,dx=2*half/N,dy=3.68/N;
+      for(let j=0;j<N;j++){
+         const u=-half+(j+.5)*dx,y=h+(j+1)*dy;
+         m.panel(...point(u,y-.053,F),dx+.011,.106,W,teak,oak);
+         m.panel(...point(u-dx*.445,y-dy*.54,F),.038,dy,W-.081,kiln,ipe);
+         near.panel(...point(u-dx*.416,y+.002,F),.027,.006,W-.14,j%4?bronze:pearl,j%4?brushed:light);
+         box(u,F,dx+.004,W,y-dy-.023,y,'stair')
+      }
+      for(const d of [B,A]){
+         beam(m,point(-half,h+.062,d),point(half,h+3.732,d),.103,.238,walnut);
+         for(let j=0;j<=8;j++){
+            const x=half*(j/4-1),y=h+j*dy*2;
+            pin(m,point(x,y,d),point(x,y+1.042,d),.028,iron);
+            if(j<8)box(x+dx,d,2*dx+.004,.102,y-.036,y+1.521,'rail')
+         }
+         pin(m,point(-half,h+1.064,d),point(half,h+4.744,d),.051,teak,oak);
+         pin(m,point(-half,h+.713,d),point(half,h+4.393,d),.016)
+      }
+   }
+   // Common power train, with the sail axle, brake wheel and the
+   // lantern pinion in mesh. A sliding shoe feeds the millstone below.
+   const metal=brushed,oat=0xd9ac69;
+   const rotor=(name,x,h,z)=>{
+      const node=group(name,s.zone,cx+x,H+h,cz+z),q=model(node,false);
+      visibility(node,s.hub.x+cx+x,H+h,s.hub.z+cz+z,64);return {node,q}
+   };
+   function wheel(q,r,teeth,back=false){
+
+      const band=(R,t,w,c)=>q.hoop(0,0,0,R,t,c,w,back?'z':'y',36);
+      const block=(x,y,z,w,h,d,a,c)=>q.panel(x,back?-z:y,back?y:z,w,h,d,c,oak,0,
+        back?new T.Quaternion().setFromAxisAngle(new V(1,0,0),PI/2).multiply(new T.Quaternion().setFromAxisAngle(Y,a)):[0,a,0]);
+      for(let j=0;j<4;j++)block(0,0,0,.076,.091,r*1.82,j*PI/4,hardwood);
+      band(r*.89,.059,oak,teak);band(r*.82,.026,metal,bronze);
+      for(let i=0;i<teeth;i++){
+         const a=i*TAU/teeth;
+         block(r*.997*sin(a),0,r*.997*cos(a),r*2.37/teeth,.096,.134,a,i%6?tan:teak)
+      }
+      pin(q,back?[0,0,-.127]:[0,-.127,0],back?[0,0,.127]:[0,.127,0],.159,bronze,metal,16)
+   }
+   const drive=rotor('青牧 · 榫齿与制动轮',0,10.618,2.009),cog=rotor('青牧 · 立轴冠轮',0,10.008,1.128);
+   wheel(drive.q,.582,24,true);wheel(cog.q,.861,36);drive.q.end();
+   cog.q.disc(0,-3.703,0,.127,7.438,tan,oak,13);
+   for(let i of S)cog.q.panel(i*.131,-3.703,0,.017,7.408,.029,teak,ipe);
+   for(let y of [3.182,3.886,6.94,7.755,9.415])cog.q.disc(0,y-10.008,0,.166,.121,copper,brushed,16);
+   cog.q.end();
+   pin(m,point(0,10.618,1.669),point(0,10.618,5.963),.157,walnut,ipe,18);
+   for(let z of [1.836,2.324,3.33,4.086]){
+      pin(m,point(0,10.618,z-.089),point(0,10.618,z+.089),.19,bronze,metal,17)
+   }
+   for(let d of S){
+      beam(m,point(d*1.127,7.36,2.67),point(d*1.127,10.236,2.67),.217,.218,kiln);
+      box(d*1.127,2.67,.231,.231,7.36,10.29,'post');
+      beam(m,point(d*1.127,9.425,2.67),point(d*.416,10.226,2.67),.159,.164,teak)
+   }
+   m.panel(...point(0,10.293,2.67),2.562,.224,.293,tan,oak);
+   m.panel(...point(0,10.47,2.67),.626,.136,.348,bronze,metal,.034);
+   box(0,2.67,2.543,.311,10.174,10.493,'beam');
+   box(0,2.818,.371,2.435,10.397,10.837,'beam');
+   box(0,2.000,1.391,.154,9.941,11.298,'gear');
+   box(0,1.128,1.871,1.875,9.843,10.166,'gear');
+   const mill=rotor('青牧 · 辐沟石轮',0,.949,1.128);
+   mill.q.disc(0,0,0,1.058,.219,0xa69c8c,stone,44);
+   mill.q.disc(0,.004,0,1.066,.036,bronze,metal,44);
+   for(let i=0;i<24;i++){
+      const a=i*TAU/24;
+      mill.q.panel(.722*sin(a),.113,.722*cos(a),.021,.006,.599,kiln,ipe,0,[0,a-.132,0]);
+      if(i%3===0)mill.q.disc(.911*sin(a),.115,.911*cos(a),.019,.017,bronze,metal,7)
+   }
+   mill.q.disc(0,.137,0,.439,.056,iron,metal,23);
+   mill.q.disc(0,.731,0,.126,1.529,tan,oak,12);
+   for(let d of S)mill.q.panel(d*.124,.731,0,.017,1.514,.029,teak,ipe);
+   for(let y of [.191,1.222]){
+      mill.q.disc(0,y,0,.168,.116,bronze,metal,14)
+   }
+   mill.q.end();
+   circle(m,1.113,.14,.28,hardwood,ipe,36,0,1.128);
+   circle(m,1.074,.543,.536,0xbeb2a1,stone,36,0,1.128);
+   circle(m,1.104,.782,.056,teak,oak,36,0,1.128);
+   for(let i=0;i<16;i++){
+      const a=i*TAU/16;
+      near.panel(...point(1.074*sin(a),.552,1.128+1.074*cos(a)),.046,.406,.027,0x988977,stone,0,[0,a,0])
+   }
+   // The hopper narrows into the feed shoe. Its boards have a thickness,
+   // with lateral uprights and a shallow grain surface just below the rim.
+   for(let d of S){
+      beam(m,point(d*1.087,.21,1.132),point(d*1.087,1.946,1.132),.115,.112,teak);
+      beam(m,point(d*1.087,1.92,1.132),point(d*.618,1.92,1.132),.115,.12,walnut);
+      const edge=(p,t)=>point(d*(.211+.471*t),1.29+.713*t,1.128+p*(.221+.364*t));
+      for(let i=0;i<5;i++){
+         const l=i*.2,u=l+.198;
+         m.face(edge(-1,l),edge(1,l),edge(1,u),edge(-1,u),i===3?hardwood:teak,ipe);
+         const end=(e,t)=>point(e*(.211+.471*t),1.29+.713*t,1.128+d*(.221+.364*t));
+         m.face(end(-1,l),end(1,l),end(1,u),end(-1,u),i===3?walnut:tan,oak)
+      }
+      beam(m,edge(-1,1),edge(1,1),.073,.067,hardwood);
+      beam(m,point(-.717,2.003,1.128+d*.584),point(.717,2.003,1.128+d*.584),.073,.067,hardwood);
+      for(let j of S)pin(near,edge(j,0),edge(j,1),.022)
+   }
+   m.panel(...point(0,1.886,1.128),1.211,.036,1.04,oat,wool);
+   for(let j=0;j<42;j++){
+      const a=j*2.4,r=.232+.292*hash(j,431);
+      near.bulb(...point(r*sin(a),1.907,1.128+.824*r*cos(a)),.022,.011,.047,j%2?flax:oat,wool,[0,a,0])
+   }
+   box(0,1.128,2.228,2.228,0,1.096,'machine');
+   box(0,1.128,2.271,1.161,1.092,2.024,'hopper');
+   box(0,1.128,.311,.311,2.016,10.62,'shaft');
+   // Canvas sacks with fluted seams, knots and an inward rolled mouth.
+   function bin(x,z,h,k){
+      const s=.864+.135*k,r=.333*s;
+      const p=(u,t)=>{
+         const a=TAU*u,R=r*(.762+.264*sin(t*PI)-.572*t**6+.045*sin(9*a+t)+.026*cos(6*a-t));
+         return point(x+R*cos(a)+.082*t*t,h+t*s*.878,z+R*.912*sin(a))
+      };
+      for(let j=0;j<22;j++)for(let i=0;i<10;i++){
+         const a=j/22,b=(j+1)/22,l=i*.1,u=l+.1;
+         near.face(p(a,l),p(a,u),p(b,u),p(b,l),i===3||i===7?(k===1?green:clay):j===11?0x9d8062:flax,wool)
+      }
+      near.hoop(...point(x+.078,h+.851*s,z),r*.319,.016,hardwood,ipe,'y',14);
+      near.bulb(...point(x+.084,h+.873*s,z),.103,.052,.087,flax,wool);
+      box(x,z,.662*s,.603*s,h,h+.898*s,'sack')
+   }
+   for(const [x,z,k] of [[-3.37,2.324,2],[-2.871,2.914,1],[-2.278,3.419,0]])bin(x,z,0,k);
+   // Oval packing table, turned scoops, measures and folded paper bags.
+   for(const d of S)m.panel(...point(-3.773,.415,.197+.836*d),.81,.811,.108,walnut,oak);
+   m.panel(...point(-3.773,.865,.197),1.057,.104,2.422,tan,oak,.047);
+   box(-3.773,.197,1.046,2.422,0,.919);
+   for(let j of [-1,0,1]){
+      const z=.191+j*.753;
+      turned(near,cx-3.691,H+.917,cz+z,[[0,0],[.156,0],[.227,.261],[.211,.275],[.19,.26],[.14,.043],[0,.043]],j===0?clay:green,plain);
+      pin(near,point(-3.563,1.113,z),point(-3.293,1.241,z),.021,teak,oak);
+      near.disc(...point(-3.691,1.104,z),.175,.012,j>0?pearl:oat,wool,20)
+   }
+   const tray=rotor('青牧 · 往复筛框',-2.223,lifts[1]+1.012,1.609);
+   const C=lifts[1];
+   for(let d of S){
+     for(let j of S)m.panel(...point(-2.223+.754*d,C+.417,1.609+j*.471),.083,.843,.084,teak,ipe);
+     m.panel(...point(-2.223,C+.812,1.609+d*.464),1.933,.164,.116,green,oak);
+     tray.q.panel(d*.87,0,0,.089,.214,1.217,teak,oak);
+     tray.q.panel(0,.007,d*.561,1.711,.231,.096,teak,oak);
+     for(let i=-1;i<=1;i++)tray.q.panel(d*.88,.003,.457*i,.102,.076,.094,bronze,brushed)
+   }
+   tray.q.panel(0,-.053,0,1.721,.033,1.11,0x9d9880,wool);
+   for(let j=-17;j<=17;j++)tray.q.panel(j*.047,-.026,0,.007,.011,1.073,sap,ipe);
+   for(let j=-11;j<=11;j++)tray.q.panel(0,-.024,j*.046,1.685,.012,.007,flax,ipe);
+   for(let j=0;j<61;j++){
+      const a=hash(j,338)*TAU,r=.069+.625*hash(j,297);
+      tray.q.bulb(r*cos(a),.011,.62*r*sin(a),.027,.017,.051,j%3?oat:cream,wool,[0,a,0])
+   }
+   tray.q.end();
+   box(-2.223,1.609,2.143,1.223,C,C+1.153,'table');
+   for(let i=0;i<2;i++)bin(1.697+.121*i,2.112+i*.824,C,i);
+   // A lined collection trough fits below the reciprocating screen.
+   for(let j of S){
+      const P=(t,v)=>point(-2.223+v*(.343+.381*t),C+.291+.432*t,1.609+j*(.237+.23*t));
+      const Q=(t,v)=>point(-2.223+j*(.343+.381*t),C+.291+.432*t,1.609+v*(.237+.23*t));
+      m.face(P(0,-1),P(0,1),P(1,1),P(1,-1),teak,oak);
+      m.face(Q(0,-1),Q(0,1),Q(1,1),Q(1,-1),tan,oak);
+      m.panel(...point(-2.223,C+.72,1.609+.414*j),1.498,.091,.062,copper,brushed);
+      m.panel(...point(-2.223+.727*j,C+.344,1.609),.083,.135,1.073,green,oak)
+   }
+   m.panel(...point(-2.223,C+.145,1.609),.836,.29,.628,hardwood,ipe);
+   m.panel(...point(-2.223,C+.148,1.296),.657,.208,.022,teak,oak);
+   pin(near,point(-2.331,C+.151,1.256),point(-2.114,C+.151,1.256),.017);
+   // Grading bench, with two graduated stock hoppers and a sample rail.
+   const U=3.634,D=.703;
+   m.panel(...point(U,C+.457,D),.789,.894,2.267,green,ipe,.043);
+   m.panel(...point(U,C+.932,D),.907,.094,2.342,teak,oak,.029);
+   for(let i=-2;i<=2;i++){
+      const v=D+.431*i,h=.446+i*.087;
+      turned(near,cx+U,H+C+.981,cz+v,[[0,0],[.137,.01],[.142,h],[.126,h+.023],[.112,h+.04],[0,h+.04]],i===-2?pearl:i<1?oat:clay,wool);
+      for(let k of [.011,h-.031,h+.046])circle(near,.149,C+.981+k,.039,bronze,brushed,13,U,v);
+      circle(near,.044,C+1.063+h,.041,hardwood,oak,10,U,v);
+      pin(m,point(U-.412,C+.32,v),point(U-.412,C+.654,v),.016,bronze)
+   }
+   box(U,D,.907,2.334,C,C+1.749);
+   for(let d of S){
+      const x=-2.222+.632*d;
+      m.panel(...point(x,C+1.112,2.348),.079,2.22,.095,teak,oak)
+   }
+   const p0=point(-2.222,C+2.192,2.348);
+   m.panel(...p0,1.427,.132,.148,teak,oak);
+   for(let j=0;j<2;j++){
+      const x=-2.222+(j-.5)*.674;
+      pin(m,point(x,C+2.187,2.315),point(x,C+2.071,2.249),.022);
+      near.hoop(...point(x,C+1.805,2.238),.276,.037,tan,oak,'z',22);
+      m.pole(point(x,C+1.805,2.213),point(x,C+1.805,2.263),.263,sap,wool,21);
+      for(let k=-6;k<=6;k++){
+         const L=.037*k,h=sqrt(.0676-L*L);
+         pin(near,point(x+L,C+1.804-h,2.208),point(x+L,C+1.804+h,2.208),.004,hardwood,ipe,4);
+         if(j)pin(near,point(x-h,C+1.804+L,2.208),point(x+h,C+1.804+L,2.208),.004,hardwood,ipe,4)
+      }
+   }
+   box(-2.223,2.348,1.358,.24,C,C+2.261,'rack');
+   // Guard the live drive and seat the upper shaft in a split sleeve.
+   const B3=lifts[2];
+   for(let k of [1,2]){
+      const h=lifts[k];
+      circle(m,.411,h+.047,.094,green,ipe,22,0,1.128);
+      circle(m,.259,h+.113,.061,copper,brushed,22,0,1.128);
+      for(let j=0;j<8;j++){
+        let a=j*PI/4;
+        circle(near,.032,h+.103,.028,bronze,brushed,6,.333*cos(a),1.128+.333*sin(a))
+      }
+      box(0,1.128,.751,.759,h,h+.159,'collar')
+   }
+   for(let i=0;i<10;i++){
+      const t=i*PI/5,u=.721*cos(t),v=1.128+.721*sin(t);
+      pin(m,point(u,B3,v),point(u,B3+1.075,v),.034,green);
+      circle(near,.069,B3+.053,.106,copper,brushed,9,u,v)
+   }
+   for(let h of [.249,.697,1.038])m.hoop(...point(0,B3+h,1.128),.721,h>1?.053:.016,h>1?teak:bronze,h>1?oak:brushed,'y',28);
+   box(0,1.128,1.488,1.488,B3,B3+1.099,'millGuard');
+   // The regulator lever points down or up with the outside speed lever.
+   const px=1.981,pz=2.261;
+   circle(m,.296,B3+.078,.156,hardwood,oak,22,px,pz);
+   circle(m,.149,B3+.557,.943,green,ipe,22,px,pz);
+   pin(m,point(px,B3+1.091,pz-.083),point(px,B3+1.091,pz+.082),.367,tan,oak,28);
+   near.hoop(...point(px,B3+1.091,pz-.095),.344,.021,copper,brushed,'z',32);
+   for(let j=-4;j<=4;j++){
+      const a=j*.252;
+      pin(near,point(px+.282*sin(a),B3+1.091+.282*cos(a),pz-.092),point(px+.314*sin(a),B3+1.091+.314*cos(a),pz-.092),.011,hardwood)
+   }
+   const lever=rotor('青牧 · 风轮调速杆',px,B3+1.091,pz-.132);
+   pin(lever.q,[0,0,0],[0,.519,0],.029,copper);
+   lever.q.bulb(0,.523,0,.077,.092,.083,clay,ipe);lever.q.end();
+   box(px,pz-.076,.744,.531,B3,B3+1.581,'regulator');
+   // Short, axially sliding sleeve, downstream of the spinning pinion.
+   const bridge=rotor('青牧 · 离合铜套',0,2.491,1.128);
+   bridge.q.disc(0,0,0,.193,.261,copper,brushed,16);
+   for(let h of [-.119,.119])bridge.q.disc(0,h,0,.237,.048,iron,brushed,16);
+   bridge.q.end();
+   // The wind vane index is driven by the real shaft, not a separate clock.
+   let engaged=true,sift=0;
+   moving.push([s,(t,dt)=>{
+      drive.node.rotation.z=sails.rotation.z;cog.node.rotation.y=-sails.rotation.z*2/3;
+      lever.node.rotation.z=clamp((s.spin1042-.224)*8.434,-.991,.991);
+      bridge.node.position.y=H+(engaged?2.491:2.854);
+      if(engaged)mill.node.rotation.y-=dt*(s.spin1042||.193)*2/3;
+      if(sift>0){sift=max(0,sift-dt);tray.node.position.x=cx-2.223+.098*sin(sift*18.84)*min(1,sift)}
+   }]);
+   const actions=[
+      s.use(cx+1.817,cz+.659,'石磨 · 开合离合器',()=>{engaged=!engaged;toast(engaged?'石轮接上风轴，开始磨粉。':'石轮已停，楼上风轴仍在运转。')},1.367,H),
+      s.use(cx-1.973,cz+.388,'筛框 · 试筛麦粒',()=>{sift=5;toast('轻轻往复，让细粉穿过筛面。')},1.288,level(1)),
+      s.use(cx+1.769,cz+1.09,'风轮 · 调整叶片转速',s.shift1042,1.396,level(2))
+   ];
+   for(let k=0;k<3;k++){
+      const h=lifts[k],t=[12.5,3.5,13][k]*dt,angle=-PI/2-t;
+      const title=['石磨与量斗','风筛与麦仓','冠轮传动'][k],R=radAt(h+1.935)-.534;
+      const wallPoint=(u,y,d)=>point((R-d)*cos(t)+u*sin(t),h+y,(R-d)*sin(t)-u*cos(t));
+      m.panel(...wallPoint(0,1.941,0),1.949,.576,.11,green,ipe,.019,[0,angle,0]);
+      s.label(...wallPoint(0,1.941,.065),title,(k+1)+' F   /   WINDMILL',1.673,angle);
+      for(let d of S)pin(near,wallPoint(d*.615,1.925,-.025),wallPoint(d*.615,1.925,-.278),.032);
+      box(R*cos(t),R*sin(t),1.94,.145,h+1.632,h+2.246,'sign',angle)
+   }
+   s.mill1042={at,lifts,actions,x:cx,z:cz,drive:drive.node,sieve:tray.node,stone:mill.node};
+   near.end()
+ }
+
  function farm(){
    const s=make(11,'青牧屿','风车与织造坊',-42,-2261,-1,53,1.786,spruce);
    const {H,far,m,b,solid,slab,track,eye,use,label,glow,lamp,tree,fence,zone}=s;
@@ -1674,17 +2489,115 @@ const Outlying10=(()=>{
       set();Trips.begin(a)
    };
    s.desk=use(0,-1.33,'操作织机',s.start);s.station=s.pt(0,-1.33);
+   // At the mill end of the barn the wall rack is a graduated wool store.
+   // The seats look towards a free-standing woven return. Visitors can
+   // pass behind either screen without using the central loom aisle.
+   {
+      const q=atelier(s,'青牧 · 梳毛与纺纱',0,0,37);
+      const colors=[0x53736b,0xab5238,0xe1b662,0xa9b5ab,0xefe4c3,0x365973];
+      const A=-6.269,B=-5.784;
+      function skein(x,y,z,t,side=false){
+         const g=new T.LatheGeometry([[0,0],[.107,0],[.139,.019],[.146,.084],[.147,.264],[.117,.319],[.014,.324]].map(p=>new T.Vector2(...p)),15);
+         q.primitive(g,x,y,z,1,1,1,t,wool,side?[PI/2,0,0]:null);
+         if(side){
+            for(let j of [0,.306])q.pole([x,y,z+j],[x,y,z+j+.018],.157,tan,oak,15);
+            q.pole([x,y,z+.322],[x,y,z+.351],.047,walnut,ipe,11)
+         }else{
+            for(let j of [0,.307])q.disc(x,y+j+.009,z,.161,.018,tan,oak,14);
+            q.disc(x,y+.338,z,.041,.034,walnut,oak,11)
+         }
+      }
+      for(let j=0;j<5;j++){
+         const x=A+(j-2)*1.217;
+         m.panel(x,H+1.437,B,.083,2.874,.713,hardwood,ipe);
+         for(let i=0;i<2;i++)m.panel(x,H+.276+i*2.282,B+.349,.116,.036,.034,copper,brushed)
+      }
+      for(let i=0;i<=5;i++){
+         const y=H+.118+i*.554;
+         m.panel(A,y,B,5.014,.074,.724,teak,oak);
+         q.panel(A,y-.043,B+.305,4.959,.019,.036,cream,light);
+         if(i===5)break;
+         for(let j=0;j<4;j++){
+            let x=A+(j-1.5)*1.217,K=colors[(i+3*j)%6];
+            if(i%2===j%2){
+               for(let u=0;u<3;u++){
+                  q.panel(x,y+.102+u*.114,B,.967,.126,.529,u%2?K:bone,wool,.057);
+                  q.panel(x,y+.1+u*.114,B+.268,.126,.109,.012,i%2?spruce:clay,wool)
+               }
+            }else for(let k of [-1,0,1])skein(x+.369*k,y+.186,B-.121,k%2?K:colors[(i+2*j)%6],true)
+         }
+      }
+      m.panel(A,H+3.123,B,5.173,.493,.366,spruce,ipe);
+      label(A,H+3.139,B+.191,'原 毛 与 染 线','FLEECE    /    NATURAL DYES',1.961);
+      bodyAt(A,B,5.046,.734,H,H+3.384,'rack');
+      slats1042(s,-3.096,-1.617,3.672,2.359,spruce);
+      // A hemmed, warped sample suspended from a brass rod. The face is
+      // folded and both selvedges follow the surface of the actual lower edge.
+      for(let hand of S){
+         const x=hand*6.916,v=6.298;
+         m.pole([x-1.556,H+3.616,v],[x+1.556,H+3.616,v],.032,copper,brushed);
+         for(let j of S)m.pole([x+1.393*j,H+3.615,v],[x+1.393*j,H+4.54,v+.361],.024,copper,brushed,7);
+         const cloth=(u,d)=>[x+2.44*(u-.5),H+3.614-d*(1.827+.082*sin(7*u)+.043*sin(27*u)),v+.081*sin(21*u)*(.246+d*.75)];
+         for(let j=0;j<22;j++){
+            const u=j/22,v=(j+1)/22;
+            for(let i=0;i<14;i++){
+               const h=i/14,r=(i+1)/14;
+               let color=colors[hand<0?0:5];
+               if(i<2||i>11)color=i%2?clay:linen;
+               else if((j+2*i)%7===0||abs(2*i-13)===abs((j%8)-4))color=i%2?flax:bone;
+               q.face(cloth(u,h),cloth(v,h),cloth(v,r),cloth(u,r),color,wool)
+            }
+            const p=cloth(u,1);q.pole(p,[p[0]-.013,p[1]-.113,p[2]],.009,bone,wool,5)
+         }
+         bodyAt(x,6.298,2.457,.177,H+1.536,H+3.668,'cloth')
+      }
+      const x=3.886,z=-.376;
+      const axle=group('青牧 · 纺车花轮',s.zone,x,H+1.251,z),wheel=model(axle,false);
+      visibility(axle,s.pt(x,z).x,H+1.3,s.pt(x,z).z,213);
+      for(let y of [-.127,.127]){
+         wheel.hoop(0,0,y,.934,.053,teak,oak,'z',39);
+         wheel.hoop(0,0,y,.896,.019,copper,brushed,'z',39);
+         for(let j=0;j<14;j++){
+            const a=j*TAU/14,end=[.921*cos(a),.921*sin(a),y];
+            wheel.pole([0,0,y],end,.022,hardwood,ipe,9);
+            wheel.pole([.584*cos(a),.584*sin(a),y],[.671*cos(a),.671*sin(a),y],.036,tan,oak,8);
+            if(y>0)wheel.pole(end,[end[0],end[1],-y],.043,tan,oak,7)
+         }
+      }
+      wheel.pole([0,0,-.292],[0,0,.31],.153,copper,brushed,18);
+      wheel.pole([0,0,.311],[.176,-.176,.339],.039,walnut,ipe,9);
+      wheel.pole([.176,-.176,.339],[.176,-.176,.563],.047,teak,oak,11);
+      wheel.end();
+      for(let r of S)for(let d of S)timber(m,[x+.679*d,H+.129,z+r*.243],[x,H+1.251,z+r*.238],.121,.143,teak);
+      m.panel(x,H+.133,z,2.263,.263,.977,hardwood,oak,.044);
+      m.panel(x,H+.257,z,2.246,.033,.993,copper,brushed);
+      bodyAt(x,z,2.204,1.024,H,H+2.256,'wheel');
+      const P=x-1.489;
+      m.panel(P,H+.351,z,.429,.702,.832,spruce,ipe);
+      m.panel(P,H+.714,z,.537,.086,.916,tan,oak);
+      for(let j of [-1,1])skein(P,H+.759,z+j*.224,j<0?clay:flax);
+      q.pipe([[P,H+1.061,z],[P+.114,H+1.36,z-.059],[x-.693,H+1.789,z],[x,H+2.165,z]],.012,linen,wool,6,11);
+      bodyAt(P,z,.552,.918,H,H+1.21,'cabinet');
+      let velocity=.053;
+      moving.push([s,(t,dt)=>{if(axle.visible){axle.rotation.z-=velocity*dt;velocity=max(.053,velocity-dt*.581)}}]);
+      use(x,z+1.346,'手摇纺车 · 捻线',()=>{velocity=3.71;toast('纺轮开始转动。把视线移向织机，看看下一道纬线。')},1.34);
+      // A second rail holds the finished cloth perpendicular to the till.
+      const u=6.982;
+      for(let d of S){m.disc(u,H+1.342,2.991+d*1.246,.054,2.684,teak,oak,12);m.disc(u,H+.049,2.991+d*1.246,.173,.098,copper,brushed,14)}
+      m.pole([u,H+2.552,1.653],[u,H+2.552,4.329],.049,copper,brushed,11);
+      for(let j=0;j<4;j++){
+         let v=2.121+.573*j;
+         const P=(a,t)=>[u-.096*sin(t*PI*1.443)-.027*sin(a*8),H+2.592-t*(1.823-.181*j),v+.486*(a-.5)];
+         for(let i=0;i<12;i++)for(let b=0;b<5;b++)q.face(P(b/5,i/12),P((b+1)/5,i/12),P((b+1)/5,(i+1)/12),P(b/5,(i+1)/12),
+           i===8||i===10?cream:colors[(j+2)%6],wool)
+      }
+      bodyAt(u,2.991,.348,2.691,H,H+2.701,'screen');s.glow(x,H+2.96,z,.653);
+      q.end()
+   }
+
    const x=-26,z=-4;
    // Change shaft diameter in four sloping stages, with timber reef battens.
    const stations=[[0,5.619],[2.1,5.469],[9.9,4.26],[14.2,3.931],[16.04,2.78],[18.063,.186]];
-   for(let i=1;i<stations.length;i++){
-     const [lo,u]=stations[i-1],[hi,v]=stations[i];
-     for(let j=0;j<24;j++){
-        const p=(k,r,h)=>[x+r*cos(TAU*k/24),H+h,z+r*sin(TAU*k/24)];
-        far.face(p(j,u,lo),p(j,v,hi),p(j+1,v,hi),p(j+1,u,lo),i>=4?walnut:i===1?ash:cream,i>=4?ipe:stone)
-     }
-     bodyAt(x,z,u*1.834,u*1.834,H+lo,H+hi,'windmill')
-   }
    const sails=group('磨坊 · 风翼',zone,x,H+10.618,z+6.052),a=model(sails);
    for(let j=0;j<4;j++){
       const angle=j*PI*.5;
@@ -1695,9 +2608,11 @@ const Outlying10=(()=>{
       a.face(p(1.962,0,-.033),p(8.601,0,-.033),p(8.601,1.164,-.033),p(1.962,1.164,-.033),j%2?flax:cream,wool)
    }
    a.bulb(0,0,0,.503,.49,.496,copper,brushed);
-   a.end();m.pole([x,H+10.618,z],[x,H+10.618,z+5.966],.264,walnut,oak);
-   let scale=.193;moving.push([s,(t,dt)=>sails.rotation.z+=dt*scale]);
-   use(x,5.692,'风车 · 改变转速',()=>{scale=scale>.21?.117:.332;toast(scale>.21?'风车加速了。':'风车放慢了。')});
+   a.end();
+   s.spin1042=.193;s.shift1042=()=>{s.spin1042=s.spin1042>.21?.117:.332;toast(s.spin1042>.21?'风车加速了。':'风车放慢了。')};
+   moving.push([s,(t,dt)=>sails.rotation.z+=dt*s.spin1042]);
+   use(x,5.692,'风车 · 改变转速',s.shift1042);
+   grainHouse1042(s,x,z,stations,sails);
    track(0,15.317,x,15.317);
    track(x,15.317,x,5.477);
    track(0,15.317,13.957,15.317);track(13.957,15.317,13.957,-15.513);

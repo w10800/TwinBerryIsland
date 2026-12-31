@@ -400,12 +400,14 @@ const Estate9=(()=>{
    return o
   }
   const far=new T.Group();far.name='远景轮廓';
-  const shell=layer('外墙与屋顶',103,far),middle=layer('室内与庭院',58),near=layer('五金与陈列',32);
+  const rooms=new T.Group();rooms.name='隔窗陈设';
+  const shell=layer('外墙与屋顶',103,far),middle=layer('室内与庭院',58,rooms),near=layer('五金与陈列',32);
+  if(!preview)middle.parent.addLevel(new T.Group(),103,.075);
   const a=model(shell,!preview),m=model(middle,false),f=model(near,false),low=model(far,!preview);
   const {sign,finish}=lettering(middle,p),boxes=[],actions=[],motion=[],lamps=[];
   const entry={x:0,y:0,z:11,yaw:0,pitch:.04};
   function hit(x,z,w,d,top,kind='seat',bottom=0,angle=0){
-   if(!preview)boxes.push([x,z,w,d,angle,bottom+deck,top+deck,kind])
+   boxes.push([x,z,w,d,angle,bottom+deck,top+deck,kind])
   }
   function act(x,z,key,label,range=2.1){if(!preview)actions.push({x,y:deck,z,key,label,range})}
   function move(name,x,y,z,build,animate,line=0){
@@ -438,13 +440,16 @@ const Estate9=(()=>{
   const c={a,m,f,low,hit,act,sign,move,goods,pendant,exterior:outer(parent),plant:(b,x,y,z,s)=>plant(b,x,y,z,s,p),art,
            p,level,style,A,B,H,kind,factory,shop,preview};
   envelope(c);garden(c);
+  // A quote and a completed building share the same rooms, doors and
+  // stock. Contact records are private until the host mounts the lot.
+  if(factory)mill(c);else if(shop)market(c);else home(c);
   if(!preview){
-   if(factory)mill(c);else if(shop)market(c);else home(c);
+   interiorAtRange(c,rooms);
    if(c.treeSeat)actions.push({...c.treeSeat,y:0,key:'sit',label:'在桔树下坐坐',range:1.249})
   }
   const gates=thresholds(shell,[{x:0,z:4.8,y:0,nx:0,nz:1,w:1.451,h:factory?3.91:3.14,wide:true}],c.exterior);
   a.end();m.end();f.end();if(!preview)low.end();
-  const signs=finish(),releaseFloor=preview?null:floorLight(middle,A,B,boxes,lamps);
+  const signs=finish(),releaseFloor=floorLight(middle,A,B,boxes,lamps);
   if(!preview&&ren.shadowMap)ren.shadowMap.needsUpdate=true;
   const elapsed=[0,0];
   let dead=false,lastT,current=plot,lastLine=-1;
@@ -478,7 +483,7 @@ const Estate9=(()=>{
   update(0);
   // The host may start its first frame at any point in the V8 clock.
   lastT=undefined;
-  return {root,boxes,entry,actions,update,dispose,gates}
+  return {root,boxes:preview?[]:boxes,entry,actions,update,dispose,gates}
  }
  // Front at z=4.8. Wall thickness is outside the clear interior envelope.
  function envelope(c){
@@ -556,7 +561,7 @@ const Estate9=(()=>{
      const xs=side*(W-.165-j*.207);
      a.panel(xs,lintel*.5,5.04,.108,lintel,.29,p.wood,oak,0,[0,side*.267,0])
     }
-    if(!factory&&!preview){
+    if(!factory){
      for(let j=0;j<12;j++){
       const v=side*(W-.312-j*.086);
       m.panel(v,1.985,4.477+.056*sin(j*2.48),.106,3.903,.049,j%2?0xe9d6ba:p.light,wool,0,[0,.375*cos(j*2.48),0])
@@ -567,7 +572,7 @@ const Estate9=(()=>{
     a.panel(side*v,H-.054,5.641,.76,.082,.117,honey,luminous)
    }
    a.panel(mid,H-.014,4.374,width-.3,.027,.085,cream,luminous);
-   if(!preview){
+   {
     // Low-profile tracks and a narrow light wash along the ceiling reveal.
     const tx=side*(A-.633);
     m.panel(tx,H-.042,(B+4.325)/2,.095,.071,4.325-B,p.dark,brushed);
@@ -591,9 +596,9 @@ const Estate9=(()=>{
   a.panel(0,sy,6.439,sw+.125,sh+.125,.172,p.metal,brushed);
   a.panel(0,sy,6.54,sw+.046,sh+.046,.049,p.dark,plain);
   sign(0,sy,6.569,sw,sh,s=>s.owner,english[kind]+'    /    0'+level,0,'name');
+  m.panel(0,.006,4.118,2.811,.012,1.053,p.accent,wool);
+  for(const side of sides)m.panel(0,.015,4.118+.39*side,2.765,.004,.024,p.soft,wool);
   if(!preview){
-   m.panel(0,.006,4.118,2.811,.012,1.053,p.accent,wool);
-   for(const side of sides)m.panel(0,.015,4.118+.39*side,2.765,.004,.024,p.soft,wool);
    low.panel(0,-.11,z,w,.22,d,p.stone);
    low.panel(0,H*.5,(back+front)/2,2*W,H,front-back,skin);
    low.panel(0,lintel*.486,4.81,2*W-.25,lintel*.971,.14,0x486568);
@@ -932,9 +937,10 @@ const Estate9=(()=>{
   a.panel(x,h+.022,z,w,.084,d,style===1?0x6ba9ad:p.light,style===1?shadedGlass:wool);
   hit(x,z,w+.12,d+.29,h+.267,'slab',h-.15);
   if(level===3)for(let j=0;j<9;j++)sprig(a,x-3.81+j*.58,h+.239,z+1.69,.846,p,j);
-  if(preview)return;
-  low.panel(x,h,z,w,.369,d,p.wood);
-  for(const k of sides)low.panel(x+k*3.89,h*.5,z+1.63,.17,h,.17,p.dark);
+  if(!preview){
+   low.panel(x,h,z,w,.369,d,p.wood);
+   for(const k of sides)low.panel(x+k*3.89,h*.5,z+1.63,.17,h,.17,p.dark)
+  }
   for(let i=0;i<12;i++)m.panel(x,.004,z-1.744+i*.315,w,.006,.013,p.dark,ipe);
   if(factory){
    for(let i=0;i<3;i++){
@@ -987,6 +993,247 @@ const Estate9=(()=>{
    plant(f,x,.652,z,.414)
   }
  }
+ // Beyond the detailed furniture range the facade is still transparent.
+ // Merge the visible silhouettes into one batch until the opaque shell
+ // takes over. No goods, prices or controls are duplicated here.
+ function interiorAtRange(c,parent){
+  const b=model(parent,false),{p,shop,factory,level}=c,B=b.panel;
+  if(factory){
+   for(const k of sides){
+    B(k*5.16,.513,-.1,5.86,1.022,1.39,p.dark);
+    B(k*5.16,1.076,-.1,6.03,.133,1.37,p.metal);
+    B(k*6.003,.506,3.752,4.042,1.018,1.104,p.wood);
+    B(k*5.12,3.71,.77,3.46,.99,.116,p.dark)
+   }
+   b.disc(-5.2,1.685,-4.74,1.451,3.282,0xbd7046,plain,12);
+   if(level>1)b.disc(-2.552,1.681,-4.74,.967,3.274,0xb76a47,plain,12);
+   B(5.52,1.617,-8.6,5.394,3.228,.56,p.accent);
+   B(5.18,1.62,-.1,5.37,.988,.73,p.metal);
+   B(-5.2,2.636,-.1,1.048,3.26,.622,p.light)
+  }else if(shop){
+   B(0,.552,-4.347,5.52,1.11,1.601,p.accent);
+   B(0,2.052,-8.195,6.031,4.091,.31,p.dark);
+   B(0,2.45,-7.953,4.605,1.013,.094,p.wood);
+   for(const k of sides){
+    B(k*4.854,.32,3.898,4.84,.624,1.46,p.wood);
+    B(k*4.854,.79,3.574,2.89,.351,.782,p.accent);
+    B(k*4.209,.618,-.341,1.85,1.25,3.553,p.stone);
+    B(k*5.198,1.85,-8.137,4.194,3.7,.439,p.wood);
+    for(let j=0;j<5;j++)B(k*5.198,.814+.702*j,-7.871,4.183,.108,.879,p.light)
+   }
+  }else{
+   B(-5.117,1.526,-2.26,5.092,3.052,.376,p.wood);
+   B(-5.117,1.819,-2.004,2.71,1.56,.125,0x2a3842);
+   B(-4.65,.59,2.29,4.22,1.14,1.32,p.soft);
+   B(-4.35,.387,-6.371,2.97,.768,3.2,p.light);
+   B(-.327,1.54,-4.895,.252,3.08,5.375,p.wood);
+   B(4.016,1.673,-7.984,6.169,3.359,.629,p.stone);
+   B(3.72,1.01,-7.866,5.092,.116,1.048,p.wood);
+   B(4.281,.821,1.274,2.996,.166,1.512,p.wood);
+   for(const k of sides)for(const j of sides)B(4.281+k*.81,.68,1.274+j*1.11,.736,.975,.727,p.soft)
+  }
+  if(level>=2){
+   if(shop)B(-7.396,.705,8.222,4.393,.979,1.133,p.accent);
+   else for(const k of sides)B(-7.176+2.326*k,.473,8.222,1.86,.966,1.35,factory?0xc99d6d:p.soft)
+  }
+  b.end()
+ }
+ // A return from the wardrobe closes the line of sight from the cooking
+ // area to the bed. Leave 1.49 m between the two finished jambs.
+ function dressing({m,f,hit,p,style}){
+  const x=-.327,Z=-4.897,L=5.272;
+  const oakFace=style===1?travertine:oak;
+  m.panel(x,1.536,Z,.221,3.072,L,p.light,oakFace);
+  m.panel(x,.071,Z,.257,.142,L,p.dark,oak);
+  m.panel(x,3.059,Z,.308,.114,L+.088,p.wood,oak);
+  hit(x,Z,.308,L+.088,3.116,'wall');
+  m.panel(-.602,1.54,-2.26,.713,3.08,.341,p.wood,oak);
+  hit(-.602,-2.26,.713,.341,3.08,'wall');
+  m.panel(-1.742,2.839,-2.26,1.721,.448,.276,p.light,travertine);
+  hit(-1.742,-2.26,1.721,.276,3.063,'wall',2.615);
+  m.panel(-1.755,2.616,-2.26,1.675,.055,.358,p.metal,brushed);
+  f.panel(-1.754,2.593,-2.266,1.538,.018,.047,cream,luminous);
+  for(const i of sides){
+   const u=-1.761+.776*i;
+   m.panel(u,1.308,-2.26,.064,2.616,.356,p.dark,oak);
+   hit(u,-2.26,.064,.356,2.616,'wall')
+  }
+  // Dressing niche and an upholstered luggage bench with a shoe shelf.
+  m.panel(-.492,1.719,-4.645,.081,1.907,1.363,p.metal,brushed);
+  m.panel(-.539,1.72,-4.645,.021,1.791,1.248,0x9aafa9,brushed);
+  for(const j of sides){
+   f.panel(-.548,1.717,-4.645+.642*j,.018,1.823,.023,cream,luminous);
+   m.panel(-.654,.245,-4.645+j*.771,.52,.472,.069,p.wood,oak)
+  }
+  m.panel(-.654,.17,-4.645,.52,.044,1.541,p.wood,oak);
+  m.panel(-.654,.475,-4.645,.564,.068,1.676,p.dark,oak);
+  m.panel(-.654,.547,-4.645,.539,.089,1.646,p.soft,wool,.041);
+  hit(-.654,-4.645,.564,1.676,.591);
+  // Book niche against the opaque west elevation. The bound edges,
+  // ceramic relief and directional hood all turn towards the bed.
+  const wall=-7.70,mid=-4.986;
+  m.panel(wall+.053,1.683,mid,.11,2.674,2.646,p.stone,travertine);
+  for(const k of sides)m.panel(wall+.159,1.696,mid+1.338*k,.318,2.657,.074,p.wood,oak);
+  for(const y of [.371,.993,2.985]){
+   m.panel(wall+.207,y,mid,.414,.063,2.754,p.wood,oak);
+   f.panel(wall+.352,y-.04,mid,.022,.018,2.613,cream,luminous)
+  }
+  hit(wall+.21,mid,.442,2.757,3.031,'wall',.322);
+  for(let j=0;j<14;j++){
+   const h=.251+.117*(1+Math.sin(j*7.43))*.5,z=mid-.986+j*.072;
+   f.panel(wall+.237,.404+.5*h,z,.277,h,.064,[p.soft,p.accent,p.light,p.dark][j%4],wool);
+   f.panel(wall+.377,.474,z,.006,.021,.052,p.metal,brushed)
+  }
+  for(let j=0;j<2;j++){
+   const u=wall+.239,z=mid+.571+.368*j,r=.119-.02*j,y=.404+.164+.074*j;
+   taper(f,u,.404,z,.066,r,y-.404,p.soft,plain,16);
+   taper(f,u,y,z,r,.046,.142,p.light,plain,16);
+   f.disc(u,y+.16,z,.048,.043,p.accent,plain,16)
+  }
+  m.panel(wall+.137,1.964,mid,.063,1.392,2.196,p.light,oakFace);
+  for(let j=0;j<3;j++){
+   const ridge=(i,t)=>[wall+.181+.026*j+t*.033,1.602+j*.116+.149*t+.164*Math.sin(.253*i+.362*j),mid-.982+i*.0982];
+   for(let i=0;i<20;i++){
+    const a=ridge(i,0),b=ridge(i,1),c=ridge(i+1,1),d=ridge(i+1,0);
+    f.face(a,b,c,d,[p.dark,p.accent,p.soft][j],plain);
+    f.face(b,[wall+.164,b[1],b[2]],[wall+.164,c[1],c[2]],c,p.stone,plain)
+   }
+  }
+  m.panel(wall+.227,2.817,mid,.419,.069,1.321,p.metal,brushed);
+  m.panel(wall+.399,2.772,mid,.046,.026,1.224,cream,luminous);
+  // The opposite face carries a built-in pantry and breakfast tray.
+  m.panel(.016,.49,-5.29,.441,.967,2.375,p.wood,oak);
+  m.panel(.033,1.009,-5.29,.498,.081,2.451,p.stone,travertine);
+  hit(.033,-5.29,.499,2.451,1.052,'wall');
+  for(let j=-1;j<=1;j++){
+   m.panel(.245,.495,-5.29+j*.776,.031,.844,.758,p.light,oakFace);
+   f.panel(.271,.823,-5.29+j*.776,.022,.023,.279,p.metal,brushed);
+   const h=1.181+.019*j;
+   taper(f,.005,1.051,-5.884+j*.262,.113,.104,h-1.051,p.soft,plain,14);
+   f.disc(.005,h+.015,-5.884+j*.262,.11,.03,p.wood,oak,14)
+  }
+  for(const y of [1.734,2.245]){
+   m.panel(-.033,y,-5.29,.366,.056,2.324,p.wood,oak);
+   f.panel(.097,y-.034,-5.29,.039,.013,2.227,honey,luminous);
+   hit(-.033,-5.29,.366,2.324,y+.028,'wall',y-.041);
+   for(let j=-1;j<=1;j++){
+    const z=-5.924+j*.249;
+    taper(f,-.033,y+.028,z,.063,.086,.148,j?p.light:p.accent,plain,12);
+    f.disc(-.033,y+.177,z,.079,.006,p.wood,oak,12)
+   }
+  }
+ }
+ // Keep packing materials physically separate from merchandise. The only
+ // sellable goods still come from the original stock-driven instance pool.
+ function wrapDesk({m,f,p,hit,sign,level}){
+  const x=-4.928,z=-4.397;
+  m.panel(x,.067,z,2.295,.129,1.055,p.dark,brushed);
+  m.panel(x,.52,z,2.411,.828,1.12,p.light,oak);
+  m.panel(x,.973,z,2.507,.106,1.232,p.stone,travertine,.024);
+  hit(x,z,2.507,1.232,1.026);
+  for(let i=-1;i<=1;i++){
+   const u=x+i*.785;
+   m.panel(u,.53,z+.568,.758,.747,.031,p.wood,oak);
+   f.panel(u,.781,z+.598,.252,.027,.041,p.dark,brushed)
+  }
+  // Paper roll on a steel axle, usable from behind the sales counter.
+  for(const k of sides){
+   m.panel(x-.519+k*.561,1.181,z+.241,.054,.321,.119,p.metal,brushed);
+   m.panel(x+k*1.141,1.556,z+.533,.069,1.061,.062,p.dark,brushed)
+  }
+  f.pole([x-1.163,1.29,z+.241],[x+.129,1.29,z+.241],.031,p.dark,brushed,10);
+  m.pole([x-1.021,1.29,z+.241],[x-.017,1.29,z+.241],.148,0xe1c69a,plain,24);
+  m.face([x-1.021,1.318,z+.094],[x-.017,1.318,z+.094],[x-.017,1.039,z-.19],[x-1.021,1.039,z-.19],0xe7cca0,plain);
+  m.panel(x-.519,1.033,z-.326,1.004,.012,.285,0xe7cca0,plain);
+  for(let j=0;j<3;j++){
+   const y=1.057+j*.062;
+   f.panel(x+.649,y,z-.102,.784,.06,.611,j===1?0xddc798:p.wood,oak);
+   f.panel(x+.649,y+.032,z-.102,.037,.006,.61,p.accent)
+  }
+  m.panel(x,1.395,z+.523,2.249,.734,.03,0x9dc0cb,softGlass);
+  m.panel(x,1.925,z+.529,2.346,.351,.083,p.dark,brushed);
+  m.panel(x,1.748,z+.524,2.31,.019,.036,cream,luminous);
+  sign(x,1.923,z+.577,1.983,.295,'礼品包装','GIFT WRAP');
+  hit(x,z+.521,2.352,.093,2.101,'wall',1.017);
+  hit(x-.508,z+.241,1.307,.315,1.446,'seat',1.021);
+  hit(x+.649,z-.102,.784,.611,1.217,'seat',1.025);
+  // Low packing drawers in the empty return of the east bay. Higher
+  // levels already have continuous stock shelves against this wall.
+  if(level===1){
+   m.panel(7.216,.429,-5.1,.837,.854,3.275,p.wood,oak);
+   m.panel(7.208,.886,-5.1,.929,.084,3.331,p.light,travertine);
+   for(let j=-1;j<=1;j++){
+    m.panel(6.789,.488,-5.1+j*1.061,.029,.62,1.033,p.stone,travertine);
+    f.panel(6.753,.689,-5.1+j*1.061,.064,.029,.36,p.dark,brushed)
+   }
+   hit(7.19,-5.1,.966,3.331,.928)
+  }
+  // Individual slot dividers and label channels stay visible when empty.
+  for(const k of sides){
+   const u=k*5.198;
+   for(const t of [-1,1])m.panel(u+1.31*t,2.204,-7.882,.041,2.787,.758,p.light,oak);
+   for(let j=0;j<4;j++){
+    const y=.813+.702*j;
+    f.panel(u,y,-7.419,4.088,.055,.043,p.metal,brushed);
+    for(const t of [-1,0,1])f.panel(u+t*1.322,y,-7.392,.394,.046,.019,0xfbf6ec,plain)
+   }
+  }
+ }
+ // Two process exhibits occupy the deep window returns, leaving the
+ // centreline, both controls and the operator aisles open. The case base
+ // and guard have their own contact volumes, independent of machine state.
+ function exhibits({m,f,p,hit,sign}){
+  for(const k of sides){
+   const x=k*6.003,z=3.752,body=k<0?0xa25a48:0x48706e;
+   m.panel(x,.091,z,3.842,.176,.934,p.dark,brushed);
+   m.panel(x,.491,z,4.019,.682,1.077,p.light,travertine);
+   m.panel(x,.853,z,4.097,.09,1.139,p.wood,oak);
+   m.panel(x,.92,z,3.892,.052,1.022,p.stone,travertine);
+   m.panel(x,.483,z+.546,3.52,.426,.026,body);
+   sign(x,.48,z+.564,3.137,.368,k<0?'果酱灌装 · 样品':'木器旋制 · 样品',k<0?'PRESERVE SAMPLES':'TURNED WOOD');
+   hit(x,z,4.097,1.139,1.028);
+   const gx=k*6.18;
+   m.panel(gx,.075,.956,4.072,.15,.139,p.dark,brushed);
+   m.panel(gx,1.538,.956,4.072,.078,.149,p.metal,brushed);
+   for(let j=-1;j<=1;j++){
+    m.panel(gx+j*1.994,.803,.956,.072,1.453,.102,p.dark,brushed);
+    f.panel(gx+j*1.994,.929,1.016,.046,.219,.022,honey,luminous)
+   }
+   for(const s of sides)m.panel(gx+s*.999,.818,.956,1.917,1.373,.026,0x96baba,softGlass);
+   hit(gx,.956,4.075,.151,1.579,'glass');
+   // Three plinths trace successive operations. Display samples have no
+   // inventory identifiers and never issue transactions.
+   for(let j=-1;j<=1;j++){
+    const a=x+j*1.187,height=.162+(j+1)*.114,y=.946+height;
+    m.disc(a,.946+.5*height,z,.448,height,j?p.wood:p.accent,oak,20);
+    f.disc(a,y+.008,z,.444,.016,p.metal,brushed,20);
+    if(k<0){
+     if(j<0){
+      taper(m,a,y+.016,z,.217,.334,.214,p.light,travertine,18);
+      for(let t=0;t<9;t++){
+       const b=2.4*t,r=.219*Math.sqrt(t/8);
+       f.bulb(a+r*Math.cos(b),y+.294-.011*t,z+r*Math.sin(b),.097,.088,.092,t%2?0x864040:0x50577f,plain)
+      }
+     }else{
+      goods(m,a,y+.016,z,1.63,j?2:0);
+      if(j)for(const t of sides)goods(f,a+t*.276,y+.016,z+.138,.904,2)
+     }
+    }else{
+     const profile=[[[.207,0],[.207,.561]],[[.231,0],[.231,.109],[.143,.223],[.131,.368],[.205,.531]],
+      [[.143,0],[.165,.061],[.124,.119],[.089,.289],[.171,.391],[.239,.546],[.221,.597]]][j+1];
+     for(let i=1;i<profile.length;i++){
+      const [bottom,h]=profile[i-1],[top,t]=profile[i];
+      taper(m,a,y+.016+h,z,bottom,top,t-h,i%3?p.wood:0x91694c,oak,20)
+     }
+     const [r,h]=profile[profile.length-1];
+     m.disc(a,y+h+.016,z,r,.008,j===1?0x765139:p.light,oak,20);
+     if(j===1)f.hoop(a,y+h+.022,z,r,.019,p.metal,brushed,'y',24)
+    }
+    hit(a,z,.908,.909,y+.648,'seat',.934)
+   }
+  }
+ }
+
  function home(c){
   const {m,f,hit,act,p,level,style,plant,pendant,art}=c;
   const ivory=0xfff6e3,glow=0xffde9d,ink=0x26292b,linen=0xece3d3;
@@ -1098,6 +1345,7 @@ const Estate9=(()=>{
   F(-5.117,.747,-1.816,1.362,.145,.163,p.dark,plain,.031);
   books(-3.48,.674,-1.809,3);
   hit(-5.117,-1.816,4.327,.681,.675);
+  dressing(c);
   // Recessed appliances, continuous stone splashback and undercabinet light.
   B(3.723,.48,-7.902,5.022,.954,.982,p.dark,oak);
   B(3.723,1.011,-7.902,5.091,.115,1.034,p.stone,travertine);
@@ -1120,6 +1368,23 @@ const Estate9=(()=>{
   F(2.417,1.086,-7.83,.993,.012,.574,ink,brushed);
   f.disc(2.417,1.094,-7.83,.065,.006,p.metal,brushed,12);
   f.pipe([[2.417,1.073,-8.201],[2.417,1.428,-8.201],[2.417,1.528,-8.054],[2.417,1.452,-7.87],[2.417,1.377,-7.87]],.029,p.metal,brushed,8,15);
+  // Recessed stone board with a rail, drying cloth and chopping boards.
+  F(3.672,1.962,-8.167,1.186,.031,.036,p.dark,brushed);
+  for(const k of sides)F(3.672+k*.574,1.956,-8.227,.033,.053,.162,p.metal,brushed);
+  for(let j=0;j<2;j++){
+   const x=3.822+.242*j,h=1.498+.142*j;
+   F(x,1.206,-8.182,.21,.273,.057,p.wood,oak,.024);
+   F(x,1.294,-8.182,.067,.147,.037,p.wood,oak);
+   f.hoop(x,1.364,-8.182,.026,.008,p.metal,brushed,'z',10);
+   F(x,(h+1.926)/2,-8.155,.029,1.926-h,.033,p.metal,brushed);
+   f.hoop(x,1.932,-8.16,.032,.007,p.dark,brushed,'x',12);
+   f.bulb(x,h,-8.162,.063,.093,.019,p.metal,brushed)
+  }
+  for(let j=0;j<14;j++){
+   const edge=i=>[3.157+.029*i,1.958,-8.139+.019*cos(i*1.69)];
+   const lip=i=>[3.154+.03*i,1.496+.014*cos(i*.7),-8.126+.021*cos(i*1.69)];
+   f.face(edge(j),edge(j+1),lip(j+1),lip(j),j===2||j===11?p.accent:ivory,wool)
+  }
   // Flush hob, oven and exhaust.
   const hob=4.986;
   B(hob,.517,-7.371,.821,.842,.092,ink,brushed);
@@ -1246,6 +1511,7 @@ const Estate9=(()=>{
    }
    shelves.push(rack)
   }
+  wrapDesk(c);
   // Counter with a ribbed front, inset illuminated reveal and a swivel till.
   const counter=-4.347;
   m.panel(0,.518,counter,5.351,1.031,1.414,p.accent,oak,.089);
@@ -1366,6 +1632,7 @@ const Estate9=(()=>{
   const iron=0x263c41,tin=0xabc3bf,copper=0xca713c,gold=0xf5bb6d,cream=0xffedd1;
   const berry=0xc1384a,blue=0x514375,green=0x73dbaa,twice=2*PI;
   const pair=[-1,1];
+  exhibits(c);
   // The bays face the shopfront. Keep both the centre aisle and the viewing lane clear.
   for(const side of pair){
    const x=5.12*side;
@@ -1506,6 +1773,7 @@ const Estate9=(()=>{
     for(let j=0;j<4;j++)b.panel(-.293+j*.108,.057+.017*j,0,.062,.114+.034*j,.014,green,luminous)
    },(g,t,on)=>{g.visible=on;g.scale.y=.86+.14*cos(t*3.74)},x<0?0:1);
    for(const s of pair)f.pole([x+.287,1.094+s*.11,.61],[x+.287,1.094+s*.11,.68],.069,s<0?berry:gold,brushed,12);
+   hit(x,.59,.984,.206,1.393,'wall',.763);
    act(x,1.4,'craft',x<0?'果酱灌装':'木作加工',2.22)
   }
   consolePanel(-3.35);

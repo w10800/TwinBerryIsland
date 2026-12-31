@@ -534,10 +534,13 @@ function Ravine10(ctx){
  P(m,kioskX,3.125,kioskZ,4.331,.187,4.299,accent,metal);
  solid(kioskX,kioskZ,4.333,4.297,3.03,3.218,'roof');
  P(m,kioskX,3.037,kioskZ+2.163,4.24,.074,.081,fire,lit);
- for(let j of both){
-    P(m,kioskX+j*1.121,.861,kioskZ-1.168,.873,1.721,.521,cedar,timber);
-    solid(kioskX+j*1.121,kioskZ-1.168,.875,.521,0,1.732,'cabinet')
- }
+ // Set the cabinets against the rear fascia. Leave both ends of the
+ // working aisle accessible, including the uniformed attendant's mark.
+ PlazaRooms1042.add(ctx,'provisions',kioskX,0,kioskZ,0,{mode:'kiosk',title:'园路小站',stock:goods});
+ PlazaRooms1042.add(ctx,'boats',-2.811,0,-56.134,0,{mode:'boats',title:'遥控船样艇',trigger:[0,0,.923],
+   views:[['样艇',[.509,1.393,.971],[0,1.182,0],62],['船体',[.149,1.096,.829],[0,1.044,0],48]]});
+ PlazaRooms1042.add(ctx,'birds',3.24,0,56.093,PI,{mode:'birds',title:'水鸟观察台',trigger:[0,0,1.003],
+   views:[['观测器材',[.174,1.647,1.176],[-.284,1.274,0],57],['湖景',[0,1.609,.766],[1,1.411,13],51]]});
  P(m,kioskX,2.579,kioskZ-1.814,3.014,.787,.103,slate,metal);
  solid(kioskX,kioskZ-1.814,3.018,.106,2.181,2.974,'sign');
  R8.plaque(group,kioskX,2.582,kioskZ-1.756,title,'WATER   /   GARDEN',2.57,0);
@@ -545,13 +548,6 @@ function Ravine10(ctx){
  P(m,kioskX,.197,kioskZ+.548,3.047,.043,.027,fire,lit);
  P(fine,kioskX,3.019,kioskZ+.74,3.26,.043,.219,0xffdfad,lit);
  for(let i=-4;i<=4;i++)P(fine,kioskX+i*.4,3.021,kioskZ,.068,.083,4.106,cedar,oak);
- for(const e of both){
-    const a=kioskX+e*1.121;
-    for(let i=0;i<3;i++){
-       P(fine,a,.534+i*.401,kioskZ-.905,.806,.027,.115,brass,metal);
-       P(fine,a,.502+i*.401,kioskZ-.864,.786,.024,.051,fire,lit)
-    }
- }
  const stock=goods.map((key,i)=>({key,x:(i-1)*.988,y:1.154,z:-.074,scale:.981,shelf:2}));
  const select=ctx.counter('园路小站',kioskX,0,kioskZ,0,stock);
  spot('shop',kioskX,0,kioskZ+2.009,0,'园路小站 · 选购',select);

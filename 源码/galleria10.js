@@ -12,6 +12,10 @@ const Galleria10=(()=>{
     const p=f.ctx,d=p.D,w=p.W*.5;
     return [[-w,0],[w,0],[w,-d],[-w,-d]].map(([u,v])=>[p.x+p.c*u+p.s*v,p.z-p.s*u+p.c*v])
  }
+ function suiteShape(t){
+    const {W,D,p}=t;
+    return [[-W,D],[W,D],[W,-D],[-W,-D]].map(([u,v])=>[p.x+p.c*u+p.s*v,p.z-p.s*u+p.c*v])
+ }
  function levelAt(o,x,y,z){
     if(y<o.G-.42||y>=o.ys[1]+o.H)return -1;
     const k=y<o.G+head-1.7?0:1+Math.floor((y-o.G-head+1.7)/pitch);
@@ -57,6 +61,7 @@ const Galleria10=(()=>{
              if(f.k!==k||abs(f.x-P.x)>97||abs(f.z-P.z)>97)continue;
              path(storeShape(f),retailColour[f.ctx.kind],f.ctx.inner104?'#6e492c':'#fff4da',f.ctx.inner104?2:1.6)
           }
+          for(const room of a.suites1042)if(room.k===k)path(suiteShape(room),'#5c9c8a','#174e44',1.2);
           for(const b of GalleriaArcade104.stalls(a,k))mark(a.x+b.u,a.z+b.v,'#a14124',''+b.number);
           for(const c of a.cores){
              const p=c.calls[k],e=c.belts[0];
@@ -171,9 +176,9 @@ const Galleria10=(()=>{
        '<div class="gaBody"><div class="gaWest"><div class="gaBoard"><div class="gaPan"><div class="gaPlot" style="--gaRatio:'+W/D+';aspect-ratio:'+W+'/'+D+'"><svg id="gaMap" viewBox="0 0 '+W+' '+D+'" aria-label="各馆与三楼连桥"></svg>'+area.map(zone).join('')+'</div></div><span>北 ↑</span><button id="gaZoom" hidden>放大</button><button id="gaPlan">看本层</button></div>'+
        '<div class="gaLegend" id="gaLegend"><i></i>所选馆　<i></i>三层连桥　<i></i>当前位置</div>'+
        '<div id="gaSteps"></div><div class="gaQuick"><button id="gaEntry">首层正门</button><button id="gaMain">主中庭</button><button id="gaSky">过街天桥</button>'+(m.passage?'<button id="gaB1">地下展廊</button>':'')+'</div></div>'+
-       '<div class="gaEast"><div class="gaTools"><input id="gaSearch" type="search" placeholder="搜店名、商品或活动" aria-label="全场搜索"><select id="gaFilter" aria-label="按业态筛选"><option value="">全部业态</option><option value="inner104">内街商铺</option><option value="reading104">阅读角</option>'+
+       '<div class="gaEast"><div class="gaTools"><input id="gaSearch" type="search" placeholder="搜店名、商品或活动" aria-label="全场搜索"><select id="gaFilter" aria-label="按业态筛选"><option value="">全部业态</option><option value="inner104">内街商铺</option><option value="free1042">免费空间</option><option value="reading104">阅读角</option>'+
        Object.entries(kinds).map(([key,k])=>'<option value="'+key+'">'+k+'</option>').join('')+'</select></div>'+
-       '<div class="gaLine" id="gaLine"></div><div id="gaStalls104" aria-label="中庭岛亭"></div><div id="gaRows"></div></div></div>';
+       '<div class="gaLine" id="gaLine"></div><div id="gaStalls104" aria-label="中庭岛亭"></div><div id="gaFree1042" aria-label="免费空间"></div><div id="gaRows"></div></div></div>';
     sheet('gallery10',m.title+' · '+m.theme,html);
     const card=$('sheet');card.classList.add('gallery10');card.style.setProperty('--gaInk',hexColour(style.ink));
     const search=$('gaSearch'),filter=$('gaFilter'),items=$('gaRows');
@@ -223,6 +228,14 @@ const Galleria10=(()=>{
              path(storeShape(f).map(([x,z])=>[x-o.x,z-o.z]),c,f.ctx.inner104?'#77502d':'#fffdf8',f.ctx.inner104?.91:.51)+
              dot(f.ctx.x-o.x,f.ctx.z-o.z,.864*scale,'#fffff4')+marker+'</g>'
        }
+       const free=o.suites1042.filter(a=>a.k===k);
+       for(const a of free){
+          const title=a.name+' · '+a.action;
+          plan+='<g class="gaBay" data-salon="'+a.id+'" tabindex="0" role="button" aria-label="'+title+'"><title>'+title+'</title>'+
+             path(suiteShape(a).map(([x,z])=>[x-o.x,z-o.z]),'#468a76','#174e44',.54)+
+             dot(a.door.x-o.x,a.door.z-o.z,min(1.08,.88*scale),'#ffe9ae')+
+             ((zoomed||fw<84)?'<text x="'+(a.x+o.rx+pad)+'" y="'+(a.z+o.rz+pad)+'" font-size="2.7">'+(fw<84&&a.width>10?a.type.slice(0,2):a.type[0])+'</text>':'')+'</g>'
+       }
        for(const c of o.cores){
           const e=c.belts[0];
           plan+=shape(e.x-o.x,e.z-o.z,e.s?7.8:2.28,e.s?2.28:7.8,'#e8ab4d')+dot(c.shaft.x-o.x,c.shaft.z-o.z,2.66*scale,'#245b57')
@@ -254,6 +267,12 @@ const Galleria10=(()=>{
              if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();el.onclick()}
           }
        }
+       for(const el of board.querySelectorAll('[data-salon]')){
+          el.onclick=()=>GalleriaRooms1042.visit(el.dataset.salon);
+          el.onkeydown=e=>{
+             if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();el.onclick()}
+          }
+       }
        for(const el of board.querySelectorAll('[data-stall]')){
           const p=booths[Number(el.dataset.stall)-1];
           el.onclick=()=>GalleriaArcade104.visit(p.id);
@@ -261,7 +280,7 @@ const Galleria10=(()=>{
              if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();el.onclick()}
           }
        }
-       legend.innerHTML='<i></i>电梯　<i></i>扶梯　<i></i>当前位置'+(o.shops.some(f=>f.k===k&&f.ctx.inner104)?'　棕边为内街':'')+(booths.length?'　<span class="gaBoothKey104">❶ 岛亭</span>':'')+(zoomed?'　·　拖动查看':'')
+       legend.innerHTML='<i></i>电梯　<i></i>扶梯　<i></i>当前位置'+(o.shops.some(f=>f.k===k&&f.ctx.inner104)?'　棕边为内街':'')+(booths.length?'　<span class="gaBoothKey104">❶ 岛亭</span>':'') + (free.length?'　<span class="gaFreeKey1042">■ 免费空间</span>':'')+(zoomed?'　·　拖动查看':'')
     }
     function display(){
        const query=search.value.trim().toLowerCase(),kind=filter.value,all=query||kind;
@@ -283,7 +302,7 @@ const Galleria10=(()=>{
        else{fitMap(W,D);board.setAttribute('viewBox','0 0 '+W+' '+D);legend.innerHTML=keyText}
        for(const b of wings)b.setAttribute('aria-pressed',String(+b.dataset.mallWing===o.index));
        const buttons=o.ys.map((y,i)=>'<button data-ga-floor="'+i+'" aria-pressed="'+(k===i)+'">'+(i+1)+'F</button>').join('');
-       $('gaSteps').innerHTML='<div class="gaLevel"><b>'+letter(o.index)+' 馆</b>'+buttons+'</div><div class="gaCaption">'+o.programme[k][2]+
+       $('gaSteps').innerHTML='<div class="gaLevel"><b>'+letter(o.index)+' 馆</b>'+buttons+'</div><div class="gaCaption">'+(o.shops.some(f=>f.k===k)?o.programme[k][2]:o.suites1042.filter(t=>t.k===k).map(t=>t.type).join(' · ')||'换乘厅')+
          '<small>'+o.cores.length+' 部电梯　·　3F 通往 '+[...new Set(mark.map(b=>letter((b.fromWing===o?b.toWing:b.fromWing).index)))].join('、')+' 馆</small></div>'+
          '<button id="gaVisit">前往 '+letter(o.index)+' 馆 '+(k+1)+'F　↗</button>';
        $('gaVisit').onclick=()=>court(o,k);
@@ -309,6 +328,24 @@ const Galleria10=(()=>{
           }
           if(query)$('gaLine').textContent='全场　·　'+shown.length+' 间店，'+choices.length+' 座岛亭';
        }
+       const spaces=$('gaFree1042'),free=kind&&kind!=='free1042'?[]:all?m.suites1042.filter(a=>
+          [a.name,a.type,a.en,a.action,a.layer,'免费空间',a.kind===0?'两岛小旅行 小鲸的回信 风谷的第七束麦':''].join(' ').toLowerCase().includes(query)):o.suites1042.filter(a=>a.k===k);
+       spaces.hidden=!free.length;spaces.replaceChildren();
+       if(free.length){
+          const caption=document.createElement('b');caption.textContent='免费空间';spaces.append(caption);
+          for(const a of free){
+             const b=document.createElement('button');
+             b.dataset.gaFree=a.id;b.textContent=(all?a.layer+'　':'')+a.name;
+             b.title=a.name+' · '+a.action;b.onclick=()=>GalleriaRooms1042.visit(a.id);
+             if(detail&&a.k===k&&a.o===o){
+                const icon=board.querySelector('[data-salon="'+a.id+'"]');
+                b.onmouseenter=b.onfocus=()=>icon?.classList.add('active');
+                b.onmouseleave=b.onblur=()=>icon?.classList.remove('active')
+             }
+             spaces.append(b)
+          }
+          $('gaLine').textContent=(all?'全场':letter(o.index)+' 馆　'+(k+1)+'F')+'　·　'+shown.length+' 间店'+(choices.length?'，'+choices.length+' 座岛亭':'')+'，'+free.length+' 处免费空间'
+       }
        const fr=document.createDocumentFragment();
        for(const f of shown){
           const b=document.createElement('button');
@@ -324,7 +361,7 @@ const Galleria10=(()=>{
        }
        if(!shown.length){
           const p=document.createElement('p');
-          p.textContent=choices.length?(query?'选亭号即可到柜台前。':'这里是换乘厅。选择岛亭编号可以到柜台前。'):all?'没找到这家店，试试其他名称或业态。':'这里是换乘厅。可用上方筛选器查看全场店铺。';
+          p.textContent=free.length?(all?'点名称到门口，进门后靠近体验台使用。':'换乘厅设有免费空间。点名称到门口，进门后靠近体验台使用。'):choices.length?(query?'选亭号即可到柜台前。':'这里是换乘厅。选择岛亭编号可以到柜台前。'):all?'没找到这家店，试试其他名称或业态。':'这里是换乘厅。可用上方筛选器查看全场店铺。';
           fr.append(p)
        }
        items.replaceChildren(fr);items.scrollTop=0
