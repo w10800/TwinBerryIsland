@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>双岛生活手册 · 双莓岛 10.4</title>
+<title>双岛生活手册 · 双莓岛 10.4.1</title>
 <style>
 *{box-sizing:border-box}
 :root{--paper:#faf7ed;--deep:#143f3e;--green:#21685f;--grey:#566963;--sun:#fcda98;--rule:#d7d9c9;--serif:"Songti SC",STSong,"SimSun",serif}
@@ -122,6 +122,24 @@ dialog button{position:absolute;top:13px;right:13px;border-radius:22px;backgroun
 }
 @media(max-width:420px){.brand small,nav .pill span{display:none}.brand{font-size:17px}header .inner{flex-wrap:wrap;padding-block:9px}.inner{width:93%}nav{gap:8px}.pill{gap:5px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+#large.canSlide{touch-action:pan-y;cursor:ew-resize;user-select:none}
+#large.both:before,#large.both:after{display:block;position:absolute;bottom:12px;z-index:1;line-height:1.3;color:#fffbee;font-size:12px;padding:5px 10px;letter-spacing:.08em;border-radius:7px;background:#0e302dd9;pointer-events:none}
+#large.both:before{content:"改前";left:12px}
+#large.both:after{content:"新版";right:12px}
+#large img{pointer-events:none;-webkit-user-drag:none}
+#large #prior{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--wipe,0%)) 0 0)}
+#divide{position:absolute;left:var(--wipe,0%);top:0;bottom:0;border-left:2px solid white;box-shadow:0 0 7px #0007}
+#divide:after{content:"‹  ›";white-space:pre;position:absolute;top:50%;left:0;transform:translate(-50%,-50%);background:#123f39dd;border:1.5px solid white;color:white;font:700 19px/32px system-ui;width:34px;height:34px;border-radius:50%}
+#compareBar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;border-top:1px solid #fefaf83b;padding:8px 0;margin:0 0 13px}
+#compareBar button{font-size:13px;letter-spacing:.06em;color:#d6e8dc;min-height:34px;padding:0 4px}
+#compareBar button[aria-pressed=true]{color:var(--sun);font-weight:700}
+#wipe{accent-color:#f4c46c;width:100%;height:30px;margin:0;cursor:ew-resize;touch-action:none}
+.entry details details{padding-left:10px;border:0;margin-top:0}
+.entry details details a{font-size:13px;overflow-wrap:anywhere;padding:6px 9px}
+.entry .floorTitle{margin-top:5px}
+.entry .floorTitle:first-child{margin-top:0}
+.entry .storeList{display:flex;flex-wrap:wrap;gap:4px;max-height:280px;overflow:auto}
+@media(max-width:660px){#compareBar{margin-bottom:6px;padding-block:4px}#notes #where{margin-bottom:10px}.entry{overflow-wrap:anywhere}}
 </style></head>
 <body>
 <header><div class="inner">
@@ -133,13 +151,14 @@ dialog button{position:absolute;top:13px;right:13px;border-radius:22px;backgroun
 <div>双莓岛<small>TWIN BERRY ISLAND</small></div></div>
 <nav><button id="movie" class="text">实机短片</button><a href="#addresses">地址簿</a><a class="pill" href="../双莓岛_一起度假.html"><span>进入</span>游戏 ↗</a></nav></div></header>
 <main class="inner">
-<div class="lead line"><div><p class="eyebrow">Island Journal　/　10.4</p><h1>双岛生活手册</h1></div>
-<p class="intro">从照片出发，或在地址簿里找一间房。单人游戏可以直接到访，双人房里按 <b>O</b> 打开城市导览。</p></div>
+<div class="lead line"><div><p class="eyebrow">Island Journal　/　10.4.1</p><h1>双岛生活手册</h1></div>
+<p class="intro">前 24 页可以拖动照片，对照改造前后。点「到这里」去现场，或在下面搜店名、商品和门牌。双人房里按 <b>O</b> 找到同一站。</p></div>
 <section class="spread" aria-label="实机图册">
-<button id="large" title="打开大图"><img id="picture" alt=""><span class="zoom">⤢</span></button>
+<button id="large" title="单击看大图，可左右拖动对照"><img id="picture" alt=""><img id="prior" alt="改造前" hidden><span id="divide" hidden></span><span class="zoom">⤢</span></button>
 <div id="notes" aria-live="polite">
 <div class="line"><b id="chapter"></b><span id="counter"></span></div>
 <h2 id="title"></h2><p id="description"></p><span id="where"></span>
+<div id="compareBar" hidden><button id="newest">全看新版</button><input id="wipe" aria-label="左右拖动，对比改造前后" type="range" min="0" max="100" value="0"><button id="oldest">全看改前</button></div>
 <div class="step"><a id="go" class="pill">到这里 <span>↗</span></a>
 <button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button></div>
 </div>
@@ -149,7 +168,7 @@ dialog button{position:absolute;top:13px;right:13px;border-radius:22px;backgroun
 <section id="addresses">
 <div class="line"><div><p class="eyebrow">The address book</p><h2>按门牌去逛逛</h2></div><button class="text" id="toTop">回到图册 ↑</button></div>
 <div class="tools">
-<input type="search" autocomplete="off" placeholder="地点、企业、工作内容或房间" id="find" aria-label="搜索地址">
+<input type="search" autocomplete="off" placeholder="地点、楼层、店铺或商品" id="find" aria-label="搜索地址">
 <select id="type" aria-label="选择类别"></select><select id="district" aria-label="选择地区"></select><button id="clear">清空筛选</button>
 </div>
 <p id="matches" aria-live="polite"></p><div id="result"></div>
@@ -162,17 +181,49 @@ dialog button{position:absolute;top:13px;right:13px;border-radius:22px;backgroun
 const pictures=/*PHOTO_DATA*/,book=/*PLACES*/;
 const $=id=>document.getElementById(id);
 const entries=new Map(book.map(r=>[r[0],r]));
-const categories=['全部类别','上学就医','银行','交通','社区与住宅','办公','连廊与餐厅','地下河','山头'];
-const url=(id,n)=>'../双莓岛_一起度假.html#city='+encodeURIComponent(id)+(n?'&floor='+n:'');
+const categories=['全部类别','上学就医','银行','交通','社区与住宅','办公','连廊与餐厅','地下河','山头','商场','艺廊街坊','公交与过街'];
+const url=(id,n,wing='',unit='')=>'../双莓岛_一起度假.html#city='+encodeURIComponent(id)+(n?'&floor='+n:'')+
+   (wing?'&wing='+encodeURIComponent(wing):'')+(unit?'&shop='+encodeURIComponent(unit):'');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const region=[...new Set(book.map(r=>r[3]))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
 const groups=[...new Set(pictures.map(p=>p[4]))];
 let index=0;
+function compare(value){
+   const prior=pictures[index][9];
+   const x=prior?Math.min(100,Math.max(0,Number(value))):0;
+   $('large').classList.toggle('canSlide',!!prior);
+   $('large').classList.toggle('both',x>15&&x<85);
+   $('large').style.setProperty('--wipe',x+'%');
+   $('wipe').value=x;
+   $('wipe').setAttribute('aria-valuetext','改造前 '+x+'%，新版 '+(100-x)+'%');
+   $('compareBar').hidden=!prior;
+   $('prior').hidden=!prior||x===0;
+   $('divide').hidden=!prior||x<.1||x>99.9;
+   $('newest').setAttribute('aria-pressed',String(x===0));
+   $('oldest').setAttribute('aria-pressed',String(x===100))
+}
+$('wipe').oninput=e=>compare(e.target.value);
+$('oldest').onclick=()=>compare(100);
+$('newest').onclick=()=>compare(0);
+let origin=null,slid=false;
+$('large').onpointerdown=e=>{
+   slid=false;if(!pictures[index][9]||e.button!==0||e.target.classList.contains('zoom'))return;
+   origin={x:e.clientX,id:e.pointerId};
+   $('large').setPointerCapture(e.pointerId)
+};
+$('large').onpointermove=e=>{
+   if(!origin||e.pointerId!==origin.id||!slid&&Math.abs(e.clientX-origin.x)<5)return;
+   slid=true;
+   const b=$('large').getBoundingClientRect();compare(Math.round(100*(e.clientX-b.left)/b.width))
+};
+$('large').onpointerup=$('large').onpointercancel=()=>{origin=null};
 function openPage(i,scroll=true){
    index=(i+pictures.length)%pictures.length;
-   const [src,id,n,title,chapter,desc,scene]=pictures[index];
-   for(const [key,value] of Object.entries({chapter,title,description:desc,counter:String(index+1).padStart(2,'0')+' / '+pictures.length,where:entries.get(id)[3]+'　·　'+scene+(n?'　·　'+n+'F':'')}))$(key).textContent=value;
-   $('go').href=url(id,n);$('go').target='_blank';$('go').rel='noopener';
+   const [src,id,n,title,chapter,desc,scene,wing,unit,before]=pictures[index];
+   if(before)$('prior').src=before;else $('prior').removeAttribute('src');
+   compare(0);
+   for(const [key,value] of Object.entries({chapter,title,description:desc,counter:String(index+1).padStart(2,'0')+' / '+pictures.length,where:entries.get(id)[3]+'　·　'+scene+(wing?'　·　'+wing+'馆':'')+(n?'　·　'+n+'F':'')}))$(key).textContent=value;
+   $('go').href=url(id,n,wing,unit);$('go').target='_blank';$('go').rel='noopener';
    $('picture').src=src;$('picture').alt=title;
    if($('overlay').open&&!$('poster').hidden){$('poster').src=src;$('poster').alt=title}
    for(const e of $('rail').children)e.setAttribute('aria-current',e===$('rail').children[index]?'true':'false');
@@ -195,11 +246,11 @@ $('next').onclick=()=>openPage(index+1);$('prev').onclick=()=>openPage(index-1);
 const dialog=$('overlay'),film=dialog.querySelector('video');
 function show(video){
   film.hidden=!video;$('poster').hidden=video;
-  if(!video){$('poster').src=pictures[index][0];$('poster').alt=pictures[index][3]}
+  if(!video){$('poster').src=pictures[index][+$('wipe').value>=50?9:0];$('poster').alt=pictures[index][3]}
   dialog.showModal();if(video)film.play().catch(()=>{})
 }
 dialog.onclose=()=>film.pause();$('dismiss').onclick=()=>{film.pause();dialog.close()};
-$('large').onclick=()=>show(false);$('movie').onclick=()=>show(true);
+$('large').onclick=e=>{if(!slid||!e.detail)show(false);slid=false};$('movie').onclick=()=>show(true);
 addEventListener('keydown',e=>{
  if(e.target.matches('input,select,video')||dialog.open&&film.hidden===false)return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){openPage(index+(e.key==='ArrowLeft'?-1:1));e.preventDefault()}
@@ -209,17 +260,65 @@ function fillSelect(s,rows){for(const [value,title] of rows)s.add(new Option(tit
 fillSelect($('type'),categories.map((t,i)=>[i,t]).filter(([k])=>!k||book.some(r=>r[1]===k)));
 fillSelect($('district'),[['','所有地区'],...region.map(q=>[q,q])]);
 let page=0;
-const fold=x=>String(x||'').toLowerCase().replace(/[\s·　]/g,'').replace(/(\d+)(?:层|楼)/g,'$1f');
+function fold(x){
+  const num=t=>'一二三四五六七八九'.indexOf(t)+1;
+  return String(x||'').toLowerCase().replace(/[\s·　•、]/g,'')
+   .replace(/[一二三四五六七八九]?十[一二三四五六七八九]?(?=楼|层)|[一二三四五六七八九](?=楼|层)/g,c=>{
+       const [a,b]=c.split('十');return b===undefined?num(a):(a?num(a):1)*10+(b?num(b):0)
+   }).replace(/(\d+)(?:层|楼)/g,'$1f')
+}
 const tags=book.map(([id,g,name,district,desc,layers,extra])=>fold([name,categories[g],district,desc,extra,...layers.map(l=>l[0]+'F'+l[1]+l[2])].join(' ')));
-const jump=(id,n,caption)=>`<a href="${esc(url(id,n))}" target="_blank" rel="noopener">${esc(caption)}　↗</a>`;
+const jump=(id,n,caption,wing='',shop='')=>`<a href="${esc(url(id,n,wing,shop))}" target="_blank" rel="noopener">${esc(caption)}　↗</a>`;
+const mallPlans=new Map();
+for(const [id,g,name,district,desc,levels,more] of book)if(g===9){
+  const head=fold([name,district,more,categories[g]].join(' '));
+  const parts=levels.map(f=>{
+     const entries=f[4].map(([code,label,street,type,no,goods,reader])=>{
+       const slot=no?no+'号亭':'',aliases=street.includes('内街')?'内环':no?'中庭岛亭':'外环';
+       const key=fold([label+slot,street+slot,type,...goods,aliases,reader?'读书 阅读角 翻阅小书 两岛小旅行 小鲸的回信 风谷的第七束麦':''].join(' '));
+       return {code,caption:no?label+' '+slot:label,key,street,goods,reader}
+     });
+     return {f,base:fold(f[0]+'F '+f[1]),entries}
+  });
+  mallPlans.set(id,words=>{
+     const s=words.filter(w=>!head.includes(w)).map(w=>w.replace(fold(name),'').replace(fold(district),'')).filter(Boolean);
+     const found=[];
+     for(const {f,base,entries} of parts){
+        if(s.some(w=>/^\d+f$/.test(w)?w!==f[0]+'f':/^[a-z]馆$/.test(w)?w!==fold(f[3]+'馆'):false))continue;
+        const needles=s.filter(w=>/内街|内环|外环|中庭|岛亭|号亭/.test(w)||!base.includes(w));
+        const selected=needles.length?entries.filter(e=>needles.every(w=>e.key.includes(w))):entries;
+        if(needles.length&&!selected.length)continue;
+        found.push({f,selected,open:s.length>0&&(needles.length>0||s.length>1)})
+     }
+     return found
+  })
+}
 function directory(p){
-  const words=$('find').value.trim().split(/\s+/).map(fold).filter(Boolean),d=$('district').value,g=+$('type').value;
-  const found=book.filter((r,i)=>(!g||g===r[1])&&(!d||r[3]===d)&&words.every(w=>tags[i].includes(w)));
+  const words=$('find').value.trim().replace(/([a-z])\s*馆/gi,'$1馆').replace(/(\d)\s*号\s*亭/g,'$1号亭')
+    .split(/\s+/).flatMap(w=>fold(w).split(/([a-z]馆|\d+f(?![a-z])|\d+号亭|中庭岛亭|内街|外环|内环)/g)).filter(Boolean);
+  const d=$('district').value,g=+$('type').value,details=new Map();
+  const found=book.filter((r,i)=>{
+     if(g&&g!==r[1]||d&&r[3]!==d)return false;
+     if(r[1]!==9)return words.every(w=>tags[i].includes(w));
+     const list=mallPlans.get(r[0])(words);
+     details.set(r[0],list);return list.length>0
+  });
   const pages=Math.max(1,Math.ceil(found.length/8));page=Math.min(pages-1,Math.max(0,p));
-  $('matches').textContent='共 '+found.length+' 处　·　点地址前往，展开楼层可以直接到候梯厅。';
+  $('matches').textContent='共 '+found.length+' 处　·　展开楼层可以直达候梯厅，点商店名称到店门外。';
   $('result').innerHTML=found.slice(page*8,page*8+8).map(([id,group,name,area,desc,levels])=>{
-    const detail=levels.length<2?'':`<details><summary>查看 ${levels.length} 层</summary><div>${levels.map(([n,l,v])=>jump(id,n,n+'F '+l)+(v&&v!==l?'<small>'+esc(v)+'</small>':'')).join('')}</div></details>`;
-    return `<article class="entry"><b>${esc(area)}　 /　${categories[group]}</b><h3>${esc(name)}</h3><p>${esc(desc)}</p>${jump(id,0,group===3?'前往车站':'前往此处')}${detail}</article>`
+    let detail='';
+    if(group===9){
+      const list=details.get(id);
+      const floors=list.map(({f:[n,title,info,wing],selected,open})=>{
+          const go=jump(id,n,title,wing);
+          const shops=selected.length?`<details ${open&&list.length===1?'open':''}><summary>本层商铺与岛亭　${selected.length}</summary><div class="storeList">${selected.map(s=>jump(id,n,s.caption,wing,s.code)).join('')}</div></details>`:'';
+          return `<div class="floorTitle">${go}<small>${esc(info)}</small>${shops}</div>`
+      }).join('');
+      detail=`<details ${words.length&&list.length===1?'open':''}><summary>查看 ${list.length} 个馆层</summary><div>${floors}</div></details>`
+    }else if(levels.length>1){
+      detail=`<details><summary>查看 ${levels.length} 层</summary><div>${levels.map(([n,l,v])=>jump(id,n,n+'F '+l)+(v&&v!==l?'<small>'+esc(v)+'</small>':'')).join('')}</div></details>`
+    }
+    return `<article class="entry"><b>${esc(area)}　 /　${categories[group]}</b><h3>${esc(name)}</h3><p>${esc(desc)}</p>${jump(id,0,group===9?'去正门':'前往此处')}${detail}</article>`
   }).join('')||'<p>没有找到。试试地名、行业或更短的关键词。</p>';
   $('pager').hidden=pages<2;$('pagePrev').disabled=page===0;$('pageNext').disabled=page===pages-1;$('current').textContent=(page+1)+' / '+pages
 }

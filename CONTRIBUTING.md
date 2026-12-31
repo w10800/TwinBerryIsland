@@ -140,3 +140,18 @@ python3 -B 源码/检查工具/wealth104_test.py
 在项目根目录执行 `python3 tools/city_album104.py`，从 `docs/城居104` 的游戏实拍和地址数据重建离线手册。完整包包含 `实机预览/双莓岛_双岛一日.mp4`。运行 `node 源码/检查工具/album104.cjs` 检查触屏、楼层跳转链接、插图解码和影片播放。没有影片的源码目录可以先设置 `SKIP_VIDEO=1` 只测手册。
 
 `本机素材` 目录、个人资料和生成的游戏页不入库。打包应从标签重新导出并检查，不要把开发机的单机页面当作公开版直接上传。
+
+
+## 10.4.1 进店、候车与双人检查
+
+构建后从根目录运行以下命令。各项在独立测试存档中执行，商场结账用新访客身份。检查分组名称见 `源码/检查工具/districts.cjs`。
+
+```sh
+node 源码/检查工具/checkLakeRooms104.cjs
+node 源码/检查工具/airport10.cjs
+node 源码/检查工具/districts.cjs controls104 streets104 platform104 traffic artstreets boulevards atlas
+node 源码/检查工具/districts.cjs arcades104 galleria galleriaShops underpass streaming
+node 源码/检查工具/galleriaPair10.cjs
+```
+
+内街、航站楼的建模脚本和复导办法见[制作工坊](源码/制作工坊104.md)。城市手册的楼层表增加馆号。店铺、岛亭的链接使用游戏内已登记的编号，不能从网址直接指定世界坐标或发起交易。更新照片时同时保留改造前后的视角、游戏时间与朝向，执行手册检查并更新预览清单。
